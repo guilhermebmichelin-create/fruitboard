@@ -146,3 +146,148 @@ inspection, exact sanitation/digest/privacy approval and unchanged-byte checks
 under [the fixture rules](../../../DEVELOPMENT.md#parser-fixture-rules).
 Do not change approved corpus bytes, substitute parser output for ground truth,
 or enumerate the owner's personal project roots to fill a coverage row.
+
+---
+
+## Annotations — 2026-12-12: generic .flp parser direction (docs-only)
+
+> These notes annotate the text above; they do not replace or rewrite it.
+> The original wording is kept intact. Each quoted passage is followed by its
+> annotation, labelled `[OUTDATED]`, `[OUTDATED FRAMING — FACT STILL TRUE]`,
+> `[STILL CURRENT]`, `[GAP — NOTE TO ADD]` or `[DECISION — APPROVED 2026-12-11]`.
+>
+> Decision record: [../../research/decision-generic-parser.md](../../research/decision-generic-parser.md) — Gui's 2026-12-11
+> decision for a generic event walker + era detection, failing soft (warn +
+> partial parse) on unknown builds instead of the hard `UNSUPPORTED_SAVED_VERSION`
+> refusal.
+>
+> Research cited: deep research on generic .flp parser feasibility (Dec 2026);
+> pyflp-community 2.3.0; flpkit 0.9.0; <https://fileformats.org/audio/music-project/flp/>.
+> The Wit FL25 keystream claim is marked UNVERIFIED wherever it appears; era
+> boundaries the sources disagree on are marked "detect from the file", not
+> stated as fact.
+
+### 1. Saved-build coverage — "Other saved builds" row
+
+**ORIGINAL (verbatim):**
+
+> | Other saved builds | No approved row | Typed `UNSUPPORTED_SAVED_VERSION`; neighboring build numbers do not inherit support. |
+
+**ANNOTATION — `[OUTDATED FRAMING — FACT STILL TRUE]`:**
+
+- The fact is still true today: there is no approved row for other builds,
+  and the production parser returns `UNSUPPORTED_SAVED_VERSION` for them.
+- The rule "neighboring build numbers do not inherit support" is outdated
+  under the era model. Current finding: breaking changes are era-banded
+  (~8 eras in 27 years), so once an era's framing is verified on a genuine
+  save, builds **inside that verified era inherit the era's framing** —
+  field support still stays per-field and per-evidence. The rule as written
+  remains in force until an era is qualified; this annotation proposes the
+  replacement rule, it does not enact it.
+- Sources: research report §2 (era table); <https://fileformats.org/audio/music-project/flp/>
+
+---
+
+### 2. Allowlist sentence (section "Saved-build coverage", after the table)
+
+**ORIGINAL (verbatim):**
+
+> The three-build allowlist, 96-PPQ and one/two-Sampler restrictions remain; no
+> generic value range is claimed.
+
+**ANNOTATION — `[OUTDATED FRAMING — FACT STILL TRUE]`:**
+
+- The restrictions themselves remain in force in production (three builds,
+  96 PPQ, one/two-Sampler subset). What is outdated is presenting the
+  allowlist as the shape of the work: it is a **provisional safety
+  constraint, not a property of the format**. The format envelope (`FLhd`
+  14 B + `FLdt` event stream) is unchanged since the late 1990s; most new FL
+  versions only add skippable events.
+- Source: research report §2.
+
+---
+
+### 3. Deferred #399 experiments line
+
+**ORIGINAL (verbatim):**
+
+> The owner deferred [additional-build experiments](../../research/cross-build-pilot-399.md)
+> on 2026-11-12; those builds remain not tested.
+
+**ANNOTATION — `[STILL CURRENT]` (fact), with a scoping note:**
+
+- Still true: the experiments have not run and the builds remain not tested.
+- Scoping note: the deferred work is now re-scoped **era-first, not
+  build-first** (see `../../research/cross-build-pilot-399.md`). The two
+  registered candidates (26.1.1.5547 and 25.2.4.5242) become the first
+  **era representatives** (FL 2026 era and FL 2025 era), not one-off
+  additional builds.
+
+---
+
+### 4. Field table — automation row (lead, not a change)
+
+**ORIGINAL (verbatim, row "Saved Automation Clip counts", boundary column):**
+
+> Exact 26.1.0.5530 / 96 PPQ layout. Zero requires a complete empty-set layout.
+> Playlist placements, targets and curve semantics remain unsupported.
+
+**ANNOTATION — `[STILL CURRENT]` + `[GAP — NOTE TO ADD]` (lead for #324):**
+
+- The boundary is still accurate.
+- Lead to note: flpkit reports automation clip **points** as decodable
+  (delta-encoded f64, verified point-identical to PyFLP across 1,100 blobs),
+  while creating a new automation clip is out of scope until the target-link
+  bytes are decoded. That is a lead for #324, not a qualified Fruitboard
+  grammar. Source: research report §4; <https://pypi.org/project/flpkit/> ;
+  already noted in `docs/research/flp-version-literature-399.md`.
+
+---
+
+### 5. Plugin-state row — missing from the matrix
+
+**ANNOTATION — `[GAP — NOTE TO ADD]`:**
+
+- The matrix has no row for plugin state. Add as a note: saved plugin state
+  (event 0xD5 / Fruitboard event 213) is **opaque by design, not a gap to
+  close** — per-plugin layout (VST chunks, zlib native presets, fixed structs
+  for simple natives); carried as opaque bytes with only identity/name/path
+  exposed. The current "skipped by checked lengths" behavior is the policy.
+  Sources: research report §4; <https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md>
+- Related: the "Top-level plugin references" row ("No approved external VST
+  wrapper fixture") is `[STILL CURRENT]`; note that for VSTs the Fruity
+  Wrapper exposes name, vendor, DLL path and FourCC/GUID generically —
+  identities are parseable, parameters are not. Source: research report §4.
+
+---
+
+### 6. Fixture-work rules (end of doc)
+
+**ORIGINAL (verbatim):**
+
+> Future fixture work needs preregistered expected values, matching-build GUI
+> inspection, exact sanitation/digest/privacy approval and unchanged-byte checks
+> under [the fixture rules](../../../DEVELOPMENT.md#parser-fixture-rules).
+
+**ANNOTATION — `[STILL CURRENT]`:**
+
+- Unchanged by the research. Era fixtures follow exactly the same rules:
+  preregistered expected values, matching-build GUI inspection, sanitation /
+  digest / privacy approval, unchanged-byte checks. The only change is
+  **which** fixtures are collected first: one ground-truth set per era
+  (empty, notes, playlist, markers, mixer) instead of one set per exact
+  build. Source: research report §Summary (practical path, item 3).
+
+---
+
+### 7. Proposed new section (note, not a rewrite)
+
+**ANNOTATION — `[GAP — NOTE TO ADD]`:**
+
+> Proposed addition (draft 2026-12-12, unqualified): an "Era coverage"
+> section beside "Saved-build coverage", listing the ~8 format eras
+> (FL 1–5, 6–8, 9–11.4, 11.5–12, 20, 21, 2024/2025, 2026) with status
+> "not tested" for each and what would qualify it (one genuine save per era
+> \+ oracle differential). The existing three-build table stays as the
+> verified baseline; the era section records the direction of travel, not
+> a support claim.

@@ -571,3 +571,67 @@ P2-08 acceptance, production-scanning activation, or security-product
 activation follows from this implementation or evidence refresh. The owner
 still decides the remaining acceptance, fixture/parser, security, and scope
 items listed in the final handoff.
+
+---
+
+## Annotations — 2026-12-12: generic .flp parser direction (docs-only)
+
+> These notes annotate the text above; they do not replace or rewrite it.
+> The original wording is kept intact. Each quoted passage is followed by its
+> annotation, labelled `[OUTDATED]`, `[OUTDATED FRAMING — FACT STILL TRUE]`,
+> `[STILL CURRENT]`, `[GAP — NOTE TO ADD]` or `[DECISION — APPROVED 2026-12-11]`.
+>
+> Decision record: [research/decision-generic-parser.md](research/decision-generic-parser.md) — Gui's 2026-12-11
+> decision for a generic event walker + era detection, failing soft (warn +
+> partial parse) on unknown builds instead of the hard `UNSUPPORTED_SAVED_VERSION`
+> refusal.
+>
+> Research cited: deep research on generic .flp parser feasibility (Dec 2026);
+> pyflp-community 2.3.0; flpkit 0.9.0; <https://fileformats.org/audio/music-project/flp/>.
+> The Wit FL25 keystream claim is marked UNVERIFIED wherever it appears; era
+> boundaries the sources disagree on are marked "detect from the file", not
+> stated as fact.
+
+### 1. There is no #399 section in this file
+
+**ANNOTATION — `[GAP — NOTE TO ADD]` (verification result):**
+
+- I searched this file for `399`, `cross-build` and `crossbuild` on
+  2026-12-12: **no matches**. The #399 cross-build expansion plan lives in
+  `docs/research/cross-build-pilot-399.md`, not in this execution plan.
+  Any #399 revision belongs there (see
+  `research/cross-build-pilot-399.md`), not here.
+
+---
+
+### 2. P2-08 row (line 297)
+
+**ORIGINAL (verbatim, "Evidence / gaps" column):**
+
+> Explicit Retry did not converge after cancellation or exhausted
+> unavailable-root retry; #111 presentation lacks current-head installed
+> revalidation; fake-adapter captures are not installed-native proof; complete
+> criterion remains unproven.
+
+**ANNOTATION — `[STILL CURRENT]` (unaffected by this pack):**
+
+- P2-08 is about scan/cancel/retry lifecycle, not the parser. Nothing in
+  the parser-direction research changes it. It stays Partial until its own
+  evidence is collected. No annotation needed beyond this verification.
+
+---
+
+### 3. Deferred row — Parsing (#39)
+
+**ORIGINAL (verbatim):**
+
+> | Deferred | Parsing (#39), logical grouping, Kanban, playback, sync, PWA | Phase 2 is filesystem-only; bounded independent Rust-parser spike follows accepted MVP |
+
+**ANNOTATION — `[STILL CURRENT]` + `[GAP — NOTE TO ADD]` (pointer only):**
+
+- Still accurate: Phase 2 is filesystem-only and the parser work sits
+  outside it.
+- Pointer note to add beside the row: parser compatibility work now
+  continues under the #399 pilot doc with the era-based direction proposed (`docs/research/cross-build-pilot-399.md`, annotated in
+  `research/cross-build-pilot-399.md`). No scope change to Phase 2
+  follows from this.
