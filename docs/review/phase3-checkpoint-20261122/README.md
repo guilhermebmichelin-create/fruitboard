@@ -84,3 +84,80 @@ their separate criteria.
   before accepting the Phase 3 exit. Keep production activation, licensing,
   signing and distribution as separate decisions. Phase 4 grouping and
   version history follow explicit exit acceptance.
+
+---
+
+## Annotations — 2026-12-12: generic .flp parser direction (docs-only)
+
+> These notes annotate the text above; they do not replace or rewrite it.
+> The original wording is kept intact. Each quoted passage is followed by its
+> annotation, labelled `[OUTDATED]`, `[OUTDATED FRAMING — FACT STILL TRUE]`,
+> `[STILL CURRENT]`, `[GAP — NOTE TO ADD]` or `[DECISION — APPROVED 2026-12-11]`.
+>
+> Decision record: [../../research/decision-generic-parser.md](../../research/decision-generic-parser.md) — Gui's 2026-12-11
+> decision for a generic event walker + era detection, failing soft (warn +
+> partial parse) on unknown builds instead of the hard `UNSUPPORTED_SAVED_VERSION`
+> refusal.
+>
+> Research cited: deep research on generic .flp parser feasibility (Dec 2026);
+> pyflp-community 2.3.0; flpkit 0.9.0; <https://fileformats.org/audio/music-project/flp/>.
+> The Wit FL25 keystream claim is marked UNVERIFIED wherever it appears; era
+> boundaries the sources disagree on are marked "detect from the file", not
+> stated as fact.
+
+### 1. Proposed Phase 3 scope
+
+**ORIGINAL (verbatim):**
+
+> - **Proposed Phase 3 scope.** Keep the opt-in local Windows Library.
+>   Acceptable fields and unsupported states follow the maintained matrix
+>   for exact saved builds 24.1.0.4225, 25.1.3.4922 and 26.1.0.5530.
+>   Use the current saved facts, bounded note and automation summaries,
+>   ordinary mixer records, within-root sample checks, and Plugin Explorer.
+
+**ANNOTATION — `[STILL CURRENT]` (as a proposal):**
+
+- This is a **proposed scope for an owner decision**, not a fact about the
+  format — and as a proposal it is unchanged by this draft. The three exact
+  builds remain the only verified builds, so the proposed exit scope still
+  correctly names them.
+- Note to add beside it: the scope statement does not change until the
+  generic walker is implemented and qualified per era; the direction change affects the **deferral** (annotation 2), not the proposed
+  exit scope.
+
+---
+
+### 2. Proposed deferrals — #399
+
+**ORIGINAL (verbatim):**
+
+> - **Proposed deferrals.** Keep [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399)
+>   for additional exact-build support once the registered installers and
+>   independently verified genuine saves are available. Track broader sample
+>   resolution separately because it adds filesystem access and interpretation
+>   rules. Split richer arrangements and duration, MIDI, automation targets
+>   and curves, and mixer effects into field-specific work backed by genuine
+>   fixtures.
+
+**ANNOTATION — `[OUTDATED]` (wording of the #399 deferral):**
+
+- "for additional exact-build support" is outdated. Current wording
+  (proposed): keep #399 for **era-based parser expansion via a generic
+  event walker** once the registered installers (now framed as the first
+  era representatives: 26.1.1.5547 → FL 2026 era; 25.2.4.5242 → FL 2025
+  era) and independently verified genuine saves are available.
+- The rest of the deferral is `[STILL CURRENT]`: broader sample resolution
+  stays separate, and arrangements/duration, MIDI, automation targets and
+  curves, and mixer effects stay split into field-specific work backed by
+  genuine fixtures.
+- Source: research report §2 (era table); `../../research/cross-build-pilot-399.md`.
+
+---
+
+### 3. Remaining evidence — #306
+
+**ANNOTATION — `[STILL CURRENT]` (no change):**
+
+- The #306 remaining-evidence paragraph (guarded installed startup, timing
+  and native parser-worker windows) is unaffected by the parser direction.
+  Verified, no annotation needed.

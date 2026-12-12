@@ -102,3 +102,80 @@ Library with explicit per-field and saved-build limits. The historical scanner
 performance, DriveFS, and
 FAT32/cross-volume dispositions are separate. Phase 4 starts only after the
 owner accepts the [Phase 3 checkpoint](../phase3-qualification-306/checkpoint.md).
+
+---
+
+## Annotations — 2026-12-12: generic .flp parser direction (docs-only)
+
+> These notes annotate the text above; they do not replace or rewrite it.
+> The original wording is kept intact. Each quoted passage is followed by its
+> annotation, labelled `[OUTDATED]`, `[OUTDATED FRAMING — FACT STILL TRUE]`,
+> `[STILL CURRENT]`, `[GAP — NOTE TO ADD]` or `[DECISION — APPROVED 2026-12-11]`.
+>
+> Decision record: [../../research/decision-generic-parser.md](../../research/decision-generic-parser.md) — Gui's 2026-12-11
+> decision for a generic event walker + era detection, failing soft (warn +
+> partial parse) on unknown builds instead of the hard `UNSUPPORTED_SAVED_VERSION`
+> refusal.
+>
+> Research cited: deep research on generic .flp parser feasibility (Dec 2026);
+> pyflp-community 2.3.0; flpkit 0.9.0; <https://fileformats.org/audio/music-project/flp/>.
+> The Wit FL25 keystream claim is marked UNVERIFIED wherever it appears; era
+> boundaries the sources disagree on are marked "detect from the file", not
+> stated as fact.
+
+### 1. Qualification order, item 3
+
+**ORIGINAL (verbatim):**
+
+> 3\. Resume [cross-build work](../../research/cross-build-candidates-411.md)
+> when the exact 26.1.1.5547 and 25.2.4.5242 installers are available. Record
+> GUI expectations before using the research decoder on genuine saves. Review
+> each field before proposing any production support expansion.
+
+**ANNOTATION — `[OUTDATED FRAMING — STEPS STILL TRUE]`:**
+
+- The steps are still right: installers first, GUI expectations before using
+  the research decoder, per-field review before any production expansion.
+- The framing is outdated: the two installers are now the first **era
+  representatives** (26.1.1.5547 → FL 2026 era; 25.2.4.5242 → FL 2025 era),
+  not two one-off additional builds. Resuming the work means resuming
+  **era-ordered** verification, with two added steps (see annotation 2):
+  oracle differential against pyflp-community 2.3.0, and a detection check
+  (framing detected from the file vs taken from a version table).
+- Sources: research report §2–§3; `../../research/cross-build-pilot-399.md`.
+
+---
+
+### 2. Missing steps — gap
+
+**ANNOTATION — `[GAP — NOTE TO ADD]`:**
+
+> Add to the resume-cross-build step:
+>
+> **(a) Oracle differential.** Compare the Rust decoder's output field by
+> field against **pyflp-community 2.3.0** (<https://pypi.org/project/pyflp-community/2.3.0/>,
+> 10 Dec 2026) and against the GUI expectations (Rust vs. oracle vs. GUI).
+> Oracle-only (GPL-3.0; ADR-002 and P0-C unchanged).
+>
+> **(b) Detection check.** Record for each framing decision whether it was
+> detected from the file (playlist stride via `pattern_base`=20480,
+> note size, text encoding, event-172 width) or taken from a version table.
+> Prefer detection (flpkit model: "detect, don't assume",
+> <https://pypi.org/project/flpkit/>).
+
+---
+
+### 3. Tracker reconciliation — #399 / #306 row
+
+**ORIGINAL (verbatim):**
+
+> | [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399), [#306](https://github.com/guilhermebmichelin-create/fruitboard/issues/306) | Prepared evidence and procedures linked above | Continue until genuine additional-build evidence and quiet installed resource results are collected, or record an explicit scope decision. |
+
+**ANNOTATION — `[OUTDATED FRAMING — DISPOSITION STILL TRUE]`:**
+
+- The disposition is still right: continue until genuine evidence is
+  collected, or record an explicit scope decision.
+- "genuine additional-build evidence" is reframed as **genuine era evidence**
+  (one ground-truth fixture set per era: empty, notes, playlist, markers,
+  mixer). #306 (resource qualification) is unaffected by the parser
+  direction.
