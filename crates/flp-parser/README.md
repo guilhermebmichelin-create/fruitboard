@@ -34,9 +34,53 @@ Event 213 (saved plugin data) may occupy the file budget: opaque state and path
 subrecords are skipped by checked lengths, with at most 1024 wrapper subrecords
 and unchanged name/vendor text bounds. Other event payloads remain capped at
 2 MiB. No plugin state is loaded or returned. Unique saved patterns and returned pattern placements
-are each capped at 1024. Only the three exact saved builds
-in the approved corpus currently return
-metadata; other build strings receive `UNSUPPORTED_SAVED_VERSION`.
+are each capped at 1024.
+
+## Generic walker, era detection and fail-soft parsing (issue #399)
+
+Following the approved [generic-parser decision](../../docs/research/decision-generic-parser.md),
+the production walker is generic: it traverses the whole TLV event stream,
+interprets the events it knows, and skips unknown/future events by their
+checked lengths instead of refusing the file. Saved plugin state (event 213)
+is skipped opaquely by length and never returned; only bounded wrapper
+name/vendor text is read, as before.
+
+The saved-version string (event 199) is mapped to a format **era**
+(`src/era.rs`, the documented era table): FL1–5, FL6–8, FL9–11.4,
+FL11.5–19, FL20, FL21–23, FL2024–2025 and FL2026, plus `UNKNOWN` for
+unparseable/future majors. Every result now carries additive `savedEra`
+and `buildVerified` fields. The three verified builds
+(24.1.0.4225, 25.1.3.4922, 26.1.0.5530) keep their previous field outputs
+exactly; only the two additive fields are new.
+
+Unverified builds fail soft instead of returning `UNSUPPORTED_SAVED_VERSION`:
+
+- **Known era, unverified build** — outcome `partial` with an
+  `UNVERIFIED_SAVED_BUILD` diagnostic. Framing-stable fields (saved version,
+  base tempo, channel count/names, sample references, project facts, plugin
+  references) are read when present. Layouts qualified on the FL 2026 era
+  representative (patterns, playlist clips, note records, mixer sections,
+  automation counts, generator names) also read for other FL 2026-era
+  builds; for other eras they stay `unsupported` with their existing
+  reasons — no layout is guessed from a version string. Sampler-default
+  inference never fires for unverified builds. A contradictory/invalid
+  field occurrence poisons only that field (`unavailable`/`unsupported`
+  with the specific code plus a warning); the rest of the file still parses.
+- **Unknown era** — outcome `partial` with an `UNKNOWN_SAVED_ERA`
+  diagnostic. Only framing-independent fields (saved version, base tempo,
+  channel count) are read; text is not decoded by guess
+  (`TEXT_ENCODING_UNVERIFIED`) and layout fields stay unsupported.
+- Structural framing failures (truncated stream, out-of-bounds event
+  lengths, channel-count disagreement, resource limits) still fail typed.
+
+The native validation boundary is unchanged in effect: a generic
+unverified-build reply is discarded wholesale and mapped to the typed
+`UnsupportedSavedVersion` result, so nothing unverified is persisted and
+existing snapshots are untouched. Promoting an era into stored metadata
+still requires genuine per-era qualification in a separate slice. The
+`compatibility-research` probe keeps its strict exact-profile admission
+for hypothesis comparison. See the
+[per-era report](../../docs/research/generic-parser-era-report-399.md).
 
 The native `supervisor` module implements the process-transport slice. A trusted
 native caller supplies the absolute executable path, input fingerprint, and

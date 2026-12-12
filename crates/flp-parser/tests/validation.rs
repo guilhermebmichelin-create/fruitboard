@@ -500,6 +500,41 @@ fn failed_unsupported_and_rejected_outcomes_preserve_safe_categories() {
 }
 
 #[test]
+fn generic_unverified_partial_reply_is_discarded_as_unsupported_version() {
+    // The generic walker may partially parse an unverified build, but the
+    // native boundary must still discard every field: the typed result is
+    // UnsupportedSavedVersion, so nothing unverified can be persisted.
+    let mut generic = reply();
+    generic["outcome"] = json!("partial");
+    generic["savedVersion"]["value"] = json!("25.2.4.5242");
+    generic["savedEra"] = json!("FL2024_TO_2025");
+    generic["buildVerified"] = json!(false);
+    generic["diagnostics"] = json!([{
+        "code":"UNVERIFIED_SAVED_BUILD",
+        "savedVersion":"25.2.4.5242",
+        "era":"FL2024_TO_2025"
+    }]);
+    assert!(
+        matches!(validate(generic.clone()), Ok(ValidatedReply::UnsupportedSavedVersion(version)) if version == "25.2.4.5242")
+    );
+    // Without the required warning, or claiming to be verified, the same
+    // shape is malformed rather than an unsupported-version result.
+    let mut unwarned = generic.clone();
+    unwarned["diagnostics"] = json!([]);
+    unwarned["outcome"] = json!("complete");
+    assert!(matches!(
+        validate(unwarned),
+        Err(ValidationError::InvalidReply)
+    ));
+    let mut lying = generic;
+    lying["buildVerified"] = json!(true);
+    assert!(matches!(
+        validate(lying),
+        Err(ValidationError::InvalidReply)
+    ));
+}
+
+#[test]
 fn unvalidated_extensions_and_unknown_fields_do_not_enter_the_projection() {
     let mut future = reply();
     future["patternCount"] = json!({"status":"future","value":"unvalidated"});

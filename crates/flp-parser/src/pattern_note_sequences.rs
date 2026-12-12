@@ -52,14 +52,14 @@ fn record(data: &[u8], ordinal: usize, channels: &[Channel]) -> Option<Value> {
 }
 
 pub(super) fn summary(
-    build: Option<&str>,
+    layout_qualified: bool,
     ppq: u16,
     counts: &Value,
     payloads: &BTreeMap<u16, &[u8]>,
     channels: &[Channel],
     detail_limit: bool,
 ) -> Value {
-    if build != Some("26.1.0.5530") {
+    if !layout_qualified {
         return absent("unsupported", UNVERIFIED_BUILD);
     }
     if detail_limit {

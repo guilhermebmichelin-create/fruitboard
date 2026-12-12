@@ -23,6 +23,7 @@ pub fn authorize_source(
         .map_err(|_| SourceAuthorizationError::Unavailable)
 }
 mod automation_counts;
+pub mod era;
 mod mixer_inserts;
 mod pattern_note_sequences;
 mod pattern_notes;
@@ -64,8 +65,12 @@ pub const MAX_NOTE_SEQUENCE_BYTES: usize = 128 * 1024;
 pub const MAX_MIXER_INSERTS: usize = 512;
 pub const MAX_MIXER_INSERT_CANDIDATES: usize = 512;
 
-fn known_pattern_build(version: Option<&str>) -> bool {
-    version == Some("26.1.0.5530")
+/// Record a fail-soft warning once per code. Warnings keep the outcome
+/// `partial`; they never carry file content beyond the fixed code.
+fn warn(diagnostics: &mut Vec<Value>, code: &'static str) {
+    if !diagnostics.iter().any(|entry| entry["code"] == code) {
+        diagnostics.push(json!({"code": code}));
+    }
 }
 
 fn field(status: &str, value: Value, reason: Option<&str>) -> Value {
@@ -104,12 +109,6 @@ pub fn failed(code: &str) -> Value {
 
 fn le_u32(bytes: &[u8]) -> u32 {
     u32::from_le_bytes(bytes.try_into().expect("checked four-byte slice"))
-}
-
-fn three_byte_event_172(version: &str) -> bool {
-    let parts: Vec<u32> = version.split('.').filter_map(|s| s.parse().ok()).collect();
-    matches!(parts.as_slice(), [major, ..] if *major >= 26)
-        || matches!(parts.as_slice(), [25, minor, patch, ..] if *minor > 2 || (*minor == 2 && *patch >= 4))
 }
 
 fn known_sampler_default_build(version: Option<&str>) -> bool {
@@ -268,11 +267,11 @@ impl ChannelContext {
 /// Event 201 names the generator class separately from editable event-203
 /// channel text. A wrapped instrument requires its own saved metadata name.
 fn channel_generator_names_json(
-    version: Option<&str>,
+    pattern_layout: bool,
     channel_types: Vec<ChannelType>,
     events: Vec<GeneratorEvent>,
 ) -> Value {
-    if !known_pattern_build(version) {
+    if !pattern_layout {
         return field(
             "unsupported",
             Value::Null,
@@ -358,7 +357,8 @@ fn supported_saved_version(version: &str) -> bool {
 }
 
 fn unsupported_version(version: &str) -> Value {
-    let (mixer_count, mixer_names) = mixer_inserts::MixerInserts::default().summary(Some(version));
+    let (mixer_count, mixer_names) =
+        mixer_inserts::MixerInserts::default().summary(version == mixer_inserts::BUILD);
     json!({
         "outcome":"unsupported", "code":"UNSUPPORTED_SAVED_VERSION",
         "mixerInsertCount":mixer_count,
@@ -400,14 +400,23 @@ fn utf16_text(data: &[u8]) -> Result<String, &'static str> {
     String::from_utf16(&units[..units.len() - 1]).map_err(|_| "INVALID_TEXT_ENCODING")
 }
 
+/// Text events are UTF-16LE only from the FL 11.5 era on (see `era`).
+/// Earlier/unknown eras do not guess a single-byte encoding.
+fn decoded_text(data: &[u8], utf16: bool) -> Result<String, &'static str> {
+    if !utf16 {
+        return Err("TEXT_ENCODING_UNVERIFIED");
+    }
+    utf16_text(data)
+}
+
 fn playlist_pattern_clips(
-    version: Option<&str>,
+    pattern_layout: bool,
     payload: Option<&[u8]>,
     multiple_payloads: bool,
     pattern_ids: &BTreeSet<u16>,
     channels: &[Channel],
 ) -> Result<(Value, Option<u32>), &'static str> {
-    if !known_pattern_build(version) {
+    if !pattern_layout {
         return Ok((
             field(
                 "unsupported",
@@ -519,20 +528,40 @@ fn playlist_pattern_clips(
     Ok((field("extracted", json!(clips), None), end_tick))
 }
 
+/// Production entry point: the generic fail-soft walker. Unknown builds
+/// and unknown eras warn and partially parse instead of refusing the file;
+/// unverified field layouts stay `unsupported`/`unavailable` per field.
+/// Framing errors (truncated stream, out-of-bounds lengths, channel-count
+/// disagreement) still fail typed, and the native validation boundary
+/// still refuses to persist unverified builds (see `validation`).
 pub fn parse_bytes(bytes: &[u8]) -> Value {
-    parse_bytes_with_policy(
-        bytes,
-        supported_saved_version,
-        |version| if three_byte_event_172(version) { 3 } else { 4 },
-        |_, _, _, _| {},
-    )
+    parse_inner(bytes, true, |_| true, era::event172_width, |_, _, _, _| {})
 }
 
 // Only the explicit research feature supplies a different policy. Normal file
 // and protocol entry points always call parse_bytes above. Monomorphization
-// removes the no-op observer from the production decoder.
+// removes the no-op observer from the production decoder. The strict policy
+// keeps the exact-build admission the research probe compares hypotheses
+// against; it is never used for production files.
+#[cfg_attr(not(feature = "compatibility-research"), allow(dead_code))]
 fn parse_bytes_with_policy(
     bytes: &[u8],
+    accept_saved_version: impl Fn(&str) -> bool,
+    event_172_width: impl Fn(&str) -> usize,
+    observe_event: impl FnMut(u8, usize, usize, usize),
+) -> Value {
+    parse_inner(
+        bytes,
+        false,
+        accept_saved_version,
+        event_172_width,
+        observe_event,
+    )
+}
+
+fn parse_inner(
+    bytes: &[u8],
+    generic: bool,
     accept_saved_version: impl Fn(&str) -> bool,
     event_172_width: impl Fn(&str) -> usize,
     mut observe_event: impl FnMut(u8, usize, usize, usize),
@@ -558,6 +587,22 @@ fn parse_bytes_with_policy(
 
     let mut cursor = 22usize;
     let mut version: Option<String> = None;
+    // Era/framing state is detected from event 199, the first event. The
+    // strict research policy keeps its exact-build admission; the generic
+    // production policy walks on and only *warns* for unverified builds.
+    let mut era = era::Era::Unknown;
+    let mut build_verified = false;
+    let mut soft = false;
+    let mut pattern_layout = false;
+    let mut text_utf16 = false;
+    // Fail-soft poison markers (generic unverified builds only): the first
+    // contradictory/invalid occurrence for a field discards that field's
+    // trust, never the whole file. Verified builds keep typed failures.
+    let mut tempo_poison: Option<&'static str> = None;
+    let mut name_poison: BTreeMap<usize, &'static str> = BTreeMap::new();
+    let mut sample_poison: BTreeMap<usize, &'static str> = BTreeMap::new();
+    let mut pattern_poison: Option<&'static str> = None;
+    let mut plugin_poison: Option<&'static str> = None;
     let mut tempo: Option<f64> = None;
     let mut timing_numerator: Option<u8> = None;
     let mut timing_denominator: Option<u8> = None;
@@ -632,13 +677,18 @@ fn parse_bytes_with_policy(
         cursor = end;
         pattern_notes.observe(id, data);
         automation_counts.observe(id, data);
-        if version.as_deref() == Some(mixer_inserts::BUILD) {
+        if pattern_layout {
             mixer_inserts.observe(id, data);
         }
         if matches!(id, 64 | 65 | 100 | 233 | 236)
             && let Err(code) = plugins.boundary()
         {
-            return failed(code);
+            if soft {
+                warn(&mut diagnostics, code);
+                plugin_poison = Some(plugin_poison.unwrap_or(code));
+            } else {
+                return failed(code);
+            }
         }
         if id == 64 {
             plugin_channel_scope = true;
@@ -646,12 +696,26 @@ fn parse_bytes_with_policy(
             plugin_channel_scope = false;
         }
         if id == 201 {
-            let sampler_channel = current_channel
-                .filter(|_| plugin_channel_scope && known_sampler_default_build(version.as_deref()))
-                .and_then(|context| context.resolve(&channels))
-                .filter(|index| channels[*index].channel_type == ChannelType::Sampler);
-            if let Err(code) = plugins.name(data, sampler_channel) {
-                return failed(code);
+            if soft && !text_utf16 {
+                warn(&mut diagnostics, "TEXT_ENCODING_UNVERIFIED");
+                plugin_poison = Some("TEXT_ENCODING_UNVERIFIED");
+            } else {
+                let sampler_channel = current_channel
+                    .filter(|_| {
+                        plugin_channel_scope
+                            && !soft
+                            && known_sampler_default_build(version.as_deref())
+                    })
+                    .and_then(|context| context.resolve(&channels))
+                    .filter(|index| channels[*index].channel_type == ChannelType::Sampler);
+                if let Err(code) = plugins.name(data, sampler_channel) {
+                    if soft {
+                        warn(&mut diagnostics, code);
+                        plugin_poison = Some(plugin_poison.unwrap_or(code));
+                    } else {
+                        return failed(code);
+                    }
+                }
             }
         } else if id == 213 {
             let name = plugins.data(data);
@@ -670,10 +734,10 @@ fn parse_bytes_with_policy(
             project_info.observe(data);
         }
         match id {
-            17 if known_pattern_build(version.as_deref()) => {
+            17 if pattern_layout => {
                 multiple_timing_events |= timing_numerator.replace(data[0]).is_some();
             }
-            18 if known_pattern_build(version.as_deref()) => {
+            18 if pattern_layout => {
                 multiple_timing_events |= timing_denominator.replace(data[0]).is_some();
             }
             64 => {
@@ -705,17 +769,29 @@ fn parse_bytes_with_policy(
             }
             // The GUI-verified 2026 save repeats each pattern ID for note and
             // property sections. Count unique IDs, never marker occurrences.
-            65 if known_pattern_build(version.as_deref()) => {
+            65 if pattern_layout => {
                 let id = u16::from_le_bytes([data[0], data[1]]);
                 if id == 0 {
-                    return failed("INVALID_PATTERN_ID");
+                    if soft {
+                        warn(&mut diagnostics, "INVALID_PATTERN_ID");
+                        pattern_poison = Some(pattern_poison.unwrap_or("INVALID_PATTERN_ID"));
+                        current_pattern = None;
+                    } else {
+                        return failed("INVALID_PATTERN_ID");
+                    }
+                } else if !pattern_ids.contains(&id) && pattern_ids.len() == MAX_PATTERNS {
+                    if soft {
+                        warn(&mut diagnostics, "PATTERN_COUNT_LIMIT");
+                        pattern_poison = Some(pattern_poison.unwrap_or("PATTERN_COUNT_LIMIT"));
+                        current_pattern = None;
+                    } else {
+                        return failed("PATTERN_COUNT_LIMIT");
+                    }
+                } else {
+                    pattern_ids.insert(id);
+                    current_pattern = Some(id);
+                    current_channel = None;
                 }
-                if !pattern_ids.contains(&id) && pattern_ids.len() == MAX_PATTERNS {
-                    return failed("PATTERN_COUNT_LIMIT");
-                }
-                pattern_ids.insert(id);
-                current_pattern = Some(id);
-                current_channel = None;
             }
             98 => {
                 current_channel = None;
@@ -723,22 +799,39 @@ fn parse_bytes_with_policy(
             }
             // Approved F13 stores UTF-16 names after repeated event-65 IDs.
             // A channel/arrangement boundary ends that pattern context.
-            193 if known_pattern_build(version.as_deref()) => {
-                let Some(pattern_id) = current_pattern else {
+            193 if pattern_layout => {
+                if let Some(pattern_id) = current_pattern {
+                    match decoded_text(data, text_utf16) {
+                        Ok(name) => {
+                            if pattern_names
+                                .get(&pattern_id)
+                                .is_some_and(|old| old != &name)
+                            {
+                                if soft {
+                                    warn(&mut diagnostics, "CONFLICTING_PATTERN_NAMES");
+                                    pattern_poison =
+                                        Some(pattern_poison.unwrap_or("CONFLICTING_PATTERN_NAMES"));
+                                } else {
+                                    return failed("CONFLICTING_PATTERN_NAMES");
+                                }
+                            } else {
+                                pattern_names.insert(pattern_id, name);
+                            }
+                        }
+                        Err(_) if soft => {
+                            warn(&mut diagnostics, "INVALID_PATTERN_NAME");
+                            pattern_poison = Some(pattern_poison.unwrap_or("INVALID_PATTERN_NAME"));
+                        }
+                        Err(_) => return failed("INVALID_PATTERN_NAME"),
+                    }
+                } else if soft {
+                    warn(&mut diagnostics, "PATTERN_NAME_WITHOUT_ID");
+                    pattern_poison = Some(pattern_poison.unwrap_or("PATTERN_NAME_WITHOUT_ID"));
+                } else {
                     return failed("PATTERN_NAME_WITHOUT_ID");
-                };
-                let Ok(name) = utf16_text(data) else {
-                    return failed("INVALID_PATTERN_NAME");
-                };
-                if pattern_names
-                    .get(&pattern_id)
-                    .is_some_and(|old| old != &name)
-                {
-                    return failed("CONFLICTING_PATTERN_NAMES");
                 }
-                pattern_names.insert(pattern_id, name);
             }
-            233 if known_pattern_build(version.as_deref()) => {
+            233 if pattern_layout => {
                 if playlist_payload.is_some() {
                     multiple_playlist_payloads = true;
                 } else {
@@ -760,20 +853,52 @@ fn parse_bytes_with_policy(
                 {
                     return failed("INVALID_SAVED_VERSION");
                 }
-                if !accept_saved_version(s) {
-                    return unsupported_version(s);
+                era = era::Era::from_version(s);
+                text_utf16 = era.text_is_utf16();
+                if generic {
+                    build_verified = supported_saved_version(s);
+                    soft = !build_verified;
+                    pattern_layout = era == era::Era::Fl2026;
+                    if soft {
+                        diagnostics.push(json!({
+                            "code": if era.is_known() {
+                                "UNVERIFIED_SAVED_BUILD"
+                            } else {
+                                "UNKNOWN_SAVED_ERA"
+                            },
+                            "savedVersion": s,
+                            "era": era.name(),
+                        }));
+                    }
+                } else {
+                    if !accept_saved_version(s) {
+                        return unsupported_version(s);
+                    }
+                    build_verified = supported_saved_version(s);
+                    pattern_layout = s == "26.1.0.5530";
                 }
                 version = Some(s.to_owned());
             }
             156 => {
-                if tempo.is_some() {
-                    return failed("MULTIPLE_BASE_TEMPOS");
-                }
                 let bpm = le_u32(data) as f64 / 1000.0;
-                if !(1.0..=999.0).contains(&bpm) {
-                    return failed("INVALID_BASE_TEMPO");
+                if tempo.is_some() {
+                    if soft {
+                        warn(&mut diagnostics, "MULTIPLE_BASE_TEMPOS");
+                        tempo_poison = Some(tempo_poison.unwrap_or("MULTIPLE_BASE_TEMPOS"));
+                        tempo = None;
+                    } else {
+                        return failed("MULTIPLE_BASE_TEMPOS");
+                    }
+                } else if !(1.0..=999.0).contains(&bpm) {
+                    if soft {
+                        warn(&mut diagnostics, "INVALID_BASE_TEMPO");
+                        tempo_poison = Some(tempo_poison.unwrap_or("INVALID_BASE_TEMPO"));
+                    } else {
+                        return failed("INVALID_BASE_TEMPO");
+                    }
+                } else if tempo_poison.is_none() {
+                    tempo = Some(bpm);
                 }
-                tempo = Some(bpm);
             }
             203 if current_channel.is_some() => {
                 let Some(index) = current_channel.and_then(|context| context.resolve(&channels))
@@ -781,27 +906,40 @@ fn parse_bytes_with_policy(
                     continue;
                 };
                 if channels[index].name.is_some() {
-                    return failed("MULTIPLE_CHANNEL_NAMES");
-                }
-                let Ok(name) = utf16_text(data) else {
+                    if soft {
+                        warn(&mut diagnostics, "MULTIPLE_CHANNEL_NAMES");
+                        name_poison.entry(index).or_insert("MULTIPLE_CHANNEL_NAMES");
+                    } else {
+                        return failed("MULTIPLE_CHANNEL_NAMES");
+                    }
+                } else if let Ok(name) = decoded_text(data, text_utf16) {
+                    channels[index].name = Some(name);
+                } else if soft {
+                    let code = if text_utf16 {
+                        "INVALID_CHANNEL_NAME"
+                    } else {
+                        "TEXT_ENCODING_UNVERIFIED"
+                    };
+                    warn(&mut diagnostics, code);
+                    name_poison.entry(index).or_insert(code);
+                } else {
                     return failed("INVALID_CHANNEL_NAME");
-                };
-                channels[index].name = Some(name);
+                }
             }
-            201 if plugin_channel_scope && known_pattern_build(version.as_deref()) => {
+            201 if plugin_channel_scope && pattern_layout => {
                 let Some(index) = current_channel.and_then(|context| context.resolve(&channels))
                 else {
                     continue;
                 };
                 channels[index].generator_event = match &channels[index].generator_event {
-                    GeneratorEvent::Missing => match utf16_text(data) {
+                    GeneratorEvent::Missing => match decoded_text(data, text_utf16) {
                         Ok(name) => GeneratorEvent::Name(name),
                         Err(_) => GeneratorEvent::Invalid,
                     },
                     _ => GeneratorEvent::Multiple,
                 };
             }
-            234 if plugin_channel_scope && known_pattern_build(version.as_deref()) => {
+            234 if plugin_channel_scope && pattern_layout => {
                 if let Some(index) = current_channel.and_then(|context| context.resolve(&channels))
                 {
                     let channel = &mut channels[index];
@@ -818,16 +956,34 @@ fn parse_bytes_with_policy(
                     continue;
                 };
                 if channels[index].sample.is_some() {
-                    return failed("MULTIPLE_SAMPLE_REFERENCES");
-                }
-                let Ok(reference) = utf16_text(data) else {
+                    if soft {
+                        warn(&mut diagnostics, "MULTIPLE_SAMPLE_REFERENCES");
+                        sample_poison
+                            .entry(index)
+                            .or_insert("MULTIPLE_SAMPLE_REFERENCES");
+                    } else {
+                        return failed("MULTIPLE_SAMPLE_REFERENCES");
+                    }
+                } else if let Ok(reference) = decoded_text(data, text_utf16) {
+                    if !reference.is_empty() {
+                        channels[index].sample = Some(reference);
+                    }
+                } else if soft {
+                    let code = if text_utf16 {
+                        "INVALID_SAMPLE_REFERENCE"
+                    } else {
+                        "TEXT_ENCODING_UNVERIFIED"
+                    };
+                    warn(&mut diagnostics, code);
+                    sample_poison.entry(index).or_insert(code);
+                } else {
                     return failed("INVALID_SAMPLE_REFERENCE");
-                };
-                if !reference.is_empty() {
-                    channels[index].sample = Some(reference);
                 }
             }
             255 => diagnostics.push(json!({"code":"UNSUPPORTED_EVENT","eventId":255})),
+            // Generic walker: every other event id is skipped by its checked
+            // length. Unknown/future events never abort the walk; observers
+            // above may still learn from layout events they recognize.
             _ => {}
         }
     }
@@ -836,13 +992,18 @@ fn parse_bytes_with_policy(
     }
     let channel_count = channels.len();
     let (project_created_local, fl_studio_time_spent_ms) = project_info.into_fields();
-    let plugin_references = match plugins.into_field(|index| {
-        channels
-            .get(index)
-            .is_some_and(|channel| channel.channel_type == ChannelType::Sampler)
-    }) {
-        Ok(value) => value,
-        Err(code) => return failed(code),
+    let plugin_references = if let Some(code) = plugin_poison {
+        field("unsupported", Value::Null, Some(code))
+    } else {
+        match plugins.into_field(|index| {
+            channels
+                .get(index)
+                .is_some_and(|channel| channel.channel_type == ChannelType::Sampler)
+        }) {
+            Ok(value) => value,
+            Err(code) if soft => field("unsupported", Value::Null, Some(code)),
+            Err(code) => return failed(code),
+        }
     };
     let channel_types = channels
         .iter()
@@ -857,9 +1018,9 @@ fn parse_bytes_with_policy(
         .map(|channel| std::mem::take(&mut channel.generator_event))
         .collect::<Vec<_>>();
     let pattern_note_sequences =
-        pattern_notes.sequences(version.as_deref(), header_ppq, &pattern_ids, &channels);
+        pattern_notes.sequences(pattern_layout, header_ppq, &pattern_ids, &channels);
     let (playlist_clips, playlist_end_tick) = match playlist_pattern_clips(
-        version.as_deref(),
+        pattern_layout,
         playlist_payload.as_deref(),
         multiple_playlist_payloads,
         &pattern_ids,
@@ -872,8 +1033,12 @@ fn parse_bytes_with_policy(
         .into_iter()
         .map(|channel| channel.sample)
         .collect::<Vec<_>>();
-    let infer_sampler_default = known_sampler_default_build(version.as_deref());
-    let pattern_count = if !known_pattern_build(version.as_deref()) {
+    // Sampler-label inference stays qualified to the two verified builds;
+    // unverified builds never invent a default label.
+    let infer_sampler_default = !soft && known_sampler_default_build(version.as_deref());
+    let pattern_count = if let Some(code) = pattern_poison {
+        field("unsupported", Value::Null, Some(code))
+    } else if !pattern_layout {
         field(
             "unsupported",
             Value::Null,
@@ -886,7 +1051,9 @@ fn parse_bytes_with_policy(
     } else {
         field("extracted", json!(pattern_ids.len()), None)
     };
-    let pattern_names = if !known_pattern_build(version.as_deref()) {
+    let pattern_names = if let Some(code) = pattern_poison {
+        field("unsupported", Value::Null, Some(code))
+    } else if !pattern_layout {
         field(
             "unsupported",
             Value::Null,
@@ -962,38 +1129,68 @@ fn parse_bytes_with_policy(
         Some(value) => field("extracted", json!(value), None),
         None => field("unavailable", Value::Null, Some("SAVED_VERSION_ABSENT")),
     };
-    let (mixer_insert_count, mixer_insert_names) = mixer_inserts.summary(version.as_deref());
-    let base_tempo = match tempo {
-        Some(value) => field("extracted", json!(value), None),
-        None => field("unavailable", Value::Null, Some("BASE_TEMPO_ABSENT")),
+    let (mixer_insert_count, mixer_insert_names) = mixer_inserts.summary(pattern_layout);
+    let base_tempo = if let Some(code) = tempo_poison {
+        field("unavailable", Value::Null, Some(code))
+    } else {
+        match tempo {
+            Some(value) => field("extracted", json!(value), None),
+            None => field("unavailable", Value::Null, Some("BASE_TEMPO_ABSENT")),
+        }
     };
     let channel_generator_names =
-        channel_generator_names_json(version.as_deref(), channel_types.clone(), generator_events);
-    let channel_names = channel_names_json(names, channel_types, infer_sampler_default);
-    let sample_references = if samples.iter().all(Option::is_some) {
+        channel_generator_names_json(pattern_layout, channel_types.clone(), generator_events);
+    let channel_names = if name_poison.is_empty() {
+        channel_names_json(names, channel_types, infer_sampler_default)
+    } else {
+        let reason = *name_poison.values().next().expect("non-empty poison");
+        json!({
+            "status":"unavailable", "reason":reason,
+            "items":names.into_iter().enumerate().map(|(index, name)| match name {
+                Some(value) => field("extracted",json!(value),None),
+                None => field(
+                    "unavailable",
+                    Value::Null,
+                    Some(name_poison.get(&index).copied().unwrap_or("CHANNEL_NAME_NOT_STORED")),
+                ),
+            }).collect::<Vec<_>>()
+        })
+    };
+    let sample_references = if sample_poison.is_empty() && samples.iter().all(Option::is_some) {
         field(
             "extracted",
             json!(samples.into_iter().flatten().collect::<Vec<_>>()),
             None,
         )
     } else {
+        let reason = sample_poison
+            .values()
+            .next()
+            .copied()
+            .unwrap_or("SAMPLE_REFERENCE_NOT_STORED");
         json!({
-            "status":"unavailable", "reason":"SAMPLE_REFERENCE_NOT_STORED",
-            "items":samples.into_iter().map(|sample| match sample {
+            "status":"unavailable", "reason":reason,
+            "items":samples.into_iter().enumerate().map(|(index, sample)| match sample {
                 Some(value) => field("extracted",json!(value),None),
-                None => field("unavailable",Value::Null,Some("SAMPLE_REFERENCE_NOT_STORED")),
+                None => field(
+                    "unavailable",
+                    Value::Null,
+                    Some(sample_poison.get(&index).copied().unwrap_or("SAMPLE_REFERENCE_NOT_STORED")),
+                ),
             }).collect::<Vec<_>>()
         })
     };
     json!({
         "outcome":if diagnostics.is_empty() {"complete"} else {"partial"},
         "savedVersion":saved_version,
+        "savedEra":era.name(),
+        "buildVerified":build_verified,
         "baseTempoBpm":base_tempo,
         "channelCount":field("extracted",json!(channel_count),None),
         "patternCount":pattern_count,
-        "patternNoteCounts":pattern_notes.summary(version.as_deref(), &pattern_ids),
+        "patternNoteCounts":pattern_notes.summary(pattern_layout, &pattern_ids),
         "patternNoteSequences":pattern_note_sequences,
-        "automationCounts":automation_counts.summary(version.as_deref()),
+        "automationCounts":automation_counts.summary(pattern_layout),
         "mixerInsertCount":mixer_insert_count,
         "mixerInsertNames":mixer_insert_names,
         "patternNames":pattern_names,

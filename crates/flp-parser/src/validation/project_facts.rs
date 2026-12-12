@@ -594,6 +594,16 @@ pub fn validate_project_reply(
             return Ok(ValidatedProjectReply::Failed(code));
         }
         ValidatedReply::UnsupportedSavedVersion(value) => {
+            // Generic fail-soft replies (outcome complete/partial) carry
+            // untrusted extension fields that validation discards wholesale;
+            // only the legacy hard-refusal shape (outcome unsupported) gets
+            // the terminal extension checks below.
+            let generic = raw
+                .as_ref()
+                .is_some_and(|value| value["outcome"] != "unsupported");
+            if generic {
+                return Ok(ValidatedProjectReply::UnsupportedSavedVersion(value));
+            }
             if capabilities.automation_counts {
                 automation_counts::terminal(
                     &raw.as_ref().ok_or(ValidationError::InvalidReply)?["automationCounts"],

@@ -146,7 +146,9 @@ fn absent_and_other_builds_never_invent_zero_or_defaults() {
         assert_eq!(raw["mixerInsertCount"], raw["mixerInsertNames"]);
     }
     let raw = parse_bytes(&stream(&[(199, b"99.1.0.1\0".to_vec())]));
-    assert_eq!(raw["outcome"], "unsupported");
+    // Generic walker: an unknown-era file partially parses with a warning;
+    // the mixer fields themselves stay unsupported, never zero/defaults.
+    assert_eq!(raw["outcome"], "partial");
     assert_eq!(
         raw["mixerInsertNames"]["reason"],
         "MIXER_INSERT_UNVERIFIED_BUILD"
