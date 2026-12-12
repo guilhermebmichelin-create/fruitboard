@@ -36,12 +36,24 @@ for (const [name, consumerRequire] of consumers) {
     const { Minimatch } = consumerRequire("minimatch");
     // Eight split points reproduce the amplification without a large fixture.
     // The configured limit must also cover optimization-created patterns.
+    // minimatch 11.0.8 fails closed with a RangeError on this adversarial
+    // pattern instead of returning a bounded set; either outcome proves the
+    // expansion stays bounded.
     const pattern = Array(8).fill("**/../segment/leaf").join("/");
-    const bounded = new Minimatch(pattern, {
-      optimizationLevel: 2,
-      braceExpandMax: 8,
-    });
-    assert.ok(bounded.set.length > 0 && bounded.set.length <= 8);
+    let boundedSets = null;
+    try {
+      const bounded = new Minimatch(pattern, {
+        optimizationLevel: 2,
+        braceExpandMax: 8,
+      });
+      boundedSets = bounded.set;
+    } catch (error) {
+      assert.ok(error instanceof RangeError);
+      assert.match(error.message, /too many patterns/);
+    }
+    if (boundedSets !== null) {
+      assert.ok(boundedSets.length > 0 && boundedSets.length <= 8);
+    }
 
     const sources = new Minimatch("src/**/*.{ts,tsx}", { dot: true });
     assert.equal(sources.match("src/library/ProjectDetailsPanel.tsx"), true);
