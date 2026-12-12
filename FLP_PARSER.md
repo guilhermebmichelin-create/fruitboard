@@ -646,7 +646,7 @@ This document identifies the issue; it is not legal advice.
   out of date. Upstream PyFLP (`demberto/PyFLP`) is unmaintained since
   mid-2023, but the community fork **`pyflp-community` 2.3.0 was released
   10 Dec 2026** and parses real FL 24.1, 25.1, 25.2 and 26.x files.
-  Source: https://pypi.org/project/pyflp-community/2.3.0/ ;
+  Source: <https://pypi.org/project/pyflp-community/2.3.0/> ;
   research report §1.
 - "Its stable release returned no complete parse on the approved corpus" was
   true for upstream 2.2.1 on the 2026-09-04 research clone. It is **no longer
@@ -683,7 +683,7 @@ This document identifies the issue; it is not legal advice.
   build, so coverage should grow **per era**, with one genuine save per era
   verifying the era's framing. The allowlist itself is a **provisional safety
   constraint, not a property of the format**.
-- Sources: research report §2 (era table); https://fileformats.org/audio/music-project/flp/
+- Sources: research report §2 (era table); <https://fileformats.org/audio/music-project/flp/>
   ("most versions only add" events).
 
 **Era table (research report §2, for the annotation note):**
@@ -718,7 +718,7 @@ changes):
 > generic reader can skip. Only a handful of changes break framing — the era
 > table in annotation 2. New/unknown events therefore do not abort parsing;
 > they are skipped or carried opaquely, as long as framing (event sizes) is
-> correct. Sources: research report §2; https://fileformats.org/audio/music-project/flp/
+> correct. Sources: research report §2; <https://fileformats.org/audio/music-project/flp/>
 
 ---
 
@@ -737,15 +737,15 @@ changes):
   simple natives. A generic parser carries those blobs opaquely and extracts
   only wrapper name/vendor/path. Per-plugin decoding (e.g. Serum state) is a
   separate reverse-engineering project per plugin.
-- Sources: research report §4; https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md ;
-  https://pypi.org/project/flpkit/ ("It does not decode plugin state or the
+- Sources: research report §4; <https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md> ;
+  <https://pypi.org/project/flpkit/> ("It does not decode plugin state or the
   mixer graph: plugin tuples are captured and spliced as opaque data").
 - Security note from the research (for the same annotation): FL Studio
   < 2026.2 has a code-execution bug in the shared bitmap parser reachable
   from plugin state inside crafted .flp/.zip files. A read-only metadata
   parser must not inflate or interpret untrusted plugin blobs beyond
   length-skipping — which is exactly what the current checked-length skip
-  does. Source: https://support.image-line.com/action/knowledgebase?ans=1020
+  does. Source: <https://support.image-line.com/action/knowledgebase?ans=1020>
 
 ---
 
@@ -753,7 +753,7 @@ changes):
 
 **ORIGINAL (verbatim):**
 
-> 4. **Older saves.** Compare the older playlist record layout and note and
+> 4\. **Older saves.** Compare the older playlist record layout and note and
 > curve fields against independent observations for each exact build.
 > Add paired positive and negative controls before enabling those fields.
 > Track in #399.
@@ -796,7 +796,7 @@ changes):
 - "Run the same corpus against stable PyFLP" — stable upstream PyFLP (2.2.1,
   2023) cannot parse FL 24+. Current oracle: **pyflp-community 2.3.0**
   (10 Dec 2026), which parses real FL 24.1/25.1/25.2 and 26.x.
-  Source: https://pypi.org/project/pyflp-community/2.3.0/
+  Source: <https://pypi.org/project/pyflp-community/2.3.0/>
 - "empty/minimal projects from representative FL versions" — re-scope the
   corpus **by era, not by version list**: one ground-truth fixture set per
   era (empty, notes, playlist, markers, mixer), following the community
@@ -805,7 +805,7 @@ changes):
 - Add a second reference implementation for cross-checks: **flpkit 0.9.0
   (MIT, zero deps)**, whose model is "detect, don't assume" — playlist
   stride detected per blob from the `pattern_base` signature, never from a
-  version table. Source: https://pypi.org/project/flpkit/
+  version table. Source: <https://pypi.org/project/flpkit/>
 - The rest of the P0-A text (per-field recording, acceptance is field-specific
   not "the file parsed") is `[STILL CURRENT]`.
 
@@ -818,7 +818,7 @@ changes):
 Three descriptions of event 172 (0xAC) exist and disagree in framing:
 
 - flpdiff: 3-byte payload on FL 25 (FL25.2.4.4960, macOS).
-  Source: https://github.com/dawhubapp/flpdiff/blob/HEAD/docs/fl-format/flp-format-spec.md
+  Source: <https://github.com/dawhubapp/flpdiff/blob/HEAD/docs/fl-format/flp-format-spec.md>
 - pyflp-community: 0xAC is a u32 ID whose top nibble gives payload width.
 - flpkit: 1-byte override on FL 2026.
 - The repo's own #401 probe already reproduces the ambiguity on approved
@@ -837,7 +837,7 @@ genuine FL 25 / FL 2026 fixture.
 
 **ANNOTATION — `[GAP — NOTE TO ADD]` (UNVERIFIED, do not state as fact):**
 
-> **UNVERIFIED —** The Wit project (`sep-lab/Wit`, https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md)
+> **UNVERIFIED —** The Wit project (`sep-lab/Wit`, <https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md>)
 > claims FL 25 adds an offset-dependent obfuscation keystream over scalar
 > events. Wit itself labels the claim "[cited]" (not verified). It is
 > contradicted in effect by PyFLP-community, flpkit and flpdiff all parsing
@@ -865,8 +865,8 @@ genuine FL 25 / FL 2026 fixture.
 > differential tests over ground-truth fixtures per era; treat plugin state
 > as opaque bytes, exposing only identity/name/path.
 >
-> Sources: research report §Summary and §3; https://pypi.org/project/flpkit/ ;
-> https://pypi.org/project/pyflp-community/2.3.0/
+> Sources: research report §Summary and §3; <https://pypi.org/project/flpkit/> ;
+> <https://pypi.org/project/pyflp-community/2.3.0/>
 
 **ANNOTATION — `[DECISION — APPROVED 2026-12-11]` (fail-soft vs fail-closed):**
 

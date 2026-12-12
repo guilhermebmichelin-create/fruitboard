@@ -143,8 +143,8 @@ Sources: research report §1 and §5.
   (26 Oct 2026, MIT, zero deps; live-verified against FL Studio 2026;
   differential vs PyFLP on 164 projects). The review is literature-level,
   not Fruitboard qualification. Sources: research report §1;
-  https://pypi.org/project/pyflp-community/2.3.0/ ;
-  https://pypi.org/project/flpkit/
+  <https://pypi.org/project/pyflp-community/2.3.0/> ;
+  <https://pypi.org/project/flpkit/>
 
 ---
 
@@ -184,7 +184,7 @@ Sources: research report §1 and §5.
 > 0xAC-fixed parse of a FL 25 fixture before relying on FL 25 scalars.**
 > Treat as unresolved, not as a ceiling.
 >
-> Source: research report §Summary and §4; https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md
+> Source: research report §Summary and §4; <https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md>
 
 ---
 
@@ -192,7 +192,7 @@ Sources: research report §1 and §5.
 
 **ORIGINAL (verbatim, item 5 of "Updated next work"):**
 
-> 5. Keep the production allowlist, limits, unsupported states and current report
+> 5\. Keep the production allowlist, limits, unsupported states and current report
 > unchanged until genuine-file checks justify a separately reviewed expansion.
 
 **ANNOTATION — `[STILL CURRENT]`:**

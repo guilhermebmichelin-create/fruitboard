@@ -184,7 +184,7 @@ or enumerate the owner's personal project roots to fill a coverage row.
   field support still stays per-field and per-evidence. The rule as written
   remains in force until an era is qualified; this annotation proposes the
   replacement rule, it does not enact it.
-- Sources: research report §2 (era table); https://fileformats.org/audio/music-project/flp/
+- Sources: research report §2 (era table); <https://fileformats.org/audio/music-project/flp/>
 
 ---
 
@@ -239,7 +239,7 @@ or enumerate the owner's personal project roots to fill a coverage row.
   (delta-encoded f64, verified point-identical to PyFLP across 1,100 blobs),
   while creating a new automation clip is out of scope until the target-link
   bytes are decoded. That is a lead for #324, not a qualified Fruitboard
-  grammar. Source: research report §4; https://pypi.org/project/flpkit/ ;
+  grammar. Source: research report §4; <https://pypi.org/project/flpkit/> ;
   already noted in `docs/research/flp-version-literature-399.md`.
 
 ---
@@ -253,7 +253,7 @@ or enumerate the owner's personal project roots to fill a coverage row.
   close** — per-plugin layout (VST chunks, zlib native presets, fixed structs
   for simple natives); carried as opaque bytes with only identity/name/path
   exposed. The current "skipped by checked lengths" behavior is the policy.
-  Sources: research report §4; https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md
+  Sources: research report §4; <https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md>
 - Related: the "Top-level plugin references" row ("No approved external VST
   wrapper fixture") is `[STILL CURRENT]`; note that for VSTs the Fruity
   Wrapper exposes name, vendor, DLL path and FourCC/GUID generically —
@@ -288,6 +288,6 @@ or enumerate the owner's personal project roots to fill a coverage row.
 > section beside "Saved-build coverage", listing the ~8 format eras
 > (FL 1–5, 6–8, 9–11.4, 11.5–12, 20, 21, 2024/2025, 2026) with status
 > "not tested" for each and what would qualify it (one genuine save per era
-> + oracle differential). The existing three-build table stays as the
+> \+ oracle differential). The existing three-build table stays as the
 > verified baseline; the era section records the direction of travel, not
 > a support claim.

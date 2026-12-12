@@ -75,13 +75,13 @@ blocking should be avoided.
     late 1990s; breaking changes are rare and era-banded (~8 eras in 27
     years), not per build.
   - pyflp-community 2.3.0 (10 Dec 2026,
-    https://pypi.org/project/pyflp-community/2.3.0/) parses real FL 24.1,
+    <https://pypi.org/project/pyflp-community/2.3.0/>) parses real FL 24.1,
     25.1, 25.2 and 26.x projects — proof one generic parser covers those
     builds.
-  - flpkit 0.9.0 (MIT, https://pypi.org/project/flpkit/) goes further with
+  - flpkit 0.9.0 (MIT, <https://pypi.org/project/flpkit/>) goes further with
     "detect, don't assume": playlist stride detected per blob via the
     `pattern_base` signature, records templated from the same file.
-  - Best spec: https://fileformats.org/audio/music-project/flp/ and the
+  - Best spec: <https://fileformats.org/audio/music-project/flp/> and the
     flpdiff clean-room FL 25 spec.
   - Hard ceiling is semantic, not structural: plugin state is per-plugin
     opaque (Wit measured 96.7% of one file's bytes as opaque

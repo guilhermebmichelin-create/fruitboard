@@ -216,7 +216,7 @@ and all prior evidence.
 - Still accurate as a statement of current coverage. The annotation to add
   beside it: the 3-build boundary is a **provisional safety constraint, not
   a property of the format** — breaking changes are era-banded (~8 eras in
-  27 years). Source: research report §2; https://fileformats.org/audio/music-project/flp/
+  27 years). Source: research report §2; <https://fileformats.org/audio/music-project/flp/>
 
 ---
 
@@ -277,7 +277,7 @@ and all prior evidence.
 > Add after the GUI-expectation registration step:
 >
 > **(a) Oracle differential.** Run the same genuine save through
-> **pyflp-community 2.3.0** (https://pypi.org/project/pyflp-community/2.3.0/,
+> **pyflp-community 2.3.0** (<https://pypi.org/project/pyflp-community/2.3.0/>,
 > 10 Dec 2026 — parses real FL 24.1/25.1/25.2 and 26.x) and compare
 > field-by-field with the Rust decoder's output and with the GUI
 > expectations (Rust vs. oracle vs. GUI). PyFLP-community is a **test-time
@@ -288,7 +288,7 @@ and all prior evidence.
 > **detected from the file** or taken from a version table: playlist stride
 > via the `pattern_base`=20480 signature, note size, text encoding
 > (single-byte vs UTF-16LE), event-172 width. Prefer detection (flpkit
-> model: "detect, don't assume", https://pypi.org/project/flpkit/).
+> model: "detect, don't assume", <https://pypi.org/project/flpkit/>).
 > A framing decision that only a version table supports is flagged as
 > weaker evidence.
 >

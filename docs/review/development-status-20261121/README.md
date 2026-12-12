@@ -127,7 +127,7 @@ owner accepts the [Phase 3 checkpoint](../phase3-qualification-306/checkpoint.md
 
 **ORIGINAL (verbatim):**
 
-> 3. Resume [cross-build work](../../research/cross-build-candidates-411.md)
+> 3\. Resume [cross-build work](../../research/cross-build-candidates-411.md)
 > when the exact 26.1.1.5547 and 25.2.4.5242 installers are available. Record
 > GUI expectations before using the research decoder on genuine saves. Review
 > each field before proposing any production support expansion.
@@ -153,7 +153,7 @@ owner accepts the [Phase 3 checkpoint](../phase3-qualification-306/checkpoint.md
 > Add to the resume-cross-build step:
 >
 > **(a) Oracle differential.** Compare the Rust decoder's output field by
-> field against **pyflp-community 2.3.0** (https://pypi.org/project/pyflp-community/2.3.0/,
+> field against **pyflp-community 2.3.0** (<https://pypi.org/project/pyflp-community/2.3.0/>,
 > 10 Dec 2026) and against the GUI expectations (Rust vs. oracle vs. GUI).
 > Oracle-only (GPL-3.0; ADR-002 and P0-C unchanged).
 >
@@ -161,7 +161,7 @@ owner accepts the [Phase 3 checkpoint](../phase3-qualification-306/checkpoint.md
 > detected from the file (playlist stride via `pattern_base`=20480,
 > note size, text encoding, event-172 width) or taken from a version table.
 > Prefer detection (flpkit model: "detect, don't assume",
-> https://pypi.org/project/flpkit/).
+> <https://pypi.org/project/flpkit/>).
 
 ---
 
