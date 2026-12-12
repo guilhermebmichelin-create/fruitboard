@@ -712,7 +712,11 @@ fn header_count_must_match_channel_events_before_reporting_a_count() {
 }
 
 #[test]
-fn unverified_saved_build_is_explicitly_unsupported() {
+fn unverified_saved_build_partially_parses_with_a_warning() {
+    // Constructed bytes only: a future-era version string over an empty
+    // event stream. The generic walker must not hard-refuse the file; it
+    // reports the version, warns about the unknown era, and leaves every
+    // layout-dependent field unsupported instead of inventing values.
     let version = b"27.0.0.1\0";
     let mut bytes = b"FLhd".to_vec();
     bytes.extend_from_slice(&6_u32.to_le_bytes());
@@ -723,10 +727,20 @@ fn unverified_saved_build_is_explicitly_unsupported() {
     bytes.push(version.len() as u8);
     bytes.extend_from_slice(version);
     let parsed = parse_bytes(&bytes);
-    assert_eq!(parsed["outcome"], "unsupported");
+    assert_eq!(parsed["outcome"], "partial");
     assert_eq!(parsed["savedVersion"]["value"], "27.0.0.1");
-    assert_eq!(parsed["channelNames"]["status"], "unsupported");
-    assert_eq!(parsed["channelCount"]["status"], "unsupported");
+    assert_eq!(parsed["savedEra"], "UNKNOWN");
+    assert_eq!(parsed["buildVerified"], false);
+    assert!(
+        parsed["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["code"] == "UNKNOWN_SAVED_ERA"),
+        "{parsed}"
+    );
+    assert_eq!(parsed["channelCount"]["status"], "extracted");
+    assert_eq!(parsed["channelCount"]["value"], 0);
     assert_eq!(parsed["patternCount"]["status"], "unsupported");
     assert_eq!(parsed["channelGeneratorNames"]["status"], "unsupported");
 }

@@ -74,7 +74,13 @@ impl AutomationCounts {
     fn observe_layout(&mut self, id: u8, payload: &[u8]) -> Option<()> {
         match id {
             199 => {
-                if self.version_seen || self.seen != 0 || payload != b"26.1.0.5530\0" {
+                let saved = payload.strip_suffix(b"\0").unwrap_or(payload);
+                let era_ok = std::str::from_utf8(saved)
+                    .map(|version| {
+                        crate::era::Era::from_version(version) == crate::era::Era::Fl2026
+                    })
+                    .unwrap_or(false);
+                if self.version_seen || self.seen != 0 || !era_ok {
                     return None;
                 }
                 self.version_seen = true;
@@ -163,8 +169,8 @@ impl AutomationCounts {
         Some(())
     }
 
-    pub fn summary(&self, version: Option<&str>) -> Value {
-        if version != Some(BUILD) {
+    pub fn summary(&self, layout_qualified: bool) -> Value {
+        if !layout_qualified {
             return crate::field("unavailable", Value::Null, Some(UNVERIFIED_BUILD));
         }
         if !self.active || !self.playlist_seen {

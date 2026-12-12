@@ -34,9 +34,23 @@ fn project(build: &str, width: usize) -> Vec<u8> {
 }
 
 #[test]
-fn default_parser_stays_strict_even_with_the_research_feature() {
+fn default_parser_is_generic_while_research_inspect_stays_strict() {
     let bytes = project("25.2.4.4960", 3);
-    assert_eq!(parse_bytes(&bytes)["code"], "UNSUPPORTED_SAVED_VERSION");
+    // Production parse_bytes is the generic walker: an unverified build
+    // partially parses with a warning instead of a hard refusal. The
+    // research inspect() below keeps its exact-profile strict admission.
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["outcome"], "partial");
+    assert_eq!(parsed["savedEra"], "FL2024_TO_2025");
+    assert_eq!(parsed["buildVerified"], false);
+    assert_eq!(parsed["baseTempoBpm"]["value"], 130.0);
+    assert!(
+        parsed["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["code"] == "UNVERIFIED_SAVED_BUILD")
+    );
     let profile = Profile::new("25.2.4.4960", Event172Width::Three).unwrap();
     let result = inspect(&bytes, &profile);
     assert_eq!(result["decoderOutcome"], "complete");
@@ -57,7 +71,7 @@ fn default_parser_stays_strict_even_with_the_research_feature() {
     ] {
         assert!(result.get(absent).is_none(), "{absent}");
     }
-    assert_eq!(parse_bytes(&bytes)["code"], "UNSUPPORTED_SAVED_VERSION");
+    assert_eq!(parse_bytes(&bytes)["outcome"], "partial");
 }
 
 #[test]

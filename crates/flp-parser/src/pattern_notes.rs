@@ -115,23 +115,23 @@ impl<'a> PatternNotes<'a> {
     }
     pub(crate) fn sequences(
         &self,
-        build: Option<&str>,
+        layout_qualified: bool,
         ppq: u16,
         ids: &BTreeSet<u16>,
         channels: &[crate::Channel],
     ) -> Value {
         crate::pattern_note_sequences::summary(
-            build,
+            layout_qualified,
             ppq,
-            &self.summary(build, ids),
+            &self.summary(layout_qualified, ids),
             &self.payloads,
             channels,
             self.limit_exceeded || self.candidates > crate::MAX_DETAILED_NOTES_TOTAL,
         )
     }
-    pub(crate) fn summary(&self, build: Option<&str>, ids: &BTreeSet<u16>) -> Value {
+    pub(crate) fn summary(&self, layout_qualified: bool, ids: &BTreeSet<u16>) -> Value {
         let absent = |status, reason| json!({"status":status,"reason":reason,"coverage":COVERAGE});
-        if build != Some("26.1.0.5530") {
+        if !layout_qualified {
             return absent("unsupported", "PATTERN_NOTES_UNVERIFIED_BUILD");
         }
         if self.limit_exceeded {

@@ -691,6 +691,15 @@ pub fn validate_reply(
         empty_diagnostics(&value)?;
         return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
     }
+    if matches!(outcome, "complete" | "partial") && !crate::supported_saved_version(&saved_version)
+    {
+        // Generic fail-soft reply for an unverified build. The parser may
+        // partially read such a file, but native validation still refuses
+        // to trust or persist it: every field is discarded and the typed
+        // unsupported-version result is preserved, exactly as before.
+        generic_unverified(&value, capabilities)?;
+        return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
+    }
     if !matches!(outcome, "complete" | "partial")
         || value.get("code").is_some()
         || !crate::supported_saved_version(&saved_version)
@@ -771,6 +780,84 @@ pub fn validate_reply(
         content_sha256,
         diagnostics,
     }))
+}
+
+/// Structural checks for a generic fail-soft reply on an unverified build.
+/// Field values are intentionally not trusted or retained; this only
+/// proves the envelope is a bounded, well-formed partial parse carrying
+/// the required unverified-build/unknown-era warning.
+fn generic_unverified(
+    value: &Value,
+    capabilities: &ParserCapabilities,
+) -> Result<(), ValidationError> {
+    const GENERIC_CODES: &[&str] = &[
+        "UNVERIFIED_SAVED_BUILD",
+        "UNKNOWN_SAVED_ERA",
+        "UNSUPPORTED_EVENT",
+        "INVALID_BASE_TEMPO",
+        "MULTIPLE_BASE_TEMPOS",
+        "INVALID_CHANNEL_NAME",
+        "MULTIPLE_CHANNEL_NAMES",
+        "INVALID_SAMPLE_REFERENCE",
+        "MULTIPLE_SAMPLE_REFERENCES",
+        "INVALID_PATTERN_ID",
+        "PATTERN_COUNT_LIMIT",
+        "INVALID_PATTERN_NAME",
+        "CONFLICTING_PATTERN_NAMES",
+        "PATTERN_NAME_WITHOUT_ID",
+        "TEXT_ENCODING_UNVERIFIED",
+        "PLUGIN_REFERENCE_LIMIT",
+    ];
+    if value.get("code").is_some() || value["buildVerified"] != false {
+        return Err(ValidationError::InvalidReply);
+    }
+    match value["savedEra"].as_str() {
+        Some(
+            "FL1_TO_5" | "FL6_TO_8" | "FL9_TO_11_EARLY" | "FL11_5_TO_19" | "FL20" | "FL21_TO_23"
+            | "FL2024_TO_2025" | "FL2026" | "UNKNOWN",
+        ) => {}
+        _ => return Err(ValidationError::InvalidReply),
+    }
+    let event_count = value["eventCount"]
+        .as_u64()
+        .ok_or(ValidationError::InvalidReply)?;
+    if event_count == 0 || event_count > capabilities.max_events {
+        return Err(ValidationError::LimitExceeded);
+    }
+    for name in INITIAL_FIELDS {
+        let status = value[name]["status"]
+            .as_str()
+            .ok_or(ValidationError::InvalidReply)?;
+        if !matches!(
+            status,
+            "extracted" | "inferred" | "unavailable" | "unsupported"
+        ) {
+            return Err(ValidationError::InvalidReply);
+        }
+    }
+    let raw_diagnostics = value["diagnostics"]
+        .as_array()
+        .ok_or(ValidationError::InvalidReply)?;
+    if raw_diagnostics.len() > MAX_DIAGNOSTICS || raw_diagnostics.len() as u64 > event_count {
+        return Err(ValidationError::LimitExceeded);
+    }
+    let mut warned = false;
+    for diagnostic in raw_diagnostics {
+        let code = diagnostic["code"]
+            .as_str()
+            .ok_or(ValidationError::InvalidReply)?;
+        if !GENERIC_CODES.contains(&code) {
+            return Err(ValidationError::InvalidReply);
+        }
+        if code == "UNSUPPORTED_EVENT" && diagnostic["eventId"].as_u64() != Some(255) {
+            return Err(ValidationError::InvalidReply);
+        }
+        warned |= matches!(code, "UNVERIFIED_SAVED_BUILD" | "UNKNOWN_SAVED_ERA");
+    }
+    if !warned {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(())
 }
 
 fn empty_diagnostics(value: &Value) -> Result<(), ValidationError> {

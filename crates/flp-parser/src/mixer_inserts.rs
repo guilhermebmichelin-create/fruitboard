@@ -191,8 +191,8 @@ impl MixerInserts {
         };
     }
 
-    pub(crate) fn summary(self, build: Option<&str>) -> (Value, Value) {
-        if build != Some(BUILD) {
+    pub(crate) fn summary(self, layout_qualified: bool) -> (Value, Value) {
+        if !layout_qualified {
             return pair("unsupported", "MIXER_INSERT_UNVERIFIED_BUILD");
         }
         if let Some(reason) = self.reason {
