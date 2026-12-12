@@ -603,3 +603,286 @@ This document identifies the issue; it is not legal advice.
 - [PyFLP GPL-3.0 license](https://github.com/demberto/PyFLP/blob/master/LICENSE)
 - [PyFLP FL Studio 2025 playlist issue](https://github.com/demberto/PyFLP/issues/200)
 - [Tauri external binary documentation](https://v2.tauri.app/develop/sidecar/)
+
+---
+
+## Annotations — 2026-12-12: generic .flp parser direction (docs-only)
+
+> These notes annotate the text above; they do not replace or rewrite it.
+> The original wording is kept intact. Each quoted passage is followed by its
+> annotation, labelled `[OUTDATED]`, `[OUTDATED FRAMING — FACT STILL TRUE]`,
+> `[STILL CURRENT]`, `[GAP — NOTE TO ADD]` or `[DECISION — APPROVED 2026-12-11]`.
+>
+> Decision record: [docs/research/decision-generic-parser.md](docs/research/decision-generic-parser.md) — Gui's 2026-12-11
+> decision for a generic event walker + era detection, failing soft (warn +
+> partial parse) on unknown builds instead of the hard `UNSUPPORTED_SAVED_VERSION`
+> refusal.
+>
+> Research cited: deep research on generic .flp parser feasibility (Dec 2026);
+> pyflp-community 2.3.0; flpkit 0.9.0; <https://fileformats.org/audio/music-project/flp/>.
+> The Wit FL25 keystream claim is marked UNVERIFIED wherever it appears; era
+> boundaries the sources disagree on are marked "detect from the file", not
+> stated as fact.
+
+### 1. PyFLP comparison paragraphs (section "Conclusion")
+
+**ORIGINAL (verbatim):**
+
+> PyFLP was tested as the comparison candidate. Its stable release returned no
+> complete parse on the approved corpus. It remains outside the product, and the
+> owner's intended public open-source release does not select the exact license.
+>
+> PyFLP is unofficial. Its [PyPI package](https://pypi.org/project/pyflp/) is
+> currently version 2.2.1, published June 5, 2023, marked Alpha, and licensed
+> GPL-3.0. Its documentation describes project settings, arrangements, playlist,
+> patterns, channels, mixer inserts/slots, native plugin models, and VST2/VST3.
+> An [open FL Studio 2025 issue](https://github.com/demberto/PyFLP/issues/200)
+> reports missing playlist data after an apparent structure change. The format
+> must therefore be treated as evolving and partially understood.
+
+**ANNOTATION — `[OUTDATED]` (version facts; partially outdated conclusion):**
+
+- "Its PyPI package is currently version 2.2.1, published June 5, 2023" is
+  out of date. Upstream PyFLP (`demberto/PyFLP`) is unmaintained since
+  mid-2023, but the community fork **`pyflp-community` 2.3.0 was released
+  10 Dec 2026** and parses real FL 24.1, 25.1, 25.2 and 26.x files.
+  Source: https://pypi.org/project/pyflp-community/2.3.0/ ;
+  research report §1.
+- "Its stable release returned no complete parse on the approved corpus" was
+  true for upstream 2.2.1 on the 2026-09-04 research clone. It is **no longer
+  a valid blanket statement**: the community fork fixes the FL 24+ framing
+  break (event 172/0xAC) with a handful of fixes and parses those builds.
+  The follow-up PyFLP issues are #205 (80-byte playlist) and #208 (event 172
+  diagnosis, FL 2024+). Source: research report §1, §3.
+- "It remains outside the product" is **still current as a decision**:
+  pyflp-community is also GPL-3.0, ADR-002 (independent Rust parser) stands,
+  and gate P0-C is still open. What changes is its role: from "failed
+  candidate" to **oracle for differential tests** (see annotation 6).
+- "The format must therefore be treated as evolving and partially understood":
+  the "partially understood" half is still true (unknown events, opaque plugin
+  state — see annotation 5). The "evolving" half is reframed: the format
+  evolves at **era granularity, not per build** (see annotation 3).
+
+---
+
+### 2. Verified-builds paragraph (section "Conclusion", later)
+
+**ORIGINAL (verbatim):**
+
+> Its verified saved builds are exactly 24.1.0.4225, 25.1.3.4922, and
+> 26.1.0.5530; other saved builds return typed `UNSUPPORTED_SAVED_VERSION`
+> until approved fixtures expand coverage.
+
+**ANNOTATION — `[OUTDATED FRAMING — FACT STILL TRUE]`:**
+
+- The fact is still true: only those three exact builds are verified, and the
+  production parser still refuses everything else.
+- What is outdated is the framing "until approved fixtures expand coverage",
+  which implies coverage grows one exact build at a time. Current finding:
+  breaking changes are rare and **era-banded (~8 eras in 27 years)**, not per
+  build, so coverage should grow **per era**, with one genuine save per era
+  verifying the era's framing. The allowlist itself is a **provisional safety
+  constraint, not a property of the format**.
+- Sources: research report §2 (era table); https://fileformats.org/audio/music-project/flp/
+  ("most versions only add" events).
+
+**Era table (research report §2, for the annotation note):**
+
+| Era | Breaking change |
+| --- | --- |
+| FL 1–5 | Baseline: 20 B notes, 28 B playlist, single-byte text |
+| FL 6–8 | Channel/mixer volume & pan ×100 scale |
+| FL 9–11.4 (change at 8.1.0) | Notes 20→24 B, playlist 28→32 B |
+| FL 11.5–12 | All text → UTF-16LE except version event |
+| FL 20 | Multiple arrangements; playlist tracks counted down from 499, not 198 |
+| FL 21 | Playlist 32→60 B (fades/gain) |
+| FL 2024/2025 | Playlist 60→80 B; event 172 (0xAC) escape; event-ID relocations (notes 0xD0→0xE0, Levels 0xCB→0xDB) |
+| FL 2026 | Playlist 80→88 B; clip offsets in ticks, not floats; event 172 is 1 byte per flpkit |
+
+TBD/unverified: exact boundaries for some switches (UTF-16 at 11.5 vs 12;
+note/playlist size change at 8.1.0 vs 9.0) — sources disagree or infer, which
+is why framing should be detected from the file, not only trusted from a
+version table.
+
+---
+
+### 3. Format model — gap in the doc
+
+**ANNOTATION — `[GAP — NOTE TO ADD]`:**
+
+The doc never states the format's envelope. Add as a note (no existing text
+changes):
+
+> The envelope (`FLhd` 14-byte header + `FLdt` event stream) has not changed
+> since the late 1990s. Most new FL versions only *add* events, which a
+> generic reader can skip. Only a handful of changes break framing — the era
+> table in annotation 2. New/unknown events therefore do not abort parsing;
+> they are skipped or carried opaquely, as long as framing (event sizes) is
+> correct. Sources: research report §2; https://fileformats.org/audio/music-project/flp/
+
+---
+
+### 4. Plugin state — event 213 (section "Non-destructive contract")
+
+**ORIGINAL (verbatim):**
+
+> Saved plugin-data event 213 can occupy the file budget; opaque state is
+> skipped by checked lengths.
+
+**ANNOTATION — `[STILL CURRENT — CONFIRMED BY RESEARCH]`:**
+
+- This behavior is now confirmed as the correct policy, not a gap to close:
+  plugin state (event 0xD5 = decimal 213) is **per-plugin opaque** — VST
+  chunks, zlib-compressed native presets (Sytrus/FLEX), fixed structs for
+  simple natives. A generic parser carries those blobs opaquely and extracts
+  only wrapper name/vendor/path. Per-plugin decoding (e.g. Serum state) is a
+  separate reverse-engineering project per plugin.
+- Sources: research report §4; https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md ;
+  https://pypi.org/project/flpkit/ ("It does not decode plugin state or the
+  mixer graph: plugin tuples are captured and spliced as opaque data").
+- Security note from the research (for the same annotation): FL Studio
+  < 2026.2 has a code-execution bug in the shared bitmap parser reachable
+  from plugin state inside crafted .flp/.zip files. A read-only metadata
+  parser must not inflate or interpret untrusted plugin blobs beyond
+  length-skipping — which is exactly what the current checked-length skip
+  does. Source: https://support.image-line.com/action/knowledgebase?ans=1020
+
+---
+
+### 5. "Priorities from testing representative arrangements", item 4
+
+**ORIGINAL (verbatim):**
+
+> 4. **Older saves.** Compare the older playlist record layout and note and
+> curve fields against independent observations for each exact build.
+> Add paired positive and negative controls before enabling those fields.
+> Track in #399.
+
+**ANNOTATION — `[OUTDATED]` (approach, not intent):**
+
+- "for each exact build" is the outdated part. Current direction: compare
+  layouts **per era**, not per exact build — one genuine save per era
+  verifies the era's framing (note size, playlist stride, text encoding,
+  event-172 width), and builds inside a verified era inherit the era's
+  framing. Paired positive/negative controls are still required before
+  enabling fields. Tracked in #399 as revised (see `docs/research/cross-build-pilot-399.md`).
+
+---
+
+### 6. Required parser matrix PoC (P0-A)
+
+**ORIGINAL (verbatim, excerpt):**
+
+> Create a separate research PR containing only harness code, fixture manifests,
+> expected normalized JSON, and results. Run it with the supported, pinned Python
+> 3.11 candidate rather than the research machine's Python 3.8.5. Proposed corpus:
+>
+> - empty/minimal projects from representative FL versions that can legally be
+>   produced: older supported baseline, FL 20, FL 21, FL 2024, FL 2025/current;
+> - base metadata, Unicode title/comments/path, non-4/4 signatures, fine tempo;
+> - multiple arrangements, muted/offset/distant clips, tempo automation, markers;
+> - pattern MIDI, automation clips, audio clips, mixer routing;
+> - native generators/effects, VST2, VST3, bridged/shell/Patcher where available;
+> - relative, absolute, missing, Unicode, and DriveFS sample references;
+> - locked/in-progress save, truncated/corrupt file, random bytes, oversized
+>   strings/counts, and unsupported event versions.
+>
+> For each field record: expected value, observed value, status, warning/error,
+> FL version, parser/library version, elapsed time, and peak memory. Run the same
+> corpus against stable PyFLP and a reviewed upstream commit if they differ.
+
+**ANNOTATION — `[OUTDATED]` (corpus scope and oracle):**
+
+- "Run the same corpus against stable PyFLP" — stable upstream PyFLP (2.2.1,
+  2023) cannot parse FL 24+. Current oracle: **pyflp-community 2.3.0**
+  (10 Dec 2026), which parses real FL 24.1/25.1/25.2 and 26.x.
+  Source: https://pypi.org/project/pyflp-community/2.3.0/
+- "empty/minimal projects from representative FL versions" — re-scope the
+  corpus **by era, not by version list**: one ground-truth fixture set per
+  era (empty, notes, playlist, markers, mixer), following the community
+  fork's own contributing guidance (fixtures drive discovery: "every format
+  change so far was found because someone had a file that failed").
+- Add a second reference implementation for cross-checks: **flpkit 0.9.0
+  (MIT, zero deps)**, whose model is "detect, don't assume" — playlist
+  stride detected per blob from the `pattern_base` signature, never from a
+  version table. Source: https://pypi.org/project/flpkit/
+- The rest of the P0-A text (per-field recording, acceptance is field-specific
+  not "the file parsed") is `[STILL CURRENT]`.
+
+---
+
+### 7. Event-172 width — unresolved, already visible in repo evidence
+
+**ANNOTATION — `[GAP — NOTE TO ADD]` (TBD, do not state as fact):**
+
+Three descriptions of event 172 (0xAC) exist and disagree in framing:
+
+- flpdiff: 3-byte payload on FL 25 (FL25.2.4.4960, macOS).
+  Source: https://github.com/dawhubapp/flpdiff/blob/HEAD/docs/fl-format/flp-format-spec.md
+- pyflp-community: 0xAC is a u32 ID whose top nibble gives payload width.
+- flpkit: 1-byte override on FL 2026.
+- The repo's own #401 probe already reproduces the ambiguity on approved
+  bytes: for F11/F12, the 1- and 3-byte hypotheses both complete with
+  identical five-field observations but report 1,423 vs 1,421 events and
+  different framing prefixes; 4-byte framing fails. Source:
+  `docs/research/shared-decoder-research-401.md` ("Executed results").
+
+Note to add: do not choose a width merely because a parser reaches the end
+of a file; resolve by detection from the file and oracle comparison on a
+genuine FL 25 / FL 2026 fixture.
+
+---
+
+### 8. Wit FL25 "keystream" claim
+
+**ANNOTATION — `[GAP — NOTE TO ADD]` (UNVERIFIED, do not state as fact):**
+
+> **UNVERIFIED —** The Wit project (`sep-lab/Wit`, https://github.com/sep-lab/wit/blob/HEAD/docs/FORMATS.md)
+> claims FL 25 adds an offset-dependent obfuscation keystream over scalar
+> events. Wit itself labels the claim "[cited]" (not verified). It is
+> contradicted in effect by PyFLP-community, flpkit and flpdiff all parsing
+> FL 25 files cleanly, and is plausibly a misdiagnosis of the 0xAC 3-byte
+> desync (which garbles every downstream scalar in exactly the way Wit
+> describes). No other source corroborates encryption/obfuscation, and no
+> whole-file encryption was found anywhere. **Verify directly with a 0xAC-fixed
+> parse of a FL 25 fixture before relying on FL 25 scalars.** Treat as
+> unresolved, not as a ceiling.
+>
+> Source: research report §Summary and §4.
+
+---
+
+### 9. Proposed direction — gap in the doc
+
+**ANNOTATION — `[GAP — NOTE TO ADD]` (approved direction — Gui, 2026-12-11):**
+
+> Approved direction (Gui, 2026-12-11 — see `docs/research/decision-generic-parser.md`): replace the 3-build
+> allowlist with a **generic TLV event walker + unknown-event passthrough**;
+> key the few framing decisions off the event-199 version string mapped to
+> ~8 eras, and detect them from the file itself wherever the data carries an
+> invariant (playlist stride via the `pattern_base`=20480 signature, note
+> size, text encoding), as flpkit does; use PyFLP-community as oracle in
+> differential tests over ground-truth fixtures per era; treat plugin state
+> as opaque bytes, exposing only identity/name/path.
+>
+> Sources: research report §Summary and §3; https://pypi.org/project/flpkit/ ;
+> https://pypi.org/project/pyflp-community/2.3.0/
+
+**ANNOTATION — `[DECISION — APPROVED 2026-12-11]` (fail-soft vs fail-closed):**
+
+> **DECIDED — Gui, voice call 2026-12-11 ~22:05 BRT.** Fail soft on
+> unknown builds (warn + partial parse) instead of hard-erroring with
+> `UNSUPPORTED_SAVED_VERSION`. Rationale in Gui's words: FL Studio files
+> do not change that much from version to version or build to build, so the
+> generic approach makes more sense and the per-build blocking should be
+> avoided. Reference: deep research report
+> the deep research report on generic .flp parser feasibility (Dec 2026)
+> — the format envelope (`FLhd` 14 B + `FLdt` event stream) is unchanged
+> since the late 1990s and breaking changes are era-banded (~8 eras in 27
+> years), not per build; pyflp-community 2.3.0 (10 Dec 2026) parses real FL
+> 24.1/25.1/25.2 and 26.x; flpkit's model is "detect, don't assume". Full
+> decision record: `docs/research/decision-generic-parser.md`. The repo
+> is deliberately fail-closed today; changing that posture is now an
+> approved direction — implementation still requires its own work and
+> per-era qualification, and production acceptance does not change until
+> the generic walker is implemented and qualified.
