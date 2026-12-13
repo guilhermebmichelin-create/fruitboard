@@ -78,7 +78,7 @@ enum Content {
         mixer_inserts: Box<mixer_inserts::Summary>,
         #[serde(skip_serializing_if = "Option::is_none")]
         automation_counts: Option<AutomationCounts>,
-        analysis: analysis::Summary,
+        analysis: Box<analysis::Summary>,
         warnings: Vec<&'static str>,
         analysis_request: super::project_analysis::RequestInfo,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -86,7 +86,7 @@ enum Content {
         #[serde(skip_serializing_if = "Option::is_none")]
         plugin_references: Option<Box<plugins::PluginReferences>>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        provenance: Option<Provenance>,
+        provenance: Box<Option<Provenance>>,
     },
 }
 
@@ -248,12 +248,12 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
         pattern_note_sequences: Box::new(pattern_note_sequences),
         mixer_inserts: Box::new(mixer_inserts),
         automation_counts,
-        analysis,
+        analysis: Box::new(analysis),
         warnings,
         analysis_request,
         sample_references,
         plugin_references: plugin_references.map(Box::new),
-        provenance,
+        provenance: Box::new(provenance),
     })
 }
 
