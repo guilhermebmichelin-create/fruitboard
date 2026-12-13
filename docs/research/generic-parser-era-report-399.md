@@ -104,7 +104,156 @@ fields present; `not tested` = no genuine evidence.
 - Pattern notes/sequences, mixer sections and automation counts outside
   the FL 2026 qualified layouts; generator names outside FL 2026 era.
 - Pre-FL11.5 text decoding (single-byte encoding not documented here).
+  **Boundary resolved 2026-12-13; pre-11.5 decoding itself still not
+  implemented — see annotation 2 below.**
 - Event-172 width ambiguity (literature: 3-byte vs flpkit 1-byte for
   FL 2026) — the corpus-qualified 3-byte rule is kept in one place
   (`era::event172_width`) until a genuine FL 25.2/26 save settles it.
+  **Resolved 2026-12-13: neither width is the format; 172 is an
+  extended-ID escape from FL 25.2.3 — see annotation 1 below.**
 - The Wit FL25 "keystream" claim remains UNVERIFIED (see decision record).
+
+---
+
+## Annotations — 2026-12-13: the two open format questions
+
+> These notes annotate the "Still unsupported / open" list above; they do
+> not replace or rewrite it. Each quoted passage is followed by its
+> annotation. Sources are the two reference oracles (pyflp-community
+> 2.3.0, GPL-3.0 test-time oracle only — no code embedded or copied;
+> flpkit 0.9.0, MIT reference only), the FL Studio 2026 loader behaviour
+> recorded by fileformats.org, PyFLP PR #208, and a read-only scan of
+> the approved corpus on 2026-12-13 (no `.flp` file was modified).
+
+### 1. Event-172 width
+
+**ORIGINAL (verbatim):**
+
+> Event-172 width ambiguity (literature: 3-byte vs flpkit 1-byte for
+> FL 2026) — the corpus-qualified 3-byte rule is kept in one place
+> (`era::event172_width`) until a genuine FL 25.2/26 save settles it.
+
+**ANNOTATION — `[RESOLVED 2026-12-13]`:**
+
+- **Neither 3 bytes nor 1 byte is correct.** From FL 25.2.3 on, event
+  172 (`0xAC`) has no payload of its own: it is an escape byte followed
+  by a four-byte little-endian extended ID, and the ID's top nibble
+  selects the payload size class — `0x0` byte (1 byte), `0x4` word
+  (2 bytes), `0x8` dword (4 bytes), `0xC` variable-length. The extended
+  IDs known today are `0xC0000101` (program banner, UTF-16 text,
+  written once near the stream head), `0xC0000100` and `0xC0000102`
+  (variable-length text; written by FL Studio 2026, in no known file
+  yet), and `0x100` (one byte, first known in 26.1.0.5528). FL Studio
+  2026's own loader reads a byte and, if it is `0xAC`, reads the dword
+  ID the same way.
+- **Why 1 and 3 bytes both appeared to work:** for the banner bytes
+  `AC 01 01 00 C0 …`, the 3-byte reading consumes `01 01 00` and then
+  re-reads the top byte `C0` as a phantom variable-length event 192
+  holding the banner text; the 1-byte reading consumes `01` and then
+  re-reads `01`, `00` as byte events before the same phantom. Both
+  land on the next real event by accident — on these low ID bytes —
+  and both invent events that are not in the stream. Completing a
+  parse was never proof (the #401 probe already showed 1- and 3-byte
+  hypotheses both completing F11/F12 with different event counts).
+- **What each oracle does:**
+  - pyflp-community 2.3.0 implements the escape itself (unconditionally,
+    for every era): on `0xAC` it reads the u32 ID and sizes the payload
+    by the top nibble (`0xC` variable-length, `0x8` four bytes, `0x4`
+    two bytes, otherwise one byte). This arrived via PyFLP PR #208,
+    whose author showed a classic 4-byte read desyncing an FL 26.1.6
+    project after 66 of 1,710 events, and a confirming commenter
+    reported the escape in every 25.2.5 save in 24 real projects and in
+    none of the 24.1.0.4225 / 25.1.4 / 25.1.6 saves — the boundary in
+    real files is 25.2, not FL 2024 as a whole.
+  - flpkit 0.9.0 keeps a measured-looking fallback table `{172: 1}`
+    for FL 2026 (and accepts per-call overrides). It stays in step on
+    the files flpkit tested only through the accident above; its
+    mechanism is wrong even where its landing spot is right.
+  - flpdiff and ts-flp use the 3-byte override (the former Fruitboard
+    corpus rule): same accident, same landing spot on the known IDs.
+  - fileformats.org (fl24/fl26 event pages) records the escape from
+    FL Studio 2026's loader behaviour and the files bundled with
+    FL Studio 2026: first known escape file 25.2.3.5164 (banner), no
+    known file from 21.2.99 to 25.2.2 holds an escaped ID.
+- **Fruitboard corpus evidence (read-only scan, 2026-12-13):** at event
+  boundaries under the former rule, only the genuine 26.1.0.5530 files
+  contain 172 — each exactly twice, the banner `0xC0000101` (54-byte
+  UTF-16 payload) and the byte-class `0x100` (payload `0`). No
+  24.1.0.4225 or 25.1.3.4922 corpus file contains a boundary 172.
+  Under the escape reading every 26.1.0.5530 file reports exactly two
+  fewer events (e.g. FIX-FL2026-MIN 1421 → 1419); all extracted field
+  outputs are unchanged (full corpus suite passes unchanged).
+- **Era rule implemented:** `era::event172_framing` gates on the
+  (major, minor, patch) tuple `>= (25, 2, 3)` (fourth component is
+  platform-specific build numbering and is not compared); before the
+  gate, 172 keeps the classic dword framing (4 payload bytes). The
+  `compatibility-research` probe keeps its explicit 1/3/4-byte
+  hypotheses as experiments; they are no longer a production option.
+- **Still unproven, per collection case:** the mechanism and gate are
+  settled, but the exact Windows pilot builds have no genuine save
+  yet. **CB25-B** (25.2.4.5242 baseline) is the case that proves this
+  build writes the banner escape (CB25-T/N/S then prove the fields
+  after it); **CB26-B** (26.1.1.5547 baseline) proves the same there,
+  with `0x100` also expected. Word/dword-class extended IDs have no
+  known genuine file; their size-class handling is constructed-byte
+  coverage only.
+
+Sources: <https://github.com/demberto/PyFLP/pull/208> ;
+<https://github.com/ByteBakehouseInc/PyFLP/releases/tag/v2.3.0> ;
+<https://github.com/clarkipeng/flpkit/blob/main/src/flpkit/detect.py> ;
+<https://fileformats.org/audio/music-project/flp/fl24/events/> ;
+<https://fileformats.org/audio/music-project/flp/fl26/events/> ;
+`docs/research/flp-version-literature-399.md` ;
+`docs/research/shared-decoder-research-401.md`.
+
+### 2. FL 11.5 text boundary
+
+**ORIGINAL (verbatim, per-era table row):**
+
+> | FL9–11.4 | not tested | framing-only | unavailable | unsupported | 11.5 boundary is documented-approximate; sources disagree (11.5 vs 12). |
+
+**ORIGINAL (verbatim, open list):**
+
+> Pre-FL11.5 text decoding (single-byte encoding not documented here).
+
+**ANNOTATION — `[RESOLVED AS THE IMPLEMENTED BOUNDARY 2026-12-13]`**
+**(genuine 11.x proof still pending):**
+
+- **The boundary both requested oracles implement is exactly
+  (major, minor) >= (11, 5)** — pyflp-community compares the first two
+  version components against `(11, 5)`, flpkit against `[11, 5]`.
+  Below it, text events are single-byte; from 11.5 on they are
+  UTF-16LE, and no later era switches back (FL 12, 20, 21, 2024, 2025
+  and 2026 all keep UTF-16LE, the version event excepted). Fruitboard's
+  `Era::from_version` already keyed the switch at exactly this tuple
+  (11.x with minor < 5 stays in the early era), so **no parser behavior
+  changed for this question**; new constructed tests pin 11.4 vs 11.5
+  and the later eras.
+- **Evidence and its limits:** PyFLP originally switched at 12.0 and
+  lowered it to 11.5 after finding UTF-16 text in plugin presets from
+  11.5 (PyFLP issue #65) — that is real-file evidence for presets, not
+  for an 11.5.0 project save. fileformats.org adopts 11.5 as the
+  variant boundary but states the exact version is not documented and
+  the placement inferred; other readers disagree (libflp/dawtool at
+  12, DawVert at 11), and its examined projects start at 12.3. So the
+  boundary is oracle-corroborated and implemented, not genuine-proven
+  for FL 11.5.0 itself.
+- **Pre-11.5 decoding stays unimplemented:** single-byte storage is a
+  settled format fact, but the code page for non-ASCII is undocumented
+  (the two oracles themselves disagree: flpkit decodes Latin-1, PyFLP
+  ASCII). Fruitboard therefore still refuses to decode pre-11.5 text
+  (`TEXT_ENCODING_UNVERIFIED`) rather than guess a code page.
+- **No CB26/CB25 case can settle this:** both pilot builds are far
+  above 11.5, where UTF-16LE holds under every candidate boundary.
+  What would settle it is a genuine save pair outside the #462 package:
+  one FL 11.4.x and one FL 11.5.x empty-template save (same CB recipe
+  shape: named channel, sample-reference state, matching-build GUI
+  expectations frozen before extraction). Until such files exist, the
+  11.5 tuple stands as the oracle-corroborated boundary, labelled as
+  such wherever the early eras are reported.
+
+Sources: <https://github.com/demberto/PyFLP/issues/65> ;
+<https://fileformats.org/audio/music-project/flp/fl11/> ;
+<https://fileformats.org/audio/music-project/flp/fl1/events/> ;
+flpkit 0.9.0 (`_version_is_unicode`, >= 11.5) ;
+pyflp-community 2.3.0 (version tuple >= (11, 5)).

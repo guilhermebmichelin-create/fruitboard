@@ -14,6 +14,14 @@
 //! field: layout-qualified extraction remains gated per field in the
 //! walker, and an unknown era only ever yields the framing-independent
 //! fields (saved version, base tempo, channel count) plus warnings.
+//!
+//! Resolved 2026-12-13 (see `docs/research/generic-parser-era-report-399.md`):
+//! the UTF-16LE text switch is keyed at exactly FL 11.5, the boundary both
+//! reference oracles implement (pyflp-community and flpkit compare the
+//! first two version components against 11.5), and it never switches back
+//! in later eras. Event 172 is not a fixed-width event in escape eras: it
+//! is the escape byte for a following four-byte extended ID (see
+//! [`event172_framing`]).
 
 /// A documented FL format era, derived from the saved-version string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,8 +43,9 @@ pub enum Era {
     Fl20,
     /// Major 21-23: playlist records 32->60 bytes.
     Fl21To23,
-    /// Major 24-25: playlist records 60->80 bytes; event 172 (0xAC)
-    /// escape framing; event-id relocations (notes, levels).
+    /// Major 24-25: playlist records 60->80 bytes; event-id relocations
+    /// (notes, levels). The event-172 extended-ID escape begins inside
+    /// this era (first known at 25.2.3; see [`event172_framing`]).
     Fl2024To2025,
     /// Major 26: playlist records 80->88 bytes; clip offsets in ticks.
     Fl2026,
@@ -129,20 +138,46 @@ impl Era {
     }
 }
 
-/// Payload width of event 172 (0xAC), the escape event whose width changed
-/// in the FL 25.2.4 / FL 26 line. This is the rule already qualified on the
-/// approved corpus; the literature disagrees (flpkit reports a 1-byte
-/// override for FL 2026), so it is kept here as the single place to revisit
-/// once a genuine FL 25.2/FL 2026 save settles it — see
-/// `docs/research/flp-version-literature-399.md`.
-pub fn event172_width(version: &str) -> usize {
-    let parts: Vec<u32> = version.split('.').filter_map(|s| s.parse().ok()).collect();
-    if matches!(parts.as_slice(), [major, ..] if *major >= 26)
-        || matches!(parts.as_slice(), [25, minor, patch, ..] if *minor > 2 || (*minor == 2 && *patch >= 4))
-    {
-        3
-    } else {
-        4
+/// How event 172 (0xAC) is framed for a saved version.
+///
+/// In escape eras 172 has no payload of its own: it is followed by a
+/// four-byte little-endian extended ID, and the ID's top nibble selects
+/// the payload size class (0x0 byte, 0x4 word, 0x8 dword, 0xC
+/// variable-length), exactly as the top bits of a one-byte ID do. The
+/// 1-byte (flpkit) and 3-byte (flpdiff/ts-flp; the former corpus rule)
+/// readings only stayed in step on the banner ID 0xC0000101 and the
+/// byte-class ID 0x100 by accident, because the remaining ID bytes are
+/// then re-read as events whose size classes happen to consume the same
+/// span. The escape is first known in FL 25.2.3.5164 and in no known file
+/// from 21.2.99 through 25.2.2, so the gate is the (major, minor, patch)
+/// tuple 25.2.3 — the fourth component is platform-specific build
+/// numbering and is not compared. Before the gate, 172 keeps the classic
+/// dword-range framing (128-191: four payload bytes); the approved
+/// 24.1/25.1 corpus files contain no 172 at an event boundary, so their
+/// framing is unchanged. Evidence: `docs/research/generic-parser-era-report-399.md`
+/// (FL Studio 2026 loader behavior, PyFLP PR #208 on FL 26.1.6 and
+/// 25.2.5 saves, pyflp-community 2.3.0 extended-ID reading, and the
+/// approved 26.1.0.5530 corpus escapes 0xC0000101/0x100).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event172Framing {
+    /// 172 is followed by a four-byte extended ID (see above).
+    Escape,
+    /// 172 is a classic event with this many payload bytes.
+    Fixed(usize),
+}
+
+pub fn event172_framing(version: &str) -> Event172Framing {
+    let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
+    let triple = (
+        parts.next().flatten(),
+        parts.next().flatten(),
+        parts.next().flatten(),
+    );
+    match triple {
+        (Some(major), Some(minor), Some(patch)) if (major, minor, patch) >= (25, 2, 3) => {
+            Event172Framing::Escape
+        }
+        _ => Event172Framing::Fixed(4),
     }
 }
 
@@ -189,6 +224,36 @@ mod tests {
     }
 
     #[test]
+    fn text_boundary_is_the_11_5_tuple_both_oracles_use() {
+        // pyflp-community and flpkit both compare (major, minor) >= (11, 5);
+        // the switch never reverses in later eras. Constructed-era mapping
+        // only — no genuine 11.x save is in the corpus.
+        for version in ["11.4.0.0", "11.4.9.9999", "11.0.0.0", "10.0.0.0", "9.0.0.0"] {
+            assert!(
+                !Era::from_version(version).text_is_utf16(),
+                "{version} must stay single-byte"
+            );
+        }
+        for version in [
+            "11.5.0.0",
+            "11.5.1.0",
+            "11.10.0.0",
+            "12.0.0.0",
+            "12.9.1.0",
+            "20.8.4.2576",
+            "21.0.0.0",
+            "24.1.0.4225",
+            "25.2.4.5242",
+            "26.1.1.5547",
+        ] {
+            assert!(
+                Era::from_version(version).text_is_utf16(),
+                "{version} must be UTF-16LE"
+            );
+        }
+    }
+
+    #[test]
     fn playlist_stride_matches_the_era_table() {
         assert_eq!(Era::Fl1To5.playlist_record_bytes(), Some(28));
         assert_eq!(Era::Fl9To11Early.playlist_record_bytes(), Some(32));
@@ -199,12 +264,36 @@ mod tests {
     }
 
     #[test]
-    fn event172_width_keeps_the_qualified_rule() {
-        assert_eq!(event172_width("24.1.0.4225"), 4);
-        assert_eq!(event172_width("25.1.3.4922"), 4);
-        assert_eq!(event172_width("25.2.3.5000"), 4);
-        assert_eq!(event172_width("25.2.4.5242"), 3);
-        assert_eq!(event172_width("26.1.0.5530"), 3);
-        assert_eq!(event172_width("26.1.1.5547"), 3);
+    fn event172_escape_starts_at_25_2_3_not_the_whole_era() {
+        // Classic dword framing before the first known escape file.
+        for version in [
+            "24.1.0.4225",
+            "25.1.3.4922",
+            "25.2.2.5000",
+            "21.2.3.0000",
+            "",
+        ] {
+            assert_eq!(
+                event172_framing(version),
+                Event172Framing::Fixed(4),
+                "{version}"
+            );
+        }
+        // Escape from 25.2.3 on (tuple comparison; build number ignored),
+        // including the FL 2026 betas numbered into 25.2.99 and later majors.
+        for version in [
+            "25.2.3.5164",
+            "25.2.4.5242",
+            "25.2.99.5180",
+            "26.1.0.5530",
+            "26.1.1.5547",
+            "27.0.0.0",
+        ] {
+            assert_eq!(
+                event172_framing(version),
+                Event172Framing::Escape,
+                "{version}"
+            );
+        }
     }
 }

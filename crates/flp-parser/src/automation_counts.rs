@@ -86,7 +86,12 @@ impl AutomationCounts {
                 self.version_seen = true;
                 return Some(());
             }
-            172 if payload.len() != 3 => return None,
+            // In the qualified FL2026 layout, 172 is the extended-ID
+            // escape (program banner / byte-class ID at the stream head),
+            // not a channel-sequence event; its payload length is the
+            // extended event's, so it is not checked here. A 172 inside
+            // an open channel still fails the expected-sequence check.
+            172 => {}
             233 => {
                 if self.playlist_seen || self.channel.is_none() || self.seen != self.declared {
                     return None;

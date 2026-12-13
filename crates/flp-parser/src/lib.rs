@@ -111,6 +111,26 @@ fn le_u32(bytes: &[u8]) -> u32 {
     u32::from_le_bytes(bytes.try_into().expect("checked four-byte slice"))
 }
 
+/// Read a variable-length event size (seven bits per byte, low bits
+/// first) starting at `cursor`, advancing it past the size bytes.
+fn varlen_length(bytes: &[u8], cursor: &mut usize) -> Result<usize, &'static str> {
+    let mut value = 0usize;
+    let mut shift = 0usize;
+    loop {
+        if *cursor >= bytes.len() || shift > 28 {
+            return Err("MALFORMED_EVENT_LENGTH");
+        }
+        let byte = bytes[*cursor];
+        *cursor += 1;
+        value |= ((byte & 127) as usize) << shift;
+        if byte < 128 {
+            break;
+        }
+        shift += 7;
+    }
+    Ok(value)
+}
+
 fn known_sampler_default_build(version: Option<&str>) -> bool {
     matches!(version, Some("25.1.3.4922" | "26.1.0.5530"))
 }
@@ -535,7 +555,13 @@ fn playlist_pattern_clips(
 /// disagreement) still fail typed, and the native validation boundary
 /// still refuses to persist unverified builds (see `validation`).
 pub fn parse_bytes(bytes: &[u8]) -> Value {
-    parse_inner(bytes, true, |_| true, era::event172_width, |_, _, _, _| {})
+    parse_inner(
+        bytes,
+        true,
+        |_| true,
+        era::event172_framing,
+        |_, _, _, _| {},
+    )
 }
 
 // Only the explicit research feature supplies a different policy. Normal file
@@ -547,14 +573,14 @@ pub fn parse_bytes(bytes: &[u8]) -> Value {
 fn parse_bytes_with_policy(
     bytes: &[u8],
     accept_saved_version: impl Fn(&str) -> bool,
-    event_172_width: impl Fn(&str) -> usize,
+    event_172_framing: impl Fn(&str) -> era::Event172Framing,
     observe_event: impl FnMut(u8, usize, usize, usize),
 ) -> Value {
     parse_inner(
         bytes,
         false,
         accept_saved_version,
-        event_172_width,
+        event_172_framing,
         observe_event,
     )
 }
@@ -563,7 +589,7 @@ fn parse_inner(
     bytes: &[u8],
     generic: bool,
     accept_saved_version: impl Fn(&str) -> bool,
-    event_172_width: impl Fn(&str) -> usize,
+    event_172_framing: impl Fn(&str) -> era::Event172Framing,
     mut observe_event: impl FnMut(u8, usize, usize, usize),
 ) -> Value {
     if bytes.len() as u64 > MAX_FILE_BYTES {
@@ -638,25 +664,40 @@ fn parse_inner(
         let width = match id {
             0..=63 => 1,
             64..=127 => 2,
-            172 => version.as_deref().map_or(4, &event_172_width),
-            128..=191 => 4,
-            _ => {
-                let mut value = 0usize;
-                let mut shift = 0usize;
-                loop {
-                    if cursor >= bytes.len() || shift > 28 {
-                        return failed("MALFORMED_EVENT_LENGTH");
+            172 => match version
+                .as_deref()
+                .map_or(era::Event172Framing::Fixed(4), &event_172_framing)
+            {
+                era::Event172Framing::Fixed(width) => width,
+                // Escape: a four-byte extended ID follows, and its top
+                // nibble selects the payload size class (0x0 byte, 0x4
+                // word, 0x8 dword, 0xC variable-length). Other nibbles
+                // take the byte class, matching the reference oracle.
+                era::Event172Framing::Escape => {
+                    let Some(id_end) = cursor.checked_add(4) else {
+                        return failed("EVENT_LENGTH_OUT_OF_BOUNDS");
+                    };
+                    if id_end > bytes.len() {
+                        return failed("EVENT_LENGTH_OUT_OF_BOUNDS");
                     }
-                    let byte = bytes[cursor];
-                    cursor += 1;
-                    value |= ((byte & 127) as usize) << shift;
-                    if byte < 128 {
-                        break;
+                    let extended_id = le_u32(&bytes[cursor..id_end]);
+                    cursor = id_end;
+                    match extended_id >> 28 {
+                        0xC => match varlen_length(bytes, &mut cursor) {
+                            Ok(value) => value,
+                            Err(code) => return failed(code),
+                        },
+                        0x8 => 4,
+                        0x4 => 2,
+                        _ => 1,
                     }
-                    shift += 7;
                 }
-                value
-            }
+            },
+            128..=191 => 4,
+            _ => match varlen_length(bytes, &mut cursor) {
+                Ok(value) => value,
+                Err(code) => return failed(code),
+            },
         };
         let event_limit = if id == 213 {
             MAX_EVENT_BYTES
