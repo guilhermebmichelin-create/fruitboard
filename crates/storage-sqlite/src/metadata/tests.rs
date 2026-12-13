@@ -906,3 +906,195 @@ fn metadata_interrupted_publication_is_atomic() {
         1
     );
 }
+
+/// Constructed CB26-B bytes (no genuine save): 130 BPM, one Sampler named
+/// `Compatibility Sampler`, no sample, notes, Playlist or plugins.
+fn promotion_bytes() -> Vec<u8> {
+    fn utf16(text: &str) -> Vec<u8> {
+        text.encode_utf16()
+            .chain([0])
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+    fn varlen(mut length: usize) -> Vec<u8> {
+        let mut out = Vec::new();
+        while length >= 128 {
+            out.push((length as u8 & 127) | 128);
+            length >>= 7;
+        }
+        out.push(length as u8);
+        out
+    }
+    let mut body = vec![199, b"26.1.1.5547".len() as u8 + 1];
+    body.extend_from_slice(b"26.1.1.5547\0");
+    body.extend_from_slice(&[156, 0xD0, 0xFB, 0x01, 0x00]);
+    body.extend_from_slice(&[64, 0, 0, 21, 0]);
+    let name = utf16("Compatibility Sampler");
+    body.push(203);
+    body.extend_from_slice(&varlen(name.len()));
+    body.extend_from_slice(&name);
+    let mut bytes = b"FLhd".to_vec();
+    bytes.extend_from_slice(&6_u32.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&96_u16.to_le_bytes());
+    bytes.extend_from_slice(b"FLdt");
+    bytes.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&body);
+    bytes
+}
+
+fn promotion_capabilities() -> ParserCapabilities {
+    validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames",
+        "sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs",
+        "pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
+        "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences",
+        "mixerInsertCount","mixerInsertNames","automationCounts"],
+        "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,
+        "maxPatterns":1024,"maxPlaylistClips":1024,
+        "maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
+        "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":1024,"maxNoteSequenceBytes":131072,
+        "maxMixerInserts":512,"maxMixerInsertCandidates":512})).unwrap()
+}
+
+fn setup_sized(
+    directory: &TestDirectory,
+    version: usize,
+    byte_len: usize,
+) -> (Database, MetadataInput) {
+    let mut database =
+        Database::open_with_migrations(directory.path(), &MIGRATIONS[..version]).unwrap();
+    let root = database
+        .add_scan_root("Synthetic", "C:\\Synthetic\\Projects")
+        .unwrap();
+    database.connection.execute("INSERT INTO project_file(id, display_filename, extension, byte_size, modified_at_ms, modified_at_ns, created_at_ms, updated_at_ms)
+        VALUES ('project', 'fixture.flp', '.flp', ?1, 42, 42000123, 1, 1)", [byte_len as i64]).unwrap();
+    database.connection.execute("INSERT INTO file_location(id, project_file_id, scan_root_id, normalized_path, locator_key, relative_path, byte_size, modified_at_ms, modified_at_ns, created_at_ms, updated_at_ms)
+        VALUES ('location', 'project', ?1, 'v1:i:fixture.flp', 'v1:i:fixture.flp', 'fixture.flp', ?2, 42, 42000123, 1, 1)", params![root.id, byte_len as i64]).unwrap();
+    if version < MIGRATIONS.len() {
+        drop(database);
+        database = Database::open(directory.path()).unwrap();
+    }
+    let input = database
+        .capture_metadata_input(&root.id, "location")
+        .unwrap();
+    (database, input)
+}
+
+#[test]
+fn experimental_flag_persists_promoted_partials_with_provenance() {
+    // The flag is process-global and stays set: only fail-soft replies from
+    // promotable eras change behavior, so suites sharing this process that
+    // publish verified, legacy-unsupported, failed or rejected replies are
+    // unaffected. No other thread in this binary reads this variable.
+    unsafe {
+        std::env::set_var("FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS", "1");
+    }
+    let cb26 = promotion_bytes();
+    let directory = TestDirectory::new();
+    let (mut database, input) = setup_sized(&directory, MIGRATIONS.len(), cb26.len());
+    let mut reply = parse_bytes(&cb26);
+    reply["inputFingerprint"] = json!({"size":cb26.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(&cb26)}});
+    reply["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    let header = database
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result(reply),
+            100,
+        )
+        .unwrap();
+    assert_eq!(header.outcome, MetadataOutcome::Partial);
+    assert!(header.unsupported_saved_version.is_none());
+    let current = database
+        .current_metadata_snapshot("project")
+        .unwrap()
+        .unwrap();
+    assert_eq!(current.header().id, header.id);
+    let payload: Value = serde_json::from_str(
+        database
+            .metadata_snapshot(&header.id)
+            .unwrap()
+            .unwrap()
+            .payload_json()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        payload["provenance"],
+        json!({"state":"unverified-partial","savedEra":"FL2026",
+            "warning":"UNVERIFIED_SAVED_BUILD","profileBuild":"26.1.0.5530"})
+    );
+    assert_eq!(payload["savedVersion"], "26.1.1.5547");
+    assert_eq!(
+        payload["baseTempoBpm"],
+        json!({"status":"extracted","value":130.0})
+    );
+    // A verified snapshot published with the flag on keeps its exact shape:
+    // no provenance key, complete outcome, current pointer.
+    let verified = bytes();
+    let directory = TestDirectory::new();
+    let (mut database, input) = setup(&directory, MIGRATIONS.len());
+    let header = database
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result({
+                let mut value = parse_bytes(&verified);
+                value["inputFingerprint"] = json!({"size":verified.len(),"modifiedAtMs":42,
+                "hash":{"algorithm":"sha256","value":sha256_hex(&verified)}});
+                value["filesystemCreatedAtMs"] = json!({"status":"extracted","value":u64::MAX});
+                value
+            }),
+            101,
+        )
+        .unwrap();
+    assert_eq!(header.outcome, MetadataOutcome::Complete);
+    let payload: Value = serde_json::from_str(
+        database
+            .metadata_snapshot(&header.id)
+            .unwrap()
+            .unwrap()
+            .payload_json()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(payload.get("provenance").is_none());
+    // A legacy hard refusal stays a refusal with the flag on. The reply is
+    // a genuine parser-produced unsupported shape, not a patched complete
+    // one, so its terminal extension fields validate under full caps.
+    let mut legacy_body = vec![199, b"99.0.0.0".len() as u8 + 1];
+    legacy_body.extend_from_slice(b"99.0.0.0\0");
+    let mut legacy = b"FLhd".to_vec();
+    legacy.extend_from_slice(&6_u32.to_le_bytes());
+    legacy.extend_from_slice(&0_u16.to_le_bytes());
+    legacy.extend_from_slice(&0_u16.to_le_bytes());
+    legacy.extend_from_slice(&96_u16.to_le_bytes());
+    legacy.extend_from_slice(b"FLdt");
+    legacy.extend_from_slice(&(legacy_body.len() as u32).to_le_bytes());
+    legacy.extend_from_slice(&legacy_body);
+    let directory = TestDirectory::new();
+    let (mut database, input) = setup_sized(&directory, MIGRATIONS.len(), legacy.len());
+    let mut reply = parse_bytes(&legacy);
+    reply["inputFingerprint"] = json!({"size":legacy.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(&legacy)}});
+    let header = database
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result(reply),
+            102,
+        )
+        .unwrap();
+    assert_eq!(header.outcome, MetadataOutcome::Unsupported);
+    assert!(
+        database
+            .metadata_snapshot(&header.id)
+            .unwrap()
+            .unwrap()
+            .payload_json()
+            .is_none()
+    );
+}

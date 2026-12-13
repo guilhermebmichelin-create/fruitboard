@@ -1045,6 +1045,14 @@
     color: var(--color-text-muted);
     background: var(--color-surface-subtle);
   }
+  .project-details__badge--provenance-partial {
+    color: var(--color-warning);
+    background: var(--color-surface);
+  }
+  .project-details__badge--provenance-unverified {
+    color: var(--color-text-muted);
+    background: var(--color-surface-subtle);
+  }
 
   .project-note-sequence {
     margin-block-start: var(--space-3);

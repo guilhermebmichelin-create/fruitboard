@@ -252,6 +252,118 @@ describe("typed project details", () => {
     },
   );
 
+  it("accepts a promoted unverified partial with profile gates and provenance", () => {
+    // CB26-B-shaped constructed availability (no genuine save): the native
+    // projection of a promoted 26.1.1.5547 partial, with per-field markers
+    // and the era warning visible. Structural gates run on the
+    // representative profile build, never on the raw version.
+    const promoted = () => {
+      const base = savedDetails();
+      return {
+        ...base,
+        outcome: "partial" as const,
+        warnings: ["unverified_build" as const],
+        provenance: {
+          state: "unverified-partial" as const,
+          savedEra: "FL2026" as const,
+          warning: "UNVERIFIED_SAVED_BUILD" as const,
+          profileBuild: "26.1.0.5530" as const,
+        },
+        facts: base.facts.map((fact) => ({
+          ...fact,
+          value: fact.key === "savedVersion" ? "26.1.1.5547" : fact.value,
+          provenance: "partial" as const,
+        })),
+        channels: base.channels.map((channel) => ({
+          ...channel,
+          name: { ...channel.name, provenance: "partial" as const },
+          instrument: {
+            ...channel.instrument,
+            provenance:
+              channel.instrument.value === null ? "unverified" : "partial",
+          },
+        })),
+        patterns: {
+          state: "unavailable" as const,
+          reason: "no_stored_patterns" as const,
+        },
+        sampleReferences: [
+          {
+            position: 1,
+            status: "extracted" as const,
+            value: "s.wav",
+            provenance: "partial" as const,
+          },
+          {
+            position: 2,
+            status: "unavailable" as const,
+            value: null,
+            provenance: "unverified" as const,
+          },
+          {
+            position: 3,
+            status: "extracted" as const,
+            value: "s.wav",
+            provenance: "partial" as const,
+          },
+        ],
+      };
+    };
+    const result = parseProjectDetails(promoted(), identity);
+    expect(result).toEqual(promoted());
+    if (result.state !== "available") throw new Error("expected available");
+    expect(result.provenance?.profileBuild).toBe("26.1.0.5530");
+    expect(result.warnings).toEqual(["unverified_build"]);
+    // Without the signal the same shapes are rejected: the raw version
+    // satisfies no qualified-build gate.
+    const { provenance: dropped, ...unpromoted } = promoted();
+    expect(dropped.state).toBe("unverified-partial");
+    expect(() => parseProjectDetails(unpromoted, identity)).toThrow("internal");
+    // A tampered signal is rejected, never displayed as verified.
+    for (const provenance of [
+      { ...promoted().provenance, profileBuild: "25.1.3.4922" },
+      { ...promoted().provenance, savedEra: "FL2024_TO_2025" },
+      { ...promoted().provenance, warning: "UNVERIFIED_SAVED_BUILD!" },
+      { ...promoted().provenance, state: "verified" },
+      { ...promoted().provenance, extra: true },
+    ]) {
+      expect(() =>
+        parseProjectDetails({ ...promoted(), provenance }, identity),
+      ).toThrow("internal");
+    }
+    for (const warnings of [
+      ["unverified_events", "unverified_build"],
+      ["unverified_events", "unverified_build", "unverified_build"],
+      ["unverified_events", "unverified_events"],
+      ["unverified_build", "unknown_warning"],
+      ["unknown_warning"],
+      ["unverified_build", "unverified_build", "unverified_build"],
+    ]) {
+      const value = { ...promoted(), warnings };
+      if (
+        warnings.length <= 2 &&
+        new Set(warnings).size === warnings.length &&
+        warnings.every(
+          (warning) =>
+            warning === "unverified_events" || warning === "unverified_build",
+        )
+      ) {
+        const result = parseProjectDetails(value, identity);
+        if (result.state !== "available") throw new Error("expected available");
+        expect(result.warnings).toEqual(warnings);
+      } else {
+        expect(() => parseProjectDetails(value, identity)).toThrow("internal");
+      }
+    }
+    const badField = {
+      ...promoted(),
+      facts: promoted().facts.map((fact, index) =>
+        index === 0 ? { ...fact, provenance: "bogus" } : fact,
+      ),
+    };
+    expect(() => parseProjectDetails(badField, identity)).toThrow("internal");
+  });
+
   it("invokes a bounded read with IDs and the displayed fingerprint only", async () => {
     const invoke = vi.fn().mockResolvedValue({
       schemaVersion: 1,

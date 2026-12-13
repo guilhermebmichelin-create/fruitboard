@@ -173,6 +173,16 @@ pub(super) fn encode(metadata: &ValidatedProjectMetadata) -> Result<String> {
         "playlistPatternNominalSeconds":project(metadata.arrangement_estimated_seconds()),
         "diagnostics":diagnostics,
     });
+    // Provenance travels only with promoted snapshots. Verified snapshots
+    // keep byte-identical payloads: the key is absent, never "verified".
+    if let SnapshotProvenance::UnverifiedPartial { era } = initial.provenance() {
+        value["provenance"] = json!({
+            "state":"unverified-partial",
+            "savedEra":era.name(),
+            "warning":era.warning(),
+            "profileBuild":era.profile_build(),
+        });
+    }
     // Descriptor absence is an older/not-selected result, never an empty
     // sequence. Only full-validation accessors can supply retained records.
     if let Some(sequences) = note_sequences(metadata.pattern_note_sequences()) {
@@ -208,9 +218,7 @@ pub(super) fn validate_automation_counts(value: &Value) -> Result<()> {
     let Some(counts) = value.get("automationCounts") else {
         return Ok(());
     };
-    let build = value["savedVersion"]
-        .as_str()
-        .ok_or(StorageError::InvalidSchema)?;
+    let build = effective_build(value)?;
     let channels = value["channelCount"]
         .as_u64()
         .and_then(|n| u16::try_from(n).ok())
@@ -218,6 +226,49 @@ pub(super) fn validate_automation_counts(value: &Value) -> Result<()> {
     validate_stored_automation_counts(Some(counts), build, channels)
         .map_err(|_| StorageError::InvalidSchema)?;
     Ok(())
+}
+
+/// Representative profile build for a promoted snapshot, if any. Verified
+/// snapshots predate the key and keep the actual saved version. The shape
+/// mirrors the display projection; a malformed signal is never a verified
+/// build in disguise.
+pub(super) fn promotion_profile(value: &Value) -> Result<Option<&'static str>> {
+    let invalid = || StorageError::InvalidSchema;
+    let Some(provenance) = value.get("provenance") else {
+        return Ok(None);
+    };
+    let object = provenance.as_object().ok_or_else(invalid)?;
+    if object.len() != 4
+        || provenance["state"] != "unverified-partial"
+        || provenance["warning"] != "UNVERIFIED_SAVED_BUILD"
+    {
+        return Err(invalid());
+    }
+    let era = provenance["savedEra"].as_str().ok_or_else(invalid)?;
+    let profile = provenance["profileBuild"].as_str().ok_or_else(invalid)?;
+    let expected = match era {
+        "FL2024_TO_2025" => "25.1.3.4922",
+        "FL2026" => "26.1.0.5530",
+        _ => return Err(invalid()),
+    };
+    if profile != expected {
+        return Err(invalid());
+    }
+    // The era must match the saved version; the warning alone is not proof.
+    let version = value["savedVersion"].as_str().ok_or_else(invalid)?;
+    if fruitboard_flp_parser::era::Era::from_version(version).name() != era {
+        return Err(invalid());
+    }
+    Ok(Some(expected))
+}
+
+fn effective_build(value: &Value) -> Result<&str> {
+    if let Some(profile) = promotion_profile(value)? {
+        return Ok(profile);
+    }
+    value["savedVersion"]
+        .as_str()
+        .ok_or(StorageError::InvalidSchema)
 }
 
 fn note_sequences(value: &PatternNoteSequences) -> Option<Value> {
@@ -260,7 +311,7 @@ pub(super) fn validate_sequences(value: &Value) -> Result<()> {
         return Ok(());
     };
     let invalid = || StorageError::InvalidSchema;
-    let build = value["savedVersion"].as_str().ok_or_else(invalid)?;
+    let build = effective_build(value)?;
     let channels = value["channelCount"]
         .as_u64()
         .and_then(|n| usize::try_from(n).ok())

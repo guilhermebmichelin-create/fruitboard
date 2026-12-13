@@ -13,13 +13,28 @@ struct Detail {
     status: &'static str,
     value: Option<String>,
     explanation: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance: Option<&'static str>,
 }
 fn detail(status: &'static str, value: Option<&str>, explanation: Option<&'static str>) -> Detail {
     Detail {
         status,
         value: value.map(str::to_owned),
         explanation,
+        provenance: None,
     }
+}
+/// Mark a promoted detail with its trust level. Verified projections never
+/// carry markers; promoted values are partial and absent ones unverified.
+fn mark(mut detail: Detail, promoted: bool) -> Detail {
+    if promoted {
+        detail.provenance = Some(if detail.value.is_some() {
+            "partial"
+        } else {
+            "unverified"
+        });
+    }
+    detail
 }
 fn has_value(field: &Value, status: &str) -> Result<(), ()> {
     if field["status"] != status
@@ -41,7 +56,12 @@ fn absent(field: &Value) -> Result<(), ()> {
     }
     Ok(())
 }
-pub(super) fn project(value: &Value, build: &str, count: usize) -> Result<Vec<Channel>, ()> {
+pub(super) fn project(
+    value: &Value,
+    build: &str,
+    count: usize,
+    promoted: bool,
+) -> Result<Vec<Channel>, ()> {
     if count > 256 {
         return Err(());
     }
@@ -122,14 +142,17 @@ pub(super) fn project(value: &Value, build: &str, count: usize) -> Result<Vec<Ch
         };
         result.push(Channel {
             position: index + 1,
-            name,
-            instrument: instrument(
-                value.get("channelGeneratorNames"),
-                build,
-                count,
-                index,
-                &plugin_names,
-            )?,
+            name: mark(name, promoted),
+            instrument: mark(
+                instrument(
+                    value.get("channelGeneratorNames"),
+                    build,
+                    count,
+                    index,
+                    &plugin_names,
+                )?,
+                promoted,
+            ),
         });
     }
     match names["status"].as_str() {
@@ -171,13 +194,16 @@ pub(super) fn project(value: &Value, build: &str, count: usize) -> Result<Vec<Ch
     }
     // A zero-channel result still validates the optional instrument container.
     if count == 0 {
-        instrument(
-            value.get("channelGeneratorNames"),
-            build,
-            count,
-            0,
-            &plugin_names,
-        )?;
+        mark(
+            instrument(
+                value.get("channelGeneratorNames"),
+                build,
+                count,
+                0,
+                &plugin_names,
+            )?,
+            promoted,
+        );
     }
     Ok(result)
 }

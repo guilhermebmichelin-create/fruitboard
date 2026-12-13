@@ -133,6 +133,11 @@ impl ValidatedProjectMetadata {
     pub fn initial(&self) -> &ValidatedMetadata {
         &self.initial
     }
+    /// Provenance of this snapshot, shared with the initial projection:
+    /// verified snapshots are unchanged, promoted ones carry the era.
+    pub fn provenance(&self) -> SnapshotProvenance {
+        self.initial.provenance()
+    }
     pub fn file_size_bytes(&self) -> u64 {
         self.file_size_bytes
     }
@@ -558,6 +563,27 @@ pub fn validate_project_reply(
     captured: &ParseContext,
     current: &ParseContext,
 ) -> Result<ValidatedProjectReply, ValidationError> {
+    validate_project_reply_with_policy(
+        reply,
+        capabilities,
+        captured,
+        current,
+        UnverifiedBuildPolicy::Discard,
+    )
+}
+
+/// Policy-aware full projection. With
+/// [`UnverifiedBuildPolicy::PromotePartial`], fail-soft replies from a
+/// promotable era are validated against the representative profile grammar
+/// and returned with partial provenance; verified builds take the identical
+/// path as [`validate_project_reply`].
+pub fn validate_project_reply_with_policy(
+    reply: ProtocolReply,
+    capabilities: &ParserCapabilities,
+    captured: &ParseContext,
+    current: &ParseContext,
+    policy: UnverifiedBuildPolicy,
+) -> Result<ValidatedProjectReply, ValidationError> {
     if !capabilities.project_facts {
         return Err(ValidationError::InvalidCapabilities);
     }
@@ -566,7 +592,8 @@ pub fn validate_project_reply(
         ProtocolReply::Result(value) => Some(value.clone()),
         _ => None,
     };
-    let initial = match validate_reply(reply, capabilities, captured, current)? {
+    let initial = match validate_reply_with_policy(reply, capabilities, captured, current, policy)?
+    {
         ValidatedReply::Metadata(value) => value,
         ValidatedReply::Failed(code) => {
             if capabilities.automation_counts {
@@ -632,10 +659,22 @@ pub fn validate_project_reply(
         ValidatedReply::Rejected(code) => return Ok(ValidatedProjectReply::Rejected(code)),
     };
     let raw = raw.ok_or(ValidationError::InvalidReply)?;
+    // Structural gates mirror the qualified grammar of the promotable era's
+    // representative build; inference-gated text keeps the actual version so
+    // a spoofed default can never be accepted.
+    let promotion = match initial.provenance() {
+        SnapshotProvenance::Verified => None,
+        SnapshotProvenance::UnverifiedPartial { era } => Some(era),
+    };
+    let saved_version = initial.saved_version().to_owned();
+    let grammar_build: &str = match promotion {
+        Some(era) => era.profile_build(),
+        None => &saved_version,
+    };
     let automation_counts = automation_counts::validate(
         &raw["automationCounts"],
         capabilities.automation_counts,
-        initial.saved_version(),
+        grammar_build,
         initial.channel_count(),
     )?;
     let plugins = plugins(
@@ -655,22 +694,39 @@ pub fn validate_project_reply(
     let channel_generators = channel_generators::validate(
         &raw["channelGeneratorNames"],
         capabilities.channel_generators,
-        initial.saved_version(),
+        grammar_build,
         initial.channel_count() as usize,
         &plugin_names,
     )?;
+    // An empty generator slot on an unverified build must not inherit the
+    // qualified-build Sampler default: demote the inference to absent. Only
+    // names actually stored in the file keep partial provenance.
+    let channel_generators = match (promotion, channel_generators) {
+        (Some(_), ChannelGenerators::Items(items)) => ChannelGenerators::Items(
+            items
+                .into_iter()
+                .map(|entry| match entry {
+                    ChannelGenerator::InferredSampler => ChannelGenerator::Unsupported(
+                        channel_generators::GeneratorReason::UnverifiedBuild,
+                    ),
+                    kept => kept,
+                })
+                .collect(),
+        ),
+        (_, generators) => generators,
+    };
     let project_created_local = project_created(&raw["projectCreatedLocal"])?;
     let patterns = patterns::validate(
         &raw["patternCount"],
         &raw["patternNames"],
         capabilities.patterns,
-        initial.saved_version(),
+        grammar_build,
         capabilities.max_patterns,
     )?;
     let pattern_note_counts = pattern_notes::validate(
         &raw["patternNoteCounts"],
         capabilities.note_limits,
-        initial.saved_version(),
+        grammar_build,
         &patterns,
     )?;
     if capabilities.sequence_limits.is_some()
@@ -684,7 +740,7 @@ pub fn validate_project_reply(
     let pattern_note_sequences = note_sequences::validate(
         &raw["patternNoteSequences"],
         capabilities.sequence_limits,
-        initial.saved_version(),
+        grammar_build,
         &patterns,
         &pattern_note_counts,
         initial.channel_count() as usize,
@@ -703,7 +759,7 @@ pub fn validate_project_reply(
         &raw["mixerInsertCount"],
         &raw["mixerInsertNames"],
         capabilities.mixer_limits,
-        initial.saved_version(),
+        grammar_build,
     )?;
     for code in [
         ProjectReason::ProjectInfoNotStored,
@@ -739,7 +795,7 @@ pub fn validate_project_reply(
             }
         }
     }
-    if !matches!(initial.saved_version(), "26.1.0.5530")
+    if grammar_build != "26.1.0.5530"
         && !matches!(
             arrangement_end_tick,
             ProjectField::Unsupported(ProjectReason::PlaylistClipsUnverifiedBuild)

@@ -8,11 +8,14 @@ pub(super) struct SampleReference {
     position: usize,
     status: &'static str,
     pub(super) value: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance: Option<&'static str>,
 }
 
 pub(super) fn project(
     field: Option<&Value>,
     count: usize,
+    promoted: bool,
 ) -> Result<Option<Vec<SampleReference>>, ()> {
     let Some(field) = field else { return Ok(None) };
     if count > 256
@@ -63,10 +66,18 @@ pub(super) fn project(
             }
             _ => return Err(()),
         };
+        let provenance = promoted.then(|| {
+            if value.is_some() {
+                "partial"
+            } else {
+                "unverified"
+            }
+        });
         result.push(SampleReference {
             position: index + 1,
             status,
             value,
+            provenance,
         });
     }
     if (status == "unavailable") != (missing > 0) {
@@ -90,7 +101,7 @@ mod tests {
 
     #[test]
     fn keeps_order_duplicate_references_and_missing_entries_without_extensions() {
-        let output = serde_json::to_value(project(Some(&saved()), 3).unwrap()).unwrap();
+        let output = serde_json::to_value(project(Some(&saved()), 3, false).unwrap()).unwrap();
         assert_eq!(
             output,
             json!([
@@ -99,10 +110,10 @@ mod tests {
                 {"position":3,"status":"extracted","value":"..\\Samples\\Kick.wav"}
             ])
         );
-        assert!(project(None, 3).unwrap().is_none());
+        assert!(project(None, 3, false).unwrap().is_none());
         assert_eq!(
             serde_json::to_value(
-                project(Some(&json!({"status":"extracted","items":[]})), 0).unwrap()
+                project(Some(&json!({"status":"extracted","items":[]})), 0, false).unwrap()
             )
             .unwrap(),
             json!([])
@@ -131,20 +142,20 @@ mod tests {
             } else {
                 value["items"][parts[1].parse::<usize>().unwrap()][parts[2]] = replacement
             }
-            assert!(project(Some(&value), 3).is_err(), "{pointer}");
+            assert!(project(Some(&value), 3, false).is_err(), "{pointer}");
         }
-        assert!(project(Some(&saved()), 2).is_err());
-        assert!(project(Some(&saved()), 257).is_err());
+        assert!(project(Some(&saved()), 2, false).is_err());
+        assert!(project(Some(&saved()), 257, false).is_err());
         let mut all_present = saved();
         all_present["items"][1] = json!({"status":"extracted","value":"other.wav"});
-        assert!(project(Some(&all_present), 3).is_err());
+        assert!(project(Some(&all_present), 3, false).is_err());
     }
 
     #[test]
     fn preserves_inert_unicode_path_and_control_text_with_the_existing_limits() {
         let text = format!("%FLStudioData%\\音\\{}\n\u{202e}.wav", "🎵".repeat(2000));
         let field = json!({"status":"extracted","items":[{"status":"extracted","value":text}]});
-        let output = serde_json::to_value(project(Some(&field), 1).unwrap()).unwrap();
+        let output = serde_json::to_value(project(Some(&field), 1, false).unwrap()).unwrap();
         assert_eq!(output[0]["value"], text);
     }
 }

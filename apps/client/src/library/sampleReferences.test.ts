@@ -85,4 +85,26 @@ describe("typed saved sample references", () => {
       },
     });
   });
+  it("keeps per-reference trust markers and rejects invented ones", () => {
+    const marked = [
+      { ...samples[0], provenance: "partial" },
+      { ...samples[1], provenance: "unverified" },
+      { ...samples[2], provenance: "partial" },
+    ];
+    expect(parseProjectSamples(marked, 3)).toEqual(marked);
+    expect(
+      parseProjectDetails(
+        { ...savedDetails(), sampleReferences: marked },
+        identity,
+      ),
+    ).toEqual({ ...savedDetails(), sampleReferences: marked });
+    for (const provenance of ["verified", "guessed", 0, null]) {
+      expect(() =>
+        parseProjectSamples(
+          [{ ...samples[0], provenance }, samples[1], samples[2]],
+          3,
+        ),
+      ).toThrow("internal");
+    }
+  });
 });
