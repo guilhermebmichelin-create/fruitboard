@@ -340,3 +340,73 @@ exercised over built bytes — discard with the flag off, promotion with
 warning and provenance with the flag on, generator demotion, unknown-era
 discard, spoof rejection, and verified-build identity with and without the
 flag. Genuine-save proof waits on the eight uncollected CB26/CB25 cases.
+
+---
+
+## Annotations — 2026-12-13: event-172 escape and the 11.5 text boundary
+
+> These notes annotate the era report's open items
+> ([generic-parser-era-report-399.md](../../research/generic-parser-era-report-399.md),
+> "Still unsupported / open"); the original wording there is kept intact
+> and quoted here. Full evidence is in that report's 2026-12-13
+> annotations. Nothing below changes the experimental flag, validation,
+> storage or display; the verified-build field outputs are unchanged.
+
+### 8. Event 172 — escape, not a width
+
+**ORIGINAL (verbatim, era report open list):**
+
+> Event-172 width ambiguity (literature: 3-byte vs flpkit 1-byte for
+> FL 2026) — the corpus-qualified 3-byte rule is kept in one place
+> (`era::event172_width`) until a genuine FL 25.2/26 save settles it.
+
+**ANNOTATION — `[RESOLVED 2026-12-13]`:**
+
+- From FL 25.2.3 (first known file 25.2.3.5164) event 172 is an escape
+  byte for a four-byte extended ID whose top nibble sizes the payload
+  (`0x0` byte, `0x4` word, `0x8` dword, `0xC` variable-length). Neither
+  the 3-byte reading (flpdiff/ts-flp; Fruitboard's former corpus rule)
+  nor flpkit's 1-byte FL2026 override is the format: both re-read the
+  remaining ID bytes as phantom events and land on the next real event
+  only by accident on the known IDs (`0xC0000101` banner, `0x100`
+  byte flag). pyflp-community 2.3.0 implements the escape;
+  fileformats.org records the same reading from FL Studio 2026's own
+  loader; PyFLP PR #208 demonstrates the classic 4-byte desync on a
+  genuine FL 26.1.6 project.
+- The parser now gates on the (major, minor, patch) tuple
+  `>= (25, 2, 3)` (`era::event172_framing`); earlier eras keep the
+  classic 4-byte dword framing. Read-only corpus scan: only genuine
+  26.1.0.5530 files contain boundary 172 (banner + `0x100` each), so
+  their raw `eventCount` drops by exactly two per file while every
+  extracted field output — and therefore every stored snapshot — is
+  unchanged (corpus suite passes as before).
+- Still pending genuine proof, per case: **CB25-B** for the exact
+  25.2.4.5242 Windows build and **CB26-B** for 26.1.1.5547; the T/N/S
+  variants add field evidence after the escape, not framing evidence.
+
+---
+
+### 9. Text boundary at FL 11.5
+
+**ORIGINAL (verbatim, era report open list):**
+
+> Pre-FL11.5 text decoding (single-byte encoding not documented here).
+
+**ANNOTATION — `[RESOLVED AS THE IMPLEMENTED BOUNDARY 2026-12-13]`:**
+
+- Both reference oracles switch text to UTF-16LE at exactly
+  (major, minor) `>= (11, 5)` (pyflp-community and flpkit); earlier
+  PyFLP evidence (issue #65: UTF-16 in 11.5 plugin presets) is why the
+  boundary sits at 11.5 rather than the originally assumed 12.0, and
+  no later era switches back. Fruitboard already keyed the switch
+  there, so this changes no parser behavior; constructed tests now pin
+  11.4 vs 11.5 per era.
+- The boundary is oracle-corroborated, not genuine-proven for an
+  FL 11.5.0 project save: fileformats.org marks the placement
+  inferred, other readers sit at 11 or 12, and no examined project
+  covers 11.5–12.2. No CB26/CB25 case can settle it (both builds are
+  far above any candidate boundary); a genuine FL 11.4.x / 11.5.x
+  save pair outside the #462 package would.
+- Pre-11.5 text remains undecoded by design: single-byte storage is
+  settled, its code page is not (flpkit reads Latin-1, PyFLP ASCII);
+  fields stay `TEXT_ENCODING_UNVERIFIED` instead of guessing.

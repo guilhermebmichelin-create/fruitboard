@@ -91,6 +91,18 @@ fn clip88(start: u32, pattern_id: u16, length: u32, track_token: u32) -> Vec<u8>
     record
 }
 
+/// One extended-ID escape event: 172, the ID as four little-endian
+/// bytes, a variable-length size for the 0xC class, then the payload.
+fn escape_event(extended_id: u32, payload: &[u8]) -> Vec<u8> {
+    let mut event = vec![172];
+    event.extend_from_slice(&extended_id.to_le_bytes());
+    if extended_id >> 28 == 0xC {
+        event.extend_from_slice(&varlen(payload.len()));
+    }
+    event.extend_from_slice(payload);
+    event
+}
+
 fn has_code(parsed: &serde_json::Value, code: &str) -> bool {
     parsed["diagnostics"]
         .as_array()
@@ -285,11 +297,215 @@ fn invalid_field_in_an_unverified_build_poisons_only_that_field() {
 }
 
 #[test]
+fn event172_escape_frames_the_banner_and_byte_extended_ids() {
+    // Constructed bytes only. From 25.2.3 on, 172 is the escape for a
+    // four-byte extended ID: the banner (0xC0000101, variable-length
+    // UTF-16 text) and the byte-class project flag (0x100) are each one
+    // event. The former fixed 3-byte reading counted a phantom event
+    // per escape; the event count below pins the single-event framing.
+    for version in ["25.2.3.5164", "25.2.4.5242", "26.1.1.5547"] {
+        let mut events = escape_event(
+            0xC000_0101,
+            &utf16(&format!("FL Studio {version}.{version}")),
+        );
+        events.extend_from_slice(&escape_event(0x100, &[0]));
+        events.extend_from_slice(&tempo_event(130_000));
+        events.extend_from_slice(&channel_events(
+            0,
+            0,
+            Some("Compatibility Sampler"),
+            Some("kick.wav"),
+        ));
+
+        let parsed = parse_bytes(&stream(version, 1, &events));
+        assert_eq!(parsed["outcome"], "partial", "{version}: {parsed}");
+        assert_eq!(parsed["buildVerified"], false, "{version}");
+        assert!(has_code(&parsed, "UNVERIFIED_SAVED_BUILD"), "{version}");
+        assert_eq!(parsed["baseTempoBpm"]["value"], 130.0, "{version}");
+        assert_eq!(
+            parsed["channelNames"]["value"],
+            json!(["Compatibility Sampler"]),
+            "{version}"
+        );
+        assert_eq!(
+            parsed["sampleReferences"]["value"],
+            json!(["kick.wav"]),
+            "{version}"
+        );
+        // version + banner + 0x100 + tempo + channel(64, 21, 203, 196).
+        assert_eq!(parsed["eventCount"], 8, "{version}: {parsed}");
+    }
+}
+
+#[test]
+fn event172_escape_varlen_banner_may_span_a_multibyte_size() {
+    // Constructed: a banner payload over 127 bytes needs a two-byte
+    // variable-length size inside the escape event.
+    let banner = utf16(&"FL Studio 26.1.1.5547.5547 ".repeat(4));
+    assert!(banner.len() > 127);
+    let mut events = escape_event(0xC000_0101, &banner);
+    events.extend_from_slice(&tempo_event(131_000));
+    events.extend_from_slice(&channel_events(0, 0, Some("Long Banner"), None));
+
+    let parsed = parse_bytes(&stream("26.1.1.5547", 1, &events));
+    assert_eq!(parsed["baseTempoBpm"]["value"], 131.0, "{parsed}");
+    assert_eq!(parsed["channelNames"]["value"], json!(["Long Banner"]));
+    // version + banner + tempo + channel(64, 21, 203).
+    assert_eq!(parsed["eventCount"], 6, "{parsed}");
+}
+
+#[test]
+fn event172_escape_word_and_dword_classes_use_their_payload_sizes() {
+    // Constructed size-class coverage only: no genuine file is known to
+    // hold a word- or dword-class extended ID yet (the known IDs are
+    // the byte-class 0x100 and the variable-length 0xC000010x family).
+    let mut events = escape_event(0x4000_0107, &[1, 2]);
+    events.extend_from_slice(&escape_event(0x8000_0109, &[3, 4, 5, 6]));
+    events.extend_from_slice(&tempo_event(130_000));
+    events.extend_from_slice(&channel_events(0, 0, Some("Classes"), None));
+
+    let parsed = parse_bytes(&stream("26.1.1.5547", 1, &events));
+    assert_eq!(parsed["baseTempoBpm"]["value"], 130.0, "{parsed}");
+    assert_eq!(parsed["channelNames"]["value"], json!(["Classes"]));
+    // version + word escape + dword escape + tempo + channel(64, 21, 203).
+    assert_eq!(parsed["eventCount"], 7, "{parsed}");
+}
+
+#[test]
+fn event172_before_the_escape_era_is_a_classic_dword() {
+    // Constructed bytes only. Before 25.2.3, 172 keeps the classic
+    // dword-range framing: four payload bytes, then the next event.
+    for (version, outcome) in [
+        ("24.1.0.4225", "complete"),
+        ("25.1.3.4922", "complete"),
+        ("25.2.2.5000", "partial"),
+    ] {
+        let mut events = vec![172, 9, 9, 9, 9];
+        events.extend_from_slice(&tempo_event(130_000));
+        events.extend_from_slice(&channel_events(
+            0,
+            0,
+            Some("Classic Dword"),
+            Some("kick.wav"),
+        ));
+
+        let parsed = parse_bytes(&stream(version, 1, &events));
+        assert_eq!(parsed["outcome"], outcome, "{version}: {parsed}");
+        assert_eq!(parsed["baseTempoBpm"]["value"], 130.0, "{version}");
+        assert_eq!(
+            parsed["channelNames"]["value"],
+            json!(["Classic Dword"]),
+            "{version}"
+        );
+        // version + dword 172 + tempo + channel(64, 21, 203, 196).
+        assert_eq!(parsed["eventCount"], 7, "{version}: {parsed}");
+    }
+}
+
+#[test]
+fn event172_escape_truncation_fails_typed() {
+    // Extended ID cut short.
+    let parsed = parse_bytes(&stream("25.2.4.5242", 0, &[172, 1, 1]));
+    assert_eq!(parsed["outcome"], "failed", "{parsed}");
+    assert_eq!(parsed["code"], "EVENT_LENGTH_OUT_OF_BOUNDS", "{parsed}");
+
+    // Variable-length size cut short inside the escape payload.
+    let mut events = vec![172];
+    events.extend_from_slice(&0xC000_0101_u32.to_le_bytes());
+    events.push(0x80);
+    let parsed = parse_bytes(&stream("25.2.4.5242", 0, &events));
+    assert_eq!(parsed["outcome"], "failed", "{parsed}");
+    assert_eq!(parsed["code"], "MALFORMED_EVENT_LENGTH", "{parsed}");
+
+    // Declared variable-length payload overruns the stream.
+    let mut events = vec![172];
+    events.extend_from_slice(&0xC000_0101_u32.to_le_bytes());
+    events.extend_from_slice(&varlen(10));
+    events.extend_from_slice(&[0, 0, 0]);
+    let parsed = parse_bytes(&stream("26.1.1.5547", 0, &events));
+    assert_eq!(parsed["outcome"], "failed", "{parsed}");
+    assert_eq!(parsed["code"], "EVENT_LENGTH_OUT_OF_BOUNDS", "{parsed}");
+}
+
+#[test]
+fn text_switches_to_utf16_at_11_5_on_constructed_bytes() {
+    // Constructed bytes only. The boundary both reference oracles use
+    // is (major, minor) >= (11, 5): below it the walker does not decode
+    // text at all (single-byte code page undocumented here), from
+    // 11.5 on the same UTF-16LE payloads decode. No genuine 11.x save
+    // is in the corpus, so this pins walker behavior, not a genuine
+    // FL 11.5 proof.
+    for (version, era, utf16) in [
+        ("10.0.0.0", "FL9_TO_11_EARLY", false),
+        ("11.4.0.0", "FL9_TO_11_EARLY", false),
+        ("11.4.9.9999", "FL9_TO_11_EARLY", false),
+        ("11.5.0.0", "FL11_5_TO_19", true),
+        ("12.0.0.0", "FL11_5_TO_19", true),
+        ("20.8.4.2576", "FL20", true),
+    ] {
+        let mut events = tempo_event(130_000);
+        events.extend_from_slice(&channel_events(
+            0,
+            0,
+            Some("Boundary Name"),
+            Some("boundary.wav"),
+        ));
+        let parsed = parse_bytes(&stream(version, 1, &events));
+        assert_eq!(parsed["savedEra"], era, "{version}: {parsed}");
+        assert_eq!(parsed["baseTempoBpm"]["value"], 130.0, "{version}");
+        if utf16 {
+            assert_eq!(
+                parsed["channelNames"]["value"],
+                json!(["Boundary Name"]),
+                "{version}"
+            );
+            assert_eq!(
+                parsed["sampleReferences"]["value"],
+                json!(["boundary.wav"]),
+                "{version}"
+            );
+        } else {
+            assert!(has_code(&parsed, "TEXT_ENCODING_UNVERIFIED"), "{version}");
+            assert_eq!(parsed["channelNames"]["status"], "unavailable", "{version}");
+            assert_eq!(
+                parsed["channelNames"]["items"][0]["reason"], "TEXT_ENCODING_UNVERIFIED",
+                "{version}"
+            );
+            assert_eq!(
+                parsed["sampleReferences"]["status"], "unavailable",
+                "{version}"
+            );
+            assert_eq!(
+                parsed["sampleReferences"]["items"][0]["reason"], "TEXT_ENCODING_UNVERIFIED",
+                "{version}"
+            );
+        }
+    }
+}
+
+#[test]
 fn genuine_era_representatives_keep_verified_outputs() {
-    for (name, version, era, tempo) in [
-        ("FIX-FL2024-A.flp", "24.1.0.4225", "FL2024_TO_2025", 140.0),
-        ("FIX-FL2025-MIN.flp", "25.1.3.4922", "FL2024_TO_2025", 130.0),
-        ("FIX-FL2026-MIN.flp", "26.1.0.5530", "FL2026", 130.0),
+    // Event counts: the FL2024/FL2025 files contain no 172 and are
+    // unchanged. FIX-FL2026-MIN drops from the former 1421 to 1419
+    // because its two escapes (banner 0xC0000101, byte-class 0x100) are
+    // now one event each instead of an event plus a phantom; every
+    // field output is unchanged (see the corpus suite).
+    for (name, version, era, tempo, event_count) in [
+        (
+            "FIX-FL2024-A.flp",
+            "24.1.0.4225",
+            "FL2024_TO_2025",
+            140.0,
+            3246,
+        ),
+        (
+            "FIX-FL2025-MIN.flp",
+            "25.1.3.4922",
+            "FL2024_TO_2025",
+            130.0,
+            1415,
+        ),
+        ("FIX-FL2026-MIN.flp", "26.1.0.5530", "FL2026", 130.0, 1419),
     ] {
         let before = std::fs::read(fixture(name)).expect("approved fixture");
         let parsed = parse_bytes(&before);
@@ -299,6 +515,7 @@ fn genuine_era_representatives_keep_verified_outputs() {
         assert_eq!(parsed["buildVerified"], true, "{name}");
         assert_eq!(parsed["baseTempoBpm"]["value"], tempo, "{name}");
         assert_eq!(parsed["channelCount"]["value"], 1, "{name}");
+        assert_eq!(parsed["eventCount"], event_count, "{name}");
         assert_eq!(std::fs::read(fixture(name)).unwrap(), before, "{name}");
     }
 }

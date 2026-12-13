@@ -60,7 +60,7 @@ pub fn inspect(bytes: &[u8], profile: &Profile<'_>) -> Value {
     let parsed = super::parse_bytes_with_policy(
         bytes,
         |version| version == profile.saved_build,
-        |_| profile.event_172_width.bytes(),
+        |_| crate::era::Event172Framing::Fixed(profile.event_172_width.bytes()),
         |id, event_offset, payload_offset, payload_bytes| {
             observed += 1;
             if prefix.len() < MAX_PREFIX {
