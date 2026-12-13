@@ -95,6 +95,13 @@ function Detail({ value }: { readonly value: ChannelDetail }) {
           {value.status[0]?.toUpperCase()}
           {value.status.slice(1)}
         </span>
+        {value.provenance && (
+          <span
+            className={`project-details__badge project-details__badge--provenance-${value.provenance}`}
+          >
+            {value.provenance === "partial" ? "Partial" : "Unverified"}
+          </span>
+        )}
       </div>
       {value.explanation && <p>{value.explanation}</p>}
       {value.value !== null &&

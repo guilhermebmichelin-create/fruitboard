@@ -44,11 +44,22 @@ export interface ProjectFact {
   /** Bounded scalar display data; large integers remain decimal strings. */
   readonly value: string | null;
   readonly explanation: string | null;
+  /** Trust marker, present only on snapshots promoted from an unverified build. */
+  readonly provenance?: "partial" | "unverified";
 }
 export interface ChannelDetail {
   readonly status: "extracted" | "inferred" | "unavailable" | "unsupported";
   readonly value: string | null;
   readonly explanation: string | null;
+  /** Trust marker, present only on snapshots promoted from an unverified build. */
+  readonly provenance?: "partial" | "unverified";
+}
+/** Experimental promotion signal: partial data from an unverified build of a known era. */
+export interface ProjectProvenance {
+  readonly state: "unverified-partial";
+  readonly savedEra: "FL2024_TO_2025" | "FL2026";
+  readonly warning: "UNVERIFIED_SAVED_BUILD";
+  readonly profileBuild: "25.1.3.4922" | "26.1.0.5530";
 }
 export interface ProjectChannel {
   /** One-based parser order, not FL Studio's saved numeric channel ID. */
@@ -88,7 +99,8 @@ export type ProjectDetails = {
       readonly sampleReferences?: readonly ProjectSampleReference[];
       readonly pluginReferences?: ProjectPluginReferences;
       readonly analysis?: ProjectAnalysis;
-      readonly warnings?: readonly "unverified_events"[];
+      readonly warnings?: readonly ("unverified_events" | "unverified_build")[];
+      readonly provenance?: ProjectProvenance;
       readonly analysisRequest?: ProjectAnalysisRequest;
     }
 );
@@ -98,6 +110,43 @@ const record = (v: unknown): v is Record<string, unknown> =>
 const fail = (): never => {
   throw new LibraryAdapterError("internal");
 };
+
+/** Optional per-field trust marker; anything else is a malformed projection. */
+function parseFieldProvenance(
+  value: unknown,
+): "partial" | "unverified" | undefined {
+  if (value === undefined) return undefined;
+  if (value !== "partial" && value !== "unverified") return fail();
+  return value;
+}
+
+/**
+ * Optional experimental promotion signal. The representative profile build
+ * drives the same structural gates as a verified result; it is accepted only
+ * together with the matching era and warning, never on its own.
+ */
+function parseProvenance(value: unknown): ProjectProvenance | undefined {
+  if (value === undefined) return undefined;
+  if (!record(value) || Object.keys(value).length !== 4) return fail();
+  if (
+    value["state"] !== "unverified-partial" ||
+    value["warning"] !== "UNVERIFIED_SAVED_BUILD"
+  )
+    return fail();
+  const era = value["savedEra"];
+  const profile = value["profileBuild"];
+  if (
+    (era === "FL2024_TO_2025" && profile === "25.1.3.4922") ||
+    (era === "FL2026" && profile === "26.1.0.5530")
+  )
+    return {
+      state: "unverified-partial",
+      savedEra: era,
+      warning: "UNVERIFIED_SAVED_BUILD",
+      profileBuild: profile,
+    };
+  return fail();
+}
 
 /** Allowlisted display projection; never returns raw JSON or extra properties. */
 export function parseProjectDetails(
@@ -154,11 +203,13 @@ export function parseProjectDetails(
     value["facts"].length !== PROJECT_FACT_KEYS.length
   )
     return fail();
+  const provenance = parseProvenance(value["provenance"]);
   const facts = value["facts"].map(
     (entry: unknown, index: number): ProjectFact => {
       if (!record(entry)) return fail();
       const key = PROJECT_FACT_KEYS[index];
       if (key === undefined || entry["key"] !== key) return fail();
+      const fieldProvenance = parseFieldProvenance(entry["provenance"]);
       const status = entry["status"];
       const text = entry["value"];
       const explanation = entry["explanation"];
@@ -180,7 +231,15 @@ export function parseProjectDetails(
           key === "channelCount"
         )
           return fail();
-        return { key, status, value: null, explanation };
+        return {
+          key,
+          status,
+          value: null,
+          explanation,
+          ...(fieldProvenance === undefined
+            ? {}
+            : { provenance: fieldProvenance }),
+        };
       }
       if (
         (status !== "extracted" && status !== "inferred") ||
@@ -244,6 +303,9 @@ export function parseProjectDetails(
         status,
         value: text,
         explanation,
+        ...(fieldProvenance === undefined
+          ? {}
+          : { provenance: fieldProvenance }),
       };
     },
   );
@@ -251,7 +313,9 @@ export function parseProjectDetails(
   const count = Number(
     facts.find((fact) => fact.key === "channelCount")?.value,
   );
-  const build = facts.find((fact) => fact.key === "savedVersion")?.value;
+  const build =
+    provenance?.profileBuild ??
+    facts.find((fact) => fact.key === "savedVersion")?.value;
   if (!Array.isArray(channels) || channels.length !== count) return fail();
   const pluginReferences =
     value["pluginReferences"] === undefined
@@ -302,20 +366,24 @@ export function parseProjectDetails(
   if (
     warnings !== undefined &&
     (!Array.isArray(warnings) ||
-      warnings.length > 1 ||
-      warnings.some((v: unknown) => v !== "unverified_events"))
+      warnings.length === 0 ||
+      warnings.length > 2 ||
+      new Set(warnings).size !== warnings.length ||
+      warnings.some(
+        (v: unknown) => v !== "unverified_events" && v !== "unverified_build",
+      ))
   )
     return fail();
   const patterns =
     value["patterns"] === undefined
       ? undefined
-      : parseProjectPatterns(value["patterns"], facts[0]?.value ?? "");
+      : parseProjectPatterns(value["patterns"], build ?? "");
   const patternNoteCounts =
     value["patternNoteCounts"] === undefined
       ? undefined
       : parseProjectPatternNotes(
           value["patternNoteCounts"],
-          facts[0]?.value ?? "",
+          build ?? "",
           patterns,
         );
   const patternNoteSequences =
@@ -323,7 +391,7 @@ export function parseProjectDetails(
       ? undefined
       : parseProjectNoteSequences(
           value["patternNoteSequences"],
-          facts[0]?.value ?? "",
+          build ?? "",
           patterns,
           patternNoteCounts,
           selectedChannels.length,
@@ -342,7 +410,7 @@ export function parseProjectDetails(
       : {
           mixerInserts: parseProjectMixerInserts(
             value["mixerInserts"],
-            facts[0]?.value ?? "",
+            build ?? "",
           ),
         }),
     ...(value["automationCounts"] === undefined
@@ -376,7 +444,10 @@ export function parseProjectDetails(
       : { analysis: parseProjectAnalysis(value["analysis"]) }),
     ...(warnings === undefined
       ? {}
-      : { warnings: warnings as "unverified_events"[] }),
+      : {
+          warnings: warnings as ("unverified_events" | "unverified_build")[],
+        }),
+    ...(provenance === undefined ? {} : { provenance }),
   };
 }
 
@@ -388,6 +459,7 @@ function parseChannelDetail(
   const status = value["status"];
   const text = value["value"];
   const explanation = value["explanation"];
+  const provenance = parseFieldProvenance(value["provenance"]);
   if (
     explanation !== null &&
     (typeof explanation !== "string" ||
@@ -403,7 +475,12 @@ function parseChannelDetail(
       explanation === null
     )
       return fail();
-    return { status, value: null, explanation };
+    return {
+      status,
+      value: null,
+      explanation,
+      ...(provenance === undefined ? {} : { provenance }),
+    };
   }
   if (
     (status !== "extracted" && status !== "inferred") ||
@@ -419,7 +496,12 @@ function parseChannelDetail(
     (status === "extracted" ? text.length === 0 : text !== "Sampler")
   )
     return fail();
-  return { status, value: text, explanation };
+  return {
+    status,
+    value: text,
+    explanation,
+    ...(provenance === undefined ? {} : { provenance }),
+  };
 }
 
 /** Keep control/bidi characters visible rather than letting them alter labels. */

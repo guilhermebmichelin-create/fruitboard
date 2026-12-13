@@ -5,6 +5,7 @@
 //! state, never from the parser. Publication still needs a transactional recheck.
 //! Unvalidated extension fields and arbitrary diagnostics are never retained.
 
+use crate::era::Era;
 use crate::supervisor::ProtocolReply;
 use crate::{ExpectedFingerprint, MAX_FILE_BYTES};
 use serde_json::Value;
@@ -336,11 +337,15 @@ pub struct ValidatedMetadata {
     sample_references: TextList,
     content_sha256: String,
     diagnostics: Vec<Diagnostic>,
+    provenance: SnapshotProvenance,
 }
 
 impl ValidatedMetadata {
     pub fn outcome(&self) -> MetadataOutcome {
         self.outcome
+    }
+    pub fn provenance(&self) -> SnapshotProvenance {
+        self.provenance
     }
     pub fn saved_version(&self) -> &str {
         &self.saved_version
@@ -636,6 +641,130 @@ fn text_list(
     })
 }
 
+/// How the native boundary treats generic fail-soft replies from builds
+/// whose era is known but whose exact build is not verified.
+///
+/// The default is [`UnverifiedBuildPolicy::Discard`]: every unverified reply
+/// is discarded wholesale and reported as a typed unsupported-version
+/// result, exactly as before. Experimental promotion is an explicit,
+/// off-by-default opt-in and never changes the verified-build path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnverifiedBuildPolicy {
+    Discard,
+    PromotePartial,
+}
+
+impl UnverifiedBuildPolicy {
+    /// Name of the explicit experimental opt-in. The value must be exactly
+    /// `1` to promote; anything else (including unset) discards.
+    pub const ENV_VAR: &'static str = "FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS";
+
+    /// Read the host opt-in. Validation itself stays pure: callers that need
+    /// a deterministic policy pass it explicitly instead of touching the
+    /// environment.
+    pub fn experimental_from_env() -> Self {
+        match std::env::var(Self::ENV_VAR) {
+            Ok(value) if value == "1" => Self::PromotePartial,
+            _ => Self::Discard,
+        }
+    }
+}
+
+/// A format era with a genuine-save representative in the approved corpus.
+/// Only these eras can be promoted: era framing is inherited from the
+/// qualified representative, but the exact build stays unverified and every
+/// retained field carries partial provenance with a visible warning.
+/// Unknown eras and eras without a genuine representative are never
+/// promoted, even with the flag on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PromotedEra {
+    Fl2024To2025,
+    Fl2026,
+}
+
+impl PromotedEra {
+    /// Map a saved-version string to its promotable era, if any.
+    pub fn from_version(version: &str) -> Option<Self> {
+        match Era::from_version(version) {
+            Era::Fl2024To2025 => Some(Self::Fl2024To2025),
+            Era::Fl2026 => Some(Self::Fl2026),
+            _ => None,
+        }
+    }
+
+    /// Stable wire name, matching the parser's `savedEra` field.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fl2024To2025 => "FL2024_TO_2025",
+            Self::Fl2026 => "FL2026",
+        }
+    }
+
+    /// The verified build whose qualified structural grammar validation
+    /// mirrors for this era. The grammar only selects which parser-emitted
+    /// structures are accepted; no value is invented.
+    pub fn profile_build(self) -> &'static str {
+        match self {
+            Self::Fl2024To2025 => "25.1.3.4922",
+            Self::Fl2026 => "26.1.0.5530",
+        }
+    }
+
+    /// The warning a promoted reply must carry.
+    pub fn warning(self) -> &'static str {
+        "UNVERIFIED_SAVED_BUILD"
+    }
+}
+
+/// Provenance of a validated metadata snapshot.
+///
+/// Verified snapshots are unchanged in every byte. Promoted snapshots carry
+/// the era; each retained field is partial and each withheld field is
+/// unverified (see [`SnapshotProvenance::field_provenance`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnapshotProvenance {
+    Verified,
+    UnverifiedPartial { era: PromotedEra },
+}
+
+impl SnapshotProvenance {
+    /// Map a field's presence to its trust marker. Verified snapshots never
+    /// produce partial/unverified markers; promoted snapshots never produce
+    /// verified ones.
+    pub fn field_provenance(self, present: bool) -> FieldProvenance {
+        match self {
+            Self::Verified => FieldProvenance::Verified,
+            Self::UnverifiedPartial { .. } => {
+                if present {
+                    FieldProvenance::Partial
+                } else {
+                    FieldProvenance::Unverified
+                }
+            }
+        }
+    }
+}
+
+/// Per-field trust marker for display: verified, partial (read from an
+/// unverified build of a known era), or unverified (withheld, never
+/// invented).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldProvenance {
+    Verified,
+    Partial,
+    Unverified,
+}
+
+impl FieldProvenance {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Verified => "verified",
+            Self::Partial => "partial",
+            Self::Unverified => "unverified",
+        }
+    }
+}
+
 /// Validate a parse reply, retaining only the initial five fields. Extension
 /// metadata (patterns, generators and playlist/timing) is deliberately dropped.
 pub fn validate_reply(
@@ -643,6 +772,26 @@ pub fn validate_reply(
     capabilities: &ParserCapabilities,
     captured: &ParseContext,
     current: &ParseContext,
+) -> Result<ValidatedReply, ValidationError> {
+    validate_reply_with_policy(
+        reply,
+        capabilities,
+        captured,
+        current,
+        UnverifiedBuildPolicy::Discard,
+    )
+}
+
+/// Policy-aware initial projection. With [`UnverifiedBuildPolicy::Discard`]
+/// the result is identical to [`validate_reply`]; with `PromotePartial`,
+/// fail-soft replies from a promotable era are structurally validated and
+/// returned with partial provenance instead of being discarded.
+pub fn validate_reply_with_policy(
+    reply: ProtocolReply,
+    capabilities: &ParserCapabilities,
+    captured: &ParseContext,
+    current: &ParseContext,
+    policy: UnverifiedBuildPolicy,
 ) -> Result<ValidatedReply, ValidationError> {
     fresh(captured, current)?;
     let value = match reply {
@@ -691,20 +840,31 @@ pub fn validate_reply(
         empty_diagnostics(&value)?;
         return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
     }
-    if matches!(outcome, "complete" | "partial") && !crate::supported_saved_version(&saved_version)
-    {
-        // Generic fail-soft reply for an unverified build. The parser may
-        // partially read such a file, but native validation still refuses
-        // to trust or persist it: every field is discarded and the typed
-        // unsupported-version result is preserved, exactly as before.
-        generic_unverified(&value, capabilities)?;
-        return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
-    }
-    if !matches!(outcome, "complete" | "partial")
-        || value.get("code").is_some()
-        || !crate::supported_saved_version(&saved_version)
-    {
+    if !matches!(outcome, "complete" | "partial") || value.get("code").is_some() {
         return Err(ValidationError::InvalidReply);
+    }
+    // Unverified builds are discarded by default, exactly as before.
+    // Experimental promotion structurally validates fail-soft replies from
+    // promotable eras instead; every other era keeps the discard behavior
+    // even with the flag on.
+    let promotion = match (crate::supported_saved_version(&saved_version), policy) {
+        (true, _) => None,
+        (false, UnverifiedBuildPolicy::Discard) => {
+            generic_unverified(&value, capabilities)?;
+            return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
+        }
+        (false, UnverifiedBuildPolicy::PromotePartial) => {
+            match PromotedEra::from_version(&saved_version) {
+                Some(era) => Some(era),
+                None => {
+                    generic_unverified(&value, capabilities)?;
+                    return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
+                }
+            }
+        }
+    };
+    if let Some(era) = promotion {
+        require_promotion_envelope(&value, era)?;
     }
     let count = scalar(&value["channelCount"])?
         .as_u64()
@@ -730,6 +890,27 @@ pub fn validate_reply(
             .filter(|number| number.is_finite() && (1.0..=999.0).contains(number))
             .ok_or(ValidationError::InvalidReply)?;
         Field::Extracted(bpm)
+    } else if promotion.is_some() {
+        // Fail-soft poison (an invalid or contradictory tempo in an
+        // unverified build) is accepted as absent, never invented.
+        // Inferred tempos do not exist; anything else is malformed.
+        let reason = value["baseTempoBpm"]["reason"]
+            .as_str()
+            .ok_or(ValidationError::InvalidReply)?;
+        if ![
+            "BASE_TEMPO_ABSENT",
+            "INVALID_BASE_TEMPO",
+            "MULTIPLE_BASE_TEMPOS",
+        ]
+        .contains(&reason)
+        {
+            return Err(ValidationError::InvalidReply);
+        }
+        field_shape(&value["baseTempoBpm"], "unavailable")?;
+        if value["baseTempoBpm"].get("items").is_some() {
+            return Err(ValidationError::InvalidReply);
+        }
+        Field::Unavailable(MissingReason::BaseTempoAbsent)
     } else {
         unavailable(&value["baseTempoBpm"], "BASE_TEMPO_ABSENT")?;
         if value["baseTempoBpm"].get("items").is_some() {
@@ -737,40 +918,88 @@ pub fn validate_reply(
         }
         Field::Unavailable(MissingReason::BaseTempoAbsent)
     };
-    let channel_names = text_list(
-        &value["channelNames"],
-        count as usize,
-        &saved_version,
-        false,
-    )?;
-    let sample_references = text_list(
-        &value["sampleReferences"],
-        count as usize,
-        &saved_version,
-        true,
-    )?;
+    let (channel_names, sample_references) = if promotion.is_some() {
+        // The actual version can never satisfy the qualified-build
+        // inference gates, so no default label can slip through: stored
+        // names are extracted, everything else stays absent.
+        (
+            text_list_promoted(&value["channelNames"], count as usize, false)?,
+            text_list_promoted(&value["sampleReferences"], count as usize, true)?,
+        )
+    } else {
+        (
+            text_list(
+                &value["channelNames"],
+                count as usize,
+                &saved_version,
+                false,
+            )?,
+            text_list(
+                &value["sampleReferences"],
+                count as usize,
+                &saved_version,
+                true,
+            )?,
+        )
+    };
     let raw_diagnostics = value["diagnostics"]
         .as_array()
         .ok_or(ValidationError::InvalidReply)?;
     if raw_diagnostics.len() > MAX_DIAGNOSTICS || raw_diagnostics.len() as u64 > event_count {
         return Err(ValidationError::LimitExceeded);
     }
+    // Promoted replies carry the unverified-build warning plus per-field
+    // poison codes. Only unsupported event-255 markers are retained; poison
+    // is already reflected in the absent fields, and the warning travels in
+    // the snapshot provenance instead.
     let mut diagnostics = Vec::with_capacity(raw_diagnostics.len());
+    let mut build_warned = false;
     for diagnostic in raw_diagnostics {
+        let code = diagnostic["code"]
+            .as_str()
+            .ok_or(ValidationError::InvalidReply)?;
+        if promotion.is_some() {
+            if !GENERIC_DIAGNOSTIC_CODES.contains(&code) {
+                return Err(ValidationError::InvalidReply);
+            }
+            match code {
+                "UNVERIFIED_SAVED_BUILD" => build_warned = true,
+                "UNKNOWN_SAVED_ERA" => return Err(ValidationError::InvalidReply),
+                "UNSUPPORTED_EVENT" => {
+                    if diagnostic["eventId"].as_u64() != Some(255) {
+                        return Err(ValidationError::InvalidReply);
+                    }
+                    diagnostics.push(Diagnostic::UnsupportedEvent255);
+                }
+                _ => {}
+            }
+            continue;
+        }
         if diagnostic["code"] != "UNSUPPORTED_EVENT" || diagnostic["eventId"].as_u64() != Some(255)
         {
             return Err(ValidationError::InvalidReply);
         }
         diagnostics.push(Diagnostic::UnsupportedEvent255);
     }
-    if (outcome == "complete") != diagnostics.is_empty() {
+    if promotion.is_some() {
+        if !build_warned {
+            return Err(ValidationError::InvalidReply);
+        }
+    } else if (outcome == "complete") != diagnostics.is_empty() {
         return Err(ValidationError::InvalidReply);
     }
     Ok(ValidatedReply::Metadata(ValidatedMetadata {
-        outcome: if diagnostics.is_empty() {
-            MetadataOutcome::Complete
-        } else {
-            MetadataOutcome::Partial
+        outcome: match promotion {
+            // A promoted snapshot always carries the unverified-build
+            // warning, so it is always partial, never complete.
+            Some(_) => MetadataOutcome::Partial,
+            None => {
+                if diagnostics.is_empty() {
+                    MetadataOutcome::Complete
+                } else {
+                    MetadataOutcome::Partial
+                }
+            }
         },
         saved_version,
         base_tempo_bpm,
@@ -779,8 +1008,143 @@ pub fn validate_reply(
         sample_references,
         content_sha256,
         diagnostics,
+        provenance: match promotion {
+            Some(era) => SnapshotProvenance::UnverifiedPartial { era },
+            None => SnapshotProvenance::Verified,
+        },
     }))
 }
+
+/// Envelope claims a promoted reply must make: no top-level failure code,
+/// an explicit unverified build, and a saved era matching the era detected
+/// locally from the version string (never trusted from the reply alone).
+fn require_promotion_envelope(value: &Value, era: PromotedEra) -> Result<(), ValidationError> {
+    if value.get("code").is_some()
+        || value["buildVerified"] != false
+        || value["savedEra"] != era.name()
+    {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(())
+}
+
+/// Text-list validation for promoted replies: stored names are extracted
+/// and fail-soft poison stays absent. Inferred values are rejected outright:
+/// the soft parser never emits them, so their presence means a spoofed or
+/// malformed reply.
+fn text_list_promoted(
+    value: &Value,
+    count: usize,
+    sample: bool,
+) -> Result<TextList, ValidationError> {
+    let (stored_reason, poison_reasons): (&str, &[&str]) = if sample {
+        (
+            "SAMPLE_REFERENCE_NOT_STORED",
+            &["INVALID_SAMPLE_REFERENCE", "MULTIPLE_SAMPLE_REFERENCES"],
+        )
+    } else {
+        (
+            "CHANNEL_NAME_NOT_STORED",
+            &["INVALID_CHANNEL_NAME", "MULTIPLE_CHANNEL_NAMES"],
+        )
+    };
+    let missing = if sample {
+        MissingReason::SampleReferenceNotStored
+    } else {
+        MissingReason::ChannelNameNotStored
+    };
+    let status = value["status"]
+        .as_str()
+        .ok_or(ValidationError::InvalidReply)?;
+    field_shape(value, status)?;
+    if status == "extracted" {
+        if value.get("items").is_some() {
+            return Err(ValidationError::InvalidReply);
+        }
+        let values = value["value"]
+            .as_array()
+            .ok_or(ValidationError::InvalidReply)?;
+        if values.len() != count {
+            return Err(ValidationError::InvalidReply);
+        }
+        let entries = values
+            .iter()
+            .map(|value| text(value, sample).map(TextField::Extracted))
+            .collect::<Result<_, _>>()?;
+        return Ok(TextList {
+            status: ListStatus::Extracted,
+            entries,
+        });
+    }
+    if status != "unavailable" {
+        return Err(ValidationError::InvalidReply);
+    }
+    if value["reason"]
+        .as_str()
+        .is_none_or(|reason| reason != stored_reason && !poison_reasons.contains(&reason))
+    {
+        return Err(ValidationError::InvalidReply);
+    }
+    let items = value["items"]
+        .as_array()
+        .ok_or(ValidationError::InvalidReply)?;
+    if items.len() != count {
+        return Err(ValidationError::InvalidReply);
+    }
+    let mut entries = Vec::with_capacity(count);
+    let mut missing_count = 0;
+    for item in items {
+        if item.get("items").is_some() {
+            return Err(ValidationError::InvalidReply);
+        }
+        match item["status"].as_str() {
+            Some("extracted") => {
+                entries.push(TextField::Extracted(text(scalar(item)?, sample)?));
+            }
+            Some("unavailable") => {
+                let reason = item["reason"]
+                    .as_str()
+                    .ok_or(ValidationError::InvalidReply)?;
+                if reason != stored_reason && !poison_reasons.contains(&reason) {
+                    return Err(ValidationError::InvalidReply);
+                }
+                field_shape(item, "unavailable")?;
+                missing_count += 1;
+                entries.push(TextField::Unavailable(missing));
+            }
+            _ => return Err(ValidationError::InvalidReply),
+        }
+    }
+    if missing_count == 0 {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(TextList {
+        status: ListStatus::Unavailable(missing),
+        entries,
+    })
+}
+
+/// Diagnostic codes a generic fail-soft reply may carry: the
+/// unverified-build/unknown-era warnings, the event-255 marker, and the
+/// per-field poison codes that fail soft instead of aborting the walk.
+const GENERIC_DIAGNOSTIC_CODES: &[&str] = &[
+    "UNVERIFIED_SAVED_BUILD",
+    "UNKNOWN_SAVED_ERA",
+    "UNSUPPORTED_EVENT",
+    "INVALID_BASE_TEMPO",
+    "MULTIPLE_BASE_TEMPOS",
+    "INVALID_CHANNEL_NAME",
+    "MULTIPLE_CHANNEL_NAMES",
+    "INVALID_SAMPLE_REFERENCE",
+    "MULTIPLE_SAMPLE_REFERENCES",
+    "INVALID_PATTERN_ID",
+    "PATTERN_COUNT_LIMIT",
+    "INVALID_PATTERN_NAME",
+    "CONFLICTING_PATTERN_NAMES",
+    "PATTERN_NAME_WITHOUT_ID",
+    "TEXT_ENCODING_UNVERIFIED",
+    "PLUGIN_REFERENCE_LIMIT",
+];
 
 /// Structural checks for a generic fail-soft reply on an unverified build.
 /// Field values are intentionally not trusted or retained; this only
@@ -790,24 +1154,6 @@ fn generic_unverified(
     value: &Value,
     capabilities: &ParserCapabilities,
 ) -> Result<(), ValidationError> {
-    const GENERIC_CODES: &[&str] = &[
-        "UNVERIFIED_SAVED_BUILD",
-        "UNKNOWN_SAVED_ERA",
-        "UNSUPPORTED_EVENT",
-        "INVALID_BASE_TEMPO",
-        "MULTIPLE_BASE_TEMPOS",
-        "INVALID_CHANNEL_NAME",
-        "MULTIPLE_CHANNEL_NAMES",
-        "INVALID_SAMPLE_REFERENCE",
-        "MULTIPLE_SAMPLE_REFERENCES",
-        "INVALID_PATTERN_ID",
-        "PATTERN_COUNT_LIMIT",
-        "INVALID_PATTERN_NAME",
-        "CONFLICTING_PATTERN_NAMES",
-        "PATTERN_NAME_WITHOUT_ID",
-        "TEXT_ENCODING_UNVERIFIED",
-        "PLUGIN_REFERENCE_LIMIT",
-    ];
     if value.get("code").is_some() || value["buildVerified"] != false {
         return Err(ValidationError::InvalidReply);
     }
@@ -846,7 +1192,7 @@ fn generic_unverified(
         let code = diagnostic["code"]
             .as_str()
             .ok_or(ValidationError::InvalidReply)?;
-        if !GENERIC_CODES.contains(&code) {
+        if !GENERIC_DIAGNOSTIC_CODES.contains(&code) {
             return Err(ValidationError::InvalidReply);
         }
         if code == "UNSUPPORTED_EVENT" && diagnostic["eventId"].as_u64() != Some(255) {

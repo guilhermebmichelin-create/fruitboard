@@ -85,7 +85,22 @@ enum Content {
         sample_references: Option<Vec<samples::SampleReference>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         plugin_references: Option<Box<plugins::PluginReferences>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        provenance: Option<Provenance>,
     },
+}
+
+/// Experimental promotion signal for a snapshot validated from an
+/// unverified build of a known era. Verified snapshots predate the key;
+/// its absence keeps their projection byte-identical.
+#[cfg(feature = "analysis-jobs")]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Provenance {
+    state: &'static str,
+    saved_era: &'static str,
+    warning: &'static str,
+    profile_build: &'static str,
 }
 
 #[cfg(feature = "analysis-jobs")]
@@ -108,6 +123,8 @@ struct Fact {
     status: &'static str,
     value: Option<String>,
     explanation: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance: Option<&'static str>,
 }
 
 pub(crate) fn handle_get_project_details(
@@ -219,6 +236,7 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
         mixer_inserts,
         pattern_note_sequences,
         automation_counts,
+        provenance,
     ) = project(snapshot.payload_json().ok_or(())?)?;
     Ok(Content::Available {
         snapshot_id: header.id.clone(),
@@ -235,6 +253,7 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
         analysis_request,
         sample_references,
         plugin_references: plugin_references.map(Box::new),
+        provenance,
     })
 }
 
@@ -250,7 +269,44 @@ type DisplayProjection = (
     mixer_inserts::Summary,
     note_sequences::Summary,
     Option<AutomationCounts>,
+    Option<Provenance>,
 );
+
+/// Experimental promotion signal carried only by snapshots validated from
+/// an unverified build of a known era. Returns the representative profile
+/// build driving the same structural gates as a verified result. Verified
+/// snapshots predate the key and keep their projection byte-identical.
+#[cfg(feature = "analysis-jobs")]
+fn promotion(value: &Value, version: &str) -> Result<Option<(&'static str, &'static str)>, ()> {
+    let Some(provenance) = value.get("provenance") else {
+        return Ok(None);
+    };
+    if provenance
+        .as_object()
+        .is_none_or(|object| object.len() != 4)
+    {
+        return Err(());
+    }
+    if provenance["state"] != "unverified-partial"
+        || provenance["warning"] != "UNVERIFIED_SAVED_BUILD"
+    {
+        return Err(());
+    }
+    let era = provenance["savedEra"].as_str().ok_or(())?;
+    let profile = provenance["profileBuild"].as_str().ok_or(())?;
+    // The profile is a fixed representative per era: restate it as literals
+    // so the projection carries no payload-borrowed text.
+    let pair = match (era, profile) {
+        ("FL2024_TO_2025", "25.1.3.4922") => ("FL2024_TO_2025", "25.1.3.4922"),
+        ("FL2026", "26.1.0.5530") => ("FL2026", "26.1.0.5530"),
+        _ => return Err(()),
+    };
+    // The era must match the saved version; the warning alone is not proof.
+    if fruitboard_flp_parser::era::Era::from_version(version).name() != pair.0 {
+        return Err(());
+    }
+    Ok(Some(pair))
+}
 
 #[cfg(feature = "analysis-jobs")]
 fn project(payload: &str) -> Result<DisplayProjection, ()> {
@@ -270,6 +326,11 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
                     .all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
         })
         .ok_or(())?;
+    // A promoted snapshot is displayed through its representative profile
+    // grammar; the warning and per-field provenance keep the trust level
+    // visible instead of letting the values pass as verified.
+    let promoted = promotion(&value, version)?;
+    let build = promoted.map_or(version, |(_, profile)| profile);
     let channels = value["channelCount"]
         .as_u64()
         .filter(|v| *v <= 256)
@@ -280,6 +341,7 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
             status: "extracted",
             value: Some(version.into()),
             explanation: None,
+            provenance: None,
         },
         scalar("baseTempoBpm", &value["baseTempoBpm"])?,
         Fact {
@@ -287,6 +349,7 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
             status: "extracted",
             value: Some(channels.to_string()),
             explanation: None,
+            provenance: None,
         },
     ];
     for key in [
@@ -299,15 +362,31 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
     ] {
         facts.push(scalar(key, &value[key])?);
     }
-    let sample_references = samples::project(value.get("sampleReferences"), channels as usize)?;
-    let plugin_references = plugins::project(value.get("pluginReferences"), version)?;
-    let patterns = patterns::project(value.get("patterns"), version)?;
-    let pattern_note_counts = pattern_notes::project(&value, version)?;
-    let mixer_inserts = mixer_inserts::project(value.get("mixerInserts"), version)?;
-    let pattern_note_sequences = note_sequences::project(&value, version, channels as usize)?;
+    if promoted.is_some() {
+        // Verified snapshots never carry markers; promoted snapshots never
+        // claim verified fields. Present values are partial, absent ones
+        // stay unverified, never invented.
+        for fact in facts.iter_mut() {
+            fact.provenance = Some(if fact.value.is_some() {
+                "partial"
+            } else {
+                "unverified"
+            });
+        }
+    }
+    let sample_references = samples::project(
+        value.get("sampleReferences"),
+        channels as usize,
+        promoted.is_some(),
+    )?;
+    let plugin_references = plugins::project(value.get("pluginReferences"), build)?;
+    let patterns = patterns::project(value.get("patterns"), build)?;
+    let pattern_note_counts = pattern_notes::project(&value, build)?;
+    let mixer_inserts = mixer_inserts::project(value.get("mixerInserts"), build)?;
+    let pattern_note_sequences = note_sequences::project(&value, build, channels as usize)?;
     let automation_counts = match validate_stored_automation_counts(
         value.get("automationCounts"),
-        version,
+        build,
         channels as u16,
     )
     .map_err(|_| ())?
@@ -323,8 +402,8 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
             point_count,
         }),
     };
-    let channels = channels::project(&value, version, channels as usize)?;
-    let warnings = match value.get("diagnostics") {
+    let channels = channels::project(&value, build, channels as usize, promoted.is_some())?;
+    let mut warnings = match value.get("diagnostics") {
         None => Vec::new(),
         Some(value) => {
             let codes = value.as_array().filter(|v| v.len() <= 1024).ok_or(())?;
@@ -338,6 +417,15 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
             }
         }
     };
+    let provenance = promoted.map(|(saved_era, profile_build)| Provenance {
+        state: "unverified-partial",
+        saved_era,
+        warning: "UNVERIFIED_SAVED_BUILD",
+        profile_build,
+    });
+    if promoted.is_some() {
+        warnings.push("unverified_build");
+    }
     Ok((
         facts,
         channels,
@@ -349,6 +437,7 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
         mixer_inserts,
         pattern_note_sequences,
         automation_counts,
+        provenance,
     ))
 }
 
@@ -484,6 +573,7 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
         status,
         value,
         explanation,
+        provenance: None,
     })
 }
 
@@ -919,5 +1009,77 @@ mod tests {
         );
         assert!(details.get("payloadJson").is_none());
         assert!(!details.to_string().contains("Analysis Fixture"));
+    }
+
+    #[test]
+    #[cfg(feature = "analysis-jobs")]
+    fn promoted_snapshot_marks_partial_facts_and_warns_without_hiding_values() {
+        // Constructed CB26-B stored shape (no genuine save): the payload the
+        // storage layer persists for a promoted 26.1.1.5547 partial, with the
+        // experimental provenance signal.
+        let mut raw = json!({"projectionVersion":1,
+            "contentSha256":"a".repeat(64),
+            "savedVersion":"26.1.1.5547",
+            "baseTempoBpm":{"status":"extracted","value":130.0},
+            "channelCount":1,
+            "channelNames":{"status":"extracted","items":[
+                {"status":"extracted","value":"Compatibility Sampler"}]},
+            "channelGeneratorNames":{"items":[
+                {"status":"unsupported","reason":"GENERATOR_CLASS_UNVERIFIED"}]},
+            "sampleReferences":{"status":"unavailable","reason":"SAMPLE_REFERENCE_NOT_STORED","items":[
+                {"status":"unavailable","reason":"SAMPLE_REFERENCE_NOT_STORED"}]},
+            "projectCreatedLocal":{"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"},
+            "flStudioTimeSpentMs":{"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"},
+            "filesystemCreatedAtMs":{"status":"extracted","value":1000},
+            "pluginReferences":{"coverage":"top-level-saved-references","items":[]},
+            "playlistPatternClips":{"status":"unavailable","reason":"PLAYLIST_DATA_NOT_STORED"},
+            "playlistPatternEndTick":{"status":"unavailable","reason":"PLAYLIST_DATA_NOT_STORED"},
+            "playlistPatternSpanBars":{"status":"unavailable","reason":"PLAYLIST_DATA_NOT_STORED"},
+            "playlistPatternNominalSeconds":{"status":"unavailable","reason":"PLAYLIST_DATA_NOT_STORED"},
+            "patterns":{"status":"unavailable","reason":"PATTERN_DATA_NOT_STORED"},
+            "patternNoteCounts":{"status":"unavailable","reason":"PATTERN_DATA_NOT_STORED","coverage":"stored-pattern-note-records"},
+            "patternNoteSequences":{"status":"unavailable","reason":"PATTERN_DATA_NOT_STORED","coverage":"stored-pattern-note-records"},
+            "mixerInserts":{"count":{"status":"unavailable","reason":"MIXER_INSERT_DATA_NOT_STORED","coverage":"explicit-saved-mixer-insert-records"},
+                "names":{"status":"unavailable","reason":"MIXER_INSERT_DATA_NOT_STORED","coverage":"explicit-saved-mixer-insert-records"}},
+            "automationCounts":{"status":"unavailable","reason":"AUTOMATION_COUNTS_UNVERIFIED_LAYOUT"},
+            "diagnostics":[],
+            "provenance":{"state":"unverified-partial","savedEra":"FL2026",
+                "warning":"UNVERIFIED_SAVED_BUILD","profileBuild":"26.1.0.5530"}});
+        let (facts, channels, warnings, samples, ..) = project(&raw.to_string()).unwrap();
+        let facts = serde_json::to_value(facts).unwrap();
+        assert_eq!(facts[0]["value"], "26.1.1.5547");
+        assert_eq!(facts[0]["provenance"], "partial");
+        assert_eq!(facts[1]["provenance"], "partial");
+        assert_eq!(facts[2]["provenance"], "partial");
+        assert_eq!(facts[3]["provenance"], "unverified");
+        assert_eq!(warnings, ["unverified_build"]);
+        let channels = serde_json::to_value(channels).unwrap();
+        assert_eq!(channels[0]["name"]["value"], "Compatibility Sampler");
+        assert_eq!(channels[0]["name"]["provenance"], "partial");
+        assert_eq!(channels[0]["instrument"]["status"], "unsupported");
+        assert_eq!(channels[0]["instrument"]["provenance"], "unverified");
+        let samples = serde_json::to_value(samples).unwrap();
+        assert_eq!(samples[0]["provenance"], "unverified");
+        // The same shapes under a verified version and without the signal
+        // project exactly like a verified result: no markers, no warning.
+        raw["savedVersion"] = json!("26.1.0.5530");
+        raw.as_object_mut().unwrap().remove("provenance");
+        let (facts, channels, warnings, ..) = project(&raw.to_string()).unwrap();
+        let facts = serde_json::to_value(facts).unwrap();
+        assert!(
+            facts
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|fact| fact.get("provenance").is_none())
+        );
+        assert!(warnings.is_empty());
+        let channels = serde_json::to_value(channels).unwrap();
+        assert!(channels[0]["name"].get("provenance").is_none());
+        // A tampered signal is rejected, never displayed as verified.
+        let mut raw = raw.clone();
+        raw["provenance"] = json!({"state":"unverified-partial","savedEra":"FL2024_TO_2025",
+            "warning":"UNVERIFIED_SAVED_BUILD","profileBuild":"26.1.0.5530"});
+        assert!(project(&raw.to_string()).is_err());
     }
 }

@@ -181,6 +181,16 @@ export function ProjectDetailsPanel({
                     still shown.
                   </p>
                 )}
+                {state.details.warnings?.includes("unverified_build") && (
+                  <p>
+                    This project was saved by an unverified FL Studio build
+                    {state.details.provenance
+                      ? ` (era ${state.details.provenance.savedEra})`
+                      : ""}
+                    . Values below are partial and unverified; do not treat them
+                    as trusted facts.
+                  </p>
+                )}
                 <FactList primary facts={state.details.facts.slice(0, 3)} />
                 <div
                   className="project-sections"
@@ -349,6 +359,13 @@ function FactList({
                 {fact.status[0]?.toUpperCase()}
                 {fact.status.slice(1)}
               </span>
+              {fact.provenance && (
+                <span
+                  className={`project-details__badge project-details__badge--provenance-${fact.provenance}`}
+                >
+                  {fact.provenance === "partial" ? "Partial" : "Unverified"}
+                </span>
+              )}
             </div>
             {fact.explanation && <p>{fact.explanation}</p>}
             {FACT_NOTES[fact.key] && <p>{FACT_NOTES[fact.key]}</p>}

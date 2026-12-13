@@ -72,7 +72,18 @@ export function ProjectSamples({
                 <li key={sample.position}>
                   <h6>Sample reference for channel {sample.position}</h6>
                   {text === null ? (
-                    <p>No sample reference was stored for this channel.</p>
+                    <>
+                      <p>No sample reference was stored for this channel.</p>
+                      {sample.provenance && (
+                        <span
+                          className={`project-details__badge project-details__badge--provenance-${sample.provenance}`}
+                        >
+                          {sample.provenance === "partial"
+                            ? "Partial"
+                            : "Unverified"}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <>
                       <p className="project-samples__reference">
@@ -86,6 +97,15 @@ export function ProjectSamples({
                             ? "Not found at checked candidate"
                             : "Location not checked"}
                       </span>
+                      {sample.provenance && (
+                        <span
+                          className={`project-details__badge project-details__badge--provenance-${sample.provenance}`}
+                        >
+                          {sample.provenance === "partial"
+                            ? "Partial"
+                            : "Unverified"}
+                        </span>
+                      )}
                       {result?.status === "not_checked" && (
                         <p>Not checked. {UNCHECKED_COPY[result.reason]}</p>
                       )}

@@ -81,6 +81,49 @@ describe("Project details panel", () => {
     await waitFor(() => expect(screen.queryByText("25.2.4.4960")).toBeNull());
     expect(adapter.requestProjectAnalysis).not.toHaveBeenCalled();
   });
+  it("marks promoted unverified partials with a warning and per-field badges", async () => {
+    const user = userEvent.setup();
+    const base = savedDetails();
+    const promoted: ProjectDetails = {
+      ...base,
+      outcome: "partial",
+      warnings: ["unverified_build"],
+      provenance: {
+        state: "unverified-partial",
+        savedEra: "FL2026",
+        warning: "UNVERIFIED_SAVED_BUILD",
+        profileBuild: "26.1.0.5530",
+      },
+      facts: base.facts.map((fact) => ({
+        ...fact,
+        value: fact.key === "savedVersion" ? "26.1.1.5547" : fact.value,
+        provenance: "partial" as const,
+      })),
+      channels: base.channels.map((channel) => ({
+        ...channel,
+        name: { ...channel.name, provenance: "partial" as const },
+        instrument: {
+          ...channel.instrument,
+          provenance:
+            channel.instrument.value === null ? "unverified" : "partial",
+        },
+      })),
+    };
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(promoted),
+      requestProjectAnalysis: vi.fn(),
+    };
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText(/unverified FL Studio build/);
+    await screen.findByText(/era FL2026/);
+    expect(screen.getAllByText("Partial").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Unverified").length).toBeGreaterThan(0);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
   it("clears saved patterns while refreshing and never queues analysis through Refresh details", async () => {
     const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = userEvent.setup();

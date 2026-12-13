@@ -2,8 +2,8 @@
 use crate::{Database, Result, StorageError};
 use fruitboard_flp_parser::supervisor::ProtocolReply;
 use fruitboard_flp_parser::validation::{
-    ParseContext, ParserCapabilities, ValidatedProjectReply, ValidationError,
-    validate_project_reply,
+    ParseContext, ParserCapabilities, UnverifiedBuildPolicy, ValidatedProjectReply,
+    ValidationError, validate_project_reply_with_policy,
 };
 use fruitboard_flp_parser::{
     ADAPTER_ID, ADAPTER_VERSION, ExpectedFingerprint, PROTOCOL_VERSION, SCHEMA_VERSION,
@@ -457,14 +457,20 @@ pub(crate) fn publish(
     expected.content_sha256 = native_hash.map(str::to_owned);
     let mut observed = current.parse_context();
     observed.content_sha256 = expected.content_sha256.clone();
+    // Experimental opt-in only: with FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS=1,
+    // fail-soft partials from builds of a promotable era are persisted with
+    // partial provenance and a visible warning. Anything else keeps the
+    // discard behavior exactly as before.
+    let policy = UnverifiedBuildPolicy::experimental_from_env();
     let validated =
-        validate_project_reply(reply, capabilities, &expected, &observed).map_err(|error| {
-            if error == ValidationError::StaleInput {
-                StorageError::Conflict
-            } else {
-                StorageError::InvalidSchema
-            }
-        })?;
+        validate_project_reply_with_policy(reply, capabilities, &expected, &observed, policy)
+            .map_err(|error| {
+                if error == ValidationError::StaleInput {
+                    StorageError::Conflict
+                } else {
+                    StorageError::InvalidSchema
+                }
+            })?;
     let (outcome, parser_code, unsupported_version, content_hash, payload_json) = match &validated {
         ValidatedProjectReply::Metadata(metadata) => {
             let outcome = match metadata.initial().outcome() {

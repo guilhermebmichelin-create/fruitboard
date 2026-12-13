@@ -301,3 +301,42 @@ or enumerate the owner's personal project roots to fill a coverage row.
 > \+ oracle differential). The existing three-build table stays as the
 > verified baseline; the era section records the direction of travel, not
 > a support claim.
+
+---
+
+## Addendum — 2026-12-13: experimental promotion of unverified partials (issue #399)
+
+Status: **implemented behind an explicit opt-in flag, off by default.**
+No genuine saves for 26.1.1.5547 or 25.2.4.5242 exist yet; nothing below is
+proven with a real file from either build.
+
+With `FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS=1`, native validation
+accepts fail-soft partials from the two eras that have a genuine-save
+representative in the corpus (FL2024–2025, profile 25.1.3.4922; FL2026,
+profile 26.1.0.5530) instead of discarding them. With the flag unset the
+behavior is byte-identical to before: every unverified reply is discarded
+as a typed unsupported-version result.
+
+- Each retained field carries provenance: verified (verified builds only),
+  partial (a value read from an unverified build of a known era), or
+  unverified (withheld, never invented). Empty generator slots never
+  inherit the qualified-build Sampler default on unverified builds; that
+  inference is demoted to absent.
+- Promoted snapshots persist with a stored provenance signal
+  (`unverified-partial`, saved era, warning, representative profile) and
+  project as outcome partial. Verified snapshots keep byte-identical
+  payloads and projections: the signal is absent, never `"verified"`.
+- Project details show promoted facts with per-field partial/unverified
+  badges plus a visible era/build warning banner. Unknown eras, missing
+  warnings, spoofed `buildVerified` and mismatched era/profile pairs are
+  rejected, never displayed.
+- Library rows for promoted snapshots read as analyzed/partial through the
+  existing outcome; the trust level is visible only in project details.
+  Plugin state stays opaque by design.
+
+Constructed-byte coverage only (test files mark every case as
+constructed): the CB26/CB25 collection matrix (B/T/N/S per build) is
+exercised over built bytes — discard with the flag off, promotion with
+warning and provenance with the flag on, generator demotion, unknown-era
+discard, spoof rejection, and verified-build identity with and without the
+flag. Genuine-save proof waits on the eight uncollected CB26/CB25 cases.
