@@ -58,7 +58,7 @@
     line-height: var(--line-height-body);
   }
 
-  :where(a, button, select, [tabindex]):focus-visible {
+  :where(a, button, input, select, [tabindex]):focus-visible {
     outline: var(--focus-outline-width) solid var(--color-focus);
     outline-offset: var(--focus-outline-offset);
     box-shadow: 0 0 0
@@ -2245,6 +2245,58 @@
     margin-block-start: var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
+  }
+
+  .board-card__field {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-1);
+    margin-block-start: var(--space-2);
+    font-size: var(--font-size-small);
+  }
+
+  .board-card__field > span,
+  .board-card__progress label > span {
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .board-card__field select,
+  .board-card__progress-row input {
+    min-inline-size: 0;
+    inline-size: 100%;
+    min-block-size: var(--control-size-compact);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-small);
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .board-card__progress-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .board-card__progress-row input {
+    flex: 1 1 6rem;
+  }
+
+  .board-card__progress-save {
+    flex: 0 0 auto;
+    min-block-size: var(--control-size-compact);
+  }
+
+  .board-card__error {
+    color: var(--color-danger);
+    font-size: var(--font-size-small);
+  }
+
+  .board-card__action {
+    margin-block-start: var(--space-3);
   }
 
   .board-hint {

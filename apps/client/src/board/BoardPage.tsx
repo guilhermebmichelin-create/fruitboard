@@ -1,5 +1,5 @@
 import { ArrowRight, FolderOpen, Search } from "lucide-react";
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
 import {
@@ -14,6 +14,7 @@ import {
   type BoardData,
   type BoardPresence,
   type BoardProject,
+  type BoardStage,
   type BoardStageCount,
 } from "./contracts";
 
@@ -67,15 +68,55 @@ export function BoardPage({
   return <ConnectedBoardPage adapter={adapter} />;
 }
 
+function getAdapterErrorCode(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { readonly code: unknown }).code === "string"
+  ) {
+    return (error as { readonly code: string }).code;
+  }
+  return "internal";
+}
+
+function moveErrorMessage(code: string): string {
+  if (code === "not_found") {
+    return "That stage or project was not found. No changes were made.";
+  }
+  if (code === "unavailable") {
+    return "The board service is unavailable. Your move was reverted. Try again.";
+  }
+  if (code === "cancelled") {
+    return "The move was cancelled. Your move was reverted.";
+  }
+  return "The project could not be moved. Your move was reverted. Try again.";
+}
+
+function progressErrorMessage(code: string): string {
+  if (code === "not_found") {
+    return "That project was not found. Progress was reverted.";
+  }
+  if (code === "unavailable") {
+    return "The board service is unavailable. Progress was reverted. Try again.";
+  }
+  if (code === "cancelled") {
+    return "The progress change was cancelled. Progress was reverted.";
+  }
+  return "Progress could not be saved. Your change was reverted. Try again.";
+}
+
 function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const [boardState, setBoardState] = useState<BoardState>({ kind: "loading" });
   const [searchDraft, setSearchDraft] = useState("");
   const [presence, setPresence] = useState<BoardPresence | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropStageId, setDropStageId] = useState<string | null>(null);
+  const pendingFocus = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -116,15 +157,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     });
   }, [adapter]);
 
-  const filtered = useMemo(() => {
-    if (boardState.kind !== "ready") return null;
-    return filterBoardProjects(boardState.data.projects, searchDraft, presence);
-  }, [boardState, searchDraft, presence]);
+  useEffect(() => {
+    if (pendingFocus.current === null) return;
+    const locationId = pendingFocus.current;
+    pendingFocus.current = null;
+    document.getElementById(`board-card-${locationId}`)?.focus();
+  }, [boardState]);
 
-  const grouped = useMemo(() => {
-    if (boardState.kind !== "ready" || filtered === null) return null;
-    return groupBoardProjects(boardState.data.stages, filtered);
-  }, [boardState, filtered]);
+  const filtered = useMemoFiltered(boardState, searchDraft, presence);
+  const grouped = useMemoGrouped(boardState, filtered);
 
   const isFiltered = searchDraft.trim() !== "" || presence !== null;
   const totalProjects =
@@ -139,11 +180,40 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const moveProject = async (project: BoardProject, targetStageId: string) => {
     if (project.stageId === targetStageId) return;
     if (boardState.kind !== "ready") return;
-    if (!boardState.data.stages.some((stage) => stage.id === targetStageId)) {
+    const targetStage = boardState.data.stages.find(
+      (stage) => stage.id === targetStageId,
+    );
+    if (targetStage === undefined) {
+      setActionError("That stage was not found. No changes were made.");
       return;
     }
+    const previousStageId = project.stageId;
+    pendingFocus.current = project.locationId;
     setUpdating((current) => new Set(current).add(project.projectFileId));
     setActionError(null);
+    setBoardState((current) => {
+      if (current.kind !== "ready") return current;
+      const counts = adjustStageCounts(
+        current.data.counts,
+        previousStageId,
+        targetStageId,
+      );
+      return {
+        ...current,
+        data: {
+          ...current.data,
+          projects: current.data.projects.map((item) =>
+            item.projectFileId === project.projectFileId
+              ? { ...item, stageId: targetStageId }
+              : item,
+          ),
+          counts,
+          truncated: counts.some(
+            (count) => count.totalCount > current.data.freshness.cardLimit,
+          ),
+        },
+      };
+    });
     try {
       const updated = await adapter.setStage(
         project.projectFileId,
@@ -156,7 +226,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         if (current.kind !== "ready") return current;
         const counts = adjustStageCounts(
           current.data.counts,
-          project.stageId,
+          targetStageId,
           updated.stageId,
         );
         return {
@@ -173,8 +243,98 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           },
         };
       });
-    } catch {
-      setActionError("The project could not be moved. Try again.");
+      setAnnouncement(`${project.fileName} moved to ${targetStage.name}.`);
+    } catch (error) {
+      pendingFocus.current = null;
+      setBoardState((current) => {
+        if (current.kind !== "ready") return current;
+        const counts = adjustStageCounts(
+          current.data.counts,
+          targetStageId,
+          previousStageId,
+        );
+        return {
+          ...current,
+          data: {
+            ...current.data,
+            projects: current.data.projects.map((item) =>
+              item.projectFileId === project.projectFileId
+                ? { ...item, stageId: previousStageId }
+                : item,
+            ),
+            counts,
+            truncated: counts.some(
+              (count) => count.totalCount > current.data.freshness.cardLimit,
+            ),
+          },
+        };
+      });
+      setActionError(moveErrorMessage(getAdapterErrorCode(error)));
+    } finally {
+      setUpdating((current) => {
+        const nextSet = new Set(current);
+        nextSet.delete(project.projectFileId);
+        return nextSet;
+      });
+    }
+  };
+
+  const saveProgress = async (project: BoardProject, nextPercent: number) => {
+    if (boardState.kind !== "ready") return;
+    if (project.progressPercent === nextPercent) return;
+    const previousPercent = project.progressPercent;
+    setUpdating((current) => new Set(current).add(project.projectFileId));
+    setActionError(null);
+    setBoardState((current) => {
+      if (current.kind !== "ready") return current;
+      return {
+        ...current,
+        data: {
+          ...current.data,
+          projects: current.data.projects.map((item) =>
+            item.projectFileId === project.projectFileId
+              ? { ...item, progressPercent: nextPercent }
+              : item,
+          ),
+        },
+      };
+    });
+    try {
+      const updated = await adapter.setProgress(
+        project.projectFileId,
+        nextPercent,
+      );
+      setBoardState((current) => {
+        if (current.kind !== "ready") return current;
+        return {
+          ...current,
+          data: {
+            ...current.data,
+            projects: current.data.projects.map((item) =>
+              item.projectFileId === updated.projectFileId ? updated : item,
+            ),
+          },
+        };
+      });
+      setAnnouncement(
+        `${project.fileName} progress set to ${nextPercent} percent.`,
+      );
+    } catch (error) {
+      setBoardState((current) => {
+        if (current.kind !== "ready") return current;
+        return {
+          ...current,
+          data: {
+            ...current.data,
+            projects: current.data.projects.map((item) =>
+              item.projectFileId === project.projectFileId
+                ? { ...item, progressPercent: previousPercent }
+                : item,
+            ),
+          },
+        };
+      });
+      setActionError(progressErrorMessage(getAdapterErrorCode(error)));
     } finally {
       setUpdating((current) => {
         const nextSet = new Set(current);
@@ -343,6 +503,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
 
   return (
     <div className="board-page" data-board-state="populated">
+      <p aria-live="polite" className="library-visually-hidden" role="status">
+        {announcement}
+      </p>
       <section className="library-toolbar" aria-labelledby="board-title">
         <header className="library-index-heading">
           <h2 id="board-title">Production board</h2>
@@ -464,6 +627,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                     <BoardCard
                       key={project.locationId}
                       project={project}
+                      stages={stages}
                       stageName={stage.name}
                       isTerminal={stage.isTerminal}
                       nextStageName={
@@ -477,6 +641,12 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                       onAdvance={() => void advance(project, stage.id)}
                       onDragStart={handleDragStart(project)}
                       onDragEnd={handleDragEnd}
+                      onMove={(targetStageId) =>
+                        void moveProject(project, targetStageId)
+                      }
+                      onSaveProgress={(nextPercent) =>
+                        void saveProgress(project, nextPercent)
+                      }
                     />
                   ))}
                 </ul>
@@ -589,8 +759,30 @@ function BoardFreshnessLine({
   );
 }
 
+function useMemoFiltered(
+  boardState: BoardState,
+  searchDraft: string,
+  presence: BoardPresence | null,
+) {
+  return useMemo(() => {
+    if (boardState.kind !== "ready") return null;
+    return filterBoardProjects(boardState.data.projects, searchDraft, presence);
+  }, [boardState, searchDraft, presence]);
+}
+
+function useMemoGrouped(
+  boardState: BoardState,
+  filtered: ReturnType<typeof filterBoardProjects> | null,
+) {
+  return useMemo(() => {
+    if (boardState.kind !== "ready" || filtered === null) return null;
+    return groupBoardProjects(boardState.data.stages, filtered);
+  }, [boardState, filtered]);
+}
+
 function BoardCard({
   project,
+  stages,
   stageName,
   isTerminal,
   nextStageName,
@@ -599,8 +791,11 @@ function BoardCard({
   onAdvance,
   onDragStart,
   onDragEnd,
+  onMove,
+  onSaveProgress,
 }: {
   readonly project: BoardProject;
+  readonly stages: readonly BoardStage[];
   readonly stageName: string;
   readonly isTerminal: boolean;
   readonly nextStageName: string | null;
@@ -609,12 +804,16 @@ function BoardCard({
   readonly onAdvance: () => void;
   readonly onDragStart: (event: DragEvent) => void;
   readonly onDragEnd: () => void;
+  readonly onMove: (targetStageId: string) => void;
+  readonly onSaveProgress: (nextPercent: number) => void;
 }) {
   const segments = progressSegments(project.progressPercent);
   const progressLabel =
     project.progressPercent === null
       ? "Progress not set"
       : `Progress ${project.progressPercent} percent`;
+  const moveSelectId = `board-move-${project.locationId}`;
+
   return (
     <li
       className={dragging ? "board-card board-card--dragging" : "board-card"}
@@ -628,6 +827,7 @@ function BoardCard({
         <h4
           id={`board-card-${project.locationId}`}
           className="board-card__name"
+          tabIndex={-1}
         >
           <bdi>{project.fileName}</bdi>
         </h4>
@@ -655,6 +855,31 @@ function BoardCard({
             />
           ))}
         </div>
+        <label className="board-card__field" htmlFor={moveSelectId}>
+          <span>Move {project.fileName} to stage</span>
+          <select
+            id={moveSelectId}
+            value={project.stageId}
+            disabled={updating}
+            onChange={(event) => {
+              if (event.target.value !== project.stageId) {
+                onMove(event.target.value);
+              }
+            }}
+          >
+            {stages.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ProgressEditor
+          key={`${project.projectFileId}-${project.progressPercent ?? "unset"}`}
+          project={project}
+          updating={updating}
+          onSaveProgress={onSaveProgress}
+        />
         {isTerminal ? (
           <Link
             className="library-button library-button--secondary board-card__action"
@@ -678,5 +903,81 @@ function BoardCard({
         )}
       </article>
     </li>
+  );
+}
+
+function ProgressEditor({
+  project,
+  updating,
+  onSaveProgress,
+}: {
+  readonly project: BoardProject;
+  readonly updating: boolean;
+  readonly onSaveProgress: (nextPercent: number) => void;
+}) {
+  const progressInputId = `board-progress-${project.locationId}`;
+  const progressErrorId = `board-progress-error-${project.locationId}`;
+  const [draft, setDraft] = useState(
+    project.progressPercent === null ? "" : String(project.progressPercent),
+  );
+  const [progressError, setProgressError] = useState<string | null>(null);
+
+  const submitProgress = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = draft.trim();
+    if (!/^(0|[1-9]\d?|100)$/.test(trimmed)) {
+      setProgressError("Enter a whole number from 0 to 100.");
+      return;
+    }
+    const next = Number(trimmed);
+    if (!Number.isInteger(next) || next < 0 || next > 100) {
+      setProgressError("Enter a whole number from 0 to 100.");
+      return;
+    }
+    setProgressError(null);
+    if (project.progressPercent === next) return;
+    onSaveProgress(next);
+  };
+
+  return (
+    <form
+      className="board-card__field board-card__progress"
+      noValidate
+      onSubmit={submitProgress}
+    >
+      <label htmlFor={progressInputId}>
+        <span>Progress for {project.fileName}, 0 to 100</span>
+      </label>
+      <div className="board-card__progress-row">
+        <input
+          id={progressInputId}
+          type="number"
+          min={0}
+          max={100}
+          step={1}
+          inputMode="numeric"
+          placeholder="0–100"
+          value={draft}
+          disabled={updating}
+          aria-invalid={progressError !== null}
+          aria-describedby={
+            progressError !== null ? progressErrorId : undefined
+          }
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button
+          className="library-button library-button--secondary board-card__progress-save"
+          disabled={updating}
+          type="submit"
+        >
+          {updating ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {progressError !== null && (
+        <p id={progressErrorId} className="board-card__error" role="alert">
+          {progressError}
+        </p>
+      )}
+    </form>
   );
 }
