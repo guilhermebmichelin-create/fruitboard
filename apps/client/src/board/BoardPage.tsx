@@ -820,7 +820,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         data-board-state="loading"
       >
         <div aria-hidden="true" className="board-state-panel__frame" />
-        <p className="eyebrow">Production board</p>
+        <h2 className="library-visually-hidden">Production board</h2>
         <h2 id="board-loading-title">Loading your board</h2>
         <p role="status">Reading stages and projects…</p>
       </section>
@@ -834,7 +834,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         className="board-page board-page--error board-state-panel"
         data-board-state="error"
       >
-        <p className="eyebrow">Production board</p>
+        <h2 className="library-visually-hidden">Production board</h2>
         <h2 id="board-error-title">Board unavailable</h2>
         <p role="alert">The board could not be read. No projects were moved.</p>
         <button
@@ -863,7 +863,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         className="board-page board-page--empty board-state-panel"
         data-board-state="empty"
       >
-        <p className="eyebrow">Production board</p>
+        <h2 className="library-visually-hidden">Production board</h2>
         <h2 id="board-empty-title">No projects on the board yet</h2>
         <p>
           Add and scan a folder to discover projects.

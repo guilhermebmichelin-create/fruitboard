@@ -1114,6 +1114,31 @@ describe("BoardPage", () => {
     ).toBeTruthy();
   });
 
+  it("uses a visually hidden Production board heading in state panels", async () => {
+    const loading = renderBoard({
+      ...createFakeBoardAdapter(),
+      getBoard: () => new Promise(() => {}),
+    });
+    expect(
+      loading.getByRole("heading", { name: "Production board" }),
+    ).toBeTruthy();
+    expect(loading.container.querySelector(".eyebrow")).toBeNull();
+    loading.unmount();
+
+    const error = renderBoard({
+      ...createFakeBoardAdapter(),
+      getBoard: () => Promise.reject(new Error("unavailable")),
+    });
+    expect(
+      await error.findByRole("heading", { name: "Board unavailable" }),
+    ).toBeTruthy();
+    expect(
+      error.getByRole("heading", { name: "Production board" }),
+    ).toBeTruthy();
+    expect(error.container.querySelector(".eyebrow")).toBeNull();
+    error.unmount();
+  });
+
   it("shows per-column and whole-board empty states", async () => {
     const adapter = createFakeBoardAdapter({ projects: [] });
     const view = renderBoard(adapter);
@@ -1122,6 +1147,10 @@ describe("BoardPage", () => {
         name: "No projects on the board yet",
       }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Production board" }),
+    ).toBeTruthy();
+    expect(view.container.querySelector(".eyebrow")).toBeNull();
     expect(screen.getByRole("link", { name: "Open Library" })).toBeTruthy();
     view.unmount();
 
