@@ -730,6 +730,52 @@ mod tests {
     }
 
     #[test]
+    fn board_single_card_lookup_returns_moved_card() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(
+            &mut database,
+            &root.id,
+            &[("a.flp", 10, 10), ("b.flp", 11, 11)],
+        );
+
+        let entries = database.read_board().unwrap().entries;
+        assert_eq!(entries.len(), 2);
+        let target = entries
+            .iter()
+            .find(|entry| entry.relative_path == "b.flp")
+            .expect("seeded b.flp");
+        let single = database.get_board_entry(&target.project_file_id).unwrap();
+        assert_eq!(single.project_file_id, target.project_file_id);
+        assert_eq!(single.relative_path, "b.flp");
+        assert_eq!(single.file_name, "b.flp");
+        assert_eq!(single.stage_id, "ws_idea");
+
+        database
+            .set_project_stage(&target.project_file_id, "ws_mix")
+            .unwrap();
+        let moved = database.get_board_entry(&target.project_file_id).unwrap();
+        assert_eq!(moved.stage_id, "ws_mix");
+        assert_eq!(moved.project_file_id, target.project_file_id);
+
+        assert!(matches!(
+            database.get_board_entry("missing-file"),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.get_board_entry(""),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.get_board_entry("a\0b"),
+            Err(StorageError::NotFound)
+        ));
+    }
+
+    #[test]
     fn board_stage_reference_is_restrict_and_file_cascade_cleans_state() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();

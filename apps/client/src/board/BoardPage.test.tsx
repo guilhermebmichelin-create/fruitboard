@@ -1,8 +1,15 @@
 import { MemoryRouter } from "react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BoardPage } from "./BoardPage";
 import { createFakeBoardAdapter, makeBoardProject } from "./fake";
 import {
@@ -240,6 +247,104 @@ describe("BoardPage", () => {
     const { projects } = await adapter.getBoard();
     expect(projects[0]?.progressPercent).toBe(40);
     expect(projects[0]?.stageId).toBe("ws_sketch");
+  });
+
+  it("moves a card to another lane with pointer drag-and-drop", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+          progressPercent: 40,
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+
+    const sourceCard = screen
+      .getByRole("heading", { name: "Song A.flp" })
+      .closest("li");
+    expect(sourceCard).not.toBeNull();
+    const getData = vi.fn(() => "song-a");
+    fireEvent.dragStart(sourceCard as HTMLElement, {
+      dataTransfer: {
+        setData: vi.fn(),
+        getData,
+        effectAllowed: "move",
+        dropEffect: "none",
+      },
+    });
+
+    const sketchSection = screen
+      .getByRole("heading", { name: "esboço" })
+      .closest("section") as HTMLElement;
+    fireEvent.dragOver(sketchSection, {
+      dataTransfer: { dropEffect: "none" },
+    });
+    expect(sketchSection.className).toContain("board-column--drop-target");
+    expect(screen.getByText("Release to move here")).toBeTruthy();
+
+    fireEvent.drop(sketchSection, {
+      dataTransfer: { getData },
+    });
+    fireEvent.dragEnd(sourceCard as HTMLElement);
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Advance to arranjo",
+      }),
+    ).toBeTruthy();
+    expect(adapter.calls.setStage).toBe(1);
+    const { projects } = await adapter.getBoard();
+    expect(projects[0]?.stageId).toBe("ws_sketch");
+    // The single-card reply preserves manual progress.
+    expect(projects[0]?.progressPercent).toBe(40);
+  });
+
+  it("ignores a drop onto the card's current lane", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+
+    const sourceCard = screen
+      .getByRole("heading", { name: "Song A.flp" })
+      .closest("li") as HTMLElement;
+    const getData = vi.fn(() => "song-a");
+    fireEvent.dragStart(sourceCard, {
+      dataTransfer: {
+        setData: vi.fn(),
+        getData,
+        effectAllowed: "move",
+        dropEffect: "none",
+      },
+    });
+
+    const ideaSection = screen
+      .getByRole("heading", { name: "ideia" })
+      .closest("section") as HTMLElement;
+    fireEvent.drop(ideaSection, {
+      dataTransfer: { getData },
+    });
+    fireEvent.dragEnd(sourceCard);
+
+    expect(adapter.calls.setStage).toBe(0);
+    expect(
+      await screen.findByRole("button", {
+        name: "Advance to esboço",
+      }),
+    ).toBeTruthy();
   });
 
   it("shows an open-project action on the terminal column", async () => {
