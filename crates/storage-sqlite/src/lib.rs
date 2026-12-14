@@ -25,6 +25,11 @@ pub use board::{
     BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, MAX_PROJECT_NOTE_BODY_CHARS,
     MAX_PROJECT_NOTE_TITLE_CHARS, PROJECT_NOTE_DOCUMENT_VERSION, ProjectNote, WorkflowStage,
 };
+mod journal;
+pub use journal::{
+    JOURNAL_DOCUMENT_VERSION, JournalEntry, JournalHistory, JournalList, JournalRevision,
+    MAX_JOURNAL_BODY_CHARS, MAX_JOURNAL_ENTRIES_PER_LIST, MAX_JOURNAL_REVISIONS_PER_READ,
+};
 mod publication;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{

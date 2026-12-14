@@ -6,6 +6,7 @@ mod command;
 mod errors;
 mod identifiers;
 mod jobs;
+pub(crate) mod journal;
 mod logging;
 pub(crate) mod open_actions;
 #[cfg(feature = "packaging-smoke")]

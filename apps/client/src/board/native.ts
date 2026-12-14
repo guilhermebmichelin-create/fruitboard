@@ -3,9 +3,13 @@ import { LibraryAdapterError } from "../library/contracts";
 import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
 import {
   BOARD_STAGE_NAME_MAX_LENGTH,
+  JOURNAL_BODY_MAX_LENGTH,
   parseBoardData,
   parseBoardProject,
   parseBoardStages,
+  parseJournalEntry,
+  parseJournalHistory,
+  parseJournalList,
   parseProjectNote,
   PROJECT_NOTE_BODY_MAX_LENGTH,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
@@ -13,6 +17,9 @@ import {
   type BoardData,
   type BoardProject,
   type BoardStage,
+  type JournalEntry,
+  type JournalHistory,
+  type JournalList,
   type ProjectNote,
 } from "./contracts";
 
@@ -25,6 +32,10 @@ export const REORDER_BOARD_STAGES_COMMAND = "reorder_board_stages";
 export const DELETE_BOARD_STAGE_COMMAND = "delete_board_stage";
 export const GET_PROJECT_NOTE_COMMAND = "get_project_note";
 export const SET_PROJECT_NOTE_COMMAND = "set_project_note";
+export const GET_JOURNAL_COMMAND = "get_journal";
+export const CREATE_JOURNAL_ENTRY_COMMAND = "create_journal_entry";
+export const UPDATE_JOURNAL_ENTRY_COMMAND = "update_journal_entry";
+export const GET_JOURNAL_HISTORY_COMMAND = "get_journal_history";
 
 export const GET_BOARD_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -43,6 +54,15 @@ export interface BoardTransport {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+
+const isSafeTimestamp = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isJournalBodyInput = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length <= JOURNAL_BODY_MAX_LENGTH &&
+  !value.includes("\0") &&
+  value.trim() !== "";
 
 const isCorrelationId = (value: unknown): value is string =>
   typeof value === "string" && /^correlation_[0-9a-f]{32}$/.test(value);
@@ -180,6 +200,90 @@ export function createNativeBoardAdapter(
           },
         },
         parseBoardProject,
+      );
+    },
+    async getJournal(projectFileId: string): Promise<JournalList> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        GET_JOURNAL_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+          },
+        },
+        parseJournalList,
+      );
+    },
+    async createJournalEntry(
+      projectFileId: string,
+      occurredAtMs: number,
+      body: string,
+    ): Promise<JournalEntry> {
+      if (
+        projectFileId === "" ||
+        !isSafeTimestamp(occurredAtMs) ||
+        !isJournalBodyInput(body)
+      ) {
+        throw new LibraryAdapterError(
+          projectFileId === "" ? "not_found" : "internal",
+        );
+      }
+      return execute(
+        CREATE_JOURNAL_ENTRY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            occurredAtMs,
+            body,
+          },
+        },
+        parseJournalEntry,
+      );
+    },
+    async updateJournalEntry(
+      entryId: string,
+      occurredAtMs: number,
+      body: string,
+    ): Promise<JournalEntry> {
+      if (
+        entryId === "" ||
+        !isSafeTimestamp(occurredAtMs) ||
+        !isJournalBodyInput(body)
+      ) {
+        throw new LibraryAdapterError(
+          entryId === "" ? "not_found" : "internal",
+        );
+      }
+      return execute(
+        UPDATE_JOURNAL_ENTRY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            entryId,
+            occurredAtMs,
+            body,
+          },
+        },
+        parseJournalEntry,
+      );
+    },
+    async getJournalHistory(entryId: string): Promise<JournalHistory> {
+      if (entryId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        GET_JOURNAL_HISTORY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            entryId,
+          },
+        },
+        parseJournalHistory,
       );
     },
     subscribe(listener: () => void): () => void {

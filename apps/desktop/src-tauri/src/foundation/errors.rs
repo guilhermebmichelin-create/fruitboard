@@ -104,6 +104,8 @@ pub(crate) enum DiagnosticCode {
     /// A board stage configuration conflicted with the current stage set
     /// (for example deleting the last stage or a stale reorder list).
     BoardStageConflict,
+    /// A journal entry reference does not exist.
+    UnknownJournalEntry,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -138,6 +140,7 @@ impl DiagnosticCode {
             Self::UnknownBoardProject => "unknown_board_project",
             Self::BoardStageInUse => "board_stage_in_use",
             Self::BoardStageConflict => "board_stage_conflict",
+            Self::UnknownJournalEntry => "unknown_journal_entry",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
             Self::UnexpectedFailure => "unexpected_failure",
         }

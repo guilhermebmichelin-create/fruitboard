@@ -3,9 +3,13 @@ import { LibraryAdapterError } from "../library/contracts";
 import { parseBoardData } from "./contracts";
 import {
   CREATE_BOARD_STAGE_COMMAND,
+  CREATE_JOURNAL_ENTRY_COMMAND,
   DELETE_BOARD_STAGE_COMMAND,
+  GET_JOURNAL_COMMAND,
+  GET_JOURNAL_HISTORY_COMMAND,
   RENAME_BOARD_STAGE_COMMAND,
   REORDER_BOARD_STAGES_COMMAND,
+  UPDATE_JOURNAL_ENTRY_COMMAND,
   createNativeBoardAdapter,
   GET_BOARD_COMMAND,
   GET_PROJECT_NOTE_COMMAND,
@@ -355,5 +359,141 @@ describe("createNativeBoardAdapter", () => {
       code: "not_found",
     });
     expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads and mutates the journal with typed commands and schema version", async () => {
+    const entry = {
+      id: "entry-1",
+      projectFileId: "file-1",
+      occurredAtMs: 1_700_000_000_000,
+      body: "First sketch.",
+      createdAtMs: 1_700_000_100_000,
+      updatedAtMs: 1_700_000_100_000,
+    };
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { entries: [entry], totalEntries: 1, truncated: false },
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.getJournal("file-1")).resolves.toEqual({
+      entries: [entry],
+      totalEntries: 1,
+      truncated: false,
+    });
+    expect(invoke).toHaveBeenCalledWith(GET_JOURNAL_COMMAND, {
+      request: { schemaVersion: 1, projectFileId: "file-1" },
+    });
+
+    const createInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: entry,
+    });
+    const createAdapter = createNativeBoardAdapter({ invoke: createInvoke });
+    await expect(
+      createAdapter.createJournalEntry(
+        "file-1",
+        1_700_000_000_000,
+        "First sketch.",
+      ),
+    ).resolves.toEqual(entry);
+    expect(createInvoke).toHaveBeenCalledWith(CREATE_JOURNAL_ENTRY_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        projectFileId: "file-1",
+        occurredAtMs: 1_700_000_000_000,
+        body: "First sketch.",
+      },
+    });
+
+    const updateInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { ...entry, body: "Refined.", updatedAtMs: 1_700_000_200_000 },
+    });
+    const updateAdapter = createNativeBoardAdapter({ invoke: updateInvoke });
+    await expect(
+      updateAdapter.updateJournalEntry(
+        "entry-1",
+        1_700_000_000_000,
+        "Refined.",
+      ),
+    ).resolves.toMatchObject({ id: "entry-1", body: "Refined." });
+    expect(updateInvoke).toHaveBeenCalledWith(UPDATE_JOURNAL_ENTRY_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        entryId: "entry-1",
+        occurredAtMs: 1_700_000_000_000,
+        body: "Refined.",
+      },
+    });
+
+    const historyInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: {
+        entry,
+        revisions: [
+          {
+            id: "revision-1",
+            journalEntryId: "entry-1",
+            revisionNumber: 1,
+            body: "First sketch.",
+            occurredAtMs: 1_700_000_000_000,
+            createdAtMs: 1_700_000_100_000,
+          },
+        ],
+        totalRevisions: 1,
+        truncated: false,
+      },
+    });
+    const historyAdapter = createNativeBoardAdapter({ invoke: historyInvoke });
+    await expect(
+      historyAdapter.getJournalHistory("entry-1"),
+    ).resolves.toMatchObject({
+      totalRevisions: 1,
+    });
+    expect(historyInvoke).toHaveBeenCalledWith(GET_JOURNAL_HISTORY_COMMAND, {
+      request: { schemaVersion: 1, entryId: "entry-1" },
+    });
+  });
+
+  it("maps journal not_found envelopes and rejects invalid input locally", async () => {
+    const notFound = createNativeBoardAdapter({
+      invoke: vi.fn().mockResolvedValue({
+        status: "error",
+        schemaVersion: 1,
+        correlationId,
+        error: {
+          code: "not_found",
+          message: "The requested item is no longer available.",
+          retryable: false,
+        },
+      }),
+    });
+    await expect(notFound.getJournal("missing")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(notFound.getJournalHistory("missing")).rejects.toMatchObject({
+      code: "not_found",
+    });
+
+    const unusedInvoke = vi.fn();
+    const adapter = createNativeBoardAdapter({ invoke: unusedInvoke });
+    await expect(adapter.getJournal("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(
+      adapter.createJournalEntry("file-1", 100, "   "),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(
+      adapter.updateJournalEntry("entry-1", -1, "Body."),
+    ).rejects.toMatchObject({ code: "internal" });
+    expect(unusedInvoke).not.toHaveBeenCalled();
   });
 });

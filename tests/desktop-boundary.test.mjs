@@ -155,6 +155,10 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-set-board-progress",
     "allow-get-project-note",
     "allow-set-project-note",
+    "allow-get-journal",
+    "allow-create-journal-entry",
+    "allow-update-journal-entry",
+    "allow-get-journal-history",
     "allow-open-in-fl-studio",
     "allow-open-containing-folder",
     "allow-create-board-stage",
@@ -231,6 +235,10 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "delete_board_stage",
     "get_project_note",
     "set_project_note",
+    "get_journal",
+    "create_journal_entry",
+    "update_journal_entry",
+    "get_journal_history",
   ]) {
     assert.match(
       boardPermission,

@@ -181,7 +181,7 @@ impl Database {
         Ok(stages)
     }
 
-    fn require_project_file(
+    pub(crate) fn require_project_file(
         connection: &rusqlite::Connection,
         project_file_id: &str,
     ) -> Result<()> {

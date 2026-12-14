@@ -61,6 +61,12 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "014_project_note",
         sql: include_str!("../migrations/014_project_note.sql"),
     },
+    // Numbered 015 because open PR #472 claims 013; see the header of
+    // 015_journal.sql.
+    Migration {
+        name: "015_journal",
+        sql: include_str!("../migrations/015_journal.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

@@ -1,6 +1,7 @@
 import {
   BOARD_STAGE_MAX_COUNT,
   BOARD_STAGE_NAME_MAX_LENGTH,
+  JOURNAL_BODY_MAX_LENGTH,
   PROJECT_NOTE_BODY_MAX_LENGTH,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
   type BoardData,
@@ -9,6 +10,10 @@ import {
   type BoardProject,
   type BoardStage,
   type BoardStageCount,
+  type JournalEntry,
+  type JournalHistory,
+  type JournalList,
+  type JournalRevision,
   type ProjectNote,
 } from "./contracts";
 
@@ -109,6 +114,10 @@ export function createFakeBoardAdapter(
     readonly deleteStage: number;
     readonly getProjectNote: number;
     readonly setProjectNote: number;
+    readonly getJournal: number;
+    readonly createJournalEntry: number;
+    readonly updateJournalEntry: number;
+    readonly getJournalHistory: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
@@ -138,7 +147,18 @@ export function createFakeBoardAdapter(
   let getProjectNoteCalls = 0;
   let setProjectNoteCalls = 0;
   let noteStamp = 1_700_000_000_000;
+  let getJournalCalls = 0;
+  let createJournalEntryCalls = 0;
+  let updateJournalEntryCalls = 0;
+  let getJournalHistoryCalls = 0;
   let scanListener: (() => void) | null = null;
+  let journalSequence = 0;
+  let journalStamp = 1_700_000_100_000;
+  const journalEntries: JournalEntry[] = [];
+  const journalRevisions: JournalRevision[] = [];
+
+  const hasJournalProject = (projectFileId: string): boolean =>
+    projects.some((project) => project.projectFileId === projectFileId);
 
   const orderedStages = (): readonly BoardStage[] =>
     [...stages]
@@ -184,6 +204,18 @@ export function createFakeBoardAdapter(
       },
       get setProjectNote() {
         return setProjectNoteCalls;
+      },
+      get getJournal() {
+        return getJournalCalls;
+      },
+      get createJournalEntry() {
+        return createJournalEntryCalls;
+      },
+      get updateJournalEntry() {
+        return updateJournalEntryCalls;
+      },
+      get getJournalHistory() {
+        return getJournalHistoryCalls;
       },
     },
     async getBoard() {
@@ -393,6 +425,132 @@ export function createFakeBoardAdapter(
       };
       notes.set(projectFileId, saved);
       return saved;
+    },
+    async getJournal(projectFileId: string): Promise<JournalList> {
+      await Promise.resolve();
+      getJournalCalls += 1;
+      if (!hasJournalProject(projectFileId)) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      const entries = journalEntries
+        .filter((entry) => entry.projectFileId === projectFileId)
+        .sort(
+          (a, b) => a.occurredAtMs - b.occurredAtMs || (a.id < b.id ? -1 : 1),
+        )
+        .map((entry) => ({ ...entry }));
+      return {
+        entries,
+        totalEntries: entries.length,
+        truncated: false,
+      };
+    },
+    async createJournalEntry(
+      projectFileId: string,
+      occurredAtMs: number,
+      body: string,
+    ): Promise<JournalEntry> {
+      await Promise.resolve();
+      createJournalEntryCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      if (!hasJournalProject(projectFileId)) {
+        throw new LibraryAdapterError("not_found");
+      }
+      if (
+        !Number.isSafeInteger(occurredAtMs) ||
+        occurredAtMs < 0 ||
+        body.length > JOURNAL_BODY_MAX_LENGTH ||
+        body.includes("\0") ||
+        body.trim() === ""
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      journalSequence += 1;
+      journalStamp += 1_000;
+      const entry: JournalEntry = {
+        id: `journal-${journalSequence}`,
+        projectFileId,
+        occurredAtMs,
+        body,
+        createdAtMs: journalStamp,
+        updatedAtMs: journalStamp,
+      };
+      journalEntries.push(entry);
+      journalRevisions.push({
+        id: `journal-revision-${journalSequence}-1`,
+        journalEntryId: entry.id,
+        revisionNumber: 1,
+        body,
+        occurredAtMs,
+        createdAtMs: journalStamp,
+      });
+      return { ...entry };
+    },
+    async updateJournalEntry(
+      entryId: string,
+      occurredAtMs: number,
+      body: string,
+    ): Promise<JournalEntry> {
+      await Promise.resolve();
+      updateJournalEntryCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const index = journalEntries.findIndex((entry) => entry.id === entryId);
+      if (index === -1) throw new LibraryAdapterError("not_found");
+      if (
+        !Number.isSafeInteger(occurredAtMs) ||
+        occurredAtMs < 0 ||
+        body.length > JOURNAL_BODY_MAX_LENGTH ||
+        body.includes("\0") ||
+        body.trim() === ""
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      const current = journalEntries[index];
+      if (current === undefined) throw new Error("missing journal entry");
+      if (current.occurredAtMs === occurredAtMs && current.body === body) {
+        return { ...current };
+      }
+      journalSequence += 1;
+      journalStamp += 1_000;
+      const revisionNumber =
+        journalRevisions.filter(
+          (revision) => revision.journalEntryId === entryId,
+        ).length + 1;
+      journalRevisions.push({
+        id: `journal-revision-${journalSequence}-${revisionNumber}`,
+        journalEntryId: entryId,
+        revisionNumber,
+        body,
+        occurredAtMs,
+        createdAtMs: journalStamp,
+      });
+      const next: JournalEntry = {
+        ...current,
+        occurredAtMs,
+        body,
+        updatedAtMs: journalStamp,
+      };
+      journalEntries[index] = next;
+      return { ...next };
+    },
+    async getJournalHistory(entryId: string): Promise<JournalHistory> {
+      await Promise.resolve();
+      getJournalHistoryCalls += 1;
+      const entry = journalEntries.find((item) => item.id === entryId);
+      if (entry === undefined) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      const revisions = journalRevisions
+        .filter((revision) => revision.journalEntryId === entryId)
+        .sort((a, b) => a.revisionNumber - b.revisionNumber)
+        .map((revision) => ({ ...revision }));
+      return {
+        entry: { ...entry },
+        revisions,
+        totalRevisions: revisions.length,
+        truncated: false,
+      };
     },
   };
 }

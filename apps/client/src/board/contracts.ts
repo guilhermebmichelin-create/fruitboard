@@ -86,6 +86,18 @@ export interface BoardAdapter {
     title: string,
     body: string,
   ): Promise<ProjectNote>;
+  getJournal(projectFileId: string): Promise<JournalList>;
+  createJournalEntry(
+    projectFileId: string,
+    occurredAtMs: number,
+    body: string,
+  ): Promise<JournalEntry>;
+  updateJournalEntry(
+    entryId: string,
+    occurredAtMs: number,
+    body: string,
+  ): Promise<JournalEntry>;
+  getJournalHistory(entryId: string): Promise<JournalHistory>;
   /**
    * Optional native notification after a completed scan. The Board refreshes
    * its bounded snapshot; adapters without a stream keep the current data.
@@ -457,4 +469,157 @@ export function formatFlTime(flTimeMs: string): string {
 export function progressSegments(progress: number | null): readonly boolean[] {
   const filled = progress === null ? 0 : Math.round(progress / 10);
   return Array.from({ length: 10 }, (_, index) => index < filled);
+}
+
+/** Bounds mirror the storage writer and the desktop command (migration 015). */
+export const JOURNAL_BODY_MAX_LENGTH = 20_000;
+
+/**
+ * One timestamped journal entry for a project file. `occurredAtMs` is the
+ * journal timestamp (the date the entry is about, editable); `createdAtMs`
+ * never changes after the insert while `updatedAtMs` advances on every
+ * content revision.
+ */
+export interface JournalEntry {
+  readonly id: string;
+  readonly projectFileId: string;
+  readonly occurredAtMs: number;
+  readonly body: string;
+  readonly createdAtMs: number;
+  readonly updatedAtMs: number;
+}
+
+/** One preserved version of a journal entry, including the initial creation. */
+export interface JournalRevision {
+  readonly id: string;
+  readonly journalEntryId: string;
+  readonly revisionNumber: number;
+  readonly body: string;
+  readonly occurredAtMs: number;
+  readonly createdAtMs: number;
+}
+
+/** Bounded per-project entry list with an exact total. */
+export interface JournalList {
+  readonly entries: readonly JournalEntry[];
+  readonly totalEntries: number;
+  readonly truncated: boolean;
+}
+
+/** One entry with its revision history, oldest first. */
+export interface JournalHistory {
+  readonly entry: JournalEntry;
+  readonly revisions: readonly JournalRevision[];
+  readonly totalRevisions: number;
+  readonly truncated: boolean;
+}
+
+const isSafeTimestamp = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isJournalBody = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length <= JOURNAL_BODY_MAX_LENGTH &&
+  !value.includes("\0");
+
+export function parseJournalEntry(value: unknown): JournalEntry {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { id, projectFileId, occurredAtMs, body, createdAtMs, updatedAtMs } =
+    value;
+  if (
+    !isNonEmptyString(id) ||
+    !isNonEmptyString(projectFileId) ||
+    !isSafeTimestamp(occurredAtMs) ||
+    !isJournalBody(body) ||
+    !isSafeTimestamp(createdAtMs) ||
+    !isSafeTimestamp(updatedAtMs)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return { id, projectFileId, occurredAtMs, body, createdAtMs, updatedAtMs };
+}
+
+export function parseJournalRevision(value: unknown): JournalRevision {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const {
+    id,
+    journalEntryId,
+    revisionNumber,
+    body,
+    occurredAtMs,
+    createdAtMs,
+  } = value;
+  if (
+    !isNonEmptyString(id) ||
+    !isNonEmptyString(journalEntryId) ||
+    typeof revisionNumber !== "number" ||
+    !Number.isSafeInteger(revisionNumber) ||
+    revisionNumber < 1 ||
+    !isJournalBody(body) ||
+    !isSafeTimestamp(occurredAtMs) ||
+    !isSafeTimestamp(createdAtMs)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    id,
+    journalEntryId,
+    revisionNumber,
+    body,
+    occurredAtMs,
+    createdAtMs,
+  };
+}
+
+export function parseJournalList(value: unknown): JournalList {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { entries, totalEntries, truncated } = value;
+  if (
+    !Array.isArray(entries) ||
+    typeof totalEntries !== "number" ||
+    !Number.isSafeInteger(totalEntries) ||
+    totalEntries < 0 ||
+    typeof truncated !== "boolean"
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedEntries = entries.map(parseJournalEntry);
+  if (
+    parsedEntries.length > totalEntries ||
+    truncated !== parsedEntries.length < totalEntries
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return { entries: parsedEntries, totalEntries, truncated };
+}
+
+export function parseJournalHistory(value: unknown): JournalHistory {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { entry, revisions, totalRevisions, truncated } = value;
+  if (
+    !Array.isArray(revisions) ||
+    typeof totalRevisions !== "number" ||
+    !Number.isSafeInteger(totalRevisions) ||
+    totalRevisions < 0 ||
+    typeof truncated !== "boolean"
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedEntry = parseJournalEntry(entry);
+  const parsedRevisions = revisions.map(parseJournalRevision);
+  if (
+    parsedRevisions.length > totalRevisions ||
+    truncated !== parsedRevisions.length < totalRevisions ||
+    parsedRevisions.some(
+      (revision) => revision.journalEntryId !== parsedEntry.id,
+    )
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    entry: parsedEntry,
+    revisions: parsedRevisions,
+    totalRevisions,
+    truncated,
+  };
 }
