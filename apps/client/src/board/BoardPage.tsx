@@ -8,6 +8,7 @@ import {
   formatBoardTime,
   groupBoardProjects,
   isBoardStale,
+  JOURNAL_BODY_MAX_LENGTH,
   nextStageId,
   progressSegments,
   PROJECT_NOTE_BODY_MAX_LENGTH,
@@ -18,6 +19,8 @@ import {
   type BoardProject,
   type BoardStage,
   type BoardStageCount,
+  type JournalEntry,
+  type JournalRevision,
 } from "./contracts";
 
 const STAGE_COLORS: Readonly<Record<string, string>> = {
@@ -824,6 +827,8 @@ function BoardCard({
 }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const notePanelId = `board-note-${project.locationId}`;
+  const [journalOpen, setJournalOpen] = useState(false);
+  const journalPanelId = `board-journal-${project.locationId}`;
   const segments = progressSegments(project.progressPercent);
   const progressLabel =
     project.progressPercent === null
@@ -931,6 +936,22 @@ function BoardCard({
           <ProjectNoteEditor
             adapter={adapter}
             panelId={notePanelId}
+            project={project}
+          />
+        )}
+        <button
+          aria-controls={journalPanelId}
+          aria-expanded={journalOpen}
+          className="library-button library-button--secondary board-card__action board-card__journal-toggle"
+          type="button"
+          onClick={() => setJournalOpen((open) => !open)}
+        >
+          Journal
+        </button>
+        {journalOpen && (
+          <JournalPanel
+            adapter={adapter}
+            panelId={journalPanelId}
             project={project}
           />
         )}
@@ -1153,6 +1174,407 @@ function ProjectNoteEditor({
             {saving ? "Saving…" : "Save note"}
           </button>
         </form>
+      )}
+    </section>
+  );
+}
+
+/** UTC calendar day (`YYYY-MM-DD`) for a journal timestamp. */
+function formatJournalDate(occurredAtMs: number): string {
+  const date = new Date(occurredAtMs);
+  return Number.isNaN(date.getTime())
+    ? "unknown date"
+    : date.toISOString().slice(0, 10);
+}
+
+function todayJournalDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Parses a `YYYY-MM-DD` date input as UTC midnight, or null when invalid. */
+function parseJournalDateInput(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+type JournalLoadState = "loading" | "error" | "ready";
+
+function JournalPanel({
+  adapter,
+  panelId,
+  project,
+}: {
+  readonly adapter: BoardAdapter;
+  readonly panelId: string;
+  readonly project: BoardProject;
+}) {
+  const [loadState, setLoadState] = useState<JournalLoadState>("loading");
+  const [attempt, setAttempt] = useState(0);
+  const [entries, setEntries] = useState<readonly JournalEntry[]>([]);
+  const [totalEntries, setTotalEntries] = useState(0);
+  const [truncated, setTruncated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void adapter.getJournal(project.projectFileId).then(
+      (list) => {
+        if (!active) return;
+        setEntries(list.entries);
+        setTotalEntries(list.totalEntries);
+        setTruncated(list.truncated);
+        setLoadState("ready");
+      },
+      () => {
+        if (active) setLoadState("error");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [adapter, attempt, project.projectFileId]);
+
+  const reload = () => {
+    setLoadState("loading");
+    setAttempt((count) => count + 1);
+  };
+
+  return (
+    <section
+      aria-label={`Journal for ${project.fileName}`}
+      className="board-card__journal"
+      id={panelId}
+    >
+      {loadState === "loading" && <p role="status">Loading journal…</p>}
+      {loadState === "error" && (
+        <>
+          <p className="library-inline-error" role="alert">
+            The journal could not be loaded.
+          </p>
+          <button
+            className="library-button library-button--secondary"
+            type="button"
+            onClick={reload}
+          >
+            Try again
+          </button>
+        </>
+      )}
+      {loadState === "ready" && (
+        <>
+          {entries.length === 0 ? (
+            <p className="board-hint">No journal entries yet.</p>
+          ) : (
+            <ul className="board-card__journal-entries">
+              {entries.map((entry) => (
+                <JournalEntryItem
+                  key={entry.id}
+                  adapter={adapter}
+                  entry={entry}
+                  onChanged={reload}
+                />
+              ))}
+            </ul>
+          )}
+          {truncated && (
+            <p className="board-hint">
+              Showing {entries.length} of {totalEntries} entries.
+            </p>
+          )}
+          <JournalAddForm
+            adapter={adapter}
+            projectFileId={project.projectFileId}
+            onAdded={reload}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function JournalAddForm({
+  adapter,
+  projectFileId,
+  onAdded,
+}: {
+  readonly adapter: BoardAdapter;
+  readonly projectFileId: string;
+  readonly onAdded: () => void;
+}) {
+  const [date, setDate] = useState(todayJournalDate);
+  const [body, setBody] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [addedMessage, setAddedMessage] = useState(false);
+  const dateId = `board-journal-add-date-${projectFileId}`;
+  const bodyId = `board-journal-add-body-${projectFileId}`;
+
+  const add = async (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    const occurredAtMs = parseJournalDateInput(date);
+    if (occurredAtMs === null) {
+      setError("Enter a valid journal date.");
+      return;
+    }
+    if (body.trim() === "") {
+      setError("Write the entry before adding it.");
+      return;
+    }
+    setAdding(true);
+    setError(null);
+    setAddedMessage(false);
+    try {
+      await adapter.createJournalEntry(projectFileId, occurredAtMs, body);
+      setBody("");
+      setDate(todayJournalDate());
+      setAddedMessage(true);
+      onAdded();
+    } catch {
+      setError("The entry could not be added. Try again.");
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <form
+      aria-label="Add a journal entry"
+      className="board-card__journal-add"
+      onSubmit={(event) => void add(event)}
+    >
+      <label className="index-field" htmlFor={dateId}>
+        <span>Entry date</span>
+        <input
+          id={dateId}
+          type="date"
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+        />
+      </label>
+      <label className="index-field" htmlFor={bodyId}>
+        <span>Entry</span>
+        <textarea
+          id={bodyId}
+          maxLength={JOURNAL_BODY_MAX_LENGTH}
+          placeholder="What happened in this session?"
+          rows={4}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+        />
+      </label>
+      {addedMessage && <p role="status">Entry added.</p>}
+      {error !== null && (
+        <p className="library-inline-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button
+        className="library-button library-button--primary"
+        disabled={adding}
+        type="submit"
+      >
+        {adding ? "Adding…" : "Add entry"}
+      </button>
+    </form>
+  );
+}
+
+function JournalEntryItem({
+  adapter,
+  entry,
+  onChanged,
+}: {
+  readonly adapter: BoardAdapter;
+  readonly entry: JournalEntry;
+  readonly onChanged: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [editDate, setEditDate] = useState(() =>
+    formatJournalDate(entry.occurredAtMs),
+  );
+  const [editBody, setEditBody] = useState(entry.body);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyId = `board-journal-history-${entry.id}`;
+  const editDateId = `board-journal-edit-date-${entry.id}`;
+  const editBodyId = `board-journal-edit-body-${entry.id}`;
+
+  const save = async (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    const occurredAtMs = parseJournalDateInput(editDate);
+    if (occurredAtMs === null) {
+      setSaveError("Enter a valid journal date.");
+      return;
+    }
+    if (editBody.trim() === "") {
+      setSaveError("Write the entry before saving it.");
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await adapter.updateJournalEntry(entry.id, occurredAtMs, editBody);
+      setEditing(false);
+      onChanged();
+    } catch {
+      setSaveError("The entry could not be saved. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startEditing = () => {
+    setEditDate(formatJournalDate(entry.occurredAtMs));
+    setEditBody(entry.body);
+    setSaveError(null);
+    setEditing(true);
+  };
+
+  return (
+    <li className="board-card__journal-entry">
+      <p className="board-card__journal-meta">
+        {formatJournalDate(entry.occurredAtMs)}
+        {entry.updatedAtMs !== entry.createdAtMs && " · edited"}
+      </p>
+      {!editing && <p className="board-card__journal-body">{entry.body}</p>}
+      {editing ? (
+        <form
+          aria-label="Edit journal entry"
+          onSubmit={(event) => void save(event)}
+        >
+          <label className="index-field" htmlFor={editDateId}>
+            <span>Entry date</span>
+            <input
+              id={editDateId}
+              type="date"
+              value={editDate}
+              onChange={(event) => setEditDate(event.target.value)}
+            />
+          </label>
+          <label className="index-field" htmlFor={editBodyId}>
+            <span>Entry</span>
+            <textarea
+              id={editBodyId}
+              maxLength={JOURNAL_BODY_MAX_LENGTH}
+              rows={4}
+              value={editBody}
+              onChange={(event) => setEditBody(event.target.value)}
+            />
+          </label>
+          {saveError !== null && (
+            <p className="library-inline-error" role="alert">
+              {saveError}
+            </p>
+          )}
+          <div className="board-card__journal-actions">
+            <button
+              className="library-button library-button--primary"
+              disabled={saving}
+              type="submit"
+            >
+              {saving ? "Saving…" : "Save entry"}
+            </button>
+            <button
+              className="library-button library-button--secondary"
+              disabled={saving}
+              type="button"
+              onClick={() => setEditing(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="board-card__journal-actions">
+          <button className="board-clear" type="button" onClick={startEditing}>
+            Edit
+          </button>
+          <button
+            aria-controls={historyId}
+            aria-expanded={historyOpen}
+            className="board-clear"
+            type="button"
+            onClick={() => setHistoryOpen((open) => !open)}
+          >
+            History
+          </button>
+        </div>
+      )}
+      {historyOpen && (
+        <JournalHistoryView
+          adapter={adapter}
+          entryId={entry.id}
+          historyId={historyId}
+        />
+      )}
+    </li>
+  );
+}
+
+function JournalHistoryView({
+  adapter,
+  entryId,
+  historyId,
+}: {
+  readonly adapter: BoardAdapter;
+  readonly entryId: string;
+  readonly historyId: string;
+}) {
+  const [state, setState] = useState<JournalLoadState>("loading");
+  const [attempt, setAttempt] = useState(0);
+  const [revisions, setRevisions] = useState<readonly JournalRevision[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void adapter.getJournalHistory(entryId).then(
+      (history) => {
+        if (!active) return;
+        setRevisions(history.revisions);
+        setState("ready");
+      },
+      () => {
+        if (active) setState("error");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [adapter, attempt, entryId]);
+
+  return (
+    <section aria-label="Entry revision history" id={historyId}>
+      {state === "loading" && <p role="status">Loading history…</p>}
+      {state === "error" && (
+        <>
+          <p className="library-inline-error" role="alert">
+            The history could not be loaded.
+          </p>
+          <button
+            className="library-button library-button--secondary"
+            type="button"
+            onClick={() => {
+              setState("loading");
+              setAttempt((count) => count + 1);
+            }}
+          >
+            Try again
+          </button>
+        </>
+      )}
+      {state === "ready" && (
+        <ol className="board-card__journal-history">
+          {revisions.map((revision) => (
+            <li key={revision.id}>
+              <p className="board-card__journal-meta">
+                Revision {revision.revisionNumber} · entry date{" "}
+                {formatJournalDate(revision.occurredAtMs)} · saved{" "}
+                {formatJournalDate(revision.createdAtMs)}
+              </p>
+              <p className="board-card__journal-body">{revision.body}</p>
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );

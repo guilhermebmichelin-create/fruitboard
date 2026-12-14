@@ -598,6 +598,18 @@ describe("BoardPage", () => {
       setProjectNote() {
         return Promise.reject(new Error("not used"));
       },
+      getJournal() {
+        return Promise.reject(new Error("not used"));
+      },
+      createJournalEntry() {
+        return Promise.reject(new Error("not used"));
+      },
+      updateJournalEntry() {
+        return Promise.reject(new Error("not used"));
+      },
+      getJournalHistory() {
+        return Promise.reject(new Error("not used"));
+      },
     };
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
@@ -977,5 +989,84 @@ describe("BoardPage", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Note body").value).toBe(
       "Draft text",
     );
+  });
+
+  it("adds a journal entry, edits it, and shows the revision history", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+        }),
+      ],
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+
+    await user.click(
+      screen.getByRole("button", { name: "Journal", expanded: false }),
+    );
+    expect(await screen.findByText("No journal entries yet.")).toBeTruthy();
+
+    await user.type(screen.getByLabelText("Entry"), "First sketch.");
+    await user.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(await screen.findByText("First sketch.")).toBeTruthy();
+    expect(adapter.calls.createJournalEntry).toBe(1);
+
+    // The journal date defaults to today; the saved entry shows that date.
+    const today = new Date().toISOString().slice(0, 10);
+    expect(await screen.findByText(today)).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const editForm = screen.getByRole("form", { name: "Edit journal entry" });
+    const editBody = within(editForm).getByLabelText("Entry");
+    await user.clear(editBody);
+    await user.type(editBody, "First sketch, refined.");
+    await user.click(
+      within(editForm).getByRole("button", { name: "Save entry" }),
+    );
+    expect(await screen.findByText("First sketch, refined.")).toBeTruthy();
+    expect(await screen.findByText(/edited/)).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "History" }));
+    expect(await screen.findByText(/Revision 1/)).toBeTruthy();
+    expect(screen.getByText(/Revision 2/)).toBeTruthy();
+    expect(screen.getAllByText("First sketch.").length).toBeGreaterThan(0);
+
+    const results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+    view.unmount();
+  });
+
+  it("validates the journal date and shows a load error with retry", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-b" })],
+    });
+    const originalGet = adapter.getJournal.bind(adapter);
+    let getAttempts = 0;
+    adapter.getJournal = async (projectFileId: string) => {
+      getAttempts += 1;
+      if (getAttempts === 1) throw new Error("load failed");
+      return originalGet(projectFileId);
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-b.flp" });
+
+    await user.click(screen.getByRole("button", { name: "Journal" }));
+    expect(
+      await screen.findByText("The journal could not be loaded."),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No journal entries yet.")).toBeTruthy();
+
+    await user.clear(screen.getByLabelText("Entry date"));
+    await user.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(await screen.findByText("Enter a valid journal date.")).toBeTruthy();
+    expect(adapter.calls.createJournalEntry).toBe(0);
   });
 });

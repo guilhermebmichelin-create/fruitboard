@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 14. Migration 005 is the shared Phase 2
+The executable schema has 15 ledger entries on this branch. Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -24,7 +24,11 @@ with a nullable `built_in_key` (see `workflow_stage` below) while preserving
 every seeded row and board-state reference. Migration 014 adds the
 persistent project note (`project_note` below); it is file-numbered 014
 because #471 claimed 013 first, and with #471 landed it is ledger
-version 14.
+version 14. Migration 015 adds the timestamped journal with revision
+behavior (`journal_entry` and `journal_entry_revision` below);
+file-numbered 015 because open PR #472 claims 013, and as ledger
+version 15 it matches its file number, so no resequencing is needed
+for this entry.
 
 | Table | Fields and constraints | Classification |
 | --- | --- | --- |
@@ -43,6 +47,8 @@ version 14.
 | `workflow_stage` | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement | Device-local workflow configuration |
 | `project_board_state` | One manual stage/progress cell per `project_file`, stage foreign key, nullable 0–100 progress; cascades with the file and never stores extracted facts | Device-local manual project state |
 | `project_note` | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms` | Device-local user-authored note (sync classification is deferred to Phase 11) |
+| `journal_entry` | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time | Device-local user-authored journal (sync classification is deferred to Phase 11) |
+| `journal_entry_revision` | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry | Device-local journal revision history |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. The Board read model is bounded: a single read returns at most 100 cards
@@ -125,7 +131,8 @@ if recovery ignores the companion. Process
 termination evidence is not a hardware power-loss qualification.
 The logical `project` entity, tombstones, and FTS remain
 deferred to their owning slices; the v1 project note below is the first
-shipped note slice and is device-local until sync lands.
+shipped note slice and the v1 journal below is the first shipped journal
+slice, both device-local until sync lands.
 Migrations 003-005 provide durable execution,
 a fenced staging/publication boundary, and the locator-key/identity integration
 contract; none of them activates production scanning. The Rust FLP parser
@@ -234,6 +241,51 @@ loads the note on open, saves through the same command, and shows loading,
 load-error/retry, saved/cleared, and save-error states. Rich titled
 sections, revision/conflict detection, FTS indexing of `plain_text`, sync
 classification, and rekeying to `project_id` remain deferred.
+
+### Implemented timestamped journal
+
+Migration 015 (file-numbered 015; see the ledger note above) adds
+`journal_entry` and `journal_entry_revision`, the shipped v1 subset of the
+logical `journal_entry` model below. Each row targets one `project_file_id` —
+the same interim keying as `project_board_state`, reused until the Phase 4
+logical `project` entity exists — and holds an editable journal timestamp
+(`occurred_at_ms`, the date the entry is about), a plain-text `body` (at most
+20,000 characters), a derived `plain_text` column (mirroring the body at write
+time for future search), a fixed `document_version` of 1, an immutable
+`created_at_ms`, and an `updated_at_ms` that advances on every content
+revision. Document v1 is plain text only, so the v1 sanitization rule is
+"bounded plain text without NUL, never blank"; nothing is rendered as HTML or
+markup, and the client renders values as text.
+
+`Database::create_journal_entry` inserts the entry with revision 1 in one
+IMMEDIATE transaction; `list_journal_entries` returns the per-project list
+ordered by journal timestamp (then entry ID) with an exact total and a 500-row
+v1 read bound; `update_journal_entry` appends the next revision and advances
+only `updated_at_ms`, leaving `created_at_ms` untouched; and
+`journal_history` returns the entry with every revision oldest-first, so the
+latest revision always matches the entry row. Saving the identical timestamp
+and body is a no-op that appends nothing. Unknown files and unknown entries
+are `NotFound`; oversize, NUL, blank, or negative-stamp writes are `Conflict`.
+Rescans publish the same `project_file` row and never write these tables, so
+entries survive rescans and restarts; deleting the file row cascades its
+entries and their revisions.
+
+The desktop journal surface exposes exactly `get_journal`,
+`create_journal_entry`, `update_journal_entry`, and `get_journal_history`
+(schema version 1, `deny_unknown_fields`, fixed diagnostics: unknown file is
+`not_found` with `unknown_board_project`, unknown entry is `not_found` with
+`unknown_journal_entry`, oversize or malformed input is `invalid_request`),
+permitted through `board.toml`. Each Board card has a keyboard-operable
+"Journal" toggle button (`aria-expanded`/`aria-controls`) opening an inline
+panel with the entry list, an add form (date plus body), per-entry editing,
+and on-demand revision history. States covered: loading, load-error with
+retry, empty journal, add/edit validation errors, save error (draft retained),
+and the bounded-list total. No new navigation was added.
+
+Deletion, FTS indexing of `plain_text`, sync classification, base-revision
+conflict detection, and rekeying to `project_id` remain deferred. Tasks and
+checklists, the semantic-activity timeline, and backup/recovery are separate
+Phase 5 items and are untouched.
 
 ## Modeling principles
 
@@ -474,10 +526,20 @@ remain proposals
 - `updated_at_ms`; base-revision conflict detection is deferred until a
   second writer (sync/PWA) exists
 
-`journal_entry`
+`journal_entry` — migration 015 ships the v1 subset below; tombstone,
+sync, and FTS behavior remain proposals
 
-- `id`, `project_id`, `occurred_at_ms`, structured body, derived plain text
-- editable with revision history; timestamp and created time are separate
+- `project_file_id` (interim keying, as in `project_board_state`; becomes the
+  logical `project_id` when the Phase 4 entity exists)
+- `occurred_at_ms` (editable journal timestamp) alongside the immutable
+  row `created_at_ms`; `updated_at_ms` advances on every content revision
+- plain-text `body` (at most 20,000 characters, never blank, no NUL) with a
+  derived `plain_text` copy for future search
+- `document_version` fixed to 1 (the sanitization schema version: v1 stores
+  and renders text only)
+- `journal_entry_revision` preserves every version (revision 1 is the
+  creation), ordered by revision number; saving identical content appends
+  nothing
 
 `task`
 

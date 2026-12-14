@@ -44,3 +44,23 @@ commands.allow = ["get_project_note"]
 identifier = "allow-set-project-note"
 description = "Allows the local main window to save a Board project's persistent note."
 commands.allow = ["set_project_note"]
+
+[[permission]]
+identifier = "allow-get-journal"
+description = "Allows the local main window to read a Board project's timestamped journal entries."
+commands.allow = ["get_journal"]
+
+[[permission]]
+identifier = "allow-create-journal-entry"
+description = "Allows the local main window to add a timestamped journal entry to a Board project."
+commands.allow = ["create_journal_entry"]
+
+[[permission]]
+identifier = "allow-update-journal-entry"
+description = "Allows the local main window to edit a journal entry, appending a revision."
+commands.allow = ["update_journal_entry"]
+
+[[permission]]
+identifier = "allow-get-journal-history"
+description = "Allows the local main window to read a journal entry's revision history."
+commands.allow = ["get_journal_history"]

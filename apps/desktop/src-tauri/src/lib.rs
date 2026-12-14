@@ -13,6 +13,11 @@ use foundation::board::{
     handle_get_project_note, handle_rename_board_stage, handle_reorder_board_stages,
     handle_set_board_progress, handle_set_board_stage, handle_set_project_note,
 };
+use foundation::journal::{
+    JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
+    handle_create_journal_entry, handle_get_journal, handle_get_journal_history,
+    handle_update_journal_entry,
+};
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
@@ -240,6 +245,7 @@ struct NativeFoundation {
     scan_roots: ScanRootsService,
     scan_console: ScanConsoleService,
     board: BoardService,
+    journal: JournalService,
     sample_checks: foundation::sample_check::Service,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
@@ -270,7 +276,8 @@ impl NativeFoundation {
             preferences: PreferencesService::new(database.clone()),
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
-            board: BoardService::new(database.clone(), clock),
+            board: BoardService::new(database.clone(), clock.clone()),
+            journal: JournalService::new(database.clone(), clock),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
@@ -834,6 +841,38 @@ fn set_project_note(
 }
 
 #[tauri::command]
+fn get_journal(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<JournalListResponse> {
+    handle_get_journal(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
+fn create_journal_entry(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<JournalEntryResponse> {
+    handle_create_journal_entry(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
+fn update_journal_entry(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<JournalEntryResponse> {
+    handle_update_journal_entry(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
+fn get_journal_history(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<JournalHistoryResponse> {
+    handle_get_journal_history(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
 async fn check_saved_samples(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -984,6 +1023,10 @@ pub fn run() -> tauri::Result<()> {
             set_board_progress,
             get_project_note,
             set_project_note,
+            get_journal,
+            create_journal_entry,
+            update_journal_entry,
+            get_journal_history,
             open_in_fl_studio,
             open_containing_folder,
             create_board_stage,
