@@ -234,13 +234,15 @@ following is recorded so the later implementation issue scopes correctly:
   Backup/recovery would then need to cover the artwork directory together
   with the database, and restore would need to define stale-reference
   behavior; none of that is specified here.
-- The next free migration number was observed live as **015**: the
-  migrations directory contains `001` through `014` with no gaps and no
-  `015` file at the time of writing. This observation is stated for the
-  record only — this proposal claims no number, reserves nothing, and
-  ships no SQL. Renumbering against concurrently landing migrations is the
-  implementation issue's problem (same hazard the project-note review note
-  documents for 013/014).
+- The next free migration number was observed live as **017**: `main`
+  carries migrations `001` through `014`, while open PR #480 claims `015`
+  (`015_journal.sql`) and open PRs #481 and #482 both claim `016`
+  (`016_project_tasks.sql` and `016_activity_timeline.sql`). This
+  observation is stated for the record only — this proposal claims no
+  number, reserves nothing, and ships no SQL. The implementation issue
+  must re-verify against `main` plus all open migration-claiming PRs at
+  implementation time and renumber as needed (same hazard the project-note
+  review note documents for 013/014).
 - Privacy and policy: assigned images are user content that stays on the
   device. The repository privacy check already blocks unapproved binary
   fixtures; any implementation test fixture showing artwork must follow the
@@ -268,7 +270,7 @@ following is recorded so the later implementation issue scopes correctly:
    where the name is already announced, native-button controls, forced-colors
    and reduced-motion rules, and extended axe/keyboard coverage.
 6. Local-only: no upload, no sync, no migration, no storage change; the
-   015 observation and the backup/privacy flags are handoff notes, not
+   017 observation and the backup/privacy flags are handoff notes, not
    decisions.
 
 ## What stays open
