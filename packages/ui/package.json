@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./library-projects-tokens.css": "./src/library-projects-tokens.css",
     "./tokens.css": "./src/tokens.css"
   }
 }

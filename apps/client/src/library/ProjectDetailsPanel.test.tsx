@@ -644,6 +644,59 @@ describe("Project details panel", () => {
     expect((await axe.run(view.container)).violations).toEqual([]);
   });
 
+  it("preserves an in-flight open action across closing and reopening Details", async () => {
+    const user = userEvent.setup();
+    let finish!: (value: { action: "flStudio" }) => void;
+    const openInFlStudio = vi.fn(
+      () =>
+        new Promise<{ action: "flStudio" }>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const openContainingFolder = vi
+      .fn()
+      .mockResolvedValue({ action: "containingFolder" as const });
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(savedDetails()),
+      openInFlStudio,
+      openContainingFolder,
+    };
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    await user.click(
+      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+    );
+    await screen.findByText("Opening…");
+    expect(openInFlStudio).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "Hide project details Example.flp" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText("Opening…");
+    expect(openInFlStudio).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+    ).toHaveProperty("disabled", true);
+    expect(openContainingFolder).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finish({ action: "flStudio" });
+      await Promise.resolve();
+    });
+    expect(
+      await screen.findByText("FL Studio is opening the project."),
+    ).toBeTruthy();
+    expect(openInFlStudio).toHaveBeenCalledTimes(1);
+  });
+
   it("disables open actions with an explanation when the file is missing or ineligible", async () => {
     const user = userEvent.setup();
     const openInFlStudio = vi.fn();

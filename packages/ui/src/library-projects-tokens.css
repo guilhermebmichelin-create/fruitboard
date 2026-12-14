@@ -1,0 +1,11 @@
+:root {
+  /* Library and Projects stage display accents. Board owns the eventual
+     shared --color-stage-* tokens; these fallbacks keep the two views
+     consistent until that token set is available. */
+  --color-library-stage-idea: #f2b705;
+  --color-library-stage-sketch: #2e62d6;
+  --color-library-stage-arrangement: #ff4d00;
+  --color-library-stage-mix: #35d07f;
+  --color-library-stage-finalized: var(--color-note);
+  --color-library-stage-custom: var(--color-border-strong);
+}
