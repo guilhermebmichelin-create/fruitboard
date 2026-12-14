@@ -635,3 +635,78 @@ items listed in the final handoff.
   continues under the #399 pilot doc with the era-based direction proposed (`docs/research/cross-build-pilot-399.md`, annotated in
   `research/cross-build-pilot-399.md`). No scope change to Phase 2
   follows from this.
+
+---
+
+## Annotations — 2026-12-14: P2-08 retry-convergence verification (docs-only)
+
+> These notes annotate the text above; they do not replace or rewrite it.
+> The original wording is kept intact. No criterion is promoted, no issue
+> is closed, and no owner acceptance is recorded by this note.
+
+### 1. P2-08 row (line 297) — the "did not converge" clause is outdated
+
+**ORIGINAL (verbatim, "Evidence / gaps" column):**
+
+> Explicit Retry did not converge after cancellation or exhausted
+> unavailable-root retry; #111 presentation lacks current-head installed
+> revalidation; fake-adapter captures are not installed-native proof; complete
+> criterion remains unproven.
+
+**ANNOTATION — `[OUTDATED]` on the first clause; `[STILL CURRENT]` on the rest:**
+
+- The first clause describes the pre-fix observations (D2/D3). The fix is
+  merged: PR #152 (`7377545`, 2026-09-20) made an explicit Manual trigger
+  supersede a pending cancellation (the attempt ends interrupted and the
+  deduplicated successor is scheduled in the same transaction) and made
+  `retry_scan` start a fresh chain — never reviving or resetting the
+  retained terminal row — for cancelled, interrupted, and budget-exhausted
+  chains. Installed D2/D3 convergence was published by PR #121 (`13c0ba2`).
+- Still current: #111 presentation still lacks current-head installed
+  revalidation, fake-adapter captures are still not installed-native proof,
+  and the complete criterion remains unproven. P2-08 stays Partial; the
+  remaining gaps and the owner-acceptance gate are unchanged.
+
+### 2. "Why P2-08 remains Partial" (§ "Why P2-08 remains Partial") — items 1–4 narrowed, not closed
+
+**ANNOTATION — `[OUTDATED FRAMING — FACT STILL TRUE]` on item 1; `[STILL CURRENT]` on items 2–4:**
+
+- Item 1 ("The installed journey does not demonstrate a successful explicit
+  Retry ... These are the recorded D2/D3 observations") is the pre-#121
+  record. D2/D3 converged on the installed head in #121 and converge at the
+  state-machine/command level on the current main (see §3 below). What has
+  *not* been produced is a fresh installed journey on the current main, so
+  the item's evidence demand still stands.
+- Items 2–4 (other typed presentations unproduced, no native keyboard/axe
+  capture of the transient states, no stable rendered `interrupted` state)
+  are unaffected by the retry fix and remain as written.
+
+### 3. Verification result on the current main (state-machine/command level only)
+
+**ANNOTATION — `[GAP — NOTE TO ADD]` (verification record, 2026-12-14):**
+
+- D2 (scan cancelled → explicit Retry) and D3 (unavailable root exhausts the
+  automatic budget → root restored → explicit Retry) converge on the current
+  main at the state-machine/command level. No retry-logic change was made.
+- Covering tests, all present before this note except the last: storage
+  `explicit_trigger_after_cancellation_supersedes_the_stale_cancel_and_schedules_a_successor`,
+  `cancellation_and_trigger_order_respects_manual_vs_background_intent`,
+  `cooperative_cancellation_acknowledgement_wins_over_older_background_follow_up`;
+  scan-execution `trigger_after_cancellation_request_runs_the_successor`;
+  desktop `retry_after_cancelled_work_starts_a_fresh_chain`,
+  `retry_after_exhausted_unavailable_starts_a_fresh_chain`;
+  client `converges a retry that races a terminal transition with a fresh scan`.
+  This change adds one regression test for the one command path #152
+  defined but no test exercised: desktop
+  `retry_after_interrupted_work_starts_a_fresh_chain` (explicit Retry
+  against a retained interrupted chain starts a fresh chain and converges).
+- PR #225 (post-#152) did not change retry semantics: in `execution.rs` it
+  touched only terminal-history pruning; in `scan_console.rs` it added
+  operational-host gates around `scan_now`/`retry_scan`, covered by its own
+  `contained_host_panic_rejects_new_work_but_keeps_library_reads_available`
+  test. No other #225-touched path lacked retry coverage.
+- Explicitly out of this verification: the installed journey, other error
+  presentations (`access_denied`, `resource_limit`, `unsupported`,
+  `worker_failed`), keyboard/axe captures, and the 10,000-record ceiling.
+  Local heavyweight checks could not run in this environment (see the PR
+  record); the workspace test suite and docs policy run in CI on the PR head.
