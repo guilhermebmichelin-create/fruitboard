@@ -65,6 +65,10 @@ and all embedded metadata are untrusted inputs even after OAuth succeeds.
 - Do not load VST/native plugin DLLs to determine availability.
 - Preserve the last good snapshot when a reparse fails.
 - Fuzz the protocol/parser wrapper and retain non-sensitive crash fixtures.
+  (Target exists: deterministic stable-toolchain structured-mutation test
+  `crates/flp-parser/tests/fuzz_parse_bytes.rs`, documented in
+  `crates/flp-parser/README.md`. Constructed bytes only — no
+  coverage-guided fuzzing and no genuine-save corpus yet.)
 - Explore Windows Job Object restrictions in the packaging PoC. Do not claim a
   complete sandbox merely because the parser is a process.
 
@@ -395,6 +399,9 @@ debug noise.
 - Unit/property tests for path containment, symlinks, query parsing, schema
   limits, redaction, operation idempotency, and conflict handling.
 - Parser fuzzing and malformed/corrupt/oversized fixtures with timeout checks.
+  (Covered by `crates/flp-parser/tests/fuzz_parse_bytes.rs` plus the
+  `FIX-RB-*` byte-derived fixtures and `tests/size_limits.rs`; see the
+  parser README. Constructed bytes only; per-case wall-clock bound 10 s.)
 - Integration tests prove read-only file handles and unchanged FLP hashes before
   and after scan/parse/open flows.
 - Tauri capability snapshot review: every command/permission maps to a user flow.
