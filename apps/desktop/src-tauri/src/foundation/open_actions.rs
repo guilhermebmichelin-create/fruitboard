@@ -216,12 +216,11 @@ fn validate_project_file(
 }
 
 #[cfg(windows)]
-fn system_executable(name: &str) -> PathBuf {
-    let root = std::env::var_os("SystemRoot")
+fn windows_root() -> PathBuf {
+    std::env::var_os("SystemRoot")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    root.join("System32").join(name)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
 }
 
 #[cfg(windows)]
@@ -257,7 +256,7 @@ fn reg_default_value(output: &str) -> Option<String> {
 
 #[cfg(windows)]
 fn query_reg_default(key: &str) -> Option<String> {
-    let output = std::process::Command::new(system_executable("reg.exe"))
+    let output = std::process::Command::new(windows_root().join("System32").join("reg.exe"))
         .args(["query", key, "/ve"])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -334,7 +333,7 @@ fn fl_studio_launch(exe: &Path, file: &Path) -> (PathBuf, Vec<PathBuf>) {
 #[cfg(windows)]
 fn explorer_reveal_launch(file: &Path) -> (PathBuf, Vec<String>) {
     (
-        system_executable("explorer.exe"),
+        windows_root().join("explorer.exe"),
         vec![format!("/select,{}", file.display())],
     )
 }
@@ -892,7 +891,7 @@ mod tests {
         assert_eq!(args, vec![file.clone()]);
 
         let (program, args) = explorer_reveal_launch(&file);
-        assert_eq!(program.file_name().unwrap(), "explorer.exe");
+        assert_eq!(program, windows_root().join("explorer.exe"));
         assert_eq!(args, vec![format!("/select,{}", file.display())]);
     }
 }
