@@ -21,7 +21,7 @@ export function ProjectAnalysisStatus({
       role="group"
       aria-label="Last reported project analysis"
     >
-      <h5>Project analysis</h5>
+      <h4>Project analysis</h4>
       <p>
         <strong>{ANALYSIS_LABELS[analysis.state]}</strong>
       </p>

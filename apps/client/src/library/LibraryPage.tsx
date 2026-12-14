@@ -1,26 +1,27 @@
-import {
-  AlertCircle,
-  FolderTree,
-  Search,
-  SlidersHorizontal,
-  Layers3,
-  AudioLines,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  CircleSlash2,
-  Clock3,
-  FolderSearch,
-  LoaderCircle,
-  RefreshCw,
-  ScanLine,
-  XCircle,
-} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
+import {
+  AlertFrameIcon,
+  CancelFrameIcon,
+  FolderFrameIcon,
+  FolderSearchIcon,
+  FreshnessTicksIcon,
+  LibraryIndexIcon,
+  MissingFrameIcon,
+  NextTickIcon,
+  PluginSignalIcon,
+  PresentFrameIcon,
+  PreviousTickIcon,
+  ProjectFileIcon,
+  RefreshFrameIcon,
+  ScanFrameIcon,
+  SearchFrameIcon,
+  SortTicksIcon,
+  UnavailableFrameIcon,
+} from "./icons";
 import {
   LIBRARY_PAGE_LIMIT,
   DEFAULT_LIBRARY_VIEW,
@@ -193,10 +194,10 @@ function LibraryIntegrationDisabled({
       data-library-state="disabled"
     >
       <div className="state-panel__icon">
-        <FolderSearch aria-hidden="true" className="app-icon app-icon--large" />
+        <FolderSearchIcon className="app-icon app-icon--large" />
       </div>
       <p className="eyebrow">
-        {featureDisabled ? "Build capability" : "Scanner integration pending"}
+        {featureDisabled ? "Build capability" : "Desktop adapter"}
       </p>
       <h2 id="library-disabled-title">
         {featureDisabled
@@ -205,8 +206,8 @@ function LibraryIntegrationDisabled({
       </h2>
       <p className="state-panel__description">
         {featureDisabled
-          ? "This desktop build was produced without the scanning feature. The library list and scan controls are unavailable here."
-          : "The production desktop adapter is not connected to the Phase 2 scan contracts yet. No scan controls are available in this build."}
+          ? "The library list and scan controls are unavailable here."
+          : "The desktop scanning adapter is not connected in this build. The library list and scan controls are unavailable here."}
       </p>
       <Link className="inline-action" to="/preferences">
         Review scan roots
@@ -294,6 +295,9 @@ function ConnectedLibraryPage({
   const scanButtonReferences = useRef(new Map<string, HTMLButtonElement>());
   const cancelButtonReferences = useRef(new Map<string, HTMLButtonElement>());
   const retryButtonReferences = useRef(new Map<string, HTMLButtonElement>());
+  const unavailableRootActionReference = useRef<HTMLButtonElement | null>(null);
+  const unavailableRootActionBusy = useRef(false);
+  const [unavailableRootPending, setUnavailableRootPending] = useState(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -865,7 +869,12 @@ function ConnectedLibraryPage({
     [loadStatuses, refreshRuntimeHealth],
   );
 
-  const runScan = async (status: ScanStatus, action: "retry" | "scan-now") => {
+  const runScan = async (
+    status: ScanStatus,
+    action: "retry" | "scan-now",
+    focusOrigin?: () => HTMLElement | null,
+  ) => {
+    if (status.state === "queued" || status.state === "running") return;
     const retry = action === "retry";
     const restoreFocus = prepareFocus();
     const requestId = ++actionSequence.current;
@@ -910,7 +919,11 @@ function ConnectedLibraryPage({
       if (!(await refreshAfterAction(requestId))) return;
       setActionState({ kind: "idle" });
       restoreFocus(
-        () => cancelButtonReferences.current.get(rootId) ?? null,
+        () =>
+          cancelButtonReferences.current.get(rootId) ??
+          focusOrigin?.() ??
+          unavailableRootActionReference.current ??
+          null,
         isCurrentAction,
       );
     } catch (error) {
@@ -933,8 +946,10 @@ function ConnectedLibraryPage({
       });
       restoreFocus(
         () =>
+          focusOrigin?.() ??
           retryButtonReferences.current.get(rootId) ??
           scanButtonReferences.current.get(rootId) ??
+          unavailableRootActionReference.current ??
           null,
         isCurrentAction,
       );
@@ -1030,6 +1045,7 @@ function ConnectedLibraryPage({
         data-library-state="loading"
       >
         <p className="eyebrow">Committed file locations</p>
+        <div aria-hidden="true" className="library-loading-frame" />
         <h2 id="library-loading-title">Loading your library</h2>
         <p aria-live="polite" className="library-loading-copy" role="status">
           Reading committed results and scan status…
@@ -1071,6 +1087,28 @@ function ConnectedLibraryPage({
     selectedStatus === null
       ? null
       : rootControlName(selectedStatus, duplicateDisplayNames);
+  const unavailableRootActiveScan =
+    selectedStatus !== null &&
+    (selectedStatus.state === "queued" || selectedStatus.state === "running");
+  const unavailableRootRetry = selectedStatus?.retryAvailable ?? false;
+  const unavailableRootBusy =
+    unavailableRootPending ||
+    (selectedStatus !== null &&
+      actionState.kind === "working" &&
+      actionState.rootId === selectedStatus.root.id);
+  const unavailableRootDisabledReason =
+    selectedStatus === null
+      ? null
+      : unavailableRootBusy
+        ? "A scan action is already in progress for this root."
+        : unavailableRootActiveScan
+          ? `A scan is already ${selectedStatus.state} for this root.`
+          : !selectedStatus.root.enabled
+            ? "Enable this root in Preferences."
+            : !runtimeAvailable
+              ? "Restart Fruitboard to resume scanning."
+              : null;
+  const unavailableRootDisabled = unavailableRootDisabledReason !== null;
 
   return (
     <div
@@ -1089,7 +1127,7 @@ function ConnectedLibraryPage({
       >
         <header className="library-index-heading">
           <h2 id="library-content-title">
-            <Layers3 aria-hidden="true" />
+            <LibraryIndexIcon className="app-icon" />
             Project index
           </h2>
           <div className="library-jumps">
@@ -1100,7 +1138,7 @@ function ConnectedLibraryPage({
                   document.getElementById("plugin-explorer-title")?.focus()
                 }
               >
-                <AudioLines aria-hidden="true" />
+                <PluginSignalIcon className="app-icon app-icon--small" />
                 Plugins
               </button>
             )}
@@ -1110,7 +1148,7 @@ function ConnectedLibraryPage({
                 document.getElementById("scan-status-title")?.focus()
               }
             >
-              <ScanLine aria-hidden="true" />
+              <ScanFrameIcon className="app-icon app-icon--small" />
               Scan status
             </button>
           </div>
@@ -1124,7 +1162,7 @@ function ConnectedLibraryPage({
           <div className="library-controls">
             <label className="index-field" htmlFor="library-root-select">
               <span>
-                <FolderTree aria-hidden="true" />
+                <FolderFrameIcon className="app-icon app-icon--small" />
                 Scan root
               </span>
               <select
@@ -1141,7 +1179,7 @@ function ConnectedLibraryPage({
             </label>
             <label className="index-field" htmlFor="library-search">
               <span>
-                <Search aria-hidden="true" />
+                <SearchFrameIcon className="app-icon app-icon--small" />
                 Find a project
               </span>
               <input
@@ -1175,7 +1213,7 @@ function ConnectedLibraryPage({
             </label>
             <label className="index-field" htmlFor="library-sort">
               <span>
-                <SlidersHorizontal aria-hidden="true" />
+                <SortTicksIcon className="app-icon app-icon--small" />
                 Sort by
               </span>
               <select
@@ -1206,10 +1244,7 @@ function ConnectedLibraryPage({
           className="library-state-panel library-state-panel--error"
           data-library-state="error"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="library-state-panel__icon"
-          />
+          <AlertFrameIcon className="library-state-panel__icon" />
           <div role="alert">
             <h2 id="library-error-title">Library results unavailable</h2>
             <p>
@@ -1252,7 +1287,7 @@ function ConnectedLibraryPage({
           data-library-state="stale-results"
           role="status"
         >
-          <Clock3 aria-hidden="true" className="library-stale-banner__icon" />
+          <FreshnessTicksIcon className="library-stale-banner__icon" />
           <div>
             <h2 id="library-stale-title">Showing previous committed results</h2>
             <p>
@@ -1273,9 +1308,10 @@ function ConnectedLibraryPage({
         !hasNoRoots && (
           <section
             className="library-state-panel"
+            data-library-state="empty"
             aria-labelledby="library-no-matches"
           >
-            <Search aria-hidden="true" className="library-state-panel__icon" />
+            <SearchFrameIcon className="library-state-panel__icon" />
             <h2 id="library-no-matches">No matching projects</h2>
             <p>Try another name, folder or file status.</p>
             <button
@@ -1296,15 +1332,9 @@ function ConnectedLibraryPage({
             data-library-state={libraryState}
           >
             {rootUnavailable ? (
-              <CircleSlash2
-                aria-hidden="true"
-                className="library-state-panel__icon"
-              />
+              <UnavailableFrameIcon className="library-state-panel__icon" />
             ) : (
-              <FolderSearch
-                aria-hidden="true"
-                className="library-state-panel__icon"
-              />
+              <FolderSearchIcon className="library-state-panel__icon" />
             )}
             <h2 id="library-empty-title">
               {rootUnavailable
@@ -1316,10 +1346,56 @@ function ConnectedLibraryPage({
                 ? "The last committed results were not changed. Restore access or retry the root before expecting new locations."
                 : "Add and scan a root to discover FLP-named files. A run must complete authoritatively before anything is published here."}
             </p>
-            {!rootUnavailable && (
-              <Link className="inline-action" to="/preferences">
-                Manage scan roots
-              </Link>
+            {rootUnavailable && selectedStatus !== null ? (
+              <div className="library-state-panel__actions">
+                <button
+                  aria-describedby={
+                    unavailableRootDisabledReason !== null
+                      ? "library-unavailable-root-reason"
+                      : undefined
+                  }
+                  aria-label={`${unavailableRootRetry ? "Retry root" : "Scan root now"} ${rootControlName(selectedStatus, duplicateDisplayNames)}`}
+                  className="library-button library-button--secondary"
+                  disabled={unavailableRootDisabled}
+                  onClick={() => {
+                    if (
+                      unavailableRootDisabled ||
+                      unavailableRootActionBusy.current
+                    ) {
+                      return;
+                    }
+                    unavailableRootActionBusy.current = true;
+                    setUnavailableRootPending(true);
+                    void runScan(
+                      selectedStatus,
+                      unavailableRootRetry ? "retry" : "scan-now",
+                      () => unavailableRootActionReference.current,
+                    ).finally(() => {
+                      unavailableRootActionBusy.current = false;
+                      if (mounted.current) setUnavailableRootPending(false);
+                    });
+                  }}
+                  ref={unavailableRootActionReference}
+                  type="button"
+                >
+                  <RefreshFrameIcon className="library-button__icon" />
+                  {unavailableRootRetry ? "Retry root" : "Scan root now"}
+                </button>
+                {unavailableRootDisabledReason !== null && (
+                  <p
+                    className="library-state-panel__hint"
+                    id="library-unavailable-root-reason"
+                  >
+                    {unavailableRootDisabledReason}
+                  </p>
+                )}
+              </div>
+            ) : (
+              !rootUnavailable && (
+                <Link className="inline-action" to="/preferences">
+                  Manage scan roots
+                </Link>
+              )
             )}
           </section>
         )}
@@ -1377,7 +1453,7 @@ function ConnectedLibraryPage({
                 onClick={goToPreviousPage}
                 type="button"
               >
-                <ChevronLeft aria-hidden="true" />
+                <PreviousTickIcon className="library-button__icon" />
                 Previous
               </button>
               <span aria-current="page">Page {cursorHistory.length + 1}</span>
@@ -1389,7 +1465,7 @@ function ConnectedLibraryPage({
                 type="button"
               >
                 Next
-                <ChevronRight aria-hidden="true" />
+                <NextTickIcon className="library-button__icon" />
               </button>
             </nav>
           )}
@@ -1502,10 +1578,7 @@ function ScanStatusPanel({
 
       {actionState.kind === "working" && (
         <p aria-live="polite" className="library-action-message" role="status">
-          <LoaderCircle
-            aria-hidden="true"
-            className="library-action-message__icon"
-          />
+          <RefreshFrameIcon className="library-action-message__icon" />
           {actionState.message}
         </p>
       )}
@@ -1514,10 +1587,7 @@ function ScanStatusPanel({
           className="library-action-message library-action-message--error"
           role="alert"
         >
-          <AlertCircle
-            aria-hidden="true"
-            className="library-action-message__icon"
-          />
+          <AlertFrameIcon className="library-action-message__icon" />
           {actionState.message}
         </p>
       )}
@@ -1725,7 +1795,7 @@ function ScanStatusCard({
             }}
             type="button"
           >
-            <XCircle aria-hidden="true" />
+            <CancelFrameIcon className="library-button__icon" />
             Cancel
           </button>
         ) : showRetry ? (
@@ -1741,7 +1811,7 @@ function ScanStatusCard({
             }}
             type="button"
           >
-            <RefreshCw aria-hidden="true" />
+            <RefreshFrameIcon className="library-button__icon" />
             Retry
           </button>
         ) : (
@@ -1757,7 +1827,7 @@ function ScanStatusCard({
             }}
             type="button"
           >
-            <ScanLine aria-hidden="true" />
+            <ScanFrameIcon className="library-button__icon" />
             Scan now
           </button>
         )}
@@ -1802,7 +1872,7 @@ function LibraryRecord({
     <li className="library-record-item" data-presence={record.presence}>
       <article aria-labelledby={`library-record-${record.locationId}`}>
         <div className="library-file">
-          <Layers3 className="library-file__icon" aria-hidden="true" />
+          <ProjectFileIcon className="library-file__icon" />
           <div className="library-file__identity">
             <h3 id={`library-record-${record.locationId}`}>
               <bdi>{record.fileName}</bdi>
@@ -1816,9 +1886,9 @@ function LibraryRecord({
           className={`library-presence library-presence--${record.presence}`}
         >
           {record.presence === "present" ? (
-            <CheckCircle2 aria-hidden="true" />
+            <PresentFrameIcon className="app-icon app-icon--small" />
           ) : (
-            <XCircle aria-hidden="true" />
+            <MissingFrameIcon className="app-icon app-icon--small" />
           )}
           {record.presence === "present" ? "Present" : "Missing"}
         </span>

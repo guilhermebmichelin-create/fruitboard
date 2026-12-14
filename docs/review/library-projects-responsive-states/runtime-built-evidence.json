@@ -1,0 +1,55 @@
+{
+  "generatedAt": "2026-12-14T18:45:30.606Z",
+  "startedAt": "2026-12-14T18:45:28.330Z",
+  "executablePath": "target/release/fruitboard-desktop.exe",
+  "executableSha256": "cadfd4a10808198e2174a37961d5c0ecaddd89d07275544b0798270a35b4f8b1",
+  "executableSize": 9826304,
+  "buildCommand": "pnpm build",
+  "appUrl": "http://tauri.localhost/#/library",
+  "debugPort": 9552,
+  "isolation": "temporary LOCALAPPDATA, APPDATA and WEBVIEW2_USER_DATA_FOLDER",
+  "scenarios": [
+    {
+      "name": "runtime-built-library-disabled-wide",
+      "viewport": [
+        1280,
+        800
+      ],
+      "sha256": "9f76495baab6a0ebd15f20fb5144d553df049dab3f0a982e765f3be4e2da650e",
+      "url": "http://tauri.localhost/#/library",
+      "title": "Library · Fruitboard",
+      "state": "disabled",
+      "heading": "Library scanning is not enabled in this build",
+      "text": "BUILD CAPABILITY\n\nLibrary scanning is not enabled in this build\n\nThe library list and scan controls are unavailable here.\n\nReview scan roots",
+      "reviewAdapter": null,
+      "harnessBadgeRendered": false,
+      "documentOverflow": false,
+      "mainOverflow": false,
+      "mainScrollWidth": 1088,
+      "mainClientWidth": 1088,
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    {
+      "name": "runtime-built-library-disabled-narrow",
+      "viewport": [
+        390,
+        844
+      ],
+      "sha256": "9bf71cfd4fe906f77b89c3b9e172001899c9385866893addc3ca89373745a1ff",
+      "url": "http://tauri.localhost/#/library",
+      "title": "Library · Fruitboard",
+      "state": "disabled",
+      "heading": "Library scanning is not enabled in this build",
+      "text": "BUILD CAPABILITY\n\nLibrary scanning is not enabled in this build\n\nThe library list and scan controls are unavailable here.\n\nReview scan roots",
+      "reviewAdapter": null,
+      "harnessBadgeRendered": false,
+      "documentOverflow": false,
+      "mainOverflow": false,
+      "mainScrollWidth": 390,
+      "mainClientWidth": 390,
+      "scrollWidth": 390,
+      "clientWidth": 390
+    }
+  ]
+}

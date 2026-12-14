@@ -282,7 +282,9 @@ describe("LibraryPage", () => {
       view.container.querySelector('[data-library-state="disabled"]'),
     ).toBeTruthy();
     expect(
-      screen.getByText(/produced without the scanning feature/),
+      screen.getByText(
+        "The library list and scan controls are unavailable here.",
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Scan now/i })).toBeNull();
     expect(
@@ -960,11 +962,128 @@ describe("LibraryPage", () => {
     ).toBeTruthy();
     expect(screen.getAllByText("Unavailable")).toHaveLength(2);
     expect(screen.queryByText("Missing")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Scan root now Projects" }),
+    ).toHaveProperty("disabled", false);
     const scan = screen.getByRole("button", { name: "Scan now Projects" });
     expect(scan).toHaveProperty("disabled", false);
     await user.click(scan);
     expect(await screen.findByText("Queued")).toBeTruthy();
     expect(adapter.calls.scanNow).toEqual([rootA.id]);
+  });
+
+  it("guards the unavailable-root action against double submit while retrying", async () => {
+    const unavailableRoot = { ...rootA, availability: "unavailable" as const };
+    const base = createFakeLibraryScanAdapter({
+      roots: [unavailableRoot],
+      initialStatuses: [
+        makeStatus(unavailableRoot, "failed", "retry-job", "run-1", true),
+      ],
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const retryScan = vi.fn(async (jobId: string) => {
+      await gate;
+      return base.retryScan(jobId);
+    });
+    const scanNow = vi.fn(async (rootId: string) => base.scanNow(rootId));
+    const adapter = { ...base, retryScan, scanNow };
+    renderLibrary(adapter);
+
+    await screen.findByRole("heading", {
+      name: "A scan root is unavailable",
+    });
+    const action = screen.getByRole("button", {
+      name: "Retry root Projects",
+    });
+    expect(action).toHaveProperty("disabled", false);
+    expect(action.textContent).toContain("Retry root");
+
+    act(() => {
+      action.click();
+      action.click();
+    });
+    await waitFor(() => expect(retryScan).toHaveBeenCalledTimes(1));
+    expect(action).toHaveProperty("disabled", true);
+    const reason = screen.getByText(
+      "A scan action is already in progress for this root.",
+    );
+    expect(action.getAttribute("aria-describedby")).toBe(reason.id);
+    expect(scanNow).not.toHaveBeenCalled();
+
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+    await screen.findByText("Queued");
+    expect(retryScan).toHaveBeenCalledTimes(1);
+    expect(scanNow).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Cancel scan Projects" }),
+      ),
+    );
+  });
+
+  it("names a fresh unavailable-root action honestly and disables it during active work", async () => {
+    const unavailableRoot = { ...rootA, availability: "unavailable" as const };
+    const queued = createFakeLibraryScanAdapter({
+      roots: [unavailableRoot],
+      initialStatuses: [
+        makeStatus(unavailableRoot, "queued", "queued-job", null, false),
+      ],
+    });
+    const activeView = renderLibrary(queued);
+    await screen.findByRole("heading", {
+      name: "A scan root is unavailable",
+    });
+    const activeAction = screen.getByRole("button", {
+      name: "Scan root now Projects",
+    });
+    expect(activeAction).toHaveProperty("disabled", true);
+    expect(activeAction.textContent).toContain("Scan root now");
+    expect(
+      screen.getByText("A scan is already queued for this root."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Retry root/ })).toBeNull();
+    activeView.unmount();
+
+    const base = createFakeLibraryScanAdapter({
+      roots: [unavailableRoot],
+      initialStatuses: [
+        makeStatus(unavailableRoot, "failed", "failed-job", "run-1", false),
+      ],
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const scanNow = vi.fn(async (rootId: string) => {
+      await gate;
+      return base.scanNow(rootId);
+    });
+    const freshAdapter = { ...base, scanNow };
+    renderLibrary(freshAdapter);
+    await screen.findByRole("heading", {
+      name: "A scan root is unavailable",
+    });
+    const freshAction = screen.getByRole("button", {
+      name: "Scan root now Projects",
+    });
+    act(() => {
+      freshAction.click();
+      freshAction.click();
+    });
+    await waitFor(() => expect(scanNow).toHaveBeenCalledTimes(1));
+    expect(freshAction).toHaveProperty("disabled", true);
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+    await screen.findByText("Queued");
+    expect(scanNow).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a sibling root's unavailable status out of the selected root's banners", async () => {

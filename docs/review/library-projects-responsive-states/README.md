@@ -1,0 +1,143 @@
+# Library and Projects responsive-states implementation
+
+Status: **implemented on `t3/responsive-library-project-states`; synthetic and built-app runtime evidence recorded.**
+
+Source boundary: the Library view and the proposed Projects workspace. Board
+files (`BoardPage.tsx`, board components, `packages/ui/src/tokens.css`, and
+board styles) were not changed. No route, adapter method, IPC command, stored
+field, or migration was added.
+
+## Implemented design sections
+
+- **One visual language.** Library and Projects controls use the shared
+  semantic tokens, rectangular native controls with 3 px corners, 40 px minimum
+  height (48 px narrow/coarse), the projected top-right corner joint, custom
+  16 × 16 SVG icons, Segoe UI Variable names, and tabular Cascadia Mono values.
+  All appended button/field CSS is scoped under `.library-page`,
+  `.projects-view`, or `[data-library-state="disabled"]`; Board and Preferences
+  keep their existing styles (runtime Board scope check records the unchanged
+  pill radius, 48 px height, and 600 weight).
+- **Breakpoints and layout behavior.** The `66rem`, `48rem`, and `36rem` steps
+  are covered for the Library toolbar, record rows, detail readouts, scan
+  facts, Projects header, saved-facts summary, action row, and section stack.
+  The existing shell `max-width: 48rem` boundary was restored rather than
+  flipped; Library/Projects follow that shared shell boundary.
+- **Library states.** Populated, loading, empty (including filtered miss and
+  unavailable root with a root-named retry/scan-now action guarded against
+  double submit and active scans, with adjacent disabled reasons and focus
+  restoration), error (page, refresh, details, open action), and offline
+  (feature-disabled, no-adapter, stopped worker, live updates disconnected,
+  missing file).
+- **Projects states.** Populated, loading, empty, error, and offline (missing
+  file, disabled root, older adapter, changed file). Retained saved facts stay
+  visible for missing/ineligible records and refresh errors; changed-file
+  guidance is shown for stale or changed records. Open-action state is hoisted
+  above the conditionally rendered details body so closing/reopening Details
+  cannot discard an in-flight open or start a second one. Offline copy and
+  open-action enablement are kept consistent, and the header summary uses the
+  Library fact labels ("Saved FL Studio version", "Base tempo", "Channels").
+- **Copy catalog.** All new UI copy is English-only, with no emoji or emoji
+  fonts. The proposed Projects workspace is intentionally unrouted, matching
+  the design non-goal; `ProjectsView` and its synthetic review harness are
+  available for the owner's route decision.
+- **Stage tokens.** Sketch resolves to `#2e62d6` as specified. Stage lookup uses
+  `Object.hasOwn` and falls back from an empty display name to the known
+  default (or custom name).
+
+## Runtime evidence
+
+The synthetic screenshots in this directory were rendered from the running
+client via the review harness (labelled `Review harness · fake adapter` in the
+image). They cover:
+
+- `library-populated-{wide,1100,narrow,320,expanded-wide,expanded-narrow,narrow-200}.png`
+- `library-loading-{wide,narrow}.png`
+- `library-empty-{wide,narrow}.png`
+- `library-error-{wide,narrow}.png`
+- `library-offline-{missing-wide,missing-narrow,live-wide,stopped-wide,disabled-wide,noadapter-wide}.png`
+- `projects-populated-{wide,1100,narrow,320,expanded-wide,expanded-narrow,narrow-200}.png`
+- `projects-loading-{wide,narrow}.png`
+- `projects-empty-{wide,narrow}.png`
+- `projects-error-{wide,narrow}.png`
+- `projects-offline-{missing-wide,missing-narrow,disabled-root-wide,older-wide,changed-wide}.png`
+
+Wide expanded, live, stopped, and changed-file captures scroll the inner
+`.main-content` scroll area so the named state is actually visible in the PNG.
+`evidence.json` records each screenshot SHA-256 (the capture script fails on
+byte-identical duplicates), viewport, state marker, review-adapter marker,
+focus target, document and inner `.main-content` overflow measurements, 14
+breakpoint measurements across `66rem`, `48rem`, and `36rem`, and the Board
+scope check. All 37 scenarios have no horizontal page or inner-scroll
+overflow, including the `200%` text narrow scenarios. The `36rem` step is
+asserted with a real measurement: the pagination label switches to full-width
+centered reflow (`order: -1`, `flex-basis: 100%`) at `576px` and below while
+remaining inline at `577px`; the control/record grids are already single-track
+below the `48rem` shell boundary.
+
+### Regenerate synthetic screenshots
+
+Start the Vite client on the pinned port, then run the capture script:
+
+```powershell
+pnpm.cmd --filter @fruitboard/client dev -- --host 127.0.0.1 --port 1420
+node docs/review/library-projects-responsive-states/capture.mjs
+```
+
+The script uses the locally installed Chromium; set `CHROMIUM_EXECUTABLE` if
+needed. It writes screenshots and `evidence.json` beside this README.
+
+### Regenerate built-app runtime evidence
+
+After building the desktop application, run the committed native capture
+script. It records the executable path, SHA-256, timestamp, isolation details,
+built-app URL, and viewport evidence:
+
+```powershell
+pnpm.cmd build
+node docs/review/library-projects-responsive-states/capture-native.mjs
+```
+
+The script launches `target/release/fruitboard-desktop.exe` (override with
+`FRUITBOARD_EXECUTABLE`) with an isolated temporary `LOCALAPPDATA`, `APPDATA`,
+and WebView2 profile plus a loopback debug port. It opens
+`http://tauri.localhost/#/library` at `1280 × 800` and `390 × 844`, verifies
+the native feature-disabled offline state (`data-library-state="disabled"`),
+checks that no fake-adapter badge or review harness rendered, checks document
+and inner `.main-content` overflow, and writes
+`runtime-built-library-disabled-{wide,narrow}.png` plus
+`runtime-built-evidence.json`.
+
+## Checks
+
+- `pnpm --filter @fruitboard/client typecheck`
+- `pnpm --filter @fruitboard/client lint`
+- `pnpm --filter @fruitboard/client test` — 44 files, 566 tests passed
+- `pnpm --filter @fruitboard/client build`
+- `cargo fmt --all --check`
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- `cargo test --workspace --locked`
+- `pnpm build` — produced `target/release/fruitboard-desktop.exe`
+- `node scripts/verify-repository-privacy.mjs`
+- `node --test "tests/*.test.mjs"`
+- `pnpm lint:docs`, `pnpm lint:scripts`
+- `node docs/review/library-projects-responsive-states/capture.mjs`
+- `node docs/review/library-projects-responsive-states/capture-native.mjs`
+
+The machine-wide `pnpm check` toolchain gate was not used because the host Node
+is `26.4.0` rather than the pinned `24.20.0` and the local Python/uv environment
+is absent. Cargo used the active pinned `1.98.1` toolchain.
+
+## Known limitations
+
+- `ProjectsView` is not wired to a route or navigation item. This follows the
+  design's explicit non-goal and leaves its route/deep-link decision open.
+- The future Phase 6 sections are visible as "Nothing here yet" placeholders
+  with first-entry guidance, pending the owner's open question on placeholder
+  timing.
+- Stage membership is a read-only display prop; stage changes remain a Board
+  action.
+- The existing shell media query uses `max-width: 48rem` (narrow at exactly
+  `768px`). It was restored to its pre-PR value per review to avoid changing
+  every view at that viewport; making `768px` wide for the shell would require
+  a separate shell-owned change.
+- No migration was needed.
