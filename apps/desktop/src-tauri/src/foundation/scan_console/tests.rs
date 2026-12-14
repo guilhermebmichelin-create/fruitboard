@@ -3725,6 +3725,107 @@ fn retry_after_cancelled_work_starts_a_fresh_chain() {
 }
 
 #[test]
+fn retry_after_interrupted_work_starts_a_fresh_chain() {
+    // The Cancelled|Interrupted retry arm converges for both states: an
+    // explicit Retry against a retained interrupted chain starts a fresh
+    // chain instead of the state-change conflict. The interrupted row below
+    // comes from a follow-up invalidation (the same terminal row the
+    // cancel-then-trigger supersede leaves behind); `retry_scan` matches on
+    // the terminal state only, so both provenances converge identically.
+    let harness = Harness::new("retry-after-interrupted");
+    let (runtime, _) = test_runtime();
+
+    // Seed one committed baseline so the interrupted attempt retains prior
+    // results instead of publishing partial state.
+    ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    harness.tick(tree(vec![file_entry("seed.flp", 101)]));
+
+    // Hold the next attempt durably running, then land a second explicit
+    // trigger while it runs. It coalesces as the deduplicated follow-up.
+    harness.clock.advance(1);
+    let started = ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    let interrupted_job_id = started["jobId"].as_str().expect("job id").to_owned();
+    harness.claim_due();
+    let retriggered = ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    assert_eq!(retriggered["outcome"], "already_running");
+    assert_eq!(retriggered["jobId"], interrupted_job_id);
+
+    // The running attempt ends interrupted and never publishes; exactly one
+    // follow-up queues behind it.
+    harness.execute_pending(tree(vec![file_entry("seed.flp", 101)]));
+    let follow_up_id = {
+        let database = harness.database.lock().unwrap();
+        let interrupted = database
+            .scan_job(&interrupted_job_id)
+            .expect("interrupted job");
+        assert_eq!(interrupted.state, ScanJobState::Interrupted);
+        let jobs = database.list_scan_jobs().expect("jobs");
+        assert_eq!(jobs.len(), 3, "seed + interrupted + one follow-up");
+        let follow_up = jobs
+            .iter()
+            .find(|job| job.state == ScanJobState::Queued)
+            .expect("one queued follow-up");
+        follow_up.id.clone()
+    };
+
+    // The follow-up converges; the interrupted row stays terminal.
+    harness.clock.advance(1);
+    harness.tick(tree(vec![file_entry("seed.flp", 101)]));
+    let data = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(data[0]["state"], "completed");
+    assert_eq!(data[0]["jobId"], follow_up_id);
+
+    // Retry against the retained interrupted chain starts a fresh chain
+    // instead of the state-change conflict. The interrupted ledger row is
+    // retained, never reset, and the fresh chain converges.
+    harness.clock.advance(1);
+    let retried = ok_data(handle_retry_scan(
+        &runtime,
+        &harness.service,
+        retry_request(&interrupted_job_id),
+    ));
+    let fresh_job_id = retried["jobId"].as_str().expect("fresh job id");
+    assert_ne!(fresh_job_id, interrupted_job_id);
+    assert_eq!(retried["outcome"], "queued");
+    assert!(retried["runId"].is_null());
+    {
+        let database = harness.database.lock().unwrap();
+        let interrupted = database
+            .scan_job(&interrupted_job_id)
+            .expect("interrupted job");
+        let fresh = database.scan_job(fresh_job_id).expect("fresh job");
+        assert_eq!(interrupted.state, ScanJobState::Interrupted);
+        assert_eq!(fresh.state, ScanJobState::Queued);
+        assert_eq!(fresh.attempt, 0);
+        assert_ne!(interrupted.retry_chain_id, fresh.retry_chain_id);
+    }
+    harness.tick(tree(vec![file_entry("seed.flp", 101)]));
+    let data = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(data[0]["state"], "completed");
+    assert_eq!(data[0]["jobId"], fresh_job_id);
+}
+
+#[test]
 fn durable_specific_scan_errors_map_to_closed_codes() {
     assert_eq!(
         super::map_job_error_code(Some("access_denied")),
