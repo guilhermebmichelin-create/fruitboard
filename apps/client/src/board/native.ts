@@ -14,6 +14,8 @@ import {
   parseProjectNote,
   PROJECT_NOTE_BODY_MAX_LENGTH,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
+  parseProjectTask,
+  parseTaskList,
   type BoardAdapter,
   type BoardData,
   type BoardProject,
@@ -23,6 +25,8 @@ import {
   type JournalList,
   type ProjectDetailData,
   type ProjectNote,
+  type ProjectTask,
+  type TaskList,
 } from "./contracts";
 
 export const GET_BOARD_COMMAND = "get_board";
@@ -39,6 +43,12 @@ export const GET_JOURNAL_COMMAND = "get_journal";
 export const CREATE_JOURNAL_ENTRY_COMMAND = "create_journal_entry";
 export const UPDATE_JOURNAL_ENTRY_COMMAND = "update_journal_entry";
 export const GET_JOURNAL_HISTORY_COMMAND = "get_journal_history";
+export const LIST_PROJECT_TASKS_COMMAND = "list_project_tasks";
+export const ADD_PROJECT_TASK_COMMAND = "add_project_task";
+export const UPDATE_PROJECT_TASK_COMMAND = "update_project_task";
+export const SET_TASK_COMPLETED_COMMAND = "set_task_completed";
+export const DELETE_PROJECT_TASK_COMMAND = "delete_project_task";
+export const REORDER_PROJECT_TASKS_COMMAND = "reorder_project_tasks";
 
 export const GET_BOARD_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -66,6 +76,11 @@ const isJournalBodyInput = (value: unknown): value is string =>
   value.length <= JOURNAL_BODY_MAX_LENGTH &&
   !value.includes("\0") &&
   value.trim() !== "";
+
+const isValidTaskStamp = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
 
 const isCorrelationId = (value: unknown): value is string =>
   typeof value === "string" && /^correlation_[0-9a-f]{32}$/.test(value);
@@ -235,6 +250,21 @@ export function createNativeBoardAdapter(
         parseJournalList,
       );
     },
+    async listProjectTasks(projectFileId: string): Promise<TaskList> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        LIST_PROJECT_TASKS_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+          },
+        },
+        parseTaskList,
+      );
+    },
     async createJournalEntry(
       projectFileId: string,
       occurredAtMs: number,
@@ -302,6 +332,128 @@ export function createNativeBoardAdapter(
           },
         },
         parseJournalHistory,
+      );
+    },
+
+    async addProjectTask(
+      projectFileId: string,
+      input: {
+        readonly title: string;
+        readonly notes?: string;
+        readonly dueDateMs?: number | null;
+      },
+    ): Promise<ProjectTask> {
+      if (projectFileId === "" || !isValidTaskStamp(input.dueDateMs)) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        ADD_PROJECT_TASK_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            title: input.title,
+            ...(input.notes === undefined ? {} : { notes: input.notes }),
+            ...(input.dueDateMs === undefined
+              ? {}
+              : { dueDateMs: input.dueDateMs }),
+          },
+        },
+        parseProjectTask,
+      );
+    },
+    async updateProjectTask(
+      taskId: string,
+      input: {
+        readonly title?: string;
+        readonly notes?: string;
+        readonly dueDateMs?: number | null;
+      },
+    ): Promise<ProjectTask> {
+      if (taskId === "" || !isValidTaskStamp(input.dueDateMs)) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        UPDATE_PROJECT_TASK_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            taskId,
+            ...(input.title === undefined ? {} : { title: input.title }),
+            ...(input.notes === undefined ? {} : { notes: input.notes }),
+            ...(input.dueDateMs === undefined
+              ? {}
+              : { dueDateMs: input.dueDateMs }),
+          },
+        },
+        parseProjectTask,
+      );
+    },
+    async setTaskCompleted(
+      taskId: string,
+      completed: boolean,
+    ): Promise<ProjectTask> {
+      if (taskId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        SET_TASK_COMPLETED_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            taskId,
+            completed,
+          },
+        },
+        parseProjectTask,
+      );
+    },
+    async deleteProjectTask(taskId: string): Promise<string> {
+      if (taskId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      const deleted = await execute(
+        DELETE_PROJECT_TASK_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            taskId,
+          },
+        },
+        (data: unknown) => {
+          if (
+            typeof data !== "object" ||
+            data === null ||
+            (data as Record<string, unknown>)["taskId"] !== taskId
+          ) {
+            throw new LibraryAdapterError("internal");
+          }
+          return taskId;
+        },
+      );
+      return deleted;
+    },
+    async reorderProjectTasks(
+      projectFileId: string,
+      orderedIds: readonly string[],
+    ): Promise<TaskList> {
+      if (
+        projectFileId === "" ||
+        orderedIds.some((id) => id === "") ||
+        new Set(orderedIds).size !== orderedIds.length
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        REORDER_PROJECT_TASKS_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            orderedIds: [...orderedIds],
+          },
+        },
+        parseTaskList,
       );
     },
     subscribe(listener: () => void): () => void {

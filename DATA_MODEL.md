@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema has 15 ledger entries on this branch. Migration 005 is the shared Phase 2
+The executable schema is version 16. Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -29,26 +29,33 @@ behavior (`journal_entry` and `journal_entry_revision` below);
 file-numbered 015 because open PR #472 claims 013, and as ledger
 version 15 it matches its file number, so no resequencing is needed
 for this entry.
+Migration 016 adds the ordered per-project task checklist
+(`project_task`); it is file-numbered 016 because 013 is taken by #471
+(merged), 014 by #475 (merged), and 015 by #480 (merged). All
+predecessors have landed: this is the final ledger version 16 with no
+SQL changes and no resequencing needed. (Open PR #482 carries a
+conflicting 016 for the timeline slice; it resequences after this lands.)
 
-| Table | Fields and constraints | Classification |
-| --- | --- | --- |
-| `schema_migration` | Positive version primary key, unique name, exact committed SQL | Device-local migration ledger |
-| `app_settings` | Singleton primary key fixed to 1; `startup_view` constrained to `home`, `library`, `board`, or `preferences` | Device-local preference |
-| `scan_root` | Stable root ID, display name, canonical path, local NTFS or Drive virtual mode, enabled flag, availability and safe error; execution configuration revision and generation | Device-local root configuration |
-| `scan_session` | Process session ID and start/end timestamps | Device-local execution fence |
-| `scan_job` | One active queued/running job per root, retry chain/attempt budget, due time, follow-up and cancellation flags | Device-local durable queue |
-| `scan_run` | Run ID, root generation/revision, session ID, lease token/deadline, terminal outcome | Device-local leased attempt |
-| `project_file` | Minimal UUIDv7 file metadata used by the filesystem-only publication checkpoint | Device-local committed read model |
-| `file_location` | Per-locator-key/display-relative location, bounded decimal identity, nanosecond metadata, present or missing state, last-seen run, and detached-root history | Device-local committed read model |
-| `scan_stage` | Run-owned captured fences, bounded counters, and open/published/discarded state | Device-local staging ledger |
-| `scan_stage_observation` | Bounded locator-key/display-relative metadata observations keyed by run and locator | Device-local staging data |
-| `metadata_snapshot` | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload | Device-local private parser history |
-| `analysis_job` | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference | Device-local private analysis queue |
-| `workflow_stage` | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement | Device-local workflow configuration |
-| `project_board_state` | One manual stage/progress cell per `project_file`, stage foreign key, nullable 0–100 progress; cascades with the file and never stores extracted facts | Device-local manual project state |
-| `project_note` | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms` | Device-local user-authored note (sync classification is deferred to Phase 11) |
-| `journal_entry` | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time | Device-local user-authored journal (sync classification is deferred to Phase 11) |
-| `journal_entry_revision` | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry | Device-local journal revision history |
+| Table                    | Fields and constraints                                                                                                                                                                                                            | Classification                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `schema_migration`       | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                    | Device-local migration ledger                                                    |
+| `app_settings`           | Singleton primary key fixed to 1; `startup_view` constrained to `home`, `library`, `board`, or `preferences`                                                                                                                      | Device-local preference                                                          |
+| `scan_root`              | Stable root ID, display name, canonical path, local NTFS or Drive virtual mode, enabled flag, availability and safe error; execution configuration revision and generation                                                        | Device-local root configuration                                                  |
+| `scan_session`           | Process session ID and start/end timestamps                                                                                                                                                                                       | Device-local execution fence                                                     |
+| `scan_job`               | One active queued/running job per root, retry chain/attempt budget, due time, follow-up and cancellation flags                                                                                                                    | Device-local durable queue                                                       |
+| `scan_run`               | Run ID, root generation/revision, session ID, lease token/deadline, terminal outcome                                                                                                                                              | Device-local leased attempt                                                      |
+| `project_file`           | Minimal UUIDv7 file metadata used by the filesystem-only publication checkpoint                                                                                                                                                   | Device-local committed read model                                                |
+| `file_location`          | Per-locator-key/display-relative location, bounded decimal identity, nanosecond metadata, present or missing state, last-seen run, and detached-root history                                                                      | Device-local committed read model                                                |
+| `scan_stage`             | Run-owned captured fences, bounded counters, and open/published/discarded state                                                                                                                                                   | Device-local staging ledger                                                      |
+| `scan_stage_observation` | Bounded locator-key/display-relative metadata observations keyed by run and locator                                                                                                                                               | Device-local staging data                                                        |
+| `metadata_snapshot`      | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload                                                                                                  | Device-local private parser history                                              |
+| `analysis_job`           | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                         | Device-local private analysis queue                                              |
+| `workflow_stage`         | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                     | Device-local workflow configuration                                              |
+| `project_board_state`    | One manual stage/progress cell per `project_file`, stage foreign key, nullable 0–100 progress; cascades with the file and never stores extracted facts                                                                            | Device-local manual project state                                                |
+| `project_note`           | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                        | Device-local user-authored note (sync classification is deferred to Phase 11)    |
+| `journal_entry`          | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                 | Device-local user-authored journal (sync classification is deferred to Phase 11) |
+| `journal_entry_revision` | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry                                                                                                            | Device-local journal revision history                                            |
+| `project_task`           | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof | Device-local manual project state                                                |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. The Board read model is bounded: a single read returns at most 100 cards
@@ -62,6 +69,42 @@ response also carries a freshness marker: the snapshot instant, the newest
 successful scan timestamp/generation across roots, and how many roots have a
 completed publication. The marker is database freshness, not proof that the
 filesystem still matches the committed projection.
+
+### Implemented ordered project tasks
+
+Migration 016 adds `project_task`, the shipped v1 subset of the logical `task`
+model below. One checklist per `project_file_id` — the same interim keying as
+`project_board_state`, reused until the Phase 4 logical `project` entity
+exists — holds ordered rows with a stable string ID, a required plain-text
+`title` (stored trimmed, at most 200 characters), optional plain-text `notes`
+(at most 2000 characters), a nullable `completed_at_ms` stamp (set means done),
+a nullable `due_date_ms` UTC instant, a dense per-project `rank_key`, and
+`created_at_ms`/`updated_at_ms`. Document v1 has no category (deferred as
+additive later), no markup, and no revision history: edits replace the row.
+
+`Database::list_project_tasks` returns the rank-ordered rows plus the
+completion summary (`total_count`, `completed_count`); new tasks append after
+the current maximum rank (at most 200 per project); `update_project_task`
+edits title/notes/due date with a tri-state due date (absent keeps, null
+clears); `set_task_completed` stamps or clears completion; `delete_project_task`
+removes one row; `reorder_project_tasks` rewrites the whole project's ranks
+from the client's ordered IDs in one transaction. Unknown files and tasks are
+`NotFound`; blank/oversize/NUL/negative values, over-cap checklists, and
+mismatched reorder lists are rejected without touching the table. Rescans
+publish the same `project_file` row and never write this table, so checklists
+survive rescans and restarts; deleting the file row cascades its tasks.
+
+The desktop Board surface exposes six commands (`list/add/update_project_task`,
+`set_task_completed`, `delete_project_task`, `reorder_project_tasks`;
+schema version 1, `deny_unknown_fields`, fixed diagnostics: unknown file or
+task is `not_found`/`unknown_board_project`/`unknown_board_task`, oversize or
+malformed input is `invalid_request`), permitted through `board.toml` and the
+`main` capability. Each Board card has a keyboard-operable “Tasks” toggle
+(`aria-expanded`/`aria-controls`) opening an inline checklist with the
+summary (“N of M done”), checkboxes, add/edit forms with a UTC-midnight due
+date field, two-step delete, and Move up/down reorder buttons. States covered:
+loading, load error with retry, saved/added/deleted notices, and save/move
+errors with the draft or order preserved.
 
 All shipped tables are STRICT. The preference defaults to Home. The execution
 tables use partial and due-time indexes for one active job per root and bounded
@@ -435,7 +478,7 @@ nullable `deleted_at_ms` unless explicitly immutable.
 - migration 005 replaces normalized-path staging indexes with the unique
   `scan_stage_observation_locator` `(run_id, locator_key COLLATE BINARY)` and
   ordered `scan_stage_observation_locator_order` `(run_id, locator_key
-  COLLATE BINARY, id)` indexes
+COLLATE BINARY, id)` indexes
 
 Migrations 004 and 005 implement a deliberately smaller device-local subset for
 the filesystem-only checkpoint: no absolute path is exposed, and
@@ -541,10 +584,20 @@ sync, and FTS behavior remain proposals
   creation), ordered by revision number; saving identical content appends
   nothing
 
-`task`
+`task` — migration 016 ships the v1 subset below; category and revision
+history remain proposals
 
-- `id`, `project_id`, title, notes, `completed_at_ms`, `due_date`, `rank_key`
-- category is deferred; stable IDs make it additive
+- `id`, `project_file_id` (interim keying, as in `project_board_state`;
+  becomes the logical `project_id` when the Phase 4 entity exists)
+- `title` (required plain-text, at most 200 characters, stored trimmed) and
+  `notes` (optional plain-text, at most 2000 characters)
+- `completed_at_ms` nullable (set means done); `due_date_ms` nullable UTC
+  instant (the client date field means UTC midnight so it round-trips as the
+  same calendar day)
+- `rank_key` dense per-project order; `created_at_ms` immutable,
+  `updated_at_ms` on every mutation
+- at most 200 tasks per project in v1; the completion summary
+  (`total_count`, `completed_count`) is derived per read, never stored
 
 `tag`, `project_tag`
 
@@ -734,16 +787,16 @@ desktop and memory/session-managed browser authorization on the PWA.
 
 ## Sync classification
 
-| Data | Default |
-| --- | --- |
-| Projects, stages, ratings, tasks, tags, notes, journal, releases | Syncable |
-| Selected normalized parser metadata and plugin/sample display metadata | Syncable |
-| Absolute roots and file/export/dependency paths | Device-local |
-| Scanner jobs/runs/logs and parser tracebacks | Device-local |
-| Work sessions and meaningful activity events | Syncable |
-| OAuth tokens | Secure store only, never sync payload |
-| Artwork optimized derivative | Opt-in syncable |
-| FLPs and original audio exports | Never metadata-synced |
+| Data                                                                   | Default                               |
+| ---------------------------------------------------------------------- | ------------------------------------- |
+| Projects, stages, ratings, tasks, tags, notes, journal, releases       | Syncable                              |
+| Selected normalized parser metadata and plugin/sample display metadata | Syncable                              |
+| Absolute roots and file/export/dependency paths                        | Device-local                          |
+| Scanner jobs/runs/logs and parser tracebacks                           | Device-local                          |
+| Work sessions and meaningful activity events                           | Syncable                              |
+| OAuth tokens                                                           | Secure store only, never sync payload |
+| Artwork optimized derivative                                           | Opt-in syncable                       |
+| FLPs and original audio exports                                        | Never metadata-synced                 |
 
 Phase 0 confirms that work sessions and meaningful activity events are
 syncable after the user explicitly enables Google Drive sync; they do not

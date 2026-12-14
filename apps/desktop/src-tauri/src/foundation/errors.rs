@@ -98,6 +98,8 @@ pub(crate) enum DiagnosticCode {
     UnknownBoardStage,
     /// A board project reference does not exist.
     UnknownBoardProject,
+    /// A board task reference does not exist.
+    UnknownBoardTask,
     /// A board stage deletion was rejected because projects still reference
     /// the stage and no replacement stage was supplied.
     BoardStageInUse,
@@ -138,6 +140,7 @@ impl DiagnosticCode {
             Self::ScanConsoleStopped => "scan_console_stopped",
             Self::UnknownBoardStage => "unknown_board_stage",
             Self::UnknownBoardProject => "unknown_board_project",
+            Self::UnknownBoardTask => "unknown_board_task",
             Self::BoardStageInUse => "board_stage_in_use",
             Self::BoardStageConflict => "board_stage_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",

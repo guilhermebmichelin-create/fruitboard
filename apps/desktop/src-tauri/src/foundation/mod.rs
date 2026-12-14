@@ -22,6 +22,7 @@ pub(crate) mod scan_console;
 pub(crate) mod scan_console_host;
 #[cfg(feature = "packaging-smoke")]
 pub(crate) mod shutdown_diagnostics;
+pub(crate) mod tasks;
 #[cfg(all(test, feature = "scan-console"))]
 mod watcher_lifecycle;
 #[cfg(all(feature = "scan-console", windows))]
