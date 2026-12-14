@@ -274,8 +274,16 @@ function ConnectedProjectDetailPage({
     data.versions.find((entry) => entry.locationId === selectedLocationId) ??
     data.project;
 
+  const rootStage = data.stages.find(
+    (entry) => entry.id === data.project.stageId,
+  );
+
   return (
-    <div className="project-detail-page" data-project-detail-state="populated">
+    <div
+      className="project-detail-page"
+      data-project-detail-state="populated"
+      data-stage={rootStage?.builtInKey ?? undefined}
+    >
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {announcement}
       </p>
