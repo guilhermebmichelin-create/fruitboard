@@ -428,13 +428,11 @@ describe("BoardPage", () => {
       ],
     });
     const failingStage: BoardAdapter = {
-      getBoard: () => base.getBoard(),
+      ...base,
       setStage: async () => {
         await Promise.resolve();
         throw new LibraryAdapterError("not_found");
       },
-      setProgress: (projectFileId, progressPercent) =>
-        base.setProgress(projectFileId, progressPercent),
     };
     const stageView = renderBoard(failingStage);
     const move = await screen.findByLabelText("Move Song A.flp to stage");
@@ -451,9 +449,7 @@ describe("BoardPage", () => {
     stageView.unmount();
 
     const failingProgress: BoardAdapter = {
-      getBoard: () => base.getBoard(),
-      setStage: (projectFileId, stageId) =>
-        base.setStage(projectFileId, stageId),
+      ...base,
       setProgress: async () => {
         await Promise.resolve();
         throw new LibraryAdapterError("unavailable");

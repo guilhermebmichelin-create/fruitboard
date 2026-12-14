@@ -22,7 +22,7 @@ mod board;
 mod plugin_explorer;
 pub use board::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardRead,
-    BoardScanFreshness, WorkflowStage,
+    BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, WorkflowStage,
 };
 mod publication;
 #[cfg(feature = "parser-metadata")]

@@ -8,7 +8,9 @@ pub mod foundation;
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
 use foundation::board::{
-    BoardProjectResponse, BoardResponse, BoardService, handle_get_board, handle_set_board_progress,
+    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse,
+    handle_create_board_stage, handle_delete_board_stage, handle_get_board,
+    handle_rename_board_stage, handle_reorder_board_stages, handle_set_board_progress,
     handle_set_board_stage,
 };
 use foundation::scan_console::{
@@ -784,6 +786,38 @@ fn set_board_progress(
 }
 
 #[tauri::command]
+fn create_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_create_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn rename_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_rename_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn reorder_board_stages(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_reorder_board_stages(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn delete_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_delete_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 async fn check_saved_samples(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -933,7 +967,11 @@ pub fn run() -> tauri::Result<()> {
             set_board_stage,
             set_board_progress,
             open_in_fl_studio,
-            open_containing_folder
+            open_containing_folder,
+            create_board_stage,
+            rename_board_stage,
+            reorder_board_stages,
+            delete_board_stage
         ])
         .build(tauri::generate_context!())?;
     app.run(|app_handle, event| {

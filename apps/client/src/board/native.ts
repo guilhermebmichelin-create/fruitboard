@@ -2,16 +2,23 @@ import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
 import { LibraryAdapterError } from "../library/contracts";
 import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
 import {
+  BOARD_STAGE_NAME_MAX_LENGTH,
   parseBoardData,
   parseBoardProject,
+  parseBoardStages,
   type BoardAdapter,
   type BoardData,
   type BoardProject,
+  type BoardStage,
 } from "./contracts";
 
 export const GET_BOARD_COMMAND = "get_board";
 export const SET_BOARD_STAGE_COMMAND = "set_board_stage";
 export const SET_BOARD_PROGRESS_COMMAND = "set_board_progress";
+export const CREATE_BOARD_STAGE_COMMAND = "create_board_stage";
+export const RENAME_BOARD_STAGE_COMMAND = "rename_board_stage";
+export const REORDER_BOARD_STAGES_COMMAND = "reorder_board_stages";
+export const DELETE_BOARD_STAGE_COMMAND = "delete_board_stage";
 
 export const GET_BOARD_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -79,6 +86,26 @@ function unwrapBoardEnvelope<T>(
     if (error instanceof LibraryAdapterError) throw error;
     throw new LibraryAdapterError("internal");
   }
+}
+
+function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
+}
+
+function stageNameArgument(name: string): string {
+  const trimmed = name.trim();
+  if (
+    trimmed === "" ||
+    [...trimmed].length > BOARD_STAGE_NAME_MAX_LENGTH ||
+    // Same control-character ban as storage/desktop validation.
+    hasControlCharacter(trimmed)
+  ) {
+    throw new LibraryAdapterError("internal");
+  }
+  return trimmed;
 }
 
 export function createNativeBoardAdapter(
@@ -168,6 +195,76 @@ export function createNativeBoardAdapter(
         unlisten?.();
         unlisten = null;
       };
+    },
+    async createStage(name: string): Promise<readonly BoardStage[]> {
+      return execute(
+        CREATE_BOARD_STAGE_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            name: stageNameArgument(name),
+          },
+        },
+        parseBoardStages,
+      );
+    },
+    async renameStage(
+      stageId: string,
+      name: string,
+    ): Promise<readonly BoardStage[]> {
+      if (stageId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        RENAME_BOARD_STAGE_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            stageId,
+            name: stageNameArgument(name),
+          },
+        },
+        parseBoardStages,
+      );
+    },
+    async reorderStages(
+      stageIds: readonly string[],
+    ): Promise<readonly BoardStage[]> {
+      if (stageIds.length === 0 || stageIds.some((stageId) => stageId === "")) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        REORDER_BOARD_STAGES_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            stageIds: [...stageIds],
+          },
+        },
+        parseBoardStages,
+      );
+    },
+    async deleteStage(
+      stageId: string,
+      replacementStageId: string | null,
+    ): Promise<readonly BoardStage[]> {
+      if (stageId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      if (replacementStageId === "") {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        DELETE_BOARD_STAGE_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            stageId,
+            replacementStageId,
+          },
+        },
+        parseBoardStages,
+      );
     },
   };
 }

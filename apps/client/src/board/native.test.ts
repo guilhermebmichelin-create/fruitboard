@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { LibraryAdapterError } from "../library/contracts";
-import { createNativeBoardAdapter, GET_BOARD_COMMAND } from "./native";
+import { parseBoardData } from "./contracts";
+import {
+  CREATE_BOARD_STAGE_COMMAND,
+  DELETE_BOARD_STAGE_COMMAND,
+  RENAME_BOARD_STAGE_COMMAND,
+  REORDER_BOARD_STAGES_COMMAND,
+  createNativeBoardAdapter,
+  GET_BOARD_COMMAND,
+} from "./native";
 import type { BoardData } from "./contracts";
 
 const correlationId = "correlation_00000000000000000000000000000001";
@@ -152,6 +160,111 @@ describe("createNativeBoardAdapter", () => {
     await expect(badPayload.getBoard()).rejects.toBeInstanceOf(
       LibraryAdapterError,
     );
+  });
+
+  it("accepts custom stages with a null built-in key", () => {
+    const parsed = parseBoardData({
+      stages: [
+        {
+          id: "ws_custom_1",
+          name: "revisão",
+          rankKey: 5,
+          builtInKey: null,
+          isTerminal: false,
+        },
+      ],
+      projects: [],
+      counts: [{ stageId: "ws_custom_1", totalCount: 0 }],
+      totalProjects: 0,
+      truncated: false,
+      freshness: {
+        generatedAt: "2026-01-02T00:00:00Z",
+        lastSuccessfulScanAt: null,
+        lastSuccessfulGeneration: null,
+        scannedRoots: 0,
+        totalRoots: 0,
+        cardLimit: 100,
+      },
+    });
+    expect(parsed.stages[0]?.builtInKey).toBeNull();
+  });
+
+  it("sends stage configuration with typed commands and schema versions", async () => {
+    const customStage = {
+      id: "ws_custom_1",
+      name: "revisão",
+      rankKey: 5,
+      builtInKey: null,
+      isTerminal: false,
+    };
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { stages: [customStage] },
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+
+    await expect(adapter.createStage(" revisão ")).resolves.toEqual([
+      customStage,
+    ]);
+    expect(invoke).toHaveBeenCalledWith(CREATE_BOARD_STAGE_COMMAND, {
+      request: { schemaVersion: 1, name: "revisão" },
+    });
+
+    await expect(adapter.renameStage("ws_custom_1", "nova")).resolves.toEqual([
+      customStage,
+    ]);
+    expect(invoke).toHaveBeenCalledWith(RENAME_BOARD_STAGE_COMMAND, {
+      request: { schemaVersion: 1, stageId: "ws_custom_1", name: "nova" },
+    });
+
+    await expect(adapter.reorderStages(["ws_idea"])).resolves.toEqual([
+      customStage,
+    ]);
+    expect(invoke).toHaveBeenCalledWith(REORDER_BOARD_STAGES_COMMAND, {
+      request: { schemaVersion: 1, stageIds: ["ws_idea"] },
+    });
+
+    await expect(
+      adapter.deleteStage("ws_custom_1", "ws_idea"),
+    ).resolves.toEqual([customStage]);
+    expect(invoke).toHaveBeenCalledWith(DELETE_BOARD_STAGE_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        stageId: "ws_custom_1",
+        replacementStageId: "ws_idea",
+      },
+    });
+
+    await expect(adapter.deleteStage("ws_custom_1", null)).resolves.toEqual([
+      customStage,
+    ]);
+    expect(invoke).toHaveBeenLastCalledWith(DELETE_BOARD_STAGE_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        stageId: "ws_custom_1",
+        replacementStageId: null,
+      },
+    });
+  });
+
+  it("rejects invalid stage configuration arguments before invoking", async () => {
+    const invoke = vi.fn();
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.createStage("   ")).rejects.toMatchObject({
+      code: "internal",
+    });
+    await expect(adapter.renameStage("", "nome")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(adapter.reorderStages([])).rejects.toMatchObject({
+      code: "internal",
+    });
+    await expect(adapter.deleteStage("ws_mix", "")).rejects.toMatchObject({
+      code: "internal",
+    });
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it("maps transport failures to unavailable", async () => {
