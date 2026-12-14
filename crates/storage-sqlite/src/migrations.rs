@@ -47,6 +47,10 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "011_analysis_jobs",
         sql: include_str!("../migrations/011_analysis_jobs.sql"),
     },
+    Migration {
+        name: "012_board_workflow",
+        sql: include_str!("../migrations/012_board_workflow.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

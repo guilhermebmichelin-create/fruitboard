@@ -1,0 +1,16 @@
+"$schema" = "../gen/schemas/schema.json"
+
+[[permission]]
+identifier = "allow-get-board"
+description = "Allows the local main window to read the Board workflow stages and project cards."
+commands.allow = ["get_board"]
+
+[[permission]]
+identifier = "allow-set-board-stage"
+description = "Allows the local main window to move a Board project to a workflow stage."
+commands.allow = ["set_board_stage"]
+
+[[permission]]
+identifier = "allow-set-board-progress"
+description = "Allows the local main window to set a Board project's manual progress."
+commands.allow = ["set_board_progress"]

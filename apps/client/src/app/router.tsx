@@ -8,6 +8,7 @@ import type {
   LibraryRenderContext,
   LibraryScanAdapter,
 } from "../library/contracts";
+import type { BoardAdapter } from "../board/contracts";
 import { SafeApplicationError } from "./AppErrorBoundary";
 import { FruitboardApp } from "./FruitboardApp";
 import {
@@ -22,6 +23,7 @@ export function createRoutes(
   platform: PlatformPort,
   libraryAdapter?: LibraryScanAdapter,
   libraryRenderContext: LibraryRenderContext = "native",
+  boardAdapter?: BoardAdapter,
 ): RouteObject[] {
   return [
     {
@@ -39,7 +41,7 @@ export function createRoutes(
             />
           ),
         },
-        { path: "board", element: <BoardPage /> },
+        { path: "board", element: <BoardPage adapter={boardAdapter} /> },
         {
           path: "preferences",
           element: <PreferencesPage platform={platform} />,
@@ -54,9 +56,10 @@ export function createFruitboardHashRouter(
   platform: PlatformPort,
   libraryAdapter?: LibraryScanAdapter,
   libraryRenderContext: LibraryRenderContext = "native",
+  boardAdapter?: BoardAdapter,
 ) {
   return createHashRouter(
-    createRoutes(platform, libraryAdapter, libraryRenderContext),
+    createRoutes(platform, libraryAdapter, libraryRenderContext, boardAdapter),
   );
 }
 
@@ -65,9 +68,10 @@ export function createFruitboardMemoryRouter(
   initialEntries: string[] = ["/"],
   libraryAdapter?: LibraryScanAdapter,
   libraryRenderContext: LibraryRenderContext = "native",
+  boardAdapter?: BoardAdapter,
 ) {
   return createMemoryRouter(
-    createRoutes(platform, libraryAdapter, libraryRenderContext),
+    createRoutes(platform, libraryAdapter, libraryRenderContext, boardAdapter),
     { initialEntries },
   );
 }

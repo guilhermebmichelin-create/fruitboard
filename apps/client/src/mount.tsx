@@ -7,6 +7,8 @@ import type {
   LibraryScanAdapter,
 } from "./library/contracts";
 
+import type { BoardAdapter } from "./board/contracts";
+
 export interface MountOptions {
   readonly libraryRenderContext?: LibraryRenderContext;
 }
@@ -15,6 +17,7 @@ export function mountFruitboard(
   container: HTMLElement,
   platform: PlatformPort,
   libraryAdapter?: LibraryScanAdapter,
+  boardAdapter?: BoardAdapter,
   options: MountOptions = {},
 ) {
   // React's default root callbacks print Error objects. Native logging owns
@@ -30,6 +33,7 @@ export function mountFruitboard(
     <AppErrorBoundary>
       <StartupRouter
         libraryAdapter={libraryAdapter}
+        boardAdapter={boardAdapter}
         libraryRenderContext={options.libraryRenderContext ?? "native"}
         onError={containUntrustedRendererDiagnostic}
         platform={platform}

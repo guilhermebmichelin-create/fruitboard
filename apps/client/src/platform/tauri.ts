@@ -18,6 +18,8 @@ import {
   type NativeLibraryTransport,
 } from "../library/native";
 import type { LibraryScanAdapter } from "../library/contracts";
+import { createNativeBoardAdapter, type BoardTransport } from "../board/native";
+import type { BoardAdapter } from "../board/contracts";
 
 export const GET_APP_HEALTH_COMMAND = "get_app_health";
 export const GET_APP_HEALTH_ARGUMENTS = Object.freeze({
@@ -125,6 +127,19 @@ export function createTauriLibraryScanAdapter(
   transport: NativeLibraryTransport = createTauriLibraryTransport(),
 ): LibraryScanAdapter {
   return createNativeLibraryScanAdapter(transport);
+}
+
+export function createTauriBoardTransport(
+  invokeCommand: BoardTransport["invoke"] = (command, arguments_) =>
+    invoke(command, arguments_),
+): BoardTransport {
+  return { invoke: invokeCommand };
+}
+
+export function createTauriBoardAdapter(
+  transport: BoardTransport = createTauriBoardTransport(),
+): BoardAdapter {
+  return createNativeBoardAdapter(transport);
 }
 
 export { SCAN_STATUS_CHANGED_EVENT };

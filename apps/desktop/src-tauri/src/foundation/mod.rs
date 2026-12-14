@@ -1,5 +1,6 @@
 #[cfg(feature = "analysis-jobs")]
 pub(crate) mod analysis_host;
+pub(crate) mod board;
 mod clock;
 mod command;
 mod errors;

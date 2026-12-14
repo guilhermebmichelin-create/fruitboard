@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   CircleAlert,
-  Columns3,
   FolderOpen,
   LibraryBig,
 } from "lucide-react";
@@ -11,6 +10,7 @@ import { ScanRootsManager } from "./ScanRootsManager";
 import { StartupViewPreference } from "./StartupViewPreference";
 import type { PlatformPort } from "../platform/contracts";
 export { LibraryPage } from "../library/LibraryPage";
+export { BoardPage } from "../board/BoardPage";
 
 export function HomePage() {
   return (
@@ -52,26 +52,6 @@ export function HomePage() {
         </article>
       </section>
     </div>
-  );
-}
-
-export function BoardPage() {
-  return (
-    <section
-      aria-labelledby="board-state-title"
-      className="state-panel state-panel--initial"
-      data-shell-state="initial"
-    >
-      <div className="state-panel__icon">
-        <AppIcon icon={Columns3} size="large" />
-      </div>
-      <p className="eyebrow">Structure only</p>
-      <h2 id="board-state-title">The board is ready for future workflows</h2>
-      <p className="state-panel__description">
-        Columns, project cards, and production states remain deferred until the
-        underlying project model is ready.
-      </p>
-    </section>
   );
 }
 

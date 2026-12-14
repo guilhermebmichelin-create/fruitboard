@@ -7,6 +7,10 @@ pub mod foundation;
 #[cfg(feature = "packaging-smoke")]
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
+use foundation::board::{
+    BoardProjectResponse, BoardResponse, BoardService, handle_get_board, handle_set_board_progress,
+    handle_set_board_stage,
+};
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
@@ -233,6 +237,7 @@ struct NativeFoundation {
     preferences: PreferencesService,
     scan_roots: ScanRootsService,
     scan_console: ScanConsoleService,
+    board: BoardService,
     sample_checks: foundation::sample_check::Service,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
@@ -263,6 +268,7 @@ impl NativeFoundation {
             preferences: PreferencesService::new(database.clone()),
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
+            board: BoardService::new(database.clone()),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
@@ -728,6 +734,30 @@ fn get_scan_console_state(
 }
 
 #[tauri::command]
+fn get_board(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardResponse> {
+    handle_get_board(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn set_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardProjectResponse> {
+    handle_set_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn set_board_progress(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardProjectResponse> {
+    handle_set_board_progress(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 async fn check_saved_samples(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -872,7 +902,10 @@ pub fn run() -> tauri::Result<()> {
             request_project_analysis,
             check_saved_samples,
             cancel_sample_check,
-            get_scan_console_state
+            get_scan_console_state,
+            get_board,
+            set_board_stage,
+            set_board_progress
         ])
         .build(tauri::generate_context!())?;
     app.run(|app_handle, event| {

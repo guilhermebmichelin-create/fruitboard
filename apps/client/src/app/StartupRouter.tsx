@@ -5,6 +5,7 @@ import type {
   LibraryRenderContext,
   LibraryScanAdapter,
 } from "../library/contracts";
+import type { BoardAdapter } from "../board/contracts";
 import { createFruitboardHashRouter } from "./router";
 
 const startupPaths: Readonly<Record<StartupView, string>> = {
@@ -26,17 +27,24 @@ function ReadyFruitboard({
   onError,
   platform,
   libraryAdapter,
+  boardAdapter,
   libraryRenderContext,
   startupView,
 }: {
   readonly onError: () => undefined;
   readonly platform: PlatformPort;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
+  readonly boardAdapter: BoardAdapter | undefined;
   readonly libraryRenderContext: LibraryRenderContext;
   readonly startupView: StartupView | null;
 }) {
   const [router] = useState(() =>
-    createFruitboardHashRouter(platform, libraryAdapter, libraryRenderContext),
+    createFruitboardHashRouter(
+      platform,
+      libraryAdapter,
+      libraryRenderContext,
+      boardAdapter,
+    ),
   );
 
   useEffect(() => {
@@ -56,11 +64,13 @@ export function StartupRouter({
   onError,
   platform,
   libraryAdapter,
+  boardAdapter,
   libraryRenderContext = "native",
 }: {
   readonly onError: () => undefined;
   readonly platform: PlatformPort;
   readonly libraryAdapter?: LibraryScanAdapter | undefined;
+  readonly boardAdapter?: BoardAdapter | undefined;
   readonly libraryRenderContext?: LibraryRenderContext;
 }) {
   const [loadPreference] = useState(() => !hasExplicitRoute());
@@ -98,6 +108,7 @@ export function StartupRouter({
       <ReadyFruitboard
         onError={onError}
         libraryAdapter={libraryAdapter}
+        boardAdapter={boardAdapter}
         libraryRenderContext={libraryRenderContext}
         platform={platform}
         startupView={state.startupView}
