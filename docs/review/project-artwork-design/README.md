@@ -236,15 +236,17 @@ following is recorded so the later implementation issue scopes correctly:
   behavior; none of that is specified here.
 - The next free migration number must be verified live against `main`
   plus **all** open migration-claiming PRs at implementation time — this
-  proposal claims no number, reserves nothing, and ships no SQL. As a
-  dated observation only (2026-12-14): `main` carries migrations `001`
-  through `014`, while open PR #480 claims `015` (`015_journal.sql`), open
-  PRs #481 and #482 both claim `016` (`016_project_tasks.sql` and
-  `016_activity_timeline.sql`), and open PR #472 claims `017`
-  (`017_board_quick_fields.sql`), so `018` is the next free number on that
-  date. That observation is not a permanent fact: later merges or new PRs
-  can take `018`, and a collision must be renumbered then (same hazard
-  the project-note review note documents for 013/014).
+  proposal claims no number, reserves nothing, and ships no SQL. No
+  next-free number is asserted here, because the live picture is already
+  contested: as observed on 2026-12-14, `main` carries migrations `001`
+  through `014`, open PR #480 claims `015` (`015_journal.sql`), open PRs
+  #481 and #482 both claim `016` (`016_project_tasks.sql` and
+  `016_activity_timeline.sql`, and #482's own body states whichever merges
+  second needs the renumber), and open PR #472 claims `017`
+  (`017_board_quick_fields.sql`). With duplicate claims open, the
+  implementation issue must re-derive the free number from `main` plus
+  every open claimant at implementation time and renumber on collision
+  (same hazard the project-note review note documents for 013/014).
 - Privacy and policy: assigned images are user content that stays on the
   device. The repository privacy check already blocks unapproved binary
   fixtures; any implementation test fixture showing artwork must follow the
