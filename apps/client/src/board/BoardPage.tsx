@@ -595,7 +595,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                   : "board-column"
               }
               style={{ ["--stage-color" as string]: color }}
-              data-stage={stage.builtInKey}
+              data-stage={stage.builtInKey ?? undefined}
               data-drop-target={isDropTarget ? "true" : undefined}
               onDragOver={handleColumnDragOver(stage.id)}
               onDragLeave={handleColumnDragLeave}

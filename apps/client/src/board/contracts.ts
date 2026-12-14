@@ -1,10 +1,17 @@
 export type BoardPresence = "present" | "missing";
 
+/** Mirrors `MAX_BOARD_STAGE_NAME_CHARS` in the storage crate. */
+export const BOARD_STAGE_NAME_MAX_LENGTH = 80;
+
+/** Mirrors `MAX_BOARD_STAGES` in the storage crate. */
+export const BOARD_STAGE_MAX_COUNT = 256;
+
 export interface BoardStage {
   readonly id: string;
   readonly name: string;
   readonly rankKey: number;
-  readonly builtInKey: string;
+  /** Stable key of a seeded stage; `null` for custom stages. */
+  readonly builtInKey: string | null;
   readonly isTerminal: boolean;
 }
 
@@ -62,6 +69,13 @@ export interface BoardAdapter {
    * its bounded snapshot; adapters without a stream keep the current data.
    */
   subscribe?(listener: () => void): () => void;
+  createStage(name: string): Promise<readonly BoardStage[]>;
+  renameStage(stageId: string, name: string): Promise<readonly BoardStage[]>;
+  reorderStages(stageIds: readonly string[]): Promise<readonly BoardStage[]>;
+  deleteStage(
+    stageId: string,
+    replacementStageId: string | null,
+  ): Promise<readonly BoardStage[]>;
 }
 
 export class BoardAdapterError extends Error {
@@ -88,7 +102,7 @@ export function parseBoardStage(value: unknown): BoardStage {
     typeof rankKey !== "number" ||
     !Number.isSafeInteger(rankKey) ||
     rankKey < 0 ||
-    !isNonEmptyString(builtInKey) ||
+    !(builtInKey === null || isNonEmptyString(builtInKey)) ||
     typeof isTerminal !== "boolean"
   ) {
     throw new BoardAdapterError("internal");
@@ -303,6 +317,15 @@ export function formatBoardTime(value: string): string {
   return `${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
+export function parseBoardStages(value: unknown): readonly BoardStage[] {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { stages } = value;
+  if (!Array.isArray(stages)) {
+    throw new BoardAdapterError("internal");
+  }
+  return stages.map(parseBoardStage);
+}
+
 export function groupBoardProjects(
   stages: readonly BoardStage[],
   projects: readonly BoardProject[],
@@ -316,8 +339,9 @@ export function groupBoardProjects(
     const bucket = groups.get(project.stageId);
     if (bucket !== undefined) bucket.push(project);
     else {
-      // Unknown stage (tampered ledger) falls back to the first lane so the
-      // card is never hidden; the native default is ideia.
+      // Unknown stage id (tampered payload) falls back to the first lane so
+      // the card is never hidden, matching the native unknown-stage fallback.
+      // (A missing manual cell instead defaults natively to the ideia lane.)
       const first = ordered[0];
       if (first !== undefined) groups.get(first.id)?.push(project);
     }

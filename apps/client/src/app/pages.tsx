@@ -9,6 +9,8 @@ import { AppIcon } from "./AppIcon";
 import { ScanRootsManager } from "./ScanRootsManager";
 import { StartupViewPreference } from "./StartupViewPreference";
 import type { PlatformPort } from "../platform/contracts";
+import type { BoardAdapter } from "../board/contracts";
+import { BoardSettings } from "../board/BoardSettings";
 export { LibraryPage } from "../library/LibraryPage";
 export { BoardPage } from "../board/BoardPage";
 
@@ -57,13 +59,16 @@ export function HomePage() {
 
 export function PreferencesPage({
   platform,
+  boardAdapter,
 }: {
   readonly platform: PlatformPort;
+  readonly boardAdapter?: BoardAdapter | undefined;
 }) {
   return (
     <div className="content-stack">
       <StartupViewPreference platform={platform} />
       <ScanRootsManager platform={platform} />
+      <BoardSettings adapter={boardAdapter} />
     </div>
   );
 }

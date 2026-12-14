@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 12. Migration 005 is the shared Phase 2
+The executable schema is version 13. Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -18,6 +18,10 @@ migration 008 adds indexes for incremental terminal-history maintenance.
 Migration 009 indexes root-local live identity lookup. Migration 010 adds
 immutable parser snapshots and source/publication revision fences.
 Migration 011 adds the bounded native analysis queue and process-session fence.
+Migration 012 adds the board workflow stages and per-file manual board state.
+Migration 013 makes board stages customizable: it rebuilds `workflow_stage`
+with a nullable `built_in_key` (see `workflow_stage` below) while preserving
+every seeded row and board-state reference.
 
 | Table | Fields and constraints | Classification |
 | --- | --- | --- |
@@ -33,18 +37,21 @@ Migration 011 adds the bounded native analysis queue and process-session fence.
 | `scan_stage_observation` | Bounded locator-key/display-relative metadata observations keyed by run and locator | Device-local staging data |
 | `metadata_snapshot` | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload | Device-local private parser history |
 | `analysis_job` | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference | Device-local private analysis queue |
-| `workflow_stage` | Stable stage ID, label, unique rank, built-in key, terminal and archived flags; referenced stages cannot be deleted without a replacement | Device-local workflow configuration |
+| `workflow_stage` | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement | Device-local workflow configuration |
 | `project_board_state` | One manual stage/progress cell per `project_file`, stage foreign key, nullable 0–100 progress; cascades with the file and never stores extracted facts | Device-local manual project state |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. The Board read model is bounded: a single read returns at most 100 cards
 per effective lane (`BOARD_CARDS_PER_COLUMN_LIMIT`) plus exact per-lane totals,
-and mutation replies read only their one affected card. A missing manual cell or
-an unknown stage falls back to `ws_idea`, matching the client's visible-lane
-fallback. The response also carries a freshness marker: the snapshot instant,
-the newest successful scan timestamp/generation across roots, and how many roots
-have a completed publication. The marker is database freshness, not proof that
-the filesystem still matches the committed projection.
+and mutation replies read only their one affected card. A missing manual cell
+defaults to `ws_idea` (or to the first remaining stage if `ws_idea` was
+deleted); an unknown stage (only possible through a tampered ledger) falls
+back to the first stage by rank instead, matching the client's visible-lane
+fallback. The
+response also carries a freshness marker: the snapshot instant, the newest
+successful scan timestamp/generation across roots, and how many roots have a
+completed publication. The marker is database freshness, not proof that the
+filesystem still matches the committed projection.
 
 All shipped tables are STRICT. The preference defaults to Home. The execution
 tables use partial and due-time indexes for one active job per root and bounded
@@ -292,9 +299,20 @@ nullable `deleted_at_ms` unless explicitly immutable.
 
 `workflow_stage`
 
-- `id`, `name`, `rank_key`, `built_in_key` nullable
-- `is_terminal`, `is_archived_stage`
-- deletion is rejected while referenced unless a replacement stage is supplied
+- `id`, `name`, `rank_key`, `built_in_key` nullable (migration 013: `NULL`
+  for custom stages; the five seeded stages `ws_idea`..`ws_finished` keep
+  their stable non-null built-in keys, and renaming a stage never changes
+  its key)
+- `is_terminal`, `is_archived_stage` (retained in storage; the archived flag
+  is not exposed on the board response until archived-stage behavior exists,
+  and seeded/custom stages are created non-archived)
+- deletion is rejected while referenced unless a replacement stage is
+  supplied; with a replacement, referencing rows are reassigned and the
+  stage is deleted in one transaction. The last remaining stage cannot be
+  deleted
+- `rank_key` is unique and defines board order ascending (then `id`);
+  reorder renumbers densely from 0 inside one transaction using a temporary
+  offset, create appends at `max(rank_key) + 1`, and delete may leave gaps
 
 `project_file`
 

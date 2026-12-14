@@ -14,3 +14,23 @@ commands.allow = ["set_board_stage"]
 identifier = "allow-set-board-progress"
 description = "Allows the local main window to set a Board project's manual progress."
 commands.allow = ["set_board_progress"]
+
+[[permission]]
+identifier = "allow-create-board-stage"
+description = "Allows the local main window to add a custom Board workflow stage."
+commands.allow = ["create_board_stage"]
+
+[[permission]]
+identifier = "allow-rename-board-stage"
+description = "Allows the local main window to rename a Board workflow stage."
+commands.allow = ["rename_board_stage"]
+
+[[permission]]
+identifier = "allow-reorder-board-stages"
+description = "Allows the local main window to reorder Board workflow stages."
+commands.allow = ["reorder_board_stages"]
+
+[[permission]]
+identifier = "allow-delete-board-stage"
+description = "Allows the local main window to delete a Board workflow stage, moving its projects to a replacement stage when one is supplied."
+commands.allow = ["delete_board_stage"]

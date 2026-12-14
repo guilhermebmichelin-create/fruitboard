@@ -1,4 +1,4 @@
-//! Board workflow commands (migration 012 minimal slice).
+//! Board workflow commands (migration 012 base, 013 stage configuration).
 //!
 //! The Board reuses the Library's committed read model (`file_location` +
 //! `project_file` + current `metadata_snapshot`) and adds the manual
@@ -9,7 +9,7 @@ use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, Er
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardScanFreshness, Database,
-    WorkflowStage,
+    MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, StorageError, WorkflowStage,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -36,14 +36,55 @@ struct SetProjectProgressRequest {
     progress_percent: i64,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CreateBoardStageRequest {
+    schema_version: u64,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RenameBoardStageRequest {
+    schema_version: u64,
+    stage_id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ReorderBoardStagesRequest {
+    schema_version: u64,
+    stage_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DeleteBoardStageRequest {
+    schema_version: u64,
+    stage_id: String,
+    replacement_stage_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BoardStageResponse {
     id: String,
     name: String,
     rank_key: i64,
-    built_in_key: String,
+    // `null` for custom stages. `is_archived_stage` is deliberately not part
+    // of this response: the column stays in storage for the later archived
+    // stage semantics, but no board behavior reads it yet, so exposing a
+    // flag the client cannot act on would only imply a feature that does
+    // not exist. Seeded and custom stages are created non-archived.
+    built_in_key: Option<String>,
     is_terminal: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BoardStagesResponse {
+    stages: Vec<BoardStageResponse>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -200,6 +241,119 @@ impl BoardService {
             })
             .map(|entry| to_board_project(&entry))
     }
+
+    fn create_stage(&self, name: String) -> Result<BoardStagesResponse, AppError> {
+        let name = validate_stage_name(&name)?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .create_workflow_stage(&name)
+            .map_err(map_stage_config_error)?;
+        let stages = database.list_workflow_stages().map_err(map_storage_error)?;
+        Ok(to_board_stages_response(&stages))
+    }
+
+    fn rename_stage(
+        &self,
+        stage_id: String,
+        name: String,
+    ) -> Result<BoardStagesResponse, AppError> {
+        validate_stage_id(&stage_id)?;
+        let name = validate_stage_name(&name)?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .rename_workflow_stage(&stage_id, &name)
+            .map_err(map_stage_config_error)?;
+        let stages = database.list_workflow_stages().map_err(map_storage_error)?;
+        Ok(to_board_stages_response(&stages))
+    }
+
+    fn reorder_stages(&self, stage_ids: Vec<String>) -> Result<BoardStagesResponse, AppError> {
+        if stage_ids.is_empty() || stage_ids.len() > MAX_BOARD_STAGES {
+            return Err(invalid_request());
+        }
+        for stage_id in &stage_ids {
+            validate_stage_id(stage_id)?;
+        }
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        let stages = database
+            .reorder_workflow_stages(&stage_ids)
+            .map_err(map_stage_config_error)?;
+        Ok(to_board_stages_response(&stages))
+    }
+
+    fn delete_stage(
+        &self,
+        stage_id: String,
+        replacement_stage_id: Option<String>,
+    ) -> Result<BoardStagesResponse, AppError> {
+        validate_stage_id(&stage_id)?;
+        if let Some(replacement) = &replacement_stage_id {
+            validate_stage_id(replacement)?;
+        }
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .delete_workflow_stage(&stage_id, replacement_stage_id.as_deref())
+            .map_err(map_stage_config_error)?;
+        let stages = database.list_workflow_stages().map_err(map_storage_error)?;
+        Ok(to_board_stages_response(&stages))
+    }
+}
+
+fn validate_stage_id(stage_id: &str) -> Result<(), AppError> {
+    if stage_id.is_empty()
+        || stage_id.chars().count() > 128
+        || stage_id.chars().any(char::is_control)
+    {
+        Err(invalid_request())
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_stage_name(name: &str) -> Result<String, AppError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().count() > MAX_BOARD_STAGE_NAME_CHARS
+        || trimmed.chars().any(char::is_control)
+    {
+        Err(invalid_request())
+    } else {
+        Ok(trimmed.to_owned())
+    }
+}
+
+/// Fixed diagnostic mapping for stage configuration. Storage errors carry no
+/// paths or SQL, and neither do the envelopes built here.
+fn map_stage_config_error(error: StorageError) -> AppError {
+    match error {
+        StorageError::NotFound => {
+            AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardStage)
+        }
+        StorageError::StageInUse => {
+            AppError::new(ErrorCode::Conflict, DiagnosticCode::BoardStageInUse)
+        }
+        StorageError::Conflict => {
+            AppError::new(ErrorCode::Conflict, DiagnosticCode::BoardStageConflict)
+        }
+        StorageError::InvalidSchema => invalid_request(),
+        other => map_storage_error(other),
+    }
+}
+
+fn to_board_stage(stage: &WorkflowStage) -> BoardStageResponse {
+    BoardStageResponse {
+        id: stage.id.clone(),
+        name: stage.name.clone(),
+        rank_key: stage.rank_key,
+        built_in_key: stage.built_in_key.clone(),
+        is_terminal: stage.is_terminal,
+    }
+}
+
+fn to_board_stages_response(stages: &[WorkflowStage]) -> BoardStagesResponse {
+    BoardStagesResponse {
+        stages: stages.iter().map(to_board_stage).collect(),
+    }
 }
 
 fn to_board_response(
@@ -212,16 +366,7 @@ fn to_board_response(
     generated_at_ms: i64,
 ) -> BoardResponse {
     BoardResponse {
-        stages: stages
-            .iter()
-            .map(|stage| BoardStageResponse {
-                id: stage.id.clone(),
-                name: stage.name.clone(),
-                rank_key: stage.rank_key,
-                built_in_key: stage.built_in_key.clone(),
-                is_terminal: stage.is_terminal,
-            })
-            .collect(),
+        stages: stages.iter().map(to_board_stage).collect(),
         projects: entries.iter().map(to_board_project).collect(),
         counts: stages
             .iter()
@@ -305,6 +450,62 @@ pub(crate) fn handle_set_board_progress(
             return Err(invalid_request());
         }
         board.set_progress(request.project_file_id, request.progress_percent)
+    })
+}
+
+pub(crate) fn handle_create_board_stage(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    commands.execute("create_board_stage", move || {
+        let request: CreateBoardStageRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.create_stage(request.name)
+    })
+}
+
+pub(crate) fn handle_rename_board_stage(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    commands.execute("rename_board_stage", move || {
+        let request: RenameBoardStageRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.rename_stage(request.stage_id, request.name)
+    })
+}
+
+pub(crate) fn handle_reorder_board_stages(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    commands.execute("reorder_board_stages", move || {
+        let request: ReorderBoardStagesRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.reorder_stages(request.stage_ids)
+    })
+}
+
+pub(crate) fn handle_delete_board_stage(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    commands.execute("delete_board_stage", move || {
+        let request: DeleteBoardStageRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.delete_stage(request.stage_id, request.replacement_stage_id)
     })
 }
 
@@ -546,5 +747,182 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(malformed["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn board_stage_configuration_crud_reorder_and_safe_delete() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+
+        // Create appends a custom stage with a null built-in key.
+        let (commands, _) = runtime();
+        let created = serde_json::to_value(handle_create_board_stage(
+            &commands,
+            &board,
+            Some(json!({ "schemaVersion": 1, "name": "revisão" })),
+        ))
+        .unwrap();
+        assert_eq!(created["status"], "ok");
+        let stages = created["data"]["stages"].as_array().unwrap();
+        assert_eq!(stages.len(), 6);
+        let custom = stages.last().unwrap();
+        assert_eq!(custom["name"], "revisão");
+        assert_eq!(custom["builtInKey"], serde_json::Value::Null);
+        assert_eq!(custom["rankKey"], 5);
+        let custom_id = custom["id"].as_str().unwrap().to_owned();
+
+        // Renaming a built-in keeps its built-in key.
+        let (commands, _) = runtime();
+        let renamed = serde_json::to_value(handle_rename_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageId": "ws_mix",
+                "name": "mixagem",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(renamed["status"], "ok");
+        let mix = renamed["data"]["stages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|stage| stage["id"] == "ws_mix")
+            .unwrap();
+        assert_eq!(mix["name"], "mixagem");
+        assert_eq!(mix["builtInKey"], "mix");
+
+        // Reorder the custom stage to the front; ranks renumber densely.
+        let ordered = vec![
+            custom_id.clone(),
+            "ws_idea".to_owned(),
+            "ws_sketch".to_owned(),
+            "ws_arrangement".to_owned(),
+            "ws_mix".to_owned(),
+            "ws_finished".to_owned(),
+        ];
+        let (commands, _) = runtime();
+        let reordered = serde_json::to_value(handle_reorder_board_stages(
+            &commands,
+            &board,
+            Some(json!({ "schemaVersion": 1, "stageIds": ordered })),
+        ))
+        .unwrap();
+        assert_eq!(reordered["status"], "ok");
+        let stages = reordered["data"]["stages"].as_array().unwrap();
+        assert_eq!(stages[0]["id"], custom_id);
+        assert_eq!(stages[0]["rankKey"], 0);
+        assert_eq!(stages[5]["rankKey"], 5);
+
+        // Move the seeded project into the custom stage, then prove the
+        // delete rules through the same envelope surface the client sees.
+        let (commands, _) = runtime();
+        let moved = serde_json::to_value(handle_set_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "stageId": custom_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(moved["status"], "ok");
+
+        let (commands, _) = runtime();
+        let in_use = serde_json::to_value(handle_delete_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageId": custom_id,
+                "replacementStageId": null,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(in_use["error"]["code"], "conflict");
+
+        let (commands, _) = runtime();
+        let deleted = serde_json::to_value(handle_delete_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageId": custom_id,
+                "replacementStageId": "ws_idea",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(deleted["status"], "ok");
+        assert_eq!(deleted["data"]["stages"].as_array().unwrap().len(), 5);
+
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_board(
+            &commands,
+            &board,
+            Some(json!({ "schemaVersion": 1 })),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["projects"][0]["stageId"], "ws_idea");
+    }
+
+    #[test]
+    fn board_stage_configuration_rejects_invalid_requests() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        seed_scan(&board);
+
+        for request in [
+            json!({ "schemaVersion": 1, "name": "   " }),
+            json!({ "schemaVersion": 1, "name": "x".repeat(81) }),
+            json!({ "schemaVersion": 1, "name": "ok", "extra": true }),
+            json!({ "schemaVersion": 2, "name": "ok" }),
+        ] {
+            let (commands, _) = runtime();
+            let rejected =
+                serde_json::to_value(handle_create_board_stage(&commands, &board, Some(request)))
+                    .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+
+        let (commands, _) = runtime();
+        let unknown_rename = serde_json::to_value(handle_rename_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageId": "ws_unknown",
+                "name": "nome",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unknown_rename["error"]["code"], "not_found");
+
+        let (commands, _) = runtime();
+        let incomplete_reorder = serde_json::to_value(handle_reorder_board_stages(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageIds": ["ws_idea", "ws_sketch"],
+            })),
+        ))
+        .unwrap();
+        assert_eq!(incomplete_reorder["error"]["code"], "conflict");
+
+        let (commands, _) = runtime();
+        let unknown_delete = serde_json::to_value(handle_delete_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageId": "ws_unknown",
+                "replacementStageId": null,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unknown_delete["error"]["code"], "not_found");
     }
 }

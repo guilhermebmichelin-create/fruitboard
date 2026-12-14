@@ -34,6 +34,9 @@ pub enum StorageError {
     /// already been durably failed and its stage discarded.
     StagingRejected,
     NotFound,
+    /// A board stage deletion was rejected because projects still reference
+    /// the stage and no replacement stage was supplied.
+    StageInUse,
     InvalidCursor,
     StaleCursor,
     Database(DatabaseDetail),
@@ -54,6 +57,7 @@ impl fmt::Display for StorageError {
             Self::Conflict => "storage_conflict",
             Self::StagingRejected => "storage_staging_rejected",
             Self::NotFound => "storage_not_found",
+            Self::StageInUse => "storage_stage_in_use",
             Self::InvalidCursor => "storage_invalid_cursor",
             Self::StaleCursor => "storage_stale_cursor",
             Self::Database(_) => "storage_database_failed",

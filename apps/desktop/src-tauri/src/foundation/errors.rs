@@ -98,6 +98,12 @@ pub(crate) enum DiagnosticCode {
     UnknownBoardStage,
     /// A board project reference does not exist.
     UnknownBoardProject,
+    /// A board stage deletion was rejected because projects still reference
+    /// the stage and no replacement stage was supplied.
+    BoardStageInUse,
+    /// A board stage configuration conflicted with the current stage set
+    /// (for example deleting the last stage or a stale reorder list).
+    BoardStageConflict,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -130,6 +136,8 @@ impl DiagnosticCode {
             Self::ScanConsoleStopped => "scan_console_stopped",
             Self::UnknownBoardStage => "unknown_board_stage",
             Self::UnknownBoardProject => "unknown_board_project",
+            Self::BoardStageInUse => "board_stage_in_use",
+            Self::BoardStageConflict => "board_stage_conflict",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
             Self::UnexpectedFailure => "unexpected_failure",
         }

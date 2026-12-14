@@ -1,9 +1,12 @@
-import type {
-  BoardData,
-  BoardAdapter,
-  BoardFreshness,
-  BoardProject,
-  BoardStageCount,
+import {
+  BOARD_STAGE_MAX_COUNT,
+  BOARD_STAGE_NAME_MAX_LENGTH,
+  type BoardData,
+  type BoardAdapter,
+  type BoardFreshness,
+  type BoardProject,
+  type BoardStage,
+  type BoardStageCount,
 } from "./contracts";
 
 export interface FakeBoardOptions {
@@ -62,6 +65,32 @@ const DEFAULT_STAGES: BoardData["stages"] = [
   },
 ];
 
+async function fakeAdapterError(
+  code: "conflict" | "internal" | "not_found",
+): Promise<never> {
+  const { LibraryAdapterError } = await import("../library/contracts");
+  throw new LibraryAdapterError(code);
+}
+
+function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
+}
+
+function fakeStageName(name: string): string | null {
+  const trimmed = name.trim();
+  if (
+    trimmed === "" ||
+    [...trimmed].length > BOARD_STAGE_NAME_MAX_LENGTH ||
+    hasControlCharacter(trimmed)
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
 export function createFakeBoardAdapter(
   options: FakeBoardOptions = {},
 ): BoardAdapter & {
@@ -69,12 +98,18 @@ export function createFakeBoardAdapter(
     readonly getBoard: number;
     readonly setStage: number;
     readonly setProgress: number;
+    readonly createStage: number;
+    readonly renameStage: number;
+    readonly reorderStages: number;
+    readonly deleteStage: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
 } {
   let projects: BoardProject[] = [...(options.projects ?? [])];
-  const stages = [...(options.stages ?? DEFAULT_STAGES)];
+  let stages: BoardStage[] = [...(options.stages ?? DEFAULT_STAGES)].sort(
+    (a, b) => a.rankKey - b.rankKey || (a.id < b.id ? -1 : 1),
+  );
   const freshness = options.freshness ?? DEFAULT_FRESHNESS;
   const fixedCounts = options.counts;
   const fixedTotalProjects = options.totalProjects;
@@ -82,7 +117,17 @@ export function createFakeBoardAdapter(
   let setStageCalls = 0;
   let setProgressCalls = 0;
   let getBoardCalls = 0;
+  let createStageCalls = 0;
+  let renameStageCalls = 0;
+  let reorderStagesCalls = 0;
+  let deleteStageCalls = 0;
+  let customStageCounter = 0;
   let scanListener: (() => void) | null = null;
+
+  const orderedStages = (): readonly BoardStage[] =>
+    [...stages]
+      .sort((a, b) => a.rankKey - b.rankKey || (a.id < b.id ? -1 : 1))
+      .map((stage) => ({ ...stage }));
 
   const currentCounts = (): readonly BoardStageCount[] =>
     fixedCounts ??
@@ -103,6 +148,18 @@ export function createFakeBoardAdapter(
       get setProgress() {
         return setProgressCalls;
       },
+      get createStage() {
+        return createStageCalls;
+      },
+      get renameStage() {
+        return renameStageCalls;
+      },
+      get reorderStages() {
+        return reorderStagesCalls;
+      },
+      get deleteStage() {
+        return deleteStageCalls;
+      },
     },
     async getBoard() {
       await Promise.resolve();
@@ -115,7 +172,7 @@ export function createFakeBoardAdapter(
         fixedTruncated ??
         counts.some((count) => count.totalCount > freshness.cardLimit);
       return {
-        stages: [...stages],
+        stages: orderedStages(),
         projects: [...projects],
         counts: [...counts],
         totalProjects,
@@ -179,6 +236,89 @@ export function createFakeBoardAdapter(
         ...projects.slice(index + 1),
       ];
       return next;
+    },
+    async createStage(name: string) {
+      await Promise.resolve();
+      createStageCalls += 1;
+      const trimmed = fakeStageName(name);
+      if (trimmed === null) return fakeAdapterError("internal");
+      if (stages.length >= BOARD_STAGE_MAX_COUNT) {
+        return fakeAdapterError("conflict");
+      }
+      let id = "";
+      do {
+        customStageCounter += 1;
+        id = `ws_custom_${customStageCounter}`;
+      } while (stages.some((stage) => stage.id === id));
+      const rankKey =
+        stages.reduce((max, stage) => Math.max(max, stage.rankKey), -1) + 1;
+      stages = [
+        ...stages,
+        { id, name: trimmed, rankKey, builtInKey: null, isTerminal: false },
+      ];
+      return orderedStages();
+    },
+    async renameStage(stageId: string, name: string) {
+      await Promise.resolve();
+      renameStageCalls += 1;
+      const trimmed = fakeStageName(name);
+      if (trimmed === null) return fakeAdapterError("internal");
+      if (!stages.some((stage) => stage.id === stageId)) {
+        return fakeAdapterError("not_found");
+      }
+      stages = stages.map((stage) =>
+        stage.id === stageId ? { ...stage, name: trimmed } : stage,
+      );
+      return orderedStages();
+    },
+    async reorderStages(stageIds: readonly string[]) {
+      await Promise.resolve();
+      reorderStagesCalls += 1;
+      if (stageIds.some((stageId) => !stages.some((s) => s.id === stageId))) {
+        return fakeAdapterError("not_found");
+      }
+      if (
+        new Set(stageIds).size !== stageIds.length ||
+        stageIds.length !== stages.length
+      ) {
+        return fakeAdapterError("conflict");
+      }
+      stages = stages.map((stage) => ({
+        ...stage,
+        rankKey: stageIds.indexOf(stage.id),
+      }));
+      return orderedStages();
+    },
+    async deleteStage(stageId: string, replacementStageId: string | null) {
+      await Promise.resolve();
+      deleteStageCalls += 1;
+      if (!stages.some((stage) => stage.id === stageId)) {
+        return fakeAdapterError("not_found");
+      }
+      if (
+        replacementStageId !== null &&
+        !stages.some((stage) => stage.id === replacementStageId)
+      ) {
+        return fakeAdapterError("not_found");
+      }
+      if (replacementStageId === stageId || stages.length <= 1) {
+        return fakeAdapterError("conflict");
+      }
+      if (
+        replacementStageId === null &&
+        projects.some((project) => project.stageId === stageId)
+      ) {
+        return fakeAdapterError("conflict");
+      }
+      if (replacementStageId !== null) {
+        projects = projects.map((project) =>
+          project.stageId === stageId
+            ? { ...project, stageId: replacementStageId }
+            : project,
+        );
+      }
+      stages = stages.filter((stage) => stage.id !== stageId);
+      return orderedStages();
     },
   };
 }

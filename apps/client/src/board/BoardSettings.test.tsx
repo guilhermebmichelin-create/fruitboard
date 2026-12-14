@@ -1,0 +1,367 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { LibraryAdapterError } from "../library/contracts";
+import { BoardSettings } from "./BoardSettings";
+import { BoardPage } from "./BoardPage";
+import type { BoardAdapter } from "./contracts";
+import { createFakeBoardAdapter, makeBoardProject } from "./fake";
+
+function renderSettings(adapter: ReturnType<typeof createFakeBoardAdapter>) {
+  return render(<BoardSettings adapter={adapter} />);
+}
+
+describe("BoardSettings", () => {
+  it("lists stages in board order with counts and built-in markers", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_mix" })],
+    });
+    renderSettings(adapter);
+
+    expect(
+      await screen.findByRole("heading", { name: "Board stages" }),
+    ).toBeTruthy();
+    expect(screen.getByText("ideia")).toBeTruthy();
+    expect(screen.getAllByText("Built-in")).toHaveLength(5);
+    expect(screen.getByText("Terminal")).toBeTruthy();
+    expect(screen.getByText("1 project on the board")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Move up ideia" }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      screen.getByRole("button", { name: "Move down finalizada" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("shows an honest unavailable state without an adapter", async () => {
+    render(<BoardSettings adapter={undefined} />);
+    expect(
+      await screen.findByRole("heading", { name: "Board stages" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/need the desktop adapter/)).toBeTruthy();
+  });
+
+  it("adds a stage and returns focus to the name field", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter();
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    const input = screen.getByLabelText("New stage name");
+    await user.type(input, "revisão");
+    await user.click(screen.getByRole("button", { name: "Add stage" }));
+
+    expect(await screen.findByText("revisão")).toBeTruthy();
+    expect(screen.getByText("Stage added.")).toBeTruthy();
+    expect(adapter.calls.createStage).toBe(1);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("renames inline, restores focus, and cancels with Escape", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter();
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    await user.click(screen.getByRole("button", { name: "Rename mix" }));
+    const input = screen.getByLabelText("Stage name");
+    expect(document.activeElement).toBe(input);
+    await user.clear(input);
+    await user.type(input, "mixagem");
+    await user.click(screen.getByRole("button", { name: "Save name" }));
+
+    expect(await screen.findByText("mixagem")).toBeTruthy();
+    expect(screen.getByText("Stage name saved.")).toBeTruthy();
+    expect(adapter.calls.renameStage).toBe(1);
+    const renameButton = screen.getByRole("button", { name: "Rename mixagem" });
+    expect(document.activeElement).toBe(renameButton);
+
+    await user.click(renameButton);
+    const editing = screen.getByLabelText("Stage name");
+    await user.clear(editing);
+    await user.type(editing, "descartado");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Stage name")).toBeNull();
+    expect(screen.getByText("mixagem")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Rename mixagem" }),
+    );
+  });
+
+  it("reorders with the keyboard and keeps focus on the move button", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter();
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    const moveDown = screen.getByRole("button", { name: "Move down ideia" });
+    moveDown.focus();
+    await user.keyboard("{Enter}");
+
+    expect(
+      await screen.findByRole("button", { name: "Move up ideia" }),
+    ).toBeTruthy();
+    expect(adapter.calls.reorderStages).toBe(1);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Move down ideia" }),
+    );
+    const names = [...document.querySelectorAll(".scan-roots-item strong")].map(
+      (element) => element.textContent,
+    );
+    expect(names.slice(0, 2)).toEqual(["esboço", "ideia"]);
+  });
+
+  it("deletes an empty stage after explicit confirmation", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter();
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    await user.click(screen.getByRole("button", { name: "Delete finalizada" }));
+    expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "Delete stage finalizada" }),
+    );
+
+    expect(await screen.findByText("Stage deleted.")).toBeTruthy();
+    expect(screen.queryByText("finalizada")).toBeNull();
+    expect(adapter.calls.deleteStage).toBe(1);
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("New stage name"),
+    );
+  });
+
+  it("requires a replacement stage before deleting a stage with projects", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_mix" })],
+    });
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    const confirm = screen.getByRole("button", { name: "Delete stage mix" });
+    expect(confirm).toHaveProperty("disabled", true);
+
+    await user.selectOptions(
+      screen.getByLabelText("Move projects to"),
+      "ws_sketch",
+    );
+    expect(confirm).toHaveProperty("disabled", false);
+    await user.click(confirm);
+
+    expect(await screen.findByText("Stage deleted.")).toBeTruthy();
+    const { projects, stages } = await adapter.getBoard();
+    expect(projects[0]?.stageId).toBe("ws_sketch");
+    expect(stages.some((stage) => stage.id === "ws_mix")).toBe(false);
+  });
+
+  it("keeps the confirmation panel open when the server reports a conflict", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_mix" })],
+    });
+    const adapter: BoardAdapter = {
+      ...base,
+      deleteStage: vi
+        .fn()
+        .mockRejectedValue(new LibraryAdapterError("conflict")),
+    };
+    render(<BoardSettings adapter={adapter} />);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    await user.selectOptions(
+      screen.getByLabelText("Move projects to"),
+      "ws_sketch",
+    );
+    await user.click(screen.getByRole("button", { name: "Delete stage mix" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Choose a replacement stage");
+    expect(
+      screen.getByRole("button", { name: "Delete stage mix" }),
+    ).toBeTruthy();
+  });
+
+  it("shows a retryable error state when stages cannot be loaded", async () => {
+    const base = createFakeBoardAdapter();
+    const adapter: BoardAdapter = {
+      ...base,
+      getBoard: vi.fn().mockRejectedValue(new LibraryAdapterError("internal")),
+    };
+    render(<BoardSettings adapter={adapter} />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Board stages unavailable",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("were not changed");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("reflects a rename on the board immediately", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_idea" })],
+    });
+    const settings = renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    await user.click(screen.getByRole("button", { name: "Rename ideia" }));
+    const input = screen.getByLabelText("Stage name");
+    await user.clear(input);
+    await user.type(input, "inbox");
+    await user.click(screen.getByRole("button", { name: "Save name" }));
+    expect(await screen.findByText("inbox")).toBeTruthy();
+    settings.unmount();
+
+    render(
+      <MemoryRouter>
+        <BoardPage adapter={adapter} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "inbox" })).toBeTruthy();
+  });
+
+  it("keeps focus on the opposite move button when a move reaches the edge", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter();
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    const moveUp = screen.getByRole("button", { name: "Move up esboço" });
+    moveUp.focus();
+    await user.keyboard("{Enter}");
+
+    expect(
+      await screen.findByText("esboço moved to position 1 of 5."),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Move down esboço" }),
+    );
+  });
+
+  it("restores focus to the rename input when saving fails", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter();
+    const adapter: BoardAdapter = {
+      ...base,
+      renameStage: vi
+        .fn()
+        .mockRejectedValue(new LibraryAdapterError("internal")),
+    };
+    render(<BoardSettings adapter={adapter} />);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    await user.click(screen.getByRole("button", { name: "Rename mix" }));
+    const input = screen.getByLabelText("Stage name");
+    await user.clear(input);
+    await user.type(input, "mixagem");
+    await user.click(screen.getByRole("button", { name: "Save name" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByLabelText("Stage name")).toBe(input);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("disambiguates controls for stages that share a name", async () => {
+    const adapter = createFakeBoardAdapter();
+    await adapter.createStage("review");
+    await adapter.createStage("review");
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    expect(
+      screen.getByRole("button", { name: "Rename review (stage 6)" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Rename review (stage 7)" }),
+    ).toBeTruthy();
+  });
+
+  it("limits stage names to 80 characters by code point", async () => {
+    const adapter = createFakeBoardAdapter();
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+
+    const input = screen.getByLabelText("New stage name");
+    fireEvent.change(input, { target: { value: "á".repeat(90) } });
+    expect((input as HTMLInputElement).value).toHaveLength(80);
+    fireEvent.change(input, { target: { value: "\u{1f3a7}".repeat(90) } });
+    expect([...(input as HTMLInputElement).value]).toHaveLength(80);
+  });
+
+  it("keeps exact totals when deleting a long lane into a just-created stage", async () => {
+    const user = userEvent.setup();
+    const projects = Array.from({ length: 100 }, (_, index) =>
+      makeBoardProject({
+        projectFileId: `long-${index}`,
+        stageId: "ws_mix",
+      }),
+    );
+    const adapter = createFakeBoardAdapter({
+      projects,
+      counts: [
+        { stageId: "ws_idea", totalCount: 0 },
+        { stageId: "ws_sketch", totalCount: 0 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 150 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+    });
+    renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+    // Exact total from the bounded read, not the 100 loaded cards.
+    expect(screen.getByText("150 projects on the board")).toBeTruthy();
+
+    const input = screen.getByLabelText("New stage name");
+    await user.type(input, "extra");
+    await user.click(screen.getByRole("button", { name: "Add stage" }));
+    expect(await screen.findByText("extra")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    await user.selectOptions(
+      screen.getByLabelText("Move projects to"),
+      "extra",
+    );
+    await user.click(screen.getByRole("button", { name: "Delete stage mix" }));
+
+    expect(await screen.findByText("Stage deleted.")).toBeTruthy();
+    expect(screen.getByText("150 projects on the board")).toBeTruthy();
+    expect(adapter.calls.deleteStage).toBe(1);
+  });
+
+  it("has no automated axe violations in ready, editing, and confirming states", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_mix" })],
+    });
+    const view = renderSettings(adapter);
+    await screen.findByRole("heading", { name: "Board stages" });
+    let results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Rename mix" }));
+    results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+    view.unmount();
+
+    const item = within(view.container).queryByText("mix");
+    expect(item).toBeNull();
+  });
+});
