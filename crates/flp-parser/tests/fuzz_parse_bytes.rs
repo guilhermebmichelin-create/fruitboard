@@ -11,7 +11,10 @@
 //! Seeds are constructed bytes only:
 //! - every `*.flp` under `fixtures/parser-corpus/` (approved synthetic GUI
 //!   saves and byte-derived robustness fixtures, read read-only), and
-//! - small streams built in memory below (valid, truncated, framing-edge).
+//! - small streams built in memory below (valid, truncated at envelope and
+//!   event boundaries, event-172 extended-ID size classes, text around the
+//!   FL 11.5 UTF-16LE switch, unknown ids, malformed/oversized length
+//!   prefixes).
 //!   Genuine pilot-build saves (CB26/CB25, issue #462) are not collected
 //!   and no genuine-save coverage is claimed. Any crash fixture retained
 //!   from this target must likewise be constructed bytes, never a genuine
@@ -172,13 +175,19 @@ fn mutate(rng: &mut Rng, seed: &[u8]) -> Vec<u8> {
     bytes
 }
 
-/// Build a minimal FLP stream in memory: FLhd header plus `events` after
-/// the automatic version event. Constructed bytes only.
-fn stream(version: &str, channels: u16, events: &[u8]) -> Vec<u8> {
+/// Build the FLdt body: the saved-version event (id 199) followed by the
+/// caller's events. Constructed bytes only.
+fn body(version: &str, events: &[u8]) -> Vec<u8> {
     let mut body = vec![199, (version.len() + 1) as u8];
     body.extend_from_slice(version.as_bytes());
     body.push(0);
     body.extend_from_slice(events);
+    body
+}
+
+/// Wrap a body in the exact FLhd/FLdt envelope. The declared data length
+/// always matches the body, so rejection comes from the event walk.
+fn envelope(channels: u16, body: &[u8]) -> Vec<u8> {
     let mut bytes = b"FLhd".to_vec();
     bytes.extend_from_slice(&6_u32.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
@@ -186,8 +195,22 @@ fn stream(version: &str, channels: u16, events: &[u8]) -> Vec<u8> {
     bytes.extend_from_slice(&96_u16.to_le_bytes());
     bytes.extend_from_slice(b"FLdt");
     bytes.extend_from_slice(&(body.len() as u32).to_le_bytes());
-    bytes.extend_from_slice(&body);
+    bytes.extend_from_slice(body);
     bytes
+}
+
+/// Build a minimal FLP stream in memory: FLhd header plus `events` after
+/// the automatic version event. Constructed bytes only.
+fn stream(version: &str, channels: u16, events: &[u8]) -> Vec<u8> {
+    envelope(channels, &body(version, events))
+}
+
+/// Truncate the event stream while keeping the declared FLdt length
+/// consistent, so the walker (not the envelope check) sees the cut.
+fn truncated_stream(version: &str, channels: u16, events: &[u8], cut: usize) -> Vec<u8> {
+    let mut body = body(version, events);
+    body.truncate(cut.min(body.len()));
+    envelope(channels, &body)
 }
 
 fn varlen(mut length: usize) -> Vec<u8> {
@@ -200,22 +223,63 @@ fn varlen(mut length: usize) -> Vec<u8> {
     out
 }
 
-fn constructed_seeds() -> Vec<(&'static str, Vec<u8>)> {
-    let mut seeds = vec![
-        ("constructed-empty", Vec::new()),
-        ("constructed-one-byte", vec![0x46]),
-        ("constructed-header-only", b"FLhd".to_vec()),
+/// One channel-list event (id 64) carrying a 16-bit channel id.
+fn channel_event(id: u16) -> Vec<u8> {
+    let mut out = vec![64];
+    out.extend_from_slice(&id.to_le_bytes());
+    out
+}
+
+/// One variable-length event (`id` >= 192) with `payload` bytes.
+fn text_event(id: u8, payload: &[u8]) -> Vec<u8> {
+    let mut out = vec![id];
+    out.extend_from_slice(&varlen(payload.len()));
+    out.extend_from_slice(payload);
+    out
+}
+
+/// UTF-16LE text with the mandatory trailing NUL code unit.
+fn utf16_units(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    for unit in text.encode_utf16() {
+        out.extend_from_slice(&unit.to_le_bytes());
+    }
+    out.extend_from_slice(&0_u16.to_le_bytes());
+    out
+}
+
+/// Event-172 escape: a four-byte extended id whose top nibble selects the
+/// payload class (0x0 byte, 0x4 word, 0x8 dword, 0xC variable-length;
+/// other nibbles fall back to the byte class).
+fn escaped_event(extended_id: u32, payload: &[u8]) -> Vec<u8> {
+    let mut out = vec![172];
+    out.extend_from_slice(&extended_id.to_le_bytes());
+    if extended_id >> 28 == 0xC {
+        out.extend_from_slice(&varlen(payload.len()));
+    }
+    out.extend_from_slice(payload);
+    out
+}
+
+fn constructed_seeds() -> Vec<(String, Vec<u8>)> {
+    let mut seeds: Vec<(String, Vec<u8>)> = vec![
+        ("constructed-empty".to_owned(), Vec::new()),
+        ("constructed-one-byte".to_owned(), vec![0x46]),
+        ("constructed-header-only".to_owned(), b"FLhd".to_vec()),
         (
-            "constructed-minimal-valid",
+            "constructed-minimal-valid".to_owned(),
             stream("26.1.0.5530", 0, &[156, 0x50, 0xC3, 0x01, 0x00]),
         ),
-        ("constructed-empty-events", stream("26.1.0.5530", 0, &[])),
         (
-            "constructed-unknown-era",
+            "constructed-empty-events".to_owned(),
+            stream("26.1.0.5530", 0, &[]),
+        ),
+        (
+            "constructed-unknown-era".to_owned(),
             stream("99.0.0.0", 0, &[156, 0x50, 0xC3, 0x01, 0x00]),
         ),
         (
-            "constructed-truncated-tail",
+            "constructed-truncated-tail".to_owned(),
             stream("26.1.0.5530", 1, &[64, 0]),
         ),
     ];
@@ -225,14 +289,315 @@ fn constructed_seeds() -> Vec<(&'static str, Vec<u8>)> {
     overrun.extend_from_slice(&varlen(64));
     overrun.extend_from_slice(&[0x41; 8]);
     seeds.push((
-        "constructed-varlen-overrun",
+        "constructed-varlen-overrun".to_owned(),
         stream("26.1.0.5530", 0, &overrun),
     ));
     // Oversized buffer: must fail fast with FILE_SIZE_LIMIT.
     seeds.push((
-        "constructed-oversized",
+        "constructed-oversized".to_owned(),
         vec![0u8; MAX_FILE_BYTES as usize + 1],
     ));
+
+    // Event-172 extended ids. From FL 25.2.3 on, 172 escapes to a
+    // four-byte id whose top nibble selects the payload class.
+    for (name, version, events) in [
+        (
+            "constructed-extended-id-word",
+            "26.1.0.5530",
+            escaped_event(0x4000_0101, &[0xAA, 0xBB]),
+        ),
+        (
+            "constructed-extended-id-dword",
+            "26.1.0.5530",
+            escaped_event(0x8000_0102, &[0xAA, 0xBB, 0xCC, 0xDD]),
+        ),
+        (
+            "constructed-extended-id-varlen",
+            "26.1.0.5530",
+            escaped_event(0xC000_0103, &[0x01, 0x02, 0x03]),
+        ),
+        (
+            "constructed-extended-id-byte",
+            "26.1.0.5530",
+            escaped_event(0x0000_0104, &[0xAA]),
+        ),
+        // Nibbles other than 0x0/0x4/0x8/0xC take the byte class.
+        (
+            "constructed-extended-id-other-nibble",
+            "26.1.0.5530",
+            escaped_event(0x1000_0105, &[0xAA]),
+        ),
+        (
+            "constructed-extended-id-banner",
+            "26.1.0.5530",
+            escaped_event(0xC000_0101, &[0x01]),
+        ),
+        (
+            "constructed-extended-id-word-missing-payload",
+            "26.1.0.5530",
+            escaped_event(0x4000_0106, &[]),
+        ),
+        (
+            "constructed-extended-id-truncated-id",
+            "26.1.0.5530",
+            vec![172, 0x01, 0x01],
+        ),
+        (
+            "constructed-extended-id-classic-framing",
+            "24.1.0.4225",
+            vec![172, 0x01, 0x02, 0x03, 0x04],
+        ),
+        (
+            "constructed-extended-id-classic-truncated",
+            "24.1.0.4225",
+            vec![172, 0x01, 0x02, 0x03],
+        ),
+        (
+            "constructed-extended-id-varlen-malformed",
+            "26.1.0.5530",
+            vec![
+                172, 0x01, 0x01, 0x00, 0xC0, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00,
+            ],
+        ),
+    ] {
+        seeds.push((name.to_owned(), stream(version, 0, &events)));
+    }
+
+    // Text events around the FL 11.5 UTF-16LE switch. The single-byte
+    // payload is deliberately not decoded for any era.
+    for (name, version, payload) in [
+        (
+            "constructed-text-fl11-4-single-byte",
+            "11.4.0.0",
+            b"Kick\0".to_vec(),
+        ),
+        (
+            "constructed-text-fl11-4-utf16",
+            "11.4.0.0",
+            utf16_units("Kick"),
+        ),
+        (
+            "constructed-text-fl11-5-single-byte",
+            "11.5.0.0",
+            b"Kick\0".to_vec(),
+        ),
+        (
+            "constructed-text-fl11-5-utf16",
+            "11.5.0.0",
+            utf16_units("Kick"),
+        ),
+        (
+            "constructed-text-fl11-4-9-utf16",
+            "11.4.9.9999",
+            utf16_units("Kick"),
+        ),
+        (
+            "constructed-text-fl11-10-utf16",
+            "11.10.0.0",
+            utf16_units("Kick"),
+        ),
+        (
+            "constructed-text-fl12-utf16",
+            "12.0.0.0",
+            utf16_units("Kick"),
+        ),
+    ] {
+        let mut events = channel_event(0);
+        events.extend_from_slice(&text_event(203, &payload));
+        seeds.push((name.to_owned(), stream(version, 1, &events)));
+    }
+    let mut max_text = [b'A', 0x00].repeat(4095);
+    max_text.extend_from_slice(&[0x00, 0x00]);
+    let mut over_max_text = [b'A', 0x00].repeat(4096);
+    over_max_text.extend_from_slice(&[0x00, 0x00]);
+    for (name, payload) in [
+        ("constructed-text-odd-length", vec![b'A', 0x00, b'B']),
+        (
+            "constructed-text-missing-terminator",
+            utf16_units("Kick")[..8].to_vec(),
+        ),
+        (
+            "constructed-text-embedded-nul",
+            vec![b'A', 0x00, 0x00, 0x00, b'B', 0x00, 0x00, 0x00],
+        ),
+        (
+            "constructed-text-lone-high-surrogate",
+            vec![0x00, 0xD8, 0x00, 0x00],
+        ),
+        (
+            "constructed-text-lone-low-surrogate",
+            vec![0x00, 0xDC, 0x00, 0x00],
+        ),
+        ("constructed-text-empty-payload", Vec::new()),
+        ("constructed-text-one-byte", vec![0x41]),
+        ("constructed-text-max-8192", max_text),
+        ("constructed-text-over-max-8192", over_max_text),
+    ] {
+        let mut events = channel_event(0);
+        events.extend_from_slice(&text_event(203, &payload));
+        seeds.push((name.to_owned(), stream("11.5.0.0", 1, &events)));
+    }
+
+    // Unknown ids across every one-byte size class.
+    for (name, events) in [
+        ("constructed-unknown-id-0", vec![0, 0x00]),
+        ("constructed-unknown-id-1", vec![1, 0xFF]),
+        ("constructed-unknown-id-62", vec![62, 0x7F]),
+        ("constructed-unknown-id-63", vec![63, 0xAA]),
+        ("constructed-unknown-id-66", vec![66, 0xAA, 0xBB]),
+        ("constructed-unknown-id-127", vec![127, 0xBB, 0xCC]),
+        (
+            "constructed-unknown-id-170",
+            vec![170, 0x01, 0x02, 0x03, 0x04],
+        ),
+        (
+            "constructed-unknown-id-191",
+            vec![191, 0x01, 0x02, 0x03, 0x04],
+        ),
+        ("constructed-unknown-id-192", vec![192, 0x00]),
+        ("constructed-unknown-id-200", vec![200, 0x01, 0x41]),
+        ("constructed-unknown-id-254", vec![254, 0x02, 0x41, 0x42]),
+        ("constructed-unknown-id-255", vec![255, 0x00]),
+        (
+            "constructed-unknown-ids-mixed",
+            vec![
+                0, 0x00, 1, 0xFF, 62, 0x7F, 66, 0xAA, 0xBB, 170, 0x01, 0x02, 0x03, 0x04, 173, 0x00,
+                210, 0x00, 250, 0x00,
+            ],
+        ),
+    ] {
+        seeds.push((name.to_owned(), stream("26.1.0.5530", 0, &events)));
+    }
+
+    // Malformed and oversized variable-length prefixes.
+    let length_seeds = [
+        ("constructed-length-continuation-eof", vec![250, 0x80]),
+        (
+            "constructed-length-continuation-too-long",
+            vec![250, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00],
+        ),
+        (
+            "constructed-length-declared-huge",
+            vec![250, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F],
+        ),
+        ("constructed-length-zero", vec![250, 0x00]),
+        ("constructed-length-127", vec![250, 0x7F]),
+    ];
+    for (name, events) in length_seeds {
+        seeds.push((name.to_owned(), stream("26.1.0.5530", 0, &events)));
+    }
+    for (name, id, length) in [
+        (
+            "constructed-length-interpreted-at-limit",
+            250u8,
+            2 * 1024 * 1024usize,
+        ),
+        (
+            "constructed-length-interpreted-over-limit",
+            250,
+            2 * 1024 * 1024 + 1,
+        ),
+        (
+            "constructed-length-event213-over-interpreted",
+            213,
+            2 * 1024 * 1024 + 1,
+        ),
+        (
+            "constructed-length-event213-at-file-limit",
+            213,
+            MAX_FILE_BYTES as usize,
+        ),
+        (
+            "constructed-length-event213-over-file-limit",
+            213,
+            MAX_FILE_BYTES as usize + 1,
+        ),
+    ] {
+        let mut events = vec![id];
+        events.extend_from_slice(&varlen(length));
+        seeds.push((name.to_owned(), stream("26.1.0.5530", 0, &events)));
+    }
+
+    // Envelope truncation at every byte of the fixed header/version prefix,
+    // then a self-consistent walker truncation at every body byte.
+    let canonical = stream("26.1.0.5530", 0, &[156, 0x50, 0xC3, 0x01, 0x00]);
+    for cut in 0..=22usize {
+        seeds.push((
+            format!("constructed-envelope-truncated-{cut:02}"),
+            canonical[..cut.min(canonical.len())].to_vec(),
+        ));
+    }
+    let mut tour = vec![156];
+    tour.extend_from_slice(&120_000_u32.to_le_bytes());
+    tour.extend_from_slice(&channel_event(0));
+    tour.extend_from_slice(&text_event(203, &utf16_units("Kick")));
+    tour.extend_from_slice(&escaped_event(0x4000_0101, &[0xAA, 0xBB]));
+    tour.extend_from_slice(&[255, 0x02, 0x41, 0x42]);
+    let tour_body_len = body("26.1.0.5530", &tour).len();
+    for cut in 0..=tour_body_len {
+        seeds.push((
+            format!("constructed-body-truncated-{cut:02}"),
+            truncated_stream("26.1.0.5530", 1, &tour, cut),
+        ));
+    }
+
+    // Envelope field corruption on an otherwise valid stream.
+    let mut patched = canonical.clone();
+    patched[4..8].copy_from_slice(&5_u32.to_le_bytes());
+    seeds.push(("constructed-envelope-header-length-5".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[4..8].copy_from_slice(&7_u32.to_le_bytes());
+    seeds.push(("constructed-envelope-header-length-7".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[10..12].copy_from_slice(&(MAX_CHANNELS as u16 + 1).to_le_bytes());
+    seeds.push(("constructed-envelope-channels-over".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[10..12].copy_from_slice(&(MAX_CHANNELS as u16).to_le_bytes());
+    seeds.push(("constructed-envelope-channels-max".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[12..14].copy_from_slice(&0_u16.to_le_bytes());
+    seeds.push(("constructed-envelope-ppq-zero".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[14] = b'X';
+    seeds.push(("constructed-envelope-missing-fl-dt".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[18..22].copy_from_slice(&0_u32.to_le_bytes());
+    seeds.push(("constructed-envelope-declared-zero".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched[18..22].copy_from_slice(&u32::MAX.to_le_bytes());
+    seeds.push(("constructed-envelope-declared-max".to_owned(), patched));
+    let declared = (canonical.len() - 22) as u32;
+    let mut patched = canonical.clone();
+    patched[18..22].copy_from_slice(&(declared - 1).to_le_bytes());
+    seeds.push((
+        "constructed-envelope-declared-minus-one".to_owned(),
+        patched,
+    ));
+    let mut patched = canonical.clone();
+    patched[18..22].copy_from_slice(&(declared + 1).to_le_bytes());
+    seeds.push(("constructed-envelope-declared-plus-one".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched.push(0x00);
+    seeds.push(("constructed-envelope-trailing-byte".to_owned(), patched));
+    let mut patched = canonical.clone();
+    patched.pop();
+    seeds.push(("constructed-envelope-missing-last-byte".to_owned(), patched));
+    seeds.push((
+        "constructed-envelope-21-bytes".to_owned(),
+        canonical[..21].to_vec(),
+    ));
+
+    // Channel-list overrun: header admits 256 channels, the 257th event
+    // must trip the walker's own ceiling.
+    let mut channels_overrun = Vec::new();
+    for id in 0..=(MAX_CHANNELS as u16) {
+        channels_overrun.extend_from_slice(&channel_event(id));
+    }
+    seeds.push((
+        "constructed-channel-count-overrun".to_owned(),
+        stream("26.1.0.5530", MAX_CHANNELS as u16, &channels_overrun),
+    ));
+
     seeds
 }
 
@@ -316,11 +681,9 @@ fn fuzz_parse_bytes_with_structured_mutations() {
     let prng_seed = env_u64("FLP_FUZZ_SEED", DEFAULT_PRNG_SEED);
     let cases_per_seed = env_usize("FLP_FUZZ_CASES_PER_SEED", DEFAULT_CASES_PER_SEED);
     let mut seeds: Vec<(String, Vec<u8>)> = corpus_seeds();
-    seeds.extend(
-        constructed_seeds()
-            .into_iter()
-            .map(|(name, bytes)| (name.to_owned(), bytes)),
-    );
+    let constructed = constructed_seeds();
+    let constructed_count = constructed.len();
+    seeds.extend(constructed);
     assert!(
         !seeds.is_empty(),
         "fuzz target needs at least one seed (corpus missing?)"
@@ -358,8 +721,8 @@ fn fuzz_parse_bytes_with_structured_mutations() {
         }
     }
     eprintln!(
-        "fuzz_parse_bytes: seeds={} cases_per_seed={cases_per_seed} total={total} \
-         prng_seed=0x{prng_seed:016x} max_case_ms={max_millis} \
+        "fuzz_parse_bytes: seeds={} constructed={constructed_count} cases_per_seed={cases_per_seed} \
+         total={total} prng_seed=0x{prng_seed:016x} max_case_ms={max_millis} \
          max_output_bytes={max_output}",
         seeds.len()
     );
