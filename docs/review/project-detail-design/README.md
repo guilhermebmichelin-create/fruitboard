@@ -182,6 +182,7 @@ stack. Prose never exceeds 44 rem.
 | Project                                    [icon] Production     |
 | Glass take 7                                             (frame) |
 | 03  Arrangement  ·  2 of 3 files present  ·  Manual name          |
+| Current file: Glass take 7 v3.flp .......... Present               |
 |                                                                  |
 | [ Open in FL Studio ]  [ Open folder ]  [ Advance to Mix ]        |
 |                                                                  |
@@ -205,8 +206,11 @@ stack. Prose never exceeds 44 rem.
 |   [Confirm] [Reject] [View evidence]                            |
 +------------------------------------------------------------------+
 | DEPENDENCIES                                   [linked nodes]    |
-| Plugins (4): FLEX (present x2) ... 3x Osc (missing) ...         |
-| Samples (6): kick.wav (present) ... vocal chop.wav (unknown) .. |
+| Fruitboard has not checked what is installed.                  |
+| Plugins (4 saved references): FLEX (instrument, 2 references)   |
+| 3x Osc (instrument, 1 reference)                               |
+| A saved reference does not prove a file is present or missing. |
+| Samples (6 saved references): kick.wav (relative reference) ... |
 +------------------------------------------------------------------+
 | TASKS (2 of 5 done)              | TIMELINE                    |
 | [cell] Bounce a reference mix    | 14:02  Opened in FL Studio  |
@@ -227,6 +231,8 @@ Times stack vertically under their labels, as on the Board freshness block.
 | 03  Arrangement                        |
 | 2 of 3 files present                   |
 | Manual name                            |
+| Current file: Glass take 7 v3.flp      |
+| Present                                |
 | [ Open in FL Studio ]                  |
 | [ Open folder ]                        |
 | [ Advance to Mix ]                     |
@@ -267,16 +273,21 @@ summary derived from locations (`3 of 3 files present`, `2 of 3 files
 present`, `File missing`); provenance note naming the manual source
 (`Manual name`, `Manual name, extracted tempo`); the ten-cell progress
 meter only when progress is set, with the `Not set` thin rule otherwise;
-primary actions `Open in FL Studio`, `Open folder`, and the stage action
-(`Advance to {next}` or terminal `Open Library` until the route ships,
-then `Open project` as specified above); the freshness line with Board
+a `Current file` line naming the exact file the open actions target
+(`Current file: Glass take 7 v3.flp` with its `Present` or `Missing`
+state); primary actions `Open in FL Studio`, `Open folder`, and the stage
+action (`Advance to {next}` or terminal `Open Library` until the route
+ships, then `Open project` as specified above), where both open actions
+operate on the named current file and each button's accessible name
+includes its filename (`Open in FL Studio Glass take 7 v3.flp`); the
+freshness line with Board
 time, last successful scan time, partial coverage (`2 of 3 folders
 scanned`), and `Refresh` behavior identical to the Board; the section
 shortcut row.
 
 | State | Content and behavior |
 | --- | --- |
-| Populated | As drawn above. All actions enabled subject to the open-action rules below. |
+| Populated | As drawn above, with the current file named on its own line so the open target is explicit. All actions enabled subject to the open-action rules below. |
 | Loading | `Loading project` heading with polite `Reading project and sections…`, busy region, static open frame. No invented names, counts, or shimmer. Shortcuts and actions hidden until the header resolves. |
 | Empty | Not applicable: a project without files cannot exist in this view. A project whose files are all missing is populated-with-missing, not empty. |
 | Error | `Project unavailable` with the safe alert text and `Try again`. Keep nothing from a previous project: unlike the Board refresh failure, a failed initial read shows no stale header. |
@@ -336,19 +347,29 @@ VERSIONS (3 files, 1 suggestion)
 
 ### Dependencies
 
-Content: two bounded groups from the current snapshot: saved plugins
-(canonical name, role, instance count, `present` / `missing` / `unknown`
-state) and sample references (display basename, reference form, state with
-non-sensitive hint only). Absolute resolved locations are never shown; the
-view repeats the sync rule that only display metadata crosses into shared
-surfaces. Missing entries remain listed and readable, never dropped.
+Content: two bounded groups of saved references from the current
+snapshot, shown exactly as information Fruitboard recorded without
+claiming it verified anything on disk. Saved plugin references carry
+canonical name, role, and reference count in parser order; duplicates are
+kept and nested plugins may be omitted. The group stands under the note
+`Fruitboard has not checked plugin installation or availability.`, kept
+from the current Library panel, so no per-plugin present or missing state
+is shown. Saved sample references carry display basename and reference
+form under the note `A saved reference does not prove a file is present
+or missing.` Sample presence results appear only after an explicit
+per-source-root check and are labeled as check results (`Checked in
+{root}: found` / `not found`), never as file facts. Absolute resolved
+locations are never shown; the view repeats the sync rule that only
+display metadata crosses into shared surfaces.
 
 ```text
-DEPENDENCIES (4 plugins, 6 samples)
-Plugins: FLEX (instrument, 2 instances, present)
-         3x Osc (instrument, 1 instance, missing)
-Samples: kick.wav (relative, present)
-         vocal chop.wav (unknown)
+DEPENDENCIES (4 plugin references, 6 sample references)
+Fruitboard has not checked plugin installation or availability.
+Plugins: FLEX (instrument, 2 references)
+         3x Osc (instrument, 1 reference)
+A saved reference does not prove a file is present or missing.
+Samples: kick.wav (relative reference)
+         vocal chop.wav (reference, form unknown)
 ```
 
 | State | Content and behavior |
@@ -417,7 +438,9 @@ TIMELINE
 
 The header actions reuse the exact
 [ProjectDetailsPanel](../../../apps/client/src/library/ProjectDetailsPanel.tsx)
-contract: requests carry only row identity and fingerprint; native code
+contract: requests carry only the current file's row identity and
+fingerprint, and the header always names that file on its `Current file`
+line so the producer knows what will open before acting; native code
 resolves and revalidates the stored path. Disabled reasons keep their
 wording (`The project file is missing, so it cannot be opened…`,
 `Open actions are available when this project comes from an enabled scan
@@ -425,8 +448,8 @@ root.`, `Open actions are unavailable in this version of Fruitboard.`).
 Pending shows `Opening…` as status; success shows `FL Studio is opening
 the project.` or `Opening the containing folder in Explorer.`; failures
 show the per-code safe messages with `Refresh details before trying
-again.` where the file may have changed. Missing files disable both
-buttons but keep the rest of the view fully readable and movable.
+again.` where the file may have changed. A missing current file disables
+both buttons but keeps the rest of the view fully readable and movable.
 
 ## Responsive behavior
 
