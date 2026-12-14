@@ -1,5 +1,5 @@
 import { ArrowRight, FolderOpen, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
 import {
@@ -74,6 +74,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const [attempt, setAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropStageId, setDropStageId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -134,14 +136,22 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     );
   }, [boardState]);
 
-  const advance = async (project: BoardProject, stageId: string) => {
-    const stages = boardState.kind === "ready" ? boardState.data.stages : [];
-    const next = nextStageId(stages, stageId);
-    if (next === null) return;
+  const moveProject = async (project: BoardProject, targetStageId: string) => {
+    if (project.stageId === targetStageId) return;
+    if (boardState.kind !== "ready") return;
+    if (!boardState.data.stages.some((stage) => stage.id === targetStageId)) {
+      return;
+    }
     setUpdating((current) => new Set(current).add(project.projectFileId));
     setActionError(null);
     try {
-      const updated = await adapter.setStage(project.projectFileId, next);
+      const updated = await adapter.setStage(
+        project.projectFileId,
+        targetStageId,
+      );
+      // The mutation reply is the single-card lookup result, so the bounded
+      // snapshot refreshes even when the moved card sits beyond the visible
+      // per-lane page.
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
         const counts = adjustStageCounts(
@@ -172,6 +182,75 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         return nextSet;
       });
     }
+  };
+
+  const advance = async (project: BoardProject, stageId: string) => {
+    const stages = boardState.kind === "ready" ? boardState.data.stages : [];
+    const next = nextStageId(stages, stageId);
+    if (next === null) return;
+    await moveProject(project, next);
+  };
+
+  const handleDragStart = (project: BoardProject) => (event: DragEvent) => {
+    try {
+      event.dataTransfer.setData("text/plain", project.projectFileId);
+      event.dataTransfer.effectAllowed = "move";
+    } catch {
+      // jsdom and some assistive-technology paths lack a dataTransfer.
+    }
+    setDraggingId(project.projectFileId);
+    setActionError(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggingId(null);
+    setDropStageId(null);
+  };
+
+  const handleColumnDragOver = (stageId: string) => (event: DragEvent) => {
+    if (draggingId === null) return;
+    event.preventDefault();
+    try {
+      event.dataTransfer.dropEffect = "move";
+    } catch {
+      // Ignore missing dataTransfer in test environments.
+    }
+    setDropStageId(stageId);
+  };
+
+  const handleColumnDragLeave = (event: DragEvent) => {
+    if (
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    ) {
+      return;
+    }
+    setDropStageId(null);
+  };
+
+  const handleColumnDrop = (stageId: string) => (event: DragEvent) => {
+    event.preventDefault();
+    let draggedFileId: string | null = draggingId;
+    try {
+      const data = event.dataTransfer?.getData("text/plain");
+      if (data !== undefined && data !== "") draggedFileId = data;
+    } catch {
+      // Fall back to the drag-start state when dataTransfer is unavailable.
+    }
+    setDraggingId(null);
+    setDropStageId(null);
+    if (draggedFileId === null || boardState.kind !== "ready") return;
+    const project = boardState.data.projects.find(
+      (item) => item.projectFileId === draggedFileId,
+    );
+    if (
+      project === undefined ||
+      project.stageId === stageId ||
+      updating.has(project.projectFileId)
+    ) {
+      return;
+    }
+    void moveProject(project, stageId);
   };
 
   const clearFilters = () => {
@@ -342,13 +421,22 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           const countLabel = bounded
             ? `${columnTotal} projects in ${stage.name}; showing ${cards.length} in this view`
             : `${columnTotal} projects in ${stage.name}`;
+          const isDropTarget = dropStageId === stage.id;
           return (
             <section
               key={stage.id}
               aria-labelledby={`board-column-${stage.id}`}
-              className="board-column"
+              className={
+                isDropTarget
+                  ? "board-column board-column--drop-target"
+                  : "board-column"
+              }
               style={{ ["--stage-color" as string]: color }}
               data-stage={stage.builtInKey}
+              data-drop-target={isDropTarget ? "true" : undefined}
+              onDragOver={handleColumnDragOver(stage.id)}
+              onDragLeave={handleColumnDragLeave}
+              onDrop={handleColumnDrop(stage.id)}
             >
               <header className="board-column__header">
                 <span aria-hidden="true" className="board-column__led" />
@@ -361,6 +449,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                   {bounded ? `${cards.length}/${columnTotal}` : columnTotal}
                 </span>
               </header>
+              {isDropTarget && (
+                <p className="board-column__drop-hint" role="status">
+                  Release to move here
+                </p>
+              )}
               {cards.length === 0 ? (
                 <p className="board-column__empty">
                   No projects in {stage.name}.
@@ -380,7 +473,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                         )?.name ?? null
                       }
                       updating={updating.has(project.projectFileId)}
+                      dragging={draggingId === project.projectFileId}
                       onAdvance={() => void advance(project, stage.id)}
+                      onDragStart={handleDragStart(project)}
+                      onDragEnd={handleDragEnd}
                     />
                   ))}
                 </ul>
@@ -499,14 +595,20 @@ function BoardCard({
   isTerminal,
   nextStageName,
   updating,
+  dragging,
   onAdvance,
+  onDragStart,
+  onDragEnd,
 }: {
   readonly project: BoardProject;
   readonly stageName: string;
   readonly isTerminal: boolean;
   readonly nextStageName: string | null;
   readonly updating: boolean;
+  readonly dragging: boolean;
   readonly onAdvance: () => void;
+  readonly onDragStart: (event: DragEvent) => void;
+  readonly onDragEnd: () => void;
 }) {
   const segments = progressSegments(project.progressPercent);
   const progressLabel =
@@ -514,7 +616,14 @@ function BoardCard({
       ? "Progress not set"
       : `Progress ${project.progressPercent} percent`;
   return (
-    <li className="board-card" data-presence={project.presence}>
+    <li
+      className={dragging ? "board-card board-card--dragging" : "board-card"}
+      data-presence={project.presence}
+      data-dragging={dragging ? "true" : undefined}
+      draggable={!updating}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+    >
       <article aria-labelledby={`board-card-${project.locationId}`}>
         <h4
           id={`board-card-${project.locationId}`}
