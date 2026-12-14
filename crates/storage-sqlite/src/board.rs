@@ -1,4 +1,5 @@
-//! Board workflow state (migration 012 base, 013 stage configuration).
+//! Board workflow state (migration 012 base, 013 stage configuration) and
+//! the persistent project note (migration 014).
 //!
 //! `workflow_stage` holds the five seeded sequencer lanes plus any custom
 //! stages added later. Manual stage/progress live in `project_board_state`,
@@ -6,7 +7,9 @@
 //! (the smallest honest identity the shipped schema owns for a discovered
 //! file). Extracted facts stay in immutable `metadata_snapshot` payloads;
 //! this module only reads two display scalars (base tempo, FL time counter)
-//! for the Board cards and never writes them.
+//! for the Board cards and never writes them. The project note is
+//! user-authored text (heading plus body), so it lives here beside the
+//! other manual cells and is never derived from parsed facts.
 
 use crate::{Database, Result, StorageError};
 use rusqlite::OptionalExtension;
@@ -26,6 +29,14 @@ pub const MAX_BOARD_STAGE_NAME_CHARS: usize = 80;
 /// Upper bound on the number of board stages. Enforced at create time so a
 /// reorder request (a full permutation of stage ids) stays bounded.
 pub const MAX_BOARD_STAGES: usize = 256;
+
+/// Bounds for the v1 plain-text project note (migration 014). The SQL checks
+/// repeat them so a tampered writer cannot store more than the desktop
+/// command and the client accept.
+pub const MAX_PROJECT_NOTE_TITLE_CHARS: usize = 200;
+pub const MAX_PROJECT_NOTE_BODY_CHARS: usize = 20_000;
+/// Document version 1: plain-text heading (`title`) plus body, no markup.
+pub const PROJECT_NOTE_DOCUMENT_VERSION: i64 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,6 +95,43 @@ pub struct BoardScanFreshness {
     pub last_successful_generation: Option<i64>,
     pub scanned_roots: i64,
     pub total_roots: i64,
+}
+
+/// The one structured note for a project file (migration 014).
+///
+/// `updated_at_ms` is `None` exactly when no note row exists: the caller
+/// gets an empty note for a known file so the UI can offer a fresh editor
+/// without a second "not found" flavour. An unknown file is `NotFound`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectNote {
+    pub project_file_id: String,
+    pub title: String,
+    pub body: String,
+    pub updated_at_ms: Option<i64>,
+}
+
+impl ProjectNote {
+    fn empty(project_file_id: &str) -> Self {
+        Self {
+            project_file_id: project_file_id.to_owned(),
+            title: String::new(),
+            body: String::new(),
+            updated_at_ms: None,
+        }
+    }
+
+    /// Derived plain text kept beside the document for future search
+    /// (DATA_MODEL.md `project_note`): heading, blank line, body.
+    fn plain_text(title: &str, body: &str) -> String {
+        if title.is_empty() {
+            body.to_owned()
+        } else if body.is_empty() {
+            title.to_owned()
+        } else {
+            format!("{title}\n\n{body}")
+        }
+    }
 }
 
 fn stage_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkflowStage> {
@@ -603,6 +651,101 @@ impl Database {
             total_roots,
         })
     }
+
+    /// The persisted note for one project file, or an empty note when the
+    /// file is known but has none yet. Unknown files are `NotFound`, the
+    /// same fixed diagnostic the Board stage/progress writes use.
+    pub fn get_project_note(&self, project_file_id: &str) -> Result<ProjectNote> {
+        Self::require_project_file(&self.connection, project_file_id)?;
+        let row = self
+            .connection
+            .query_row(
+                "SELECT title, body, updated_at_ms FROM project_note
+                 WHERE project_file_id = ?1",
+                [project_file_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        Ok(match row {
+            Some((title, body, updated_at_ms)) => ProjectNote {
+                project_file_id: project_file_id.to_owned(),
+                title,
+                body,
+                updated_at_ms: Some(updated_at_ms),
+            },
+            None => ProjectNote::empty(project_file_id),
+        })
+    }
+
+    /// Replace the note for one project file in one transaction.
+    ///
+    /// Saving a title and body that are both blank (after trimming) clears
+    /// the note: the row is deleted and the empty note is returned, so
+    /// "no note" and "cleared note" are the same durable state. Otherwise
+    /// the heading is stored trimmed, the body as written, the derived
+    /// plain text is rebuilt, and `updated_at_ms` (UTC Unix milliseconds,
+    /// supplied by the native caller) replaces the previous stamp. Rescans
+    /// publish the same `project_file` row and never write this table, so a
+    /// note survives rescans; deleting the file row cascades the note away.
+    pub fn set_project_note(
+        &mut self,
+        project_file_id: &str,
+        title: &str,
+        body: &str,
+        updated_at_ms: i64,
+    ) -> Result<ProjectNote> {
+        if title.contains('\0')
+            || body.contains('\0')
+            || title.chars().count() > MAX_PROJECT_NOTE_TITLE_CHARS
+            || body.chars().count() > MAX_PROJECT_NOTE_BODY_CHARS
+            || updated_at_ms < 0
+        {
+            return Err(StorageError::Conflict);
+        }
+        let title = title.trim();
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            if title.is_empty() && body.trim().is_empty() {
+                transaction.execute(
+                    "DELETE FROM project_note WHERE project_file_id = ?1",
+                    [project_file_id],
+                )?;
+                return Ok(ProjectNote::empty(project_file_id));
+            }
+            let plain_text = ProjectNote::plain_text(title, body);
+            transaction.execute(
+                "INSERT INTO project_note
+                     (project_file_id, title, body, plain_text, document_version, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT (project_file_id)
+                 DO UPDATE SET title = excluded.title,
+                               body = excluded.body,
+                               plain_text = excluded.plain_text,
+                               document_version = excluded.document_version,
+                               updated_at_ms = excluded.updated_at_ms",
+                rusqlite::params![
+                    project_file_id,
+                    title,
+                    body,
+                    plain_text,
+                    PROJECT_NOTE_DOCUMENT_VERSION,
+                    updated_at_ms
+                ],
+            )?;
+            Ok(ProjectNote {
+                project_file_id: project_file_id.to_owned(),
+                title: title.to_owned(),
+                body: body.to_owned(),
+                updated_at_ms: Some(updated_at_ms),
+            })
+        })
+    }
 }
 
 #[cfg(test)]
@@ -640,10 +783,22 @@ mod tests {
     }
 
     fn stage_scan(database: &mut Database, root_id: &str, files: &[(&str, u64, i64)]) {
-        database.begin_scan_session("board-session", 1).unwrap();
-        database.enqueue_scan(root_id, ScanKind::Manual, 2).unwrap();
+        stage_scan_with_session(database, root_id, files, "board-session", 1);
+    }
+
+    fn stage_scan_with_session(
+        database: &mut Database,
+        root_id: &str,
+        files: &[(&str, u64, i64)],
+        session_id: &str,
+        base_ms: i64,
+    ) {
+        database.begin_scan_session(session_id, base_ms).unwrap();
+        database
+            .enqueue_scan(root_id, ScanKind::Manual, base_ms + 1)
+            .unwrap();
         let lease = database
-            .lease_next_scan("board-session", 3, 100)
+            .lease_next_scan(session_id, base_ms + 2, base_ms + 100)
             .unwrap()
             .unwrap();
         database
@@ -651,7 +806,7 @@ mod tests {
                 &lease.run.id,
                 &lease.run.session_id,
                 &lease.run.lease_token,
-                4,
+                base_ms + 3,
             )
             .unwrap();
         let observations = files
@@ -669,7 +824,7 @@ mod tests {
                 &lease.run.id,
                 &lease.run.session_id,
                 &lease.run.lease_token,
-                5,
+                base_ms + 4,
                 &observations,
             )
             .unwrap();
@@ -678,7 +833,7 @@ mod tests {
                 &lease.run.id,
                 &lease.run.session_id,
                 &lease.run.lease_token,
-                6,
+                base_ms + 5,
             )
             .unwrap();
     }
@@ -1302,5 +1457,222 @@ mod tests {
             database.create_workflow_stage("overflow"),
             Err(StorageError::Conflict)
         ));
+    }
+    fn seeded_project_file(database: &mut Database) -> (String, String) {
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        (root.id, project_file_id)
+    }
+
+    #[test]
+    fn project_note_roundtrips_survives_restart_and_rescan_then_clears() {
+        let directory = BoardTestDirectory::new();
+        let (root_id, project_file_id) = {
+            let mut database = Database::open(directory.path()).unwrap();
+            let (root_id, project_file_id) = seeded_project_file(&mut database);
+            // A known file without a note reads as the empty note.
+            assert_eq!(
+                database.get_project_note(&project_file_id).unwrap(),
+                ProjectNote::empty(&project_file_id)
+            );
+            let saved = database
+                .set_project_note(
+                    &project_file_id,
+                    "  Bassline ideas  ",
+                    "Second bar needs a shorter tail.",
+                    1_700_000_000_000,
+                )
+                .unwrap();
+            assert_eq!(saved.title, "Bassline ideas");
+            assert_eq!(saved.body, "Second bar needs a shorter tail.");
+            assert_eq!(saved.updated_at_ms, Some(1_700_000_000_000));
+            // The derived plain text is heading, blank line, body.
+            let plain_text: String = database
+                .connection
+                .query_row(
+                    "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                    [&project_file_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                plain_text,
+                "Bassline ideas\n\nSecond bar needs a shorter tail."
+            );
+            let version: i64 = database
+                .connection
+                .query_row(
+                    "SELECT document_version FROM project_note WHERE project_file_id = ?1",
+                    [&project_file_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(version, PROJECT_NOTE_DOCUMENT_VERSION);
+            (root_id, project_file_id)
+        };
+
+        // Restart: reopening the same directory keeps the note, and a
+        // rescan publishing the same file does not touch it.
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap().title,
+            "Bassline ideas"
+        );
+        stage_scan_with_session(
+            &mut database,
+            &root_id,
+            &[("song.flp", 10, 10)],
+            "board-session-2",
+            100,
+        );
+        let after_rescan = database.get_project_note(&project_file_id).unwrap();
+        assert_eq!(after_rescan.title, "Bassline ideas");
+        assert_eq!(after_rescan.body, "Second bar needs a shorter tail.");
+
+        // Overwriting replaces the stamp; saving blank clears the row.
+        let overwritten = database
+            .set_project_note(&project_file_id, "Refined", "", 1_700_000_005_000)
+            .unwrap();
+        assert_eq!(overwritten.updated_at_ms, Some(1_700_000_005_000));
+        let cleared = database
+            .set_project_note(&project_file_id, "  ", " \n ", 1_700_000_010_000)
+            .unwrap();
+        assert_eq!(cleared, ProjectNote::empty(&project_file_id));
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            ProjectNote::empty(&project_file_id)
+        );
+        let rows: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn project_note_rejects_unknown_file_oversize_and_nul_without_writing() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        database
+            .set_project_note(&project_file_id, "Kept", "Body", 10)
+            .unwrap();
+
+        assert!(matches!(
+            database.get_project_note("missing-file"),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.set_project_note("missing-file", "T", "B", 11),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.set_project_note(
+                &project_file_id,
+                &"x".repeat(MAX_PROJECT_NOTE_TITLE_CHARS + 1),
+                "B",
+                11
+            ),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(
+                &project_file_id,
+                "T",
+                &"x".repeat(MAX_PROJECT_NOTE_BODY_CHARS + 1),
+                11
+            ),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "T\0T", "B", 11),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "T", "B", -1),
+            Err(StorageError::Conflict)
+        ));
+        // The exact bounds are accepted.
+        let at_bounds = database
+            .set_project_note(
+                &project_file_id,
+                &"t".repeat(MAX_PROJECT_NOTE_TITLE_CHARS),
+                &"b".repeat(MAX_PROJECT_NOTE_BODY_CHARS),
+                12,
+            )
+            .unwrap();
+        assert_eq!(
+            at_bounds.title.chars().count(),
+            MAX_PROJECT_NOTE_TITLE_CHARS
+        );
+        assert_eq!(at_bounds.body.chars().count(), MAX_PROJECT_NOTE_BODY_CHARS);
+        // The at-bounds save is what is stored now; the rejected writes
+        // above never reached the table.
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            at_bounds
+        );
+    }
+
+    #[test]
+    fn project_note_cascades_when_the_file_row_is_removed() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        database
+            .set_project_note(&project_file_id, "T", "B", 10)
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "DELETE FROM file_location WHERE project_file_id = ?1",
+                [&project_file_id],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute("DELETE FROM project_file WHERE id = ?1", [&project_file_id])
+            .unwrap();
+        assert!(matches!(
+            database.get_project_note(&project_file_id),
+            Err(StorageError::NotFound)
+        ));
+        let rows: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn upgrades_v12_to_latest_preserving_board_rows() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..12]).unwrap();
+            fixture.set_startup_view(crate::StartupView::Board).unwrap();
+            seeded_project_file(&mut fixture).1
+        };
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        assert_eq!(database.startup_view().unwrap(), crate::StartupView::Board);
+        assert_eq!(database.read_board().unwrap().entries.len(), 1);
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            ProjectNote::empty(&project_file_id)
+        );
+        database
+            .set_project_note(&project_file_id, "After upgrade", "Note", 20)
+            .unwrap();
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap().title,
+            "After upgrade"
+        );
     }
 }

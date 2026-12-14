@@ -10,6 +10,8 @@ import {
   isBoardStale,
   nextStageId,
   progressSegments,
+  PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_TITLE_MAX_LENGTH,
   type BoardAdapter,
   type BoardData,
   type BoardPresence,
@@ -648,6 +650,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                       }
                       updating={updating.has(project.projectFileId)}
                       dragging={draggingId === project.projectFileId}
+                      adapter={adapter}
                       onAdvance={() => void advance(project, stage.id)}
                       onDragStart={handleDragStart(project)}
                       onDragEnd={handleDragEnd}
@@ -798,6 +801,7 @@ function BoardCard({
   nextStageName,
   updating,
   dragging,
+  adapter,
   onAdvance,
   onDragStart,
   onDragEnd,
@@ -811,12 +815,15 @@ function BoardCard({
   readonly nextStageName: string | null;
   readonly updating: boolean;
   readonly dragging: boolean;
+  readonly adapter: BoardAdapter;
   readonly onAdvance: () => void;
   readonly onDragStart: (event: DragEvent) => void;
   readonly onDragEnd: () => void;
   readonly onMove: (targetStageId: string) => void;
   readonly onSaveProgress: (nextPercent: number) => void;
 }) {
+  const [noteOpen, setNoteOpen] = useState(false);
+  const notePanelId = `board-note-${project.locationId}`;
   const segments = progressSegments(project.progressPercent);
   const progressLabel =
     project.progressPercent === null
@@ -911,6 +918,22 @@ function BoardCard({
             <AppIcon icon={ArrowRight} size="small" />
           </button>
         )}
+        <button
+          aria-controls={notePanelId}
+          aria-expanded={noteOpen}
+          className="library-button library-button--secondary board-card__action board-card__note-toggle"
+          type="button"
+          onClick={() => setNoteOpen((open) => !open)}
+        >
+          Project note
+        </button>
+        {noteOpen && (
+          <ProjectNoteEditor
+            adapter={adapter}
+            panelId={notePanelId}
+            project={project}
+          />
+        )}
       </article>
     </li>
   );
@@ -989,5 +1012,148 @@ function ProgressEditor({
         </p>
       )}
     </form>
+  );
+}
+
+type NoteLoadState = "loading" | "error" | "ready";
+
+function formatNoteSavedDate(updatedAtMs: number | null): string | null {
+  if (updatedAtMs === null) return null;
+  const date = new Date(updatedAtMs);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+}
+
+function ProjectNoteEditor({
+  adapter,
+  panelId,
+  project,
+}: {
+  readonly adapter: BoardAdapter;
+  readonly panelId: string;
+  readonly project: BoardProject;
+}) {
+  const [loadState, setLoadState] = useState<NoteLoadState>("loading");
+  const [attempt, setAttempt] = useState(0);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [updatedAtMs, setUpdatedAtMs] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void adapter.getProjectNote(project.projectFileId).then(
+      (note) => {
+        if (!active) return;
+        setTitle(note.title);
+        setBody(note.body);
+        setUpdatedAtMs(note.updatedAtMs);
+        setLoadState("ready");
+      },
+      () => {
+        if (active) setLoadState("error");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [adapter, attempt, project.projectFileId]);
+
+  const save = async (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    setSaving(true);
+    setSaveError(false);
+    setSavedMessage(null);
+    try {
+      const saved = await adapter.setProjectNote(
+        project.projectFileId,
+        title,
+        body,
+      );
+      setTitle(saved.title);
+      setBody(saved.body);
+      setUpdatedAtMs(saved.updatedAtMs);
+      setSavedMessage(
+        saved.updatedAtMs === null ? "Note cleared." : "Note saved.",
+      );
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const savedDate = formatNoteSavedDate(updatedAtMs);
+  const titleId = `board-note-title-${project.locationId}`;
+  const bodyId = `board-note-body-${project.locationId}`;
+
+  return (
+    <section
+      aria-label={`Project note for ${project.fileName}`}
+      className="board-card__note"
+      id={panelId}
+    >
+      {loadState === "loading" && <p role="status">Loading note…</p>}
+      {loadState === "error" && (
+        <>
+          <p className="library-inline-error" role="alert">
+            The note could not be loaded.
+          </p>
+          <button
+            className="library-button library-button--secondary"
+            type="button"
+            onClick={() => {
+              setLoadState("loading");
+              setAttempt((count) => count + 1);
+            }}
+          >
+            Try again
+          </button>
+        </>
+      )}
+      {loadState === "ready" && (
+        <form onSubmit={(event) => void save(event)}>
+          <label className="index-field" htmlFor={titleId}>
+            <span>Note heading</span>
+            <input
+              id={titleId}
+              maxLength={PROJECT_NOTE_TITLE_MAX_LENGTH}
+              placeholder="Give this project a heading"
+              type="text"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
+          <label className="index-field" htmlFor={bodyId}>
+            <span>Note body</span>
+            <textarea
+              id={bodyId}
+              maxLength={PROJECT_NOTE_BODY_MAX_LENGTH}
+              placeholder="Bassline ideas, references, next steps"
+              rows={5}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+            />
+          </label>
+          {savedDate !== null && (
+            <p className="board-card__note-saved">Last saved {savedDate}</p>
+          )}
+          {savedMessage !== null && <p role="status">{savedMessage}</p>}
+          {saveError && (
+            <p className="library-inline-error" role="alert">
+              The note could not be saved. Try again.
+            </p>
+          )}
+          <button
+            className="library-button library-button--primary board-card__note-save"
+            disabled={saving}
+            type="submit"
+          >
+            {saving ? "Saving…" : "Save note"}
+          </button>
+        </form>
+      )}
+    </section>
   );
 }

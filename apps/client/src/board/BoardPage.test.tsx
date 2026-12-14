@@ -458,6 +458,9 @@ describe("BoardPage", () => {
         await Promise.resolve();
         throw new LibraryAdapterError("unavailable");
       },
+      getProjectNote: (projectFileId) => base.getProjectNote(projectFileId),
+      setProjectNote: (projectFileId, title, body) =>
+        base.setProjectNote(projectFileId, title, body),
     };
     renderBoard(failingProgress);
     const input = await screen.findByLabelText(
@@ -587,6 +590,12 @@ describe("BoardPage", () => {
         return Promise.reject(new Error("not used"));
       },
       deleteStage() {
+        return Promise.reject(new Error("not used"));
+      },
+      getProjectNote() {
+        return Promise.reject(new Error("not used"));
+      },
+      setProjectNote() {
         return Promise.reject(new Error("not used"));
       },
     };
@@ -860,5 +869,113 @@ describe("BoardPage", () => {
     expect(filterBoardProjects(projects, "kick", null)).toHaveLength(1);
     expect(filterBoardProjects(projects, "", "missing")).toHaveLength(1);
     expect(filterBoardProjects(projects, "bass", "present")).toHaveLength(0);
+  });
+
+  it("loads a saved note into the editor and saves edits", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+        }),
+      ],
+      notes: {
+        "song-a": {
+          title: "Bassline ideas",
+          body: "Second bar needs a shorter tail.",
+        },
+      },
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Project note",
+        expanded: false,
+      }),
+    );
+    const heading = await screen.findByLabelText("Note heading");
+    expect((heading as HTMLInputElement).value).toBe("Bassline ideas");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Note body").value).toBe(
+      "Second bar needs a shorter tail.",
+    );
+    expect(screen.getByText("Last saved 2023-11-14")).toBeTruthy();
+
+    await user.clear(screen.getByLabelText("Note body"));
+    await user.type(screen.getByLabelText("Note body"), "Second bar fixed.");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(await screen.findByText("Note saved.")).toBeTruthy();
+    expect(adapter.calls.setProjectNote).toBe(1);
+    const saved = await adapter.getProjectNote("song-a");
+    expect(saved.body).toBe("Second bar fixed.");
+    expect(saved.updatedAtMs).not.toBeNull();
+  });
+
+  it("creates a note from empty and clears it by saving blank fields", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-b" })],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-b.flp" });
+
+    await user.click(screen.getByRole("button", { name: "Project note" }));
+    await screen.findByLabelText("Note heading");
+    expect(screen.queryByText(/Last saved/)).toBeNull();
+
+    await user.type(screen.getByLabelText("Note heading"), "New idea");
+    await user.type(screen.getByLabelText("Note body"), "First sketch.");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(await screen.findByText("Note saved.")).toBeTruthy();
+
+    await user.clear(screen.getByLabelText("Note heading"));
+    await user.clear(screen.getByLabelText("Note body"));
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(await screen.findByText("Note cleared.")).toBeTruthy();
+    expect(await adapter.getProjectNote("song-b")).toEqual({
+      projectFileId: "song-b",
+      title: "",
+      body: "",
+      updatedAtMs: null,
+    });
+  });
+
+  it("shows a load error with retry and keeps the draft on a save error", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-c" })],
+    });
+    const originalGet = adapter.getProjectNote.bind(adapter);
+    let getAttempts = 0;
+    adapter.getProjectNote = async (projectFileId: string) => {
+      getAttempts += 1;
+      if (getAttempts === 1) throw new Error("load failed");
+      return originalGet(projectFileId);
+    };
+    adapter.setProjectNote = async () => {
+      await Promise.resolve();
+      throw new Error("save failed");
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-c.flp" });
+
+    await user.click(screen.getByRole("button", { name: "Project note" }));
+    expect(
+      await screen.findByText("The note could not be loaded."),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByLabelText("Note heading");
+
+    await user.type(screen.getByLabelText("Note body"), "Draft text");
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(
+      await screen.findByText("The note could not be saved. Try again."),
+    ).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Note body").value).toBe(
+      "Draft text",
+    );
   });
 });

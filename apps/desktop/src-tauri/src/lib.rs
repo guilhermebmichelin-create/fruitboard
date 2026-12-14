@@ -8,10 +8,10 @@ pub mod foundation;
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
 use foundation::board::{
-    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse,
+    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectNoteResponse,
     handle_create_board_stage, handle_delete_board_stage, handle_get_board,
-    handle_rename_board_stage, handle_reorder_board_stages, handle_set_board_progress,
-    handle_set_board_stage,
+    handle_get_project_note, handle_rename_board_stage, handle_reorder_board_stages,
+    handle_set_board_progress, handle_set_board_stage, handle_set_project_note,
 };
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
@@ -818,6 +818,22 @@ fn delete_board_stage(
 }
 
 #[tauri::command]
+fn get_project_note(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    handle_get_project_note(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn set_project_note(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    handle_set_project_note(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 async fn check_saved_samples(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -966,6 +982,8 @@ pub fn run() -> tauri::Result<()> {
             get_board,
             set_board_stage,
             set_board_progress,
+            get_project_note,
+            set_project_note,
             open_in_fl_studio,
             open_containing_folder,
             create_board_stage,

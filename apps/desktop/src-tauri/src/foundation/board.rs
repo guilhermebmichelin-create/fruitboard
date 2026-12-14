@@ -1,15 +1,19 @@
-//! Board workflow commands (migration 012 base, 013 stage configuration).
+//! Board workflow commands (migration 012 base, 013 stage configuration)
+//! and the persistent project note (migration 014).
 //!
 //! The Board reuses the Library's committed read model (`file_location` +
 //! `project_file` + current `metadata_snapshot`) and adds the manual
 //! stage/progress cell. No second source is created: stage defaults to ideia,
-//! presence mirrors the Library, and missing files are never hidden.
+//! presence mirrors the Library, and missing files are never hidden. The
+//! note commands read/write the one user-authored note per project file;
+//! note text crosses only this typed boundary and is never logged.
 
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardScanFreshness, Database,
-    MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, StorageError, WorkflowStage,
+    MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, MAX_PROJECT_NOTE_BODY_CHARS,
+    MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, StorageError, WorkflowStage,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -45,6 +49,13 @@ struct CreateBoardStageRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GetProjectNoteRequest {
+    schema_version: u64,
+    project_file_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RenameBoardStageRequest {
     schema_version: u64,
     stage_id: String,
@@ -64,6 +75,15 @@ struct DeleteBoardStageRequest {
     schema_version: u64,
     stage_id: String,
     replacement_stage_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetProjectNoteRequest {
+    schema_version: u64,
+    project_file_id: String,
+    title: String,
+    body: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -132,6 +152,18 @@ pub(crate) struct BoardResponse {
     total_projects: i64,
     truncated: bool,
     freshness: BoardFreshnessResponse,
+}
+
+/// One project file's persistent structured note (heading plus body).
+/// `updated_at_ms` is null exactly when no note is stored yet (or the note
+/// was cleared by saving a blank heading and body).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProjectNoteResponse {
+    project_file_id: String,
+    title: String,
+    body: String,
+    updated_at_ms: Option<i64>,
 }
 
 pub(crate) struct BoardService {
@@ -297,6 +329,41 @@ impl BoardService {
         let stages = database.list_workflow_stages().map_err(map_storage_error)?;
         Ok(to_board_stages_response(&stages))
     }
+
+    fn get_note(&self, project_file_id: String) -> Result<ProjectNoteResponse, AppError> {
+        if project_file_id.is_empty() || project_file_id.contains('\0') {
+            return Err(invalid_request());
+        }
+        let database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .get_project_note(&project_file_id)
+            .map(|note| to_note_response(&note))
+            .map_err(map_note_error)
+    }
+
+    fn set_note(
+        &self,
+        project_file_id: String,
+        title: String,
+        body: String,
+        updated_at_ms: i64,
+    ) -> Result<ProjectNoteResponse, AppError> {
+        if project_file_id.is_empty()
+            || project_file_id.contains('\0')
+            || title.contains('\0')
+            || body.contains('\0')
+            || title.chars().count() > MAX_PROJECT_NOTE_TITLE_CHARS
+            || body.chars().count() > MAX_PROJECT_NOTE_BODY_CHARS
+            || updated_at_ms < 0
+        {
+            return Err(invalid_request());
+        }
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .set_project_note(&project_file_id, &title, &body, updated_at_ms)
+            .map(|note| to_note_response(&note))
+            .map_err(map_note_error)
+    }
 }
 
 fn validate_stage_id(stage_id: &str) -> Result<(), AppError> {
@@ -340,6 +407,18 @@ fn map_stage_config_error(error: StorageError) -> AppError {
     }
 }
 
+fn map_note_error(error: fruitboard_storage::StorageError) -> AppError {
+    match error {
+        fruitboard_storage::StorageError::NotFound => {
+            AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+        }
+        // The storage writer repeats the bounds; a conflict there is the
+        // same fixed invalid-request surface the command validates first.
+        fruitboard_storage::StorageError::Conflict => invalid_request(),
+        other => map_storage_error(other),
+    }
+}
+
 fn to_board_stage(stage: &WorkflowStage) -> BoardStageResponse {
     BoardStageResponse {
         id: stage.id.clone(),
@@ -353,6 +432,15 @@ fn to_board_stage(stage: &WorkflowStage) -> BoardStageResponse {
 fn to_board_stages_response(stages: &[WorkflowStage]) -> BoardStagesResponse {
     BoardStagesResponse {
         stages: stages.iter().map(to_board_stage).collect(),
+    }
+}
+
+fn to_note_response(note: &ProjectNote) -> ProjectNoteResponse {
+    ProjectNoteResponse {
+        project_file_id: note.project_file_id.clone(),
+        title: note.title.clone(),
+        body: note.body.clone(),
+        updated_at_ms: note.updated_at_ms,
     }
 }
 
@@ -506,6 +594,40 @@ pub(crate) fn handle_delete_board_stage(
             return Err(invalid_request());
         }
         board.delete_stage(request.stage_id, request.replacement_stage_id)
+    })
+}
+
+pub(crate) fn handle_get_project_note(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    commands.execute("get_project_note", move || {
+        let request: GetProjectNoteRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.get_note(request.project_file_id)
+    })
+}
+
+pub(crate) fn handle_set_project_note(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    commands.execute("set_project_note", move || {
+        let request: SetProjectNoteRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        let updated_at_ms = i64::try_from(commands.now_millis()).map_err(|_| storage_failed())?;
+        board.set_note(
+            request.project_file_id,
+            request.title,
+            request.body,
+            updated_at_ms,
+        )
     })
 }
 
@@ -924,5 +1046,143 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(unknown_delete["error"]["code"], "not_found");
+    }
+
+    #[test]
+    fn project_note_get_set_clear_roundtrip_with_fixed_diagnostics() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+
+        // A known file with no note yet reads as the empty note.
+        let (commands, _) = runtime();
+        let empty = serde_json::to_value(handle_get_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(empty["status"], "ok");
+        assert_eq!(empty["data"]["title"], "");
+        assert_eq!(empty["data"]["body"], "");
+        assert!(empty["data"]["updatedAtMs"].is_null());
+
+        // The fake clock stamps the save deterministically.
+        let (commands, _) = runtime();
+        let saved = serde_json::to_value(handle_set_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Bassline ideas",
+                "body": "Second bar needs a shorter tail.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(saved["status"], "ok");
+        assert_eq!(saved["data"]["title"], "Bassline ideas");
+        assert_eq!(saved["data"]["updatedAtMs"], 1_234);
+
+        let (commands, _) = runtime();
+        let loaded = serde_json::to_value(handle_get_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(loaded["data"]["body"], "Second bar needs a shorter tail.");
+
+        // Saving a blank heading and body clears the stored note.
+        let (commands, _) = runtime();
+        let cleared = serde_json::to_value(handle_set_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "",
+                "body": "",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(cleared["status"], "ok");
+        assert!(cleared["data"]["updatedAtMs"].is_null());
+
+        // Unknown files are the fixed not_found envelope on both commands.
+        for envelope in [
+            serde_json::to_value(handle_get_project_note(
+                &runtime().0,
+                &board,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "missing-file",
+                })),
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_set_project_note(
+                &runtime().0,
+                &board,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "missing-file",
+                    "title": "T",
+                    "body": "B",
+                })),
+            ))
+            .unwrap(),
+        ] {
+            assert_eq!(envelope["error"]["code"], "not_found");
+        }
+
+        // Oversize text, unknown fields, and a wrong schema version are
+        // invalid_request and never reach the note text in a diagnostic.
+        let oversize_body = "x".repeat(MAX_PROJECT_NOTE_BODY_CHARS + 1);
+        let (commands, _) = runtime();
+        let oversize = serde_json::to_value(handle_set_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "T",
+                "body": oversize_body,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(oversize["error"]["code"], "invalid_request");
+
+        let (commands, _) = runtime();
+        let malformed = serde_json::to_value(handle_set_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "T",
+                "body": "B",
+                "extra": true,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(malformed["error"]["code"], "invalid_request");
+
+        let (commands, _) = runtime();
+        let wrong_version = serde_json::to_value(handle_get_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 2,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(wrong_version["error"]["code"], "invalid_request");
     }
 }

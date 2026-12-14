@@ -8,6 +8,8 @@ import {
   REORDER_BOARD_STAGES_COMMAND,
   createNativeBoardAdapter,
   GET_BOARD_COMMAND,
+  GET_PROJECT_NOTE_COMMAND,
+  SET_PROJECT_NOTE_COMMAND,
 } from "./native";
 import type { BoardData } from "./contracts";
 
@@ -300,5 +302,58 @@ describe("createNativeBoardAdapter", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     stop?.();
     expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads and writes the project note with the typed commands", async () => {
+    const note = {
+      projectFileId: "file-1",
+      title: "Bassline ideas",
+      body: "Second bar needs a shorter tail.",
+      updatedAtMs: 1_700_000_000_000,
+    };
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: note,
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.getProjectNote("file-1")).resolves.toEqual(note);
+    expect(invoke).toHaveBeenCalledWith(GET_PROJECT_NOTE_COMMAND, {
+      request: { schemaVersion: 1, projectFileId: "file-1" },
+    });
+    await expect(
+      adapter.setProjectNote("file-1", "Bassline ideas", "Updated body."),
+    ).resolves.toEqual(note);
+    expect(invoke).toHaveBeenCalledWith(SET_PROJECT_NOTE_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        projectFileId: "file-1",
+        title: "Bassline ideas",
+        body: "Updated body.",
+      },
+    });
+  });
+
+  it("rejects oversize note edits and malformed note payloads locally", async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { projectFileId: "file-1", title: 42, body: "", updatedAtMs: null },
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.getProjectNote("file-1")).rejects.toMatchObject({
+      code: "internal",
+    });
+    await expect(
+      adapter.setProjectNote("file-1", "", "x".repeat(20_001)),
+    ).rejects.toMatchObject({ code: "internal" });
+    // The oversize edit never reached the transport.
+    expect(invoke).toHaveBeenCalledTimes(1);
+    await expect(adapter.getProjectNote("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 });

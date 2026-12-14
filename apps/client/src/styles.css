@@ -2263,7 +2263,8 @@
   }
 
   .board-card__field select,
-  .board-card__progress-row input {
+  .board-card__progress-row input,
+  .board-card__note textarea {
     min-inline-size: 0;
     inline-size: 100%;
     min-block-size: var(--control-size-compact);
@@ -2273,6 +2274,10 @@
     background: var(--color-canvas);
     color: var(--color-text);
     font: inherit;
+  }
+
+  .board-card__note textarea {
+    resize: vertical;
   }
 
   .board-card__progress-row {
@@ -2297,6 +2302,28 @@
 
   .board-card__action {
     margin-block-start: var(--space-3);
+  }
+
+  .board-card__note-toggle {
+    margin-block-start: var(--space-2);
+  }
+
+  .board-card__note {
+    margin-block-start: var(--space-3);
+  }
+
+  .board-card__note form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .board-card__note-saved {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
+  .board-card__note-save {
+    inline-size: 100%;
   }
 
   .board-hint {

@@ -6,10 +6,14 @@ import {
   parseBoardData,
   parseBoardProject,
   parseBoardStages,
+  parseProjectNote,
+  PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_TITLE_MAX_LENGTH,
   type BoardAdapter,
   type BoardData,
   type BoardProject,
   type BoardStage,
+  type ProjectNote,
 } from "./contracts";
 
 export const GET_BOARD_COMMAND = "get_board";
@@ -19,6 +23,8 @@ export const CREATE_BOARD_STAGE_COMMAND = "create_board_stage";
 export const RENAME_BOARD_STAGE_COMMAND = "rename_board_stage";
 export const REORDER_BOARD_STAGES_COMMAND = "reorder_board_stages";
 export const DELETE_BOARD_STAGE_COMMAND = "delete_board_stage";
+export const GET_PROJECT_NOTE_COMMAND = "get_project_note";
+export const SET_PROJECT_NOTE_COMMAND = "set_project_note";
 
 export const GET_BOARD_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -264,6 +270,48 @@ export function createNativeBoardAdapter(
           },
         },
         parseBoardStages,
+      );
+    },
+    async getProjectNote(projectFileId: string): Promise<ProjectNote> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        GET_PROJECT_NOTE_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+          },
+        },
+        parseProjectNote,
+      );
+    },
+    async setProjectNote(
+      projectFileId: string,
+      title: string,
+      body: string,
+    ): Promise<ProjectNote> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      if (
+        title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
+        body.length > PROJECT_NOTE_BODY_MAX_LENGTH
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        SET_PROJECT_NOTE_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            title,
+            body,
+          },
+        },
+        parseProjectNote,
       );
     },
   };
