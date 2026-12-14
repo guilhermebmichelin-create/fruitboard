@@ -310,11 +310,12 @@ export function isBoardStale(freshness: BoardFreshness): boolean {
   );
 }
 
-/** Deterministic UTC label used by the Board freshness line. */
+/** Deterministic UTC label used by the Board freshness line, with seconds so
+ * sub-minute scan races stay distinguishable. */
 export function formatBoardTime(value: string): string {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return "unknown time";
-  return `${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  return `${new Date(timestamp).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
 
 export function parseBoardStages(value: unknown): readonly BoardStage[] {
