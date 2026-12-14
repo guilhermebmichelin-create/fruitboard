@@ -46,16 +46,15 @@ Status: **Phase 5 item 8, ready for review.**
 
 ## Migration number
 
-- This slice ships `016_activity_timeline.sql`. The number was verified
-  live against open PRs at authoring time and re-verified after rebasing
-  onto `13def76`: `013` has since landed on `main` via #471 (stage
-  configuration), `014` is still taken by in-flight #475 (project note),
-  and `015` by in-flight #480 (journal). `016` is the next free number
-  and this file collides with none of them. The runner applies pending
-  migrations in ledger order, so this file lands after 013-015 whenever
-  they merge; no renumbering of any PR is needed.
+- This slice ships `018_activity_timeline.sql`. It originally claimed
+  `016`, but `016_project_tasks` landed first via #481, so after
+  rebasing onto that merge this file was renumbered to `018`: `015`
+  landed via #480 (journal), `016` via #481 (project tasks), and `017`
+  landed via #472 (board quick fields). The runner applies pending
+  migrations in ledger order, so this entry stays last positionally
+  after `017`.
 - The insert path tolerates a missing ledger: upgrade tests legitimately
-  exercise older code paths against pre-016 schemas before the migration
+  exercise older code paths against pre-018 schemas before the migration
   applies, so those mutations succeed without recording history instead
   of failing. Production always migrates before serving commands, so a
   missing ledger means history is not enabled yet. History resumes with
@@ -63,7 +62,7 @@ Status: **Phase 5 item 8, ready for review.**
 
 ## Files
 
-- `crates/storage-sqlite/migrations/016_activity_timeline.sql` — the
+- `crates/storage-sqlite/migrations/018_activity_timeline.sql` — the
   `activity_event` STRICT ledger plus the per-project time index.
 - `crates/storage-sqlite/src/activity.rs` — closed event/actor types,
   payload builders, transactional insert with dedupe, bounded keyset

@@ -8,9 +8,9 @@
 -- shipped schema owns (the same interim convention as project_board_state);
 -- it becomes the logical project_id when the Phase 4 entity exists.
 -- Journal/tasks payloads are separate Phase 5 items and are not stored here.
--- Numbered 016: 013 landed via #471, 014 via #475, and 015 is claimed by
--- in-flight #480. Open PR #481 also claims 016; landing order decides the
--- final number and this file is not renumbered here.
+-- Numbered 018: 015 landed via #480, 016_project_tasks landed via #481,
+-- and 017_board_quick_fields landed via #472. This entry stays last
+-- positionally after 017.
 CREATE TABLE activity_event (
     id TEXT PRIMARY KEY CHECK (length(id) > 0),
     project_file_id TEXT NOT NULL REFERENCES project_file(id) ON DELETE CASCADE,

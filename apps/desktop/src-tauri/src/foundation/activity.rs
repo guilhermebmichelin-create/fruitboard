@@ -1,4 +1,4 @@
-//! Per-project semantic timeline (migration 016 read side).
+//! Per-project semantic timeline (migration 018 read side).
 //!
 //! The timeline is history, not state: board stage/progress changes and
 //! completed-scan file transitions recorded atomically with their mutation.

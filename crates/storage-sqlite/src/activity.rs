@@ -1,4 +1,4 @@
-//! Semantic activity events and the per-project timeline (migration 016).
+//! Semantic activity events and the per-project timeline (migration 018).
 //!
 //! Only meaningful user/history events are stored here: board stage/progress
 //! changes and completed-scan file transitions (`discovered`, `scan_missing`,
@@ -218,7 +218,7 @@ pub(crate) fn insert_activity_event_tx(
     transaction: &Transaction<'_>,
     event: &NewActivityEvent<'_>,
 ) -> Result<()> {
-    // The ledger may not exist yet when this runs against a pre-016 schema
+    // The ledger may not exist yet when this runs against a pre-018 schema
     // during a forward-upgrade test: fixtures legitimately exercise older
     // code paths before the migration applies. Production always migrates
     // before serving commands, so a missing ledger means history is not
@@ -488,7 +488,7 @@ mod tests {
     }
 
     #[test]
-    fn migration_016_upgrades_v12_preserving_rows_with_empty_timeline() {
+    fn migration_018_upgrades_v12_preserving_rows_with_empty_timeline() {
         use crate::migrations::MIGRATIONS;
         let directory = ActivityTestDirectory::new();
         {
