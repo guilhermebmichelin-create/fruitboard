@@ -11,8 +11,8 @@ use foundation::board::{
     BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectDetailResponse,
     ProjectNoteResponse, handle_create_board_stage, handle_delete_board_stage, handle_get_board,
     handle_get_project_detail, handle_get_project_note, handle_rename_board_stage,
-    handle_reorder_board_stages, handle_set_board_progress, handle_set_board_stage,
-    handle_set_project_note,
+    handle_reorder_board_stages, handle_set_board_fields, handle_set_board_progress,
+    handle_set_board_stage, handle_set_board_tags, handle_set_project_note,
 };
 use foundation::journal::{
     JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
@@ -937,6 +937,22 @@ fn get_journal_history(
 }
 
 #[tauri::command]
+fn set_board_fields(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardProjectResponse> {
+    handle_set_board_fields(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn set_board_tags(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardProjectResponse> {
+    handle_set_board_tags(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 async fn check_saved_samples(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1098,6 +1114,8 @@ pub fn run() -> tauri::Result<()> {
             set_task_completed,
             delete_project_task,
             reorder_project_tasks,
+            set_board_fields,
+            set_board_tags,
             open_in_fl_studio,
             open_containing_folder,
             create_board_stage,

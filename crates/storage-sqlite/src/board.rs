@@ -1,11 +1,14 @@
-//! Board workflow state (migration 012 base, 013 stage configuration) and
-//! the persistent project note (migration 014).
+//! Board workflow state (migrations 012-014 slice, 017 quick-fields cell,
+//! plus the persistent project note): lanes, stage configuration, the
+//! file-scoped manual cells and tags, and the per-file note.
 //!
 //! `workflow_stage` holds the five seeded sequencer lanes plus any custom
-//! stages added later. Manual stage/progress live in `project_board_state`,
-//! keyed by `project_file_id`
+//! stages added later. Manual stage/progress/rating/priority/favorite/
+//! disposition live in `project_board_state`, keyed by `project_file_id`
 //! (the smallest honest identity the shipped schema owns for a discovered
-//! file). Extracted facts stay in immutable `metadata_snapshot` payloads;
+//! file). File-level tags live in `tag` + `project_file_tag` for the same
+//! reason until logical project grouping (Phase 4) lands. Extracted facts
+//! stay in immutable `metadata_snapshot` payloads;
 //! this module only reads two display scalars (base tempo, FL time counter)
 //! for the Board cards and never writes them. The project note is
 //! user-authored text (heading plus body), so it lives here beside the
@@ -16,6 +19,10 @@ use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 
 pub const BOARD_STAGE_IDEA: &str = "ws_idea";
+/// Maximum tags stored per project file (writer-enforced bound).
+pub const MAX_TAGS_PER_FILE: usize = 24;
+/// Maximum tag display/normalized length in characters.
+pub const MAX_TAG_DISPLAY_LEN: usize = 40;
 
 /// Hard ceiling for cards returned from one workflow lane in a single Board
 /// read. The Board is a bounded read model: totals still report the exact lane
@@ -65,6 +72,11 @@ pub struct BoardEntry {
     pub presence: String,
     pub stage_id: String,
     pub progress_percent: Option<i64>,
+    pub rating: Option<i64>,
+    pub priority: String,
+    pub is_favorite: bool,
+    pub disposition: String,
+    pub tags: Vec<String>,
     pub bpm: Option<f64>,
     pub fl_time_ms: Option<i64>,
 }
@@ -132,6 +144,54 @@ impl ProjectNote {
             format!("{title}\n\n{body}")
         }
     }
+}
+
+/// Partial manual-field update. Every field is optional; at least one must
+/// be `Some`. `rating: Some(None)` clears the rating.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BoardFieldUpdate {
+    pub rating: Option<Option<i64>>,
+    pub priority: Option<String>,
+    pub is_favorite: Option<bool>,
+    pub disposition: Option<String>,
+}
+
+/// Manual quick fields read back with [`Database::get_project_board_fields`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoardQuickFields {
+    pub rating: Option<i64>,
+    pub priority: String,
+    pub is_favorite: bool,
+    pub disposition: String,
+    pub tags: Vec<String>,
+}
+
+fn valid_priority(value: &str) -> bool {
+    matches!(value, "none" | "low" | "medium" | "high")
+}
+
+fn valid_disposition(value: &str) -> bool {
+    matches!(value, "normal" | "abandoned" | "deprecated")
+}
+
+/// Normalized tag identity: trimmed and lowercased. Returns `None` when the
+/// input is empty after trimming, too long, or contains control/NUL bytes.
+pub fn normalize_tag_name(input: &str) -> Option<String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.chars().count() > MAX_TAG_DISPLAY_LEN {
+        return None;
+    }
+    if trimmed.chars().any(|c| c.is_control()) {
+        return None;
+    }
+    let normalized = trimmed.to_lowercase();
+    if normalized.chars().count() > MAX_TAG_DISPLAY_LEN {
+        return None;
+    }
+    Some(normalized)
 }
 
 fn stage_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkflowStage> {
@@ -453,11 +513,255 @@ impl Database {
             })
     }
 
+    pub fn get_project_board_fields(&self, project_file_id: &str) -> Result<BoardQuickFields> {
+        Self::require_project_file(&self.connection, project_file_id)?;
+        let row: (Option<i64>, Option<String>, Option<i64>, Option<String>) = self
+            .connection
+            .query_row(
+                "SELECT rating, priority, is_favorite, disposition FROM project_board_state
+                 WHERE project_file_id = ?1",
+                [project_file_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
+                other => other.into(),
+            })?;
+        Ok(BoardQuickFields {
+            rating: row.0,
+            priority: row.1.unwrap_or_else(|| "none".to_owned()),
+            is_favorite: row.2.unwrap_or(0) == 1,
+            disposition: row.3.unwrap_or_else(|| "normal".to_owned()),
+            tags: self.project_file_tags(project_file_id)?,
+        })
+    }
+
+    fn ensure_board_row(
+        transaction: &rusqlite::Transaction<'_>,
+        project_file_id: &str,
+    ) -> Result<()> {
+        transaction.execute(
+            "INSERT INTO project_board_state (project_file_id, workflow_stage_id)
+             VALUES (?1, COALESCE((SELECT workflow_stage_id FROM project_board_state
+                                   WHERE project_file_id = ?1), 'ws_idea'))
+             ON CONFLICT (project_file_id) DO NOTHING",
+            rusqlite::params![project_file_id],
+        )?;
+        Self::require_stage(
+            transaction,
+            &transaction.query_row(
+                "SELECT workflow_stage_id FROM project_board_state WHERE project_file_id = ?1",
+                [project_file_id],
+                |row| row.get::<_, String>(0),
+            )?,
+        )?;
+        Ok(())
+    }
+
+    /// Atomic partial update of rating/priority/favorite/disposition. At
+    /// least one field must be `Some`; `rating: Some(None)` clears it.
+    pub fn set_project_fields(
+        &mut self,
+        project_file_id: &str,
+        update: &BoardFieldUpdate,
+    ) -> Result<()> {
+        if update.rating.is_none()
+            && update.priority.is_none()
+            && update.is_favorite.is_none()
+            && update.disposition.is_none()
+        {
+            return Err(StorageError::Conflict);
+        }
+        if let Some(Some(value)) = update.rating
+            && !(1..=5).contains(&value)
+        {
+            return Err(StorageError::Conflict);
+        }
+        if let Some(priority) = update.priority.as_deref()
+            && !valid_priority(priority)
+        {
+            return Err(StorageError::Conflict);
+        }
+        if let Some(disposition) = update.disposition.as_deref()
+            && !valid_disposition(disposition)
+        {
+            return Err(StorageError::Conflict);
+        }
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            Self::ensure_board_row(transaction, project_file_id)?;
+            if let Some(rating) = update.rating {
+                transaction.execute(
+                    "UPDATE project_board_state SET rating = ?2 WHERE project_file_id = ?1",
+                    rusqlite::params![project_file_id, rating],
+                )?;
+            }
+            if let Some(priority) = update.priority.as_deref() {
+                transaction.execute(
+                    "UPDATE project_board_state SET priority = ?2 WHERE project_file_id = ?1",
+                    rusqlite::params![project_file_id, priority],
+                )?;
+            }
+            if let Some(favorite) = update.is_favorite {
+                transaction.execute(
+                    "UPDATE project_board_state SET is_favorite = ?2 WHERE project_file_id = ?1",
+                    rusqlite::params![project_file_id, i64::from(favorite)],
+                )?;
+            }
+            if let Some(disposition) = update.disposition.as_deref() {
+                transaction.execute(
+                    "UPDATE project_board_state SET disposition = ?2 WHERE project_file_id = ?1",
+                    rusqlite::params![project_file_id, disposition],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_project_rating(&mut self, project_file_id: &str, rating: Option<i64>) -> Result<()> {
+        self.set_project_fields(
+            project_file_id,
+            &BoardFieldUpdate {
+                rating: Some(rating),
+                ..BoardFieldUpdate::default()
+            },
+        )
+    }
+
+    pub fn set_project_priority(&mut self, project_file_id: &str, priority: &str) -> Result<()> {
+        self.set_project_fields(
+            project_file_id,
+            &BoardFieldUpdate {
+                priority: Some(priority.to_owned()),
+                ..BoardFieldUpdate::default()
+            },
+        )
+    }
+
+    pub fn set_project_favorite(&mut self, project_file_id: &str, favorite: bool) -> Result<()> {
+        self.set_project_fields(
+            project_file_id,
+            &BoardFieldUpdate {
+                is_favorite: Some(favorite),
+                ..BoardFieldUpdate::default()
+            },
+        )
+    }
+
+    pub fn set_project_disposition(
+        &mut self,
+        project_file_id: &str,
+        disposition: &str,
+    ) -> Result<()> {
+        self.set_project_fields(
+            project_file_id,
+            &BoardFieldUpdate {
+                disposition: Some(disposition.to_owned()),
+                ..BoardFieldUpdate::default()
+            },
+        )
+    }
+
+    fn project_file_tags(&self, project_file_id: &str) -> Result<Vec<String>> {
+        let mut statement = self.connection.prepare(
+            "SELECT t.display_name FROM tag AS t
+             JOIN project_file_tag AS ft ON ft.tag_id = t.id
+             WHERE ft.project_file_id = ?1
+             ORDER BY t.normalized_name, t.display_name",
+        )?;
+        let rows = statement
+            .query_map([project_file_id], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Replace the file's tag list. Names are trimmed/lowercased for
+    /// identity; the first-seen display spelling wins. Bounded to
+    /// `MAX_TAGS_PER_FILE` names of `MAX_TAG_DISPLAY_LEN` characters.
+    pub fn set_project_tags(&mut self, project_file_id: &str, tags: &[String]) -> Result<()> {
+        let mut normalized: Vec<(String, String)> = Vec::new();
+        for raw in tags {
+            let Some(key) = normalize_tag_name(raw) else {
+                return Err(StorageError::Conflict);
+            };
+            if normalized.iter().any(|(existing, _)| existing == &key) {
+                continue;
+            }
+            normalized.push((key, raw.trim().to_owned()));
+        }
+        if normalized.len() > MAX_TAGS_PER_FILE {
+            return Err(StorageError::Conflict);
+        }
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            let mut keep_ids: Vec<String> = Vec::with_capacity(normalized.len());
+            for (key, display) in &normalized {
+                let tag_id: Option<String> = transaction
+                    .query_row(
+                        "SELECT id FROM tag WHERE normalized_name = ?1",
+                        [key.as_str()],
+                        |row| row.get(0),
+                    )
+                    .map(Some)
+                    .or_else(|error| match error {
+                        rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                        other => Err(other),
+                    })?;
+                let tag_id = match tag_id {
+                    Some(id) => id,
+                    None => {
+                        let id = uuid::Uuid::now_v7().to_string();
+                        transaction.execute(
+                            "INSERT INTO tag (id, display_name, normalized_name)
+                             VALUES (?1, ?2, ?3)",
+                            rusqlite::params![id, display.as_str(), key.as_str()],
+                        )?;
+                        id
+                    }
+                };
+                transaction.execute(
+                    "INSERT OR IGNORE INTO project_file_tag (project_file_id, tag_id)
+                     VALUES (?1, ?2)",
+                    rusqlite::params![project_file_id, tag_id],
+                )?;
+                keep_ids.push(tag_id);
+            }
+            // Remove joins that are no longer wanted, one checked row at a
+            // time instead of interpolated SQL.
+            let stale_ids: Vec<String> = {
+                let mut statement = transaction
+                    .prepare("SELECT tag_id FROM project_file_tag WHERE project_file_id = ?1")?;
+                statement
+                    .query_map([project_file_id], |row| row.get(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            for stale_id in stale_ids {
+                if !keep_ids.contains(&stale_id) {
+                    transaction.execute(
+                        "DELETE FROM project_file_tag
+                         WHERE project_file_id = ?1 AND tag_id = ?2",
+                        rusqlite::params![project_file_id, stale_id],
+                    )?;
+                }
+            }
+            // Drop tags that no longer tag any file.
+            transaction.execute(
+                "DELETE FROM tag WHERE id NOT IN (SELECT tag_id FROM project_file_tag)",
+                [],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Bounded Board read model: at most
     /// [`BOARD_CARDS_PER_COLUMN_LIMIT`] tracked locations per effective
-    /// workflow lane (present and missing), plus exact per-lane totals. A
-    /// missing manual cell defaults to the idea lane (or to the first stage if that
-    /// lane was deleted); an unknown stage (only possible through a tampered
+    /// workflow lane (present and missing) with file-level manual
+    /// stage/progress/quick fields (defaulting to
+    /// ideia/unset/none/not-favorite/normal) and the current snapshot's
+    /// display scalars when available, plus exact per-lane totals. A
+    /// missing manual cell defaults to the idea lane (or to the first stage
+    /// if that lane was deleted); an unknown stage (only possible through a
+    /// tampered
     /// ledger) falls back to the first stage by rank instead, so a card is
     /// never hidden.
     /// Detached history (root removed) is excluded, mirroring the
@@ -473,6 +777,10 @@ impl Database {
                         fl.relative_path, fl.byte_size, fl.modified_at_ns, fl.presence,
                         {placeholder} AS stage_id,
                         bs.progress_percent,
+                        bs.rating,
+                        COALESCE(bs.priority, 'none') AS priority,
+                        COALESCE(bs.is_favorite, 0) AS is_favorite,
+                        COALESCE(bs.disposition, 'normal') AS disposition,
                         json_extract(ms.payload_json, '$.baseTempoBpm.value') AS bpm,
                         json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value') AS fl_time_ms,
                         ROW_NUMBER() OVER (
@@ -495,6 +803,7 @@ impl Database {
              SELECT location_id, project_file_id, scan_root_id,
                     display_name, canonical_path, relative_path, byte_size,
                     modified_at_ns, presence, stage_id, progress_percent,
+                    rating, priority, is_favorite, disposition,
                     bpm, fl_time_ms
              FROM ranked
              WHERE column_rank <= ?1
@@ -516,11 +825,21 @@ impl Database {
                 presence: row.get(8)?,
                 stage_id: row.get(9)?,
                 progress_percent: row.get(10)?,
-                bpm: row.get::<_, Option<f64>>(11)?,
-                fl_time_ms: row.get::<_, Option<i64>>(12)?,
+                rating: row.get(11)?,
+                priority: row.get(12)?,
+                is_favorite: row.get::<_, i64>(13)? == 1,
+                disposition: row.get(14)?,
+                tags: Vec::new(),
+                bpm: row.get::<_, Option<f64>>(15)?,
+                fl_time_ms: row.get::<_, Option<i64>>(16)?,
             })
         })?;
-        let entries = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut entries = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        // Tags are a second bounded lookup per file (at most
+        // BOARD_CARDS_PER_COLUMN_LIMIT cards per lane, so this stays small).
+        for entry in &mut entries {
+            entry.tags = self.project_file_tags(&entry.project_file_id)?;
+        }
 
         let counts_sql = format!(
             "SELECT {placeholder} AS stage_id, count(*)
@@ -567,7 +886,8 @@ impl Database {
         if project_file_id.is_empty() || project_file_id.contains('\0') {
             return Err(StorageError::NotFound);
         }
-        self.connection
+        let mut entry = self
+            .connection
             .query_row(
                 "SELECT fl.id, fl.project_file_id, fl.scan_root_id,
                         sr.display_name, sr.canonical_path,
@@ -576,6 +896,10 @@ impl Database {
                              (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1)
                              ELSE ws.id END,
                         bs.progress_percent,
+                        bs.rating,
+                        COALESCE(bs.priority, 'none'),
+                        COALESCE(bs.is_favorite, 0),
+                        COALESCE(bs.disposition, 'normal'),
                         json_extract(ms.payload_json, '$.baseTempoBpm.value'),
                         json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value')
                  FROM file_location AS fl
@@ -608,15 +932,22 @@ impl Database {
                         presence: row.get(8)?,
                         stage_id: row.get(9)?,
                         progress_percent: row.get(10)?,
-                        bpm: row.get::<_, Option<f64>>(11)?,
-                        fl_time_ms: row.get::<_, Option<i64>>(12)?,
+                        rating: row.get(11)?,
+                        priority: row.get(12)?,
+                        is_favorite: row.get::<_, i64>(13)? == 1,
+                        disposition: row.get(14)?,
+                        tags: Vec::new(),
+                        bpm: row.get::<_, Option<f64>>(15)?,
+                        fl_time_ms: row.get::<_, Option<i64>>(16)?,
                     })
                 },
             )
             .map_err(|error| match error {
                 rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
                 other => other.into(),
-            })
+            })?;
+        entry.tags = self.project_file_tags(&entry.project_file_id)?;
+        Ok(entry)
     }
 
     /// Every committed location for one project file, in the same stable
@@ -637,6 +968,10 @@ impl Database {
                          (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1)
                          ELSE ws.id END,
                     bs.progress_percent,
+                    bs.rating,
+                    COALESCE(bs.priority, 'none'),
+                    COALESCE(bs.is_favorite, 0),
+                    COALESCE(bs.disposition, 'normal'),
                     json_extract(ms.payload_json, '$.baseTempoBpm.value'),
                     json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value')
              FROM file_location AS fl
@@ -668,12 +1003,22 @@ impl Database {
                 presence: row.get(8)?,
                 stage_id: row.get(9)?,
                 progress_percent: row.get(10)?,
-                bpm: row.get::<_, Option<f64>>(11)?,
-                fl_time_ms: row.get::<_, Option<i64>>(12)?,
+                rating: row.get(11)?,
+                priority: row.get(12)?,
+                is_favorite: row.get::<_, i64>(13)? == 1,
+                disposition: row.get(14)?,
+                tags: Vec::new(),
+                bpm: row.get::<_, Option<f64>>(15)?,
+                fl_time_ms: row.get::<_, Option<i64>>(16)?,
             })
         })?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(StorageError::from)
+        let mut entries = rows
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(StorageError::from)?;
+        for entry in &mut entries {
+            entry.tags = self.project_file_tags(&entry.project_file_id)?;
+        }
+        Ok(entries)
     }
 
     /// Freshness marker for the committed Board projection. `scanned_roots`
@@ -991,6 +1336,59 @@ mod tests {
     }
 
     #[test]
+    fn upgrades_v12_to_latest_with_quick_field_defaults() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..12]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
+            // The v12 schema has no quick-field columns, so the new
+            // `read_board` reader cannot run until after the upgrade.
+            // Read the single file id with plain SQL that is valid on v12.
+            let id: String = fixture
+                .connection
+                .query_row("SELECT id FROM project_file LIMIT 1", [], |row| row.get(0))
+                .unwrap();
+            fixture.set_project_progress(&id, Some(40)).unwrap();
+            id
+        };
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        let read = database.read_board().unwrap();
+        assert_eq!(read.entries.len(), 1);
+        assert_eq!(read.entries[0].project_file_id, project_file_id);
+        // Progress survives; new quick fields take safe defaults.
+        assert_eq!(read.entries[0].progress_percent, Some(40));
+        assert_eq!(read.entries[0].rating, None);
+        assert_eq!(read.entries[0].priority, "none");
+        assert!(!read.entries[0].is_favorite);
+        assert_eq!(read.entries[0].disposition, "normal");
+        assert!(read.entries[0].tags.is_empty());
+        // New writers work on the migrated row.
+        database
+            .set_project_fields(
+                &project_file_id,
+                &BoardFieldUpdate {
+                    rating: Some(Some(5)),
+                    priority: Some("high".to_owned()),
+                    is_favorite: Some(true),
+                    disposition: Some("normal".to_owned()),
+                },
+            )
+            .unwrap();
+        database
+            .set_project_tags(&project_file_id, &["Demo".to_owned()])
+            .unwrap();
+        let again = database.get_board_entry(&project_file_id).unwrap();
+        assert_eq!(again.rating, Some(5));
+        assert_eq!(again.tags, vec!["Demo".to_owned()]);
+    }
+
+    #[test]
     fn board_defaults_to_idea_and_validates_stage_progress_and_keys() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
@@ -1004,6 +1402,11 @@ mod tests {
         let entries = &read.entries;
         assert_eq!(entries[0].stage_id, "ws_idea");
         assert_eq!(entries[0].progress_percent, None);
+        assert_eq!(entries[0].rating, None);
+        assert_eq!(entries[0].priority, "none");
+        assert!(!entries[0].is_favorite);
+        assert_eq!(entries[0].disposition, "normal");
+        assert!(entries[0].tags.is_empty());
         assert_eq!(entries[0].presence, "present");
         assert_eq!(entries[0].file_name, "song.flp");
         assert_eq!(read.total_projects, 1);
@@ -1258,6 +1661,115 @@ mod tests {
     }
 
     #[test]
+    fn board_quick_fields_validate_and_tags_replace_atomically() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+
+        database
+            .set_project_fields(
+                &project_file_id,
+                &BoardFieldUpdate {
+                    rating: Some(Some(4)),
+                    priority: Some("high".to_owned()),
+                    is_favorite: Some(true),
+                    disposition: Some("abandoned".to_owned()),
+                },
+            )
+            .unwrap();
+        let fields = database.get_project_board_fields(&project_file_id).unwrap();
+        assert_eq!(fields.rating, Some(4));
+        assert_eq!(fields.priority, "high");
+        assert!(fields.is_favorite);
+        assert_eq!(fields.disposition, "abandoned");
+        assert!(fields.tags.is_empty());
+
+        // Clearing the rating keeps the other quick fields.
+        database.set_project_rating(&project_file_id, None).unwrap();
+        let cleared = database.get_project_board_fields(&project_file_id).unwrap();
+        assert_eq!(cleared.rating, None);
+
+        // Tags normalize identity but keep first-seen display spelling.
+        database
+            .set_project_tags(&project_file_id, &["Demo".to_owned(), " demo ".to_owned()])
+            .unwrap();
+        // Duplicate normalized names collapse to one stored tag.
+        let single = database.get_board_entry(&project_file_id).unwrap();
+        assert_eq!(single.tags, vec!["Demo".to_owned()]);
+        database
+            .set_project_tags(&project_file_id, &["Live".to_owned()])
+            .unwrap();
+        assert_eq!(
+            database.get_board_entry(&project_file_id).unwrap().tags,
+            vec!["Live".to_owned()]
+        );
+        // Orphaned tags are removed; an empty list clears all tags.
+        let count: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM tag", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+        database.set_project_tags(&project_file_id, &[]).unwrap();
+        assert!(
+            database
+                .get_board_entry(&project_file_id)
+                .unwrap()
+                .tags
+                .is_empty()
+        );
+
+        // Bounds are rejected without touching committed state.
+        assert!(matches!(
+            database.set_project_rating(&project_file_id, Some(0)),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_rating(&project_file_id, Some(6)),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_priority(&project_file_id, "urgent"),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_disposition(&project_file_id, "done"),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_tags(&project_file_id, &["".to_owned()]),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_fields(&project_file_id, &BoardFieldUpdate::default()),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_fields(
+                "missing-file",
+                &BoardFieldUpdate {
+                    is_favorite: Some(true),
+                    ..BoardFieldUpdate::default()
+                }
+            ),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.set_project_tags("missing-file", &["Demo".to_owned()]),
+            Err(StorageError::NotFound)
+        ));
+        let fields = database.get_project_board_fields(&project_file_id).unwrap();
+        assert_eq!(fields.priority, "high");
+        assert!(fields.is_favorite);
+        assert_eq!(fields.disposition, "abandoned");
+    }
+
+    #[test]
     fn board_stage_reference_is_restrict_and_file_cascade_cleans_state() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
@@ -1309,9 +1821,15 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
-            project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            // The v12 schema has no quick-field columns, so the current
+            // `read_board` reader cannot run until after the upgrade.
+            // Read the single file id with plain SQL that is valid on v12.
+            project_file_id = fixture
+                .connection
+                .query_row("SELECT id FROM project_file LIMIT 1", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap();
             fixture
                 .set_project_stage(&project_file_id, "ws_mix")
                 .unwrap();
@@ -1771,7 +2289,18 @@ mod tests {
             let mut fixture =
                 Database::open_with_migrations(directory.path(), &MIGRATIONS[..12]).unwrap();
             fixture.set_startup_view(crate::StartupView::Board).unwrap();
-            seeded_project_file(&mut fixture).1
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
+            // The v12 schema predates quick-field columns, so the current
+            // `read_board` reader cannot run until after the upgrade.
+            fixture
+                .connection
+                .query_row("SELECT id FROM project_file LIMIT 1", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap()
         };
         let mut database = Database::open(directory.path()).unwrap();
         assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());

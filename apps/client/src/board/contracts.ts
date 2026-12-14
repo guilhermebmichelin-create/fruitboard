@@ -1,4 +1,8 @@
 export type BoardPresence = "present" | "missing";
+export type BoardPriority = "none" | "low" | "medium" | "high";
+export type BoardDisposition = "normal" | "abandoned" | "deprecated";
+export type BoardSortKey = "name" | "bpm" | "progress" | "stage";
+export type BoardSortDirection = "asc" | "desc";
 
 /** Mirrors `MAX_BOARD_STAGE_NAME_CHARS` in the storage crate. */
 export const BOARD_STAGE_NAME_MAX_LENGTH = 80;
@@ -15,6 +19,41 @@ export interface BoardStage {
   readonly isTerminal: boolean;
 }
 
+/**
+ * Stored seeded names are the legacy Portuguese labels (`ideia`, `esboço`,
+ * `arranjo`, `mix`, `finalizada`). The app UI is English only, so the Board
+ * displays the English name whenever a built-in stage still carries its exact
+ * legacy seed name. Custom names and user renames always display as stored;
+ * this helper never rewrites storage.
+ */
+const LEGACY_BOARD_STAGE_NAMES: Readonly<Record<string, string>> = {
+  idea: "ideia",
+  sketch: "esboço",
+  arrangement: "arranjo",
+  mix: "mix",
+  finished: "finalizada",
+};
+
+const ENGLISH_BOARD_STAGE_NAMES: Readonly<Record<string, string>> = {
+  idea: "Idea",
+  sketch: "Sketch",
+  arrangement: "Arrangement",
+  mix: "Mix",
+  finished: "Finalized",
+};
+
+export function displayBoardStageName(
+  stage: Pick<BoardStage, "builtInKey" | "name">,
+): string {
+  if (stage.builtInKey === null) return stage.name;
+  const legacy = LEGACY_BOARD_STAGE_NAMES[stage.builtInKey];
+  const english = ENGLISH_BOARD_STAGE_NAMES[stage.builtInKey];
+  if (legacy !== undefined && english !== undefined && stage.name === legacy) {
+    return english;
+  }
+  return stage.name;
+}
+
 export interface BoardProject {
   readonly locationId: string;
   readonly projectFileId: string;
@@ -27,6 +66,11 @@ export interface BoardProject {
   readonly presence: BoardPresence;
   readonly stageId: string;
   readonly progressPercent: number | null;
+  readonly rating: number | null;
+  readonly priority: BoardPriority;
+  readonly isFavorite: boolean;
+  readonly disposition: BoardDisposition;
+  readonly tags: readonly string[];
   readonly bpm: number | null;
   readonly flTimeMs: string | null;
 }
@@ -79,6 +123,21 @@ export interface BoardFreshness {
   readonly totalRoots: number;
   /** Hard per-lane card ceiling applied by the native read. */
   readonly cardLimit: number;
+}
+
+export interface BoardFieldPatch {
+  readonly rating?: number | null;
+  readonly priority?: BoardPriority;
+  readonly isFavorite?: boolean;
+  readonly disposition?: BoardDisposition;
+}
+
+export interface BoardFilters {
+  readonly search: string;
+  readonly presence: BoardPresence | null;
+  readonly stageId: string | null;
+  readonly favoritesOnly: boolean;
+  readonly tags: readonly string[];
 }
 
 export interface BoardData {
@@ -216,6 +275,11 @@ export interface BoardAdapter {
     stageId: string,
     replacementStageId: string | null,
   ): Promise<readonly BoardStage[]>;
+  setFields(
+    projectFileId: string,
+    patch: BoardFieldPatch,
+  ): Promise<BoardProject>;
+  setTags(projectFileId: string, tags: string[]): Promise<BoardProject>;
 }
 
 export class BoardAdapterError extends Error {
@@ -263,6 +327,11 @@ export function parseBoardProject(value: unknown): BoardProject {
   const presence = value["presence"];
   const stageId = value["stageId"];
   const progressPercent = value["progressPercent"];
+  const rating = value["rating"];
+  const priority = value["priority"];
+  const isFavorite = value["isFavorite"];
+  const disposition = value["disposition"];
+  const tags = value["tags"];
   const bpm = value["bpm"];
   const flTimeMs = value["flTimeMs"];
   if (
@@ -291,6 +360,47 @@ export function parseBoardProject(value: unknown): BoardProject {
     throw new BoardAdapterError("internal");
   }
   if (
+    rating !== null &&
+    rating !== undefined &&
+    (typeof rating !== "number" ||
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  if (
+    priority !== "none" &&
+    priority !== "low" &&
+    priority !== "medium" &&
+    priority !== "high"
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  if (typeof isFavorite !== "boolean") {
+    throw new BoardAdapterError("internal");
+  }
+  if (
+    disposition !== "normal" &&
+    disposition !== "abandoned" &&
+    disposition !== "deprecated"
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  if (
+    !Array.isArray(tags) ||
+    tags.length > 24 ||
+    tags.some(
+      (tag: unknown): boolean =>
+        typeof tag !== "string" ||
+        tag.trim().length === 0 ||
+        tag.trim().length > 40,
+    )
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const tagList = (tags as readonly unknown[]).map((tag) => tag as string);
+  if (
     bpm !== null &&
     (typeof bpm !== "number" || !Number.isFinite(bpm) || bpm < 0 || bpm > 999)
   ) {
@@ -314,6 +424,11 @@ export function parseBoardProject(value: unknown): BoardProject {
     presence,
     stageId,
     progressPercent,
+    rating: rating ?? null,
+    priority,
+    isFavorite,
+    disposition,
+    tags: [...tagList],
     bpm,
     flTimeMs,
   };
@@ -646,6 +761,7 @@ export function parseProjectDetailData(
 export function groupBoardProjects(
   stages: readonly BoardStage[],
   projects: readonly BoardProject[],
+  sort?: { readonly key: BoardSortKey; readonly direction: BoardSortDirection },
 ): ReadonlyMap<string, readonly BoardProject[]> {
   const ordered = [...stages].sort(
     (a, b) => a.rankKey - b.rankKey || (a.id < b.id ? -1 : 1),
@@ -663,15 +779,18 @@ export function groupBoardProjects(
       if (first !== undefined) groups.get(first.id)?.push(project);
     }
   }
+  const sorted = sortBoardProjects(
+    projects,
+    stages,
+    sort?.key ?? "name",
+    sort?.direction ?? "asc",
+  );
+  const rank = new Map(
+    sorted.map((project, index) => [project.locationId, index]),
+  );
   for (const bucket of groups.values()) {
-    bucket.sort((a, b) =>
-      a.fileName.toLowerCase() < b.fileName.toLowerCase()
-        ? -1
-        : a.fileName.toLowerCase() > b.fileName.toLowerCase()
-          ? 1
-          : a.locationId < b.locationId
-            ? -1
-            : 1,
+    bucket.sort(
+      (a, b) => (rank.get(a.locationId) ?? 0) - (rank.get(b.locationId) ?? 0),
     );
   }
   return groups;
@@ -682,17 +801,136 @@ export function filterBoardProjects(
   search: string,
   presence: BoardPresence | null,
 ): readonly BoardProject[] {
-  const term = search.trim().toLowerCase().replaceAll("\\", "/");
-  return projects.filter(
-    (project) =>
-      (presence === null || project.presence === presence) &&
-      (term === "" ||
-        project.fileName.toLowerCase().includes(term) ||
-        project.relativePath
-          .replaceAll("\\", "/")
-          .toLowerCase()
-          .includes(term)),
+  return applyBoardFilters(projects, {
+    search,
+    presence,
+    stageId: null,
+    favoritesOnly: false,
+    tags: [],
+  });
+}
+
+export const EMPTY_BOARD_FILTERS: BoardFilters = {
+  search: "",
+  presence: null,
+  stageId: null,
+  favoritesOnly: false,
+  tags: [],
+};
+
+export function applyBoardFilters(
+  projects: readonly BoardProject[],
+  filters: BoardFilters,
+): readonly BoardProject[] {
+  const term = filters.search.trim().toLowerCase().replaceAll("\\", "/");
+  const wantedTags = filters.tags
+    .map((tag) => tag.trim().toLowerCase())
+    .filter((tag) => tag.length > 0);
+  return projects.filter((project) => {
+    if (filters.presence !== null && project.presence !== filters.presence) {
+      return false;
+    }
+    if (filters.stageId !== null && project.stageId !== filters.stageId) {
+      return false;
+    }
+    if (filters.favoritesOnly && !project.isFavorite) return false;
+    if (wantedTags.length > 0) {
+      const owned = new Set(
+        project.tags.map((tag) => tag.trim().toLowerCase()),
+      );
+      if (!wantedTags.every((tag) => owned.has(tag))) return false;
+    }
+    if (term === "") return true;
+    return (
+      project.fileName.toLowerCase().includes(term) ||
+      project.relativePath.replaceAll("\\", "/").toLowerCase().includes(term)
+    );
+  });
+}
+
+export function availableBoardTags(
+  projects: readonly BoardProject[],
+): readonly string[] {
+  const seen = new Map<string, string>();
+  for (const project of projects) {
+    for (const tag of project.tags) {
+      const key = tag.trim().toLowerCase();
+      if (key !== "" && !seen.has(key)) seen.set(key, tag.trim());
+    }
+  }
+  return [...seen.values()].sort((a, b) =>
+    a.toLowerCase() < b.toLowerCase() ? -1 : 1,
   );
+}
+
+export function sortBoardProjects(
+  projects: readonly BoardProject[],
+  stages: readonly BoardStage[],
+  key: BoardSortKey,
+  direction: BoardSortDirection,
+): readonly BoardProject[] {
+  const rankByStage = new Map(stages.map((stage) => [stage.id, stage.rankKey]));
+  const factor = direction === "asc" ? 1 : -1;
+  const byName = (a: BoardProject, b: BoardProject): number =>
+    a.fileName.toLowerCase() < b.fileName.toLowerCase()
+      ? -1
+      : a.fileName.toLowerCase() > b.fileName.toLowerCase()
+        ? 1
+        : a.locationId < b.locationId
+          ? -1
+          : 1;
+  return [...projects].sort((a, b) => {
+    switch (key) {
+      case "bpm": {
+        const left = a.bpm ?? Number.POSITIVE_INFINITY;
+        const right = b.bpm ?? Number.POSITIVE_INFINITY;
+        if (left !== right) return left < right ? -1 * factor : 1 * factor;
+        return byName(a, b);
+      }
+      case "progress": {
+        const left = a.progressPercent ?? -1;
+        const right = b.progressPercent ?? -1;
+        if (left !== right) return left < right ? -1 * factor : 1 * factor;
+        return byName(a, b);
+      }
+      case "stage": {
+        const left = rankByStage.get(a.stageId) ?? Number.MAX_SAFE_INTEGER;
+        const right = rankByStage.get(b.stageId) ?? Number.MAX_SAFE_INTEGER;
+        if (left !== right) return left < right ? -1 * factor : 1 * factor;
+        return byName(a, b);
+      }
+      case "name":
+      default:
+        return byName(a, b) * factor;
+    }
+  });
+}
+
+export function normalizeBoardTag(input: string): string | null {
+  const trimmed = input.trim();
+  if (trimmed.length === 0 || trimmed.length > 40) return null;
+  if (
+    [...trimmed].some(
+      (char) => char.codePointAt(0) !== undefined && /\p{Cc}/u.test(char),
+    )
+  ) {
+    return null;
+  }
+  const normalized = trimmed.toLowerCase();
+  if (normalized.length === 0 || normalized.length > 40) return null;
+  return normalized;
+}
+
+export function validateBoardTags(tags: readonly string[]): string | null {
+  if (tags.length > 24) return "Keep at most 24 tags.";
+  const seen = new Set<string>();
+  for (const tag of tags) {
+    const normalized = normalizeBoardTag(tag);
+    if (normalized === null) return "Tags use 1 to 40 characters.";
+    if (seen.has(normalized)) return "Tags must not repeat.";
+    seen.add(normalized);
+  }
+  return null;
 }
 
 export function nextStageId(
