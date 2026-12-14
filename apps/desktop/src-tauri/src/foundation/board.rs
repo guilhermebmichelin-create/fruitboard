@@ -286,8 +286,14 @@ impl BoardService {
             }
         }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        let occurred_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
         database
-            .set_project_stage(&project_file_id, &stage_id)
+            .set_project_stage(
+                &project_file_id,
+                &stage_id,
+                occurred_at_ms,
+                fruitboard_storage::ActivityActor::LocalUser,
+            )
             .map_err(|error| match error {
                 fruitboard_storage::StorageError::NotFound => {
                     AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
@@ -317,8 +323,14 @@ impl BoardService {
             return Err(invalid_request());
         }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        let occurred_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
         database
-            .set_project_progress(&project_file_id, Some(progress_percent))
+            .set_project_progress(
+                &project_file_id,
+                Some(progress_percent),
+                occurred_at_ms,
+                fruitboard_storage::ActivityActor::LocalUser,
+            )
             .map_err(|error| match error {
                 fruitboard_storage::StorageError::NotFound => {
                     AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
@@ -385,8 +397,14 @@ impl BoardService {
             validate_stage_id(replacement)?;
         }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        let occurred_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
         database
-            .delete_workflow_stage(&stage_id, replacement_stage_id.as_deref())
+            .delete_workflow_stage(
+                &stage_id,
+                replacement_stage_id.as_deref(),
+                occurred_at_ms,
+                fruitboard_storage::ActivityActor::LocalUser,
+            )
             .map_err(map_stage_config_error)?;
         let stages = database.list_workflow_stages().map_err(map_storage_error)?;
         Ok(to_board_stages_response(&stages))

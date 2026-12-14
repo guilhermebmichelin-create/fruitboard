@@ -22,6 +22,7 @@ import {
   SET_BOARD_FIELDS_COMMAND,
   SET_BOARD_TAGS_COMMAND,
   SET_PROJECT_NOTE_COMMAND,
+  GET_PROJECT_TIMELINE_COMMAND,
 } from "./native";
 import type { BoardData, ProjectTask, TaskList } from "./contracts";
 
@@ -292,6 +293,89 @@ describe("createNativeBoardAdapter", () => {
     });
     await expect(adapter.getBoard()).rejects.toMatchObject({
       code: "unavailable",
+    });
+  });
+
+  it("reads the project timeline with the typed command and cursor", async () => {
+    const page = {
+      events: [
+        {
+          id: "event-2",
+          projectFileId: "file-1",
+          eventType: "stage_changed",
+          occurredAt: "2026-01-02T00:00:00Z",
+          actor: "local_user",
+          detail: {
+            kind: "stage_changed",
+            fromStageId: "ws_idea",
+            toStageId: "ws_mix",
+          },
+          sourceId: null,
+        },
+        {
+          id: "event-1",
+          projectFileId: "file-1",
+          eventType: "discovered",
+          occurredAt: "2026-01-01T00:00:00Z",
+          actor: "scanner",
+          detail: { kind: "discovered" },
+          sourceId: "run-1",
+        },
+      ],
+      totalCount: 2,
+      hasMore: false,
+    };
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: page,
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.getTimeline("file-1")).resolves.toEqual(page);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(
+      GET_PROJECT_TIMELINE_COMMAND,
+      {
+        request: { schemaVersion: 1, projectFileId: "file-1" },
+      },
+    );
+    await expect(
+      adapter.getTimeline("file-1", {
+        occurredAtMs: String(Date.parse("2026-01-02T00:00:00Z")),
+        id: "event-2",
+      }),
+    ).resolves.toEqual(page);
+    expect(invoke).toHaveBeenLastCalledWith(GET_PROJECT_TIMELINE_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        projectFileId: "file-1",
+        cursor: {
+          occurredAtMs: String(Date.parse("2026-01-02T00:00:00Z")),
+          id: "event-2",
+        },
+      },
+    });
+    await expect(adapter.getTimeline("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it("maps unknown timeline projects to not_found", async () => {
+    const adapter = createNativeBoardAdapter({
+      invoke: vi.fn().mockResolvedValue({
+        status: "error",
+        schemaVersion: 1,
+        correlationId,
+        error: {
+          code: "not_found",
+          message: "The requested item is no longer available.",
+          retryable: false,
+        },
+      }),
+    });
+    await expect(adapter.getTimeline("missing-file")).rejects.toMatchObject({
+      code: "not_found",
     });
   });
 

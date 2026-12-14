@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 17 (migrations 001–016 plus 017). Migration 005 is the shared Phase 2
+The executable schema is version 18 (migrations 001–018). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -33,8 +33,8 @@ Migration 016 adds the ordered per-project task checklist
 (`project_task`); it is file-numbered 016 because 013 is taken by #471
 (merged), 014 by #475 (merged), and 015 by #480 (merged). All
 predecessors have landed: this is the final ledger version 16 with no
-SQL changes and no resequencing needed. (Open PR #482 carries a
-conflicting 016 for the timeline slice; it resequences after this lands.)
+SQL changes and no resequencing needed. (The timeline slice originally
+claimed 016 and is resequenced to 018 below.)
 
 Migration 017 (`017_board_quick_fields`; 015 has landed as the journal
 migration and 016 as the task migration, so it lands positionally after
@@ -42,6 +42,12 @@ migration and 016 as the task migration, so it lands positionally after
 that file-scoped cell plus file-level tags; the logical `project` grouping
 from Phase 4 is still open, so these stay keyed by `project_file_id` until
 grouping lands.
+
+Migration 018 adds the semantic activity-event ledger and
+per-project timeline (`activity_event` below); it is file-numbered
+018 because 016 landed via #481 (merged) and 017 landed via #472
+(merged), so it applies last positionally after 017 and is ledger
+version 18.
 
 | Table                    | Fields and constraints                                                                                                                                                                                                                                                                                           | Classification                                                                   |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -----------------------------------------------------------------------------    |
@@ -65,6 +71,7 @@ grouping lands.
 | `project_task`           | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                | Device-local manual project state                                                |
 | `tag`                    | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`       | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                       | Device-local manual join                                                         |
+| `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                     | Device-local user history (sync classification deferred to Phase 11)             |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. The seeded stored names are the legacy Portuguese labels (`ideia`,
@@ -119,6 +126,22 @@ date field, two-step delete, and Move up/down reorder buttons. States covered:
 loading, load error with retry, saved/added/deleted notices, and save/move
 errors with the draft or order preserved.
 
+Migration 018 adds the semantic activity-event ledger and per-project timeline.
+Board stage/progress mutations record `stage_changed`/`progress_changed` events
+with from/to values in the same transaction; a repeated value emits nothing.
+Completed scan publications record `discovered` (first publication of a file),
+`scan_missing` (a local-NTFS present-to-missing flip), and `scan_restored`
+(a missing row observed present again) with the publication run as the source
+entity. Every scanner emission carries a dedupe key, so a retried publication
+cannot duplicate history. Watcher bursts, technical retries, and parser
+diagnostics never create timeline entries; only a completed authoritative
+publication emits. The timeline read is bounded to 50 entries per page
+(`MAX_ACTIVITY_PAGE_SIZE`) with exact totals and a stable
+`(occurred_at_ms, id)` keyset cursor. Event payloads are concise versioned JSON
+and never contain paths, filenames, or extracted facts. Journal entries and
+tasks/checklists are separate Phase 5 items with their own tables and are not
+stored here; sync/outbox rows for activity events are deferred to Phase 11.
+
 All shipped tables are STRICT. The preference defaults to Home. The execution
 tables use partial and due-time indexes for one active job per root and bounded
 lease/queue recovery. Staging and publication tables are bounded by the
@@ -156,7 +179,7 @@ Migrations are embedded from `crates/storage-sqlite/migrations/`. The runner
 checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
-are refused. Tests upgrade fixtures from every shipped version, v0 through v17,
+are refused. Tests upgrade fixtures from every shipped version, v0 through v18,
 and cover preserving roots/preferences, converting legacy publication fields
 with checked bounds, and rolling back after a later failure.
 
@@ -679,7 +702,9 @@ desktop master.
 
 `activity_event`
 
-- `id`, `project_id`, semantic event type, `occurred_at_ms`
+- `id`, `project_file_id` (interim keying, as in `project_board_state` and
+  the shipped journal tables; becomes the logical `project_id` when the
+  Phase 4 entity exists), semantic event type, `occurred_at_ms`
 - actor/device ID, concise versioned payload, optional source entity ID
 - dedupe key for repeatable scanner events
 - only meaningful user/history events; scanner diagnostics are not stored here

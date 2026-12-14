@@ -1,4 +1,8 @@
 use super::{Database, Result, StorageError};
+use crate::activity::{
+    ActivityActor, ActivityEventType, NewActivityEvent, discovered_dedupe_key,
+    insert_activity_event_tx, scan_payload, scan_transition_dedupe_key,
+};
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -352,6 +356,7 @@ pub(crate) struct ExistingLocation {
     pub(crate) id: String,
     pub(crate) project_file_id: String,
     pub(crate) locator_key: String,
+    pub(crate) presence: FilePresence,
     pub(crate) identity: Option<EncodedIdentity>,
 }
 
@@ -377,6 +382,7 @@ struct ProjectFileAssignment {
 struct PlannedObservation {
     observation: StagedObservation,
     location_id: Option<String>,
+    previous_presence: Option<FilePresence>,
     project_file: ProjectFileAssignment,
 }
 
@@ -956,7 +962,7 @@ fn select_root_locations(
     let mut statement = transaction.prepare(SELECT_OBSERVED_ROOT_LOCATIONS)?;
     statement
         .query_map([root_id], |row| {
-            FilePresence::parse(&row.get::<_, String>(5)?).map_err(|_| {
+            let presence = FilePresence::parse(&row.get::<_, String>(5)?).map_err(|_| {
                 rusqlite::Error::InvalidColumnType(
                     5,
                     "presence".into(),
@@ -969,6 +975,7 @@ fn select_root_locations(
                 id: row.get(0)?,
                 project_file_id: row.get(1)?,
                 locator_key: row.get(2)?,
+                presence,
                 identity,
             })
         })?
@@ -1154,11 +1161,11 @@ fn plan_observations(
         } else {
             new_project_file_assignment()
         };
+        let previous = previous_by_path.get(observation.locator_key.as_str());
         planned.push(PlannedObservation {
             observation: observation.clone(),
-            location_id: previous_by_path
-                .get(observation.locator_key.as_str())
-                .map(|location| location.id.clone()),
+            location_id: previous.map(|location| location.id.clone()),
+            previous_presence: previous.map(|location| location.presence),
             project_file,
         });
     }
@@ -1329,6 +1336,13 @@ pub(crate) fn publish_scan_run_tx(
     }
     let planned = plan_observations(transaction, &context.root_id, &observations)?;
     let mut inserted_project_files = BTreeSet::new();
+    // Scan-derived timeline events are produced in the same atomic commit as
+    // the committed read model: a crash before commit leaves neither rows
+    // nor events, and a retried publication cannot duplicate them because
+    // every scanner emission carries a dedupe key. Watcher bursts and
+    // technical retries never reach this path; only a completed authoritative
+    // publication emits.
+    let mut emitted_discoveries = BTreeSet::new();
     for item in &planned {
         if item.project_file.is_new && inserted_project_files.insert(&item.project_file.id) {
             insert_project_file(
@@ -1339,6 +1353,43 @@ pub(crate) fn publish_scan_run_tx(
             )?;
         }
         apply_planned_observation(transaction, &context, item, now_ms)?;
+        if item.project_file.is_new {
+            if emitted_discoveries.insert(item.project_file.id.clone()) {
+                let payload = scan_payload();
+                insert_activity_event_tx(
+                    transaction,
+                    &NewActivityEvent {
+                        project_file_id: &item.project_file.id,
+                        event_type: ActivityEventType::Discovered,
+                        occurred_at_ms: now_ms,
+                        actor: ActivityActor::Scanner,
+                        payload_json: &payload,
+                        source_entity_id: Some(&context.run_id),
+                        dedupe_key: Some(discovered_dedupe_key(&item.project_file.id)),
+                    },
+                )?;
+            }
+        } else if let (Some(location_id), Some(FilePresence::Missing)) =
+            (&item.location_id, item.previous_presence)
+        {
+            let payload = scan_payload();
+            insert_activity_event_tx(
+                transaction,
+                &NewActivityEvent {
+                    project_file_id: &item.project_file.id,
+                    event_type: ActivityEventType::ScanRestored,
+                    occurred_at_ms: now_ms,
+                    actor: ActivityActor::Scanner,
+                    payload_json: &payload,
+                    source_entity_id: Some(&context.run_id),
+                    dedupe_key: Some(scan_transition_dedupe_key(
+                        ActivityEventType::ScanRestored,
+                        &context.run_id,
+                        location_id,
+                    )),
+                },
+            )?;
+        }
     }
     let root_mode: String = transaction.query_row(
         "SELECT mode FROM scan_root WHERE id = ?1",
@@ -1353,6 +1404,44 @@ pub(crate) fn publish_scan_run_tx(
                AND (last_seen_scan_run_id IS NULL OR last_seen_scan_run_id <> ?3)",
             params![now_ms, &context.root_id, &context.run_id],
         )?;
+        // Every row flipped by the statement above is a genuine
+        // present-to-missing transition of this completed publication, so
+        // each one is scanner history. `updated_at_ms` plus the run fence
+        // identifies exactly those rows; Drive virtual roots retain their
+        // presence because a streamed scan cannot prove absence.
+        let flipped: Vec<(String, String)> = {
+            let mut missing = transaction.prepare(
+                "SELECT id, project_file_id FROM file_location
+                 WHERE scan_root_id = ?1 AND presence = 'missing'
+                   AND updated_at_ms = ?2
+                   AND (last_seen_scan_run_id IS NULL
+                        OR last_seen_scan_run_id <> ?3)",
+            )?;
+            missing
+                .query_map(params![&context.root_id, now_ms, &context.run_id], |row| {
+                    Ok((row.get(0)?, row.get(1)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        for (location_id, project_file_id) in &flipped {
+            let payload = scan_payload();
+            insert_activity_event_tx(
+                transaction,
+                &NewActivityEvent {
+                    project_file_id,
+                    event_type: ActivityEventType::ScanMissing,
+                    occurred_at_ms: now_ms,
+                    actor: ActivityActor::Scanner,
+                    payload_json: &payload,
+                    source_entity_id: Some(&context.run_id),
+                    dedupe_key: Some(scan_transition_dedupe_key(
+                        ActivityEventType::ScanMissing,
+                        &context.run_id,
+                        location_id,
+                    )),
+                },
+            )?;
+        }
     } else if root_mode != "drive_virtual" {
         return Err(StorageError::InvalidSchema);
     }

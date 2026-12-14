@@ -23,6 +23,7 @@ import {
   type ProjectTask,
   type TaskList,
 } from "./contracts";
+import type { TimelineCursor, TimelineEvent, TimelinePage } from "./timeline";
 
 export interface FakeTaskSeed {
   readonly id?: string;
@@ -43,6 +44,9 @@ export interface FakeBoardOptions {
   readonly notes?: Readonly<Record<string, { title: string; body: string }>>;
   /** Seeded checklists keyed by projectFileId; unlisted files start empty. */
   readonly tasks?: Readonly<Record<string, readonly FakeTaskSeed[]>>;
+  /** Pre-seeded per-project history, newest first. */
+  readonly timelines?: Readonly<Record<string, readonly TimelineEvent[]>>;
+  readonly timelinePageSize?: number;
 }
 
 const DEFAULT_FRESHNESS: BoardFreshness = {
@@ -143,6 +147,7 @@ export function createFakeBoardAdapter(
     readonly reorderProjectTasks: number;
     readonly setFields: number;
     readonly setTags: number;
+    readonly getTimeline: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
@@ -161,6 +166,43 @@ export function createFakeBoardAdapter(
       { projectFileId, ...note, updatedAtMs: 1_700_000_000_000 },
     ]),
   );
+  const timelinePageSize = options.timelinePageSize ?? 50;
+  const timelines = new Map<string, TimelineEvent[]>(
+    Object.entries(options.timelines ?? {}).map(([fileId, events]) => [
+      fileId,
+      [...events],
+    ]),
+  );
+  // Synthetic timeline clock: every fake mutation advances one second past
+  // the default freshness instant so appended entries stay newest-first.
+  let timelineTick = 0;
+  const nextOccurredAt = (): string => {
+    timelineTick += 1;
+    return new Date(
+      Date.parse(DEFAULT_FRESHNESS.generatedAt) + timelineTick * 1000,
+    ).toISOString();
+  };
+  let eventSequence = 0;
+  const recordTimelineEvent = (event: TimelineEvent): void => {
+    const entries = timelines.get(event.projectFileId) ?? [];
+    timelines.set(event.projectFileId, [event, ...entries]);
+  };
+  const makeTimelineEvent = (
+    projectFileId: string,
+    detail: TimelineEvent["detail"],
+    actor: TimelineEvent["actor"],
+  ): TimelineEvent => {
+    eventSequence += 1;
+    return {
+      id: `fake-event-${eventSequence}`,
+      projectFileId,
+      eventType: detail.kind,
+      occurredAt: nextOccurredAt(),
+      actor,
+      detail,
+      sourceId: null,
+    };
+  };
   let setStageCalls = 0;
   let setProgressCalls = 0;
   let setFieldsCalls = 0;
@@ -178,6 +220,7 @@ export function createFakeBoardAdapter(
   let createJournalEntryCalls = 0;
   let updateJournalEntryCalls = 0;
   let getJournalHistoryCalls = 0;
+  let getTimelineCalls = 0;
   let scanListener: (() => void) | null = null;
   let journalSequence = 0;
   let journalStamp = 1_700_000_100_000;
@@ -240,6 +283,13 @@ export function createFakeBoardAdapter(
     [...stages]
       .sort((a, b) => a.rankKey - b.rankKey || (a.id < b.id ? -1 : 1))
       .map((stage) => ({ ...stage }));
+
+  const orderedTimeline = (projectFileId: string): TimelineEvent[] =>
+    [...(timelines.get(projectFileId) ?? [])].sort(
+      (a, b) =>
+        Date.parse(b.occurredAt) - Date.parse(a.occurredAt) ||
+        (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+    );
 
   const currentCounts = (): readonly BoardStageCount[] =>
     fixedCounts ??
@@ -317,6 +367,9 @@ export function createFakeBoardAdapter(
       get setTags() {
         return setTagsCalls;
       },
+      get getTimeline() {
+        return getTimelineCalls;
+      },
     },
     async getProjectDetail(projectFileId: string) {
       await Promise.resolve();
@@ -354,6 +407,33 @@ export function createFakeBoardAdapter(
         freshness: { ...freshness },
       };
     },
+    async getTimeline(
+      projectFileId: string,
+      cursor?: TimelineCursor,
+    ): Promise<TimelinePage> {
+      await Promise.resolve();
+      getTimelineCalls += 1;
+      if (
+        !projects.some((project) => project.projectFileId === projectFileId)
+      ) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      let ordered = orderedTimeline(projectFileId);
+      if (cursor !== undefined) {
+        const atMs = Number(cursor.occurredAtMs);
+        ordered = ordered.filter((event) => {
+          const eventMs = Date.parse(event.occurredAt);
+          return eventMs < atMs || (eventMs === atMs && event.id < cursor.id);
+        });
+      }
+      const events = ordered.slice(0, timelinePageSize);
+      return {
+        events,
+        totalCount: orderedTimeline(projectFileId).length,
+        hasMore: ordered.length > events.length,
+      };
+    },
     subscribe(listener: () => void) {
       scanListener = listener;
       return () => {
@@ -375,6 +455,19 @@ export function createFakeBoardAdapter(
       }
       const current = projects[index];
       if (current === undefined) throw new Error("missing board project");
+      if (current.stageId !== stageId) {
+        recordTimelineEvent(
+          makeTimelineEvent(
+            projectFileId,
+            {
+              kind: "stage_changed",
+              fromStageId: current.stageId,
+              toStageId: stageId,
+            },
+            "local_user",
+          ),
+        );
+      }
       const next: BoardProject = { ...current, stageId };
       projects = [
         ...projects.slice(0, index),
@@ -403,6 +496,19 @@ export function createFakeBoardAdapter(
       }
       const current = projects[index];
       if (current === undefined) throw new Error("missing board project");
+      if (current.progressPercent !== progressPercent) {
+        recordTimelineEvent(
+          makeTimelineEvent(
+            projectFileId,
+            {
+              kind: "progress_changed",
+              fromProgress: current.progressPercent,
+              toProgress: progressPercent,
+            },
+            "local_user",
+          ),
+        );
+      }
       const next: BoardProject = { ...current, progressPercent };
       projects = [
         ...projects.slice(0, index),
@@ -485,6 +591,21 @@ export function createFakeBoardAdapter(
         return fakeAdapterError("conflict");
       }
       if (replacementStageId !== null) {
+        for (const project of projects) {
+          if (project.stageId === stageId) {
+            recordTimelineEvent(
+              makeTimelineEvent(
+                project.projectFileId,
+                {
+                  kind: "stage_changed",
+                  fromStageId: stageId,
+                  toStageId: replacementStageId,
+                },
+                "local_user",
+              ),
+            );
+          }
+        }
         projects = projects.map((project) =>
           project.stageId === stageId
             ? { ...project, stageId: replacementStageId }

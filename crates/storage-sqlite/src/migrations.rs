@@ -82,6 +82,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "017_board_quick_fields",
         sql: include_str!("../migrations/017_board_quick_fields.sql"),
     },
+    // Numbered 016: 013 landed via #471, 014 via #475, and 015 is claimed by
+    // in-flight #480 (journal); see the header of 016_activity_timeline.sql.
+    // Not renumbered: open PR #481 also claims 016 and landing order decides.
+    Migration {
+        name: "016_activity_timeline",
+        sql: include_str!("../migrations/016_activity_timeline.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

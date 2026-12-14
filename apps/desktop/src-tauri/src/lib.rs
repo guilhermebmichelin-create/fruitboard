@@ -7,6 +7,7 @@ pub mod foundation;
 #[cfg(feature = "packaging-smoke")]
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
+use foundation::activity::{TimelineResponse, TimelineService, handle_get_project_timeline};
 use foundation::board::{
     BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectDetailResponse,
     ProjectNoteResponse, handle_create_board_stage, handle_delete_board_stage, handle_get_board,
@@ -253,6 +254,7 @@ struct NativeFoundation {
     board: BoardService,
     journal: JournalService,
     tasks: TaskService,
+    timeline: TimelineService,
     sample_checks: foundation::sample_check::Service,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
@@ -286,6 +288,7 @@ impl NativeFoundation {
             board: BoardService::new(database.clone(), clock.clone()),
             journal: JournalService::new(database.clone(), clock.clone()),
             tasks: TaskService::new(database.clone(), clock),
+            timeline: TimelineService::new(database.clone()),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
@@ -777,6 +780,14 @@ fn get_scan_console_state(
 }
 
 #[tauri::command]
+fn get_project_timeline(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TimelineResponse> {
+    handle_get_project_timeline(&state.commands, &state.timeline, request)
+}
+
+#[tauri::command]
 fn get_board(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1116,6 +1127,7 @@ pub fn run() -> tauri::Result<()> {
             reorder_project_tasks,
             set_board_fields,
             set_board_tags,
+            get_project_timeline,
             open_in_fl_studio,
             open_containing_folder,
             create_board_stage,

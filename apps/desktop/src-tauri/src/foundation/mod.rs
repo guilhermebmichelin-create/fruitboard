@@ -1,3 +1,4 @@
+pub(crate) mod activity;
 #[cfg(feature = "analysis-jobs")]
 pub(crate) mod analysis_host;
 pub(crate) mod board;

@@ -110,3 +110,7 @@ identifier = "allow-set-board-tags"
 description = "Allows the local main window to replace a Board project's file-level tags."
 commands.allow = ["set_board_tags"]
 
+[[permission]]
+identifier = "allow-get-project-timeline"
+description = "Allows the local main window to read a Board project's semantic activity timeline."
+commands.allow = ["get_project_timeline"]
