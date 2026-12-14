@@ -7672,10 +7672,13 @@ fn history_and_retention_queries_stay_set_based_and_index_seeking() {
         crate::execution::RETENTION_KEEP_QUERY.to_owned(),
         &[&root.id, &199_i64],
     );
+    println!("retention keep plan: {keep_plan:?}");
     assert!(
-        keep_plan
-            .iter()
-            .any(|detail| detail.contains("SEARCH scan_run USING INDEX scan_run_retention_root"))
+        keep_plan.iter().any(|detail| {
+            detail.contains("SEARCH scan_run USING INDEX scan_run_retention_root")
+                || detail.contains("SEARCH scan_run USING COVERING INDEX scan_run_retention_root")
+        }),
+        "retention keep window must seek the root's terminal index: {keep_plan:?}"
     );
     assert!(
         keep_plan
