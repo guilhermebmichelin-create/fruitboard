@@ -1,7 +1,17 @@
+import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 
+export type AppIconValue =
+  | LucideIcon
+  | ComponentType<{
+      readonly className?: string;
+      readonly strokeWidth?: number | string;
+      readonly focusable?: number | string | boolean;
+      readonly "aria-hidden"?: boolean | "true" | "false";
+    }>;
+
 interface AppIconProps {
-  readonly icon: LucideIcon;
+  readonly icon: AppIconValue;
   readonly size?: "small" | "medium" | "large";
 }
 

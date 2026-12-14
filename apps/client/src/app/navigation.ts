@@ -1,17 +1,13 @@
-import {
-  Columns3,
-  House,
-  LibraryBig,
-  SlidersHorizontal,
-  type LucideIcon,
-} from "lucide-react";
+import { House, LibraryBig, SlidersHorizontal } from "lucide-react";
+import { BoardFramesIcon } from "../board/icons";
+import type { AppIconValue } from "./AppIcon";
 
 export interface NavigationItem {
   readonly path: string;
   readonly label: string;
   readonly title: string;
   readonly description: string;
-  readonly icon: LucideIcon;
+  readonly icon: AppIconValue;
 }
 
 export const navigationItems: readonly NavigationItem[] = [
@@ -34,7 +30,7 @@ export const navigationItems: readonly NavigationItem[] = [
     label: "Board",
     title: "Board",
     description: "Move projects through production stages.",
-    icon: Columns3,
+    icon: BoardFramesIcon,
   },
   {
     path: "/preferences",
@@ -60,7 +56,7 @@ const projectDetailRoute: NavigationItem = {
   title: "Project",
   description:
     "Inspect one project, its versions, dependencies, tasks, and timeline.",
-  icon: Columns3,
+  icon: BoardFramesIcon,
 };
 
 export function getNavigationItem(pathname: string): NavigationItem {

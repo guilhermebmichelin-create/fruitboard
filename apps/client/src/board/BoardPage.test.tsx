@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LibraryAdapterError } from "../library/contracts";
 import { BoardPage } from "./BoardPage";
 import { createFakeBoardAdapter, makeBoardProject } from "./fake";
-import type { BoardAdapter } from "./contracts";
+import type { BoardAdapter, BoardProject } from "./contracts";
 import {
   applyBoardFilters,
   availableBoardTags,
@@ -111,12 +111,12 @@ describe("board contracts", () => {
           flTimeMs: "11520000",
         }),
       ),
-    ).toBe("128 bpm · 3h12 no fl");
+    ).toBe("128 BPM · FL 3h12");
     expect(
       formatBoardMeta(
         makeBoardProject({ projectFileId: "y", bpm: null, flTimeMs: null }),
       ),
-    ).toBe("— bpm · — no fl");
+    ).toBe("— BPM · FL —");
     expect(progressSegments(null).filter(Boolean)).toHaveLength(0);
     expect(progressSegments(40).filter(Boolean)).toHaveLength(4);
     expect(progressSegments(100).filter(Boolean)).toHaveLength(10);
@@ -290,13 +290,14 @@ describe("BoardPage", () => {
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Idea" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Finalized" })).toBeTruthy();
-    expect(screen.getByText("128 bpm · 3h12 no fl")).toBeTruthy();
-    expect(screen.getByText("— bpm · — no fl")).toBeTruthy();
+    expect(screen.getByTitle("128 BPM · FL 3h12")).toBeTruthy();
+    expect(screen.getByTitle("— BPM · FL —")).toBeTruthy();
+    expect(screen.getAllByText(/Time spent in FL Studio/).length).toBe(2);
     expect(screen.getByText("Missing")).toBeTruthy();
     const sketchSection = screen
       .getByRole("heading", { name: "Sketch" })
       .closest("section");
-    expect(sketchSection?.textContent).toContain("No projects in Sketch");
+    expect(sketchSection?.textContent).toContain("No projects here");
     const ideaSection = screen
       .getByRole("heading", { name: "Idea" })
       .closest("section");
@@ -325,9 +326,9 @@ describe("BoardPage", () => {
       await screen.findByRole("heading", { name: "Idea" })
     ).closest("section");
     expect(ideaSection?.textContent).toContain("1/250");
-    expect(ideaSection?.textContent).toContain("Showing first 1 of 250.");
+    expect(ideaSection?.textContent).toContain("1/250");
     expect(screen.getByText(/250 projects on the board/)).toBeTruthy();
-    expect(screen.getByText(/first 100 per lane/)).toBeTruthy();
+    expect(screen.getByText(/100 per stage on load/)).toBeTruthy();
     expect(
       within(ideaSection as HTMLElement).getByLabelText(
         "250 projects in Idea; showing 1 in this view",
@@ -349,9 +350,9 @@ describe("BoardPage", () => {
     });
     const view = renderBoard(adapter);
     await screen.findByRole("heading", { name: "Production board" });
-    expect(
-      await screen.findByText(/older than the last completed scan/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Newer scan/)).toBeTruthy();
+    expect(await screen.findByText("2026-01-02 00:00:00 UTC")).toBeTruthy();
+    expect(await screen.findByText("2026-01-02 00:05:00 UTC")).toBeTruthy();
     const line = view.container.querySelector('[data-board-freshness="stale"]');
     expect(line).not.toBeNull();
     expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
@@ -366,7 +367,7 @@ describe("BoardPage", () => {
     expect(adapter.calls.getBoard).toBe(1);
     act(() => adapter.triggerScanCompleted());
     await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
-    expect(await screen.findByText(/no completed scan yet/)).toBeTruthy();
+    expect(await screen.findByText(/No completed scan yet/)).toBeTruthy();
   });
 
   it("moves a card to any stage forward and backward", async () => {
@@ -429,7 +430,11 @@ describe("BoardPage", () => {
       "ws_mix",
     );
     await screen.findByText("Song A.flp moved to Mix.");
-    expect(document.activeElement?.id).toBe("board-card-location-song-a");
+    // A keyboard move follows the card to its new enabled action; the
+    // focus helper leaves pointer and background refreshes alone.
+    expect(document.activeElement?.getAttribute("data-board-action")).toBe(
+      "location-song-a",
+    );
     expect(screen.getByLabelText("1 projects in Idea")).toBeTruthy();
     expect(screen.getByLabelText("1 projects in Mix")).toBeTruthy();
     const mixSection = screen
@@ -795,7 +800,7 @@ describe("BoardPage", () => {
       .getByRole("heading", { name: "Sketch" })
       .closest("section") as HTMLElement;
     expect(sketchSection.textContent).toContain("2/3");
-    expect(sketchSection.textContent).toContain("Showing first 2 of 3.");
+    expect(sketchSection.textContent).toContain("2/3");
     expect(
       within(sketchSection).queryByRole("heading", { name: "Gamma.flp" }),
     ).toBeNull();
@@ -825,10 +830,11 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Production board" });
     await user.type(screen.getByLabelText("Find a project"), "zzz-no-match");
-    expect(await screen.findByText("No matching projects")).toBeTruthy();
+    expect(await screen.findByText("No matches in listed cards")).toBeTruthy();
     expect(
       screen.getByText(/Search covers only the listed cards/),
     ).toBeTruthy();
+    expect(screen.getByText(/Filters search listed cards only/)).toBeTruthy();
   });
 
   it("moves a card to another lane with pointer drag-and-drop", async () => {
@@ -942,8 +948,8 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     expect(
-      await screen.findByRole("link", { name: "Open project" }),
-    ).toHaveProperty("textContent", expect.stringContaining("Open project"));
+      await screen.findByRole("link", { name: "Open Library" }),
+    ).toHaveProperty("textContent", expect.stringContaining("Open Library"));
     expect(await screen.findByLabelText("Move Done.flp to stage")).toBeTruthy();
     expect(
       await screen.findByLabelText("Progress for Done.flp, 0 to 100"),
@@ -1124,7 +1130,7 @@ describe("BoardPage", () => {
     });
     renderBoard(single);
     await screen.findByRole("heading", { name: "Production board" });
-    expect(screen.getAllByText(/No projects in/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/No projects here/).length).toBeGreaterThan(0);
   });
 
   it("has no automated axe violations in populated and empty states", async () => {
@@ -1361,6 +1367,7 @@ describe("BoardPage", () => {
     expect(await screen.findByText("Enter a valid journal date.")).toBeTruthy();
     expect(adapter.calls.createJournalEntry).toBe(0);
   });
+
   it("parses ordered task lists and validates count consistency", () => {
     const task: ProjectTask = {
       id: "task-1",
@@ -1571,5 +1578,642 @@ describe("BoardPage", () => {
       expect(results.violations).toEqual([]);
       view.unmount();
     });
+  });
+
+  it("maps legacy seed names to English display names without rewriting stored names", async () => {
+    const adapter = createFakeBoardAdapter();
+    const { stages } = await adapter.getBoard();
+    expect(stages.map((stage) => stage.name)).toEqual([
+      "ideia",
+      "esboço",
+      "arranjo",
+      "mix",
+      "finalizada",
+    ]);
+    expect(stages.map(displayBoardStageName)).toEqual([
+      "Idea",
+      "Sketch",
+      "Arrangement",
+      "Mix",
+      "Finalized",
+    ]);
+    const renamed = { ...stages[0]!, name: "Intake" };
+    expect(displayBoardStageName(renamed)).toBe("Intake");
+    const custom = {
+      id: "ws_custom_1",
+      name: "Review",
+      rankKey: 5,
+      builtInKey: null,
+      isTerminal: false,
+    };
+    expect(displayBoardStageName(custom)).toBe("Review");
+    // A rename identical to the legacy seed cannot be distinguished from
+    // an untouched default, so it displays the English default.
+    expect(displayBoardStageName({ ...stages[0]!, name: "ideia" })).toBe(
+      "Idea",
+    );
+  });
+
+  it("shows every stage in English with positions and exact totals", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    renderBoard(adapter);
+    for (const name of ["Idea", "Sketch", "Arrangement", "Mix", "Finalized"]) {
+      expect(await screen.findByRole("heading", { name })).toBeTruthy();
+    }
+    expect(screen.queryByText("ideia")).toBeNull();
+    expect(screen.queryByText("esboço")).toBeNull();
+    expect(screen.queryByText("arranjo")).toBeNull();
+    expect(screen.queryByText("finalizada")).toBeNull();
+    expect(await screen.findByText("01")).toBeTruthy();
+    expect(screen.getByLabelText("1 projects in Idea")).toBeTruthy();
+  });
+
+  it("renders full filenames with the distinguishing folder for duplicates", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "take-a",
+          fileName: "Glass take 7.flp",
+          relativePath: "sessions/a/Glass take 7.flp",
+          rootDisplayName: "Drive",
+          stageId: "ws_idea",
+        }),
+        makeBoardProject({
+          projectFileId: "take-b",
+          fileName: "Glass take 7.flp",
+          relativePath: "Glass take 7.flp",
+          rootDisplayName: "Laptop",
+          stageId: "ws_idea",
+        }),
+        makeBoardProject({
+          projectFileId: "unique",
+          fileName: "مقطع_تجربة_نهائي_07.flp",
+          relativePath: "مقطع_تجربة_نهائي_07.flp",
+          stageId: "ws_sketch",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    expect(
+      await screen.findAllByRole("heading", { name: "Glass take 7.flp" }),
+    ).toHaveLength(2);
+    expect(screen.getByText("sessions/a")).toBeTruthy();
+    expect(screen.getByText("Laptop")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "مقطع_تجربة_نهائي_07.flp" }),
+    ).toBeTruthy();
+  });
+
+  it("draws the meter for null, zero, partial, and complete progress", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({ projectFileId: "unset", progressPercent: null }),
+        makeBoardProject({
+          projectFileId: "zero",
+          progressPercent: 0,
+          stageId: "ws_sketch",
+        }),
+        makeBoardProject({
+          projectFileId: "partial",
+          progressPercent: 43,
+          stageId: "ws_arrangement",
+        }),
+        makeBoardProject({
+          projectFileId: "full",
+          progressPercent: 100,
+          stageId: "ws_mix",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(screen.getByLabelText("Progress not set")).toBeTruthy();
+    expect(screen.getByText("Not set")).toBeTruthy();
+    expect(screen.getByLabelText("Progress 0 percent")).toBeTruthy();
+    expect(screen.getByText("0%")).toBeTruthy();
+    expect(screen.getByLabelText("Progress 43 percent")).toBeTruthy();
+    expect(screen.getByText("43%")).toBeTruthy();
+    expect(screen.getByLabelText("Progress 100 percent")).toBeTruthy();
+    expect(screen.getByText("100%")).toBeTruthy();
+  });
+
+  it("keeps the move and progress editors behind an Edit project disclosure", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+    expect(
+      screen.getByText("Edit project", { selector: "summary" }),
+    ).toBeTruthy();
+    // The native disclosure keeps both editors keyboard reachable.
+    await user.click(screen.getByText("Edit project", { selector: "summary" }));
+    const move = await screen.findByLabelText("Move Song A.flp to stage");
+    expect(move).toBeTruthy();
+    expect(
+      screen.getByLabelText("Progress for Song A.flp, 0 to 100"),
+    ).toBeTruthy();
+  });
+
+  it("jumps from a stage shortcut to its heading without changing the hash", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    const nav = screen.getByRole("navigation", { name: "Stage shortcuts" });
+    for (const name of ["Idea", "Sketch", "Arrangement", "Mix", "Finalized"]) {
+      expect(within(nav).getByRole("button", { name })).toBeTruthy();
+    }
+    expect(window.location.hash).toBe("");
+    await user.click(within(nav).getByRole("button", { name: "Mix" }));
+    expect(document.activeElement?.id).toBe("board-column-ws_mix");
+    expect(window.location.hash).toBe("");
+  });
+
+  it("links terminal and successor-less lanes to Open Library", async () => {
+    const base = await createFakeBoardAdapter().getBoard();
+    const stages = base.stages.map((stage) =>
+      stage.id === "ws_finished"
+        ? { ...stage, rankKey: 2 }
+        : stage.id === "ws_mix"
+          ? { ...stage, rankKey: 3 }
+          : stage,
+    );
+    const adapter = createFakeBoardAdapter({
+      stages,
+      projects: [
+        makeBoardProject({
+          projectFileId: "done",
+          fileName: "Done.flp",
+          relativePath: "Done.flp",
+          stageId: "ws_finished",
+        }),
+        makeBoardProject({
+          projectFileId: "mixing",
+          fileName: "Mixing.flp",
+          relativePath: "Mixing.flp",
+          stageId: "ws_mix",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Finalized" });
+    // isTerminal stays authoritative even when the terminal lane sits
+    // mid-row, and a last nonterminal lane without a successor also links
+    // out instead of advancing to itself.
+    const links = screen.getAllByRole("link", { name: "Open Library" });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link.getAttribute("href")).toBe("/library");
+    }
+    expect(screen.queryByRole("button", { name: /Advance to/ })).toBeNull();
+  });
+
+  it("announces renames with the edited display name", async () => {
+    const user = userEvent.setup();
+    const base = await createFakeBoardAdapter().getBoard();
+    const adapter = createFakeBoardAdapter({
+      stages: base.stages.map((stage) =>
+        stage.id === "ws_idea" ? { ...stage, name: "Intake" } : stage,
+      ),
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Intake" });
+    await user.selectOptions(
+      screen.getByLabelText("Move Song A.flp to stage"),
+      "ws_sketch",
+    );
+    expect(await screen.findByText("Song A.flp moved to Sketch.")).toBeTruthy();
+  });
+
+  it("renders missing files as movable danger text without a stage line", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "gone",
+          fileName: "Gone.flp",
+          relativePath: "Gone.flp",
+          stageId: "ws_sketch",
+          presence: "missing",
+          bpm: null,
+          flTimeMs: null,
+          progressPercent: null,
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    const card = (
+      await screen.findByRole("heading", { name: "Gone.flp" })
+    ).closest("li") as HTMLElement;
+    expect(within(card).getByText("Missing")).toBeTruthy();
+    expect(within(card).getByTitle("— BPM · FL —")).toBeTruthy();
+    expect(within(card).queryByText(/in Sketch/)).toBeNull();
+    expect(within(card).getByLabelText("Move Gone.flp to stage")).toBeTruthy();
+  });
+
+  it("converges totals through the bounded reread after leaving a full lane", async () => {
+    const user = userEvent.setup();
+    const stages = (await createFakeBoardAdapter().getBoard()).stages;
+    const freshness = {
+      generatedAt: "2026-01-02T00:00:00Z",
+      lastSuccessfulScanAt: null,
+      lastSuccessfulGeneration: null,
+      scannedRoots: 1,
+      totalRoots: 1,
+      cardLimit: 100,
+    } as const;
+    const gamma = makeBoardProject({
+      projectFileId: "gamma",
+      fileName: "Gamma.flp",
+      relativePath: "Gamma.flp",
+      stageId: "ws_idea",
+    });
+    const firstPage = {
+      stages,
+      projects: [gamma],
+      counts: [
+        { stageId: "ws_idea", totalCount: 101 },
+        { stageId: "ws_sketch", totalCount: 0 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 0 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+      totalProjects: 101,
+      truncated: true,
+      freshness: { ...freshness },
+    };
+    const secondPage = {
+      stages,
+      projects: [{ ...gamma, stageId: "ws_sketch" }],
+      counts: [
+        { stageId: "ws_idea", totalCount: 100 },
+        { stageId: "ws_sketch", totalCount: 1 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 0 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+      totalProjects: 101,
+      truncated: false,
+      freshness: { ...freshness },
+    };
+    let reads = 0;
+    const adapter = {
+      getBoard() {
+        reads += 1;
+        return Promise.resolve(reads === 1 ? firstPage : secondPage);
+      },
+      setStage: () => Promise.resolve({ ...gamma, stageId: "ws_sketch" }),
+      setProgress: () => Promise.reject(new Error("not used")),
+      setFields: () => Promise.reject(new Error("not used")),
+      setTags: () => Promise.reject(new Error("not used")),
+      getProjectNote: () => Promise.reject(new Error("not used")),
+      setProjectNote: () => Promise.reject(new Error("not used")),
+      getJournal: () => Promise.reject(new Error("not used")),
+      createJournalEntry: () => Promise.reject(new Error("not used")),
+      updateJournalEntry: () => Promise.reject(new Error("not used")),
+      getJournalHistory: () => Promise.reject(new Error("not used")),
+      getTimeline: () => Promise.reject(new Error("not used")),
+      createStage: () => Promise.reject(new Error("not used")),
+      renameStage: () => Promise.reject(new Error("not used")),
+      reorderStages: () => Promise.reject(new Error("not used")),
+      deleteStage: () => Promise.reject(new Error("not used")),
+      listProjectTasks: () => Promise.reject(new Error("not used")),
+      addProjectTask: () => Promise.reject(new Error("not used")),
+      updateProjectTask: () => Promise.reject(new Error("not used")),
+      setTaskCompleted: () => Promise.reject(new Error("not used")),
+      deleteProjectTask: () => Promise.reject(new Error("not used")),
+      reorderProjectTasks: () => Promise.reject(new Error("not used")),
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Gamma.flp" });
+    expect(screen.getByText(/100 per stage on load/)).toBeTruthy();
+    await user.selectOptions(
+      screen.getByLabelText("Move Gamma.flp to stage"),
+      "ws_sketch",
+    );
+    await waitFor(() => expect(reads).toBe(2));
+    const ideaSection = screen
+      .getByRole("heading", { name: "Idea" })
+      .closest("section") as HTMLElement;
+    expect(ideaSection.textContent).toContain("No cards listed here");
+    expect(
+      within(ideaSection).getByLabelText(
+        "100 projects in Idea; showing 0 in this view",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/per stage on load/)).toBeNull();
+  });
+
+  it("keeps the moved card and reports a failed bounded reread", async () => {
+    const user = userEvent.setup();
+    const stages = (await createFakeBoardAdapter().getBoard()).stages;
+    const freshness = {
+      generatedAt: "2026-01-02T00:00:00Z",
+      lastSuccessfulScanAt: null,
+      lastSuccessfulGeneration: null,
+      scannedRoots: 1,
+      totalRoots: 1,
+      cardLimit: 100,
+    } as const;
+    const gamma = makeBoardProject({
+      projectFileId: "gamma",
+      fileName: "Gamma.flp",
+      relativePath: "Gamma.flp",
+      stageId: "ws_idea",
+    });
+    const page = {
+      stages,
+      projects: [gamma],
+      counts: [
+        { stageId: "ws_idea", totalCount: 1 },
+        { stageId: "ws_sketch", totalCount: 0 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 0 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+      totalProjects: 1,
+      truncated: false,
+      freshness: { ...freshness },
+    };
+    let reads = 0;
+    const adapter = {
+      getBoard() {
+        reads += 1;
+        if (reads === 1) return Promise.resolve(page);
+        return Promise.reject(new Error("reread failed"));
+      },
+      setStage: () => Promise.resolve({ ...gamma, stageId: "ws_sketch" }),
+      setProgress: () => Promise.reject(new Error("not used")),
+      setFields: () => Promise.reject(new Error("not used")),
+      setTags: () => Promise.reject(new Error("not used")),
+      getProjectNote: () => Promise.reject(new Error("not used")),
+      setProjectNote: () => Promise.reject(new Error("not used")),
+      getJournal: () => Promise.reject(new Error("not used")),
+      createJournalEntry: () => Promise.reject(new Error("not used")),
+      updateJournalEntry: () => Promise.reject(new Error("not used")),
+      getJournalHistory: () => Promise.reject(new Error("not used")),
+      getTimeline: () => Promise.reject(new Error("not used")),
+      createStage: () => Promise.reject(new Error("not used")),
+      renameStage: () => Promise.reject(new Error("not used")),
+      reorderStages: () => Promise.reject(new Error("not used")),
+      deleteStage: () => Promise.reject(new Error("not used")),
+      listProjectTasks: () => Promise.reject(new Error("not used")),
+      addProjectTask: () => Promise.reject(new Error("not used")),
+      updateProjectTask: () => Promise.reject(new Error("not used")),
+      setTaskCompleted: () => Promise.reject(new Error("not used")),
+      deleteProjectTask: () => Promise.reject(new Error("not used")),
+      reorderProjectTasks: () => Promise.reject(new Error("not used")),
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Gamma.flp" });
+    await user.selectOptions(
+      screen.getByLabelText("Move Gamma.flp to stage"),
+      "ws_sketch",
+    );
+    await screen.findByText("Gamma.flp moved to Sketch.");
+    await waitFor(() => expect(reads).toBe(2));
+    expect(
+      await screen.findByText(/Refresh failed. Showing board from/),
+    ).toBeTruthy();
+    const sketchSection = screen
+      .getByRole("heading", { name: "Sketch" })
+      .closest("section") as HTMLElement;
+    expect(
+      within(sketchSection).getByRole("heading", { name: "Gamma.flp" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
+  });
+
+  it("follows a keyboard advance only when focus stays with the move", async () => {
+    const user = userEvent.setup();
+    let resolveMove!: (value: BoardProject) => void;
+    const project = makeBoardProject({
+      projectFileId: "song-a",
+      fileName: "Song A.flp",
+      relativePath: "Song A.flp",
+      stageId: "ws_idea",
+    });
+    const adapter = {
+      ...createFakeBoardAdapter({ projects: [project] }),
+      setStage: () =>
+        new Promise<BoardProject>((resolve) => {
+          resolveMove = resolve;
+        }),
+    };
+    renderBoard(adapter);
+    const advance = await screen.findByRole("button", {
+      name: "Advance to Sketch",
+    });
+    advance.focus();
+    await user.click(advance);
+    expect(await screen.findByText("Moving…")).toBeTruthy();
+    // The user tabs to search while the move is still pending.
+    screen.getByLabelText("Find a project").focus();
+    act(() => {
+      resolveMove({ ...project, stageId: "ws_sketch" });
+    });
+    await screen.findByText("Song A.flp moved to Sketch.");
+    expect(document.activeElement?.id).toBe("board-search");
+  });
+
+  it("returns focus to the initiating control when a move is reverted", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    const failing: BoardAdapter = {
+      ...base,
+      setStage: async () => {
+        await Promise.resolve();
+        throw new LibraryAdapterError("unavailable");
+      },
+    };
+    renderBoard(failing);
+    const advance = await screen.findByRole("button", {
+      name: "Advance to Sketch",
+    });
+    advance.focus();
+    await user.click(advance);
+    expect(
+      await screen.findByText(
+        "The board service is unavailable. Your move was reverted. Try again.",
+      ),
+    ).toBeTruthy();
+    // The optimistic lane change remounts the card, so rollback resolves
+    // the initiating action's current incarnation in the original lane.
+    expect(document.activeElement?.getAttribute("data-board-action")).toBe(
+      "location-song-a",
+    );
+    expect(document.activeElement?.textContent).toMatch(/Advance to Sketch/);
+  });
+
+  it("blocks repeat writes while a move is pending", async () => {
+    const user = userEvent.setup();
+    let resolveMove!: (value: BoardProject) => void;
+    const project = makeBoardProject({
+      projectFileId: "song-a",
+      fileName: "Song A.flp",
+      relativePath: "Song A.flp",
+      stageId: "ws_idea",
+    });
+    const adapter = {
+      ...createFakeBoardAdapter({ projects: [project] }),
+      setStage: () =>
+        new Promise<BoardProject>((resolve) => {
+          resolveMove = resolve;
+        }),
+    };
+    renderBoard(adapter);
+    const advance = await screen.findByRole("button", {
+      name: "Advance to Sketch",
+    });
+    await user.click(advance);
+    // The optimistic lane change remounts the card, so resolve the
+    // pending action's current incarnation in the destination lane.
+    const moving = await screen.findByRole("button", { name: "Moving…" });
+    expect(moving).toHaveProperty("disabled", true);
+    expect(screen.getByLabelText("Move Song A.flp to stage")).toHaveProperty(
+      "disabled",
+      true,
+    );
+    act(() => {
+      resolveMove({ ...project, stageId: "ws_sketch" });
+    });
+    await screen.findByText("Song A.flp moved to Sketch.");
+  });
+
+  it("reads the refreshing, failed, and quiet freshness states", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(screen.getByText("No completed scan yet")).toBeTruthy();
+    act(() => adapter.triggerScanCompleted());
+    expect(await screen.findByText("Updating board…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refresh board" })).toBeNull();
+  });
+
+  it("shows labeled Board and Scan times with partial folder coverage", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+      freshness: {
+        generatedAt: "2026-12-14T14:08:10.123Z",
+        lastSuccessfulScanAt: "2026-12-14T14:08:10.456Z",
+        lastSuccessfulGeneration: 9,
+        scannedRoots: 0,
+        totalRoots: 3,
+        cardLimit: 100,
+      },
+    });
+    renderBoard(adapter);
+    await screen.findByText("Newer scan");
+    // Distinct instants that print alike at second precision show
+    // milliseconds on both sides.
+    expect(screen.getByText(/14:08:10\.123 UTC/)).toBeTruthy();
+    expect(screen.getByText(/14:08:10\.456 UTC/)).toBeTruthy();
+    expect(screen.getByText("0 of 3 folders scanned")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
+  });
+
+  it("moves focus to the freshness group when a focused retry settles", async () => {
+    const user = userEvent.setup();
+    const stalePage = await createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+      freshness: {
+        generatedAt: "2026-01-02T00:00:00Z",
+        lastSuccessfulScanAt: "2026-01-02T00:05:00Z",
+        lastSuccessfulGeneration: 2,
+        scannedRoots: 1,
+        totalRoots: 1,
+        cardLimit: 100,
+      },
+    }).getBoard();
+    const currentPage = {
+      ...stalePage,
+      freshness: {
+        ...stalePage.freshness,
+        lastSuccessfulScanAt: "2026-01-02T00:00:00Z",
+      },
+    };
+    let reads = 0;
+    const adapter = {
+      ...createFakeBoardAdapter(),
+      getBoard() {
+        reads += 1;
+        return Promise.resolve(reads === 1 ? stalePage : currentPage);
+      },
+    };
+    renderBoard(adapter);
+    const retry = await screen.findByRole("button", {
+      name: "Refresh board",
+    });
+    await user.click(retry);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("data-board-freshness")).toBe(
+        "current",
+      ),
+    );
+  });
+
+  it("keeps the empty board ordered, labeled, and refreshable", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({ projects: [] });
+    renderBoard(adapter);
+    await screen.findByRole("heading", {
+      name: "No projects on the board yet",
+    });
+    expect(screen.getByText(/New projects start in Idea\./)).toBeTruthy();
+    expect(screen.getByText("No completed scan yet")).toBeTruthy();
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Manage folders",
+      "Open Library",
+    ]);
+    const callsBefore = adapter.calls.getBoard;
+    await user.click(screen.getByRole("button", { name: "Refresh board" }));
+    await waitFor(() =>
+      expect(adapter.calls.getBoard).toBeGreaterThan(callsBefore),
+    );
+  });
+
+  it("omits the default-stage sentence when Idea is deleted", async () => {
+    const base = await createFakeBoardAdapter().getBoard();
+    const adapter = createFakeBoardAdapter({
+      stages: base.stages.filter((stage) => stage.id !== "ws_idea"),
+      projects: [],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", {
+      name: "No projects on the board yet",
+    });
+    expect(screen.queryByText(/New projects start in/)).toBeNull();
   });
 });

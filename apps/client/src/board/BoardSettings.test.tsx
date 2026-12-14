@@ -23,15 +23,16 @@ describe("BoardSettings", () => {
     expect(
       await screen.findByRole("heading", { name: "Board stages" }),
     ).toBeTruthy();
-    expect(screen.getByText("ideia")).toBeTruthy();
+    expect(screen.getByText("Idea")).toBeTruthy();
     expect(screen.getAllByText("Built-in")).toHaveLength(5);
     expect(screen.getByText("Terminal")).toBeTruthy();
     expect(screen.getByText("1 project on the board")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Move up Idea" })).toHaveProperty(
+      "disabled",
+      true,
+    );
     expect(
-      screen.getByRole("button", { name: "Move up ideia" }),
-    ).toHaveProperty("disabled", true);
-    expect(
-      screen.getByRole("button", { name: "Move down finalizada" }),
+      screen.getByRole("button", { name: "Move down Finalized" }),
     ).toHaveProperty("disabled", true);
   });
 
@@ -50,10 +51,10 @@ describe("BoardSettings", () => {
     await screen.findByRole("heading", { name: "Board stages" });
 
     const input = screen.getByLabelText("New stage name");
-    await user.type(input, "revisão");
+    await user.type(input, "Review");
     await user.click(screen.getByRole("button", { name: "Add stage" }));
 
-    expect(await screen.findByText("revisão")).toBeTruthy();
+    expect(await screen.findByText("Review")).toBeTruthy();
     expect(screen.getByText("Stage added.")).toBeTruthy();
     expect(adapter.calls.createStage).toBe(1);
     expect(document.activeElement).toBe(input);
@@ -65,28 +66,28 @@ describe("BoardSettings", () => {
     renderSettings(adapter);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Rename mix" }));
+    await user.click(screen.getByRole("button", { name: "Rename Mix" }));
     const input = screen.getByLabelText("Stage name");
     expect(document.activeElement).toBe(input);
     await user.clear(input);
-    await user.type(input, "mixagem");
+    await user.type(input, "Mixdown");
     await user.click(screen.getByRole("button", { name: "Save name" }));
 
-    expect(await screen.findByText("mixagem")).toBeTruthy();
+    expect(await screen.findByText("Mixdown")).toBeTruthy();
     expect(screen.getByText("Stage name saved.")).toBeTruthy();
     expect(adapter.calls.renameStage).toBe(1);
-    const renameButton = screen.getByRole("button", { name: "Rename mixagem" });
+    const renameButton = screen.getByRole("button", { name: "Rename Mixdown" });
     expect(document.activeElement).toBe(renameButton);
 
     await user.click(renameButton);
     const editing = screen.getByLabelText("Stage name");
     await user.clear(editing);
-    await user.type(editing, "descartado");
+    await user.type(editing, "discarded");
     await user.keyboard("{Escape}");
     expect(screen.queryByLabelText("Stage name")).toBeNull();
-    expect(screen.getByText("mixagem")).toBeTruthy();
+    expect(screen.getByText("Mixdown")).toBeTruthy();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Rename mixagem" }),
+      screen.getByRole("button", { name: "Rename Mixdown" }),
     );
   });
 
@@ -96,21 +97,21 @@ describe("BoardSettings", () => {
     renderSettings(adapter);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    const moveDown = screen.getByRole("button", { name: "Move down ideia" });
+    const moveDown = screen.getByRole("button", { name: "Move down Idea" });
     moveDown.focus();
     await user.keyboard("{Enter}");
 
     expect(
-      await screen.findByRole("button", { name: "Move up ideia" }),
+      await screen.findByRole("button", { name: "Move up Idea" }),
     ).toBeTruthy();
     expect(adapter.calls.reorderStages).toBe(1);
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Move down ideia" }),
+      screen.getByRole("button", { name: "Move down Idea" }),
     );
     const names = [...document.querySelectorAll(".scan-roots-item strong")].map(
       (element) => element.textContent,
     );
-    expect(names.slice(0, 2)).toEqual(["esboço", "ideia"]);
+    expect(names.slice(0, 2)).toEqual(["Sketch", "Idea"]);
   });
 
   it("deletes an empty stage after explicit confirmation", async () => {
@@ -119,14 +120,14 @@ describe("BoardSettings", () => {
     renderSettings(adapter);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Delete finalizada" }));
+    await user.click(screen.getByRole("button", { name: "Delete Finalized" }));
     expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Delete stage finalizada" }),
+      screen.getByRole("button", { name: "Delete stage Finalized" }),
     );
 
     expect(await screen.findByText("Stage deleted.")).toBeTruthy();
-    expect(screen.queryByText("finalizada")).toBeNull();
+    expect(screen.queryByText("Finalized")).toBeNull();
     expect(adapter.calls.deleteStage).toBe(1);
     expect(document.activeElement).toBe(
       screen.getByLabelText("New stage name"),
@@ -141,8 +142,8 @@ describe("BoardSettings", () => {
     renderSettings(adapter);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Delete mix" }));
-    const confirm = screen.getByRole("button", { name: "Delete stage mix" });
+    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
+    const confirm = screen.getByRole("button", { name: "Delete stage Mix" });
     expect(confirm).toHaveProperty("disabled", true);
 
     await user.selectOptions(
@@ -172,17 +173,17 @@ describe("BoardSettings", () => {
     render(<BoardSettings adapter={adapter} />);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
     await user.selectOptions(
       screen.getByLabelText("Move projects to"),
       "ws_sketch",
     );
-    await user.click(screen.getByRole("button", { name: "Delete stage mix" }));
+    await user.click(screen.getByRole("button", { name: "Delete stage Mix" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Choose a replacement stage");
     expect(
-      screen.getByRole("button", { name: "Delete stage mix" }),
+      screen.getByRole("button", { name: "Delete stage Mix" }),
     ).toBeTruthy();
   });
 
@@ -211,7 +212,7 @@ describe("BoardSettings", () => {
     const settings = renderSettings(adapter);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Rename ideia" }));
+    await user.click(screen.getByRole("button", { name: "Rename Idea" }));
     const input = screen.getByLabelText("Stage name");
     await user.clear(input);
     await user.type(input, "inbox");
@@ -233,15 +234,15 @@ describe("BoardSettings", () => {
     renderSettings(adapter);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    const moveUp = screen.getByRole("button", { name: "Move up esboço" });
+    const moveUp = screen.getByRole("button", { name: "Move up Sketch" });
     moveUp.focus();
     await user.keyboard("{Enter}");
 
     expect(
-      await screen.findByText("esboço moved to position 1 of 5."),
+      await screen.findByText("Sketch moved to position 1 of 5."),
     ).toBeTruthy();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Move down esboço" }),
+      screen.getByRole("button", { name: "Move down Sketch" }),
     );
   });
 
@@ -257,10 +258,10 @@ describe("BoardSettings", () => {
     render(<BoardSettings adapter={adapter} />);
     await screen.findByRole("heading", { name: "Board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Rename mix" }));
+    await user.click(screen.getByRole("button", { name: "Rename Mix" }));
     const input = screen.getByLabelText("Stage name");
     await user.clear(input);
-    await user.type(input, "mixagem");
+    await user.type(input, "Mixdown");
     await user.click(screen.getByRole("button", { name: "Save name" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -323,12 +324,12 @@ describe("BoardSettings", () => {
     await user.click(screen.getByRole("button", { name: "Add stage" }));
     expect(await screen.findByText("extra")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
     await user.selectOptions(
       screen.getByLabelText("Move projects to"),
       "extra",
     );
-    await user.click(screen.getByRole("button", { name: "Delete stage mix" }));
+    await user.click(screen.getByRole("button", { name: "Delete stage Mix" }));
 
     expect(await screen.findByText("Stage deleted.")).toBeTruthy();
     expect(screen.getByText("150 projects on the board")).toBeTruthy();
@@ -347,21 +348,21 @@ describe("BoardSettings", () => {
     });
     expect(results.violations).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "Rename mix" }));
+    await user.click(screen.getByRole("button", { name: "Rename Mix" }));
     results = await axe.run(view.container, {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(results.violations).toEqual([]);
 
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Delete mix" }));
+    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
     results = await axe.run(view.container, {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(results.violations).toEqual([]);
     view.unmount();
 
-    const item = within(view.container).queryByText("mix");
+    const item = within(view.container).queryByText("Mix", { exact: true });
     expect(item).toBeNull();
   });
 });

@@ -1,13 +1,31 @@
-import { ArrowRight, FolderOpen, Search, Star } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Star } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
+import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
+import {
+  AdvanceShaftIcon,
+  FreshnessTicksIcon,
+  MissingTickIcon,
+  SearchFrameIcon,
+  SteppedFolderIcon,
+} from "./icons";
 import {
   applyBoardFilters,
   availableBoardTags,
   displayBoardStageName,
   formatBoardMeta,
   formatBoardTime,
+  formatBoardTimePrecise,
+  formatFlTime,
   formatTaskDueDate,
   formatTaskSummary,
   groupBoardProjects,
@@ -40,14 +58,6 @@ import {
 } from "./contracts";
 import type { TimelineReader } from "./timeline";
 import { TimelineSection } from "./TimelineSection";
-
-const STAGE_COLORS: Readonly<Record<string, string>> = {
-  ws_idea: "#f2b705",
-  ws_sketch: "#2e62d6",
-  ws_arrangement: "#ff4d00",
-  ws_mix: "#35d07f",
-  ws_finished: "#101014",
-};
 
 const SORT_OPTIONS: ReadonlyArray<{ value: BoardSortKey; label: string }> = [
   { value: "name", label: "Name" },
@@ -91,7 +101,7 @@ function BoardDisabled() {
       data-board-state="disabled"
     >
       <div className="state-panel__icon">
-        <AppIcon icon={FolderOpen} size="large" />
+        <AppIcon icon={SteppedFolderIcon} size="large" />
       </div>
       <p className="eyebrow">Board unavailable</p>
       <h2 id="board-disabled-title">The board is not connected</h2>
@@ -192,10 +202,21 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const [attempt, setAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [movePending, setMovePending] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [progressPending, setProgressPending] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropStageId, setDropStageId] = useState<string | null>(null);
-  const pendingFocus = useRef<string | null>(null);
+  const searchInputReference = useRef<HTMLInputElement | null>(null);
+  const freshnessGroupReference = useRef<HTMLDivElement | null>(null);
+  const pendingFreshnessFocus = useRef<
+    ((target: () => HTMLElement | null) => void) | null
+  >(null);
+  const { prepareFocus } = useFocusAfterCommit();
 
   useEffect(() => {
     let active = true;
@@ -236,11 +257,19 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     });
   }, [adapter]);
 
+  // A focused manual retry disappears once the board settles current again.
+  // Move focus to the freshness group then; automatic refreshes and any
+  // intervening input leave focus alone.
   useEffect(() => {
-    if (pendingFocus.current === null) return;
-    const locationId = pendingFocus.current;
-    pendingFocus.current = null;
-    document.getElementById(`board-card-${locationId}`)?.focus();
+    if (boardState.kind !== "ready" || boardState.refreshing) return;
+    const restore = pendingFreshnessFocus.current;
+    if (restore === null) return;
+    pendingFreshnessFocus.current = null;
+    const { data, refreshError } = boardState;
+    const stale = isBoardStale(data.freshness);
+    if (!stale && !refreshError) {
+      restore(() => freshnessGroupReference.current);
+    }
   }, [boardState]);
 
   const filters: BoardFilters = useMemo(
@@ -253,6 +282,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     }),
     [searchDraft, presence, stageFilter, favoritesOnly, tagDraft],
   );
+
+  const unfilteredGrouped = useMemo(() => {
+    if (boardState.kind !== "ready") return null;
+    return groupBoardProjects(boardState.data.stages, boardState.data.projects);
+  }, [boardState]);
 
   const tagOptions = useMemo(() => {
     if (boardState.kind !== "ready") return [];
@@ -292,8 +326,21 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       boardState.data.counts.map((count) => [count.stageId, count.totalCount]),
     );
   }, [boardState]);
+  const duplicateNames = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (boardState.kind === "ready") {
+      for (const project of boardState.data.projects) {
+        counts.set(project.fileName, (counts.get(project.fileName) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [boardState]);
 
-  const moveProject = async (project: BoardProject, targetStageId: string) => {
+  const moveProject = async (
+    project: BoardProject,
+    targetStageId: string,
+    initiator: HTMLElement | null,
+  ) => {
     if (project.stageId === targetStageId) return;
     if (boardState.kind !== "ready") return;
     const targetStage = boardState.data.stages.find(
@@ -304,8 +351,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       return;
     }
     const previousStageId = project.stageId;
-    pendingFocus.current = project.locationId;
-    setUpdating((current) => new Set(current).add(project.projectFileId));
+    const restoreFocus = prepareFocus();
+    setMovePending((current) => new Set(current).add(project.projectFileId));
     setActionError(null);
     setBoardState((current) => {
       if (current.kind !== "ready") return current;
@@ -359,6 +406,23 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       setAnnouncement(
         `${project.fileName} moved to ${displayBoardStageName(targetStage)}.`,
       );
+      // Resolve the enabled destination action by location id after
+      // reconciliation, falling back to the destination heading when the
+      // bounded page excludes the card. Pointer moves and automatic refresh
+      // leave focus alone through the focus helper.
+      restoreFocus(() => {
+        const action = document.querySelector(
+          `[data-board-action="${project.locationId}"]`,
+        );
+        if (
+          action instanceof HTMLElement &&
+          !action.matches(":disabled") &&
+          action.isConnected
+        ) {
+          return action;
+        }
+        return document.getElementById(`board-column-${targetStageId}`);
+      });
       // The native Board read is bounded per lane, so the locally visible
       // page cannot reconcile a move on its own: leaving a full lane would
       // leave a gap where the next hidden card belongs, and entering a full
@@ -366,10 +430,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       // snapshot in the background so visible cards, exact totals, and the
       // truncated flag all converge on the same committed state. A plain
       // attempt bump (not `refreshing`) keeps the scan-specific
-      // "Updating the board…" line from flashing for a move.
+      // "Updating board…" line from flashing for a move.
       setAttempt((count) => count + 1);
     } catch (error) {
-      pendingFocus.current = null;
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
         const counts = adjustStageCounts(
@@ -394,8 +457,36 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         };
       });
       setActionError(moveErrorMessage(getAdapterErrorCode(error)));
+      // The optimistic card already moved lanes, so the initiating node
+      // is remounted on rollback. Resolve its current incarnation: the
+      // primary action for button moves, the stage select for menu moves,
+      // then the still-connected initiator, then the original heading.
+      restoreFocus(() => {
+        const action = document.querySelector(
+          `[data-board-action="${project.locationId}"]`,
+        );
+        if (
+          action instanceof HTMLElement &&
+          !action.matches(":disabled") &&
+          action.isConnected
+        ) {
+          return action;
+        }
+        const select = document.getElementById(
+          `board-move-${project.locationId}`,
+        );
+        if (
+          select instanceof HTMLElement &&
+          !select.matches(":disabled") &&
+          select.isConnected
+        ) {
+          return select;
+        }
+        if (initiator !== null && initiator.isConnected) return initiator;
+        return document.getElementById(`board-column-${previousStageId}`);
+      });
     } finally {
-      setUpdating((current) => {
+      setMovePending((current) => {
         const nextSet = new Set(current);
         nextSet.delete(project.projectFileId);
         return nextSet;
@@ -403,11 +494,18 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     }
   };
 
-  const saveProgress = async (project: BoardProject, nextPercent: number) => {
+  const saveProgress = async (
+    project: BoardProject,
+    nextPercent: number,
+    initiator: HTMLElement | null,
+  ) => {
     if (boardState.kind !== "ready") return;
     if (project.progressPercent === nextPercent) return;
     const previousPercent = project.progressPercent;
-    setUpdating((current) => new Set(current).add(project.projectFileId));
+    const restoreFocus = prepareFocus();
+    setProgressPending((current) =>
+      new Set(current).add(project.projectFileId),
+    );
     setActionError(null);
     setBoardState((current) => {
       if (current.kind !== "ready") return current;
@@ -459,8 +557,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         };
       });
       setActionError(progressErrorMessage(getAdapterErrorCode(error)));
+      restoreFocus(() =>
+        initiator !== null && initiator.isConnected ? initiator : null,
+      );
     } finally {
-      setUpdating((current) => {
+      setProgressPending((current) => {
         const nextSet = new Set(current);
         nextSet.delete(project.projectFileId);
         return nextSet;
@@ -468,11 +569,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     }
   };
 
-  const advance = async (project: BoardProject, stageId: string) => {
+  const advance = (
+    project: BoardProject,
+    stageId: string,
+    initiator: HTMLElement | null,
+  ) => {
     const stages = boardState.kind === "ready" ? boardState.data.stages : [];
     const next = nextStageId(stages, stageId);
     if (next === null) return;
-    await moveProject(project, next);
+    void moveProject(project, next, initiator);
   };
 
   const updateFields = async (
@@ -602,6 +707,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       // jsdom and some assistive-technology paths lack a dataTransfer.
     }
     setDraggingId(project.projectFileId);
+    setDropStageId(null);
     setActionError(null);
   };
 
@@ -610,8 +716,20 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     setDropStageId(null);
   };
 
+  const isValidDropTarget = (stageId: string): boolean => {
+    if (draggingId === null || boardState.kind !== "ready") return false;
+    const project = boardState.data.projects.find(
+      (item) => item.projectFileId === draggingId,
+    );
+    if (project === undefined || project.stageId === stageId) return false;
+    return (
+      !movePending.has(project.projectFileId) &&
+      !progressPending.has(project.projectFileId)
+    );
+  };
+
   const handleColumnDragOver = (stageId: string) => (event: DragEvent) => {
-    if (draggingId === null) return;
+    if (!isValidDropTarget(stageId)) return;
     event.preventDefault();
     try {
       event.dataTransfer.dropEffect = "move";
@@ -649,11 +767,12 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     if (
       project === undefined ||
       project.stageId === stageId ||
-      updating.has(project.projectFileId)
+      movePending.has(project.projectFileId) ||
+      progressPending.has(project.projectFileId)
     ) {
       return;
     }
-    void moveProject(project, stageId);
+    void moveProject(project, stageId, null);
   };
 
   const clearFilters = () => {
@@ -664,7 +783,17 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     setTagDraft("");
   };
 
-  const refreshBoard = () => {
+  const clearFiltersAndFocusSearch = () => {
+    clearFilters();
+    searchInputReference.current?.focus();
+  };
+
+  const refreshBoard = (event?: { readonly currentTarget: HTMLElement }) => {
+    // When a focused manual retry disappears after the board settles,
+    // resolve focus to the freshness group instead of <body>.
+    if (event !== undefined && document.activeElement === event.currentTarget) {
+      pendingFreshnessFocus.current = prepareFocus();
+    }
     setBoardState((current) =>
       current.kind === "ready"
         ? { ...current, refreshing: true, refreshError: false }
@@ -673,14 +802,24 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     setAttempt((count) => count + 1);
   };
 
+  const jumpToStage = (stageId: string) => {
+    const heading = document.getElementById(`board-column-${stageId}`);
+    if (heading === null) return;
+    if (typeof heading.scrollIntoView === "function") {
+      heading.scrollIntoView({ block: "nearest" });
+    }
+    heading.focus({ preventScroll: true });
+  };
+
   if (boardState.kind === "loading") {
     return (
       <section
         aria-busy="true"
         aria-labelledby="board-loading-title"
-        className="board-page board-page--loading"
+        className="board-page board-page--loading board-state-panel"
         data-board-state="loading"
       >
+        <div aria-hidden="true" className="board-state-panel__frame" />
         <p className="eyebrow">Production board</p>
         <h2 id="board-loading-title">Loading your board</h2>
         <p role="status">Reading stages and projects…</p>
@@ -692,7 +831,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     return (
       <section
         aria-labelledby="board-error-title"
-        className="board-page board-page--error"
+        className="board-page board-page--error board-state-panel"
         data-board-state="error"
       >
         <p className="eyebrow">Production board</p>
@@ -713,32 +852,51 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   }
 
   if (totalProjects === 0) {
+    const ideaStage = boardState.data.stages.find(
+      (stage) => stage.builtInKey === "idea",
+    );
+    const staleEmpty =
+      boardState.refreshError || isBoardStale(boardState.data.freshness);
     return (
       <section
         aria-labelledby="board-empty-title"
-        className="board-page board-page--empty"
+        className="board-page board-page--empty board-state-panel"
         data-board-state="empty"
       >
         <p className="eyebrow">Production board</p>
         <h2 id="board-empty-title">No projects on the board yet</h2>
         <p>
-          Add and scan a folder to discover projects. New projects start in idea
-          and stay visible even when their file is missing.
+          Add and scan a folder to discover projects.
+          {ideaStage !== undefined
+            ? ` New projects start in ${displayBoardStageName(ideaStage)}.`
+            : ""}
         </p>
         <BoardFreshnessLine
           data={boardState.data}
           refreshing={boardState.refreshing}
           refreshError={boardState.refreshError}
           onRefresh={refreshBoard}
+          groupReference={freshnessGroupReference}
         />
         <p className="board-empty-links">
-          <Link className="inline-action" to="/library">
-            Open Library
-          </Link>{" "}
           <Link className="inline-action" to="/preferences">
             Manage folders
+          </Link>{" "}
+          <Link className="inline-action" to="/library">
+            Open Library
           </Link>
         </p>
+        {!staleEmpty && (
+          <p>
+            <button
+              className="library-button library-button--secondary"
+              onClick={() => refreshBoard()}
+              type="button"
+            >
+              Refresh board
+            </button>
+          </p>
+        )}
       </section>
     );
   }
@@ -751,24 +909,38 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     if (stage === undefined) return stageId;
     return displayBoardStageName(stage);
   };
+  const cardLimit = boardState.data.freshness.cardLimit;
+  const matchCount = filtered?.length ?? 0;
+  const missed = filtered !== null && filtered.length === 0;
+  const partialData = stages.some(
+    (stage) =>
+      (unfilteredGrouped?.get(stage.id)?.length ?? 0) <
+      (stageCounts.get(stage.id) ?? 0),
+  );
 
   return (
     <div className="board-page" data-board-state="populated">
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {announcement}
       </p>
-      <section className="library-toolbar" aria-labelledby="board-title">
+      <section
+        className="library-toolbar board-toolbar"
+        aria-labelledby="board-title"
+      >
         <header className="library-index-heading">
-          <h2 id="board-title">Production board</h2>
+          <h2 id="board-title" className="library-visually-hidden">
+            Production board
+          </h2>
         </header>
-        <div className="library-controls">
+        <div className="library-controls board-controls">
           <label className="index-field" htmlFor="board-search">
             <span>
-              <Search aria-hidden="true" />
+              <AppIcon icon={SearchFrameIcon} size="small" />
               Find a project
             </span>
             <input
               id="board-search"
+              ref={searchInputReference}
               type="search"
               placeholder="Name or folder…"
               maxLength={160}
@@ -861,6 +1033,36 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
             <span>Favorites only</span>
           </label>
         </div>
+        <div className="board-summary">
+          <p className="board-hint">
+            {isFiltered ? (
+              <>
+                {matchCount} {matchCount === 1 ? "match" : "matches"}
+                {" · "}
+                {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
+                on the board
+                {partialData ? " · Filters search listed cards only" : ""}
+              </>
+            ) : (
+              <>
+                {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
+                on the board
+                {boardState.data.truncated
+                  ? ` · ${cardLimit} per stage on load`
+                  : ""}
+              </>
+            )}
+          </p>
+          {isFiltered && !missed && (
+            <button
+              className="board-clear"
+              type="button"
+              onClick={clearFiltersAndFocusSearch}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       </section>
 
       <BoardFreshnessLine
@@ -868,6 +1070,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         refreshing={boardState.refreshing}
         refreshError={boardState.refreshError}
         onRefresh={refreshBoard}
+        groupReference={freshnessGroupReference}
       />
 
       {actionError !== null && (
@@ -876,146 +1079,170 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         </p>
       )}
 
-      {filtered !== null && filtered.length === 0 && (
+      {missed ? (
         <section
           aria-labelledby="board-no-matches"
-          className="library-state-panel"
+          className="board-miss board-state-panel"
         >
-          <Search aria-hidden="true" className="library-state-panel__icon" />
-          <h2 id="board-no-matches">No matching projects</h2>
+          <div className="board-miss__icon" aria-hidden="true">
+            <AppIcon icon={SearchFrameIcon} size="large" />
+          </div>
+          <h2 id="board-no-matches">
+            {partialData
+              ? "No matches in listed cards"
+              : "No matching projects"}
+          </h2>
           <p>
-            {boardState.data.truncated
-              ? `Search covers only the listed cards (first ${boardState.data.freshness.cardLimit} per lane). The project may be beyond the visible set — try another name, stage, favorite, or tag filter, or clear the filters.`
-              : "Try another name, stage, favorite, or tag filter."}
+            {searchDraft.trim() !== ""
+              ? `No matches for “${searchDraft.trim()}”. `
+              : ""}
+            {partialData
+              ? "Search covers only the listed cards. "
+              : "Try another name, stage, favorite, or tag filter. "}
+            {totalProjects} {totalProjects === 1 ? "project" : "projects"} on
+            the board.
           </p>
           <button
             className="library-button library-button--secondary"
             type="button"
-            onClick={clearFilters}
+            onClick={clearFiltersAndFocusSearch}
           >
             Clear filters
           </button>
         </section>
-      )}
+      ) : (
+        <>
+          {stages.length > 1 && (
+            <nav aria-label="Stage shortcuts" className="board-shortcuts">
+              <ul className="board-shortcuts__list">
+                {stages.map((stage) => (
+                  <li key={stage.id}>
+                    <button type="button" onClick={() => jumpToStage(stage.id)}>
+                      {displayBoardStageName(stage)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
 
-      <div className="board-columns">
-        {stages.map((stage) => {
-          const cards = grouped?.get(stage.id) ?? [];
-          const color = STAGE_COLORS[stage.id] ?? "#777e93";
-          const displayName = displayBoardStageName(stage);
-          const columnTotal = isFiltered
-            ? cards.length
-            : (stageCounts.get(stage.id) ?? cards.length);
-          const bounded = !isFiltered && columnTotal > cards.length;
-          const countLabel = bounded
-            ? `${columnTotal} projects in ${displayName}; showing ${cards.length} in this view`
-            : `${columnTotal} projects in ${displayName}`;
-          const isDropTarget = dropStageId === stage.id;
-          const nextStage =
-            stages.find(
-              (candidate) => candidate.id === nextStageId(stages, stage.id),
-            ) ?? null;
-          return (
-            <section
-              key={stage.id}
-              aria-labelledby={`board-column-${stage.id}`}
-              className={
-                isDropTarget
-                  ? "board-column board-column--drop-target"
-                  : "board-column"
-              }
-              style={{ ["--stage-color" as string]: color }}
-              data-stage={stage.builtInKey ?? undefined}
-              data-drop-target={isDropTarget ? "true" : undefined}
-              onDragOver={handleColumnDragOver(stage.id)}
-              onDragLeave={handleColumnDragLeave}
-              onDrop={handleColumnDrop(stage.id)}
-            >
-              <header className="board-column__header">
-                <span aria-hidden="true" className="board-column__led" />
-                <h3 id={`board-column-${stage.id}`}>{displayName}</h3>
-                <span
-                  className="board-column__count"
-                  aria-label={countLabel}
-                  title={countLabel}
+          <div className="board-columns">
+            {stages.map((stage, index) => {
+              const cards = grouped?.get(stage.id) ?? [];
+              const display = displayBoardStageName(stage);
+              const total = stageCounts.get(stage.id) ?? cards.length;
+              const listed = isFiltered
+                ? cards.length
+                : (unfilteredGrouped?.get(stage.id)?.length ?? cards.length);
+              const bounded = listed < total;
+              const countLabel = isFiltered
+                ? `${cards.length} ${cards.length === 1 ? "match" : "matches"} in ${display}`
+                : bounded
+                  ? `${total} projects in ${display}; showing ${listed} in this view`
+                  : `${total} projects in ${display}`;
+              const isDropTarget =
+                dropStageId === stage.id && isValidDropTarget(stage.id);
+              const position = String(index + 1).padStart(2, "0");
+              return (
+                <section
+                  key={stage.id}
+                  aria-labelledby={`board-column-${stage.id}`}
+                  className={
+                    isDropTarget
+                      ? "board-column board-column--drop-target"
+                      : "board-column"
+                  }
+                  data-stage={stage.builtInKey ?? undefined}
+                  data-drop-target={isDropTarget ? "true" : undefined}
+                  onDragOver={handleColumnDragOver(stage.id)}
+                  onDragLeave={handleColumnDragLeave}
+                  onDrop={handleColumnDrop(stage.id)}
                 >
-                  {bounded ? `${cards.length}/${columnTotal}` : columnTotal}
-                </span>
-              </header>
-              {isDropTarget && (
-                <p className="board-column__drop-hint" role="status">
-                  Release to move here
-                </p>
-              )}
-              {cards.length === 0 ? (
-                <p className="board-column__empty">
-                  No projects in {displayName}.
-                </p>
-              ) : (
-                <ul className="board-cards">
-                  {cards.map((project) => (
-                    <BoardCard
-                      key={project.locationId}
-                      project={project}
-                      stages={stages}
-                      stageName={displayName}
-                      stageNameOf={stageNameOf}
-                      timelineReader={adapter}
-                      isTerminal={stage.isTerminal}
-                      nextStageName={
-                        nextStage === null
-                          ? null
-                          : displayBoardStageName(nextStage)
-                      }
-                      updating={updating.has(project.projectFileId)}
-                      dragging={draggingId === project.projectFileId}
-                      adapter={adapter}
-                      onAdvance={() => void advance(project, stage.id)}
-                      onDragStart={handleDragStart(project)}
-                      onDragEnd={handleDragEnd}
-                      onMove={(targetStageId) =>
-                        void moveProject(project, targetStageId)
-                      }
-                      onSaveProgress={(nextPercent) =>
-                        void saveProgress(project, nextPercent)
-                      }
-                      onFields={(patch) => void updateFields(project, patch)}
-                      onTags={(tags) => void updateTags(project, tags)}
-                    />
-                  ))}
-                </ul>
-              )}
-              {bounded && (
-                <p className="board-column__limit">
-                  Showing first {cards.length} of {columnTotal}.
-                </p>
-              )}
-            </section>
-          );
-        })}
-      </div>
-
-      <p className="board-hint">
-        {isFiltered
-          ? `${filtered?.length ?? 0} matching ${filtered?.length === 1 ? "project" : "projects"}`
-          : `${totalProjects} ${totalProjects === 1 ? "project" : "projects"} on the board`}
-        {boardState.data.truncated &&
-          (isFiltered
-            ? ` · filters search listed cards`
-            : ` · first ${boardState.data.freshness.cardLimit} per lane`)}
-        {isFiltered && filtered !== null && filtered.length > 0 && (
-          <>
-            {" · "}
-            <button
-              className="board-clear"
-              type="button"
-              onClick={clearFilters}
-            >
-              Clear filters
-            </button>
-          </>
-        )}
-      </p>
+                  <header className="board-column__header">
+                    <span aria-hidden="true" className="board-column__position">
+                      {position}
+                    </span>
+                    <h3 id={`board-column-${stage.id}`} tabIndex={-1}>
+                      {display}
+                    </h3>
+                    <span
+                      className="board-column__count"
+                      aria-label={countLabel}
+                      title={countLabel}
+                    >
+                      {isFiltered
+                        ? `${cards.length} ${cards.length === 1 ? "match" : "matches"}`
+                        : bounded
+                          ? `${listed}/${total}`
+                          : total}
+                    </span>
+                  </header>
+                  {draggingId !== null && (
+                    <p
+                      className="board-column__drop-slot"
+                      role={isDropTarget ? "status" : undefined}
+                      aria-hidden={isDropTarget ? undefined : "true"}
+                    >
+                      {isDropTarget ? "Release to move here" : " "}
+                    </p>
+                  )}
+                  {cards.length === 0 ? (
+                    <p className="board-column__empty">
+                      {isFiltered
+                        ? "No matches here"
+                        : total > 0
+                          ? "No cards listed here"
+                          : "No projects here"}
+                    </p>
+                  ) : (
+                    <ul className="board-cards">
+                      {cards.map((project) => (
+                        <BoardCard
+                          key={project.locationId}
+                          project={project}
+                          stages={stages}
+                          stageNameOf={stageNameOf}
+                          timelineReader={adapter}
+                          isTerminal={stage.isTerminal}
+                          nextStage={
+                            stages.find(
+                              (candidate) =>
+                                candidate.id === nextStageId(stages, stage.id),
+                            ) ?? null
+                          }
+                          moving={movePending.has(project.projectFileId)}
+                          saving={progressPending.has(project.projectFileId)}
+                          updatingFields={updating.has(project.projectFileId)}
+                          dragging={draggingId === project.projectFileId}
+                          showLocation={
+                            (duplicateNames.get(project.fileName) ?? 0) > 1
+                          }
+                          onAdvance={(initiator) =>
+                            advance(project, stage.id, initiator)
+                          }
+                          onDragStart={handleDragStart(project)}
+                          onDragEnd={handleDragEnd}
+                          onMove={(targetStageId, initiator) =>
+                            void moveProject(project, targetStageId, initiator)
+                          }
+                          onSaveProgress={(nextPercent, initiator) =>
+                            void saveProgress(project, nextPercent, initiator)
+                          }
+                          onFields={(patch) =>
+                            void updateFields(project, patch)
+                          }
+                          onTags={(tags) => void updateTags(project, tags)}
+                          adapter={adapter}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -1042,50 +1269,102 @@ function BoardFreshnessLine({
   refreshing,
   refreshError,
   onRefresh,
+  groupReference,
 }: {
   readonly data: BoardData;
   readonly refreshing: boolean;
   readonly refreshError: boolean;
-  readonly onRefresh: () => void;
+  readonly onRefresh: (event: { readonly currentTarget: HTMLElement }) => void;
+  readonly groupReference: RefObject<HTMLDivElement | null>;
 }) {
   const { freshness } = data;
   const stale = isBoardStale(freshness);
-  const generated = formatBoardTime(freshness.generatedAt);
+  const showPrecise =
+    stale &&
+    freshness.lastSuccessfulScanAt !== null &&
+    freshness.generatedAt !== freshness.lastSuccessfulScanAt &&
+    formatBoardTime(freshness.generatedAt) ===
+      formatBoardTime(freshness.lastSuccessfulScanAt);
+  const generated = showPrecise
+    ? formatBoardTimePrecise(freshness.generatedAt)
+    : formatBoardTime(freshness.generatedAt);
   const lastScan =
     freshness.lastSuccessfulScanAt === null
       ? null
-      : formatBoardTime(freshness.lastSuccessfulScanAt);
-  const roots =
+      : showPrecise
+        ? formatBoardTimePrecise(freshness.lastSuccessfulScanAt)
+        : formatBoardTime(freshness.lastSuccessfulScanAt);
+  const coverage =
     freshness.totalRoots > 0 && freshness.scannedRoots < freshness.totalRoots
-      ? ` · ${freshness.scannedRoots} of ${freshness.totalRoots} folders scanned`
-      : "";
-  let message: string;
-  if (refreshing) {
-    message = "A scan finished. Updating the board…";
-  } else if (refreshError) {
-    message = `The board could not refresh after a newer scan. Showing data from ${generated}.`;
-  } else if (stale) {
-    message = `Board data from ${generated} is older than the last completed scan (${lastScan}).`;
-  } else if (lastScan === null) {
-    message = `Board data ${generated} · no completed scan yet${roots}`;
-  } else {
-    message = `Board data ${generated} · last scan ${lastScan}${roots}`;
-  }
+      ? `${freshness.scannedRoots} of ${freshness.totalRoots} folders scanned`
+      : null;
+  const attention = refreshing || refreshError || stale;
   const state = refreshing
     ? "refreshing"
-    : stale || refreshError
+    : refreshError || stale
       ? "stale"
       : "current";
+
+  let lead: string;
+  if (refreshing) {
+    lead = "Updating board…";
+  } else if (refreshError) {
+    lead = `Refresh failed. Showing board from ${generated}.`;
+  } else if (stale) {
+    lead = "Newer scan";
+  } else if (lastScan === null) {
+    lead = "No completed scan yet";
+  } else {
+    lead = "Board and scan times";
+  }
+
   return (
-    <div className="board-freshness" data-board-freshness={state}>
-      <p
-        className="board-hint"
-        role={state === "current" ? undefined : "status"}
-      >
-        {message}
-      </p>
+    <div
+      ref={groupReference}
+      tabIndex={-1}
+      className="board-freshness"
+      data-board-freshness={state}
+      aria-label="Board freshness"
+    >
+      {attention && (
+        <span aria-hidden="true" className="board-freshness__mark">
+          <AppIcon icon={FreshnessTicksIcon} size="small" />
+        </span>
+      )}
+      <div className="board-freshness__copy">
+        <p
+          className="board-freshness__lead"
+          role={attention ? "status" : undefined}
+        >
+          {lead}
+        </p>
+        {!refreshing && (stale || refreshError || lastScan !== null) && (
+          <dl className="board-freshness__times">
+            <div className="board-freshness__time">
+              <dt>Board</dt>
+              <dd>{generated}</dd>
+            </div>
+            {lastScan !== null && (
+              <div className="board-freshness__time">
+                <dt>Scan</dt>
+                <dd>{lastScan}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {!refreshing && lastScan === null && !refreshError && (
+          <p className="board-freshness__times">Board {generated}</p>
+        )}
+        {!refreshing && coverage !== null && (
+          <p className="board-freshness__coverage">{coverage}</p>
+        )}
+      </div>
       {(stale || refreshError) && !refreshing && (
-        <button className="board-clear" type="button" onClick={onRefresh}>
+        <button
+          className="board-clear"
+          type="button"
+          onClick={(event) => onRefresh(event)}
+        >
           Refresh board
         </button>
       )}
@@ -1093,16 +1372,24 @@ function BoardFreshnessLine({
   );
 }
 
+function duplicateLocationLine(project: BoardProject): string {
+  const segments = project.relativePath.split(/[\\/]/).slice(0, -1);
+  const folder = segments.join("/").trim();
+  return folder === "" ? project.rootDisplayName : folder;
+}
+
 function BoardCard({
   project,
   stages,
-  stageName,
   stageNameOf,
   timelineReader,
   isTerminal,
-  nextStageName,
-  updating,
+  nextStage,
+  moving,
+  saving,
+  updatingFields,
   dragging,
+  showLocation,
   adapter,
   onAdvance,
   onDragStart,
@@ -1114,19 +1401,27 @@ function BoardCard({
 }: {
   readonly project: BoardProject;
   readonly stages: readonly BoardStage[];
-  readonly stageName: string;
   readonly stageNameOf: (stageId: string) => string;
   readonly timelineReader: TimelineReader;
   readonly isTerminal: boolean;
-  readonly nextStageName: string | null;
-  readonly updating: boolean;
+  readonly nextStage: BoardStage | null;
+  readonly moving: boolean;
+  readonly saving: boolean;
+  readonly updatingFields: boolean;
   readonly dragging: boolean;
+  readonly showLocation: boolean;
   readonly adapter: BoardAdapter;
-  readonly onAdvance: () => void;
+  readonly onAdvance: (initiator: HTMLElement | null) => void;
   readonly onDragStart: (event: DragEvent) => void;
   readonly onDragEnd: () => void;
-  readonly onMove: (targetStageId: string) => void;
-  readonly onSaveProgress: (nextPercent: number) => void;
+  readonly onMove: (
+    targetStageId: string,
+    initiator: HTMLElement | null,
+  ) => void;
+  readonly onSaveProgress: (
+    nextPercent: number,
+    initiator: HTMLElement | null,
+  ) => void;
   readonly onFields: (patch: BoardFieldPatch) => void;
   readonly onTags: (tags: string[]) => void;
 }) {
@@ -1134,7 +1429,7 @@ function BoardCard({
   const notePanelId = `board-note-${project.locationId}`;
   const [journalOpen, setJournalOpen] = useState(false);
   const journalPanelId = `board-journal-${project.locationId}`;
-  const segments = progressSegments(project.progressPercent);
+  const pending = moving || saving || updatingFields;
   const progressLabel =
     project.progressPercent === null
       ? "Progress not set"
@@ -1175,13 +1470,16 @@ function BoardCard({
     setTagError(null);
     onTags(tags);
   };
+  const bpmText = project.bpm === null ? "—" : `${project.bpm}`;
+  const flText =
+    project.flTimeMs === null ? "—" : formatFlTime(project.flTimeMs);
 
   return (
     <li
       className={dragging ? "board-card board-card--dragging" : "board-card"}
       data-presence={project.presence}
       data-dragging={dragging ? "true" : undefined}
-      draggable={!updating}
+      draggable={!pending}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
@@ -1193,16 +1491,36 @@ function BoardCard({
         >
           <bdi>{project.fileName}</bdi>
         </h4>
-        <p className="board-card__meta" title={project.relativePath}>
-          {formatBoardMeta(project)}
+        {showLocation && (
+          <p className="board-card__location">
+            {duplicateLocationLine(project)}
+          </p>
+        )}
+        <p className="board-card__meta" title={formatBoardMeta(project)}>
+          <span className="board-card__meta-field">{bpmText} BPM</span>
+          <span aria-hidden="true" className="board-card__meta-field">
+            ·
+          </span>
+          <span className="board-card__meta-field">
+            <span className="library-visually-hidden">
+              Time spent in FL Studio:{" "}
+            </span>
+            FL {flText}
+          </span>
         </p>
         <p className="board-card__presence">
           <span
-            className={`library-presence library-presence--${project.presence}`}
+            className={
+              project.presence === "present"
+                ? "board-presence board-presence--present"
+                : "board-presence board-presence--missing"
+            }
           >
+            {project.presence === "missing" && (
+              <AppIcon icon={MissingTickIcon} size="small" />
+            )}
             {project.presence === "present" ? "Present" : "Missing"}
           </span>
-          <span className="board-card__stage">in {stageName}</span>
           {project.isFavorite ? (
             <span className="board-card__favorite" aria-label="Favorite">
               <AppIcon icon={Star} size="small" />
@@ -1214,45 +1532,36 @@ function BoardCard({
           {ratingLabel} · {project.priority} · {project.disposition}
           {project.tags.length > 0 ? ` · ${project.tags.join(", ")}` : ""}
         </p>
-        <div className="board-progress" role="img" aria-label={progressLabel}>
-          {segments.map((filled, index) => (
-            <span
-              key={index}
-              aria-hidden="true"
-              className={
-                filled
-                  ? "board-progress__segment board-progress__segment--filled"
-                  : "board-progress__segment"
-              }
-            />
-          ))}
-        </div>
-        <label className="board-card__field" htmlFor={moveSelectId}>
-          <span>Move {project.fileName} to stage</span>
-          <select
-            id={moveSelectId}
-            value={project.stageId}
-            disabled={updating}
-            onChange={(event) => {
-              if (event.target.value !== project.stageId) {
-                onMove(event.target.value);
-              }
-            }}
+        {project.progressPercent === null ? (
+          <div
+            className="board-progress board-progress--unset"
+            role="img"
+            aria-label={progressLabel}
           >
-            {stages.map((stage) => (
-              <option key={stage.id} value={stage.id}>
-                {displayBoardStageName(stage)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <ProgressEditor
-          key={`${project.projectFileId}-${project.progressPercent ?? "unset"}`}
-          project={project}
-          updating={updating}
-          onSaveProgress={onSaveProgress}
-        />
-        <ProjectTaskList adapter={adapter} project={project} />
+            <span aria-hidden="true" className="board-progress__rule" />
+            <span className="board-progress__value">Not set</span>
+          </div>
+        ) : (
+          <div className="board-progress" role="img" aria-label={progressLabel}>
+            <span aria-hidden="true" className="board-progress__cells">
+              {progressSegments(project.progressPercent).map(
+                (filled, index) => (
+                  <span
+                    key={index}
+                    className={
+                      filled
+                        ? "board-progress__segment board-progress__segment--filled"
+                        : "board-progress__segment"
+                    }
+                  />
+                ),
+              )}
+            </span>
+            <span className="board-progress__value">
+              {project.progressPercent}%
+            </span>
+          </div>
+        )}
         <div className="board-card__fields">
           <div
             className="board-field"
@@ -1270,7 +1579,7 @@ function BoardCard({
                 }
                 aria-pressed={project.rating === value}
                 aria-label={`Rate ${value} of 5`}
-                disabled={updating}
+                disabled={updatingFields}
                 onClick={() => onFields({ rating: value })}
               >
                 <AppIcon icon={Star} size="small" />
@@ -1280,7 +1589,7 @@ function BoardCard({
               <button
                 type="button"
                 className="board-clear"
-                disabled={updating}
+                disabled={updatingFields}
                 onClick={() => onFields({ rating: null })}
                 aria-label={`Clear rating for ${project.fileName}`}
               >
@@ -1293,7 +1602,7 @@ function BoardCard({
             <span>Priority</span>
             <select
               value={project.priority}
-              disabled={updating}
+              disabled={updatingFields}
               onChange={(event) =>
                 onFields({ priority: event.target.value as BoardPriority })
               }
@@ -1311,7 +1620,7 @@ function BoardCard({
             <span>Disposition</span>
             <select
               value={project.disposition}
-              disabled={updating}
+              disabled={updatingFields}
               onChange={(event) =>
                 onFields({
                   disposition: event.target.value as BoardDisposition,
@@ -1331,7 +1640,7 @@ function BoardCard({
             type="button"
             className="library-button library-button--secondary board-card__favorite-toggle"
             aria-pressed={project.isFavorite}
-            disabled={updating}
+            disabled={updatingFields}
             onClick={() => onFields({ isFavorite: !project.isFavorite })}
             aria-label={
               project.isFavorite
@@ -1352,14 +1661,14 @@ function BoardCard({
               type="text"
               value={tagDraft}
               maxLength={240}
-              disabled={updating}
+              disabled={updatingFields}
               onChange={(event) => setTagDraft(event.target.value)}
               placeholder="demo, live"
             />
             <button
               type="button"
               className="library-button library-button--secondary"
-              disabled={updating}
+              disabled={updatingFields}
               onClick={saveTags}
             >
               Save tags
@@ -1371,52 +1680,74 @@ function BoardCard({
             )}
           </div>
         </div>
+        <details className="board-card__editor">
+          <summary>Edit project</summary>
+          <label className="board-card__field" htmlFor={moveSelectId}>
+            <span>Move {project.fileName} to stage</span>
+            <select
+              id={moveSelectId}
+              value={project.stageId}
+              disabled={pending}
+              onChange={(event) => {
+                if (event.target.value !== project.stageId) {
+                  onMove(event.target.value, event.target);
+                }
+              }}
+            >
+              {stages.map((stage) => (
+                <option key={stage.id} value={stage.id}>
+                  {displayBoardStageName(stage)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ProgressEditor
+            key={`${project.projectFileId}-${project.progressPercent ?? "unset"}`}
+            project={project}
+            saving={saving}
+            disabled={pending}
+            onSaveProgress={onSaveProgress}
+          />
+        </details>
+        <ProjectTaskList adapter={adapter} project={project} />
         <TimelineSection
           reader={timelineReader}
           projectFileId={project.projectFileId}
           fileName={project.fileName}
           stageNameOf={stageNameOf}
         />
-        {isTerminal ? (
+        {isTerminal || nextStage === null ? (
           <Link
             className="library-button library-button--secondary board-card__action"
-            to={`/project/${encodeURIComponent(project.projectFileId)}`}
+            to="/library"
+            data-board-action={project.locationId}
             aria-describedby={`board-card-${project.locationId}`}
           >
-            Open project
-            <AppIcon icon={ArrowRight} size="small" />
+            Open Library
+            <AppIcon icon={AdvanceShaftIcon} size="small" />
           </Link>
         ) : (
           <button
             className="library-button library-button--secondary board-card__action"
-            disabled={updating || nextStageName === null}
+            disabled={pending}
             type="button"
-            onClick={onAdvance}
+            onClick={(event) => onAdvance(event.currentTarget)}
+            data-board-action={project.locationId}
             aria-describedby={`board-card-${project.locationId}`}
           >
-            {updating ? "Moving…" : `Advance to ${nextStageName ?? stageName}`}
-            <AppIcon icon={ArrowRight} size="small" />
+            {moving
+              ? "Moving…"
+              : `Advance to ${displayBoardStageName(nextStage)}`}
+            <AppIcon icon={AdvanceShaftIcon} size="small" />
           </button>
         )}
-        {!isTerminal && (
-          <Link
-            className="library-button library-button--secondary board-card__action"
-            to={`/project/${encodeURIComponent(project.projectFileId)}`}
-            aria-describedby={`board-card-${project.locationId}`}
-          >
-            Open project
-          </Link>
-        )}
-        {!isTerminal && (
-          <Link
-            className="library-button library-button--secondary board-card__action"
-            to={`/project/${encodeURIComponent(project.projectFileId)}`}
-            aria-describedby={`board-card-${project.locationId}`}
-          >
-            Open project
-            <AppIcon icon={ArrowRight} size="small" />
-          </Link>
-        )}
+        <Link
+          className="library-button library-button--secondary board-card__action"
+          to={`/project/${encodeURIComponent(project.projectFileId)}`}
+          aria-describedby={`board-card-${project.locationId}`}
+        >
+          Open project
+        </Link>
         <button
           aria-controls={notePanelId}
           aria-expanded={noteOpen}
@@ -1456,12 +1787,17 @@ function BoardCard({
 
 function ProgressEditor({
   project,
-  updating,
+  saving,
+  disabled,
   onSaveProgress,
 }: {
   readonly project: BoardProject;
-  readonly updating: boolean;
-  readonly onSaveProgress: (nextPercent: number) => void;
+  readonly saving: boolean;
+  readonly disabled: boolean;
+  readonly onSaveProgress: (
+    nextPercent: number,
+    initiator: HTMLElement | null,
+  ) => void;
 }) {
   const progressInputId = `board-progress-${project.locationId}`;
   const progressErrorId = `board-progress-error-${project.locationId}`;
@@ -1470,7 +1806,10 @@ function ProgressEditor({
   );
   const [progressError, setProgressError] = useState<string | null>(null);
 
-  const submitProgress = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitProgress = (
+    event: FormEvent<HTMLFormElement>,
+    submitter: HTMLElement | null,
+  ) => {
     event.preventDefault();
     const trimmed = draft.trim();
     if (!/^(0|[1-9]\d?|100)$/.test(trimmed)) {
@@ -1484,14 +1823,21 @@ function ProgressEditor({
     }
     setProgressError(null);
     if (project.progressPercent === next) return;
-    onSaveProgress(next);
+    onSaveProgress(next, submitter);
   };
 
   return (
     <form
       className="board-card__field board-card__progress"
       noValidate
-      onSubmit={submitProgress}
+      onSubmit={(event) =>
+        submitProgress(
+          event,
+          event.nativeEvent.submitter instanceof HTMLElement
+            ? event.nativeEvent.submitter
+            : null,
+        )
+      }
     >
       <label htmlFor={progressInputId}>
         <span>Progress for {project.fileName}, 0 to 100</span>
@@ -1506,7 +1852,7 @@ function ProgressEditor({
           inputMode="numeric"
           placeholder="0–100"
           value={draft}
-          disabled={updating}
+          disabled={disabled}
           aria-invalid={progressError !== null}
           aria-describedby={
             progressError !== null ? progressErrorId : undefined
@@ -1515,10 +1861,10 @@ function ProgressEditor({
         />
         <button
           className="library-button library-button--secondary board-card__progress-save"
-          disabled={updating}
+          disabled={disabled}
           type="submit"
         >
-          {updating ? "Saving…" : "Save"}
+          {saving ? "Saving…" : "Save"}
         </button>
       </div>
       {progressError !== null && (
