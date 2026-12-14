@@ -89,6 +89,15 @@ isolated oracle produced the same values. Each set had 55 matching fields.
   controls. Its deliberately incorrect four-byte hypothesis failed on
   F11 and F12. The normal baseline matched all 20 fields.
 
+After rebasing onto `8b6671f7a36b91e15b225b9b5e45af3bb1925e2d`, source
+`cb5e8dcc79eef6b85dc6974b80a8151bf07ef83c` produced parser SHA-256
+`b89f40e6486637f03b4dbc031a7b551e5e776a7395982762d13651639de86f53`.
+The focused Rust corpus test and the independent PyFLP-community check
+each matched five fields on all 11 sanitized files. The fixed baseline
+matched 20 of 20 fields, and all 10 desktop open-action tests passed.
+The full 179-test parser suite passed in the earlier validation. The
+post-rebase parser run used the focused corpus test.
+
 Run these checks from the repository root. Use the retained parser hash
 corresponding to the actual build for the four-control baseline.
 
@@ -134,12 +143,11 @@ for case in json.loads(packet)["cases"]:
 
 ## Library to FL Studio and Explorer
 
-The worktree build used a separate Tauri identifier and a fresh profile.
-Only the synthetic OpenTest folder was added. The scan-enabled composition
-exposes both actions without enabling analysis jobs. The metadata checks
-above ran separately. This was a local release build, without an installer.
-The interactive build used Node 26.4.0. The subsequent default production
-build used the pinned Node 24.20.0 and produced the same client asset names.
+The local release build used a separate Tauri identifier and reused the
+isolated test profile from the first pass. Only the synthetic OpenTest
+folder was added. The scan-enabled composition exposes both actions without
+enabling analysis jobs. The metadata checks above ran separately. The
+desktop was rebuilt with Node 24.20.0 and pnpm 11.25.0 without an installer.
 
 ```text
 pnpm.cmd --filter @fruitboard/desktop exec tauri build --no-bundle --features scan-console --config <isolated-identifier.json>
@@ -152,8 +160,10 @@ for Explorer in System32. The fix uses the Windows root for Explorer and
 keeps System32 for the registry utility. The regression test checks the
 whole executable path and the single selection argument.
 
-Retested source `7745bac9a1ebb5451622f4b99f0c8104d5d4cd8e`,
-desktop SHA-256 `941af24e762c351c86c69a420a60a1038422ccbbc1379054774b650643d4f1f3`.
+Both Library buttons passed on the rebuilt desktop from source
+`cb5e8dcc79eef6b85dc6974b80a8151bf07ef83c`, desktop SHA-256
+`2c2177bd745c14613267c7a78297a9739a8530e39613176ae6289d8a8e3724bf`.
+Native logs recorded successful completion for both commands.
 The screenshots show the relevant regions of the live windows.
 
 1. Library showed the 46,551-byte copy of FB5530-Notes as present.
@@ -167,8 +177,8 @@ The screenshots show the relevant regions of the live windows.
 
 3. Open in FL Studio launched the associated 2026 executable as a child
    of Fruitboard with the exact FLP argument. FL Studio displayed the
-   expected filename, 131 BPM and all three notes. Both native commands
-   completed. The file retained its manifest SHA-256 after closing.
+   expected filename, 131 BPM and all three notes. The file retained its
+   manifest SHA-256 after closing.
 
    ![FL Studio showing FB5530-Notes.flp at 131 BPM](fl-project.png)
 
