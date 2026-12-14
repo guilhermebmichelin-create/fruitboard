@@ -4,6 +4,8 @@ import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
 import {
   BOARD_STAGE_NAME_MAX_LENGTH,
   JOURNAL_BODY_MAX_LENGTH,
+  PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_TITLE_MAX_LENGTH,
   parseBoardData,
   parseBoardProject,
   parseBoardStages,
@@ -12,12 +14,12 @@ import {
   parseJournalList,
   parseProjectDetailData,
   parseProjectNote,
-  PROJECT_NOTE_BODY_MAX_LENGTH,
-  PROJECT_NOTE_TITLE_MAX_LENGTH,
   parseProjectTask,
   parseTaskList,
+  validateBoardTags,
   type BoardAdapter,
   type BoardData,
+  type BoardFieldPatch,
   type BoardProject,
   type BoardStage,
   type JournalEntry,
@@ -49,6 +51,8 @@ export const UPDATE_PROJECT_TASK_COMMAND = "update_project_task";
 export const SET_TASK_COMPLETED_COMMAND = "set_task_completed";
 export const DELETE_PROJECT_TASK_COMMAND = "delete_project_task";
 export const REORDER_PROJECT_TASKS_COMMAND = "reorder_project_tasks";
+export const SET_BOARD_FIELDS_COMMAND = "set_board_fields";
+export const SET_BOARD_TAGS_COMMAND = "set_board_tags";
 
 export const GET_BOARD_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -586,6 +590,86 @@ export function createNativeBoardAdapter(
           },
         },
         parseProjectNote,
+      );
+    },
+
+    async setFields(
+      projectFileId: string,
+      patch: BoardFieldPatch,
+    ): Promise<BoardProject> {
+      if (
+        projectFileId === "" ||
+        (patch.rating === undefined &&
+          patch.priority === undefined &&
+          patch.isFavorite === undefined &&
+          patch.disposition === undefined)
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      if (
+        patch.rating !== undefined &&
+        patch.rating !== null &&
+        (!Number.isInteger(patch.rating) ||
+          patch.rating < 1 ||
+          patch.rating > 5)
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      if (
+        patch.priority !== undefined &&
+        patch.priority !== "none" &&
+        patch.priority !== "low" &&
+        patch.priority !== "medium" &&
+        patch.priority !== "high"
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      if (
+        patch.disposition !== undefined &&
+        patch.disposition !== "normal" &&
+        patch.disposition !== "abandoned" &&
+        patch.disposition !== "deprecated"
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        SET_BOARD_FIELDS_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            ...(patch.rating !== undefined ? { rating: patch.rating } : {}),
+            ...(patch.priority !== undefined
+              ? { priority: patch.priority }
+              : {}),
+            ...(patch.isFavorite !== undefined
+              ? { isFavorite: patch.isFavorite }
+              : {}),
+            ...(patch.disposition !== undefined
+              ? { disposition: patch.disposition }
+              : {}),
+          },
+        },
+        parseBoardProject,
+      );
+    },
+    async setTags(
+      projectFileId: string,
+      tags: string[],
+    ): Promise<BoardProject> {
+      if (projectFileId === "" || validateBoardTags(tags) !== null) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        SET_BOARD_TAGS_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            tags,
+          },
+        },
+        parseBoardProject,
       );
     },
   };

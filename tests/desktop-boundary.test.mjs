@@ -166,6 +166,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-set-task-completed",
     "allow-delete-project-task",
     "allow-reorder-project-tasks",
+    "allow-set-board-fields",
+    "allow-set-board-tags",
     "allow-open-in-fl-studio",
     "allow-open-containing-folder",
     "allow-create-board-stage",
@@ -252,6 +254,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "set_task_completed",
     "delete_project_task",
     "reorder_project_tasks",
+    "set_board_fields",
+    "set_board_tags",
   ]) {
     assert.match(
       boardPermission,

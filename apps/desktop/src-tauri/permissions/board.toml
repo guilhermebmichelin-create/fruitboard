@@ -99,3 +99,14 @@ commands.allow = ["delete_project_task"]
 identifier = "allow-reorder-project-tasks"
 description = "Allows the local main window to reorder a Board project's task checklist."
 commands.allow = ["reorder_project_tasks"]
+
+[[permission]]
+identifier = "allow-set-board-fields"
+description = "Allows the local main window to set a Board project's rating, priority, favorite, and disposition."
+commands.allow = ["set_board_fields"]
+
+[[permission]]
+identifier = "allow-set-board-tags"
+description = "Allows the local main window to replace a Board project's file-level tags."
+commands.allow = ["set_board_tags"]
+

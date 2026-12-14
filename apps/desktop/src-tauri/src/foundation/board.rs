@@ -1,19 +1,22 @@
-//! Board workflow commands (migration 012 base, 013 stage configuration)
-//! and the persistent project note (migration 014).
+//! Board workflow commands (migrations 012-014 slice: lanes, stage
+//! configuration, and the persistent project note, plus the file-scoped
+//! quick-fields cell in migration 017).
 //!
 //! The Board reuses the Library's committed read model (`file_location` +
 //! `project_file` + current `metadata_snapshot`) and adds the manual
 //! stage/progress cell. No second source is created: stage defaults to the idea
-//! lane, presence mirrors the Library, and missing files are never hidden. The
-//! note commands read/write the one user-authored note per project file;
-//! note text crosses only this typed boundary and is never logged.
+//! lane (stored as ideia), presence mirrors the Library, and missing files are
+//! never hidden. The note commands read/write the one user-authored note per
+//! project file; note text crosses only this typed boundary and is never
+//! logged.
 
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
-    BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardScanFreshness, Database,
-    MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, MAX_PROJECT_NOTE_BODY_CHARS,
-    MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, StorageError, WorkflowStage,
+    BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardFieldUpdate,
+    BoardScanFreshness, Database, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
+    MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, StorageError,
+    WorkflowStage, normalize_tag_name,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -63,6 +66,32 @@ struct GetProjectDetailRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetBoardFieldsRequest {
+    schema_version: u64,
+    project_file_id: String,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    rating: Option<Option<i64>>,
+    #[serde(default)]
+    priority: Option<String>,
+    #[serde(default)]
+    is_favorite: Option<bool>,
+    #[serde(default)]
+    disposition: Option<String>,
+}
+
+/// Double-option helper: a missing field stays `None` (absent), while an
+/// explicit JSON null becomes `Some(None)` (clear the rating). Plain
+/// `Option<Option<T>>` would fold both cases into `None`, making it
+/// impossible to clear a rating through this command.
+fn deserialize_present_nullable<'de, D>(deserializer: D) -> Result<Option<Option<i64>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Some(Option::<i64>::deserialize(deserializer)?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RenameBoardStageRequest {
     schema_version: u64,
     stage_id: String,
@@ -91,6 +120,14 @@ struct SetProjectNoteRequest {
     project_file_id: String,
     title: String,
     body: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetBoardTagsRequest {
+    schema_version: u64,
+    project_file_id: String,
+    tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -128,6 +165,11 @@ pub(crate) struct BoardProjectResponse {
     presence: String,
     stage_id: String,
     progress_percent: Option<i64>,
+    rating: Option<i64>,
+    priority: String,
+    is_favorite: bool,
+    disposition: String,
+    tags: Vec<String>,
     bpm: Option<f64>,
     fl_time_ms: Option<String>,
 }
@@ -409,6 +451,101 @@ impl BoardService {
             .map(|note| to_note_response(&note))
             .map_err(map_note_error)
     }
+
+    fn set_fields(
+        &self,
+        project_file_id: String,
+        update: BoardFieldUpdate,
+    ) -> Result<BoardProjectResponse, AppError> {
+        if project_file_id.is_empty() || project_file_id.contains('\0') {
+            return Err(invalid_request());
+        }
+        if update.rating.is_none()
+            && update.priority.is_none()
+            && update.is_favorite.is_none()
+            && update.disposition.is_none()
+        {
+            return Err(invalid_request());
+        }
+        if let Some(Some(value)) = update.rating
+            && !(1..=5).contains(&value)
+        {
+            return Err(invalid_request());
+        }
+        if let Some(priority) = update.priority.as_deref()
+            && !matches!(priority, "none" | "low" | "medium" | "high")
+        {
+            return Err(invalid_request());
+        }
+        if let Some(disposition) = update.disposition.as_deref()
+            && !matches!(disposition, "normal" | "abandoned" | "deprecated")
+        {
+            return Err(invalid_request());
+        }
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .set_project_fields(&project_file_id, &update)
+            .map_err(|error| match error {
+                fruitboard_storage::StorageError::NotFound => {
+                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+                }
+                fruitboard_storage::StorageError::Conflict => invalid_request(),
+                other => map_storage_error(other),
+            })?;
+        database
+            .get_board_entry(&project_file_id)
+            .map_err(|error| match error {
+                fruitboard_storage::StorageError::NotFound => {
+                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+                }
+                other => map_storage_error(other),
+            })
+            .map(|entry| to_board_project(&entry))
+    }
+
+    fn set_tags(
+        &self,
+        project_file_id: String,
+        tags: Vec<String>,
+    ) -> Result<BoardProjectResponse, AppError> {
+        if project_file_id.is_empty() || project_file_id.contains('\0') {
+            return Err(invalid_request());
+        }
+        if tags.len() > fruitboard_storage::MAX_TAGS_PER_FILE
+            || tags.iter().any(|tag| normalize_tag_name(tag).is_none())
+        {
+            return Err(invalid_request());
+        }
+        // Reject duplicate normalized names before the atomic replace.
+        {
+            let mut seen = std::collections::HashSet::new();
+            for tag in &tags {
+                let key = normalize_tag_name(tag).ok_or_else(invalid_request)?;
+                if !seen.insert(key) {
+                    return Err(invalid_request());
+                }
+            }
+        }
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .set_project_tags(&project_file_id, &tags)
+            .map_err(|error| match error {
+                fruitboard_storage::StorageError::NotFound => {
+                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+                }
+                fruitboard_storage::StorageError::Conflict => invalid_request(),
+                other => map_storage_error(other),
+            })?;
+        database
+            .get_board_entry(&project_file_id)
+            .map_err(|error| match error {
+                fruitboard_storage::StorageError::NotFound => {
+                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+                }
+                other => map_storage_error(other),
+            })
+            .map(|entry| to_board_project(&entry))
+    }
 }
 
 fn validate_stage_id(stage_id: &str) -> Result<(), AppError> {
@@ -557,6 +694,11 @@ fn to_board_project(entry: &BoardEntry) -> BoardProjectResponse {
         presence: entry.presence.clone(),
         stage_id: entry.stage_id.clone(),
         progress_percent: entry.progress_percent,
+        rating: entry.rating,
+        priority: entry.priority.clone(),
+        is_favorite: entry.is_favorite,
+        disposition: entry.disposition.clone(),
+        tags: entry.tags.clone(),
         bpm: entry.bpm,
         fl_time_ms: entry.fl_time_ms.map(|value| value.to_string()),
     }
@@ -705,6 +847,42 @@ pub(crate) fn handle_set_project_note(
             request.body,
             updated_at_ms,
         )
+    })
+}
+
+pub(crate) fn handle_set_board_fields(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<BoardProjectResponse> {
+    commands.execute("set_board_fields", move || {
+        let request: SetBoardFieldsRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.set_fields(
+            request.project_file_id,
+            BoardFieldUpdate {
+                rating: request.rating,
+                priority: request.priority,
+                is_favorite: request.is_favorite,
+                disposition: request.disposition,
+            },
+        )
+    })
+}
+
+pub(crate) fn handle_set_board_tags(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<BoardProjectResponse> {
+    commands.execute("set_board_tags", move || {
+        let request: SetBoardTagsRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.set_tags(request.project_file_id, request.tags)
     })
 }
 
@@ -882,6 +1060,14 @@ mod tests {
         assert_eq!(listed["data"]["stages"].as_array().unwrap().len(), 5);
         assert_eq!(listed["data"]["projects"].as_array().unwrap().len(), 1);
         assert_eq!(listed["data"]["projects"][0]["stageId"], "ws_idea");
+        assert_eq!(
+            listed["data"]["projects"][0]["rating"],
+            serde_json::Value::Null
+        );
+        assert_eq!(listed["data"]["projects"][0]["priority"], "none");
+        assert_eq!(listed["data"]["projects"][0]["isFavorite"], false);
+        assert_eq!(listed["data"]["projects"][0]["disposition"], "normal");
+        assert_eq!(listed["data"]["projects"][0]["tags"], serde_json::json!([]));
         assert_eq!(listed["data"]["counts"][0]["stageId"], "ws_idea");
         assert_eq!(listed["data"]["counts"][0]["totalCount"], 1);
         assert_eq!(listed["data"]["totalProjects"], 1);
@@ -1317,5 +1503,137 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(wrong_version["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn board_fields_and_tags_update_and_validate() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+
+        let (commands, _) = runtime();
+        let updated = serde_json::to_value(handle_set_board_fields(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "rating": 4,
+                "priority": "high",
+                "isFavorite": true,
+                "disposition": "abandoned",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(updated["status"], "ok");
+        assert_eq!(updated["data"]["rating"], 4);
+        assert_eq!(updated["data"]["priority"], "high");
+        assert_eq!(updated["data"]["isFavorite"], true);
+        assert_eq!(updated["data"]["disposition"], "abandoned");
+
+        let (commands, _) = runtime();
+        let tagged = serde_json::to_value(handle_set_board_tags(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "tags": ["Demo", "live"],
+            })),
+        ))
+        .unwrap();
+        assert_eq!(tagged["status"], "ok");
+        assert_eq!(tagged["data"]["tags"], json!(["Demo", "live"]));
+
+        // Clearing the rating keeps the other quick fields.
+        let (commands, _) = runtime();
+        let cleared = serde_json::to_value(handle_set_board_fields(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "rating": null,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(cleared["data"]["rating"], serde_json::Value::Null);
+        assert_eq!(cleared["data"]["priority"], "high");
+
+        // An omitted rating leaves the cleared state alone (partial update).
+        let (commands, _) = runtime();
+        let partial = serde_json::to_value(handle_set_board_fields(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "priority": "low",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(partial["status"], "ok");
+        assert_eq!(partial["data"]["rating"], serde_json::Value::Null);
+        assert_eq!(partial["data"]["priority"], "low");
+
+        // Invalid values and duplicate normalized tags fail closed.
+        for payload in [
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "rating": 6,
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "priority": "urgent",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "disposition": "done",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            }),
+        ] {
+            let (commands, _) = runtime();
+            let rejected =
+                serde_json::to_value(handle_set_board_fields(&commands, &board, Some(payload)))
+                    .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+        for payload in [
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "tags": ["Demo", " demo "],
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "tags": [""],
+            }),
+        ] {
+            let (commands, _) = runtime();
+            let rejected =
+                serde_json::to_value(handle_set_board_tags(&commands, &board, Some(payload)))
+                    .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+
+        let (commands, _) = runtime();
+        let unknown = serde_json::to_value(handle_set_board_tags(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": "missing-file",
+                "tags": ["Demo"],
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unknown["error"]["code"], "not_found");
     }
 }

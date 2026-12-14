@@ -21,9 +21,10 @@ mod board;
 #[cfg(feature = "parser-metadata")]
 mod plugin_explorer;
 pub use board::{
-    BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardRead,
-    BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, MAX_PROJECT_NOTE_BODY_CHARS,
-    MAX_PROJECT_NOTE_TITLE_CHARS, PROJECT_NOTE_DOCUMENT_VERSION, ProjectNote, WorkflowStage,
+    BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardFieldUpdate,
+    BoardQuickFields, BoardRead, BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
+    MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, MAX_TAGS_PER_FILE,
+    PROJECT_NOTE_DOCUMENT_VERSION, ProjectNote, WorkflowStage, normalize_tag_name,
 };
 mod journal;
 pub use journal::{

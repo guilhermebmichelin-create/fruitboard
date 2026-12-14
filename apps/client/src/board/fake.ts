@@ -6,8 +6,11 @@ import {
   PROJECT_NOTE_TITLE_MAX_LENGTH,
   PROJECT_TASK_NOTES_MAX_LENGTH,
   PROJECT_TASK_TITLE_MAX_LENGTH,
+  normalizeBoardTag,
+  validateBoardTags,
   type BoardData,
   type BoardAdapter,
+  type BoardFieldPatch,
   type BoardFreshness,
   type BoardProject,
   type BoardStage,
@@ -138,6 +141,8 @@ export function createFakeBoardAdapter(
     readonly setTaskCompleted: number;
     readonly deleteProjectTask: number;
     readonly reorderProjectTasks: number;
+    readonly setFields: number;
+    readonly setTags: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
@@ -158,6 +163,8 @@ export function createFakeBoardAdapter(
   );
   let setStageCalls = 0;
   let setProgressCalls = 0;
+  let setFieldsCalls = 0;
+  let setTagsCalls = 0;
   let getBoardCalls = 0;
   let createStageCalls = 0;
   let renameStageCalls = 0;
@@ -303,6 +310,12 @@ export function createFakeBoardAdapter(
       },
       get reorderProjectTasks() {
         return reorderTasksCalls;
+      },
+      get setFields() {
+        return setFieldsCalls;
+      },
+      get setTags() {
+        return setTagsCalls;
       },
     },
     async getProjectDetail(projectFileId: string) {
@@ -816,6 +829,101 @@ export function createFakeBoardAdapter(
       checklists.set(projectFileId, reordered);
       return summarize(projectFileId, reordered);
     },
+    async setFields(projectFileId: string, patch: BoardFieldPatch) {
+      await Promise.resolve();
+      setFieldsCalls += 1;
+      if (
+        patch.rating !== undefined &&
+        patch.rating !== null &&
+        (!Number.isInteger(patch.rating) ||
+          patch.rating < 1 ||
+          patch.rating > 5)
+      ) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("internal");
+      }
+      if (
+        patch.priority !== undefined &&
+        patch.priority !== "none" &&
+        patch.priority !== "low" &&
+        patch.priority !== "medium" &&
+        patch.priority !== "high"
+      ) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("internal");
+      }
+      if (
+        patch.disposition !== undefined &&
+        patch.disposition !== "normal" &&
+        patch.disposition !== "abandoned" &&
+        patch.disposition !== "deprecated"
+      ) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("internal");
+      }
+      const index = projects.findIndex(
+        (project) => project.projectFileId === projectFileId,
+      );
+      if (index === -1) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      const current = projects[index];
+      if (current === undefined) throw new Error("missing board project");
+      const next: BoardProject = {
+        ...current,
+        ...(patch.rating !== undefined ? { rating: patch.rating } : {}),
+        ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+        ...(patch.isFavorite !== undefined
+          ? { isFavorite: patch.isFavorite }
+          : {}),
+        ...(patch.disposition !== undefined
+          ? { disposition: patch.disposition }
+          : {}),
+      };
+      projects = [
+        ...projects.slice(0, index),
+        next,
+        ...projects.slice(index + 1),
+      ];
+      return next;
+    },
+    async setTags(projectFileId: string, tags: string[]) {
+      await Promise.resolve();
+      setTagsCalls += 1;
+      if (validateBoardTags(tags) !== null) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("internal");
+      }
+      const seen = new Set<string>();
+      for (const tag of tags) {
+        const normalized = normalizeBoardTag(tag);
+        if (normalized === null || seen.has(normalized)) {
+          const { LibraryAdapterError } = await import("../library/contracts");
+          throw new LibraryAdapterError("internal");
+        }
+        seen.add(normalized);
+      }
+      const index = projects.findIndex(
+        (project) => project.projectFileId === projectFileId,
+      );
+      if (index === -1) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      const current = projects[index];
+      if (current === undefined) throw new Error("missing board project");
+      const next: BoardProject = {
+        ...current,
+        tags: tags.map((tag) => tag.trim()),
+      };
+      projects = [
+        ...projects.slice(0, index),
+        next,
+        ...projects.slice(index + 1),
+      ];
+      return next;
+    },
   };
 }
 
@@ -833,6 +941,11 @@ export function makeBoardProject(
     presence: "present",
     stageId: "ws_idea",
     progressPercent: null,
+    rating: null,
+    priority: "none",
+    isFavorite: false,
+    disposition: "normal",
+    tags: [],
     bpm: 128,
     flTimeMs: "11520000",
     ...overrides,

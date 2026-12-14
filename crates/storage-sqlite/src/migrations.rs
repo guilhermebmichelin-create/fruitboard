@@ -75,6 +75,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "016_project_tasks",
         sql: include_str!("../migrations/016_project_tasks.sql"),
     },
+    // NOTE: numbered 017 because 016 was claimed by #481 (landed as the
+    // task migration); it stays last in this list so it applies
+    // positionally after every migration already on main.
+    Migration {
+        name: "017_board_quick_fields",
+        sql: include_str!("../migrations/017_board_quick_fields.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

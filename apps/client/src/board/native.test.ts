@@ -19,6 +19,8 @@ import {
   createNativeBoardAdapter,
   GET_BOARD_COMMAND,
   GET_PROJECT_NOTE_COMMAND,
+  SET_BOARD_FIELDS_COMMAND,
+  SET_BOARD_TAGS_COMMAND,
   SET_PROJECT_NOTE_COMMAND,
 } from "./native";
 import type { BoardData, ProjectTask, TaskList } from "./contracts";
@@ -76,6 +78,11 @@ const boardData: BoardData = {
       presence: "present",
       stageId: "ws_idea",
       progressPercent: null,
+      rating: null,
+      priority: "none",
+      isFavorite: false,
+      disposition: "normal",
+      tags: [],
       bpm: 128,
       flTimeMs: "11520000",
     },
@@ -615,6 +622,51 @@ describe("createNativeBoardAdapter", () => {
       adapter.reorderProjectTasks("file-1", ["a", "a"]),
     ).rejects.toMatchObject({ code: "internal" });
     await expect(adapter.listProjectTasks("file-1")).rejects.toBeInstanceOf(
+      LibraryAdapterError,
+    );
+  });
+
+  it("writes quick fields and tags with the typed commands", async () => {
+    const fieldsInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { ...boardData.projects[0], rating: 5, isFavorite: true },
+    });
+    const fields = createNativeBoardAdapter({ invoke: fieldsInvoke });
+    await fields.setFields("file-1", { rating: 5, isFavorite: true });
+    expect(fieldsInvoke).toHaveBeenCalledExactlyOnceWith(
+      SET_BOARD_FIELDS_COMMAND,
+      {
+        request: {
+          schemaVersion: 1,
+          projectFileId: "file-1",
+          rating: 5,
+          isFavorite: true,
+        },
+      },
+    );
+
+    const tagsInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { ...boardData.projects[0], tags: ["Demo"] },
+    });
+    const tags = createNativeBoardAdapter({ invoke: tagsInvoke });
+    await tags.setTags("file-1", ["Demo"]);
+    expect(tagsInvoke).toHaveBeenCalledExactlyOnceWith(SET_BOARD_TAGS_COMMAND, {
+      request: { schemaVersion: 1, projectFileId: "file-1", tags: ["Demo"] },
+    });
+
+    const invalid = createNativeBoardAdapter({ invoke: vi.fn() });
+    await expect(invalid.setFields("file-1", {})).rejects.toBeInstanceOf(
+      LibraryAdapterError,
+    );
+    await expect(
+      invalid.setFields("file-1", { rating: 6 }),
+    ).rejects.toBeInstanceOf(LibraryAdapterError);
+    await expect(invalid.setTags("file-1", [""])).rejects.toBeInstanceOf(
       LibraryAdapterError,
     );
   });
