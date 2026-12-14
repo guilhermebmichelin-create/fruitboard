@@ -31,14 +31,14 @@ behind text clear.
                     ├─────┐                     ├─────┐
                          ╱                           ╱
  ┌──────────────────────┐    ┌──────────────────────┐
- │ 01  ideia    100/132 │    │ 02  esboço         0 │
+ │ 01  Idea     100/132 │    │ 02  Sketch         0 │
  ├──────────────────────┤    ├──────────────────────┤
  │ ┌──────────────────┐ │    │                      │
  │ │ Glass take 7.flp │ │    │  No projects here    │
  │ │ 128 BPM  FL 3h12 │ │    │                      │
  │ │ Present          │ │    └──────────────────────┘
  │ │ ▰▰▰▰▱▱▱▱▱▱   43% │ │
- │ │ Advance to esboço│ │
+ │ │ Advance to Sketch│ │
  │ └──────────────────┘ │
 ```
 
@@ -84,7 +84,7 @@ per lane with 0.5 rem gutters. At 1,100 px the new layout leaves about
 
 Keep rank order in the DOM and the last row aligned to the first. When
 stages wrap, place a compact row of rectangular stage shortcuts above them
-so reaching mix never requires scrolling past 100 ideas. Wrap the shortcuts
+so reaching Mix never requires scrolling past 100 ideas. Wrap the shortcuts
 too. Each button scrolls to and focuses its existing heading (`tabIndex=-1`).
 Keep the hash route intact and every stage visible. Use one scroll area.
 
@@ -96,17 +96,21 @@ under the fields. Keep the field labels visible even when values are present.
 
 ### Stage headers and counts
 
+The owner confirmed that the app UI is English only. Use English for all
+copy, labels, messages and built-in stage names. The stages in order are
+Idea, Sketch, Arrangement, Mix and Finalized.
+
 Replace each 2 px full-color surround, 13 px radius and round lamp with a
 neutral 1 px frame and a colored 12 px projected return on its header rule.
-Set a two-digit position from sorted rank order in muted mono, the supplied
-stage name in its original case and the count at the trailing edge. Preserve
-the accents in esboço. Let long counts wrap onto a second line intact when
-possible. The position and name still identify the lane in grayscale.
+Set a two-digit position from sorted rank order in muted mono, the English
+stage name and the count at the trailing edge. Let long counts wrap onto a
+second line intact when possible. The position and name still identify the
+lane in grayscale.
 
 | Situation | Visible example | Meaning |
 | --- | --- | --- |
 | All listed | `16` | Exact stage total |
-| Some listed | `100/132` | 100 shown of 132 in ideia. Put this expansion in accessible text by the heading. |
+| Some listed | `100/132` | 100 shown of 132 in Idea. Put this expansion in accessible text by the heading. |
 | Filter active | `3 matches` | Count only matching listed cards. Show **Clear filters** once. |
 
 Use the [bounded read](../board-freshness-bounded-read/README.md). Take totals
@@ -128,7 +132,7 @@ content determine height.
 | --- | --- | --- |
 | File | Keep the full filename in `bdi`, including extension. Wrap anywhere. For duplicate names show the distinguishing relative folder or root as muted text. | A version suffix or folder can be the only difference between takes. |
 | Saved values | Align `128 BPM` and `FL 3h12` on one baseline. Wrap whole fields. Spell out “Time spent in FL Studio” for assistive technology. Use `—` for unavailable values. | Separates saved work time from playback duration and missing data from zero. |
-| File status | Plain “Present” in muted ink. “Missing” in danger ink with a broken end tick. Drop the repeated “in ideia” line. | A missing file remains a readable, movable project. |
+| File status | Plain “Present” in muted ink. “Missing” in danger ink with a broken end tick. Drop the repeated “in Idea” line. | A missing file remains a readable, movable project. |
 | Progress | Ten rectangular cells, 6 px high with 2 px gaps, then a right-aligned value. Outline empty cells and fill completed cells in primary ink. | The same value reads equally well in every stage. |
 | Action | A full-width rectangular **Advance to {next stage}** button with a custom arrow. At the terminal stage relabel **Open project** as **Open Library**. | The link goes to `/library`. Keep the filename association on both actions. |
 
@@ -197,7 +201,7 @@ to 44 rem so the next action stays easy to find.
 | State | Content and behavior |
 | --- | --- |
 | Initial read | “Loading your board” and one polite “Reading stages and projects…” with a static open frame. Mark the region busy. Avoid fabricated counts, moving shimmer and focusable placeholders. |
-| Zero projects | “No projects on the board yet” and “Add and scan a folder. New projects start in ideia.” Lead with **Manage folders**, then **Open Library**. Retain freshness and retry. |
+| Zero projects | “No projects on the board yet” and “Add and scan a folder. New projects start in Idea.” Lead with **Manage folders**, then **Open Library**. Retain freshness and retry. |
 | One empty stage | Keep the header and zero. Use an 80 px minimum empty body with “No projects here” in place of today's 300 px minimum column. With filters say “No matches here”. If the unfiltered total is positive but none are listed, show `0/total` and “No cards listed here”. |
 | No matches anywhere | Replace the five empty messages and shortcuts with one “No matching projects” beside **Clear filters**. On a partial list say “No matches in listed cards”. Preserve the query, scope warning and freshness. Return focus to search after clearing. |
 | Initial read failed | “Board unavailable” with the existing safe alert and **Try again**. Keep previously loaded content for a refresh failure instead. |
@@ -225,10 +229,11 @@ sizes in rem and scope overrides to the Board.
   bounds and open meter cells. Use `--color-text` and `--color-text-muted`
   for primary and supporting text, `--color-warning` for stale and
   `--color-danger` for missing and errors.
-- **Stage marks.** Move the local color map to semantic tokens. Keep ideia
-  gold `#f2b705`, use mixer blue for esboço, retain arranjo orange `#ff4d00`
-  and mix green `#35d07f`, then use note violet for finalizada. Today's
-  `#101014` measures 1.12:1 against the lane. Violet measures 8.25:1.
+- **Stage marks.** Move the local color map to semantic tokens. Keep Idea
+  gold `#f2b705`, use mixer blue for Sketch, retain Arrangement orange `#ff4d00`
+  and Mix green `#35d07f`. The owner approved **note violet** (`--color-note`,
+  `#b7aaff`) for **Finalized**, replacing the provisional `#101014` ink.
+  Contrast against the lane increases from 1.12:1 to 8.25:1.
   The common meter fill measures 11.83:1 against empty cells filled with
   `--color-surface-strong`. These ratios use the
   [repository contrast calculation](../../../tests/workspace-policy.test.mjs).
