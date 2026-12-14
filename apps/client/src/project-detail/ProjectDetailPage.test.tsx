@@ -144,7 +144,7 @@ describe("ProjectDetailPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Glass take 7.flp" }),
     ).toBeTruthy();
-    expect(screen.getByText(/03/)).toBeTruthy();
+    expect(screen.getByText("03")).toBeTruthy();
     expect(screen.getByText(/Arrangement/)).toBeTruthy();
     expect(screen.getByText(/Current file:/)).toBeTruthy();
     expect(
