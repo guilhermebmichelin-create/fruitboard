@@ -2219,7 +2219,10 @@ describe("BoardPage", () => {
     await screen.findByRole("heading", {
       name: "No projects on the board yet",
     });
-    expect(screen.getByText(/New projects start in Idea\./)).toBeTruthy();
+    expect(
+      screen.getByText(/Add and scan a folder\. New projects start in Idea\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/discover projects/)).toBeNull();
     expect(screen.getByText("No completed scan yet")).toBeTruthy();
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
@@ -2231,6 +2234,23 @@ describe("BoardPage", () => {
     await waitFor(() =>
       expect(adapter.calls.getBoard).toBeGreaterThan(callsBefore),
     );
+  });
+
+  it("uses a renamed default stage in the empty-board sentence", async () => {
+    const base = await createFakeBoardAdapter().getBoard();
+    const stages = base.stages.map((stage) =>
+      stage.builtInKey === "idea" ? { ...stage, name: "Intake" } : stage,
+    );
+    const adapter = createFakeBoardAdapter({ stages, projects: [] });
+    renderBoard(adapter);
+    await screen.findByRole("heading", {
+      name: "No projects on the board yet",
+    });
+    expect(
+      screen.getByText(
+        /Add and scan a folder\. New projects start in Intake\./,
+      ),
+    ).toBeTruthy();
   });
 
   it("omits the default-stage sentence when Idea is deleted", async () => {

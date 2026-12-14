@@ -866,7 +866,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         <h2 className="library-visually-hidden">Production board</h2>
         <h2 id="board-empty-title">No projects on the board yet</h2>
         <p>
-          Add and scan a folder to discover projects.
+          Add and scan a folder.
           {ideaStage !== undefined
             ? ` New projects start in ${displayBoardStageName(ideaStage)}.`
             : ""}
