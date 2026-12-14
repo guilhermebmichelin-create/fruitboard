@@ -2356,6 +2356,89 @@
     font-size: var(--font-size-small);
   }
 
+  .board-card__field input,
+  .board-card__field textarea {
+    min-inline-size: 0;
+    inline-size: 100%;
+    min-block-size: var(--control-size-compact);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-small);
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font: inherit;
+  }
+
+  .board-card__tasks {
+    margin-block-start: var(--space-2);
+    border-block-start: 1px solid var(--color-border);
+    padding-block-start: var(--space-2);
+  }
+
+  .board-card__tasks-summary {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+  }
+
+  .board-card__tasks-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-2);
+  }
+
+  .board-card__task {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    padding: var(--space-2);
+  }
+
+  .board-card__task-label {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-small);
+  }
+
+  .board-card__task-title {
+    overflow-wrap: anywhere;
+  }
+
+  .board-card__task-title--done {
+    text-decoration: line-through;
+    color: var(--color-text-muted);
+  }
+
+  .board-card__task-notes {
+    margin-block-start: var(--space-1);
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .board-card__task-due {
+    margin-block-start: var(--space-1);
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+  }
+
+  .board-card__task-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+  }
+
+  .board-card__task-add,
+  .board-card__task-edit {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+  }
+
   .board-card__action {
     margin-block-start: var(--space-3);
   }

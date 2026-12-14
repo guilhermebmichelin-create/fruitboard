@@ -30,6 +30,11 @@ pub use journal::{
     JOURNAL_DOCUMENT_VERSION, JournalEntry, JournalHistory, JournalList, JournalRevision,
     MAX_JOURNAL_BODY_CHARS, MAX_JOURNAL_ENTRIES_PER_LIST, MAX_JOURNAL_REVISIONS_PER_READ,
 };
+mod tasks;
+pub use tasks::{
+    MAX_PROJECT_TASK_NOTES_CHARS, MAX_PROJECT_TASK_TITLE_CHARS, MAX_PROJECT_TASKS_PER_FILE,
+    ProjectTask, TaskList, TaskSummary,
+};
 mod publication;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{

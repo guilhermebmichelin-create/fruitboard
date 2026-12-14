@@ -2,20 +2,26 @@ import { describe, expect, it, vi } from "vitest";
 import { LibraryAdapterError } from "../library/contracts";
 import { parseBoardData } from "./contracts";
 import {
+  ADD_PROJECT_TASK_COMMAND,
   CREATE_BOARD_STAGE_COMMAND,
   CREATE_JOURNAL_ENTRY_COMMAND,
   DELETE_BOARD_STAGE_COMMAND,
+  DELETE_PROJECT_TASK_COMMAND,
   GET_JOURNAL_COMMAND,
   GET_JOURNAL_HISTORY_COMMAND,
+  LIST_PROJECT_TASKS_COMMAND,
   RENAME_BOARD_STAGE_COMMAND,
   REORDER_BOARD_STAGES_COMMAND,
+  REORDER_PROJECT_TASKS_COMMAND,
+  SET_TASK_COMPLETED_COMMAND,
   UPDATE_JOURNAL_ENTRY_COMMAND,
+  UPDATE_PROJECT_TASK_COMMAND,
   createNativeBoardAdapter,
   GET_BOARD_COMMAND,
   GET_PROJECT_NOTE_COMMAND,
   SET_PROJECT_NOTE_COMMAND,
 } from "./native";
-import type { BoardData } from "./contracts";
+import type { BoardData, ProjectTask, TaskList } from "./contracts";
 
 const correlationId = "correlation_00000000000000000000000000000001";
 
@@ -495,5 +501,121 @@ describe("createNativeBoardAdapter", () => {
       adapter.updateJournalEntry("entry-1", -1, "Body."),
     ).rejects.toMatchObject({ code: "internal" });
     expect(unusedInvoke).not.toHaveBeenCalled();
+  });
+
+  it("lists, mutates, and reorders project tasks through typed commands", async () => {
+    const task: ProjectTask = {
+      id: "task-1",
+      projectFileId: "file-1",
+      title: "Mix drums",
+      notes: "",
+      completedAtMs: null,
+      dueDateMs: null,
+      rankKey: 0,
+      createdAtMs: 1_234,
+      updatedAtMs: 1_234,
+    };
+    const list: TaskList = {
+      projectFileId: "file-1",
+      tasks: [task],
+      totalCount: 1,
+      completedCount: 0,
+    };
+    const ok = (data: unknown) => ({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data,
+    });
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce(ok(list))
+      .mockResolvedValueOnce(ok(task))
+      .mockResolvedValueOnce(ok({ ...task, completedAtMs: 1_234 }))
+      .mockResolvedValueOnce(ok(list))
+      .mockResolvedValueOnce(ok({ ...task, title: "Edited" }))
+      .mockResolvedValueOnce(ok({ taskId: "task-1" }));
+    const adapter = createNativeBoardAdapter({ invoke });
+
+    await expect(adapter.listProjectTasks("file-1")).resolves.toEqual(list);
+    expect(invoke).toHaveBeenCalledWith(LIST_PROJECT_TASKS_COMMAND, {
+      request: { schemaVersion: 1, projectFileId: "file-1" },
+    });
+    await expect(
+      adapter.addProjectTask("file-1", { title: "Mix drums" }),
+    ).resolves.toEqual(task);
+    expect(invoke).toHaveBeenCalledWith(ADD_PROJECT_TASK_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        projectFileId: "file-1",
+        title: "Mix drums",
+      },
+    });
+    await expect(adapter.setTaskCompleted("task-1", true)).resolves.toEqual({
+      ...task,
+      completedAtMs: 1_234,
+    });
+    expect(invoke).toHaveBeenCalledWith(SET_TASK_COMPLETED_COMMAND, {
+      request: { schemaVersion: 1, taskId: "task-1", completed: true },
+    });
+    await expect(
+      adapter.reorderProjectTasks("file-1", ["task-1"]),
+    ).resolves.toEqual(list);
+    expect(invoke).toHaveBeenCalledWith(REORDER_PROJECT_TASKS_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        projectFileId: "file-1",
+        orderedIds: ["task-1"],
+      },
+    });
+    await expect(
+      adapter.updateProjectTask("task-1", { title: "Edited", dueDateMs: null }),
+    ).resolves.toEqual({ ...task, title: "Edited" });
+    expect(invoke).toHaveBeenCalledWith(UPDATE_PROJECT_TASK_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        taskId: "task-1",
+        title: "Edited",
+        dueDateMs: null,
+      },
+    });
+    await expect(adapter.deleteProjectTask("task-1")).resolves.toBe("task-1");
+    expect(invoke).toHaveBeenCalledWith(DELETE_PROJECT_TASK_COMMAND, {
+      request: { schemaVersion: 1, taskId: "task-1" },
+    });
+  });
+
+  it("rejects blank task ids and inconsistent task payloads", async () => {
+    const adapter = createNativeBoardAdapter({
+      invoke: vi.fn().mockResolvedValue({
+        status: "ok",
+        schemaVersion: 1,
+        correlationId,
+        data: {
+          projectFileId: "file-1",
+          tasks: [],
+          totalCount: 1,
+          completedCount: 0,
+        },
+      }),
+    });
+    await expect(adapter.listProjectTasks("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(adapter.setTaskCompleted("", true)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(adapter.deleteProjectTask("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(
+      adapter.addProjectTask("file-1", { title: "T", dueDateMs: -1 }),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(
+      adapter.reorderProjectTasks("file-1", ["a", "a"]),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(adapter.listProjectTasks("file-1")).rejects.toBeInstanceOf(
+      LibraryAdapterError,
+    );
   });
 });

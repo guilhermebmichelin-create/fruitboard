@@ -4,6 +4,8 @@ import {
   JOURNAL_BODY_MAX_LENGTH,
   PROJECT_NOTE_BODY_MAX_LENGTH,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
+  PROJECT_TASK_NOTES_MAX_LENGTH,
+  PROJECT_TASK_TITLE_MAX_LENGTH,
   type BoardData,
   type BoardAdapter,
   type BoardFreshness,
@@ -15,7 +17,17 @@ import {
   type JournalList,
   type JournalRevision,
   type ProjectNote,
+  type ProjectTask,
+  type TaskList,
 } from "./contracts";
+
+export interface FakeTaskSeed {
+  readonly id?: string;
+  readonly title: string;
+  readonly notes?: string;
+  readonly completedAtMs?: number | null;
+  readonly dueDateMs?: number | null;
+}
 
 export interface FakeBoardOptions {
   readonly stages?: BoardData["stages"];
@@ -26,6 +38,8 @@ export interface FakeBoardOptions {
   readonly freshness?: BoardFreshness;
   /** Seeded notes keyed by projectFileId; unlisted files start empty. */
   readonly notes?: Readonly<Record<string, { title: string; body: string }>>;
+  /** Seeded checklists keyed by projectFileId; unlisted files start empty. */
+  readonly tasks?: Readonly<Record<string, readonly FakeTaskSeed[]>>;
 }
 
 const DEFAULT_FRESHNESS: BoardFreshness = {
@@ -118,6 +132,12 @@ export function createFakeBoardAdapter(
     readonly createJournalEntry: number;
     readonly updateJournalEntry: number;
     readonly getJournalHistory: number;
+    readonly listProjectTasks: number;
+    readonly addProjectTask: number;
+    readonly updateProjectTask: number;
+    readonly setTaskCompleted: number;
+    readonly deleteProjectTask: number;
+    readonly reorderProjectTasks: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
@@ -159,6 +179,55 @@ export function createFakeBoardAdapter(
 
   const hasJournalProject = (projectFileId: string): boolean =>
     projects.some((project) => project.projectFileId === projectFileId);
+
+  let listTasksCalls = 0;
+  let addTaskCalls = 0;
+  let updateTaskCalls = 0;
+  let completeTaskCalls = 0;
+  let deleteTaskCalls = 0;
+  let reorderTasksCalls = 0;
+  let taskSequence = 0;
+  let taskStamp = 1_700_000_000_000;
+
+  const checklists = new Map<string, ProjectTask[]>(
+    Object.entries(options.tasks ?? {}).map(([projectFileId, seeds]) => [
+      projectFileId,
+      seeds.map((seed, index) => ({
+        id: seed.id ?? `task-${projectFileId}-${index}`,
+        projectFileId,
+        title: seed.title,
+        notes: seed.notes ?? "",
+        completedAtMs: seed.completedAtMs ?? null,
+        dueDateMs: seed.dueDateMs ?? null,
+        rankKey: index,
+        createdAtMs: 1_700_000_000_000,
+        updatedAtMs: 1_700_000_000_000,
+      })),
+    ]),
+  );
+
+  const hasTaskProject = (projectFileId: string): boolean =>
+    projects.some((project) => project.projectFileId === projectFileId);
+
+  const summarize = (
+    projectFileId: string,
+    tasks: readonly ProjectTask[],
+  ): TaskList => ({
+    projectFileId,
+    tasks: [...tasks],
+    totalCount: tasks.length,
+    completedCount: tasks.filter((task) => task.completedAtMs !== null).length,
+  });
+
+  const findTask = (
+    taskId: string,
+  ): { projectFileId: string; index: number } | null => {
+    for (const [projectFileId, tasks] of checklists) {
+      const index = tasks.findIndex((task) => task.id === taskId);
+      if (index !== -1) return { projectFileId, index };
+    }
+    return null;
+  };
 
   const orderedStages = (): readonly BoardStage[] =>
     [...stages]
@@ -216,6 +285,24 @@ export function createFakeBoardAdapter(
       },
       get getJournalHistory() {
         return getJournalHistoryCalls;
+      },
+      get listProjectTasks() {
+        return listTasksCalls;
+      },
+      get addProjectTask() {
+        return addTaskCalls;
+      },
+      get updateProjectTask() {
+        return updateTaskCalls;
+      },
+      get setTaskCompleted() {
+        return completeTaskCalls;
+      },
+      get deleteProjectTask() {
+        return deleteTaskCalls;
+      },
+      get reorderProjectTasks() {
+        return reorderTasksCalls;
       },
     },
     async getProjectDetail(projectFileId: string) {
@@ -568,6 +655,166 @@ export function createFakeBoardAdapter(
         totalRevisions: revisions.length,
         truncated: false,
       };
+    },
+    async listProjectTasks(projectFileId: string) {
+      await Promise.resolve();
+      listTasksCalls += 1;
+      if (!hasTaskProject(projectFileId)) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      return summarize(projectFileId, checklists.get(projectFileId) ?? []);
+    },
+    async addProjectTask(
+      projectFileId: string,
+      input: {
+        readonly title: string;
+        readonly notes?: string;
+        readonly dueDateMs?: number | null;
+      },
+    ) {
+      await Promise.resolve();
+      addTaskCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      if (!hasTaskProject(projectFileId)) {
+        throw new LibraryAdapterError("not_found");
+      }
+      const title = input.title.trim();
+      const notes = input.notes ?? "";
+      const dueDateMs = input.dueDateMs ?? null;
+      if (
+        title === "" ||
+        title.length > PROJECT_TASK_TITLE_MAX_LENGTH ||
+        notes.length > PROJECT_TASK_NOTES_MAX_LENGTH ||
+        (dueDateMs !== null &&
+          (!Number.isSafeInteger(dueDateMs) || dueDateMs < 0))
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      const tasks = checklists.get(projectFileId) ?? [];
+      taskSequence += 1;
+      taskStamp += 1_000;
+      const task: ProjectTask = {
+        id: `task-${projectFileId}-${taskSequence}`,
+        projectFileId,
+        title,
+        notes,
+        completedAtMs: null,
+        dueDateMs,
+        rankKey: tasks.length,
+        createdAtMs: taskStamp,
+        updatedAtMs: taskStamp,
+      };
+      checklists.set(projectFileId, [...tasks, task]);
+      return task;
+    },
+    async updateProjectTask(
+      taskId: string,
+      input: {
+        readonly title?: string;
+        readonly notes?: string;
+        readonly dueDateMs?: number | null;
+      },
+    ) {
+      await Promise.resolve();
+      updateTaskCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const found = findTask(taskId);
+      if (found === null) throw new LibraryAdapterError("not_found");
+      const tasks = checklists.get(found.projectFileId) ?? [];
+      const current = tasks[found.index];
+      if (current === undefined) throw new Error("missing board task");
+      const title =
+        input.title === undefined ? current.title : input.title.trim();
+      const notes = input.notes === undefined ? current.notes : input.notes;
+      const dueDateMs =
+        input.dueDateMs === undefined ? current.dueDateMs : input.dueDateMs;
+      if (
+        title === "" ||
+        title.length > PROJECT_TASK_TITLE_MAX_LENGTH ||
+        notes.length > PROJECT_TASK_NOTES_MAX_LENGTH ||
+        (dueDateMs !== null &&
+          (!Number.isSafeInteger(dueDateMs) || dueDateMs < 0))
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      taskStamp += 1_000;
+      const next: ProjectTask = {
+        ...current,
+        title,
+        notes,
+        dueDateMs,
+        updatedAtMs: taskStamp,
+      };
+      checklists.set(found.projectFileId, [
+        ...tasks.slice(0, found.index),
+        next,
+        ...tasks.slice(found.index + 1),
+      ]);
+      return next;
+    },
+    async setTaskCompleted(taskId: string, completed: boolean) {
+      await Promise.resolve();
+      completeTaskCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const found = findTask(taskId);
+      if (found === null) throw new LibraryAdapterError("not_found");
+      const tasks = checklists.get(found.projectFileId) ?? [];
+      const current = tasks[found.index];
+      if (current === undefined) throw new Error("missing board task");
+      taskStamp += 1_000;
+      const next: ProjectTask = {
+        ...current,
+        completedAtMs: completed ? taskStamp : null,
+        updatedAtMs: taskStamp,
+      };
+      checklists.set(found.projectFileId, [
+        ...tasks.slice(0, found.index),
+        next,
+        ...tasks.slice(found.index + 1),
+      ]);
+      return next;
+    },
+    async deleteProjectTask(taskId: string) {
+      await Promise.resolve();
+      deleteTaskCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const found = findTask(taskId);
+      if (found === null) throw new LibraryAdapterError("not_found");
+      const tasks = checklists.get(found.projectFileId) ?? [];
+      checklists.set(
+        found.projectFileId,
+        tasks.filter((task) => task.id !== taskId),
+      );
+      return taskId;
+    },
+    async reorderProjectTasks(
+      projectFileId: string,
+      orderedIds: readonly string[],
+    ) {
+      await Promise.resolve();
+      reorderTasksCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      if (!hasTaskProject(projectFileId)) {
+        throw new LibraryAdapterError("not_found");
+      }
+      const tasks = checklists.get(projectFileId) ?? [];
+      if (
+        orderedIds.length !== tasks.length ||
+        new Set(orderedIds).size !== orderedIds.length ||
+        orderedIds.some((id) => !tasks.some((task) => task.id === id))
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      taskStamp += 1_000;
+      const byId = new Map(tasks.map((task) => [task.id, task]));
+      const reordered = orderedIds.map((id, rankKey) => {
+        const task = byId.get(id);
+        if (task === undefined) throw new Error("missing board task");
+        return { ...task, rankKey, updatedAtMs: taskStamp };
+      });
+      checklists.set(projectFileId, reordered);
+      return summarize(projectFileId, reordered);
     },
   };
 }

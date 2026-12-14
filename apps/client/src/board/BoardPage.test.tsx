@@ -18,12 +18,18 @@ import {
   filterBoardProjects,
   formatBoardMeta,
   formatBoardTime,
+  formatTaskDueDate,
+  formatTaskSummary,
   groupBoardProjects,
   isBoardStale,
   nextStageId,
   parseBoardData,
+  parseProjectTask,
+  parseTaskDueDateInput,
+  parseTaskList,
   progressSegments,
   type BoardFreshness,
+  type ProjectTask,
 } from "./contracts";
 
 function renderBoard(adapter: BoardAdapter) {
@@ -610,6 +616,24 @@ describe("BoardPage", () => {
       getJournalHistory() {
         return Promise.reject(new Error("not used"));
       },
+      listProjectTasks() {
+        return Promise.reject(new Error("not used"));
+      },
+      addProjectTask() {
+        return Promise.reject(new Error("not used"));
+      },
+      updateProjectTask() {
+        return Promise.reject(new Error("not used"));
+      },
+      setTaskCompleted() {
+        return Promise.reject(new Error("not used"));
+      },
+      deleteProjectTask() {
+        return Promise.reject(new Error("not used"));
+      },
+      reorderProjectTasks() {
+        return Promise.reject(new Error("not used"));
+      },
     };
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
@@ -1068,5 +1092,212 @@ describe("BoardPage", () => {
     await user.click(screen.getByRole("button", { name: "Add entry" }));
     expect(await screen.findByText("Enter a valid journal date.")).toBeTruthy();
     expect(adapter.calls.createJournalEntry).toBe(0);
+  });
+  it("parses ordered task lists and validates count consistency", () => {
+    const task: ProjectTask = {
+      id: "task-1",
+      projectFileId: "song-a",
+      title: "Mix drums",
+      notes: "Kick first",
+      completedAtMs: null,
+      dueDateMs: 1_700_000_000_000,
+      rankKey: 0,
+      createdAtMs: 1_700_000_000_000,
+      updatedAtMs: 1_700_000_000_000,
+    };
+    expect(parseProjectTask(task)).toEqual(task);
+    expect(
+      parseTaskList({
+        projectFileId: "song-a",
+        tasks: [task],
+        totalCount: 1,
+        completedCount: 0,
+      }).tasks,
+    ).toHaveLength(1);
+    expect(() =>
+      parseTaskList({
+        projectFileId: "song-a",
+        tasks: [task],
+        totalCount: 1,
+        completedCount: 1,
+      }),
+    ).toThrow();
+    expect(() =>
+      parseTaskList({
+        projectFileId: "other",
+        tasks: [task],
+        totalCount: 1,
+        completedCount: 0,
+      }),
+    ).toThrow();
+    expect(() => parseProjectTask({ ...task, title: "" })).toThrow();
+    expect(formatTaskSummary(3, 1)).toBe("1 of 3 done");
+  });
+
+  it("round-trips due dates as UTC calendar days", () => {
+    expect(parseTaskDueDateInput("")).toBeNull();
+    expect(parseTaskDueDateInput("2026-12-20")).toBe(
+      Date.parse("2026-12-20T00:00:00Z"),
+    );
+    expect(formatTaskDueDate(Date.parse("2026-12-20T00:00:00Z"))).toBe(
+      "2026-12-20",
+    );
+    expect(formatTaskDueDate(null)).toBe("");
+    expect(() => parseTaskDueDateInput("2026-02-30")).toThrow();
+    expect(() => parseTaskDueDateInput("20-12-2026")).toThrow();
+  });
+
+  describe("project tasks", () => {
+    it("adds a task and shows the completion summary", async () => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [
+          makeBoardProject({
+            projectFileId: "song-a",
+            fileName: "Song A.flp",
+            relativePath: "Song A.flp",
+          }),
+        ],
+      });
+      renderBoard(adapter);
+      await screen.findByRole("heading", { name: "Song A.flp" });
+
+      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      expect(await screen.findByText("No tasks yet.")).toBeTruthy();
+
+      await user.type(
+        screen.getByLabelText("New task title"),
+        "Tighten low end",
+      );
+      await user.type(screen.getByLabelText("Notes (optional)"), "Cut at 40Hz");
+      await user.click(screen.getByRole("button", { name: "Add task" }));
+      expect(await screen.findByText("0 of 1 done")).toBeTruthy();
+      expect(screen.getByText("Tighten low end")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Hide tasks" })).toBeTruthy();
+      expect(adapter.calls.addProjectTask).toBe(1);
+    });
+
+    it("toggles completion and reorders with move buttons", async () => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [makeBoardProject({ projectFileId: "song-a" })],
+        tasks: {
+          "song-a": [{ title: "First" }, { title: "Second" }],
+        },
+      });
+      renderBoard(adapter);
+      await screen.findByRole("heading", { name: "song-a.flp" });
+
+      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      expect(await screen.findByText("0 of 2 done")).toBeTruthy();
+
+      await user.click(screen.getByRole("checkbox", { name: "First" }));
+      expect(await screen.findByText("1 of 2 done")).toBeTruthy();
+      expect(screen.getByText('"First" done.')).toBeTruthy();
+
+      const order = () => screen.getAllByRole("checkbox").map((box) => box.id);
+      expect(order()[0]).toContain("task-song-a-0");
+      await user.click(screen.getByRole("button", { name: "Move First down" }));
+      expect(await screen.findByText('"First" moved down.')).toBeTruthy();
+      expect(order()[0]).toContain("task-song-a-1");
+      expect(order()[1]).toContain("task-song-a-0");
+      expect(
+        screen.getByRole("button", { name: "Move Second up" }),
+      ).toHaveProperty("disabled", true);
+    });
+
+    it("edits title, notes, and due date, then deletes with confirmation", async () => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [makeBoardProject({ projectFileId: "song-a" })],
+        tasks: {
+          "song-a": [
+            { title: "Draft", notes: "Old", dueDateMs: 1_700_000_000_000 },
+          ],
+        },
+      });
+      renderBoard(adapter);
+      await screen.findByRole("heading", { name: "song-a.flp" });
+
+      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      await screen.findByText("Draft");
+      expect(screen.getByText("Due 2023-11-14")).toBeTruthy();
+
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      await user.clear(screen.getByLabelText("Task title"));
+      await user.type(screen.getByLabelText("Task title"), "Draft v2");
+      await user.clear(screen.getByLabelText("Task notes"));
+      await user.click(screen.getByRole("button", { name: "Save task" }));
+      expect(await screen.findByText('"Draft v2" saved.')).toBeTruthy();
+      expect(screen.queryByText("Old")).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+      expect(
+        screen.getByRole("button", { name: "Confirm delete" }),
+      ).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+      expect(await screen.findByText("Task deleted.")).toBeTruthy();
+      expect(await screen.findByText("No tasks yet.")).toBeTruthy();
+      expect(adapter.calls.deleteProjectTask).toBe(1);
+    });
+
+    it("shows a load error with retry and keeps the add form on a save error", async () => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [makeBoardProject({ projectFileId: "song-a" })],
+      });
+      const originalList = adapter.listProjectTasks.bind(adapter);
+      let listAttempts = 0;
+      adapter.listProjectTasks = async (projectFileId: string) => {
+        listAttempts += 1;
+        if (listAttempts === 1) throw new LibraryAdapterError("unavailable");
+        return originalList(projectFileId);
+      };
+      adapter.addProjectTask = async () => {
+        await Promise.resolve();
+        throw new LibraryAdapterError("unavailable");
+      };
+      renderBoard(adapter);
+      await screen.findByRole("heading", { name: "song-a.flp" });
+
+      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      expect(
+        await screen.findByText("The checklist could not be loaded."),
+      ).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+      expect(await screen.findByText("No tasks yet.")).toBeTruthy();
+
+      await user.type(screen.getByLabelText("New task title"), "Kept draft");
+      await user.click(screen.getByRole("button", { name: "Add task" }));
+      expect(
+        await screen.findByText("The task could not be added. Try again."),
+      ).toBeTruthy();
+      expect(screen.getByLabelText("New task title")).toHaveProperty(
+        "value",
+        "Kept draft",
+      );
+    });
+
+    it("has no automated axe violations with an open checklist", async () => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [makeBoardProject({ projectFileId: "song-a" })],
+        tasks: {
+          "song-a": [
+            { title: "Done", completedAtMs: 1_700_000_000_000 },
+            { title: "Open", dueDateMs: Date.parse("2026-12-20T00:00:00Z") },
+          ],
+        },
+      });
+      const view = renderBoard(adapter);
+      await screen.findByRole("heading", { name: "song-a.flp" });
+      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      await screen.findByText("1 of 2 done");
+      const results = await axe.run(view.container, {
+        rules: { "color-contrast": { enabled: false } },
+      });
+      expect(results.violations).toEqual([]);
+      view.unmount();
+    });
   });
 });

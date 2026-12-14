@@ -67,6 +67,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "015_journal",
         sql: include_str!("../migrations/015_journal.sql"),
     },
+    // Numbered 016 because 013 is taken by #471 (merged), 014 by #475
+    // (merged), and 015 by #480 (merged); see the header of
+    // 016_project_tasks.sql. All predecessors have landed, so this is the
+    // final ledger version 16 with no resequencing needed.
+    Migration {
+        name: "016_project_tasks",
+        sql: include_str!("../migrations/016_project_tasks.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

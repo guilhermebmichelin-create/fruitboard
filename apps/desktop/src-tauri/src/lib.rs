@@ -24,6 +24,11 @@ use foundation::scan_console::{
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
     handle_list_scan_statuses, handle_retry_scan, handle_scan_now,
 };
+use foundation::tasks::{
+    TaskDeletedResponse, TaskListResponse, TaskResponse, TaskService, handle_add_project_task,
+    handle_delete_project_task, handle_list_project_tasks, handle_reorder_project_tasks,
+    handle_set_task_completed, handle_update_project_task,
+};
 use foundation::{
     AppError, COMMAND_SCHEMA_VERSION, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode,
     ErrorCode, IdGenerator, SystemClock, SystemIdGenerator, default_log_sink,
@@ -247,6 +252,7 @@ struct NativeFoundation {
     scan_console: ScanConsoleService,
     board: BoardService,
     journal: JournalService,
+    tasks: TaskService,
     sample_checks: foundation::sample_check::Service,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
@@ -278,7 +284,8 @@ impl NativeFoundation {
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
             board: BoardService::new(database.clone(), clock.clone()),
-            journal: JournalService::new(database.clone(), clock),
+            journal: JournalService::new(database.clone(), clock.clone()),
+            tasks: TaskService::new(database.clone(), clock),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
@@ -786,6 +793,54 @@ fn get_project_detail(
 }
 
 #[tauri::command]
+fn list_project_tasks(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TaskListResponse> {
+    handle_list_project_tasks(&state.commands, &state.tasks, request)
+}
+
+#[tauri::command]
+fn add_project_task(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TaskResponse> {
+    handle_add_project_task(&state.commands, &state.tasks, request)
+}
+
+#[tauri::command]
+fn update_project_task(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TaskResponse> {
+    handle_update_project_task(&state.commands, &state.tasks, request)
+}
+
+#[tauri::command]
+fn set_task_completed(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TaskResponse> {
+    handle_set_task_completed(&state.commands, &state.tasks, request)
+}
+
+#[tauri::command]
+fn delete_project_task(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TaskDeletedResponse> {
+    handle_delete_project_task(&state.commands, &state.tasks, request)
+}
+
+#[tauri::command]
+fn reorder_project_tasks(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<TaskListResponse> {
+    handle_reorder_project_tasks(&state.commands, &state.tasks, request)
+}
+
+#[tauri::command]
 fn set_board_stage(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1037,6 +1092,12 @@ pub fn run() -> tauri::Result<()> {
             create_journal_entry,
             update_journal_entry,
             get_journal_history,
+            list_project_tasks,
+            add_project_task,
+            update_project_task,
+            set_task_completed,
+            delete_project_task,
+            reorder_project_tasks,
             open_in_fl_studio,
             open_containing_folder,
             create_board_stage,

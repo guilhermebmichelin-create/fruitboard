@@ -69,3 +69,33 @@ commands.allow = ["update_journal_entry"]
 identifier = "allow-get-journal-history"
 description = "Allows the local main window to read a journal entry's revision history."
 commands.allow = ["get_journal_history"]
+
+[[permission]]
+identifier = "allow-list-project-tasks"
+description = "Allows the local main window to read a Board project's ordered task checklist and completion summary."
+commands.allow = ["list_project_tasks"]
+
+[[permission]]
+identifier = "allow-add-project-task"
+description = "Allows the local main window to append a task to a Board project's checklist."
+commands.allow = ["add_project_task"]
+
+[[permission]]
+identifier = "allow-update-project-task"
+description = "Allows the local main window to edit a Board project task's title, notes, or due date."
+commands.allow = ["update_project_task"]
+
+[[permission]]
+identifier = "allow-set-task-completed"
+description = "Allows the local main window to mark a Board project task completed or reopen it."
+commands.allow = ["set_task_completed"]
+
+[[permission]]
+identifier = "allow-delete-project-task"
+description = "Allows the local main window to delete a Board project task."
+commands.allow = ["delete_project_task"]
+
+[[permission]]
+identifier = "allow-reorder-project-tasks"
+description = "Allows the local main window to reorder a Board project's task checklist."
+commands.allow = ["reorder_project_tasks"]

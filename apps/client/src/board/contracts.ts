@@ -36,6 +36,39 @@ export interface BoardStageCount {
   readonly totalCount: number;
 }
 
+/** Bounds mirror the storage writer and the desktop command (migration 016). */
+export const PROJECT_TASK_TITLE_MAX_LENGTH = 200;
+export const PROJECT_TASK_NOTES_MAX_LENGTH = 2000;
+
+/**
+ * One ordered checklist row for a project file. `completedAtMs` is null
+ * exactly when the task is open; `dueDateMs` is null when no due date is
+ * set. `rankKey` orders the checklist; reads sort by rank, then id.
+ */
+export interface ProjectTask {
+  readonly id: string;
+  readonly projectFileId: string;
+  readonly title: string;
+  readonly notes: string;
+  readonly completedAtMs: number | null;
+  readonly dueDateMs: number | null;
+  readonly rankKey: number;
+  readonly createdAtMs: number;
+  readonly updatedAtMs: number;
+}
+
+/**
+ * One project's ordered checklist plus its completion summary.
+ * `completedCount` counts tasks with a non-null completion stamp; the open
+ * count is `totalCount - completedCount`.
+ */
+export interface TaskList {
+  readonly projectFileId: string;
+  readonly tasks: readonly ProjectTask[];
+  readonly totalCount: number;
+  readonly completedCount: number;
+}
+
 export interface BoardFreshness {
   /** Snapshot instant for this read, as UTC RFC 3339. */
   readonly generatedAt: string;
@@ -146,6 +179,31 @@ export interface BoardAdapter {
     body: string,
   ): Promise<JournalEntry>;
   getJournalHistory(entryId: string): Promise<JournalHistory>;
+  listProjectTasks(projectFileId: string): Promise<TaskList>;
+  addProjectTask(
+    projectFileId: string,
+    input: {
+      readonly title: string;
+      readonly notes?: string;
+      readonly dueDateMs?: number | null;
+    },
+  ): Promise<ProjectTask>;
+  updateProjectTask(
+    taskId: string,
+    input: {
+      readonly title?: string;
+      readonly notes?: string;
+      /** Absent leaves the due date unchanged; null clears it. */
+      readonly dueDateMs?: number | null;
+    },
+  ): Promise<ProjectTask>;
+  setTaskCompleted(taskId: string, completed: boolean): Promise<ProjectTask>;
+  /** Deletes the task; resolves with the deleted task id. */
+  deleteProjectTask(taskId: string): Promise<string>;
+  reorderProjectTasks(
+    projectFileId: string,
+    orderedIds: readonly string[],
+  ): Promise<TaskList>;
   /**
    * Optional native notification after a completed scan. The Board refreshes
    * its bounded snapshot; adapters without a stream keep the current data.
@@ -296,6 +354,120 @@ export function parseBoardStageCount(value: unknown): BoardStageCount {
     throw new BoardAdapterError("internal");
   }
   return { stageId, totalCount };
+}
+
+const isTaskStamp = (value: unknown): value is number | null =>
+  value === null ||
+  (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+
+export function parseProjectTask(value: unknown): ProjectTask {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const id = value["id"];
+  const projectFileId = value["projectFileId"];
+  const title = value["title"];
+  const notes = value["notes"];
+  const completedAtMs = value["completedAtMs"];
+  const dueDateMs = value["dueDateMs"];
+  const rankKey = value["rankKey"];
+  const createdAtMs = value["createdAtMs"];
+  const updatedAtMs = value["updatedAtMs"];
+  if (
+    !isNonEmptyString(id) ||
+    !isNonEmptyString(projectFileId) ||
+    typeof title !== "string" ||
+    title.length === 0 ||
+    title.length > PROJECT_TASK_TITLE_MAX_LENGTH ||
+    typeof notes !== "string" ||
+    notes.length > PROJECT_TASK_NOTES_MAX_LENGTH ||
+    !isTaskStamp(completedAtMs) ||
+    !isTaskStamp(dueDateMs) ||
+    typeof rankKey !== "number" ||
+    !Number.isSafeInteger(rankKey) ||
+    rankKey < 0 ||
+    typeof createdAtMs !== "number" ||
+    !Number.isSafeInteger(createdAtMs) ||
+    createdAtMs < 0 ||
+    typeof updatedAtMs !== "number" ||
+    !Number.isSafeInteger(updatedAtMs) ||
+    updatedAtMs < 0
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    id,
+    projectFileId,
+    title,
+    notes,
+    completedAtMs,
+    dueDateMs,
+    rankKey,
+    createdAtMs,
+    updatedAtMs,
+  };
+}
+
+export function parseTaskList(value: unknown): TaskList {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { projectFileId, tasks, totalCount, completedCount } = value;
+  if (
+    !isNonEmptyString(projectFileId) ||
+    !Array.isArray(tasks) ||
+    typeof totalCount !== "number" ||
+    !Number.isSafeInteger(totalCount) ||
+    totalCount < 0 ||
+    typeof completedCount !== "number" ||
+    !Number.isSafeInteger(completedCount) ||
+    completedCount < 0
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedTasks = tasks.map(parseProjectTask);
+  if (
+    parsedTasks.length !== totalCount ||
+    completedCount !==
+      parsedTasks.filter((task) => task.completedAtMs !== null).length ||
+    completedCount > totalCount ||
+    parsedTasks.some((task) => task.projectFileId !== projectFileId)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return { projectFileId, tasks: parsedTasks, totalCount, completedCount };
+}
+
+/** Short completion summary for a checklist: "1 of 3 done". */
+export function formatTaskSummary(
+  totalCount: number,
+  completedCount: number,
+): string {
+  return `${completedCount} of ${totalCount} done`;
+}
+
+/**
+ * Parses a `YYYY-MM-DD` date field into a UTC-midnight Unix-millisecond
+ * instant for `dueDateMs`. Blank input clears the due date (null).
+ * Impossible calendar dates (for example 2026-02-30) are rejected.
+ */
+export function parseTaskDueDateInput(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(trimmed)) {
+    throw new BoardAdapterError("internal");
+  }
+  const ms = Date.parse(`${trimmed}T00:00:00Z`);
+  if (
+    !Number.isSafeInteger(ms) ||
+    ms < 0 ||
+    new Date(ms).toISOString().slice(0, 10) !== trimmed
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return ms;
+}
+
+/** Formats `dueDateMs` back as the `YYYY-MM-DD` date-field value. */
+export function formatTaskDueDate(dueDateMs: number | null): string {
+  if (dueDateMs === null) return "";
+  return new Date(dueDateMs).toISOString().slice(0, 10);
 }
 
 const isTimestamp = (value: unknown): value is string =>
