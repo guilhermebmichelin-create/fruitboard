@@ -1836,6 +1836,24 @@ function LibraryRecord({
             <dd>{formatDateTime(record.modifiedAt)}</dd>
           </div>
         </dl>
+        {record.projectFileId !== undefined && record.projectFileId !== "" && (
+          <Link
+            aria-label={`Open project ${record.fileName}`}
+            className="library-button library-button--secondary"
+            to={`/project/${encodeURIComponent(record.projectFileId)}`}
+          >
+            Open project
+          </Link>
+        )}
+        {record.projectFileId !== undefined && record.projectFileId !== "" && (
+          <Link
+            aria-label={`Open project ${record.fileName}`}
+            className="library-button library-button--secondary"
+            to={`/project/${encodeURIComponent(record.projectFileId)}`}
+          >
+            Open project
+          </Link>
+        )}
         <ProjectDetailsPanel
           adapter={adapter}
           record={record}

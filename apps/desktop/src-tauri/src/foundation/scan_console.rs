@@ -180,6 +180,7 @@ pub(crate) enum LibraryFilePresence {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PublishedFileLocation {
+    project_file_id: String,
     location_id: String,
     root_id: String,
     root_display_name: String,
@@ -943,6 +944,7 @@ pub(super) fn to_published_file_location(
     root: &ScanRoot,
 ) -> PublishedFileLocation {
     PublishedFileLocation {
+        project_file_id: location.project_file_id.clone(),
         location_id: location.id.clone(),
         root_id: root.id.clone(),
         root_display_name: root.display_name.clone(),

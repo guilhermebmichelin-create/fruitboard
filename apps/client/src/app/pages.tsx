@@ -13,6 +13,7 @@ import type { BoardAdapter } from "../board/contracts";
 import { BoardSettings } from "../board/BoardSettings";
 export { LibraryPage } from "../library/LibraryPage";
 export { BoardPage } from "../board/BoardPage";
+export { ProjectDetailPage } from "../project-detail/ProjectDetailPage";
 
 export function HomePage() {
   return (

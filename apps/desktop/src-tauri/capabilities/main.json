@@ -26,6 +26,8 @@
     "allow-cancel-sample-check",
     "allow-get-scan-console-state",
     "allow-get-board",
+    "allow-get-project-detail",
+    "allow-get-project-detail",
     "allow-set-board-stage",
     "allow-set-board-progress",
     "allow-get-project-note",

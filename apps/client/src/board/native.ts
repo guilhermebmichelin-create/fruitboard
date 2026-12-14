@@ -10,6 +10,7 @@ import {
   parseJournalEntry,
   parseJournalHistory,
   parseJournalList,
+  parseProjectDetailData,
   parseProjectNote,
   PROJECT_NOTE_BODY_MAX_LENGTH,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
@@ -20,10 +21,12 @@ import {
   type JournalEntry,
   type JournalHistory,
   type JournalList,
+  type ProjectDetailData,
   type ProjectNote,
 } from "./contracts";
 
 export const GET_BOARD_COMMAND = "get_board";
+export const GET_PROJECT_DETAIL_COMMAND = "get_project_detail";
 export const SET_BOARD_STAGE_COMMAND = "set_board_stage";
 export const SET_BOARD_PROGRESS_COMMAND = "set_board_progress";
 export const CREATE_BOARD_STAGE_COMMAND = "create_board_stage";
@@ -152,6 +155,21 @@ export function createNativeBoardAdapter(
   };
 
   return {
+    async getProjectDetail(projectFileId: string): Promise<ProjectDetailData> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        GET_PROJECT_DETAIL_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+          },
+        },
+        (value) => parseProjectDetailData(value, projectFileId),
+      );
+    },
     async getBoard(): Promise<BoardData> {
       return execute(
         GET_BOARD_COMMAND,

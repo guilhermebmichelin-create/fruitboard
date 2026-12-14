@@ -6,6 +6,11 @@ description = "Allows the local main window to read the Board workflow stages an
 commands.allow = ["get_board"]
 
 [[permission]]
+identifier = "allow-get-project-detail"
+description = "Allows the local main window to read one Board project's detail (current entry, locations, stages, and freshness)."
+commands.allow = ["get_project_detail"]
+
+[[permission]]
 identifier = "allow-set-board-stage"
 description = "Allows the local main window to move a Board project to a workflow stage."
 commands.allow = ["set_board_stage"]

@@ -619,6 +619,63 @@ impl Database {
             })
     }
 
+    /// Every committed location for one project file, in the same stable
+    /// order `get_board_entry` uses to pick the current card (relative path,
+    /// then location id). Project Detail presents these as the file family:
+    /// the first row is the current location and the rest are alternate
+    /// locations of the same discovered file. Unknown files yield an empty
+    /// vec; callers distinguish that through `get_board_entry`.
+    pub fn list_project_board_entries(&self, project_file_id: &str) -> Result<Vec<BoardEntry>> {
+        if project_file_id.is_empty() || project_file_id.contains('\0') {
+            return Err(StorageError::NotFound);
+        }
+        let mut statement = self.connection.prepare(
+            "SELECT fl.id, fl.project_file_id, fl.scan_root_id,
+                    sr.display_name, sr.canonical_path,
+                    fl.relative_path, fl.byte_size, fl.modified_at_ns, fl.presence,
+                    CASE WHEN ws.id IS NULL THEN
+                         (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1)
+                         ELSE ws.id END,
+                    bs.progress_percent,
+                    json_extract(ms.payload_json, '$.baseTempoBpm.value'),
+                    json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value')
+             FROM file_location AS fl
+             JOIN scan_root AS sr ON sr.id = fl.scan_root_id
+             JOIN project_file AS pf ON pf.id = fl.project_file_id
+             LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+             LEFT JOIN workflow_stage AS ws
+                    ON ws.id = COALESCE(
+                        bs.workflow_stage_id,
+                        (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                        (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
+             LEFT JOIN metadata_snapshot AS ms
+                    ON ms.id = pf.current_metadata_snapshot_id
+             WHERE fl.scan_root_id IS NOT NULL AND fl.project_file_id = ?1
+             ORDER BY fl.relative_path COLLATE BINARY, fl.id",
+        )?;
+        let rows = statement.query_map([project_file_id], |row| {
+            let relative_path: String = row.get(5)?;
+            Ok(BoardEntry {
+                location_id: row.get(0)?,
+                project_file_id: row.get(1)?,
+                scan_root_id: row.get(2)?,
+                root_display_name: row.get(3)?,
+                root_canonical_path: row.get(4)?,
+                file_name: file_name_of(&relative_path),
+                relative_path,
+                byte_size: row.get::<_, i64>(6).map(|value| value as u64)?,
+                modified_at_ns: row.get(7)?,
+                presence: row.get(8)?,
+                stage_id: row.get(9)?,
+                progress_percent: row.get(10)?,
+                bpm: row.get::<_, Option<f64>>(11)?,
+                fl_time_ms: row.get::<_, Option<i64>>(12)?,
+            })
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(StorageError::from)
+    }
+
     /// Freshness marker for the committed Board projection. `scanned_roots`
     /// counts roots that have at least one successful publication; the latest
     /// one supplies the reported generation. No filesystem probing happens
@@ -1139,6 +1196,63 @@ mod tests {
         ));
         assert!(matches!(
             database.get_board_entry("a\0b"),
+            Err(StorageError::NotFound)
+        ));
+    }
+
+    #[test]
+    fn project_locations_list_every_location_of_one_file_in_card_order() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("b.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        // A second committed location (alternate device path) for the same
+        // discovered file shares the project_file row.
+        database
+            .connection
+            .execute(
+                "INSERT INTO file_location(id, project_file_id, scan_root_id,
+                        normalized_path, locator_key, relative_path, byte_size,
+                        modified_at_ms, modified_at_ns, presence,
+                        created_at_ms, updated_at_ms)
+                 VALUES ('alias-location', ?1, ?2, 'v1:i:a.flp', 'v1:i:a.flp',
+                        'a.flp', 10, 11, 11000000, 'missing', 1, 1)",
+                [&project_file_id, &root.id],
+            )
+            .unwrap();
+
+        let entries = database
+            .list_project_board_entries(&project_file_id)
+            .unwrap();
+        assert_eq!(entries.len(), 2);
+        // Same stable order as the single-card lookup: relative path, then id.
+        assert_eq!(entries[0].relative_path, "a.flp");
+        assert_eq!(entries[0].presence, "missing");
+        assert_eq!(entries[1].relative_path, "b.flp");
+        assert_eq!(
+            database
+                .get_board_entry(&project_file_id)
+                .unwrap()
+                .location_id,
+            entries[0].location_id
+        );
+        assert!(
+            database
+                .list_project_board_entries("missing-file")
+                .unwrap()
+                .is_empty()
+        );
+        assert!(matches!(
+            database.list_project_board_entries(""),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.list_project_board_entries("a\0b"),
             Err(StorageError::NotFound)
         ));
     }

@@ -218,6 +218,23 @@ export function createFakeBoardAdapter(
         return getJournalHistoryCalls;
       },
     },
+    async getProjectDetail(projectFileId: string) {
+      await Promise.resolve();
+      const versions = projects.filter(
+        (project) => project.projectFileId === projectFileId,
+      );
+      const project = versions[0];
+      if (project === undefined) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      return {
+        project: { ...project },
+        versions: versions.map((entry) => ({ ...entry })),
+        stages: orderedStages(),
+        freshness: { ...freshness },
+      };
+    },
     async getBoard() {
       await Promise.resolve();
       getBoardCalls += 1;

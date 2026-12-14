@@ -54,8 +54,19 @@ const notFoundRoute: NavigationItem = {
   icon: House,
 };
 
+const projectDetailRoute: NavigationItem = {
+  path: "/project",
+  label: "Board",
+  title: "Project",
+  description:
+    "Inspect one project, its versions, dependencies, tasks, and timeline.",
+  icon: Columns3,
+};
+
 export function getNavigationItem(pathname: string): NavigationItem {
   const normalizedPath = pathname.toLowerCase().replace(/\/+$/, "") || "/";
+
+  if (normalizedPath.startsWith("/project/")) return projectDetailRoute;
 
   return (
     navigationItems.find((item) => item.path === normalizedPath) ??
