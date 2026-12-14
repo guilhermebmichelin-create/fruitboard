@@ -1,9 +1,28 @@
-import type { BoardData, BoardAdapter, BoardProject } from "./contracts";
+import type {
+  BoardData,
+  BoardAdapter,
+  BoardFreshness,
+  BoardProject,
+  BoardStageCount,
+} from "./contracts";
 
 export interface FakeBoardOptions {
   readonly stages?: BoardData["stages"];
   readonly projects?: readonly BoardProject[];
+  readonly counts?: readonly BoardStageCount[];
+  readonly totalProjects?: number;
+  readonly truncated?: boolean;
+  readonly freshness?: BoardFreshness;
 }
+
+const DEFAULT_FRESHNESS: BoardFreshness = {
+  generatedAt: "2026-01-02T00:00:00Z",
+  lastSuccessfulScanAt: null,
+  lastSuccessfulGeneration: null,
+  scannedRoots: 0,
+  totalRoots: 0,
+  cardLimit: 100,
+};
 
 const DEFAULT_STAGES: BoardData["stages"] = [
   {
@@ -46,15 +65,38 @@ const DEFAULT_STAGES: BoardData["stages"] = [
 export function createFakeBoardAdapter(
   options: FakeBoardOptions = {},
 ): BoardAdapter & {
-  readonly calls: { readonly setStage: number; readonly setProgress: number };
+  readonly calls: {
+    readonly getBoard: number;
+    readonly setStage: number;
+    readonly setProgress: number;
+  };
+  /** Simulates one completed native scan for subscription tests. */
+  triggerScanCompleted(): void;
 } {
   let projects: BoardProject[] = [...(options.projects ?? [])];
   const stages = [...(options.stages ?? DEFAULT_STAGES)];
+  const freshness = options.freshness ?? DEFAULT_FRESHNESS;
+  const fixedCounts = options.counts;
+  const fixedTotalProjects = options.totalProjects;
+  const fixedTruncated = options.truncated;
   let setStageCalls = 0;
   let setProgressCalls = 0;
+  let getBoardCalls = 0;
+  let scanListener: (() => void) | null = null;
+
+  const currentCounts = (): readonly BoardStageCount[] =>
+    fixedCounts ??
+    stages.map((stage) => ({
+      stageId: stage.id,
+      totalCount: projects.filter((project) => project.stageId === stage.id)
+        .length,
+    }));
 
   return {
     calls: {
+      get getBoard() {
+        return getBoardCalls;
+      },
       get setStage() {
         return setStageCalls;
       },
@@ -64,7 +106,31 @@ export function createFakeBoardAdapter(
     },
     async getBoard() {
       await Promise.resolve();
-      return { stages: [...stages], projects: [...projects] };
+      getBoardCalls += 1;
+      const counts = currentCounts();
+      const totalProjects =
+        fixedTotalProjects ??
+        counts.reduce((total, count) => total + count.totalCount, 0);
+      const truncated =
+        fixedTruncated ??
+        counts.some((count) => count.totalCount > freshness.cardLimit);
+      return {
+        stages: [...stages],
+        projects: [...projects],
+        counts: [...counts],
+        totalProjects,
+        truncated,
+        freshness: { ...freshness },
+      };
+    },
+    subscribe(listener: () => void) {
+      scanListener = listener;
+      return () => {
+        if (scanListener === listener) scanListener = null;
+      };
+    },
+    triggerScanCompleted() {
+      scanListener?.();
     },
     async setStage(projectFileId: string, stageId: string) {
       await Promise.resolve();

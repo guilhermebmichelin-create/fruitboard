@@ -132,8 +132,10 @@ export function createTauriLibraryScanAdapter(
 export function createTauriBoardTransport(
   invokeCommand: BoardTransport["invoke"] = (command, arguments_) =>
     invoke(command, arguments_),
+  listenEvent: NonNullable<BoardTransport["listen"]> = (event, handler) =>
+    listen(event, (event_) => handler(event_.payload)),
 ): BoardTransport {
-  return { invoke: invokeCommand };
+  return { invoke: invokeCommand, listen: listenEvent };
 }
 
 export function createTauriBoardAdapter(

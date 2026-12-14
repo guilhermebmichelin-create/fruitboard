@@ -2212,6 +2212,24 @@
     inline-size: 100%;
   }
 
+  .board-freshness {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .board-freshness[data-board-freshness="stale"] .board-hint {
+    color: var(--color-warning);
+  }
+
+  .board-column__limit {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
   .board-hint {
     color: var(--color-text-muted);
     font-size: var(--font-size-small);

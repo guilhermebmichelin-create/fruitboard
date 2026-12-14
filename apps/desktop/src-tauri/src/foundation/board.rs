@@ -5,9 +5,12 @@
 //! stage/progress cell. No second source is created: stage defaults to ideia,
 //! presence mirrors the Library, and missing files are never hidden.
 
-use super::{AppError, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
+use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
-use fruitboard_storage::{BoardEntry, Database, WorkflowStage};
+use fruitboard_storage::{
+    BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardScanFreshness, Database,
+    WorkflowStage,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 
@@ -63,25 +66,61 @@ pub(crate) struct BoardProjectResponse {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct BoardStageCountResponse {
+    stage_id: String,
+    total_count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BoardFreshnessResponse {
+    generated_at: String,
+    last_successful_scan_at: Option<String>,
+    last_successful_generation: Option<i64>,
+    scanned_roots: i64,
+    total_roots: i64,
+    card_limit: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct BoardResponse {
     stages: Vec<BoardStageResponse>,
     projects: Vec<BoardProjectResponse>,
+    counts: Vec<BoardStageCountResponse>,
+    total_projects: i64,
+    truncated: bool,
+    freshness: BoardFreshnessResponse,
 }
 
 pub(crate) struct BoardService {
     database: Arc<Mutex<Database>>,
+    clock: Arc<dyn Clock>,
 }
 
 impl BoardService {
-    pub(crate) fn new(database: Arc<Mutex<Database>>) -> Self {
-        Self { database }
+    pub(crate) fn new(database: Arc<Mutex<Database>>, clock: Arc<dyn Clock>) -> Self {
+        Self { database, clock }
     }
 
     fn get_board(&self) -> Result<BoardResponse, AppError> {
         let database = self.database.lock().map_err(|_| storage_failed())?;
+        // The database mutex owns the read window, so a publication cannot
+        // interleave with this snapshot. `generatedAt` is the snapshot instant,
+        // not a claim that the filesystem still matches it.
+        let generated_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
         let stages = database.list_workflow_stages().map_err(map_storage_error)?;
-        let entries = database.list_board_entries().map_err(map_storage_error)?;
-        Ok(to_board_response(&stages, &entries))
+        let board = database.read_board().map_err(map_storage_error)?;
+        let freshness = database.board_scan_freshness().map_err(map_storage_error)?;
+        Ok(to_board_response(
+            &stages,
+            &board.entries,
+            &board.columns,
+            board.total_projects,
+            board.truncated,
+            &freshness,
+            generated_at_ms,
+        ))
     }
 
     fn set_stage(
@@ -120,12 +159,15 @@ impl BoardService {
                 }
                 other => map_storage_error(other),
             })?;
-        let entries = database.list_board_entries().map_err(map_storage_error)?;
-        entries
-            .iter()
-            .find(|entry| entry.project_file_id == project_file_id)
-            .map(to_board_project)
-            .ok_or_else(|| AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject))
+        database
+            .get_board_entry(&project_file_id)
+            .map_err(|error| match error {
+                fruitboard_storage::StorageError::NotFound => {
+                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+                }
+                other => map_storage_error(other),
+            })
+            .map(|entry| to_board_project(&entry))
     }
 
     fn set_progress(
@@ -148,16 +190,27 @@ impl BoardService {
                 }
                 other => map_storage_error(other),
             })?;
-        let entries = database.list_board_entries().map_err(map_storage_error)?;
-        entries
-            .iter()
-            .find(|entry| entry.project_file_id == project_file_id)
-            .map(to_board_project)
-            .ok_or_else(|| AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject))
+        database
+            .get_board_entry(&project_file_id)
+            .map_err(|error| match error {
+                fruitboard_storage::StorageError::NotFound => {
+                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+                }
+                other => map_storage_error(other),
+            })
+            .map(|entry| to_board_project(&entry))
     }
 }
 
-fn to_board_response(stages: &[WorkflowStage], entries: &[BoardEntry]) -> BoardResponse {
+fn to_board_response(
+    stages: &[WorkflowStage],
+    entries: &[BoardEntry],
+    columns: &[BoardColumnCount],
+    total_projects: i64,
+    truncated: bool,
+    freshness: &BoardScanFreshness,
+    generated_at_ms: i64,
+) -> BoardResponse {
     BoardResponse {
         stages: stages
             .iter()
@@ -170,6 +223,28 @@ fn to_board_response(stages: &[WorkflowStage], entries: &[BoardEntry]) -> BoardR
             })
             .collect(),
         projects: entries.iter().map(to_board_project).collect(),
+        counts: stages
+            .iter()
+            .map(|stage| BoardStageCountResponse {
+                stage_id: stage.id.clone(),
+                total_count: columns
+                    .iter()
+                    .find(|column| column.stage_id == stage.id)
+                    .map_or(0, |column| column.total_count),
+            })
+            .collect(),
+        total_projects,
+        truncated,
+        freshness: BoardFreshnessResponse {
+            generated_at: super::scan_console::unix_ms_to_rfc3339(generated_at_ms),
+            last_successful_scan_at: freshness
+                .last_successful_at_ms
+                .map(super::scan_console::unix_ms_to_rfc3339),
+            last_successful_generation: freshness.last_successful_generation,
+            scanned_roots: freshness.scanned_roots,
+            total_roots: freshness.total_roots,
+            card_limit: BOARD_CARDS_PER_COLUMN_LIMIT,
+        },
     }
 }
 
@@ -263,9 +338,12 @@ mod tests {
     }
 
     fn test_service(directory: &TestDirectory) -> BoardService {
-        BoardService::new(Arc::new(Mutex::new(
-            Database::open(directory.path()).expect("board test db"),
-        )))
+        BoardService::new(
+            Arc::new(Mutex::new(
+                Database::open(directory.path()).expect("board test db"),
+            )),
+            Arc::new(FakeClock::new(1_234)),
+        )
     }
 
     fn seed_scan(board: &BoardService) -> String {
@@ -312,7 +390,7 @@ mod tests {
                 6,
             )
             .unwrap();
-        let project_file_id = locked.list_board_entries().unwrap()[0]
+        let project_file_id = locked.read_board().unwrap().entries[0]
             .project_file_id
             .clone();
         drop(locked);
@@ -348,6 +426,22 @@ mod tests {
         assert_eq!(listed["data"]["stages"].as_array().unwrap().len(), 5);
         assert_eq!(listed["data"]["projects"].as_array().unwrap().len(), 1);
         assert_eq!(listed["data"]["projects"][0]["stageId"], "ws_idea");
+        assert_eq!(listed["data"]["counts"][0]["stageId"], "ws_idea");
+        assert_eq!(listed["data"]["counts"][0]["totalCount"], 1);
+        assert_eq!(listed["data"]["totalProjects"], 1);
+        assert_eq!(listed["data"]["truncated"], false);
+        assert_eq!(
+            listed["data"]["freshness"]["generatedAt"],
+            "1970-01-01T00:00:01.234Z"
+        );
+        assert_eq!(
+            listed["data"]["freshness"]["lastSuccessfulScanAt"],
+            "1970-01-01T00:00:00.006Z"
+        );
+        assert_eq!(listed["data"]["freshness"]["lastSuccessfulGeneration"], 1);
+        assert_eq!(listed["data"]["freshness"]["scannedRoots"], 1);
+        assert_eq!(listed["data"]["freshness"]["totalRoots"], 1);
+        assert_eq!(listed["data"]["freshness"]["cardLimit"], 100);
 
         let (commands, _) = runtime();
         let advanced = serde_json::to_value(handle_set_board_stage(

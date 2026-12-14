@@ -20,7 +20,10 @@ pub use metadata::{
 mod board;
 #[cfg(feature = "parser-metadata")]
 mod plugin_explorer;
-pub use board::{BOARD_STAGE_IDEA, BoardEntry, WorkflowStage};
+pub use board::{
+    BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardRead,
+    BoardScanFreshness, WorkflowStage,
+};
 mod publication;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{

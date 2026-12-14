@@ -1,5 +1,5 @@
 import { MemoryRouter } from "react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
@@ -8,10 +8,13 @@ import { createFakeBoardAdapter, makeBoardProject } from "./fake";
 import {
   filterBoardProjects,
   formatBoardMeta,
+  formatBoardTime,
   groupBoardProjects,
+  isBoardStale,
   nextStageId,
   parseBoardData,
   progressSegments,
+  type BoardFreshness,
 } from "./contracts";
 
 function renderBoard(adapter: ReturnType<typeof createFakeBoardAdapter>) {
@@ -74,6 +77,30 @@ describe("board contracts", () => {
       parseBoardData({ stages: [], projects: [{ locationId: "x" }] }),
     ).toThrow();
   });
+
+  it("detects stale freshness markers and formats UTC labels", () => {
+    const freshness: BoardFreshness = {
+      generatedAt: "2026-01-02T00:00:00Z",
+      lastSuccessfulScanAt: "2026-01-02T00:01:00Z",
+      lastSuccessfulGeneration: 4,
+      scannedRoots: 1,
+      totalRoots: 1,
+      cardLimit: 100,
+    };
+    expect(isBoardStale(freshness)).toBe(true);
+    expect(
+      isBoardStale({ ...freshness, generatedAt: "2026-01-02T00:01:00Z" }),
+    ).toBe(false);
+    expect(
+      isBoardStale({ ...freshness, generatedAt: "2026-01-02T00:02:00Z" }),
+    ).toBe(false);
+    expect(isBoardStale({ ...freshness, lastSuccessfulScanAt: null })).toBe(
+      false,
+    );
+    expect(formatBoardTime("2026-01-02T03:04:05Z")).toBe(
+      "2026-01-02 03:04 UTC",
+    );
+  });
 });
 
 describe("BoardPage", () => {
@@ -121,6 +148,68 @@ describe("BoardPage", () => {
         name: "Song A.flp",
       }),
     ).toBeTruthy();
+  });
+
+  it("shows bounded column totals without hiding the full lane count", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+      counts: [{ stageId: "ws_idea", totalCount: 250 }],
+      totalProjects: 250,
+      truncated: true,
+    });
+    renderBoard(adapter);
+    const ideaSection = (
+      await screen.findByRole("heading", { name: "ideia" })
+    ).closest("section");
+    expect(ideaSection?.textContent).toContain("1/250");
+    expect(ideaSection?.textContent).toContain("Showing first 1 of 250.");
+    expect(screen.getByText(/250 projects on the board/)).toBeTruthy();
+    expect(screen.getByText(/first 100 per lane/)).toBeTruthy();
+    expect(
+      within(ideaSection as HTMLElement).getByLabelText(
+        "250 projects in ideia; showing 1 in this view",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows a visible stale state when data predates the last scan", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+      freshness: {
+        generatedAt: "2026-01-02T00:00:00Z",
+        lastSuccessfulScanAt: "2026-01-02T00:05:00Z",
+        lastSuccessfulGeneration: 2,
+        scannedRoots: 1,
+        totalRoots: 1,
+        cardLimit: 100,
+      },
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(
+      await screen.findByText(/older than the last completed scan/),
+    ).toBeTruthy();
+    const line = view.container.querySelector('[data-board-freshness="stale"]');
+    expect(line).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
+  });
+
+  it("refreshes the bounded snapshot after a completed scan event", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(adapter.calls.getBoard).toBe(1);
+    act(() => adapter.triggerScanCompleted());
+    await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
+    expect(await screen.findByText(/no completed scan yet/)).toBeTruthy();
   });
 
   it("advances a card without touching its manual progress", async () => {
