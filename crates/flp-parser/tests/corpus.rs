@@ -11,6 +11,54 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 #[test]
+fn installed_build_controls_match_frozen_gui_observations() {
+    let packet =
+        include_bytes!("../../../fixtures/parser-corpus/cross-build-399-expectations.json");
+    assert_eq!(
+        fruitboard_flp_parser::sha256_hex(packet),
+        "34f062c9dab1f45238a4f81543e633c78ba8022d9aaf300197ddda93512386c0"
+    );
+    let observations: Value = serde_json::from_slice(packet).unwrap();
+    for case in observations["cases"].as_array().unwrap() {
+        let name = case["file"].as_str().unwrap();
+        let gui = &case["expected"];
+        let parsed = parse_bytes(&fs::read(fixture(name)).unwrap());
+        assert_eq!(parsed["outcome"], "complete", "{name}");
+        for field in ["savedVersion", "channelCount", "channelNames"] {
+            assert_eq!(parsed[field]["status"], "extracted", "{name} {field}");
+            assert_eq!(parsed[field]["value"], gui[field], "{name} {field}");
+        }
+        assert_eq!(parsed["baseTempoBpm"]["status"], "extracted", "{name}");
+        assert_eq!(
+            parsed["baseTempoBpm"]["value"].as_f64().unwrap(),
+            gui["baseTempoBpm"].as_f64().unwrap(),
+            "{name}"
+        );
+        let samples = &parsed["sampleReferences"];
+        if gui["sampleReferences"].as_array().unwrap().is_empty() {
+            assert_eq!(samples["status"], "unavailable", "{name}");
+            assert_eq!(samples["reason"], "SAMPLE_REFERENCE_NOT_STORED", "{name}");
+            assert!(samples.get("value").is_none(), "{name}");
+        } else {
+            assert_eq!(samples["status"], "extracted", "{name}");
+            assert_eq!(samples["value"], gui["sampleReferences"], "{name}");
+        }
+        match name {
+            "FB5530-Notes.flp" => {
+                let pattern = &parsed["patternNoteCounts"]["value"][0];
+                assert_eq!(pattern["patternId"], 1);
+                assert_eq!(pattern["noteCount"]["value"], 3);
+            }
+            "FB5530-Plugin.flp" => {
+                assert_eq!(parsed["channelGeneratorNames"]["value"][1], "3x Osc");
+            }
+            "FB5530-Mixer.flp" => assert_eq!(parsed["mixerInsertCount"]["value"], 16),
+            _ => {}
+        }
+    }
+}
+
+#[test]
 fn approved_corpus_keeps_registered_values_and_typed_outcomes() {
     for (name, version, tempo, channel, pattern_status, pattern_value) in [
         (

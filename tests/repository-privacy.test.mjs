@@ -119,6 +119,38 @@ test("the committed parser corpus passes its binary privacy scan", () => {
   }
 });
 
+test("installed-build controls require exact approved paths, bytes and GUI observations", () => {
+  const packet = readFileSync(
+    new URL(
+      "../fixtures/parser-corpus/cross-build-399-expectations.json",
+      import.meta.url,
+    ),
+  );
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  assert.equal(packet.length, 4063);
+  assert.equal(
+    hash(packet),
+    "34f062c9dab1f45238a4f81543e633c78ba8022d9aaf300197ddda93512386c0",
+  );
+  const { cases } = JSON.parse(packet.toString("utf8"));
+  assert.equal(new Set(cases.map(({ file }) => file)).size, 11);
+  for (const { file } of cases) {
+    const path = `fixtures/parser-corpus/${file}`;
+    const bytes = readFileSync(new URL(`../${path}`, import.meta.url));
+    assert.deepEqual(inspectTrackedPath(path, hash(bytes)), []);
+    assert.deepEqual(inspectApprovedFixtureBinary(path, bytes), []);
+    assert.equal(
+      inspectTrackedPath(file, hash(bytes))[0].rule,
+      "blocked-extension",
+    );
+    bytes[bytes.length - 1] ^= 1;
+    assert.equal(
+      inspectTrackedPath(path, hash(bytes))[0].rule,
+      "fixture-hash-mismatch",
+    );
+  }
+});
+
 test("F24-F30 permit only their approved fixture bytes, paths and expectations", () => {
   const registered = readFileSync(
     new URL(

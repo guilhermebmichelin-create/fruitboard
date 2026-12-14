@@ -10,6 +10,8 @@
 *.webp binary
 *.ico binary
 *.flp binary
+# Preserve the exact approved CRLF bytes of the frozen GUI observations.
+fixtures/parser-corpus/cross-build-399-expectations.json -text whitespace=cr-at-eol
 *.fst binary
 *.wav binary
 *.mp3 binary

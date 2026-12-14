@@ -6,10 +6,13 @@ Frozen registration: [exact candidates and save recipes](cross-build-candidates-
 Direction: [generic-parser decision](decision-generic-parser.md).
 Honest limits: [generic-parser era report](generic-parser-era-report-399.md).
 
-Status: **Collection package published; all eight cases uncollected.**
-This is a docs-only operator handoff. It creates no fixture bytes, changes no
-parser, validation, storage, display, dependency or CI behavior, and invents
-no observation: every actual entry below starts as **not collected**.
+Status: **All eight exact-build cases remain uncollected.**
+On 2026-12-14 the same four recipes were exercised on each of two already
+represented Windows builds, 26.1.0.5530 and 25.1.3.4922. The
+[supplemental collection](../review/cross-build-399/README.md) includes
+three additional 2026 projects and the desktop open tests. Keep these FB
+files separate from the CB registrations below. The blank sheet remains
+the starting point for each exact-build observation.
 
 ## 0. Stop/go preconditions
 

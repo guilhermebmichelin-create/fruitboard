@@ -31,6 +31,51 @@ const sqliteCompanionSuffix = /\.(?:db|sqlite3?)-(?:wal|shm|journal)$/iu;
 // Only these separately approved public parser fixtures bypass the FLP block.
 // Both the exact repository path and SHA-256 must match.
 const approvedFlpFixtureHashes = new Map([
+  // Installed-build controls approved on 2026-12-14 (#399).
+  [
+    "fixtures/parser-corpus/FB4922-B.flp",
+    "45b7961b67ee00af762816ba649d5a6b96895f69c492edfd6b6d83a38372a7ff",
+  ],
+  [
+    "fixtures/parser-corpus/FB4922-N.flp",
+    "3b272586187541f9f7c6d87833b290f23c4f1a8eec239325925d247278b58e79",
+  ],
+  [
+    "fixtures/parser-corpus/FB4922-S.flp",
+    "c444573d8bb3481310727e813add46bd09a74038c8cdc79f5b7466c18ea81c7e",
+  ],
+  [
+    "fixtures/parser-corpus/FB4922-T.flp",
+    "b57601444a8826694256b4f2b23b1e7047dbd7189ca9878c225b7913ccbb1e9e",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-B.flp",
+    "b67a7df28d3e88f075204bc99793f3d0c6e70b1620ef14f0495950eaafc7cad8",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-Mixer.flp",
+    "cb0902bb8575320c19dcc90ac6c0f7832f8214dc975f2ae395dee447c7ee2d88",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-N.flp",
+    "77e0cee2964d823e75d7374386b9c22cfd1967dd055a1b17ee3cfdaa05b09b86",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-Notes.flp",
+    "494927a99b95c2bc9aad5e80a14b0d600731f64b83ecfceeac568f39d477f2db",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-Plugin.flp",
+    "65cf26d030893e9639082d6f468cb34b93ef8f84ba75b3486ff94f2e6f6ef59a",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-S.flp",
+    "34f6750b89f948e7b3e911717c272121748384d365be37a1dc68d0a011c2ff0c",
+  ],
+  [
+    "fixtures/parser-corpus/FB5530-T.flp",
+    "7c074d0ba669484c7a8e2c60d7a8ba3569ac5203454c958c255d264c636f6a54",
+  ],
   // F46-F48: exact reorder/removal controls approved on 2026-11-16 (#417).
   [
     "fixtures/parser-corpus/FIX-FL2026-AUTO-REORDERED.flp",
@@ -225,6 +270,10 @@ const approvedFlpFixtureHashes = new Map([
 // These older saves use the documented FLP event framing. The 2026 fixtures
 // have newer opaque events, so only their raw path scan can be applied here.
 const inspectableFlpFixtures = new Set([
+  "fixtures/parser-corpus/FB4922-B.flp",
+  "fixtures/parser-corpus/FB4922-N.flp",
+  "fixtures/parser-corpus/FB4922-S.flp",
+  "fixtures/parser-corpus/FB4922-T.flp",
   "fixtures/parser-corpus/FIX-BASE-MIN.flp",
   "fixtures/parser-corpus/FIX-FL2024-A.flp",
   "fixtures/parser-corpus/FIX-FL2024-B.flp",
