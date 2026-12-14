@@ -71,16 +71,28 @@ test("the renderer receives no process or shell permission", () => {
   assert.doesNotMatch(capability, /dialog:/i);
 });
 
-test("real parser packaging stays optional and uses native installed authority", () => {
+test("real parser packaging uses native installed authority; the parser library is linked for held-handle validation", () => {
   const manifest = readRootFile("apps/desktop/src-tauri/Cargo.toml");
   const native = readRootFile(
     "apps/desktop/src-tauri/src/foundation/packaged_parser.rs",
   );
+  const openActions = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/open_actions.rs",
+  );
   const preparer = readRootFile("scripts/prepare-foundation-sidecar.mjs");
   const harness = readRootFile("scripts/windows-foundation-smoke.ps1");
   const processGuard = readRootFile("scripts/parser-smoke-process.ps1");
-  assert.match(manifest, /packaging-smoke = .*dep:fruitboard-flp-parser/);
-  assert.match(manifest, /fruitboard-flp-parser = .*optional = true/);
+  // The parser *library* is always linked so open actions can reuse
+  // authorize_source held-handle validation. Linking it grants no FLP
+  // content reads: the supervised parser sidecar remains packaging-smoke
+  // only, and the packaged-parser module stays behind that feature.
+  assert.match(manifest, /packaging-smoke = \["dep:tauri-plugin-shell"\]/);
+  assert.match(
+    manifest,
+    /^fruitboard-flp-parser = \{ path = "\.\.\/\.\.\/\.\.\/crates\/flp-parser" \}$/m,
+  );
+  assert.doesNotMatch(manifest, /fruitboard-flp-parser = .*optional = true/);
+  assert.match(openActions, /authorize_source\(path, root\)/);
   assert.match(native, /std::env::current_exe\(\)/);
   assert.match(native, /symlink_metadata/);
   assert.match(native, /validate_descriptor/);

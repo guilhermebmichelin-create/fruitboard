@@ -53,6 +53,8 @@ export interface FakeLibraryScanAdapter extends LibraryScanAdapter {
     readonly scanNow: readonly string[];
     readonly cancelScan: readonly string[];
     readonly retryScan: readonly string[];
+    readonly openInFlStudio: readonly string[];
+    readonly openContainingFolder: readonly string[];
     readonly pages: readonly number[];
     readonly pageRequests: readonly LibraryPageRequest[];
   };
@@ -247,6 +249,8 @@ export function createFakeLibraryScanAdapter(
     scanNow: [] as string[],
     cancelScan: [] as string[],
     retryScan: [] as string[],
+    openInFlStudio: [] as string[],
+    openContainingFolder: [] as string[],
     pages: [] as number[],
     pageRequests: [] as LibraryPageRequest[],
   };
@@ -359,6 +363,26 @@ export function createFakeLibraryScanAdapter(
   };
 
   const adapter: FakeLibraryScanAdapter = {
+    async openInFlStudio(record) {
+      await Promise.resolve();
+      calls.openInFlStudio.push(record.locationId);
+      const known = (recordsByRoot.get(record.rootId) ?? []).some(
+        (file) =>
+          file.locationId === record.locationId && file.presence === "present",
+      );
+      if (!known) throw new LibraryAdapterError("not_found");
+      return { action: "flStudio" as const };
+    },
+    async openContainingFolder(record) {
+      await Promise.resolve();
+      calls.openContainingFolder.push(record.locationId);
+      const known = (recordsByRoot.get(record.rootId) ?? []).some(
+        (file) =>
+          file.locationId === record.locationId && file.presence === "present",
+      );
+      if (!known) throw new LibraryAdapterError("not_found");
+      return { action: "containingFolder" as const };
+    },
     getProjectDetails(record) {
       return Promise.resolve(
         options.projectDetails?.[record.locationId] ?? {

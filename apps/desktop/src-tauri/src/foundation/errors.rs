@@ -68,6 +68,21 @@ pub(crate) enum DiagnosticCode {
     InvalidLibraryCursor,
     /// A library cursor/snapshot refers to a replaced committed snapshot.
     StaleLibraryCursor,
+    /// An open action named a project location the database cannot resolve.
+    UnknownProjectLocation,
+    /// The resolved project file no longer exists at its stored location.
+    ProjectFileMissing,
+    /// The resolved path is outside its authorized root or is a link/reparse.
+    ProjectPathNotAuthorized,
+    /// The displayed fingerprint no longer matches the stored project source.
+    ProjectSourceChanged,
+    /// No usable FL Studio association exists for `.flp` files.
+    FlStudioAssociationMissing,
+    /// The fixed OS program for an open action could not be started.
+    OsOpenFailed,
+    /// Open actions are not implemented for this operating system.
+    #[cfg_attr(windows, allow(dead_code))]
+    OpenActionUnsupportedPlatform,
     /// The scan-console poll-loop thread panicked and was contained; the
     /// host stopped claiming work.
     #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
@@ -104,6 +119,13 @@ impl DiagnosticCode {
             Self::UnknownScanJob => "unknown_scan_job",
             Self::InvalidLibraryCursor => "invalid_library_cursor",
             Self::StaleLibraryCursor => "stale_library_cursor",
+            Self::UnknownProjectLocation => "unknown_project_location",
+            Self::ProjectFileMissing => "project_file_missing",
+            Self::ProjectPathNotAuthorized => "project_path_not_authorized",
+            Self::ProjectSourceChanged => "project_source_changed",
+            Self::FlStudioAssociationMissing => "fl_studio_association_missing",
+            Self::OsOpenFailed => "os_open_failed",
+            Self::OpenActionUnsupportedPlatform => "open_action_unsupported_platform",
             Self::ScanConsoleThreadPanicked => "scan_console_thread_panicked",
             Self::ScanConsoleStopped => "scan_console_stopped",
             Self::UnknownBoardStage => "unknown_board_stage",

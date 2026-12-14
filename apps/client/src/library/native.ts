@@ -19,6 +19,8 @@ import {
   type LibraryPageRequest,
   type LibraryView,
   type LibraryScanAdapter,
+  type ProjectOpenAction,
+  type ProjectOpenActionResult,
   type PublishedFileLocation,
   type ScanErrorCode,
   type ScanConsoleState,
@@ -36,6 +38,8 @@ export const RETRY_SCAN_COMMAND = "retry_scan";
 export const LIST_SCAN_STATUSES_COMMAND = "list_scan_statuses";
 export const GET_LIBRARY_PAGE_COMMAND = "get_library_page";
 export const GET_SCAN_CONSOLE_STATE_COMMAND = "get_scan_console_state";
+export const OPEN_IN_FL_STUDIO_COMMAND = "open_in_fl_studio";
+export const OPEN_CONTAINING_FOLDER_COMMAND = "open_containing_folder";
 export const SCAN_STATUS_CHANGED_EVENT = "scan-status-changed";
 
 export type NativeInvoke = (
@@ -393,6 +397,20 @@ export function parseScanStatusList(value: unknown): readonly ScanStatus[] {
   return value.map(parseScanStatus);
 }
 
+export function parseProjectOpenActionResult(
+  value: unknown,
+  action: ProjectOpenAction,
+): ProjectOpenActionResult {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 1 ||
+    value["action"] !== action
+  ) {
+    throw new LibraryAdapterError("internal");
+  }
+  return { action };
+}
+
 export function parseScanConsoleState(value: unknown): ScanConsoleState {
   if (!isRecord(value)) throw new LibraryAdapterError("internal");
   const enabled: unknown = value["enabled"];
@@ -649,6 +667,36 @@ export function createNativeLibraryScanAdapter(
   };
 
   return {
+    async openInFlStudio(record) {
+      return execute(
+        OPEN_IN_FL_STUDIO_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            rootId: record.rootId,
+            locationId: record.locationId,
+            expectedByteSize: record.byteSize,
+            expectedModifiedAt: record.modifiedAt,
+          },
+        },
+        (value) => parseProjectOpenActionResult(value, "flStudio"),
+      );
+    },
+    async openContainingFolder(record) {
+      return execute(
+        OPEN_CONTAINING_FOLDER_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            rootId: record.rootId,
+            locationId: record.locationId,
+            expectedByteSize: record.byteSize,
+            expectedModifiedAt: record.modifiedAt,
+          },
+        },
+        (value) => parseProjectOpenActionResult(value, "containingFolder"),
+      );
+    },
     async requestProjectAnalysis(record, requestKey) {
       if (!validAnalysisRequestKey(requestKey))
         throw new LibraryAdapterError("internal");

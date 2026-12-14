@@ -1,0 +1,11 @@
+"$schema" = "../gen/schemas/schema.json"
+
+[[permission]]
+identifier = "allow-open-in-fl-studio"
+description = "Allows the local main window to ask the native host to open one current Library project in FL Studio using opaque identities only."
+commands.allow = ["open_in_fl_studio"]
+
+[[permission]]
+identifier = "allow-open-containing-folder"
+description = "Allows the local main window to ask the native host to reveal the containing folder of one current Library project using opaque identities only."
+commands.allow = ["open_containing_folder"]

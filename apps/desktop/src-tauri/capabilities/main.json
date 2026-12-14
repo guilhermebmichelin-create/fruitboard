@@ -28,6 +28,8 @@
     "allow-get-board",
     "allow-set-board-stage",
     "allow-set-board-progress",
+    "allow-open-in-fl-studio",
+    "allow-open-containing-folder",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

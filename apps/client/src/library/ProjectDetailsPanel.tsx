@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   ChevronDown,
@@ -9,7 +9,13 @@ import {
   Waves,
   type LucideIcon,
 } from "lucide-react";
-import type { LibraryScanAdapter, PublishedFileLocation } from "./contracts";
+import {
+  LibraryAdapterError,
+  type LibraryErrorCode,
+  type LibraryScanAdapter,
+  type ProjectOpenAction,
+  type PublishedFileLocation,
+} from "./contracts";
 import { ProjectChannels } from "./ProjectChannels";
 import { ProjectPatterns } from "./SavedPatterns";
 import { SavedAutomationCounts } from "./SavedAutomationCounts";
@@ -25,6 +31,16 @@ import {
   type ProjectDetails,
   type ProjectFact,
 } from "./projectDetails";
+
+type OpenActionState =
+  | { readonly kind: "idle" }
+  | { readonly kind: "pending"; readonly action: ProjectOpenAction }
+  | { readonly kind: "done"; readonly action: ProjectOpenAction }
+  | {
+      readonly kind: "error";
+      readonly action: ProjectOpenAction;
+      readonly code: LibraryErrorCode;
+    };
 
 type State =
   | { readonly kind: "loading" }
@@ -65,6 +81,74 @@ export function ProjectDetailsPanel({
     loadedState.kind !== "loading" && loadedState.sourceKey !== sourceKey
       ? { kind: "loading" }
       : loadedState;
+  // Open-action outcomes are fenced by the same source key as the details
+  // read: a changed row never inherits an earlier action's message.
+  const [loadedOpenAction, setLoadedOpenAction] = useState<{
+    readonly sourceKey: string;
+    readonly value: OpenActionState;
+  }>({ sourceKey: "", value: { kind: "idle" } });
+  const openActionState: OpenActionState =
+    loadedOpenAction.sourceKey === sourceKey
+      ? loadedOpenAction.value
+      : { kind: "idle" };
+  const openBusy = useRef(false);
+  const openActive = useRef(true);
+  useEffect(() => {
+    openActive.current = true;
+    return () => {
+      openActive.current = false;
+    };
+  }, []);
+  const openMethodMissing =
+    adapter.openInFlStudio === undefined ||
+    adapter.openContainingFolder === undefined;
+  const openDisabledReason =
+    presence === "missing"
+      ? "missing"
+      : !sourceEligible
+        ? "ineligible"
+        : openMethodMissing
+          ? "unavailable"
+          : null;
+  const openButtonsDisabled =
+    openDisabledReason !== null || openActionState.kind === "pending";
+  const submitOpenAction = async (action: ProjectOpenAction) => {
+    if (openBusy.current || openDisabledReason !== null) return;
+    openBusy.current = true;
+    setLoadedOpenAction({
+      sourceKey,
+      value: { kind: "pending", action },
+    });
+    // Only the Library identity/fingerprint crosses the boundary; native
+    // code resolves and revalidates the stored path itself.
+    const requestRecord = { rootId, locationId, byteSize, modifiedAt };
+    try {
+      const result =
+        action === "flStudio"
+          ? await adapter.openInFlStudio?.(requestRecord)
+          : await adapter.openContainingFolder?.(requestRecord);
+      if (!openActive.current) return;
+      setLoadedOpenAction({
+        sourceKey,
+        value:
+          result?.action === action
+            ? { kind: "done", action }
+            : { kind: "error", action, code: "internal" },
+      });
+    } catch (error) {
+      if (!openActive.current) return;
+      setLoadedOpenAction({
+        sourceKey,
+        value: {
+          kind: "error",
+          action,
+          code: error instanceof LibraryAdapterError ? error.code : "internal",
+        },
+      });
+    } finally {
+      openBusy.current = false;
+    }
+  };
   useEffect(() => {
     if (!open) return;
     let disposed = false;
@@ -147,6 +231,63 @@ export function ProjectDetailsPanel({
             >
               Refresh details
             </button>
+          </div>
+          <div className="project-open-actions">
+            <button
+              className="library-button library-button--secondary"
+              type="button"
+              aria-label={`Open in FL Studio ${record.fileName}`}
+              disabled={openButtonsDisabled}
+              onClick={() => {
+                void submitOpenAction("flStudio");
+              }}
+            >
+              Open in FL Studio
+            </button>
+            <button
+              className="library-button library-button--secondary"
+              type="button"
+              aria-label={`Open folder ${record.fileName}`}
+              disabled={openButtonsDisabled}
+              onClick={() => {
+                void submitOpenAction("containingFolder");
+              }}
+            >
+              Open folder
+            </button>
+            {openDisabledReason === "missing" && (
+              <p>
+                The project file is missing, so it cannot be opened. The Library
+                record is kept until a later scan finds the file again.
+              </p>
+            )}
+            {openDisabledReason === "ineligible" && (
+              <p>
+                Open actions are available when this project comes from an
+                enabled scan root.
+              </p>
+            )}
+            {openDisabledReason === "unavailable" && (
+              <p>Open actions are unavailable in this version of Fruitboard.</p>
+            )}
+            {openActionState.kind === "pending" && (
+              <p role="status">Opening…</p>
+            )}
+            {openActionState.kind === "done" && (
+              <p role="status">
+                {openActionState.action === "flStudio"
+                  ? "FL Studio is opening the project."
+                  : "Opening the containing folder in Explorer."}
+              </p>
+            )}
+            {openActionState.kind === "error" && (
+              <p role="alert">
+                {openActionErrorMessage(
+                  openActionState.action,
+                  openActionState.code,
+                )}
+              </p>
+            )}
           </div>
           {state.kind === "loading" && (
             <p role="status">Loading saved project details…</p>
@@ -304,6 +445,28 @@ export function ProjectDetailsPanel({
       )}
     </div>
   );
+}
+
+function openActionErrorMessage(
+  action: ProjectOpenAction,
+  code: LibraryErrorCode,
+): string {
+  switch (code) {
+    case "not_found":
+      return "The project file was not found. Nothing was deleted; the Library record is kept.";
+    case "unsupported":
+      return action === "flStudio"
+        ? "No application is associated with .flp files. Associate .flp files with FL Studio in Windows Settings, then try again."
+        : "Opening the containing folder is not supported here.";
+    case "access_denied":
+      return "Fruitboard could not verify this file inside its scan root, so nothing was opened.";
+    case "conflict":
+      return "The file changed since it was scanned. Refresh details before trying again.";
+    case "unavailable":
+      return "Opening is temporarily unavailable. Try again.";
+    default:
+      return "Fruitboard could not open this safely. Refresh details before trying again.";
+  }
 }
 
 function DetailGroup({

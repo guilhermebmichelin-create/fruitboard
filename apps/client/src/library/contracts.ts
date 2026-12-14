@@ -302,6 +302,18 @@ export interface ScanConsoleState {
   readonly runtimeAvailable: boolean;
 }
 
+export type ProjectOpenAction = "flStudio" | "containingFolder";
+
+export interface ProjectOpenActionResult {
+  readonly action: ProjectOpenAction;
+}
+
+/** Identity plus displayed fingerprint only; never a filesystem path. */
+export type ProjectOpenRecord = Pick<
+  PublishedFileLocation,
+  "rootId" | "locationId" | "byteSize" | "modifiedAt"
+>;
+
 export interface LibraryScanAdapter {
   /** Explicit metadata check; the local projection is decoder context only. */
   checkSavedSamples?(
@@ -323,6 +335,11 @@ export interface LibraryScanAdapter {
     >,
     requestKey: string,
   ): Promise<import("./projectAnalysisRequest").ProjectAnalysisRequestResult>;
+  /** Explicit OS open action. Native code resolves and validates the path. */
+  openInFlStudio?(record: ProjectOpenRecord): Promise<ProjectOpenActionResult>;
+  openContainingFolder?(
+    record: ProjectOpenRecord,
+  ): Promise<ProjectOpenActionResult>;
   /** Optional for older/review adapters. Never parses or opens a source. */
   getProjectDetails?(
     record: Pick<

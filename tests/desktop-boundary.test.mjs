@@ -122,6 +122,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const boardPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/board.toml",
   );
+  const openActionsPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/open-actions.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -150,6 +153,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-get-board",
     "allow-set-board-stage",
     "allow-set-board-progress",
+    "allow-open-in-fl-studio",
+    "allow-open-containing-folder",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
   ]);
@@ -191,8 +196,14 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
   }
+  for (const command of ["open_in_fl_studio", "open_containing_folder"]) {
+    assert.match(
+      openActionsPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+  }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
