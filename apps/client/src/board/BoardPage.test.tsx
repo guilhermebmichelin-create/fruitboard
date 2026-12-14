@@ -10,8 +10,10 @@ import {
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
+import { LibraryAdapterError } from "../library/contracts";
 import { BoardPage } from "./BoardPage";
 import { createFakeBoardAdapter, makeBoardProject } from "./fake";
+import type { BoardAdapter } from "./contracts";
 import {
   filterBoardProjects,
   formatBoardMeta,
@@ -24,7 +26,7 @@ import {
   type BoardFreshness,
 } from "./contracts";
 
-function renderBoard(adapter: ReturnType<typeof createFakeBoardAdapter>) {
+function renderBoard(adapter: BoardAdapter) {
   return render(
     <MemoryRouter>
       <BoardPage adapter={adapter} />
@@ -219,7 +221,7 @@ describe("BoardPage", () => {
     expect(await screen.findByText(/no completed scan yet/)).toBeTruthy();
   });
 
-  it("advances a card without touching its manual progress", async () => {
+  it("moves a card to any stage forward and backward", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({
       projects: [
@@ -233,20 +235,245 @@ describe("BoardPage", () => {
       ],
     });
     renderBoard(adapter);
-    const advance = await screen.findByRole("button", {
-      name: "Advance to esboço",
-    });
-    await user.click(advance);
-    expect(
-      await screen.findByRole("button", {
-        name: "Advance to arranjo",
-      }),
-    ).toBeTruthy();
+    const move = await screen.findByLabelText("Move Song A.flp to stage");
+    await user.selectOptions(move, "ws_mix");
+    expect(await screen.findByText("Song A.flp moved to mix.")).toBeTruthy();
     expect(adapter.calls.setStage).toBe(1);
-    // The demo +18 rule must not apply: progress stays manual.
+    // The manual progress must not change on a stage move.
     const { projects } = await adapter.getBoard();
     expect(projects[0]?.progressPercent).toBe(40);
-    expect(projects[0]?.stageId).toBe("ws_sketch");
+    expect(projects[0]?.stageId).toBe("ws_mix");
+
+    const movedBack = await screen.findByLabelText("Move Song A.flp to stage");
+    await user.selectOptions(movedBack, "ws_idea");
+    expect(await screen.findByText("Song A.flp moved to ideia.")).toBeTruthy();
+    expect(adapter.calls.setStage).toBe(2);
+    const afterBack = await adapter.getBoard();
+    expect(afterBack.projects[0]?.stageId).toBe("ws_idea");
+    expect(afterBack.projects[0]?.progressPercent).toBe(40);
+  });
+
+  it("moves focus with the card and keeps counts correct", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+        makeBoardProject({
+          projectFileId: "song-b",
+          fileName: "Song B.flp",
+          relativePath: "Song B.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByLabelText("Move Song A.flp to stage");
+    expect(screen.getByLabelText("2 projects in ideia")).toBeTruthy();
+    expect(screen.getByLabelText("0 projects in mix")).toBeTruthy();
+
+    await user.selectOptions(
+      screen.getByLabelText("Move Song A.flp to stage"),
+      "ws_mix",
+    );
+    await screen.findByText("Song A.flp moved to mix.");
+    expect(document.activeElement?.id).toBe("board-card-location-song-a");
+    expect(screen.getByLabelText("1 projects in ideia")).toBeTruthy();
+    expect(screen.getByLabelText("1 projects in mix")).toBeTruthy();
+    const mixSection = screen
+      .getByRole("heading", { name: "mix" })
+      .closest("section");
+    expect(
+      within(mixSection as HTMLElement).getByRole("heading", {
+        name: "Song A.flp",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("keeps search and presence filters correct after a move", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "alpha",
+          fileName: "Alpha.flp",
+          relativePath: "Alpha.flp",
+          presence: "present",
+          stageId: "ws_idea",
+        }),
+        makeBoardProject({
+          projectFileId: "beta",
+          fileName: "Beta.flp",
+          relativePath: "Beta.flp",
+          presence: "missing",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Alpha.flp" });
+
+    await user.selectOptions(
+      screen.getByLabelText("Move Alpha.flp to stage"),
+      "ws_mix",
+    );
+    await screen.findByText("Alpha.flp moved to mix.");
+    expect(screen.getByLabelText("1 projects in ideia")).toBeTruthy();
+    expect(screen.getByLabelText("1 projects in mix")).toBeTruthy();
+
+    await user.type(screen.getByLabelText("Find a project"), "alpha");
+    expect(screen.getByRole("heading", { name: "Alpha.flp" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
+
+    await user.clear(screen.getByLabelText("Find a project"));
+    await user.selectOptions(screen.getByLabelText("File status"), "missing");
+    expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
+  });
+
+  it("edits manual progress from 0 to 100", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+          progressPercent: 40,
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    const input = await screen.findByLabelText(
+      "Progress for Song A.flp, 0 to 100",
+    );
+    await user.clear(input);
+    await user.type(input, "75");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Song A.flp progress set to 75 percent."),
+    ).toBeTruthy();
+    expect(adapter.calls.setProgress).toBe(1);
+    const { projects } = await adapter.getBoard();
+    expect(projects[0]?.progressPercent).toBe(75);
+    expect(projects[0]?.stageId).toBe("ws_idea");
+
+    const reopened = await screen.findByLabelText(
+      "Progress for Song A.flp, 0 to 100",
+    );
+    await user.clear(reopened);
+    await user.type(reopened, "0");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Song A.flp progress set to 0 percent."),
+    ).toBeTruthy();
+
+    const capped = await screen.findByLabelText(
+      "Progress for Song A.flp, 0 to 100",
+    );
+    await user.clear(capped);
+    await user.type(capped, "100");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Song A.flp progress set to 100 percent."),
+    ).toBeTruthy();
+    const final = await adapter.getBoard();
+    expect(final.projects[0]?.progressPercent).toBe(100);
+  });
+
+  it("rejects out-of-range progress without calling the adapter", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+          progressPercent: 40,
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    const input = await screen.findByLabelText(
+      "Progress for Song A.flp, 0 to 100",
+    );
+    await user.clear(input);
+    await user.type(input, "101");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Enter a whole number from 0 to 100."),
+    ).toBeTruthy();
+    expect(adapter.calls.setProgress).toBe(0);
+    const { projects } = await adapter.getBoard();
+    expect(projects[0]?.progressPercent).toBe(40);
+  });
+
+  it("rolls back stage and progress on typed errors", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+          progressPercent: 40,
+        }),
+      ],
+    });
+    const failingStage: BoardAdapter = {
+      getBoard: () => base.getBoard(),
+      setStage: async () => {
+        await Promise.resolve();
+        throw new LibraryAdapterError("not_found");
+      },
+      setProgress: (projectFileId, progressPercent) =>
+        base.setProgress(projectFileId, progressPercent),
+    };
+    const stageView = renderBoard(failingStage);
+    const move = await screen.findByLabelText("Move Song A.flp to stage");
+    await user.selectOptions(move, "ws_mix");
+    expect(
+      await screen.findByText(
+        "That stage or project was not found. No changes were made.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Move Song A.flp to stage")).toHaveProperty(
+      "value",
+      "ws_idea",
+    );
+    stageView.unmount();
+
+    const failingProgress: BoardAdapter = {
+      getBoard: () => base.getBoard(),
+      setStage: (projectFileId, stageId) =>
+        base.setStage(projectFileId, stageId),
+      setProgress: async () => {
+        await Promise.resolve();
+        throw new LibraryAdapterError("unavailable");
+      },
+    };
+    renderBoard(failingProgress);
+    const input = await screen.findByLabelText(
+      "Progress for Song A.flp, 0 to 100",
+    );
+    await user.clear(input);
+    await user.type(input, "80");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(
+        "The board service is unavailable. Progress was reverted. Try again.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("Progress for Song A.flp, 0 to 100"),
+    ).toHaveProperty("value", "40");
   });
 
   it("moves a card to another lane with pointer drag-and-drop", async () => {
@@ -362,6 +589,10 @@ describe("BoardPage", () => {
     expect(
       await screen.findByRole("link", { name: "Open project" }),
     ).toHaveProperty("textContent", expect.stringContaining("Open project"));
+    expect(await screen.findByLabelText("Move Done.flp to stage")).toBeTruthy();
+    expect(
+      await screen.findByLabelText("Progress for Done.flp, 0 to 100"),
+    ).toBeTruthy();
   });
 
   it("filters by name and presence like the Library", async () => {
