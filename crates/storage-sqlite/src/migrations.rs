@@ -55,6 +55,12 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "013_board_stage_configuration",
         sql: include_str!("../migrations/013_board_stage_configuration.sql"),
     },
+    // Numbered 014 because #471 claimed 013 first (now landed); see the
+    // header of 014_project_note.sql.
+    Migration {
+        name: "014_project_note",
+        sql: include_str!("../migrations/014_project_note.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

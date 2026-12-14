@@ -34,3 +34,13 @@ commands.allow = ["reorder_board_stages"]
 identifier = "allow-delete-board-stage"
 description = "Allows the local main window to delete a Board workflow stage, moving its projects to a replacement stage when one is supplied."
 commands.allow = ["delete_board_stage"]
+
+[[permission]]
+identifier = "allow-get-project-note"
+description = "Allows the local main window to read a Board project's persistent note."
+commands.allow = ["get_project_note"]
+
+[[permission]]
+identifier = "allow-set-project-note"
+description = "Allows the local main window to save a Board project's persistent note."
+commands.allow = ["set_project_note"]

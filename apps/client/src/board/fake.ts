@@ -1,12 +1,15 @@
 import {
   BOARD_STAGE_MAX_COUNT,
   BOARD_STAGE_NAME_MAX_LENGTH,
+  PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_TITLE_MAX_LENGTH,
   type BoardData,
   type BoardAdapter,
   type BoardFreshness,
   type BoardProject,
   type BoardStage,
   type BoardStageCount,
+  type ProjectNote,
 } from "./contracts";
 
 export interface FakeBoardOptions {
@@ -16,6 +19,8 @@ export interface FakeBoardOptions {
   readonly totalProjects?: number;
   readonly truncated?: boolean;
   readonly freshness?: BoardFreshness;
+  /** Seeded notes keyed by projectFileId; unlisted files start empty. */
+  readonly notes?: Readonly<Record<string, { title: string; body: string }>>;
 }
 
 const DEFAULT_FRESHNESS: BoardFreshness = {
@@ -102,6 +107,8 @@ export function createFakeBoardAdapter(
     readonly renameStage: number;
     readonly reorderStages: number;
     readonly deleteStage: number;
+    readonly getProjectNote: number;
+    readonly setProjectNote: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
@@ -114,6 +121,12 @@ export function createFakeBoardAdapter(
   const fixedCounts = options.counts;
   const fixedTotalProjects = options.totalProjects;
   const fixedTruncated = options.truncated;
+  const notes = new Map<string, ProjectNote>(
+    Object.entries(options.notes ?? {}).map(([projectFileId, note]) => [
+      projectFileId,
+      { projectFileId, ...note, updatedAtMs: 1_700_000_000_000 },
+    ]),
+  );
   let setStageCalls = 0;
   let setProgressCalls = 0;
   let getBoardCalls = 0;
@@ -122,6 +135,9 @@ export function createFakeBoardAdapter(
   let reorderStagesCalls = 0;
   let deleteStageCalls = 0;
   let customStageCounter = 0;
+  let getProjectNoteCalls = 0;
+  let setProjectNoteCalls = 0;
+  let noteStamp = 1_700_000_000_000;
   let scanListener: (() => void) | null = null;
 
   const orderedStages = (): readonly BoardStage[] =>
@@ -136,6 +152,9 @@ export function createFakeBoardAdapter(
       totalCount: projects.filter((project) => project.stageId === stage.id)
         .length,
     }));
+
+  const hasNoteProject = (projectFileId: string): boolean =>
+    projects.some((project) => project.projectFileId === projectFileId);
 
   return {
     calls: {
@@ -159,6 +178,12 @@ export function createFakeBoardAdapter(
       },
       get deleteStage() {
         return deleteStageCalls;
+      },
+      get getProjectNote() {
+        return getProjectNoteCalls;
+      },
+      get setProjectNote() {
+        return setProjectNoteCalls;
       },
     },
     async getBoard() {
@@ -319,6 +344,55 @@ export function createFakeBoardAdapter(
       }
       stages = stages.filter((stage) => stage.id !== stageId);
       return orderedStages();
+    },
+    async getProjectNote(projectFileId: string) {
+      await Promise.resolve();
+      getProjectNoteCalls += 1;
+      if (!hasNoteProject(projectFileId)) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      return (
+        notes.get(projectFileId) ?? {
+          projectFileId,
+          title: "",
+          body: "",
+          updatedAtMs: null,
+        }
+      );
+    },
+    async setProjectNote(projectFileId: string, title: string, body: string) {
+      await Promise.resolve();
+      setProjectNoteCalls += 1;
+      if (
+        !hasNoteProject(projectFileId) ||
+        title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
+        body.length > PROJECT_NOTE_BODY_MAX_LENGTH
+      ) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError(
+          hasNoteProject(projectFileId) ? "internal" : "not_found",
+        );
+      }
+      const trimmedTitle = title.trim();
+      if (trimmedTitle === "" && body.trim() === "") {
+        notes.delete(projectFileId);
+        return {
+          projectFileId,
+          title: "",
+          body: "",
+          updatedAtMs: null,
+        } satisfies ProjectNote;
+      }
+      noteStamp += 1_000;
+      const saved: ProjectNote = {
+        projectFileId,
+        title: trimmedTitle,
+        body,
+        updatedAtMs: noteStamp,
+      };
+      notes.set(projectFileId, saved);
+      return saved;
     },
   };
 }

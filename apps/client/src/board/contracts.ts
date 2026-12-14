@@ -57,6 +57,22 @@ export interface BoardData {
   readonly freshness: BoardFreshness;
 }
 
+/** Bounds mirror the storage writer and the desktop command (migration 014). */
+export const PROJECT_NOTE_TITLE_MAX_LENGTH = 200;
+export const PROJECT_NOTE_BODY_MAX_LENGTH = 20_000;
+
+/**
+ * The one persistent structured note for a project file: a heading
+ * (`title`) plus body text. `updatedAtMs` is null exactly when no note is
+ * stored (never saved, or cleared by saving a blank heading and body).
+ */
+export interface ProjectNote {
+  readonly projectFileId: string;
+  readonly title: string;
+  readonly body: string;
+  readonly updatedAtMs: number | null;
+}
+
 export interface BoardAdapter {
   getBoard(): Promise<BoardData>;
   setStage(projectFileId: string, stageId: string): Promise<BoardProject>;
@@ -64,6 +80,12 @@ export interface BoardAdapter {
     projectFileId: string,
     progressPercent: number,
   ): Promise<BoardProject>;
+  getProjectNote(projectFileId: string): Promise<ProjectNote>;
+  setProjectNote(
+    projectFileId: string,
+    title: string,
+    body: string,
+  ): Promise<ProjectNote>;
   /**
    * Optional native notification after a completed scan. The Board refreshes
    * its bounded snapshot; adapters without a stream keep the current data.
@@ -177,6 +199,28 @@ export function parseBoardProject(value: unknown): BoardProject {
     bpm,
     flTimeMs,
   };
+}
+
+export function parseProjectNote(value: unknown): ProjectNote {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const projectFileId = value["projectFileId"];
+  const title = value["title"];
+  const body = value["body"];
+  const updatedAtMs = value["updatedAtMs"];
+  if (
+    !isNonEmptyString(projectFileId) ||
+    typeof title !== "string" ||
+    title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
+    typeof body !== "string" ||
+    body.length > PROJECT_NOTE_BODY_MAX_LENGTH ||
+    (updatedAtMs !== null &&
+      (typeof updatedAtMs !== "number" ||
+        !Number.isSafeInteger(updatedAtMs) ||
+        updatedAtMs < 0))
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return { projectFileId, title, body, updatedAtMs };
 }
 
 export function parseBoardStageCount(value: unknown): BoardStageCount {
