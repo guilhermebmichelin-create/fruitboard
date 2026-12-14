@@ -1,0 +1,156 @@
+{
+  "date": "2026-12-14",
+  "source": "Matching FL Studio Empty template, channel rack, Sampler File hint, About and executable version, pre-extraction GUI observations",
+  "cases": [
+    {
+      "file": "FB4922-B.flp",
+      "expected": {
+        "savedVersion": "25.1.3.4922",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": []
+      },
+      "extra": null
+    },
+    {
+      "file": "FB4922-N.flp",
+      "expected": {
+        "savedVersion": "25.1.3.4922",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Renamed"
+        ],
+        "sampleReferences": []
+      },
+      "extra": null
+    },
+    {
+      "file": "FB4922-S.flp",
+      "expected": {
+        "savedVersion": "25.1.3.4922",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": [
+          "C:\\Users\\Public\\Documents\\FruitboardFixtures\\CrossBuild\\compatibility-silence.wav"
+        ]
+      },
+      "extra": "Automatic rename on load, original name explicitly restored"
+    },
+    {
+      "file": "FB4922-T.flp",
+      "expected": {
+        "savedVersion": "25.1.3.4922",
+        "baseTempoBpm": 131,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": []
+      },
+      "extra": null
+    },
+    {
+      "file": "FB5530-B.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": []
+      },
+      "extra": null
+    },
+    {
+      "file": "FB5530-Mixer.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": [
+          "C:\\Users\\Public\\Documents\\FruitboardFixtures\\CrossBuild\\compatibility-silence.wav"
+        ]
+      },
+      "extra": "Sampler routed to Insert 1"
+    },
+    {
+      "file": "FB5530-N.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Renamed"
+        ],
+        "sampleReferences": []
+      },
+      "extra": null
+    },
+    {
+      "file": "FB5530-Notes.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 131,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": []
+      },
+      "extra": "Three piano roll notes in Pattern 1"
+    },
+    {
+      "file": "FB5530-Plugin.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 130,
+        "channelCount": 2,
+        "channelNames": [
+          "Compatibility Sampler",
+          "3x Osc"
+        ],
+        "sampleReferences": []
+      },
+      "extra": "3x Osc added"
+    },
+    {
+      "file": "FB5530-S.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 130,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": [
+          "C:\\Users\\Public\\Documents\\FruitboardFixtures\\CrossBuild\\compatibility-silence.wav"
+        ]
+      },
+      "extra": "Automatic rename on load, original name explicitly restored"
+    },
+    {
+      "file": "FB5530-T.flp",
+      "expected": {
+        "savedVersion": "26.1.0.5530",
+        "baseTempoBpm": 131,
+        "channelCount": 1,
+        "channelNames": [
+          "Compatibility Sampler"
+        ],
+        "sampleReferences": []
+      },
+      "extra": null
+    }
+  ]
+}
