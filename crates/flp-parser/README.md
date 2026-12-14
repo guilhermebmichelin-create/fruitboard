@@ -391,6 +391,39 @@ input-file authority. The test command is:
 cargo test -p fruitboard-flp-parser --locked
 ```
 
+## Fuzz target (`tests/fuzz_parse_bytes.rs`)
+
+The deterministic structured-mutation target behind the `SECURITY.md`
+parser-fuzzing promise. It runs on the pinned stable toolchain as an
+ordinary integration test — no nightly, no `cargo-fuzz`/libFuzzer, no new
+dependency. Each run feeds every `*.flp` fixture plus small constructed
+streams through a fixed-seed PRNG mutator (bit flips, splices,
+truncation, header/length corruption) and asserts `parse_bytes` never
+panics, finishes each input within a generous wall-clock bound, and keeps
+`eventCount`, channel/pattern counts, playlist clips and serialized
+output inside the documented ceilings.
+
+```powershell
+cargo test -p fruitboard-flp-parser --locked --test fuzz_parse_bytes -- --nocapture
+FLP_FUZZ_CASES_PER_SEED=500 cargo test -p fruitboard-flp-parser --locked --test fuzz_parse_bytes -- --nocapture
+```
+
+`FLP_FUZZ_SEED` (default `0x9e3779b97f4a7c15`) and
+`FLP_FUZZ_CASES_PER_SEED` (default 25) make any case reproducible: a
+failure prints seed name, case index, input length and SHA-256. Report
+sessions as duration/corpus/findings, never as "fuzzed clean".
+
+Coverage honesty: seeds are constructed bytes only. The corpus fixtures
+are approved synthetic saves and byte-derived robustness fixtures; the
+genuine pilot-build saves (CB26/CB25) are not collected, and no
+genuine-save coverage is claimed. A retained crash fixture must likewise
+be minimized constructed bytes with approved provenance — never a
+genuine save. This target has no coverage guidance; it complements, not
+replaces, the fixed corpus and boundary tests above. It runs inside the
+existing `flp-parser-portable` CI job via `cargo test`; there is no
+separate fuzz job, because a `cargo-fuzz`/nightly job cannot run on the
+pinned stable toolchain the project builds with.
+
 ## Saved native Automation Clip counts
 
 Adapter 0.1.6 advertises `automationCounts` through Describe. Successful
