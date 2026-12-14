@@ -732,6 +732,9 @@ describe("BoardPage", () => {
       setTags() {
         return Promise.reject(new Error("not used"));
       },
+      getTimeline() {
+        return Promise.reject(new Error("not used"));
+      },
       createStage() {
         return Promise.reject(new Error("not used"));
       },

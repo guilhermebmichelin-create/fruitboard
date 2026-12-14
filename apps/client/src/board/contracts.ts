@@ -1,3 +1,5 @@
+import type { TimelineCursor, TimelinePage } from "./timeline";
+
 export type BoardPresence = "present" | "missing";
 export type BoardPriority = "none" | "low" | "medium" | "high";
 export type BoardDisposition = "normal" | "abandoned" | "deprecated";
@@ -263,6 +265,15 @@ export interface BoardAdapter {
     projectFileId: string,
     orderedIds: readonly string[],
   ): Promise<TaskList>;
+  /**
+   * Per-project semantic history, newest first. Scan-derived entries come
+   * from completed publications only; watcher bursts and technical retries
+   * never create timeline entries.
+   */
+  getTimeline(
+    projectFileId: string,
+    cursor?: TimelineCursor,
+  ): Promise<TimelinePage>;
   /**
    * Optional native notification after a completed scan. The Board refreshes
    * its bounded snapshot; adapters without a stream keep the current data.

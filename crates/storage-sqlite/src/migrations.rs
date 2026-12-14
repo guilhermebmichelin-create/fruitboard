@@ -82,6 +82,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "017_board_quick_fields",
         sql: include_str!("../migrations/017_board_quick_fields.sql"),
     },
+    // Numbered 018: 016_project_tasks landed via #481 and 017 landed via
+    // #472; see the header of 018_activity_timeline.sql. It stays last
+    // positionally after 017.
+    Migration {
+        name: "018_activity_timeline",
+        sql: include_str!("../migrations/018_activity_timeline.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

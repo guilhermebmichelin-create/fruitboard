@@ -30,6 +30,11 @@ import {
   type ProjectTask,
   type TaskList,
 } from "./contracts";
+import {
+  parseTimelinePage,
+  type TimelineCursor,
+  type TimelinePage,
+} from "./timeline";
 
 export const GET_BOARD_COMMAND = "get_board";
 export const GET_PROJECT_DETAIL_COMMAND = "get_project_detail";
@@ -53,6 +58,7 @@ export const DELETE_PROJECT_TASK_COMMAND = "delete_project_task";
 export const REORDER_PROJECT_TASKS_COMMAND = "reorder_project_tasks";
 export const SET_BOARD_FIELDS_COMMAND = "set_board_fields";
 export const SET_BOARD_TAGS_COMMAND = "set_board_tags";
+export const GET_PROJECT_TIMELINE_COMMAND = "get_project_timeline";
 
 export const GET_BOARD_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -194,6 +200,25 @@ export function createNativeBoardAdapter(
         GET_BOARD_COMMAND,
         GET_BOARD_ARGUMENTS as unknown as Record<string, unknown>,
         parseBoardData,
+      );
+    },
+    async getTimeline(
+      projectFileId: string,
+      cursor?: TimelineCursor,
+    ): Promise<TimelinePage> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        GET_PROJECT_TIMELINE_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            ...(cursor === undefined ? {} : { cursor }),
+          },
+        },
+        parseTimelinePage,
       );
     },
     async setStage(

@@ -14,7 +14,13 @@
 //! user-authored text (heading plus body), so it lives here beside the
 //! other manual cells and is never derived from parsed facts.
 
-use crate::{Database, Result, StorageError};
+use crate::{
+    Database, Result, StorageError,
+    activity::{
+        ActivityActor, ActivityEventType, NewActivityEvent, insert_activity_event_tx,
+        progress_changed_payload, stage_changed_payload,
+    },
+};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 
@@ -401,13 +407,20 @@ impl Database {
     /// Deletes a stage in one transaction. When projects still reference the
     /// stage, a replacement must be supplied: every referencing row is moved
     /// to it before the stage row is deleted, so a failure cannot leave
-    /// projects pointing at a missing stage. The board must always keep at
-    /// least one stage.
+    /// projects pointing at a missing stage. Each moved project records a
+    /// `stage_changed` timeline event in the same transaction, so the bulk
+    /// move stays as visible as a single-card move. The board must always
+    /// keep at least one stage.
     pub fn delete_workflow_stage(
         &mut self,
         stage_id: &str,
         replacement_stage_id: Option<&str>,
+        occurred_at_ms: i64,
+        actor: ActivityActor,
     ) -> Result<()> {
+        if occurred_at_ms <= 0 {
+            return Err(StorageError::InvalidSchema);
+        }
         self.transaction(|transaction| {
             Self::require_stage(transaction, stage_id)?;
             if let Some(replacement) = replacement_stage_id {
@@ -431,21 +444,64 @@ impl Database {
                 return Err(StorageError::StageInUse);
             }
             if let Some(replacement) = replacement_stage_id {
+                let moved: Vec<String> = transaction
+                    .prepare(
+                        "SELECT project_file_id FROM project_board_state
+                         WHERE workflow_stage_id = ?1",
+                    )?
+                    .query_map([stage_id], |row| row.get(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
                 transaction.execute(
                     "UPDATE project_board_state SET workflow_stage_id = ?1
                      WHERE workflow_stage_id = ?2",
                     rusqlite::params![replacement, stage_id],
                 )?;
+                let payload = stage_changed_payload(stage_id, replacement)?;
+                for project_file_id in &moved {
+                    insert_activity_event_tx(
+                        transaction,
+                        &NewActivityEvent {
+                            project_file_id,
+                            event_type: ActivityEventType::StageChanged,
+                            occurred_at_ms,
+                            actor,
+                            payload_json: &payload,
+                            source_entity_id: None,
+                            dedupe_key: None,
+                        },
+                    )?;
+                }
             }
             transaction.execute("DELETE FROM workflow_stage WHERE id = ?1", [stage_id])?;
             Ok(())
         })
     }
 
-    pub fn set_project_stage(&mut self, project_file_id: &str, stage_id: &str) -> Result<()> {
+    /// Moves a project to a workflow stage. A confirmed change records a
+    /// `stage_changed` timeline event in the same transaction; repeating the
+    /// current stage leaves the committed state untouched and emits nothing.
+    /// `occurred_at_ms` is caller wall-clock time (Unix milliseconds, > 0).
+    pub fn set_project_stage(
+        &mut self,
+        project_file_id: &str,
+        stage_id: &str,
+        occurred_at_ms: i64,
+        actor: ActivityActor,
+    ) -> Result<()> {
+        if occurred_at_ms <= 0 {
+            return Err(StorageError::InvalidSchema);
+        }
         self.transaction(|transaction| {
             Self::require_project_file(transaction, project_file_id)?;
             Self::require_stage(transaction, stage_id)?;
+            let current: Option<String> = transaction
+                .query_row(
+                    "SELECT workflow_stage_id FROM project_board_state WHERE project_file_id = ?1",
+                    [project_file_id],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?;
+            let previous = current.as_deref().unwrap_or(BOARD_STAGE_IDEA);
             transaction.execute(
                 "INSERT INTO project_board_state (project_file_id, workflow_stage_id)
                  VALUES (?1, ?2)
@@ -453,22 +509,57 @@ impl Database {
                  DO UPDATE SET workflow_stage_id = excluded.workflow_stage_id",
                 rusqlite::params![project_file_id, stage_id],
             )?;
+            if previous != stage_id {
+                let payload = stage_changed_payload(previous, stage_id)?;
+                insert_activity_event_tx(
+                    transaction,
+                    &NewActivityEvent {
+                        project_file_id,
+                        event_type: ActivityEventType::StageChanged,
+                        occurred_at_ms,
+                        actor,
+                        payload_json: &payload,
+                        source_entity_id: None,
+                        dedupe_key: None,
+                    },
+                )?;
+            }
             Ok(())
         })
     }
 
+    /// Sets the manual progress cell. A confirmed change records a
+    /// `progress_changed` timeline event in the same transaction; repeating
+    /// the current value emits nothing. Progress is never inferred from
+    /// extracted facts: only this explicit write produces the event.
     pub fn set_project_progress(
         &mut self,
         project_file_id: &str,
         progress_percent: Option<i64>,
+        occurred_at_ms: i64,
+        actor: ActivityActor,
     ) -> Result<()> {
         if let Some(value) = progress_percent
             && !(0..=100).contains(&value)
         {
             return Err(StorageError::Conflict);
         }
+        if occurred_at_ms <= 0 {
+            return Err(StorageError::InvalidSchema);
+        }
         self.transaction(|transaction| {
             Self::require_project_file(transaction, project_file_id)?;
+            // A missing manual cell reads as the unset default, matching
+            // `get_project_board_state`; `optional` covers the missing row
+            // while the inner `Option` covers a stored NULL.
+            let previous: Option<Option<i64>> = transaction
+                .query_row(
+                    "SELECT progress_percent FROM project_board_state WHERE project_file_id = ?1",
+                    [project_file_id],
+                    |row| row.get::<_, Option<i64>>(0),
+                )
+                .optional()?;
+            let previous = previous.flatten();
             transaction.execute(
                 "INSERT INTO project_board_state
                      (project_file_id, workflow_stage_id, progress_percent)
@@ -493,6 +584,21 @@ impl Database {
                     |row| row.get::<_, String>(0),
                 )?,
             )?;
+            if previous != progress_percent {
+                let payload = progress_changed_payload(previous, progress_percent)?;
+                insert_activity_event_tx(
+                    transaction,
+                    &NewActivityEvent {
+                        project_file_id,
+                        event_type: ActivityEventType::ProgressChanged,
+                        occurred_at_ms,
+                        actor,
+                        payload_json: &payload,
+                        source_entity_id: None,
+                        dedupe_key: None,
+                    },
+                )?;
+            }
             Ok(())
         })
     }
@@ -1353,7 +1459,9 @@ mod tests {
                 .connection
                 .query_row("SELECT id FROM project_file LIMIT 1", [], |row| row.get(0))
                 .unwrap();
-            fixture.set_project_progress(&id, Some(40)).unwrap();
+            fixture
+                .set_project_progress(&id, Some(40), 42, ActivityActor::LocalUser)
+                .unwrap();
             id
         };
         let mut database = Database::open(directory.path()).unwrap();
@@ -1426,14 +1534,22 @@ mod tests {
 
         let project_file_id = entries[0].project_file_id.clone();
         database
-            .set_project_stage(&project_file_id, "ws_mix")
+            .set_project_stage(&project_file_id, "ws_mix", 10, ActivityActor::LocalUser)
             .unwrap();
         assert_eq!(
             database.get_project_board_state(&project_file_id).unwrap(),
             ("ws_mix".to_owned(), None)
         );
+        // The stage move is history, alongside the scan discovery.
+        assert_eq!(
+            database
+                .list_activity_events(&project_file_id, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+                .unwrap()
+                .total_count,
+            2
+        );
         database
-            .set_project_progress(&project_file_id, Some(40))
+            .set_project_progress(&project_file_id, Some(40), 11, ActivityActor::LocalUser)
             .unwrap();
         assert_eq!(
             database.get_project_board_state(&project_file_id).unwrap(),
@@ -1441,7 +1557,12 @@ mod tests {
         );
         // Advancing the stage preserves the manual progress.
         database
-            .set_project_stage(&project_file_id, "ws_finished")
+            .set_project_stage(
+                &project_file_id,
+                "ws_finished",
+                12,
+                ActivityActor::LocalUser,
+            )
             .unwrap();
         assert_eq!(
             database.get_project_board_state(&project_file_id).unwrap(),
@@ -1450,23 +1571,33 @@ mod tests {
 
         // Progress bounds are rejected; invalid keys are not found.
         assert!(matches!(
-            database.set_project_progress(&project_file_id, Some(101)),
+            database.set_project_progress(
+                &project_file_id,
+                Some(101),
+                13,
+                ActivityActor::LocalUser
+            ),
             Err(StorageError::Conflict)
         ));
         assert!(matches!(
-            database.set_project_progress(&project_file_id, Some(-1)),
+            database.set_project_progress(&project_file_id, Some(-1), 13, ActivityActor::LocalUser),
             Err(StorageError::Conflict)
         ));
         assert!(matches!(
-            database.set_project_stage(&project_file_id, "ws_unknown"),
+            database.set_project_stage(
+                &project_file_id,
+                "ws_unknown",
+                13,
+                ActivityActor::LocalUser
+            ),
             Err(StorageError::NotFound)
         ));
         assert!(matches!(
-            database.set_project_stage("missing-file", "ws_idea"),
+            database.set_project_stage("missing-file", "ws_idea", 13, ActivityActor::LocalUser),
             Err(StorageError::NotFound)
         ));
         assert!(matches!(
-            database.set_project_progress("missing-file", Some(10)),
+            database.set_project_progress("missing-file", Some(10), 13, ActivityActor::LocalUser),
             Err(StorageError::NotFound)
         ));
         // The rejected writes left the committed state untouched.
@@ -1583,7 +1714,12 @@ mod tests {
         assert_eq!(single.stage_id, "ws_idea");
 
         database
-            .set_project_stage(&target.project_file_id, "ws_mix")
+            .set_project_stage(
+                &target.project_file_id,
+                "ws_mix",
+                10,
+                ActivityActor::LocalUser,
+            )
             .unwrap();
         let moved = database.get_board_entry(&target.project_file_id).unwrap();
         assert_eq!(moved.stage_id, "ws_mix");
@@ -1781,7 +1917,7 @@ mod tests {
             .project_file_id
             .clone();
         database
-            .set_project_stage(&project_file_id, "ws_mix")
+            .set_project_stage(&project_file_id, "ws_mix", 10, ActivityActor::LocalUser)
             .unwrap();
         // A referenced stage cannot be deleted without a replacement.
         assert!(
@@ -1831,10 +1967,10 @@ mod tests {
                 })
                 .unwrap();
             fixture
-                .set_project_stage(&project_file_id, "ws_mix")
+                .set_project_stage(&project_file_id, "ws_mix", 10, ActivityActor::LocalUser)
                 .unwrap();
             fixture
-                .set_project_progress(&project_file_id, Some(40))
+                .set_project_progress(&project_file_id, Some(40), 11, ActivityActor::LocalUser)
                 .unwrap();
             // A name changed before the upgrade must survive it untouched.
             fixture
@@ -1970,28 +2106,33 @@ mod tests {
             .project_file_id
             .clone();
         database
-            .set_project_stage(&project_file_id, "ws_mix")
+            .set_project_stage(&project_file_id, "ws_mix", 20, ActivityActor::LocalUser)
             .unwrap();
         database
-            .set_project_progress(&project_file_id, Some(40))
+            .set_project_progress(&project_file_id, Some(40), 21, ActivityActor::LocalUser)
             .unwrap();
 
         // Referenced stage, no replacement: rejected, nothing moves.
         assert!(matches!(
-            database.delete_workflow_stage("ws_mix", None),
+            database.delete_workflow_stage("ws_mix", None, 22, ActivityActor::LocalUser),
             Err(StorageError::StageInUse)
         ));
         // The stage cannot be replaced by itself or by an unknown stage.
         assert!(matches!(
-            database.delete_workflow_stage("ws_mix", Some("ws_mix")),
+            database.delete_workflow_stage("ws_mix", Some("ws_mix"), 22, ActivityActor::LocalUser),
             Err(StorageError::Conflict)
         ));
         assert!(matches!(
-            database.delete_workflow_stage("ws_mix", Some("ws_unknown")),
+            database.delete_workflow_stage(
+                "ws_mix",
+                Some("ws_unknown"),
+                22,
+                ActivityActor::LocalUser
+            ),
             Err(StorageError::NotFound)
         ));
         assert!(matches!(
-            database.delete_workflow_stage("ws_unknown", None),
+            database.delete_workflow_stage("ws_unknown", None, 22, ActivityActor::LocalUser),
             Err(StorageError::NotFound)
         ));
         assert_eq!(
@@ -2000,9 +2141,21 @@ mod tests {
         );
 
         // With a replacement, rows move and the stage disappears together.
+        // The bulk move is timeline history, like a single-card move.
         database
-            .delete_workflow_stage("ws_mix", Some("ws_sketch"))
+            .delete_workflow_stage("ws_mix", Some("ws_sketch"), 30, ActivityActor::LocalUser)
             .unwrap();
+        assert_eq!(
+            database.get_project_board_state(&project_file_id).unwrap(),
+            ("ws_sketch".to_owned(), Some(40))
+        );
+        let moved = database
+            .list_activity_events(&project_file_id, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+            .unwrap();
+        assert!(moved.events.iter().any(|event| {
+            event.event_type == ActivityEventType::StageChanged
+                && event.payload_json == "{\"v\":1,\"from\":\"ws_mix\",\"to\":\"ws_sketch\"}"
+        }));
         assert_eq!(
             database.get_project_board_state(&project_file_id).unwrap(),
             ("ws_sketch".to_owned(), Some(40))
@@ -2016,7 +2169,9 @@ mod tests {
         );
 
         // An unreferenced stage needs no replacement.
-        database.delete_workflow_stage("ws_finished", None).unwrap();
+        database
+            .delete_workflow_stage("ws_finished", None, 31, ActivityActor::LocalUser)
+            .unwrap();
         assert!(
             database
                 .list_workflow_stages()
@@ -2031,10 +2186,12 @@ mod tests {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
         for stage_id in ["ws_sketch", "ws_arrangement", "ws_mix", "ws_finished"] {
-            database.delete_workflow_stage(stage_id, None).unwrap();
+            database
+                .delete_workflow_stage(stage_id, None, 40, ActivityActor::LocalUser)
+                .unwrap();
         }
         assert!(matches!(
-            database.delete_workflow_stage("ws_idea", None),
+            database.delete_workflow_stage("ws_idea", None, 40, ActivityActor::LocalUser),
             Err(StorageError::Conflict)
         ));
         assert_eq!(database.list_workflow_stages().unwrap().len(), 1);
@@ -2049,7 +2206,7 @@ mod tests {
             .project_file_id
             .clone();
         database
-            .delete_workflow_stage("ws_idea", Some("ws_sketch"))
+            .delete_workflow_stage("ws_idea", Some("ws_sketch"), 41, ActivityActor::LocalUser)
             .unwrap();
         // Untracked files now default to the first remaining stage instead
         // of the deleted idea lane.
@@ -2058,7 +2215,7 @@ mod tests {
             "ws_sketch"
         );
         database
-            .set_project_progress(&project_file_id, Some(10))
+            .set_project_progress(&project_file_id, Some(10), 42, ActivityActor::LocalUser)
             .unwrap();
         assert_eq!(
             database.get_project_board_state(&project_file_id).unwrap(),

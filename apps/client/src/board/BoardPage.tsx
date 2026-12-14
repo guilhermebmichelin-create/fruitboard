@@ -38,6 +38,8 @@ import {
   type JournalRevision,
   type ProjectTask,
 } from "./contracts";
+import type { TimelineReader } from "./timeline";
+import { TimelineSection } from "./TimelineSection";
 
 const STAGE_COLORS: Readonly<Record<string, string>> = {
   ws_idea: "#f2b705",
@@ -744,6 +746,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const stages = [...boardState.data.stages].sort(
     (a, b) => a.rankKey - b.rankKey,
   );
+  const stageNameOf = (stageId: string): string => {
+    const stage = stages.find((candidate) => candidate.id === stageId);
+    if (stage === undefined) return stageId;
+    return displayBoardStageName(stage);
+  };
 
   return (
     <div className="board-page" data-board-state="populated">
@@ -952,6 +959,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                       project={project}
                       stages={stages}
                       stageName={displayName}
+                      stageNameOf={stageNameOf}
+                      timelineReader={adapter}
                       isTerminal={stage.isTerminal}
                       nextStageName={
                         nextStage === null
@@ -1088,6 +1097,8 @@ function BoardCard({
   project,
   stages,
   stageName,
+  stageNameOf,
+  timelineReader,
   isTerminal,
   nextStageName,
   updating,
@@ -1104,6 +1115,8 @@ function BoardCard({
   readonly project: BoardProject;
   readonly stages: readonly BoardStage[];
   readonly stageName: string;
+  readonly stageNameOf: (stageId: string) => string;
+  readonly timelineReader: TimelineReader;
   readonly isTerminal: boolean;
   readonly nextStageName: string | null;
   readonly updating: boolean;
@@ -1358,6 +1371,12 @@ function BoardCard({
             )}
           </div>
         </div>
+        <TimelineSection
+          reader={timelineReader}
+          projectFileId={project.projectFileId}
+          fileName={project.fileName}
+          stageNameOf={stageNameOf}
+        />
         {isTerminal ? (
           <Link
             className="library-button library-button--secondary board-card__action"

@@ -1,4 +1,5 @@
 //! Native-only SQLite ownership. No connection, SQL executor, or path is sent to IPC.
+mod activity;
 #[cfg(feature = "analysis-jobs")]
 mod analysis;
 mod error;
@@ -20,6 +21,10 @@ pub use metadata::{
 mod board;
 #[cfg(feature = "parser-metadata")]
 mod plugin_explorer;
+pub use activity::{
+    ActivityActor, ActivityCursor, ActivityEvent, ActivityEventType, ActivityPage,
+    MAX_ACTIVITY_PAGE_SIZE, MAX_ACTIVITY_PAYLOAD_BYTES,
+};
 pub use board::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardFieldUpdate,
     BoardQuickFields, BoardRead, BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
