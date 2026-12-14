@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 11. Migration 005 is the shared Phase 2
+The executable schema is version 12. Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -33,6 +33,18 @@ Migration 011 adds the bounded native analysis queue and process-session fence.
 | `scan_stage_observation` | Bounded locator-key/display-relative metadata observations keyed by run and locator | Device-local staging data |
 | `metadata_snapshot` | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload | Device-local private parser history |
 | `analysis_job` | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference | Device-local private analysis queue |
+| `workflow_stage` | Stable stage ID, label, unique rank, built-in key, terminal and archived flags; referenced stages cannot be deleted without a replacement | Device-local workflow configuration |
+| `project_board_state` | One manual stage/progress cell per `project_file`, stage foreign key, nullable 0–100 progress; cascades with the file and never stores extracted facts | Device-local manual project state |
+
+Migration 012 adds the five seeded Board lanes and the manual stage/progress
+cell. The Board read model is bounded: a single read returns at most 100 cards
+per effective lane (`BOARD_CARDS_PER_COLUMN_LIMIT`) plus exact per-lane totals,
+and mutation replies read only their one affected card. A missing manual cell or
+an unknown stage falls back to `ws_idea`, matching the client's visible-lane
+fallback. The response also carries a freshness marker: the snapshot instant,
+the newest successful scan timestamp/generation across roots, and how many roots
+have a completed publication. The marker is database freshness, not proof that
+the filesystem still matches the committed projection.
 
 All shipped tables are STRICT. The preference defaults to Home. The execution
 tables use partial and due-time indexes for one active job per root and bounded
@@ -71,7 +83,7 @@ Migrations are embedded from `crates/storage-sqlite/migrations/`. The runner
 checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
-are refused. Tests upgrade fixtures from every shipped version, v0 through v11,
+are refused. Tests upgrade fixtures from every shipped version, v0 through v12,
 and cover preserving roots/preferences, converting legacy publication fields
 with checked bounds, and rolling back after a later failure.
 

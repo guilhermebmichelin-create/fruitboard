@@ -1,5 +1,6 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
 import { LibraryAdapterError } from "../library/contracts";
+import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
 import {
   parseBoardData,
   parseBoardProject,
@@ -21,6 +22,10 @@ export interface BoardTransport {
     command: string,
     args: Record<string, unknown>,
   ) => Promise<unknown>;
+  readonly listen?: (
+    event: string,
+    handler: (payload: unknown) => void,
+  ) => Promise<() => void>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -28,6 +33,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isCorrelationId = (value: unknown): value is string =>
   typeof value === "string" && /^correlation_[0-9a-f]{32}$/.test(value);
+
+function isCompletedScanEvent(payload: unknown): boolean {
+  if (!isRecord(payload) || !Array.isArray(payload["roots"])) return false;
+  return payload["roots"].some(
+    (root) => isRecord(root) && root["state"] === "completed",
+  );
+}
 
 function unwrapBoardEnvelope<T>(
   value: unknown,
@@ -136,6 +148,26 @@ export function createNativeBoardAdapter(
         },
         parseBoardProject,
       );
+    },
+    subscribe(listener: () => void): () => void {
+      const listen = transport.listen;
+      if (listen === undefined) return () => undefined;
+      let disposed = false;
+      let unlisten: (() => void) | null = null;
+      const pending = listen(SCAN_STATUS_CHANGED_EVENT, (payload) => {
+        if (!disposed && isCompletedScanEvent(payload)) listener();
+      });
+      void pending
+        .then((stop) => {
+          if (disposed) stop();
+          else unlisten = stop;
+        })
+        .catch(() => undefined);
+      return () => {
+        disposed = true;
+        unlisten?.();
+        unlisten = null;
+      };
     },
   };
 }

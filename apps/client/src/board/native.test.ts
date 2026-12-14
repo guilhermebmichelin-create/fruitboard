@@ -60,6 +60,23 @@ const boardData: BoardData = {
       flTimeMs: "11520000",
     },
   ],
+  counts: [
+    { stageId: "ws_idea", totalCount: 1 },
+    { stageId: "ws_sketch", totalCount: 0 },
+    { stageId: "ws_arrangement", totalCount: 0 },
+    { stageId: "ws_mix", totalCount: 0 },
+    { stageId: "ws_finished", totalCount: 0 },
+  ],
+  totalProjects: 1,
+  truncated: false,
+  freshness: {
+    generatedAt: "2026-01-02T00:00:00Z",
+    lastSuccessfulScanAt: "2026-01-01T23:59:00Z",
+    lastSuccessfulGeneration: 3,
+    scannedRoots: 1,
+    totalRoots: 1,
+    cardLimit: 100,
+  },
 };
 
 describe("createNativeBoardAdapter", () => {
@@ -144,5 +161,31 @@ describe("createNativeBoardAdapter", () => {
     await expect(adapter.getBoard()).rejects.toMatchObject({
       code: "unavailable",
     });
+  });
+
+  it("subscribes to completed scan events and unsubscribes safely", async () => {
+    const unlisten = vi.fn();
+    let handler: ((payload: unknown) => void) | undefined;
+    const listen = vi.fn((_event: string, next: (payload: unknown) => void) => {
+      handler = next;
+      return Promise.resolve(unlisten);
+    });
+    const listener = vi.fn();
+    const adapter = createNativeBoardAdapter({
+      invoke: vi.fn(),
+      listen,
+    });
+    const stop = adapter.subscribe?.(listener);
+    await Promise.resolve();
+    expect(listen).toHaveBeenCalledWith(
+      "scan-status-changed",
+      expect.any(Function),
+    );
+    handler?.({ roots: [{ rootId: "root-1", state: "running" }] });
+    expect(listener).not.toHaveBeenCalled();
+    handler?.({ roots: [{ rootId: "root-1", state: "completed" }] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop?.();
+    expect(unlisten).toHaveBeenCalledTimes(1);
   });
 });

@@ -264,11 +264,11 @@ impl NativeFoundation {
         let scan_console = ScanConsoleService::new(database.clone());
 
         Ok(Self {
-            commands: CommandRuntime::new(clock, ids, logs),
+            commands: CommandRuntime::new(clock.clone(), ids, logs),
             preferences: PreferencesService::new(database.clone()),
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
-            board: BoardService::new(database.clone()),
+            board: BoardService::new(database.clone(), clock),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,

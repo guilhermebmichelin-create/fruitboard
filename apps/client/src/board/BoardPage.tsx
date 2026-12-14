@@ -5,13 +5,16 @@ import { AppIcon } from "../app/AppIcon";
 import {
   filterBoardProjects,
   formatBoardMeta,
+  formatBoardTime,
   groupBoardProjects,
+  isBoardStale,
   nextStageId,
   progressSegments,
   type BoardAdapter,
   type BoardData,
   type BoardPresence,
   type BoardProject,
+  type BoardStageCount,
 } from "./contracts";
 
 const STAGE_COLORS: Readonly<Record<string, string>> = {
@@ -25,7 +28,12 @@ const STAGE_COLORS: Readonly<Record<string, string>> = {
 type BoardState =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
-  | { readonly kind: "ready"; readonly data: BoardData };
+  | {
+      readonly kind: "ready";
+      readonly data: BoardData;
+      readonly refreshing: boolean;
+      readonly refreshError: boolean;
+    };
 
 function BoardDisabled() {
   return (
@@ -71,16 +79,40 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     let active = true;
     void adapter.getBoard().then(
       (data) => {
-        if (active) setBoardState({ kind: "ready", data });
+        if (active) {
+          setBoardState({
+            kind: "ready",
+            data,
+            refreshing: false,
+            refreshError: false,
+          });
+        }
       },
       () => {
-        if (active) setBoardState({ kind: "error" });
+        if (active) {
+          setBoardState((current) =>
+            current.kind === "ready"
+              ? { ...current, refreshing: false, refreshError: true }
+              : { kind: "error" },
+          );
+        }
       },
     );
     return () => {
       active = false;
     };
   }, [adapter, attempt]);
+
+  useEffect(() => {
+    return adapter.subscribe?.(() => {
+      setBoardState((current) =>
+        current.kind === "ready"
+          ? { ...current, refreshing: true, refreshError: false }
+          : current,
+      );
+      setAttempt((count) => count + 1);
+    });
+  }, [adapter]);
 
   const filtered = useMemo(() => {
     if (boardState.kind !== "ready") return null;
@@ -94,7 +126,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
 
   const isFiltered = searchDraft.trim() !== "" || presence !== null;
   const totalProjects =
-    boardState.kind === "ready" ? boardState.data.projects.length : 0;
+    boardState.kind === "ready" ? boardState.data.totalProjects : 0;
+  const stageCounts = useMemo(() => {
+    if (boardState.kind !== "ready") return new Map<string, number>();
+    return new Map(
+      boardState.data.counts.map((count) => [count.stageId, count.totalCount]),
+    );
+  }, [boardState]);
 
   const advance = async (project: BoardProject, stageId: string) => {
     const stages = boardState.kind === "ready" ? boardState.data.stages : [];
@@ -104,19 +142,27 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     setActionError(null);
     try {
       const updated = await adapter.setStage(project.projectFileId, next);
-      setBoardState((current) =>
-        current.kind === "ready"
-          ? {
-              kind: "ready",
-              data: {
-                ...current.data,
-                projects: current.data.projects.map((item) =>
-                  item.projectFileId === updated.projectFileId ? updated : item,
-                ),
-              },
-            }
-          : current,
-      );
+      setBoardState((current) => {
+        if (current.kind !== "ready") return current;
+        const counts = adjustStageCounts(
+          current.data.counts,
+          project.stageId,
+          updated.stageId,
+        );
+        return {
+          ...current,
+          data: {
+            ...current.data,
+            projects: current.data.projects.map((item) =>
+              item.projectFileId === updated.projectFileId ? updated : item,
+            ),
+            counts,
+            truncated: counts.some(
+              (count) => count.totalCount > current.data.freshness.cardLimit,
+            ),
+          },
+        };
+      });
     } catch {
       setActionError("The project could not be moved. Try again.");
     } finally {
@@ -131,6 +177,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const clearFilters = () => {
     setSearchDraft("");
     setPresence(null);
+  };
+
+  const refreshBoard = () => {
+    setBoardState((current) =>
+      current.kind === "ready"
+        ? { ...current, refreshing: true, refreshError: false }
+        : current,
+    );
+    setAttempt((count) => count + 1);
   };
 
   if (boardState.kind === "loading") {
@@ -185,6 +240,12 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           Add and scan a folder to discover projects. New projects start in
           ideia and stay visible even when their file is missing.
         </p>
+        <BoardFreshnessLine
+          data={boardState.data}
+          refreshing={boardState.refreshing}
+          refreshError={boardState.refreshError}
+          onRefresh={refreshBoard}
+        />
         <p className="board-empty-links">
           <Link className="inline-action" to="/library">
             Open Library
@@ -239,6 +300,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         </div>
       </section>
 
+      <BoardFreshnessLine
+        data={boardState.data}
+        refreshing={boardState.refreshing}
+        refreshError={boardState.refreshError}
+        onRefresh={refreshBoard}
+      />
+
       {actionError !== null && (
         <p className="library-inline-error" role="alert">
           {actionError}
@@ -267,6 +335,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         {stages.map((stage) => {
           const cards = grouped?.get(stage.id) ?? [];
           const color = STAGE_COLORS[stage.id] ?? "#777e93";
+          const columnTotal = isFiltered
+            ? cards.length
+            : (stageCounts.get(stage.id) ?? cards.length);
+          const bounded = !isFiltered && columnTotal > cards.length;
+          const countLabel = bounded
+            ? `${columnTotal} projects in ${stage.name}; showing ${cards.length} in this view`
+            : `${columnTotal} projects in ${stage.name}`;
           return (
             <section
               key={stage.id}
@@ -280,9 +355,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                 <h3 id={`board-column-${stage.id}`}>{stage.name}</h3>
                 <span
                   className="board-column__count"
-                  aria-label={`${cards.length} projects in ${stage.name}`}
+                  aria-label={countLabel}
+                  title={countLabel}
                 >
-                  {cards.length}
+                  {bounded ? `${cards.length}/${columnTotal}` : columnTotal}
                 </span>
               </header>
               {cards.length === 0 ? (
@@ -309,6 +385,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                   ))}
                 </ul>
               )}
+              {bounded && (
+                <p className="board-column__limit">
+                  Showing first {cards.length} of {columnTotal}.
+                </p>
+              )}
             </section>
           );
         })}
@@ -318,6 +399,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         {isFiltered
           ? `${filtered?.length ?? 0} matching ${filtered?.length === 1 ? "project" : "projects"}`
           : `${totalProjects} ${totalProjects === 1 ? "project" : "projects"} on the board`}
+        {boardState.data.truncated &&
+          (isFiltered
+            ? ` · filters search listed cards`
+            : ` · first ${boardState.data.freshness.cardLimit} per lane`)}
         {isFiltered && filtered !== null && filtered.length > 0 && (
           <>
             {" · "}
@@ -331,6 +416,79 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           </>
         )}
       </p>
+    </div>
+  );
+}
+
+function adjustStageCounts(
+  counts: readonly BoardStageCount[],
+  fromStageId: string,
+  toStageId: string,
+): readonly BoardStageCount[] {
+  if (fromStageId === toStageId) return counts;
+  return counts.map((count) => {
+    if (count.stageId === fromStageId) {
+      return { ...count, totalCount: Math.max(0, count.totalCount - 1) };
+    }
+    if (count.stageId === toStageId) {
+      return { ...count, totalCount: count.totalCount + 1 };
+    }
+    return count;
+  });
+}
+
+function BoardFreshnessLine({
+  data,
+  refreshing,
+  refreshError,
+  onRefresh,
+}: {
+  readonly data: BoardData;
+  readonly refreshing: boolean;
+  readonly refreshError: boolean;
+  readonly onRefresh: () => void;
+}) {
+  const { freshness } = data;
+  const stale = isBoardStale(freshness);
+  const generated = formatBoardTime(freshness.generatedAt);
+  const lastScan =
+    freshness.lastSuccessfulScanAt === null
+      ? null
+      : formatBoardTime(freshness.lastSuccessfulScanAt);
+  const roots =
+    freshness.totalRoots > 0 && freshness.scannedRoots < freshness.totalRoots
+      ? ` · ${freshness.scannedRoots} of ${freshness.totalRoots} folders scanned`
+      : "";
+  let message: string;
+  if (refreshing) {
+    message = "A scan finished. Updating the board…";
+  } else if (refreshError) {
+    message = `The board could not refresh after a newer scan. Showing data from ${generated}.`;
+  } else if (stale) {
+    message = `Board data from ${generated} is older than the last completed scan (${lastScan}).`;
+  } else if (lastScan === null) {
+    message = `Board data ${generated} · no completed scan yet${roots}`;
+  } else {
+    message = `Board data ${generated} · last scan ${lastScan}${roots}`;
+  }
+  const state = refreshing
+    ? "refreshing"
+    : stale || refreshError
+      ? "stale"
+      : "current";
+  return (
+    <div className="board-freshness" data-board-freshness={state}>
+      <p
+        className="board-hint"
+        role={state === "current" ? undefined : "status"}
+      >
+        {message}
+      </p>
+      {(stale || refreshError) && !refreshing && (
+        <button className="board-clear" type="button" onClick={onRefresh}>
+          Refresh board
+        </button>
+      )}
     </div>
   );
 }
