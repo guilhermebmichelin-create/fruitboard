@@ -905,7 +905,7 @@ function BoardCard({
         {isTerminal ? (
           <Link
             className="library-button library-button--secondary board-card__action"
-            to="/library"
+            to={`/project/${encodeURIComponent(project.projectFileId)}`}
             aria-describedby={`board-card-${project.locationId}`}
           >
             Open project
@@ -922,6 +922,25 @@ function BoardCard({
             {updating ? "Moving…" : `Advance to ${nextStageName ?? stageName}`}
             <AppIcon icon={ArrowRight} size="small" />
           </button>
+        )}
+        {!isTerminal && (
+          <Link
+            className="library-button library-button--secondary board-card__action"
+            to={`/project/${encodeURIComponent(project.projectFileId)}`}
+            aria-describedby={`board-card-${project.locationId}`}
+          >
+            Open project
+          </Link>
+        )}
+        {!isTerminal && (
+          <Link
+            className="library-button library-button--secondary board-card__action"
+            to={`/project/${encodeURIComponent(project.projectFileId)}`}
+            aria-describedby={`board-card-${project.locationId}`}
+          >
+            Open project
+            <AppIcon icon={ArrowRight} size="small" />
+          </Link>
         )}
         <button
           aria-controls={notePanelId}

@@ -56,6 +56,13 @@ struct GetProjectNoteRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GetProjectDetailRequest {
+    schema_version: u64,
+    project_file_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RenameBoardStageRequest {
     schema_version: u64,
     stage_id: String,
@@ -151,6 +158,19 @@ pub(crate) struct BoardResponse {
     counts: Vec<BoardStageCountResponse>,
     total_projects: i64,
     truncated: bool,
+    freshness: BoardFreshnessResponse,
+}
+
+/// Project Detail read model: the current board entry, every committed
+/// location sharing the project file, the configured stages, and the same
+/// scan freshness the Board reports. Composed from the existing storage
+/// reads; it stores nothing new.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProjectDetailResponse {
+    project: BoardProjectResponse,
+    versions: Vec<BoardProjectResponse>,
+    stages: Vec<BoardStageResponse>,
     freshness: BoardFreshnessResponse,
 }
 
@@ -330,6 +350,31 @@ impl BoardService {
         Ok(to_board_stages_response(&stages))
     }
 
+    fn get_project_detail(
+        &self,
+        project_file_id: String,
+    ) -> Result<ProjectDetailResponse, AppError> {
+        validate_stage_id(&project_file_id)?;
+        let database = self.database.lock().map_err(|_| storage_failed())?;
+        let generated_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
+        // The single-card lookup distinguishes an unknown file (NotFound)
+        // from a known file whose locations all belong to a removed root.
+        let current = database
+            .get_board_entry(&project_file_id)
+            .map_err(map_project_detail_error)?;
+        let versions = database
+            .list_project_board_entries(&project_file_id)
+            .map_err(map_storage_error)?;
+        let stages = database.list_workflow_stages().map_err(map_storage_error)?;
+        let freshness = database.board_scan_freshness().map_err(map_storage_error)?;
+        Ok(ProjectDetailResponse {
+            project: to_board_project(&current),
+            versions: versions.iter().map(to_board_project).collect(),
+            stages: stages.iter().map(to_board_stage).collect(),
+            freshness: to_board_freshness(&freshness, generated_at_ms),
+        })
+    }
+
     fn get_note(&self, project_file_id: String) -> Result<ProjectNoteResponse, AppError> {
         if project_file_id.is_empty() || project_file_id.contains('\0') {
             return Err(invalid_request());
@@ -407,6 +452,33 @@ fn map_stage_config_error(error: StorageError) -> AppError {
     }
 }
 
+/// Unknown project files keep the Board's fixed not-found diagnostic on the
+/// Project Detail read; every other storage failure uses the shared mapping.
+fn map_project_detail_error(error: StorageError) -> AppError {
+    match error {
+        StorageError::NotFound => {
+            AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+        }
+        other => map_storage_error(other),
+    }
+}
+
+fn to_board_freshness(
+    freshness: &BoardScanFreshness,
+    generated_at_ms: i64,
+) -> BoardFreshnessResponse {
+    BoardFreshnessResponse {
+        generated_at: super::scan_console::unix_ms_to_rfc3339(generated_at_ms),
+        last_successful_scan_at: freshness
+            .last_successful_at_ms
+            .map(super::scan_console::unix_ms_to_rfc3339),
+        last_successful_generation: freshness.last_successful_generation,
+        scanned_roots: freshness.scanned_roots,
+        total_roots: freshness.total_roots,
+        card_limit: BOARD_CARDS_PER_COLUMN_LIMIT,
+    }
+}
+
 fn map_note_error(error: fruitboard_storage::StorageError) -> AppError {
     match error {
         fruitboard_storage::StorageError::NotFound => {
@@ -468,16 +540,7 @@ fn to_board_response(
             .collect(),
         total_projects,
         truncated,
-        freshness: BoardFreshnessResponse {
-            generated_at: super::scan_console::unix_ms_to_rfc3339(generated_at_ms),
-            last_successful_scan_at: freshness
-                .last_successful_at_ms
-                .map(super::scan_console::unix_ms_to_rfc3339),
-            last_successful_generation: freshness.last_successful_generation,
-            scanned_roots: freshness.scanned_roots,
-            total_roots: freshness.total_roots,
-            card_limit: BOARD_CARDS_PER_COLUMN_LIMIT,
-        },
+        freshness: to_board_freshness(freshness, generated_at_ms),
     }
 }
 
@@ -510,6 +573,20 @@ pub(crate) fn handle_get_board(
             return Err(invalid_request());
         }
         board.get_board()
+    })
+}
+
+pub(crate) fn handle_get_project_detail(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectDetailResponse> {
+    commands.execute("get_project_detail", move || {
+        let request: GetProjectDetailRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.get_project_detail(request.project_file_id)
     })
 }
 
@@ -730,6 +807,62 @@ mod tests {
             ),
             logs,
         )
+    }
+
+    #[test]
+    fn project_detail_composes_current_versions_stages_and_freshness() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+
+        let (commands, _) = runtime();
+        let detail = serde_json::to_value(handle_get_project_detail(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(detail["status"], "ok");
+        assert_eq!(detail["data"]["project"]["projectFileId"], project_file_id);
+        assert_eq!(detail["data"]["project"]["fileName"], "song.flp");
+        assert_eq!(detail["data"]["project"]["stageId"], "ws_idea");
+        let versions = detail["data"]["versions"].as_array().unwrap();
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0]["fileName"], "song.flp");
+        assert_eq!(detail["data"]["stages"].as_array().unwrap().len(), 5);
+        assert_eq!(
+            detail["data"]["freshness"]["generatedAt"],
+            "1970-01-01T00:00:01.234Z"
+        );
+        assert_eq!(detail["data"]["freshness"]["cardLimit"], 100);
+
+        let (commands, _) = runtime();
+        let unknown = serde_json::to_value(handle_get_project_detail(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": "missing-file",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unknown["error"]["code"], "not_found");
+
+        let (commands, _) = runtime();
+        let malformed = serde_json::to_value(handle_get_project_detail(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "extra": true,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(malformed["error"]["code"], "invalid_request");
     }
 
     #[test]

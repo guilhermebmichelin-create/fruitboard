@@ -8,10 +8,11 @@ pub mod foundation;
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
 use foundation::board::{
-    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectNoteResponse,
-    handle_create_board_stage, handle_delete_board_stage, handle_get_board,
-    handle_get_project_note, handle_rename_board_stage, handle_reorder_board_stages,
-    handle_set_board_progress, handle_set_board_stage, handle_set_project_note,
+    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectDetailResponse,
+    ProjectNoteResponse, handle_create_board_stage, handle_delete_board_stage, handle_get_board,
+    handle_get_project_detail, handle_get_project_note, handle_rename_board_stage,
+    handle_reorder_board_stages, handle_set_board_progress, handle_set_board_stage,
+    handle_set_project_note,
 };
 use foundation::journal::{
     JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
@@ -777,6 +778,14 @@ fn get_board(
 }
 
 #[tauri::command]
+fn get_project_detail(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectDetailResponse> {
+    handle_get_project_detail(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 fn set_board_stage(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1019,6 +1028,7 @@ pub fn run() -> tauri::Result<()> {
             cancel_sample_check,
             get_scan_console_state,
             get_board,
+            get_project_detail,
             set_board_stage,
             set_board_progress,
             get_project_note,

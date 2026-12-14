@@ -162,6 +162,11 @@ function isLeapYear(year: number): boolean {
 }
 
 export interface PublishedFileLocation {
+  /**
+   * Project file identity for the Project Detail route. Optional so older
+   * payloads and review fixtures keep parsing; native Library pages send it.
+   */
+  readonly projectFileId?: string;
   readonly locationId: string;
   readonly rootId: string;
   readonly rootDisplayName: string;

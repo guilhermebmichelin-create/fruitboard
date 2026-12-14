@@ -73,8 +73,56 @@ export interface ProjectNote {
   readonly updatedAtMs: number | null;
 }
 
+/**
+ * Composed Project Detail read for one project file: the current Board
+ * entry, every committed location sharing the same `project_file_id`
+ * (presented as versions), the configured stages, and Board freshness.
+ * Metadata facts, dependencies, and safe open actions keep their existing
+ * Library commands.
+ */
+export interface ProjectDetailData {
+  readonly project: BoardProject;
+  readonly versions: readonly BoardProject[];
+  readonly stages: readonly BoardStage[];
+  readonly freshness: BoardFreshness;
+}
+
+/**
+ * English display names for the seeded stages, keyed by the stable
+ * `builtInKey` and matched against the exact legacy seed name so explicit
+ * renames are preserved. Custom stages keep their stored name verbatim.
+ */
+const BUILT_IN_STAGE_DISPLAY: Readonly<
+  Record<string, { readonly legacyName: string; readonly displayName: string }>
+> = {
+  idea: { legacyName: "ideia", displayName: "Idea" },
+  sketch: { legacyName: "esboço", displayName: "Sketch" },
+  arrangement: { legacyName: "arranjo", displayName: "Arrangement" },
+  mix: { legacyName: "mix", displayName: "Mix" },
+  finished: { legacyName: "finalizada", displayName: "Finalized" },
+};
+
+export function boardStageDisplayName(stage: BoardStage): string {
+  if (stage.builtInKey === null) return stage.name;
+  const known = BUILT_IN_STAGE_DISPLAY[stage.builtInKey];
+  if (known === undefined) return stage.name;
+  return stage.name === known.legacyName || stage.name === known.displayName
+    ? known.displayName
+    : stage.name;
+}
+
 export interface BoardAdapter {
   getBoard(): Promise<BoardData>;
+  /**
+   * Optional single-project composed read. Adapters without it fall back to
+   * locating the project in the bounded Board snapshot.
+   */
+  getProjectDetail?(projectFileId: string): Promise<ProjectDetailData>;
+  /**
+   * One project's detail read. Optional so older adapters and review fakes
+   * keep working; the detail page falls back to a bounded Board search.
+   */
+  getProjectDetail?(projectFileId: string): Promise<ProjectDetailData>;
   setStage(projectFileId: string, stageId: string): Promise<BoardProject>;
   setProgress(
     projectFileId: string,
@@ -381,6 +429,46 @@ export function parseBoardStages(value: unknown): readonly BoardStage[] {
     throw new BoardAdapterError("internal");
   }
   return stages.map(parseBoardStage);
+}
+
+export function parseProjectDetailData(
+  value: unknown,
+  projectFileId: string,
+): ProjectDetailData {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { project, versions, stages, freshness } = value;
+  if (!Array.isArray(versions) || !Array.isArray(stages)) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedProject = parseBoardProject(project);
+  if (parsedProject.projectFileId !== projectFileId) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedVersions = versions.map(parseBoardProject);
+  const parsedStages = stages.map(parseBoardStage);
+  const parsedFreshness = parseBoardFreshness(freshness);
+  if (
+    parsedVersions.length === 0 ||
+    !parsedVersions.some(
+      (version) => version.locationId === parsedProject.locationId,
+    ) ||
+    parsedVersions.some(
+      (version) => version.projectFileId !== parsedProject.projectFileId,
+    ) ||
+    new Set(parsedVersions.map((version) => version.locationId)).size !==
+      parsedVersions.length ||
+    new Set(parsedStages.map((stage) => stage.id)).size !==
+      parsedStages.length ||
+    !parsedStages.some((stage) => stage.id === parsedProject.stageId)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    project: parsedProject,
+    versions: parsedVersions,
+    stages: parsedStages,
+    freshness: parsedFreshness,
+  };
 }
 
 export function groupBoardProjects(

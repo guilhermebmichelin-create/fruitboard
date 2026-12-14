@@ -507,6 +507,10 @@ export function parseRecord(value: unknown): PublishedFileLocation {
   const byteSize: unknown = value["byteSize"];
   const modifiedAt: unknown = value["modifiedAt"];
   const presence: unknown = value["presence"];
+  const projectFileId: unknown = value["projectFileId"];
+  if (projectFileId !== undefined && !isNonEmptyString(projectFileId)) {
+    throw new LibraryAdapterError("internal");
+  }
   if (
     !isNonEmptyString(locationId) ||
     !isNonEmptyString(rootId) ||
@@ -535,6 +539,7 @@ export function parseRecord(value: unknown): PublishedFileLocation {
     throw new LibraryAdapterError("internal");
   }
   return {
+    ...(typeof projectFileId === "string" ? { projectFileId } : {}),
     locationId,
     rootId,
     rootDisplayName,

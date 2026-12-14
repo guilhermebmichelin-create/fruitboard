@@ -17,6 +17,7 @@ import {
   LibraryPage,
   NotFoundPage,
   PreferencesPage,
+  ProjectDetailPage,
 } from "./pages";
 
 export function createRoutes(
@@ -42,6 +43,15 @@ export function createRoutes(
           ),
         },
         { path: "board", element: <BoardPage adapter={boardAdapter} /> },
+        {
+          path: "project/:projectId",
+          element: (
+            <ProjectDetailPage
+              boardAdapter={boardAdapter}
+              libraryAdapter={libraryAdapter}
+            />
+          ),
+        },
         {
           path: "preferences",
           element: (
