@@ -176,22 +176,69 @@ fn drop_terminates_and_reaps_the_owned_child() {
     let mut supervisor = supervisor("healthy");
     health(&mut supervisor).unwrap();
     let pid = supervisor.running.as_ref().unwrap().child.id();
+    #[cfg(not(windows))]
     drop(supervisor);
     #[cfg(target_os = "linux")]
     assert!(!Path::new(&format!("/proc/{pid}")).exists());
     #[cfg(windows)]
     {
-        let output = Command::new("tasklist.exe")
-            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
-            .output()
-            .unwrap();
-        assert!(output.status.success());
-        let csv = String::from_utf8(output.stdout).unwrap();
-        assert!(!csv.lines().any(|line| {
-            line.split(',')
-                .nth(1)
-                .is_some_and(|value| value.trim_matches('"') == pid.to_string())
-        }));
+        // Locale-independent liveness check. The previous `tasklist.exe`
+        // probe decoded localized console text as UTF-8, which fails on
+        // hosts whose OEM output is not UTF-8 (e.g. pt-BR Windows emits
+        // "INFORMAÇÕES: nenhuma tarefa em execução ..."). Observing the
+        // exact process object below never decodes localized text.
+        use windows_sys::Win32::Foundation::{
+            CloseHandle, ERROR_INVALID_PARAMETER, FALSE, GetLastError, STILL_ACTIVE, WAIT_OBJECT_0,
+        };
+        use windows_sys::Win32::System::Threading::{
+            GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+            PROCESS_SYNCHRONIZE, WaitForSingleObject,
+        };
+        // SAFETY: raw process-handle FFI with explicit null/return checks.
+        // The observation handle is opened before `drop`, so it refers to
+        // the exact pre-drop process object and later PID reuse cannot
+        // confuse the assertions.
+        unsafe {
+            let observed = OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
+                FALSE,
+                pid,
+            );
+            assert!(
+                !observed.is_null(),
+                "expected the owned child to be observable before drop"
+            );
+            drop(supervisor);
+            assert_eq!(
+                WaitForSingleObject(observed, 5_000),
+                WAIT_OBJECT_0,
+                "dropping the supervisor must terminate the owned child"
+            );
+            let mut code = STILL_ACTIVE as u32;
+            assert_ne!(GetExitCodeProcess(observed, &mut code), FALSE);
+            assert_ne!(
+                code, STILL_ACTIVE as u32,
+                "terminated child must report a real exit code"
+            );
+            assert_ne!(CloseHandle(observed), FALSE);
+            // Reap: with every handle closed, the process object must go away.
+            // Windows can keep the terminated object briefly while the last
+            // references drain, so poll boundedly instead of asserting once.
+            let gone_by = Instant::now() + Duration::from_secs(5);
+            loop {
+                let reopened = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+                if reopened.is_null() {
+                    assert_eq!(GetLastError(), ERROR_INVALID_PARAMETER);
+                    break;
+                }
+                CloseHandle(reopened);
+                assert!(
+                    Instant::now() < gone_by,
+                    "reaped child must stop being re-openable by PID"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
     }
 }
 
