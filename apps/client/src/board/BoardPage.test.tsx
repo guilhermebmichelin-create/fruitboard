@@ -107,7 +107,11 @@ describe("board contracts", () => {
       false,
     );
     expect(formatBoardTime("2026-01-02T03:04:05Z")).toBe(
-      "2026-01-02 03:04 UTC",
+      "2026-01-02 03:04:05 UTC",
+    );
+    // Sub-minute scan races must stay distinguishable in the stale warning.
+    expect(formatBoardTime("2026-01-02T11:43:10Z")).not.toBe(
+      formatBoardTime("2026-01-02T11:43:50Z"),
     );
   });
 });
@@ -470,6 +474,167 @@ describe("BoardPage", () => {
     expect(
       screen.getByLabelText("Progress for Song A.flp, 0 to 100"),
     ).toHaveProperty("value", "40");
+  });
+
+  it("re-reads the bounded snapshot after advancing a card", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(adapter.calls.getBoard).toBe(1);
+    await user.click(
+      await screen.findByRole("button", { name: "Advance to esboço" }),
+    );
+    // The bounded page cannot reconcile the move locally (a full source lane
+    // would leave a gap, a full destination lane would render over the
+    // bound), so the move must re-read the committed snapshot.
+    await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
+    expect(
+      await screen.findByRole("button", { name: "Advance to arranjo" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps the destination lane within the per-lane bound after a move", async () => {
+    const user = userEvent.setup();
+    const alpha = makeBoardProject({
+      projectFileId: "alpha",
+      fileName: "Alpha.flp",
+      relativePath: "Alpha.flp",
+      stageId: "ws_sketch",
+    });
+    const beta = makeBoardProject({
+      projectFileId: "beta",
+      fileName: "Beta.flp",
+      relativePath: "Beta.flp",
+      stageId: "ws_sketch",
+    });
+    const gamma = makeBoardProject({
+      projectFileId: "gamma",
+      fileName: "Gamma.flp",
+      relativePath: "Gamma.flp",
+      stageId: "ws_idea",
+    });
+    const movedGamma = { ...gamma, stageId: "ws_sketch" };
+    const stages = (await createFakeBoardAdapter().getBoard()).stages;
+    const freshness = {
+      generatedAt: "2026-01-02T00:00:00Z",
+      lastSuccessfulScanAt: null,
+      lastSuccessfulGeneration: null,
+      scannedRoots: 1,
+      totalRoots: 1,
+      cardLimit: 2,
+    } as const;
+    const firstPage = {
+      stages,
+      projects: [gamma, alpha, beta],
+      counts: [
+        { stageId: "ws_idea", totalCount: 1 },
+        { stageId: "ws_sketch", totalCount: 2 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 0 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+      totalProjects: 3,
+      truncated: false,
+      freshness: { ...freshness },
+    };
+    // After Gamma joins a full sketch lane the bounded re-read still shows
+    // only the first two cards while the exact total reports three.
+    const secondPage = {
+      stages,
+      projects: [alpha, beta],
+      counts: [
+        { stageId: "ws_idea", totalCount: 0 },
+        { stageId: "ws_sketch", totalCount: 3 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 0 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+      totalProjects: 3,
+      truncated: true,
+      freshness: { ...freshness },
+    };
+    let reads = 0;
+    let setStageCalls = 0;
+    const adapter = {
+      getBoard() {
+        reads += 1;
+        return Promise.resolve(reads === 1 ? firstPage : secondPage);
+      },
+      setStage() {
+        setStageCalls += 1;
+        return Promise.resolve(movedGamma);
+      },
+      setProgress() {
+        return Promise.reject(new Error("not used"));
+      },
+      createStage() {
+        return Promise.reject(new Error("not used"));
+      },
+      renameStage() {
+        return Promise.reject(new Error("not used"));
+      },
+      reorderStages() {
+        return Promise.reject(new Error("not used"));
+      },
+      deleteStage() {
+        return Promise.reject(new Error("not used"));
+      },
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Gamma.flp" });
+    await user.click(
+      await screen.findByRole("button", { name: "Advance to esboço" }),
+    );
+    await waitFor(() => expect(reads).toBe(2));
+    expect(setStageCalls).toBe(1);
+    const sketchSection = screen
+      .getByRole("heading", { name: "esboço" })
+      .closest("section") as HTMLElement;
+    expect(sketchSection.textContent).toContain("2/3");
+    expect(sketchSection.textContent).toContain("Showing first 2 of 3.");
+    expect(
+      within(sketchSection).queryByRole("heading", { name: "Gamma.flp" }),
+    ).toBeNull();
+  });
+
+  it("discloses the bounded search scope when a truncated lane has no match", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+      counts: [
+        { stageId: "ws_idea", totalCount: 101 },
+        { stageId: "ws_sketch", totalCount: 0 },
+        { stageId: "ws_arrangement", totalCount: 0 },
+        { stageId: "ws_mix", totalCount: 0 },
+        { stageId: "ws_finished", totalCount: 0 },
+      ],
+      totalProjects: 101,
+      truncated: true,
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    await user.type(screen.getByLabelText("Find a project"), "zzz-no-match");
+    expect(await screen.findByText("No matching projects")).toBeTruthy();
+    expect(
+      screen.getByText(/Search covers only the listed cards/),
+    ).toBeTruthy();
   });
 
   it("moves a card to another lane with pointer drag-and-drop", async () => {

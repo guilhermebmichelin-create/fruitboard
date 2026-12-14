@@ -219,9 +219,6 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         project.projectFileId,
         targetStageId,
       );
-      // The mutation reply is the single-card lookup result, so the bounded
-      // snapshot refreshes even when the moved card sits beyond the visible
-      // per-lane page.
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
         const counts = adjustStageCounts(
@@ -244,6 +241,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         };
       });
       setAnnouncement(`${project.fileName} moved to ${targetStage.name}.`);
+      // The native Board read is bounded per lane, so the locally visible
+      // page cannot reconcile a move on its own: leaving a full lane would
+      // leave a gap where the next hidden card belongs, and entering a full
+      // lane would render one card over the bound. Re-read the bounded
+      // snapshot in the background so visible cards, exact totals, and the
+      // truncated flag all converge on the same committed state. A plain
+      // attempt bump (not `refreshing`) keeps the scan-specific
+      // "Updating the board…" line from flashing for a move.
+      setAttempt((count) => count + 1);
     } catch (error) {
       pendingFocus.current = null;
       setBoardState((current) => {
@@ -562,7 +568,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         >
           <Search aria-hidden="true" className="library-state-panel__icon" />
           <h2 id="board-no-matches">No matching projects</h2>
-          <p>Try another name or file status.</p>
+          <p>
+            {boardState.data.truncated
+              ? `Search covers only the listed cards (first ${boardState.data.freshness.cardLimit} per lane). The project may be beyond the visible set — try another name or clear the filters.`
+              : "Try another name or file status."}
+          </p>
           <button
             className="library-button library-button--secondary"
             type="button"
