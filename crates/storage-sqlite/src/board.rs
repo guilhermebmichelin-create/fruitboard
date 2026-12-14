@@ -456,8 +456,8 @@ impl Database {
     /// Bounded Board read model: at most
     /// [`BOARD_CARDS_PER_COLUMN_LIMIT`] tracked locations per effective
     /// workflow lane (present and missing), plus exact per-lane totals. A
-    /// missing manual cell defaults to ideia (or to the first stage if ideia
-    /// was deleted); an unknown stage (only possible through a tampered
+    /// missing manual cell defaults to the idea lane (or to the first stage if that
+    /// lane was deleted); an unknown stage (only possible through a tampered
     /// ledger) falls back to the first stage by rank instead, so a card is
     /// never hidden.
     /// Detached history (root removed) is excluded, mirroring the
@@ -1420,7 +1420,7 @@ mod tests {
             .delete_workflow_stage("ws_idea", Some("ws_sketch"))
             .unwrap();
         // Untracked files now default to the first remaining stage instead
-        // of the deleted ideia lane.
+        // of the deleted idea lane.
         assert_eq!(
             database.read_board().unwrap().entries[0].stage_id,
             "ws_sketch"

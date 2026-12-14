@@ -3,8 +3,8 @@
 //!
 //! The Board reuses the Library's committed read model (`file_location` +
 //! `project_file` + current `metadata_snapshot`) and adds the manual
-//! stage/progress cell. No second source is created: stage defaults to ideia,
-//! presence mirrors the Library, and missing files are never hidden. The
+//! stage/progress cell. No second source is created: stage defaults to the idea
+//! lane, presence mirrors the Library, and missing files are never hidden. The
 //! note commands read/write the one user-authored note per project file;
 //! note text crosses only this typed boundary and is never logged.
 

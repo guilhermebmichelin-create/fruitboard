@@ -485,7 +485,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         <h2 id="board-empty-title">No projects on the board yet</h2>
         <p>
           Add and scan a folder to discover projects. New projects start in
-          ideia and stay visible even when their file is missing.
+          idea and stay visible even when their file is missing.
         </p>
         <BoardFreshnessLine
           data={boardState.data}
