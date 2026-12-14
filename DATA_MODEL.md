@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 11. Migration 005 is the shared Phase 2
+The executable schema is version 14. Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -18,6 +18,13 @@ migration 008 adds indexes for incremental terminal-history maintenance.
 Migration 009 indexes root-local live identity lookup. Migration 010 adds
 immutable parser snapshots and source/publication revision fences.
 Migration 011 adds the bounded native analysis queue and process-session fence.
+Migration 012 adds the board workflow stages and per-file manual board state.
+Migration 013 makes board stages customizable: it rebuilds `workflow_stage`
+with a nullable `built_in_key` (see `workflow_stage` below) while preserving
+every seeded row and board-state reference. Migration 014 adds the
+persistent project note (`project_note` below); it is file-numbered 014
+because #471 claimed 013 first, and with #471 landed it is ledger
+version 14.
 
 | Table | Fields and constraints | Classification |
 | --- | --- | --- |
@@ -33,6 +40,22 @@ Migration 011 adds the bounded native analysis queue and process-session fence.
 | `scan_stage_observation` | Bounded locator-key/display-relative metadata observations keyed by run and locator | Device-local staging data |
 | `metadata_snapshot` | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload | Device-local private parser history |
 | `analysis_job` | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference | Device-local private analysis queue |
+| `workflow_stage` | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement | Device-local workflow configuration |
+| `project_board_state` | One manual stage/progress cell per `project_file`, stage foreign key, nullable 0–100 progress; cascades with the file and never stores extracted facts | Device-local manual project state |
+| `project_note` | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms` | Device-local user-authored note (sync classification is deferred to Phase 11) |
+
+Migration 012 adds the five seeded Board lanes and the manual stage/progress
+cell. The Board read model is bounded: a single read returns at most 100 cards
+per effective lane (`BOARD_CARDS_PER_COLUMN_LIMIT`) plus exact per-lane totals,
+and mutation replies read only their one affected card. A missing manual cell
+defaults to `ws_idea` (or to the first remaining stage if `ws_idea` was
+deleted); an unknown stage (only possible through a tampered ledger) falls
+back to the first stage by rank instead, matching the client's visible-lane
+fallback. The
+response also carries a freshness marker: the snapshot instant, the newest
+successful scan timestamp/generation across roots, and how many roots have a
+completed publication. The marker is database freshness, not proof that the
+filesystem still matches the committed projection.
 
 All shipped tables are STRICT. The preference defaults to Home. The execution
 tables use partial and due-time indexes for one active job per root and bounded
@@ -71,7 +94,7 @@ Migrations are embedded from `crates/storage-sqlite/migrations/`. The runner
 checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
-are refused. Tests upgrade fixtures from every shipped version, v0 through v11,
+are refused. Tests upgrade fixtures from every shipped version,
 and cover preserving roots/preferences, converting legacy publication fields
 with checked bounds, and rolling back after a later failure.
 
@@ -100,8 +123,10 @@ regressions verify refusal and preservation of each destination artifact; a
 real hot-journal fixture proves that stale pages can replace Library with Home
 if recovery ignores the companion. Process
 termination evidence is not a hardware power-loss qualification.
-Projects, workflows, tombstones, notes, and FTS remain
-deferred to their owning slices. Migrations 003-005 provide durable execution,
+The logical `project` entity, tombstones, and FTS remain
+deferred to their owning slices; the v1 project note below is the first
+shipped note slice and is device-local until sync lands.
+Migrations 003-005 provide durable execution,
 a fenced staging/publication boundary, and the locator-key/identity integration
 contract; none of them activates production scanning. The Rust FLP parser
 selected in [ADR-002](docs/adr/002-flp-parser-process.md) lives in
@@ -178,6 +203,37 @@ Filesystem/parser work releases the shared database mutex; held Windows source
 and ancestor handles cover independent observation through commit. See the
 [worker documentation](crates/analysis-execution/README.md). Metadata UI,
 retry controls, production activation and performance qualification remain open.
+
+### Implemented persistent project note
+
+Migration 014 (file-numbered 014; see the ledger note above) adds
+`project_note`, the shipped v1 subset of the logical `project_note` model
+below. One row per `project_file_id` — the same interim keying as
+`project_board_state`, reused until the Phase 4 logical `project` entity
+exists — holds a plain-text heading (`title`, at most 200 characters) and
+`body` (at most 20,000 characters), a derived `plain_text` column
+(heading, blank line, body) rebuilt at write time for future search, a
+fixed `document_version` of 1, and `updated_at_ms` (UTC Unix milliseconds).
+Document v1 is text only: no HTML or markup is stored or rendered, and the
+client renders values as text, so the v1 sanitization rule is "bounded
+plain text without NUL", enforced in SQL checks, the storage writer, the
+desktop command, and the client adapter.
+
+`Database::get_project_note` returns the empty note (`updated_at_ms` null)
+for a known file with no stored note and `NotFound` for an unknown file.
+`Database::set_project_note` replaces the row in one IMMEDIATE transaction;
+saving a blank heading and body clears the row, so "no note" and "cleared
+note" are one durable state. Rescans publish the same `project_file` row
+and never write this table, so notes survive rescans and restarts; deleting
+the file row cascades the note. The desktop Board surface exposes exactly
+`get_project_note` and `set_project_note` (schema version 1,
+`deny_unknown_fields`, fixed diagnostics: unknown file is `not_found` with
+`unknown_board_project`, oversize or malformed input is
+`invalid_request`), permitted through `board.toml`. The Board card editor
+loads the note on open, saves through the same command, and shows loading,
+load-error/retry, saved/cleared, and save-error states. Rich titled
+sections, revision/conflict detection, FTS indexing of `plain_text`, sync
+classification, and rekeying to `project_id` remain deferred.
 
 ## Modeling principles
 
@@ -280,9 +336,20 @@ nullable `deleted_at_ms` unless explicitly immutable.
 
 `workflow_stage`
 
-- `id`, `name`, `rank_key`, `built_in_key` nullable
-- `is_terminal`, `is_archived_stage`
-- deletion is rejected while referenced unless a replacement stage is supplied
+- `id`, `name`, `rank_key`, `built_in_key` nullable (migration 013: `NULL`
+  for custom stages; the five seeded stages `ws_idea`..`ws_finished` keep
+  their stable non-null built-in keys, and renaming a stage never changes
+  its key)
+- `is_terminal`, `is_archived_stage` (retained in storage; the archived flag
+  is not exposed on the board response until archived-stage behavior exists,
+  and seeded/custom stages are created non-archived)
+- deletion is rejected while referenced unless a replacement stage is
+  supplied; with a replacement, referencing rows are reassigned and the
+  stage is deleted in one transaction. The last remaining stage cannot be
+  deleted
+- `rank_key` is unique and defines board order ascending (then `id`);
+  reorder renumbers densely from 0 inside one transaction using a temporary
+  offset, create appends at `max(rank_key) + 1`, and delete may leave gaps
 
 `project_file`
 
@@ -394,11 +461,18 @@ logical fields below remain proposals
 
 ### Project management
 
-`project_note`
+`project_note` — migration 014 ships the v1 subset below; the richer fields
+remain proposals
 
-- `project_id` unique
-- versioned structured-document JSON and derived plain text for search
-- sanitization schema version and base revision for conflict detection
+- `project_file_id` primary key (interim keying, as in `project_board_state`;
+  becomes the logical `project_id` when the Phase 4 entity exists)
+- `title` (heading, at most 200 characters) and `body` (at most 20,000
+  characters), plain text only in document version 1
+- derived `plain_text` for future search, rebuilt on every write
+- `document_version` fixed to 1 (the sanitization schema version: v1 stores
+  and renders text only)
+- `updated_at_ms`; base-revision conflict detection is deferred until a
+  second writer (sync/PWA) exists
 
 `journal_entry`
 

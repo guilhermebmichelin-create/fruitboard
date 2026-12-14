@@ -51,6 +51,16 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "012_board_workflow",
         sql: include_str!("../migrations/012_board_workflow.sql"),
     },
+    Migration {
+        name: "013_board_stage_configuration",
+        sql: include_str!("../migrations/013_board_stage_configuration.sql"),
+    },
+    // Numbered 014 because #471 claimed 013 first (now landed); see the
+    // header of 014_project_note.sql.
+    Migration {
+        name: "014_project_note",
+        sql: include_str!("../migrations/014_project_note.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]
@@ -125,6 +135,26 @@ pub(crate) fn apply(connection: &mut Connection, migrations: &[Migration]) -> Re
 }
 
 pub(crate) fn apply_observed(
+    connection: &mut Connection,
+    migrations: &[Migration],
+    before_commit: impl FnOnce(),
+) -> Result<()> {
+    // Table rebuilds (for example migration 013) follow the SQLite procedure:
+    // foreign-key enforcement must be off before BEGIN, because the pragma is
+    // a no-op inside a transaction. Disabling it for the migration transaction
+    // is safe because apply_in_transaction validates integrity (including a
+    // foreign-key check) before COMMIT, and enforcement is restored after.
+    // Migrations therefore must not rely on FK actions (CASCADE/RESTRICT)
+    // firing mid-migration; none of the shipped migrations do.
+    connection.pragma_update(None, "foreign_keys", false)?;
+    let result = apply_in_transaction(connection, migrations, before_commit);
+    let restore = connection.pragma_update(None, "foreign_keys", true);
+    result?;
+    restore?;
+    Ok(())
+}
+
+fn apply_in_transaction(
     connection: &mut Connection,
     migrations: &[Migration],
     before_commit: impl FnOnce(),

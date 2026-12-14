@@ -28,6 +28,14 @@
     "allow-get-board",
     "allow-set-board-stage",
     "allow-set-board-progress",
+    "allow-get-project-note",
+    "allow-set-project-note",
+    "allow-open-in-fl-studio",
+    "allow-open-containing-folder",
+    "allow-create-board-stage",
+    "allow-rename-board-stage",
+    "allow-reorder-board-stages",
+    "allow-delete-board-stage",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

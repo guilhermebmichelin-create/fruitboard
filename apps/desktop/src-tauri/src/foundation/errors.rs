@@ -68,6 +68,21 @@ pub(crate) enum DiagnosticCode {
     InvalidLibraryCursor,
     /// A library cursor/snapshot refers to a replaced committed snapshot.
     StaleLibraryCursor,
+    /// An open action named a project location the database cannot resolve.
+    UnknownProjectLocation,
+    /// The resolved project file no longer exists at its stored location.
+    ProjectFileMissing,
+    /// The resolved path is outside its authorized root or is a link/reparse.
+    ProjectPathNotAuthorized,
+    /// The displayed fingerprint no longer matches the stored project source.
+    ProjectSourceChanged,
+    /// No usable FL Studio association exists for `.flp` files.
+    FlStudioAssociationMissing,
+    /// The fixed OS program for an open action could not be started.
+    OsOpenFailed,
+    /// Open actions are not implemented for this operating system.
+    #[cfg_attr(windows, allow(dead_code))]
+    OpenActionUnsupportedPlatform,
     /// The scan-console poll-loop thread panicked and was contained; the
     /// host stopped claiming work.
     #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
@@ -83,6 +98,12 @@ pub(crate) enum DiagnosticCode {
     UnknownBoardStage,
     /// A board project reference does not exist.
     UnknownBoardProject,
+    /// A board stage deletion was rejected because projects still reference
+    /// the stage and no replacement stage was supplied.
+    BoardStageInUse,
+    /// A board stage configuration conflicted with the current stage set
+    /// (for example deleting the last stage or a stale reorder list).
+    BoardStageConflict,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -104,10 +125,19 @@ impl DiagnosticCode {
             Self::UnknownScanJob => "unknown_scan_job",
             Self::InvalidLibraryCursor => "invalid_library_cursor",
             Self::StaleLibraryCursor => "stale_library_cursor",
+            Self::UnknownProjectLocation => "unknown_project_location",
+            Self::ProjectFileMissing => "project_file_missing",
+            Self::ProjectPathNotAuthorized => "project_path_not_authorized",
+            Self::ProjectSourceChanged => "project_source_changed",
+            Self::FlStudioAssociationMissing => "fl_studio_association_missing",
+            Self::OsOpenFailed => "os_open_failed",
+            Self::OpenActionUnsupportedPlatform => "open_action_unsupported_platform",
             Self::ScanConsoleThreadPanicked => "scan_console_thread_panicked",
             Self::ScanConsoleStopped => "scan_console_stopped",
             Self::UnknownBoardStage => "unknown_board_stage",
             Self::UnknownBoardProject => "unknown_board_project",
+            Self::BoardStageInUse => "board_stage_in_use",
+            Self::BoardStageConflict => "board_stage_conflict",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
             Self::UnexpectedFailure => "unexpected_failure",
         }

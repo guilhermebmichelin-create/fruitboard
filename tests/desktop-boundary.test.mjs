@@ -122,6 +122,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const boardPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/board.toml",
   );
+  const openActionsPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/open-actions.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -150,6 +153,14 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-get-board",
     "allow-set-board-stage",
     "allow-set-board-progress",
+    "allow-get-project-note",
+    "allow-set-project-note",
+    "allow-open-in-fl-studio",
+    "allow-open-containing-folder",
+    "allow-create-board-stage",
+    "allow-rename-board-stage",
+    "allow-reorder-board-stages",
+    "allow-delete-board-stage",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
   ]);
@@ -191,8 +202,14 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
   }
+  for (const command of ["open_in_fl_studio", "open_containing_folder"]) {
+    assert.match(
+      openActionsPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+  }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
@@ -208,6 +225,12 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "get_board",
     "set_board_stage",
     "set_board_progress",
+    "create_board_stage",
+    "rename_board_stage",
+    "reorder_board_stages",
+    "delete_board_stage",
+    "get_project_note",
+    "set_project_note",
   ]) {
     assert.match(
       boardPermission,

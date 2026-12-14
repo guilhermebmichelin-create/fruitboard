@@ -1,16 +1,42 @@
-//! Board workflow state (migration 012 minimal slice).
+//! Board workflow state (migration 012 base, 013 stage configuration) and
+//! the persistent project note (migration 014).
 //!
-//! `workflow_stage` holds the five seeded sequencer lanes. Manual
-//! stage/progress live in `project_board_state`, keyed by `project_file_id`
+//! `workflow_stage` holds the five seeded sequencer lanes plus any custom
+//! stages added later. Manual stage/progress live in `project_board_state`,
+//! keyed by `project_file_id`
 //! (the smallest honest identity the shipped schema owns for a discovered
 //! file). Extracted facts stay in immutable `metadata_snapshot` payloads;
 //! this module only reads two display scalars (base tempo, FL time counter)
-//! for the Board cards and never writes them.
+//! for the Board cards and never writes them. The project note is
+//! user-authored text (heading plus body), so it lives here beside the
+//! other manual cells and is never derived from parsed facts.
 
 use crate::{Database, Result, StorageError};
+use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 
 pub const BOARD_STAGE_IDEA: &str = "ws_idea";
+
+/// Hard ceiling for cards returned from one workflow lane in a single Board
+/// read. The Board is a bounded read model: totals still report the exact lane
+/// count, but the IPC payload never materializes an unbounded project list.
+pub const BOARD_CARDS_PER_COLUMN_LIMIT: i64 = 100;
+
+/// Upper bound for a user-authored stage name, in characters. The desktop
+/// command layer and the client enforce the same bound before storage does.
+pub const MAX_BOARD_STAGE_NAME_CHARS: usize = 80;
+
+/// Upper bound on the number of board stages. Enforced at create time so a
+/// reorder request (a full permutation of stage ids) stays bounded.
+pub const MAX_BOARD_STAGES: usize = 256;
+
+/// Bounds for the v1 plain-text project note (migration 014). The SQL checks
+/// repeat them so a tampered writer cannot store more than the desktop
+/// command and the client accept.
+pub const MAX_PROJECT_NOTE_TITLE_CHARS: usize = 200;
+pub const MAX_PROJECT_NOTE_BODY_CHARS: usize = 20_000;
+/// Document version 1: plain-text heading (`title`) plus body, no markup.
+pub const PROJECT_NOTE_DOCUMENT_VERSION: i64 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,7 +44,8 @@ pub struct WorkflowStage {
     pub id: String,
     pub name: String,
     pub rank_key: i64,
-    pub built_in_key: String,
+    /// Stable key for the five seeded stages; `None` for custom stages.
+    pub built_in_key: Option<String>,
     pub is_terminal: bool,
     pub is_archived_stage: bool,
 }
@@ -42,6 +69,71 @@ pub struct BoardEntry {
     pub fl_time_ms: Option<i64>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardColumnCount {
+    pub stage_id: String,
+    pub total_count: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardRead {
+    pub entries: Vec<BoardEntry>,
+    pub columns: Vec<BoardColumnCount>,
+    pub total_projects: i64,
+    pub truncated: bool,
+}
+
+/// Latest successful publication reflected by the committed read model. When
+/// several roots have been scanned, the newest successful root wins; ties are
+/// resolved by root ID so the marker is deterministic.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardScanFreshness {
+    pub last_successful_at_ms: Option<i64>,
+    pub last_successful_generation: Option<i64>,
+    pub scanned_roots: i64,
+    pub total_roots: i64,
+}
+
+/// The one structured note for a project file (migration 014).
+///
+/// `updated_at_ms` is `None` exactly when no note row exists: the caller
+/// gets an empty note for a known file so the UI can offer a fresh editor
+/// without a second "not found" flavour. An unknown file is `NotFound`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectNote {
+    pub project_file_id: String,
+    pub title: String,
+    pub body: String,
+    pub updated_at_ms: Option<i64>,
+}
+
+impl ProjectNote {
+    fn empty(project_file_id: &str) -> Self {
+        Self {
+            project_file_id: project_file_id.to_owned(),
+            title: String::new(),
+            body: String::new(),
+            updated_at_ms: None,
+        }
+    }
+
+    /// Derived plain text kept beside the document for future search
+    /// (DATA_MODEL.md `project_note`): heading, blank line, body.
+    fn plain_text(title: &str, body: &str) -> String {
+        if title.is_empty() {
+            body.to_owned()
+        } else if body.is_empty() {
+            title.to_owned()
+        } else {
+            format!("{title}\n\n{body}")
+        }
+    }
+}
+
 fn stage_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkflowStage> {
     Ok(WorkflowStage {
         id: row.get(0)?,
@@ -51,6 +143,21 @@ fn stage_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkflowStage> {
         is_terminal: row.get::<_, i64>(4)? == 1,
         is_archived_stage: row.get::<_, i64>(5)? == 1,
     })
+}
+
+/// Ordering contract: stages sort by `rank_key` ascending, then `id`. Ranks
+/// are unique, so the id tiebreak only keeps a tampered ledger deterministic.
+/// Reorder renumbers densely to `0..n`; create appends at `max + 1`; delete
+/// may leave gaps, which do not affect the order.
+fn validated_stage_name(name: &str) -> Result<String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().count() > MAX_BOARD_STAGE_NAME_CHARS
+        || trimmed.chars().any(char::is_control)
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(trimmed.to_owned())
 }
 
 fn file_name_of(relative_path: &str) -> String {
@@ -109,6 +216,172 @@ impl Database {
         }
     }
 
+    fn select_stage(connection: &rusqlite::Connection, stage_id: &str) -> Result<WorkflowStage> {
+        connection
+            .query_row(
+                "SELECT id, name, rank_key, built_in_key, is_terminal, is_archived_stage
+                 FROM workflow_stage WHERE id = ?1",
+                [stage_id],
+                stage_from_row,
+            )
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
+                other => other.into(),
+            })
+    }
+
+    /// Adds a custom stage at the end of the board. Custom stages carry no
+    /// built-in key and are neither terminal nor archived.
+    pub fn create_workflow_stage(&mut self, name: &str) -> Result<WorkflowStage> {
+        let name = validated_stage_name(name)?;
+        self.transaction(|transaction| {
+            let stage_count: i64 =
+                transaction
+                    .query_row("SELECT count(*) FROM workflow_stage", [], |row| row.get(0))?;
+            if stage_count >= MAX_BOARD_STAGES as i64 {
+                return Err(StorageError::Conflict);
+            }
+            let max_rank: Option<i64> =
+                transaction.query_row("SELECT MAX(rank_key) FROM workflow_stage", [], |row| {
+                    row.get(0)
+                })?;
+            let rank_key = match max_rank {
+                None => 0,
+                Some(maximum) => maximum.checked_add(1).ok_or(StorageError::Conflict)?,
+            };
+            let id = format!("ws_{}", uuid::Uuid::now_v7());
+            transaction.execute(
+                "INSERT INTO workflow_stage
+                     (id, name, rank_key, built_in_key, is_terminal, is_archived_stage)
+                 VALUES (?1, ?2, ?3, NULL, 0, 0)",
+                rusqlite::params![id, name, rank_key],
+            )?;
+            Self::select_stage(transaction, &id)
+        })
+    }
+
+    /// Renames a stage. Only the name changes: the id, rank, built-in key,
+    /// and flags are untouched, so renaming a seeded stage cannot disturb
+    /// its identity.
+    pub fn rename_workflow_stage(&mut self, stage_id: &str, name: &str) -> Result<WorkflowStage> {
+        let name = validated_stage_name(name)?;
+        self.transaction(|transaction| {
+            Self::require_stage(transaction, stage_id)?;
+            transaction.execute(
+                "UPDATE workflow_stage SET name = ?1 WHERE id = ?2",
+                rusqlite::params![name, stage_id],
+            )?;
+            Self::select_stage(transaction, stage_id)
+        })
+    }
+
+    /// Reorders stages from a full permutation of the current stage ids.
+    /// Ranks are renumbered densely inside one transaction: every rank is
+    /// first shifted by a temporary offset above the current maximum (so no
+    /// intermediate value collides under the UNIQUE constraint), then each
+    /// stage receives its new index.
+    pub fn reorder_workflow_stages(
+        &mut self,
+        ordered_stage_ids: &[String],
+    ) -> Result<Vec<WorkflowStage>> {
+        self.transaction(|transaction| {
+            let mut current_statement = transaction
+                .prepare("SELECT id, rank_key FROM workflow_stage ORDER BY rank_key, id")?;
+            let current = current_statement
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(current_statement);
+
+            let current_ids: std::collections::BTreeSet<&str> =
+                current.iter().map(|(id, _)| id.as_str()).collect();
+            if ordered_stage_ids
+                .iter()
+                .any(|id| !current_ids.contains(id.as_str()))
+            {
+                return Err(StorageError::NotFound);
+            }
+            let requested: std::collections::BTreeSet<&str> =
+                ordered_stage_ids.iter().map(String::as_str).collect();
+            if requested.len() != ordered_stage_ids.len() || requested.len() != current.len() {
+                return Err(StorageError::Conflict);
+            }
+
+            let max_rank = current
+                .iter()
+                .map(|(_, rank_key)| *rank_key)
+                .max()
+                .unwrap_or(0);
+            let offset = max_rank.checked_add(1).ok_or(StorageError::Conflict)?;
+            if max_rank.checked_add(offset).is_none() {
+                return Err(StorageError::Conflict);
+            }
+            transaction.execute(
+                "UPDATE workflow_stage SET rank_key = rank_key + ?1",
+                [offset],
+            )?;
+            for (index, stage_id) in ordered_stage_ids.iter().enumerate() {
+                transaction.execute(
+                    "UPDATE workflow_stage SET rank_key = ?1 WHERE id = ?2",
+                    rusqlite::params![index as i64, stage_id],
+                )?;
+            }
+            let mut statement = transaction.prepare(
+                "SELECT id, name, rank_key, built_in_key, is_terminal, is_archived_stage
+                 FROM workflow_stage ORDER BY rank_key, id",
+            )?;
+            let stages = statement
+                .query_map([], stage_from_row)?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(stages)
+        })
+    }
+
+    /// Deletes a stage in one transaction. When projects still reference the
+    /// stage, a replacement must be supplied: every referencing row is moved
+    /// to it before the stage row is deleted, so a failure cannot leave
+    /// projects pointing at a missing stage. The board must always keep at
+    /// least one stage.
+    pub fn delete_workflow_stage(
+        &mut self,
+        stage_id: &str,
+        replacement_stage_id: Option<&str>,
+    ) -> Result<()> {
+        self.transaction(|transaction| {
+            Self::require_stage(transaction, stage_id)?;
+            if let Some(replacement) = replacement_stage_id {
+                if replacement == stage_id {
+                    return Err(StorageError::Conflict);
+                }
+                Self::require_stage(transaction, replacement)?;
+            }
+            let stage_count: i64 =
+                transaction
+                    .query_row("SELECT count(*) FROM workflow_stage", [], |row| row.get(0))?;
+            if stage_count <= 1 {
+                return Err(StorageError::Conflict);
+            }
+            let referenced: i64 = transaction.query_row(
+                "SELECT count(*) FROM project_board_state WHERE workflow_stage_id = ?1",
+                [stage_id],
+                |row| row.get(0),
+            )?;
+            if referenced > 0 && replacement_stage_id.is_none() {
+                return Err(StorageError::StageInUse);
+            }
+            if let Some(replacement) = replacement_stage_id {
+                transaction.execute(
+                    "UPDATE project_board_state SET workflow_stage_id = ?1
+                     WHERE workflow_stage_id = ?2",
+                    rusqlite::params![replacement, stage_id],
+                )?;
+            }
+            transaction.execute("DELETE FROM workflow_stage WHERE id = ?1", [stage_id])?;
+            Ok(())
+        })
+    }
+
     pub fn set_project_stage(&mut self, project_file_id: &str, stage_id: &str) -> Result<()> {
         self.transaction(|transaction| {
             Self::require_project_file(transaction, project_file_id)?;
@@ -140,8 +413,12 @@ impl Database {
                 "INSERT INTO project_board_state
                      (project_file_id, workflow_stage_id, progress_percent)
                  VALUES (?1,
-                         COALESCE((SELECT workflow_stage_id FROM project_board_state
-                                   WHERE project_file_id = ?1), 'ws_idea'),
+                         COALESCE(
+                             (SELECT workflow_stage_id FROM project_board_state
+                              WHERE project_file_id = ?1),
+                             (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                             (SELECT id FROM workflow_stage
+                              ORDER BY rank_key, id LIMIT 1)),
                          ?2)
                  ON CONFLICT (project_file_id)
                  DO UPDATE SET progress_percent = excluded.progress_percent",
@@ -161,8 +438,9 @@ impl Database {
     }
 
     pub fn get_project_board_state(&self, project_file_id: &str) -> Result<(String, Option<i64>)> {
-        let (stage, progress): (Option<String>, Option<i64>) = self
-            .connection
+        // workflow_stage_id is NOT NULL, so a committed row always names its
+        // stage; there is no implicit-default fallback to apply here.
+        self.connection
             .query_row(
                 "SELECT workflow_stage_id, progress_percent FROM project_board_state
                  WHERE project_file_id = ?1",
@@ -172,35 +450,58 @@ impl Database {
             .map_err(|error| match error {
                 rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
                 other => other.into(),
-            })?;
-        Ok((
-            stage.unwrap_or_else(|| BOARD_STAGE_IDEA.to_owned()),
-            progress,
-        ))
+            })
     }
 
-    /// Board read model: every tracked location (present and missing), with
-    /// its file-level manual stage/progress (defaulting to ideia) and the
-    /// current snapshot's display scalars when available. Detached history
-    /// (root removed) is excluded, mirroring the Library per-root read model.
-    pub fn list_board_entries(&self) -> Result<Vec<BoardEntry>> {
-        let mut statement = self.connection.prepare(
-            "SELECT fl.id, fl.project_file_id, fl.scan_root_id,
-                    sr.display_name, sr.canonical_path,
-                    fl.relative_path, fl.byte_size, fl.modified_at_ns, fl.presence,
-                    COALESCE(bs.workflow_stage_id, 'ws_idea'),
-                    bs.progress_percent,
-                    json_extract(ms.payload_json, '$.baseTempoBpm.value'),
-                    json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value')
-             FROM file_location AS fl
-             JOIN scan_root AS sr ON sr.id = fl.scan_root_id
-             JOIN project_file AS pf ON pf.id = fl.project_file_id
-             LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
-             LEFT JOIN metadata_snapshot AS ms ON ms.id = pf.current_metadata_snapshot_id
-             WHERE fl.scan_root_id IS NOT NULL
-             ORDER BY fl.relative_path COLLATE BINARY, fl.id",
-        )?;
-        let rows = statement.query_map([], |row| {
+    /// Bounded Board read model: at most
+    /// [`BOARD_CARDS_PER_COLUMN_LIMIT`] tracked locations per effective
+    /// workflow lane (present and missing), plus exact per-lane totals. A
+    /// missing manual cell defaults to ideia (or to the first stage if ideia
+    /// was deleted); an unknown stage (only possible through a tampered
+    /// ledger) falls back to the first stage by rank instead, so a card is
+    /// never hidden.
+    /// Detached history (root removed) is excluded, mirroring the
+    /// Library per-root read model.
+    pub fn read_board(&self) -> Result<BoardRead> {
+        let placeholder = "CASE WHEN ws.id IS NULL THEN \
+             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1) \
+             ELSE ws.id END";
+        let entries_sql = format!(
+            "WITH ranked AS (
+                 SELECT fl.id AS location_id, fl.project_file_id, fl.scan_root_id,
+                        sr.display_name, sr.canonical_path,
+                        fl.relative_path, fl.byte_size, fl.modified_at_ns, fl.presence,
+                        {placeholder} AS stage_id,
+                        bs.progress_percent,
+                        json_extract(ms.payload_json, '$.baseTempoBpm.value') AS bpm,
+                        json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value') AS fl_time_ms,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY {placeholder}
+                            ORDER BY fl.relative_path COLLATE BINARY, fl.id
+                        ) AS column_rank
+                 FROM file_location AS fl
+                 JOIN scan_root AS sr ON sr.id = fl.scan_root_id
+                 JOIN project_file AS pf ON pf.id = fl.project_file_id
+                 LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+                 LEFT JOIN workflow_stage AS ws
+                        ON ws.id = COALESCE(
+                            bs.workflow_stage_id,
+                            (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                            (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
+                 LEFT JOIN metadata_snapshot AS ms
+                        ON ms.id = pf.current_metadata_snapshot_id
+                 WHERE fl.scan_root_id IS NOT NULL
+             )
+             SELECT location_id, project_file_id, scan_root_id,
+                    display_name, canonical_path, relative_path, byte_size,
+                    modified_at_ns, presence, stage_id, progress_percent,
+                    bpm, fl_time_ms
+             FROM ranked
+             WHERE column_rank <= ?1
+             ORDER BY stage_id, relative_path COLLATE BINARY, location_id"
+        );
+        let mut statement = self.connection.prepare(&entries_sql)?;
+        let rows = statement.query_map([BOARD_CARDS_PER_COLUMN_LIMIT], |row| {
             let relative_path: String = row.get(5)?;
             Ok(BoardEntry {
                 location_id: row.get(0)?,
@@ -219,11 +520,231 @@ impl Database {
                 fl_time_ms: row.get::<_, Option<i64>>(12)?,
             })
         })?;
-        let mut entries = Vec::new();
-        for row in rows {
-            entries.push(row?);
+        let entries = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let counts_sql = format!(
+            "SELECT {placeholder} AS stage_id, count(*)
+             FROM file_location AS fl
+             JOIN scan_root AS sr ON sr.id = fl.scan_root_id
+             JOIN project_file AS pf ON pf.id = fl.project_file_id
+             LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+             LEFT JOIN workflow_stage AS ws
+                    ON ws.id = COALESCE(
+                            bs.workflow_stage_id,
+                            (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                            (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
+             WHERE fl.scan_root_id IS NOT NULL
+             GROUP BY stage_id
+             ORDER BY stage_id"
+        );
+        let mut statement = self.connection.prepare(&counts_sql)?;
+        let columns = statement
+            .query_map([], |row| {
+                Ok(BoardColumnCount {
+                    stage_id: row.get(0)?,
+                    total_count: row.get(1)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let total_projects = columns.iter().fold(0_i64, |total, column| {
+            total.saturating_add(column.total_count)
+        });
+        let truncated = columns
+            .iter()
+            .any(|column| column.total_count > BOARD_CARDS_PER_COLUMN_LIMIT);
+        Ok(BoardRead {
+            entries,
+            columns,
+            total_projects,
+            truncated,
+        })
+    }
+
+    /// Single committed Board card for a project file. Mutation replies use
+    /// this instead of scanning the bounded Board page, so a card beyond the
+    /// per-lane limit still returns after a stage/progress write.
+    pub fn get_board_entry(&self, project_file_id: &str) -> Result<BoardEntry> {
+        if project_file_id.is_empty() || project_file_id.contains('\0') {
+            return Err(StorageError::NotFound);
         }
-        Ok(entries)
+        self.connection
+            .query_row(
+                "SELECT fl.id, fl.project_file_id, fl.scan_root_id,
+                        sr.display_name, sr.canonical_path,
+                        fl.relative_path, fl.byte_size, fl.modified_at_ns, fl.presence,
+                        CASE WHEN ws.id IS NULL THEN
+                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1)
+                             ELSE ws.id END,
+                        bs.progress_percent,
+                        json_extract(ms.payload_json, '$.baseTempoBpm.value'),
+                        json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value')
+                 FROM file_location AS fl
+                 JOIN scan_root AS sr ON sr.id = fl.scan_root_id
+                 JOIN project_file AS pf ON pf.id = fl.project_file_id
+                 LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+                 LEFT JOIN workflow_stage AS ws
+                        ON ws.id = COALESCE(
+                            bs.workflow_stage_id,
+                            (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                            (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
+                 LEFT JOIN metadata_snapshot AS ms
+                        ON ms.id = pf.current_metadata_snapshot_id
+                 WHERE fl.scan_root_id IS NOT NULL AND fl.project_file_id = ?1
+                 ORDER BY fl.relative_path COLLATE BINARY, fl.id
+                 LIMIT 1",
+                [project_file_id],
+                |row| {
+                    let relative_path: String = row.get(5)?;
+                    Ok(BoardEntry {
+                        location_id: row.get(0)?,
+                        project_file_id: row.get(1)?,
+                        scan_root_id: row.get(2)?,
+                        root_display_name: row.get(3)?,
+                        root_canonical_path: row.get(4)?,
+                        file_name: file_name_of(&relative_path),
+                        relative_path,
+                        byte_size: row.get::<_, i64>(6).map(|value| value as u64)?,
+                        modified_at_ns: row.get(7)?,
+                        presence: row.get(8)?,
+                        stage_id: row.get(9)?,
+                        progress_percent: row.get(10)?,
+                        bpm: row.get::<_, Option<f64>>(11)?,
+                        fl_time_ms: row.get::<_, Option<i64>>(12)?,
+                    })
+                },
+            )
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
+                other => other.into(),
+            })
+    }
+
+    /// Freshness marker for the committed Board projection. `scanned_roots`
+    /// counts roots that have at least one successful publication; the latest
+    /// one supplies the reported generation. No filesystem probing happens
+    /// here: this is database freshness, not proof of current disk contents.
+    pub fn board_scan_freshness(&self) -> Result<BoardScanFreshness> {
+        let (scanned_roots, total_roots): (i64, i64) = self.connection.query_row(
+            "SELECT count(CASE WHEN last_successful_at_ms IS NOT NULL THEN 1 END),
+                    count(*)
+             FROM scan_root",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        let latest = self
+            .connection
+            .query_row(
+                "SELECT last_successful_at_ms, last_successful_generation
+                 FROM scan_root
+                 WHERE last_successful_at_ms IS NOT NULL
+                 ORDER BY last_successful_at_ms DESC, id ASC
+                 LIMIT 1",
+                [],
+                |row| Ok((row.get::<_, Option<i64>>(0)?, row.get::<_, Option<i64>>(1)?)),
+            )
+            .optional()?;
+        let (last_successful_at_ms, last_successful_generation) = latest.unwrap_or((None, None));
+        Ok(BoardScanFreshness {
+            last_successful_at_ms,
+            last_successful_generation,
+            scanned_roots,
+            total_roots,
+        })
+    }
+
+    /// The persisted note for one project file, or an empty note when the
+    /// file is known but has none yet. Unknown files are `NotFound`, the
+    /// same fixed diagnostic the Board stage/progress writes use.
+    pub fn get_project_note(&self, project_file_id: &str) -> Result<ProjectNote> {
+        Self::require_project_file(&self.connection, project_file_id)?;
+        let row = self
+            .connection
+            .query_row(
+                "SELECT title, body, updated_at_ms FROM project_note
+                 WHERE project_file_id = ?1",
+                [project_file_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        Ok(match row {
+            Some((title, body, updated_at_ms)) => ProjectNote {
+                project_file_id: project_file_id.to_owned(),
+                title,
+                body,
+                updated_at_ms: Some(updated_at_ms),
+            },
+            None => ProjectNote::empty(project_file_id),
+        })
+    }
+
+    /// Replace the note for one project file in one transaction.
+    ///
+    /// Saving a title and body that are both blank (after trimming) clears
+    /// the note: the row is deleted and the empty note is returned, so
+    /// "no note" and "cleared note" are the same durable state. Otherwise
+    /// the heading is stored trimmed, the body as written, the derived
+    /// plain text is rebuilt, and `updated_at_ms` (UTC Unix milliseconds,
+    /// supplied by the native caller) replaces the previous stamp. Rescans
+    /// publish the same `project_file` row and never write this table, so a
+    /// note survives rescans; deleting the file row cascades the note away.
+    pub fn set_project_note(
+        &mut self,
+        project_file_id: &str,
+        title: &str,
+        body: &str,
+        updated_at_ms: i64,
+    ) -> Result<ProjectNote> {
+        if title.contains('\0')
+            || body.contains('\0')
+            || title.chars().count() > MAX_PROJECT_NOTE_TITLE_CHARS
+            || body.chars().count() > MAX_PROJECT_NOTE_BODY_CHARS
+            || updated_at_ms < 0
+        {
+            return Err(StorageError::Conflict);
+        }
+        let title = title.trim();
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            if title.is_empty() && body.trim().is_empty() {
+                transaction.execute(
+                    "DELETE FROM project_note WHERE project_file_id = ?1",
+                    [project_file_id],
+                )?;
+                return Ok(ProjectNote::empty(project_file_id));
+            }
+            let plain_text = ProjectNote::plain_text(title, body);
+            transaction.execute(
+                "INSERT INTO project_note
+                     (project_file_id, title, body, plain_text, document_version, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT (project_file_id)
+                 DO UPDATE SET title = excluded.title,
+                               body = excluded.body,
+                               plain_text = excluded.plain_text,
+                               document_version = excluded.document_version,
+                               updated_at_ms = excluded.updated_at_ms",
+                rusqlite::params![
+                    project_file_id,
+                    title,
+                    body,
+                    plain_text,
+                    PROJECT_NOTE_DOCUMENT_VERSION,
+                    updated_at_ms
+                ],
+            )?;
+            Ok(ProjectNote {
+                project_file_id: project_file_id.to_owned(),
+                title: title.to_owned(),
+                body: body.to_owned(),
+                updated_at_ms: Some(updated_at_ms),
+            })
+        })
     }
 }
 
@@ -262,10 +783,22 @@ mod tests {
     }
 
     fn stage_scan(database: &mut Database, root_id: &str, files: &[(&str, u64, i64)]) {
-        database.begin_scan_session("board-session", 1).unwrap();
-        database.enqueue_scan(root_id, ScanKind::Manual, 2).unwrap();
+        stage_scan_with_session(database, root_id, files, "board-session", 1);
+    }
+
+    fn stage_scan_with_session(
+        database: &mut Database,
+        root_id: &str,
+        files: &[(&str, u64, i64)],
+        session_id: &str,
+        base_ms: i64,
+    ) {
+        database.begin_scan_session(session_id, base_ms).unwrap();
+        database
+            .enqueue_scan(root_id, ScanKind::Manual, base_ms + 1)
+            .unwrap();
         let lease = database
-            .lease_next_scan("board-session", 3, 100)
+            .lease_next_scan(session_id, base_ms + 2, base_ms + 100)
             .unwrap()
             .unwrap();
         database
@@ -273,7 +806,7 @@ mod tests {
                 &lease.run.id,
                 &lease.run.session_id,
                 &lease.run.lease_token,
-                4,
+                base_ms + 3,
             )
             .unwrap();
         let observations = files
@@ -291,7 +824,7 @@ mod tests {
                 &lease.run.id,
                 &lease.run.session_id,
                 &lease.run.lease_token,
-                5,
+                base_ms + 4,
                 &observations,
             )
             .unwrap();
@@ -300,7 +833,7 @@ mod tests {
                 &lease.run.id,
                 &lease.run.session_id,
                 &lease.run.lease_token,
-                6,
+                base_ms + 5,
             )
             .unwrap();
     }
@@ -341,9 +874,15 @@ mod tests {
         assert_eq!(
             stages
                 .iter()
-                .map(|stage| stage.built_in_key.as_str())
+                .map(|stage| stage.built_in_key.as_deref())
                 .collect::<Vec<_>>(),
-            vec!["idea", "sketch", "arrangement", "mix", "finished"]
+            vec![
+                Some("idea"),
+                Some("sketch"),
+                Some("arrangement"),
+                Some("mix"),
+                Some("finished")
+            ]
         );
         assert_eq!(
             stages
@@ -403,12 +942,27 @@ mod tests {
             .unwrap();
         stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
 
-        let entries = database.list_board_entries().unwrap();
-        assert_eq!(entries.len(), 1);
+        let read = database.read_board().unwrap();
+        assert_eq!(read.entries.len(), 1);
+        let entries = &read.entries;
         assert_eq!(entries[0].stage_id, "ws_idea");
         assert_eq!(entries[0].progress_percent, None);
         assert_eq!(entries[0].presence, "present");
         assert_eq!(entries[0].file_name, "song.flp");
+        assert_eq!(read.total_projects, 1);
+        assert_eq!(
+            read.columns,
+            vec![BoardColumnCount {
+                stage_id: "ws_idea".to_owned(),
+                total_count: 1,
+            }]
+        );
+        assert!(!read.truncated);
+        let freshness = database.board_scan_freshness().unwrap();
+        assert_eq!(freshness.last_successful_at_ms, Some(6));
+        assert_eq!(freshness.last_successful_generation, Some(1));
+        assert_eq!(freshness.scanned_roots, 1);
+        assert_eq!(freshness.total_roots, 1);
 
         let project_file_id = entries[0].project_file_id.clone();
         database
@@ -463,6 +1017,133 @@ mod tests {
     }
 
     #[test]
+    fn board_read_is_bounded_per_column_and_reports_exact_totals() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        let files = (0..=BOARD_CARDS_PER_COLUMN_LIMIT)
+            .map(|index| (format!("song-{index:03}.flp"), 10_u64, index))
+            .collect::<Vec<_>>();
+        let observations = files
+            .iter()
+            .map(|(path, size, modified)| (path.as_str(), *size, *modified))
+            .collect::<Vec<_>>();
+        stage_scan(&mut database, &root.id, &observations);
+
+        let read = database.read_board().unwrap();
+        assert_eq!(
+            read.entries.len(),
+            usize::try_from(BOARD_CARDS_PER_COLUMN_LIMIT).unwrap()
+        );
+        assert_eq!(read.total_projects, BOARD_CARDS_PER_COLUMN_LIMIT + 1);
+        assert!(read.truncated);
+        assert_eq!(
+            read.columns,
+            vec![BoardColumnCount {
+                stage_id: "ws_idea".to_owned(),
+                total_count: BOARD_CARDS_PER_COLUMN_LIMIT + 1,
+            }]
+        );
+        // The last path sorts beyond the bounded page but remains addressable
+        // for a mutation reply.
+        let project_file_id: String = database
+            .connection
+            .query_row(
+                "SELECT project_file_id FROM file_location WHERE relative_path = 'song-100.flp'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(
+            read.entries
+                .iter()
+                .all(|entry| entry.project_file_id != project_file_id)
+        );
+        let single = database.get_board_entry(&project_file_id).unwrap();
+        assert_eq!(single.relative_path, "song-100.flp");
+        assert_eq!(single.file_name, "song-100.flp");
+    }
+
+    #[test]
+    fn board_freshness_reports_no_scan_and_latest_root_generation() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let empty = database.board_scan_freshness().unwrap();
+        assert_eq!(empty.last_successful_at_ms, None);
+        assert_eq!(empty.last_successful_generation, None);
+        assert_eq!(empty.scanned_roots, 0);
+        assert_eq!(empty.total_roots, 0);
+
+        let first = database.add_scan_root("First", "C:\\Music\\First").unwrap();
+        let second = database
+            .add_scan_root("Second", "C:\\Music\\Second")
+            .unwrap();
+        stage_scan(&mut database, &first.id, &[("first.flp", 10, 1)]);
+        database
+            .connection
+            .execute(
+                "UPDATE scan_root SET last_successful_at_ms = 99,
+                        last_successful_generation = 4
+                 WHERE id = ?1",
+                [&second.id],
+            )
+            .unwrap();
+        let freshness = database.board_scan_freshness().unwrap();
+        assert_eq!(freshness.last_successful_at_ms, Some(99));
+        assert_eq!(freshness.last_successful_generation, Some(4));
+        assert_eq!(freshness.scanned_roots, 2);
+        assert_eq!(freshness.total_roots, 2);
+    }
+
+    #[test]
+    fn board_single_card_lookup_returns_moved_card() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(
+            &mut database,
+            &root.id,
+            &[("a.flp", 10, 10), ("b.flp", 11, 11)],
+        );
+
+        let entries = database.read_board().unwrap().entries;
+        assert_eq!(entries.len(), 2);
+        let target = entries
+            .iter()
+            .find(|entry| entry.relative_path == "b.flp")
+            .expect("seeded b.flp");
+        let single = database.get_board_entry(&target.project_file_id).unwrap();
+        assert_eq!(single.project_file_id, target.project_file_id);
+        assert_eq!(single.relative_path, "b.flp");
+        assert_eq!(single.file_name, "b.flp");
+        assert_eq!(single.stage_id, "ws_idea");
+
+        database
+            .set_project_stage(&target.project_file_id, "ws_mix")
+            .unwrap();
+        let moved = database.get_board_entry(&target.project_file_id).unwrap();
+        assert_eq!(moved.stage_id, "ws_mix");
+        assert_eq!(moved.project_file_id, target.project_file_id);
+
+        assert!(matches!(
+            database.get_board_entry("missing-file"),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.get_board_entry(""),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.get_board_entry("a\0b"),
+            Err(StorageError::NotFound)
+        ));
+    }
+
+    #[test]
     fn board_stage_reference_is_restrict_and_file_cascade_cleans_state() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
@@ -470,7 +1151,7 @@ mod tests {
             .add_scan_root("Projects", "C:\\Music\\Projects")
             .unwrap();
         stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
-        let project_file_id = database.list_board_entries().unwrap()[0]
+        let project_file_id = database.read_board().unwrap().entries[0]
             .project_file_id
             .clone();
         database
@@ -500,5 +1181,498 @@ mod tests {
             database.get_project_board_state(&project_file_id),
             Err(StorageError::NotFound)
         ));
+    }
+
+    #[test]
+    fn upgrades_v12_to_v13_preserving_rows_references_and_seeded_stages() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let project_file_id;
+        {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..12]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
+            project_file_id = fixture.read_board().unwrap().entries[0]
+                .project_file_id
+                .clone();
+            fixture
+                .set_project_stage(&project_file_id, "ws_mix")
+                .unwrap();
+            fixture
+                .set_project_progress(&project_file_id, Some(40))
+                .unwrap();
+            // A name changed before the upgrade must survive it untouched.
+            fixture
+                .connection
+                .execute(
+                    "UPDATE workflow_stage SET name = 'mixagem' WHERE id = 'ws_mix'",
+                    [],
+                )
+                .unwrap();
+        }
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        let stages = database.list_workflow_stages().unwrap();
+        assert_eq!(stages.len(), 5);
+        let mix = stages.iter().find(|stage| stage.id == "ws_mix").unwrap();
+        assert_eq!(mix.name, "mixagem");
+        assert_eq!(mix.built_in_key.as_deref(), Some("mix"));
+        assert_eq!(mix.rank_key, 3);
+        // The manual cell still resolves to the same stage and progress.
+        assert_eq!(
+            database.get_project_board_state(&project_file_id).unwrap(),
+            ("ws_mix".to_owned(), Some(40))
+        );
+        // The rebuilt table accepts custom stages with a NULL built-in key.
+        let custom = database.create_workflow_stage("revisão").unwrap();
+        assert_eq!(custom.built_in_key, None);
+    }
+
+    #[test]
+    fn custom_stage_add_rename_and_reorder_preserve_identity_and_unique_ranks() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+
+        let custom = database.create_workflow_stage("  revisão  ").unwrap();
+        assert!(custom.id.starts_with("ws_"));
+        assert_eq!(custom.name, "revisão");
+        assert_eq!(custom.built_in_key, None);
+        assert!(!custom.is_terminal);
+        assert!(!custom.is_archived_stage);
+        assert_eq!(custom.rank_key, 5);
+        assert_eq!(database.list_workflow_stages().unwrap().len(), 6);
+
+        // Renaming a seeded stage never perturbs its built-in key or rank.
+        let renamed_mix = database.rename_workflow_stage("ws_mix", "mixagem").unwrap();
+        assert_eq!(renamed_mix.name, "mixagem");
+        assert_eq!(renamed_mix.built_in_key.as_deref(), Some("mix"));
+        assert_eq!(renamed_mix.rank_key, 3);
+
+        let renamed = database
+            .rename_workflow_stage(&custom.id, "revisão final")
+            .unwrap();
+        assert_eq!(renamed.built_in_key, None);
+        assert_eq!(renamed.rank_key, 5);
+
+        for invalid in ["", "   ", &"x".repeat(MAX_BOARD_STAGE_NAME_CHARS + 1)] {
+            assert!(matches!(
+                database.create_workflow_stage(invalid),
+                Err(StorageError::InvalidSchema)
+            ));
+            assert!(matches!(
+                database.rename_workflow_stage(&custom.id, invalid),
+                Err(StorageError::InvalidSchema)
+            ));
+        }
+        assert!(matches!(
+            database.rename_workflow_stage("ws_unknown", "nome"),
+            Err(StorageError::NotFound)
+        ));
+
+        // Reorder the custom stage first, then the seeded order reversed.
+        let ordered = vec![
+            custom.id.clone(),
+            "ws_finished".to_owned(),
+            "ws_mix".to_owned(),
+            "ws_arrangement".to_owned(),
+            "ws_sketch".to_owned(),
+            "ws_idea".to_owned(),
+        ];
+        let reordered = database.reorder_workflow_stages(&ordered).unwrap();
+        assert_eq!(
+            reordered
+                .iter()
+                .map(|stage| stage.id.as_str())
+                .collect::<Vec<_>>(),
+            ordered.iter().map(String::as_str).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            reordered
+                .iter()
+                .map(|stage| stage.rank_key)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 4, 5]
+        );
+
+        // Duplicate, incomplete, and unknown permutations are rejected and
+        // leave the committed order untouched.
+        let mut duplicated = ordered.clone();
+        duplicated[1] = duplicated[0].clone();
+        assert!(matches!(
+            database.reorder_workflow_stages(&duplicated),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.reorder_workflow_stages(&ordered[..5]),
+            Err(StorageError::Conflict)
+        ));
+        let mut unknown = ordered.clone();
+        unknown[0] = "ws_unknown".to_owned();
+        assert!(matches!(
+            database.reorder_workflow_stages(&unknown),
+            Err(StorageError::NotFound)
+        ));
+        assert_eq!(
+            database
+                .list_workflow_stages()
+                .unwrap()
+                .iter()
+                .map(|stage| stage.id.as_str())
+                .collect::<Vec<_>>(),
+            ordered.iter().map(String::as_str).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn delete_stage_without_replacement_is_rejected_and_with_replacement_moves_rows() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        database
+            .set_project_stage(&project_file_id, "ws_mix")
+            .unwrap();
+        database
+            .set_project_progress(&project_file_id, Some(40))
+            .unwrap();
+
+        // Referenced stage, no replacement: rejected, nothing moves.
+        assert!(matches!(
+            database.delete_workflow_stage("ws_mix", None),
+            Err(StorageError::StageInUse)
+        ));
+        // The stage cannot be replaced by itself or by an unknown stage.
+        assert!(matches!(
+            database.delete_workflow_stage("ws_mix", Some("ws_mix")),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.delete_workflow_stage("ws_mix", Some("ws_unknown")),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.delete_workflow_stage("ws_unknown", None),
+            Err(StorageError::NotFound)
+        ));
+        assert_eq!(
+            database.get_project_board_state(&project_file_id).unwrap(),
+            ("ws_mix".to_owned(), Some(40))
+        );
+
+        // With a replacement, rows move and the stage disappears together.
+        database
+            .delete_workflow_stage("ws_mix", Some("ws_sketch"))
+            .unwrap();
+        assert_eq!(
+            database.get_project_board_state(&project_file_id).unwrap(),
+            ("ws_sketch".to_owned(), Some(40))
+        );
+        assert!(
+            database
+                .list_workflow_stages()
+                .unwrap()
+                .iter()
+                .all(|stage| stage.id != "ws_mix")
+        );
+
+        // An unreferenced stage needs no replacement.
+        database.delete_workflow_stage("ws_finished", None).unwrap();
+        assert!(
+            database
+                .list_workflow_stages()
+                .unwrap()
+                .iter()
+                .all(|stage| stage.id != "ws_finished")
+        );
+    }
+
+    #[test]
+    fn delete_rejects_removing_the_last_stage_and_default_falls_back_without_idea() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        for stage_id in ["ws_sketch", "ws_arrangement", "ws_mix", "ws_finished"] {
+            database.delete_workflow_stage(stage_id, None).unwrap();
+        }
+        assert!(matches!(
+            database.delete_workflow_stage("ws_idea", None),
+            Err(StorageError::Conflict)
+        ));
+        assert_eq!(database.list_workflow_stages().unwrap().len(), 1);
+
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        database
+            .delete_workflow_stage("ws_idea", Some("ws_sketch"))
+            .unwrap();
+        // Untracked files now default to the first remaining stage instead
+        // of the deleted ideia lane.
+        assert_eq!(
+            database.read_board().unwrap().entries[0].stage_id,
+            "ws_sketch"
+        );
+        database
+            .set_project_progress(&project_file_id, Some(10))
+            .unwrap();
+        assert_eq!(
+            database.get_project_board_state(&project_file_id).unwrap(),
+            ("ws_sketch".to_owned(), Some(10))
+        );
+    }
+
+    #[test]
+    fn create_rejects_beyond_the_max_stage_count() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        for index in 0..(MAX_BOARD_STAGES - 5) {
+            database
+                .connection
+                .execute(
+                    "INSERT INTO workflow_stage
+                         (id, name, rank_key, built_in_key, is_terminal, is_archived_stage)
+                     VALUES (?1, 'fill', ?2, NULL, 0, 0)",
+                    rusqlite::params![format!("ws_fill_{index}"), 1000 + index as i64],
+                )
+                .unwrap();
+        }
+        assert_eq!(
+            database.list_workflow_stages().unwrap().len(),
+            MAX_BOARD_STAGES
+        );
+        assert!(matches!(
+            database.create_workflow_stage("overflow"),
+            Err(StorageError::Conflict)
+        ));
+    }
+    fn seeded_project_file(database: &mut Database) -> (String, String) {
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        (root.id, project_file_id)
+    }
+
+    #[test]
+    fn project_note_roundtrips_survives_restart_and_rescan_then_clears() {
+        let directory = BoardTestDirectory::new();
+        let (root_id, project_file_id) = {
+            let mut database = Database::open(directory.path()).unwrap();
+            let (root_id, project_file_id) = seeded_project_file(&mut database);
+            // A known file without a note reads as the empty note.
+            assert_eq!(
+                database.get_project_note(&project_file_id).unwrap(),
+                ProjectNote::empty(&project_file_id)
+            );
+            let saved = database
+                .set_project_note(
+                    &project_file_id,
+                    "  Bassline ideas  ",
+                    "Second bar needs a shorter tail.",
+                    1_700_000_000_000,
+                )
+                .unwrap();
+            assert_eq!(saved.title, "Bassline ideas");
+            assert_eq!(saved.body, "Second bar needs a shorter tail.");
+            assert_eq!(saved.updated_at_ms, Some(1_700_000_000_000));
+            // The derived plain text is heading, blank line, body.
+            let plain_text: String = database
+                .connection
+                .query_row(
+                    "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                    [&project_file_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                plain_text,
+                "Bassline ideas\n\nSecond bar needs a shorter tail."
+            );
+            let version: i64 = database
+                .connection
+                .query_row(
+                    "SELECT document_version FROM project_note WHERE project_file_id = ?1",
+                    [&project_file_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(version, PROJECT_NOTE_DOCUMENT_VERSION);
+            (root_id, project_file_id)
+        };
+
+        // Restart: reopening the same directory keeps the note, and a
+        // rescan publishing the same file does not touch it.
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap().title,
+            "Bassline ideas"
+        );
+        stage_scan_with_session(
+            &mut database,
+            &root_id,
+            &[("song.flp", 10, 10)],
+            "board-session-2",
+            100,
+        );
+        let after_rescan = database.get_project_note(&project_file_id).unwrap();
+        assert_eq!(after_rescan.title, "Bassline ideas");
+        assert_eq!(after_rescan.body, "Second bar needs a shorter tail.");
+
+        // Overwriting replaces the stamp; saving blank clears the row.
+        let overwritten = database
+            .set_project_note(&project_file_id, "Refined", "", 1_700_000_005_000)
+            .unwrap();
+        assert_eq!(overwritten.updated_at_ms, Some(1_700_000_005_000));
+        let cleared = database
+            .set_project_note(&project_file_id, "  ", " \n ", 1_700_000_010_000)
+            .unwrap();
+        assert_eq!(cleared, ProjectNote::empty(&project_file_id));
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            ProjectNote::empty(&project_file_id)
+        );
+        let rows: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn project_note_rejects_unknown_file_oversize_and_nul_without_writing() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        database
+            .set_project_note(&project_file_id, "Kept", "Body", 10)
+            .unwrap();
+
+        assert!(matches!(
+            database.get_project_note("missing-file"),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.set_project_note("missing-file", "T", "B", 11),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.set_project_note(
+                &project_file_id,
+                &"x".repeat(MAX_PROJECT_NOTE_TITLE_CHARS + 1),
+                "B",
+                11
+            ),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(
+                &project_file_id,
+                "T",
+                &"x".repeat(MAX_PROJECT_NOTE_BODY_CHARS + 1),
+                11
+            ),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "T\0T", "B", 11),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "T", "B", -1),
+            Err(StorageError::Conflict)
+        ));
+        // The exact bounds are accepted.
+        let at_bounds = database
+            .set_project_note(
+                &project_file_id,
+                &"t".repeat(MAX_PROJECT_NOTE_TITLE_CHARS),
+                &"b".repeat(MAX_PROJECT_NOTE_BODY_CHARS),
+                12,
+            )
+            .unwrap();
+        assert_eq!(
+            at_bounds.title.chars().count(),
+            MAX_PROJECT_NOTE_TITLE_CHARS
+        );
+        assert_eq!(at_bounds.body.chars().count(), MAX_PROJECT_NOTE_BODY_CHARS);
+        // The at-bounds save is what is stored now; the rejected writes
+        // above never reached the table.
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            at_bounds
+        );
+    }
+
+    #[test]
+    fn project_note_cascades_when_the_file_row_is_removed() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        database
+            .set_project_note(&project_file_id, "T", "B", 10)
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "DELETE FROM file_location WHERE project_file_id = ?1",
+                [&project_file_id],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute("DELETE FROM project_file WHERE id = ?1", [&project_file_id])
+            .unwrap();
+        assert!(matches!(
+            database.get_project_note(&project_file_id),
+            Err(StorageError::NotFound)
+        ));
+        let rows: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn upgrades_v12_to_latest_preserving_board_rows() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..12]).unwrap();
+            fixture.set_startup_view(crate::StartupView::Board).unwrap();
+            seeded_project_file(&mut fixture).1
+        };
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        assert_eq!(database.startup_view().unwrap(), crate::StartupView::Board);
+        assert_eq!(database.read_board().unwrap().entries.len(), 1);
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            ProjectNote::empty(&project_file_id)
+        );
+        database
+            .set_project_note(&project_file_id, "After upgrade", "Note", 20)
+            .unwrap();
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap().title,
+            "After upgrade"
+        );
     }
 }

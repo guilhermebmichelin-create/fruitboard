@@ -1148,7 +1148,7 @@ pub(crate) fn unix_ns_to_rfc3339(nanoseconds: i64) -> String {
 }
 
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
-fn unix_ms_to_rfc3339(milliseconds: i64) -> String {
+pub(crate) fn unix_ms_to_rfc3339(milliseconds: i64) -> String {
     unix_ns_to_rfc3339(milliseconds.saturating_mul(1_000_000))
 }
 

@@ -1,10 +1,17 @@
 export type BoardPresence = "present" | "missing";
 
+/** Mirrors `MAX_BOARD_STAGE_NAME_CHARS` in the storage crate. */
+export const BOARD_STAGE_NAME_MAX_LENGTH = 80;
+
+/** Mirrors `MAX_BOARD_STAGES` in the storage crate. */
+export const BOARD_STAGE_MAX_COUNT = 256;
+
 export interface BoardStage {
   readonly id: string;
   readonly name: string;
   readonly rankKey: number;
-  readonly builtInKey: string;
+  /** Stable key of a seeded stage; `null` for custom stages. */
+  readonly builtInKey: string | null;
   readonly isTerminal: boolean;
 }
 
@@ -24,9 +31,46 @@ export interface BoardProject {
   readonly flTimeMs: string | null;
 }
 
+export interface BoardStageCount {
+  readonly stageId: string;
+  readonly totalCount: number;
+}
+
+export interface BoardFreshness {
+  /** Snapshot instant for this read, as UTC RFC 3339. */
+  readonly generatedAt: string;
+  /** Newest completed publication reflected by the committed read model. */
+  readonly lastSuccessfulScanAt: string | null;
+  readonly lastSuccessfulGeneration: number | null;
+  readonly scannedRoots: number;
+  readonly totalRoots: number;
+  /** Hard per-lane card ceiling applied by the native read. */
+  readonly cardLimit: number;
+}
+
 export interface BoardData {
   readonly stages: readonly BoardStage[];
   readonly projects: readonly BoardProject[];
+  readonly counts: readonly BoardStageCount[];
+  readonly totalProjects: number;
+  readonly truncated: boolean;
+  readonly freshness: BoardFreshness;
+}
+
+/** Bounds mirror the storage writer and the desktop command (migration 014). */
+export const PROJECT_NOTE_TITLE_MAX_LENGTH = 200;
+export const PROJECT_NOTE_BODY_MAX_LENGTH = 20_000;
+
+/**
+ * The one persistent structured note for a project file: a heading
+ * (`title`) plus body text. `updatedAtMs` is null exactly when no note is
+ * stored (never saved, or cleared by saving a blank heading and body).
+ */
+export interface ProjectNote {
+  readonly projectFileId: string;
+  readonly title: string;
+  readonly body: string;
+  readonly updatedAtMs: number | null;
 }
 
 export interface BoardAdapter {
@@ -36,6 +80,24 @@ export interface BoardAdapter {
     projectFileId: string,
     progressPercent: number,
   ): Promise<BoardProject>;
+  getProjectNote(projectFileId: string): Promise<ProjectNote>;
+  setProjectNote(
+    projectFileId: string,
+    title: string,
+    body: string,
+  ): Promise<ProjectNote>;
+  /**
+   * Optional native notification after a completed scan. The Board refreshes
+   * its bounded snapshot; adapters without a stream keep the current data.
+   */
+  subscribe?(listener: () => void): () => void;
+  createStage(name: string): Promise<readonly BoardStage[]>;
+  renameStage(stageId: string, name: string): Promise<readonly BoardStage[]>;
+  reorderStages(stageIds: readonly string[]): Promise<readonly BoardStage[]>;
+  deleteStage(
+    stageId: string,
+    replacementStageId: string | null,
+  ): Promise<readonly BoardStage[]>;
 }
 
 export class BoardAdapterError extends Error {
@@ -62,7 +124,7 @@ export function parseBoardStage(value: unknown): BoardStage {
     typeof rankKey !== "number" ||
     !Number.isSafeInteger(rankKey) ||
     rankKey < 0 ||
-    !isNonEmptyString(builtInKey) ||
+    !(builtInKey === null || isNonEmptyString(builtInKey)) ||
     typeof isTerminal !== "boolean"
   ) {
     throw new BoardAdapterError("internal");
@@ -139,16 +201,174 @@ export function parseBoardProject(value: unknown): BoardProject {
   };
 }
 
-export function parseBoardData(value: unknown): BoardData {
+export function parseProjectNote(value: unknown): ProjectNote {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
-  const { stages, projects } = value;
-  if (!Array.isArray(stages) || !Array.isArray(projects)) {
+  const projectFileId = value["projectFileId"];
+  const title = value["title"];
+  const body = value["body"];
+  const updatedAtMs = value["updatedAtMs"];
+  if (
+    !isNonEmptyString(projectFileId) ||
+    typeof title !== "string" ||
+    title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
+    typeof body !== "string" ||
+    body.length > PROJECT_NOTE_BODY_MAX_LENGTH ||
+    (updatedAtMs !== null &&
+      (typeof updatedAtMs !== "number" ||
+        !Number.isSafeInteger(updatedAtMs) ||
+        updatedAtMs < 0))
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return { projectFileId, title, body, updatedAtMs };
+}
+
+export function parseBoardStageCount(value: unknown): BoardStageCount {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const stageId = value["stageId"];
+  const totalCount = value["totalCount"];
+  if (
+    !isNonEmptyString(stageId) ||
+    typeof totalCount !== "number" ||
+    !Number.isSafeInteger(totalCount) ||
+    totalCount < 0
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return { stageId, totalCount };
+}
+
+const isTimestamp = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  Number.isFinite(Date.parse(value));
+
+export function parseBoardFreshness(value: unknown): BoardFreshness {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const generatedAt = value["generatedAt"];
+  const lastSuccessfulScanAt = value["lastSuccessfulScanAt"];
+  const lastSuccessfulGeneration = value["lastSuccessfulGeneration"];
+  const scannedRoots = value["scannedRoots"];
+  const totalRoots = value["totalRoots"];
+  const cardLimit = value["cardLimit"];
+  if (
+    !isTimestamp(generatedAt) ||
+    (lastSuccessfulScanAt !== null && !isTimestamp(lastSuccessfulScanAt)) ||
+    (lastSuccessfulGeneration !== null &&
+      (typeof lastSuccessfulGeneration !== "number" ||
+        !Number.isSafeInteger(lastSuccessfulGeneration) ||
+        lastSuccessfulGeneration < 0)) ||
+    typeof scannedRoots !== "number" ||
+    !Number.isSafeInteger(scannedRoots) ||
+    scannedRoots < 0 ||
+    typeof totalRoots !== "number" ||
+    !Number.isSafeInteger(totalRoots) ||
+    totalRoots < 0 ||
+    scannedRoots > totalRoots ||
+    typeof cardLimit !== "number" ||
+    !Number.isSafeInteger(cardLimit) ||
+    cardLimit <= 0
+  ) {
     throw new BoardAdapterError("internal");
   }
   return {
-    stages: stages.map(parseBoardStage),
-    projects: projects.map(parseBoardProject),
+    generatedAt,
+    lastSuccessfulScanAt,
+    lastSuccessfulGeneration,
+    scannedRoots,
+    totalRoots,
+    cardLimit,
   };
+}
+
+export function parseBoardData(value: unknown): BoardData {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { stages, projects, counts, totalProjects, truncated, freshness } =
+    value;
+  if (
+    !Array.isArray(stages) ||
+    !Array.isArray(projects) ||
+    !Array.isArray(counts) ||
+    typeof totalProjects !== "number" ||
+    !Number.isSafeInteger(totalProjects) ||
+    totalProjects < 0 ||
+    typeof truncated !== "boolean"
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedStages = stages.map(parseBoardStage);
+  const parsedProjects = projects.map(parseBoardProject);
+  const parsedCounts = counts.map(parseBoardStageCount);
+  const parsedFreshness = parseBoardFreshness(freshness);
+  if (
+    parsedCounts.length !== parsedStages.length ||
+    new Set(parsedStages.map((stage) => stage.id)).size !== parsedStages.length
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const stageIds = new Set(parsedStages.map((stage) => stage.id));
+  const seenCounts = new Set<string>();
+  let summed = 0;
+  for (const count of parsedCounts) {
+    if (!stageIds.has(count.stageId) || seenCounts.has(count.stageId)) {
+      throw new BoardAdapterError("internal");
+    }
+    seenCounts.add(count.stageId);
+    summed += count.totalCount;
+    if (!Number.isSafeInteger(summed)) {
+      throw new BoardAdapterError("internal");
+    }
+  }
+  if (summed !== totalProjects) {
+    throw new BoardAdapterError("internal");
+  }
+  if (
+    truncated !==
+    parsedCounts.some((count) => count.totalCount > parsedFreshness.cardLimit)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    stages: parsedStages,
+    projects: parsedProjects,
+    counts: parsedCounts,
+    totalProjects,
+    truncated,
+    freshness: parsedFreshness,
+  };
+}
+
+/**
+ * True when the board snapshot was generated before the newest completed
+ * scan reflected in the same response. Equal instants keep the snapshot
+ * current; a missing scan never makes the board stale.
+ */
+export function isBoardStale(freshness: BoardFreshness): boolean {
+  if (freshness.lastSuccessfulScanAt === null) return false;
+  const generatedAt = Date.parse(freshness.generatedAt);
+  const lastScanAt = Date.parse(freshness.lastSuccessfulScanAt);
+  return (
+    Number.isFinite(generatedAt) &&
+    Number.isFinite(lastScanAt) &&
+    lastScanAt > generatedAt
+  );
+}
+
+/** Deterministic UTC label used by the Board freshness line, with seconds so
+ * sub-minute scan races stay distinguishable. */
+export function formatBoardTime(value: string): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "unknown time";
+  return `${new Date(timestamp).toISOString().slice(0, 19).replace("T", " ")} UTC`;
+}
+
+export function parseBoardStages(value: unknown): readonly BoardStage[] {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { stages } = value;
+  if (!Array.isArray(stages)) {
+    throw new BoardAdapterError("internal");
+  }
+  return stages.map(parseBoardStage);
 }
 
 export function groupBoardProjects(
@@ -164,8 +384,9 @@ export function groupBoardProjects(
     const bucket = groups.get(project.stageId);
     if (bucket !== undefined) bucket.push(project);
     else {
-      // Unknown stage (tampered ledger) falls back to the first lane so the
-      // card is never hidden; the native default is ideia.
+      // Unknown stage id (tampered payload) falls back to the first lane so
+      // the card is never hidden, matching the native unknown-stage fallback.
+      // (A missing manual cell instead defaults natively to the ideia lane.)
       const first = ordered[0];
       if (first !== undefined) groups.get(first.id)?.push(project);
     }

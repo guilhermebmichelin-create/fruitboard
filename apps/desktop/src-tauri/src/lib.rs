@@ -8,8 +8,10 @@ pub mod foundation;
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
 use foundation::board::{
-    BoardProjectResponse, BoardResponse, BoardService, handle_get_board, handle_set_board_progress,
-    handle_set_board_stage,
+    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectNoteResponse,
+    handle_create_board_stage, handle_delete_board_stage, handle_get_board,
+    handle_get_project_note, handle_rename_board_stage, handle_reorder_board_stages,
+    handle_set_board_progress, handle_set_board_stage, handle_set_project_note,
 };
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
@@ -264,11 +266,11 @@ impl NativeFoundation {
         let scan_console = ScanConsoleService::new(database.clone());
 
         Ok(Self {
-            commands: CommandRuntime::new(clock, ids, logs),
+            commands: CommandRuntime::new(clock.clone(), ids, logs),
             preferences: PreferencesService::new(database.clone()),
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
-            board: BoardService::new(database.clone()),
+            board: BoardService::new(database.clone(), clock),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
@@ -726,6 +728,32 @@ fn request_project_analysis(
 }
 
 #[tauri::command]
+fn open_in_fl_studio(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<foundation::open_actions::OpenActionResult> {
+    foundation::open_actions::handle_open_in_fl_studio(
+        &state.commands,
+        &state.preferences.database,
+        request,
+        &foundation::open_actions::SystemLauncher,
+    )
+}
+
+#[tauri::command]
+fn open_containing_folder(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<foundation::open_actions::OpenActionResult> {
+    foundation::open_actions::handle_open_containing_folder(
+        &state.commands,
+        &state.preferences.database,
+        request,
+        &foundation::open_actions::SystemLauncher,
+    )
+}
+
+#[tauri::command]
 fn get_scan_console_state(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -755,6 +783,54 @@ fn set_board_progress(
     state: tauri::State<'_, NativeFoundation>,
 ) -> CommandEnvelope<BoardProjectResponse> {
     handle_set_board_progress(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn create_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_create_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn rename_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_rename_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn reorder_board_stages(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_reorder_board_stages(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn delete_board_stage(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<BoardStagesResponse> {
+    handle_delete_board_stage(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn get_project_note(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    handle_get_project_note(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn set_project_note(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    handle_set_project_note(&state.commands, &state.board, request)
 }
 
 #[tauri::command]
@@ -905,7 +981,15 @@ pub fn run() -> tauri::Result<()> {
             get_scan_console_state,
             get_board,
             set_board_stage,
-            set_board_progress
+            set_board_progress,
+            get_project_note,
+            set_project_note,
+            open_in_fl_studio,
+            open_containing_folder,
+            create_board_stage,
+            rename_board_stage,
+            reorder_board_stages,
+            delete_board_stage
         ])
         .build(tauri::generate_context!())?;
     app.run(|app_handle, event| {
