@@ -21,3 +21,6 @@ required-features = ["compatibility-research"]
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys.workspace = true
