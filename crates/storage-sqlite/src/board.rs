@@ -1459,7 +1459,9 @@ mod tests {
                 .connection
                 .query_row("SELECT id FROM project_file LIMIT 1", [], |row| row.get(0))
                 .unwrap();
-            fixture.set_project_progress(&id, Some(40)).unwrap();
+            fixture
+                .set_project_progress(&id, Some(40), 42, ActivityActor::LocalUser)
+                .unwrap();
             id
         };
         let mut database = Database::open(directory.path()).unwrap();
