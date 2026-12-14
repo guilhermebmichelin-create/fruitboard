@@ -386,7 +386,7 @@ export function groupBoardProjects(
     else {
       // Unknown stage id (tampered payload) falls back to the first lane so
       // the card is never hidden, matching the native unknown-stage fallback.
-      // (A missing manual cell instead defaults natively to the ideia lane.)
+      // (A missing manual cell instead defaults natively to the idea lane.)
       const first = ordered[0];
       if (first !== undefined) groups.get(first.id)?.push(project);
     }
