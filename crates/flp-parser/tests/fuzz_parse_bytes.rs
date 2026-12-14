@@ -14,7 +14,9 @@
 //! - small streams built in memory below (valid, truncated at envelope and
 //!   event boundaries, event-172 extended-ID size classes, text around the
 //!   FL 11.5 UTF-16LE switch, unknown ids, malformed/oversized length
-//!   prefixes).
+//!   prefixes, and the round-3 families: systematic FLhd/FLdt header-field
+//!   sweeps, era/version-boundary patterns, tail-focused truncations, and
+//!   extended-ID edge cases around the FL 25.2.3 escape gate).
 //!   Genuine pilot-build saves (CB26/CB25, issue #462) are not collected
 //!   and no genuine-save coverage is claimed. Any crash fixture retained
 //!   from this target must likewise be constructed bytes, never a genuine
@@ -258,6 +260,17 @@ fn escaped_event(extended_id: u32, payload: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&varlen(payload.len()));
     }
     out.extend_from_slice(payload);
+    out
+}
+
+/// Raw event-172 escape prefix: the escape byte plus the four-byte
+/// extended ID, with no payload framing implied. Round-3 families use
+/// it to hand-frame truncated or malformed payloads (for example a
+/// variable-length prefix cut short, or an overlong length encoding)
+/// that [`escaped_event`] cannot express.
+fn escape_prefix(extended_id: u32) -> Vec<u8> {
+    let mut out = vec![172];
+    out.extend_from_slice(&extended_id.to_le_bytes());
     out
 }
 
@@ -596,6 +609,351 @@ fn constructed_seeds() -> Vec<(String, Vec<u8>)> {
     seeds.push((
         "constructed-channel-count-overrun".to_owned(),
         stream("26.1.0.5530", MAX_CHANNELS as u16, &channels_overrun),
+    ));
+
+    // ---- Round 3 families. Appended last so every round 1-2 seed
+    // keeps its exact PRNG mutation sequence; each family below uses
+    // a base stream or tail the earlier rounds never built, so no
+    // seed here is byte-identical to an earlier one. ----
+
+    // Systematic mutation of a valid header: every field of the fixed
+    // 22-byte envelope swept on a two-channel base stream. Round 2
+    // patched single values (header size 5/7, channels 256/257, PPQ
+    // 0, declared length 0/MAX/+/-1, one FLdt byte) on the minimal
+    // stream; these sweeps take the remaining values, both magics
+    // byte by byte, big-endian spellings, and FLdt displacement.
+    let mut header_base_events = channel_event(0);
+    header_base_events.extend_from_slice(&channel_event(1));
+    header_base_events.extend_from_slice(&[156, 0x50, 0xC3, 0x01, 0x00]);
+    let header_base = stream("26.1.0.5530", 2, &header_base_events);
+    for pos in 0..4 {
+        let mut patched = header_base.clone();
+        patched[pos] ^= 0x20;
+        seeds.push((
+            format!("constructed-header3-flhd-byte{pos}-case"),
+            patched.clone(),
+        ));
+        patched[pos] = 0x00;
+        seeds.push((format!("constructed-header3-flhd-byte{pos}-zero"), patched));
+    }
+    for pos in 14..18 {
+        let mut patched = header_base.clone();
+        patched[pos] ^= 0x20;
+        seeds.push((
+            format!("constructed-header3-fldt-byte{pos}-case"),
+            patched.clone(),
+        ));
+        patched[pos] = 0x00;
+        seeds.push((format!("constructed-header3-fldt-byte{pos}-zero"), patched));
+    }
+    for header_size in [0_u32, 1, 4, 8, 255, 65_536, 0x7FFF_FFFF, u32::MAX] {
+        let mut patched = header_base.clone();
+        patched[4..8].copy_from_slice(&header_size.to_le_bytes());
+        seeds.push((format!("constructed-header3-size-{header_size}"), patched));
+    }
+    let mut patched = header_base.clone();
+    patched[4..8].copy_from_slice(&6_u32.to_be_bytes());
+    seeds.push(("constructed-header3-size-be6".to_owned(), patched));
+    for declared_format in [1_u16, 2, 0x00FF, 0xFF00, 0x8000, 0xFFFF] {
+        let mut patched = header_base.clone();
+        patched[8..10].copy_from_slice(&declared_format.to_le_bytes());
+        seeds.push((
+            format!("constructed-header3-format-{declared_format}"),
+            patched,
+        ));
+    }
+    for ppq in [1_u16, 48, 95, 97, 384, 0x8000, 0xFFFF] {
+        let mut patched = header_base.clone();
+        patched[12..14].copy_from_slice(&ppq.to_le_bytes());
+        seeds.push((format!("constructed-header3-ppq-{ppq}"), patched));
+    }
+    let mut patched = header_base.clone();
+    patched[12..14].copy_from_slice(&96_u16.to_be_bytes());
+    seeds.push(("constructed-header3-ppq-be96".to_owned(), patched));
+    for channels in [1_u16, 3, 255, 511, 512, 0x7FFF, 0x8000, 0xFFFF] {
+        let mut patched = header_base.clone();
+        patched[10..12].copy_from_slice(&channels.to_le_bytes());
+        seeds.push((format!("constructed-header3-channels-{channels}"), patched));
+    }
+    let actual_declared = (header_base.len() - 22) as u32;
+    for declared in [
+        actual_declared - 2,
+        actual_declared + 2,
+        actual_declared + 16,
+        actual_declared + 65_536,
+        0x7FFF_FFFF,
+        0x8000_0000,
+    ] {
+        let mut patched = header_base.clone();
+        patched[18..22].copy_from_slice(&declared.to_le_bytes());
+        seeds.push((format!("constructed-header3-declared-{declared}"), patched));
+    }
+    let mut patched = header_base.clone();
+    patched[18..22].copy_from_slice(&actual_declared.to_be_bytes());
+    seeds.push(("constructed-header3-declared-be".to_owned(), patched));
+    let mut patched = header_base.clone();
+    patched.splice(14..14, [0x00]);
+    seeds.push(("constructed-header3-fldt-shifted-1".to_owned(), patched));
+    let mut patched = header_base.clone();
+    patched.splice(14..14, [0x00, 0x00, 0x00, 0x00]);
+    seeds.push(("constructed-header3-fldt-shifted-4".to_owned(), patched));
+    let mut patched = header_base.clone();
+    patched.splice(14..14, *b"FLdt");
+    seeds.push(("constructed-header3-fldt-duplicated".to_owned(), patched));
+    let mut patched = header_base[..14].to_vec();
+    patched.extend_from_slice(&header_base[18..]);
+    seeds.push(("constructed-header3-fldt-removed".to_owned(), patched));
+
+    // Era-boundary version patterns. The walker admits only
+    // digit/dot version strings of at most 32 bytes, so these split
+    // into patterns that reach era detection (boundary majors,
+    // u32 component overflows, empty/missing components, leading
+    // zeros, the exact 32-byte limit) and patterns its version gate
+    // rejects first (33 bytes, spaces, signs, letters, empty,
+    // embedded NUL, non-ASCII). The channel + UTF-16 text tail is
+    // fixed so only era framing varies; the FL 11.5 text-switch
+    // neighbours were round 2, the remaining era-table edges are
+    // new here.
+    let mut era_tail = channel_event(0);
+    era_tail.extend_from_slice(&text_event(203, &utf16_units("Kick")));
+    let era_versions: Vec<String> = vec![
+        "0.0.0.0".to_owned(),
+        "1.0.0.0".to_owned(),
+        "6.0.0.0".to_owned(),
+        "8.1.0.0".to_owned(),
+        "9.0.0.0".to_owned(),
+        "11.6.0.0".to_owned(),
+        "19.99.0.0".to_owned(),
+        "20.0.0.0".to_owned(),
+        "21.0.0.0".to_owned(),
+        "26.0.0.0".to_owned(),
+        "27.0.0.0".to_owned(),
+        "4294967295.255.255.255".to_owned(),
+        "4294967296.0.0.0".to_owned(),
+        "11.4294967296.0.0".to_owned(),
+        "11.5.4294967296.0".to_owned(),
+        "011.05.0.0".to_owned(),
+        "00026.0001.0000.5530".to_owned(),
+        "11.005.0.0".to_owned(),
+        "11..5.0".to_owned(),
+        "11.5.0.".to_owned(),
+        ".".to_owned(),
+        "26".to_owned(),
+        "11.5".to_owned(),
+        "25.2".to_owned(),
+        "26.1.0.5530.99999".to_owned(),
+        format!("26.1.0.{}", "0".repeat(25)),
+        format!("26.1.0.{}", "0".repeat(26)),
+        "26.1.0.5530 ".to_owned(),
+        "+26.1.0.0".to_owned(),
+        "26.1.0.553a".to_owned(),
+        String::new(),
+        "é.5.0.0".to_owned(),
+        "2\u{0}6.1.0.0".to_owned(),
+    ];
+    for (index, version) in era_versions.iter().enumerate() {
+        seeds.push((
+            format!("constructed-era3-{index:02}"),
+            stream(version, 1, &era_tail),
+        ));
+    }
+    // Pattern-layout probes: events 17/18/65/193 are interpreted
+    // only in the FL2026 era, so the same tail under the 25.x/26.x/
+    // 27 boundaries exercises both sides of that gate.
+    let mut pattern_tail = channel_event(0);
+    pattern_tail.extend_from_slice(&[65, 7, 0, 17, 3, 18, 4]);
+    pattern_tail.extend_from_slice(&text_event(193, &utf16_units("Main")));
+    for version in ["25.9.9.9", "26.0.0.0", "26.99.0.0", "27.0.0.0"] {
+        seeds.push((
+            format!("constructed-era3-pattern-{version}"),
+            stream(version, 1, &pattern_tail),
+        ));
+    }
+
+    // Truncated tails. Round 2 cut the minimal stream at every
+    // envelope byte and one tour at every body byte, always with
+    // the declared length kept consistent. Round 3 instead cuts
+    // raw tails that leave the declared length stale, sweeps the
+    // last 20 body bytes of a stream ending in surrogate-pair
+    // UTF-16 text (mid-unit and mid-surrogate cuts), and cuts at
+    // every structural boundary of a two-byte varlen prefix plus
+    // the escaped event that carries it.
+    let mut text_tail_events = channel_event(0);
+    text_tail_events.extend_from_slice(&text_event(203, &utf16_units("AB\u{1D11E}")));
+    let text_body_len = body("26.1.0.5530", &text_tail_events).len();
+    for cut in text_body_len.saturating_sub(20)..=text_body_len {
+        seeds.push((
+            format!("constructed-tail3-text-cut-{cut:02}"),
+            truncated_stream("26.1.0.5530", 1, &text_tail_events, cut),
+        ));
+    }
+    let mut varlen_tail_events = channel_event(0);
+    varlen_tail_events.extend_from_slice(&escaped_event(0xC000_0203, &[0x5A; 128]));
+    varlen_tail_events.extend_from_slice(&[7, 0xEE]);
+    let tail_body_len = body("26.1.0.5530", &varlen_tail_events).len();
+    // Start of the escaped event's two-byte varlen prefix: back the
+    // final byte event (2), the 128 payload bytes and the prefix
+    // (2) off the body end.
+    let prefix_at = tail_body_len - 2 - 128 - 2;
+    for cut in [
+        prefix_at - 2,
+        prefix_at - 1,
+        prefix_at,
+        prefix_at + 1,
+        prefix_at + 2,
+        prefix_at + 3,
+        tail_body_len - 3,
+        tail_body_len - 2,
+        tail_body_len - 1,
+        tail_body_len,
+    ] {
+        seeds.push((
+            format!("constructed-tail3-varlen-cut-{cut:02}"),
+            truncated_stream("26.1.0.5530", 1, &varlen_tail_events, cut),
+        ));
+    }
+    let raw_text_tail = stream("26.1.0.5530", 1, &text_tail_events);
+    for minus in [1usize, 2, 3] {
+        seeds.push((
+            format!("constructed-tail3-raw-text-minus-{minus}"),
+            raw_text_tail[..raw_text_tail.len() - minus].to_vec(),
+        ));
+    }
+    let raw_varlen_tail = stream("26.1.0.5530", 1, &varlen_tail_events);
+    for minus in [1usize, 2, 5] {
+        seeds.push((
+            format!("constructed-tail3-raw-varlen-minus-{minus}"),
+            raw_varlen_tail[..raw_varlen_tail.len() - minus].to_vec(),
+        ));
+    }
+
+    // Extended-ID edges. Round 2 sampled one precise-fit payload per
+    // size class, one other-nibble ID (0x1), a two-byte truncated ID
+    // and classic framing at 24.1. Round 3 sweeps every top nibble
+    // with an overlong payload, takes the boundary IDs, hand-frames
+    // the variable-length class (declared-zero, 128-byte, overlong
+    // and truncated length prefixes, over-limit through the escape
+    // path), truncates each fixed class short, and straddles the
+    // FL 25.2.3 escape gate with identical event bytes.
+    for nibble in 0..16_u32 {
+        let extended_id = (nibble << 28) | 0x0000_0207;
+        let mut events = escaped_event(extended_id, &[0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6]);
+        events.extend_from_slice(&[0, 0x2A]);
+        seeds.push((
+            format!("constructed-ext1723-nibble-{nibble:x}"),
+            stream("26.1.0.5530", 0, &events),
+        ));
+    }
+    for (name, extended_id, payload) in [
+        ("zero", 0x0000_0000_u32, vec![0x11]),
+        ("word-max-low", 0x4FFF_FFFF_u32, vec![0xAA, 0xBB]),
+        ("dword-max-low", 0x8FFF_FFFF_u32, vec![1, 2, 3, 4]),
+        ("varlen-zero-id", 0xC000_0000_u32, Vec::new()),
+        ("varlen-max-low", 0xCFFF_FFFF_u32, vec![1, 2]),
+        ("nibble-f-max", 0xFFFF_FFFF_u32, vec![0x11]),
+    ] {
+        let mut events = escaped_event(extended_id, &payload);
+        events.extend_from_slice(&[0, 0x2A]);
+        seeds.push((
+            format!("constructed-ext1723-boundary-{name}"),
+            stream("26.1.0.5530", 0, &events),
+        ));
+    }
+    let varlen_id = 0xC000_0203_u32;
+    let mut events = escape_prefix(varlen_id);
+    events.extend_from_slice(&[0x00, 0, 0x2A]);
+    seeds.push((
+        "constructed-ext1723-varlen-declared-zero".to_owned(),
+        stream("26.1.0.5530", 0, &events),
+    ));
+    let mut events = escape_prefix(varlen_id);
+    events.extend_from_slice(&varlen(128));
+    events.extend_from_slice(&[0x5A; 128]);
+    events.extend_from_slice(&[0, 0x2A]);
+    seeds.push((
+        "constructed-ext1723-varlen-128".to_owned(),
+        stream("26.1.0.5530", 0, &events),
+    ));
+    let mut events = escape_prefix(varlen_id);
+    events.extend_from_slice(&[0x81, 0x80, 0x00, 0xAA]);
+    seeds.push((
+        "constructed-ext1723-varlen-overlong-1".to_owned(),
+        stream("26.1.0.5530", 0, &events),
+    ));
+    for (index, suffix) in [Vec::new(), vec![0x80], vec![0x80, 0x80]]
+        .into_iter()
+        .enumerate()
+    {
+        let mut events = escape_prefix(varlen_id);
+        events.extend_from_slice(&suffix);
+        seeds.push((
+            format!("constructed-ext1723-varlen-prefix-truncated-{index}"),
+            stream("26.1.0.5530", 0, &events),
+        ));
+    }
+    let mut events = escape_prefix(varlen_id);
+    events.extend_from_slice(&varlen(5));
+    events.extend_from_slice(&[1, 2, 3]);
+    seeds.push((
+        "constructed-ext1723-varlen-overrun".to_owned(),
+        stream("26.1.0.5530", 0, &events),
+    ));
+    let mut events = escape_prefix(varlen_id);
+    events.extend_from_slice(&varlen(2 * 1024 * 1024 + 1));
+    seeds.push((
+        "constructed-ext1723-varlen-over-limit".to_owned(),
+        stream("26.1.0.5530", 0, &events),
+    ));
+    for (name, extended_id, payload) in [
+        ("byte-missing", 0x0000_0210_u32, Vec::new()),
+        ("word-one-of-two", 0x4000_0211_u32, vec![0xAA]),
+        ("dword-none", 0x8000_0212_u32, Vec::new()),
+        ("dword-one", 0x8000_0213_u32, vec![0xAA]),
+        ("dword-three", 0x8000_0214_u32, vec![0xAA, 0xBB, 0xCC]),
+        ("varlen-exact-fit", 0xC000_0215_u32, vec![1, 2, 3, 4]),
+    ] {
+        seeds.push((
+            format!("constructed-ext1723-short-{name}"),
+            stream("26.1.0.5530", 0, &escaped_event(extended_id, &payload)),
+        ));
+    }
+    // Identical 172 bytes across the escape gate: classic dword
+    // framing consumes the ID bytes as payload below 25.2.3, the
+    // escape reading takes them as a varlen-class ID at/above it.
+    // Overflow and incomplete version triples parse to the classic
+    // side; later majors the era table calls unknown still escape.
+    let gate_tail = [172, 0x01, 0x02, 0x03, 0x04, 0xAA, 0xBB, 0, 0x2A];
+    for version in [
+        "25.2.2.9999",
+        "25.2.3.5164",
+        "25.2.99.5180",
+        "25.3.0.0",
+        "25.2.3",
+        "25.2",
+        "25.2.4294967296",
+        "4294967295.2.3.0",
+        "99.0.0.0",
+    ] {
+        seeds.push((
+            format!("constructed-ext1723-gate-{version}"),
+            stream(version, 0, &gate_tail),
+        ));
+    }
+    let mut chain = escaped_event(0x4000_0221, &[0xAA, 0xBB]);
+    chain.extend_from_slice(&escaped_event(0xC000_0222, &[0x68, 0x69]));
+    chain.extend_from_slice(&escaped_event(0x0000_0223, &[0xCC]));
+    chain.extend_from_slice(&escaped_event(0x8000_0224, &[1, 2, 3, 4]));
+    seeds.push((
+        "constructed-ext1723-chain-escape".to_owned(),
+        stream("26.1.0.5530", 0, &chain),
+    ));
+    seeds.push((
+        "constructed-ext1723-chain-classic".to_owned(),
+        stream("25.1.3.4922", 0, &chain),
+    ));
+    seeds.push((
+        "constructed-ext1723-id-all-escape-bytes".to_owned(),
+        stream("26.1.0.5530", 0, &escaped_event(0xACAC_ACAC, &[0x00])),
     ));
 
     seeds
