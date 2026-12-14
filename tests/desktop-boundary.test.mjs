@@ -119,6 +119,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const scanConsolePermission = readRootFile(
     "apps/desktop/src-tauri/permissions/scan-console.toml",
   );
+  const boardPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -144,6 +147,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-check-saved-samples",
     "allow-cancel-sample-check",
     "allow-get-scan-console-state",
+    "allow-get-board",
+    "allow-set-board-stage",
+    "allow-set-board-progress",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
   ]);
@@ -186,7 +192,7 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     );
   }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
@@ -195,6 +201,16 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   for (const command of ["check_saved_samples", "cancel_sample_check"]) {
     assert.match(
       samplePermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+  }
+  for (const command of [
+    "get_board",
+    "set_board_stage",
+    "set_board_progress",
+  ]) {
+    assert.match(
+      boardPermission,
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
   }

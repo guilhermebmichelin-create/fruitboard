@@ -25,6 +25,9 @@
     "allow-check-saved-samples",
     "allow-cancel-sample-check",
     "allow-get-scan-console-state",
+    "allow-get-board",
+    "allow-set-board-stage",
+    "allow-set-board-progress",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -79,6 +79,10 @@ pub(crate) enum DiagnosticCode {
     /// stopped claiming work.
     #[cfg_attr(not(all(feature = "scan-console", windows)), allow(dead_code))]
     WatcherSupervisorThreadPanicked,
+    /// A board stage reference does not exist.
+    UnknownBoardStage,
+    /// A board project reference does not exist.
+    UnknownBoardProject,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -102,6 +106,8 @@ impl DiagnosticCode {
             Self::StaleLibraryCursor => "stale_library_cursor",
             Self::ScanConsoleThreadPanicked => "scan_console_thread_panicked",
             Self::ScanConsoleStopped => "scan_console_stopped",
+            Self::UnknownBoardStage => "unknown_board_stage",
+            Self::UnknownBoardProject => "unknown_board_project",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
             Self::UnexpectedFailure => "unexpected_failure",
         }

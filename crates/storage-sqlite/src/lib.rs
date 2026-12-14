@@ -17,8 +17,10 @@ pub use metadata::{
     MAX_METADATA_JSON_BYTES, MAX_METADATA_PAGE_SIZE, MetadataCursor, MetadataInput,
     MetadataOutcome, MetadataPage, MetadataSnapshot, MetadataSnapshotHeader, MetadataSource,
 };
+mod board;
 #[cfg(feature = "parser-metadata")]
 mod plugin_explorer;
+pub use board::{BOARD_STAGE_IDEA, BoardEntry, WorkflowStage};
 mod publication;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{

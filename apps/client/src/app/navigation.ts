@@ -33,7 +33,7 @@ export const navigationItems: readonly NavigationItem[] = [
     path: "/board",
     label: "Board",
     title: "Board",
-    description: "A future view of projects moving through production.",
+    description: "Move projects through production stages.",
     icon: Columns3,
   },
   {
