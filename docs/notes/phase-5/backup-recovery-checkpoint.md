@@ -3,6 +3,9 @@
 Scope authority: `ROADMAP.md` Phase 5 issue list (item 9) and this note.
 Checked against `main` at `ff1e552`
 (`feat(board): add workflow-stage configuration with safe delete (#471)`).
+The branch was rebased onto `main` at `1c867c6` before merge; the workflow
+evidence below was gathered on `ff1e552`, and the two notes about the
+project-note merge record what changed on `main` afterwards.
 Branch: `t3/phase-5-backup-recovery`.
 
 ## 1. Workflow verification on current main
@@ -46,7 +49,9 @@ one live backup/restore probe. Gaps are stated, not implied.
 ### Workflows listed in the task brief that are NOT on current main
 
 These have no storage tables, no IPC commands, and no client UI on `main`
-(`ff1e552`); the migration chain still ends at `013_board_stage_configuration`
+(`ff1e552`); the migration chain ended at
+`013_board_stage_configuration` at that point
+(`014_project_note` has since merged as #475).
 and the only board tables are `workflow_stage` / `project_board_state`.
 Each exists only as an unmerged sibling branch forked from older `main`:
 
@@ -54,8 +59,9 @@ Each exists only as an unmerged sibling branch forked from older `main`:
   only on `t3/board-quick-fields-sort-filter` (`e3aa437`). On `main` the only
   per-card fields are stage, progress, and read-only display scalars
   (BPM, FL Studio time).
-- Persistent structured project note — only on `t3/persistent-project-note`
-  (`b579b7d`).
+- Persistent structured project note — merged to `main` as #475 (`1c867c6`)
+  after this checkpoint's evidence was gathered; it was not exercised here
+  and its verification belongs to its own review.
 - Timestamped journal with revisions — only on
   `t3/timestamped-journal-revisions` (`7c319da`).
 - Ordered tasks/checklists with completion summary — only on
