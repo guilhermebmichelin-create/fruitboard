@@ -8,7 +8,7 @@ publish = false
 
 [features]
 default = []
-packaging-smoke = ["dep:tauri-plugin-shell", "dep:fruitboard-flp-parser"]
+packaging-smoke = ["dep:tauri-plugin-shell"]
 # Explicit development composition; default builds still read no FLP contents.
 analysis-jobs = ["scan-console", "packaging-smoke", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
 # Hidden scan-console IPC: commands are always registered, but the host wiring
@@ -28,10 +28,13 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
-fruitboard-flp-parser = { path = "../../../crates/flp-parser", optional = true }
+# Always linked: open actions reuse authorize_source held-handle validation.
+# Linking the library grants no FLP content reads; parsing stays behind the
+# analysis-jobs composition and its supervised sidecar.
+fruitboard-flp-parser = { path = "../../../crates/flp-parser" }
 fruitboard-analysis-execution = { path = "../../../crates/analysis-execution", optional = true }
 fruitboard-sample-presence = { path = "../../../crates/sample-presence", optional = true }
-fruitboard-storage.workspace = true
+fruitboard-storage = { workspace = true, features = ["parser-metadata"] }
 fruitboard-scan-execution = { path = "../../../crates/scan-execution", optional = true }
 fruitboard-filesystem-enumeration = { path = "../../../crates/filesystem-enumeration", optional = true }
 fruitboard-filesystem-watcher = { path = "../../../crates/filesystem-watcher", optional = true }

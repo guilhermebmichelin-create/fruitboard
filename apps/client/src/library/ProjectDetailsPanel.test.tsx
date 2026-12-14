@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
 import { createFakeLibraryScanAdapter } from "./fake";
 import { identity, savedDetails } from "./projectDetails.fixture";
-import type { PublishedFileLocation } from "./contracts";
+import {
+  LibraryAdapterError,
+  type LibraryScanAdapter,
+  type PublishedFileLocation,
+} from "./contracts";
 import type { ProjectDetails } from "./projectDetails";
 import { MemoryRouter } from "react-router";
 import { LibraryPage } from "./LibraryPage";
@@ -595,5 +599,143 @@ describe("Project details panel", () => {
       byteSize: "2048",
       modifiedAt: record.modifiedAt,
     });
+  });
+
+  it("opens in FL Studio and the containing folder by identity only", async () => {
+    const user = userEvent.setup();
+    const openInFlStudio = vi.fn().mockResolvedValue({ action: "flStudio" });
+    const openContainingFolder = vi
+      .fn()
+      .mockResolvedValue({ action: "containingFolder" });
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(savedDetails()),
+      openInFlStudio,
+      openContainingFolder,
+    };
+    const view = render(
+      <ProjectDetailsPanel record={record} adapter={adapter} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    await user.click(
+      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+    );
+    await screen.findByText("FL Studio is opening the project.");
+    expect(openInFlStudio).toHaveBeenCalledTimes(1);
+    expect(openInFlStudio).toHaveBeenCalledWith({
+      rootId: record.rootId,
+      locationId: record.locationId,
+      byteSize: record.byteSize,
+      modifiedAt: record.modifiedAt,
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Open folder Example.flp" }),
+    );
+    await screen.findByText("Opening the containing folder in Explorer.");
+    expect(openContainingFolder).toHaveBeenCalledWith({
+      rootId: record.rootId,
+      locationId: record.locationId,
+      byteSize: record.byteSize,
+      modifiedAt: record.modifiedAt,
+    });
+    expect((await axe.run(view.container)).violations).toEqual([]);
+  });
+
+  it("disables open actions with an explanation when the file is missing or ineligible", async () => {
+    const user = userEvent.setup();
+    const openInFlStudio = vi.fn();
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      openInFlStudio,
+      openContainingFolder: vi.fn(),
+    };
+    const { rerender } = render(
+      <ProjectDetailsPanel
+        adapter={adapter}
+        record={{ ...record, presence: "missing" }}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText(/The project file is missing/);
+    expect(screen.getByText(/Library record is kept/)).toBeTruthy();
+    for (const name of [
+      "Open in FL Studio Example.flp",
+      "Open folder Example.flp",
+    ]) {
+      expect(screen.getByRole("button", { name })).toHaveProperty(
+        "disabled",
+        true,
+      );
+    }
+    rerender(
+      <ProjectDetailsPanel
+        adapter={adapter}
+        record={record}
+        sourceEligible={false}
+      />,
+    );
+    await screen.findByText(/enabled scan root/);
+    expect(
+      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+    ).toHaveProperty("disabled", true);
+    expect(openInFlStudio).not.toHaveBeenCalled();
+  });
+
+  it("explains unavailable open actions on older adapters", async () => {
+    const user = userEvent.setup();
+    const adapter: LibraryScanAdapter = {
+      ...createFakeLibraryScanAdapter(),
+    };
+    delete adapter.openInFlStudio;
+    delete adapter.openContainingFolder;
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText(/Open actions are unavailable in this version/);
+    expect(
+      screen.getByRole("button", { name: "Open folder Example.flp" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("shows typed open-action errors and re-enables the buttons", async () => {
+    const user = userEvent.setup();
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(savedDetails()),
+      openInFlStudio: vi
+        .fn()
+        .mockRejectedValue(new LibraryAdapterError("unsupported")),
+      openContainingFolder: vi
+        .fn()
+        .mockRejectedValue(new LibraryAdapterError("not_found")),
+    };
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "Project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    await user.click(
+      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+    );
+    expect(
+      (await screen.findByText(/Associate .flp files with FL Studio/))
+        .textContent,
+    ).toContain("Windows Settings");
+    expect(
+      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+    ).toHaveProperty("disabled", false);
+    await user.click(
+      screen.getByRole("button", { name: "Open folder Example.flp" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("was not found");
+    expect(alert.textContent).toContain("Nothing was deleted");
+    expect(screen.queryByText(/private/i)).toBeNull();
   });
 });

@@ -5,8 +5,11 @@ import {
   parseCancelScanResult,
   parseScanConsoleState,
   parseScanStartResult,
+  parseProjectOpenActionResult,
   parseScanStatus,
   CANCEL_SCAN_COMMAND,
+  OPEN_CONTAINING_FOLDER_COMMAND,
+  OPEN_IN_FL_STUDIO_COMMAND,
   GET_LIBRARY_PAGE_COMMAND,
   GET_SCAN_CONSOLE_STATE_COMMAND,
   LIST_SCAN_STATUSES_COMMAND,
@@ -902,5 +905,85 @@ describe("native console-state seam", () => {
       createNativeLibraryScanAdapter(transport).getConsoleState(),
       "unavailable",
     );
+  });
+});
+
+describe("native project open actions", () => {
+  it("invokes both commands with identity and fingerprint only", async () => {
+    const fl = transportWith(() => okEnvelope({ action: "flStudio" }));
+    await expect(
+      createNativeLibraryScanAdapter(fl.transport).openInFlStudio?.(baseRecord),
+    ).resolves.toEqual({ action: "flStudio" });
+    expect(fl.invoke).toHaveBeenCalledWith(OPEN_IN_FL_STUDIO_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        rootId: "root-1",
+        locationId: "location-1",
+        expectedByteSize: baseRecord.byteSize,
+        expectedModifiedAt: baseRecord.modifiedAt,
+      },
+    });
+
+    const folder = transportWith(() =>
+      okEnvelope({ action: "containingFolder" }),
+    );
+    await expect(
+      createNativeLibraryScanAdapter(folder.transport).openContainingFolder?.(
+        baseRecord,
+      ),
+    ).resolves.toEqual({ action: "containingFolder" });
+    expect(folder.invoke).toHaveBeenCalledWith(OPEN_CONTAINING_FOLDER_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        rootId: "root-1",
+        locationId: "location-1",
+        expectedByteSize: baseRecord.byteSize,
+        expectedModifiedAt: baseRecord.modifiedAt,
+      },
+    });
+  });
+
+  it("surfaces typed not_found, unsupported, and access_denied errors", async () => {
+    for (const [code, message, retryable] of [
+      ["not_found", "The requested item is no longer available.", false],
+      [
+        "unsupported",
+        "The requested operation is not supported for this location.",
+        false,
+      ],
+      ["access_denied", "The requested location could not be accessed.", false],
+    ] as const) {
+      const { transport } = transportWith(() =>
+        errorEnvelope(code, message, retryable),
+      );
+      await expectCode(
+        createNativeLibraryScanAdapter(transport).openInFlStudio!(baseRecord),
+        code,
+      );
+    }
+  });
+
+  it("rejects malformed or mismatched success data as internal", async () => {
+    for (const data of [
+      null,
+      {},
+      { action: "containingFolder" },
+      { action: "flStudio", path: "C:\\Private\\project.flp" },
+      { action: "other" },
+    ]) {
+      expect(() => parseProjectOpenActionResult(data, "flStudio")).toThrow(
+        LibraryAdapterError,
+      );
+      const { transport } = transportWith(() => okEnvelope(data));
+      await expectCode(
+        createNativeLibraryScanAdapter(transport).openInFlStudio!(baseRecord),
+        "internal",
+      );
+    }
+    expect(
+      parseProjectOpenActionResult({ action: "flStudio" }, "flStudio"),
+    ).toEqual({
+      action: "flStudio",
+    });
   });
 });

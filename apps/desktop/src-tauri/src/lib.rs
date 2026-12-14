@@ -726,6 +726,32 @@ fn request_project_analysis(
 }
 
 #[tauri::command]
+fn open_in_fl_studio(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<foundation::open_actions::OpenActionResult> {
+    foundation::open_actions::handle_open_in_fl_studio(
+        &state.commands,
+        &state.preferences.database,
+        request,
+        &foundation::open_actions::SystemLauncher,
+    )
+}
+
+#[tauri::command]
+fn open_containing_folder(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<foundation::open_actions::OpenActionResult> {
+    foundation::open_actions::handle_open_containing_folder(
+        &state.commands,
+        &state.preferences.database,
+        request,
+        &foundation::open_actions::SystemLauncher,
+    )
+}
+
+#[tauri::command]
 fn get_scan_console_state(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -905,7 +931,9 @@ pub fn run() -> tauri::Result<()> {
             get_scan_console_state,
             get_board,
             set_board_stage,
-            set_board_progress
+            set_board_progress,
+            open_in_fl_studio,
+            open_containing_folder
         ])
         .build(tauri::generate_context!())?;
     app.run(|app_handle, event| {
