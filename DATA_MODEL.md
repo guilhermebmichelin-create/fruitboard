@@ -37,8 +37,7 @@ SQL changes and no resequencing needed. (The timeline slice originally
 claimed 016 and is resequenced to 018 below.)
 
 Migration 017 (`017_board_quick_fields`; 015 has landed as the journal
-migration and 016 as the task migration, so it lands positionally after
-016) adds Board quick fields (rating, priority, favorite, disposition) to
+migration and 016 as the task migration, so it lands positionally after 016) adds Board quick fields (rating, priority, favorite, disposition) to
 that file-scoped cell plus file-level tags; the logical `project` grouping
 from Phase 4 is still open, so these stay keyed by `project_file_id` until
 grouping lands.
@@ -50,7 +49,7 @@ per-project timeline (`activity_event` below); it is file-numbered
 version 18.
 
 | Table                    | Fields and constraints                                                                                                                                                                                                                                                                                           | Classification                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -----------------------------------------------------------------------------    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `schema_migration`       | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                                                                                                   | Device-local migration ledger                                                    |
 | `app_settings`           | Singleton primary key fixed to 1; `startup_view` constrained to `home`, `library`, `board`, or `preferences`                                                                                                                                                                                                     | Device-local preference                                                          |
 | `scan_root`              | Stable root ID, display name, canonical path, local NTFS or Drive virtual mode, enabled flag, availability and safe error; execution configuration revision and generation                                                                                                                                       | Device-local root configuration                                                  |
@@ -71,7 +70,7 @@ version 18.
 | `project_task`           | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                | Device-local manual project state                                                |
 | `tag`                    | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`       | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                       | Device-local manual join                                                         |
-| `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                     | Device-local user history (sync classification deferred to Phase 11)             |
+| `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. The seeded stored names are the legacy Portuguese labels (`ideia`,
@@ -179,9 +178,10 @@ Migrations are embedded from `crates/storage-sqlite/migrations/`. The runner
 checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
-are refused. Tests upgrade fixtures from every shipped version,
-and cover preserving roots/preferences, converting legacy publication fields
-with checked bounds, and rolling back after a later failure.
+are refused. Tests upgrade fixtures from every shipped version, v0 through the
+current v18 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
+converting legacy publication fields with checked bounds, and rolling back
+after a later failure.
 
 Before upgrading an existing schema, the SQLite backup API creates a verified
 snapshot in `storage/backups/`. Backup failure prevents the upgrade. Completed

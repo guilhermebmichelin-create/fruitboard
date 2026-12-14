@@ -138,13 +138,15 @@ describe("timeline contracts", () => {
     expect(displayBoardStageName({ name: "ideia", builtInKey: "idea" })).toBe(
       "Idea",
     );
-    expect(displayBoardStageName({ name: "esboço", builtInKey: "sketch" })).toBe(
-      "Sketch",
-    );
+    expect(
+      displayBoardStageName({ name: "esboço", builtInKey: "sketch" }),
+    ).toBe("Sketch");
     expect(
       displayBoardStageName({ name: "arranjo", builtInKey: "arrangement" }),
     ).toBe("Arrangement");
-    expect(displayBoardStageName({ name: "mix", builtInKey: "mix" })).toBe("Mix");
+    expect(displayBoardStageName({ name: "mix", builtInKey: "mix" })).toBe(
+      "Mix",
+    );
     expect(
       displayBoardStageName({ name: "finalizada", builtInKey: "finished" }),
     ).toBe("Finalized");

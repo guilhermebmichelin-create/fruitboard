@@ -31,9 +31,9 @@ Status: **Phase 5 item 8, ready for review.**
 
 - The logical model keys `activity_event` by `project_id`, but the shipped
   schema has no Phase 4 project entity yet. Like `project_board_state` and
-  the in-flight journal slice, this slice keys by `project_file_id` as the
-  smallest honest identity, and becomes `project_id` when that entity
-  exists. This slice does **not** depend on journal (item 6) or
+  the journal slice (item 6, shipped as migration 015), this slice keys by
+  `project_file_id` as the smallest honest identity, and becomes `project_id`
+  when that entity exists. This slice does **not** depend on journal (item 6) or
   tasks/checklists (item 7) landing first: it consumes only scan
   publications and board mutations, which already exist on `main`.
 - No global/activity-feed view, no work-time sessions, no open-action
@@ -91,25 +91,28 @@ Status: **Phase 5 item 8, ready for review.**
   `contracts.ts`, `styles.css` — card integration, typed transport, fake
   emission/paging, styles.
 - `tests/desktop-boundary.test.mjs` — the new command and permission.
-- `DATA_MODEL.md` — schema v17, ledger row, item-8 slice notes.
+- `DATA_MODEL.md` — schema v18, ledger row, item-8 slice notes.
 
 ## Evidence
 
-The command results below were recorded on the superseded `937c3cf` head
-(based on `bd5b0a7`) and are retained as prior-head evidence only. The PR
-head was subsequently rebased onto `main` @ `e7109a0` (including #493 and
-#494); current-head verification is reported by the required CI checks on
-the pull request.
+Rebased onto `main` @ `21013e6` (post-#472, including migration 017); the
+documentation updates in this head refresh stale schema/base references only.
 
-- `cargo fmt --all --check` — pass on `937c3cf` (prior-head evidence).
-- `cargo clippy -p fruitboard-storage --all-targets --locked -- -D warnings` — clean on `937c3cf` (prior-head evidence).
-- `cargo test -p fruitboard-storage --locked` — 129 pass, 0 fail on `937c3cf`
-  (prior-head evidence; includes the new activity suite, the bulk-move
-  emission test, the pre-upgrade skip test, publication regression coverage,
-  and v12-to-latest upgrade paths).
-- `pnpm --filter @fruitboard/client lint`, `typecheck`, `test` — pass on
-  `937c3cf` (prior-head evidence: 43 files, 534 tests); `pnpm --filter @fruitboard/client build` — pass on `937c3cf`.
-- `pnpm privacy:check && pnpm lint:docs && pnpm lint:scripts && node --test "tests/*.test.mjs"` — pass on `937c3cf` (prior-head evidence: 225 pass, 1 skipped).
+The measurements below are **prior-head evidence** retained from the
+superseded `937c3cf` run, which had been rebased onto `main` @ `bd5b0a7`
+(post-#471/#479/#478/#475/#487/#485). The migration was subsequently
+renumbered from `016` to `018` in `26bf9b4`; current-head checks are tracked
+by pull-request CI.
+
+- `cargo fmt --all --check` — pass.
+- `cargo clippy -p fruitboard-storage --all-targets --locked -- -D warnings` — clean.
+- `cargo test -p fruitboard-storage --locked` — 129 pass, 0 fail (includes
+  the new activity suite, the bulk-move emission test, the pre-upgrade
+  skip test, publication regression coverage, and v12-to-latest
+  upgrade paths).
+- `pnpm --filter @fruitboard/client lint`, `typecheck`, `test` — pass
+  (43 files, 534 tests); `pnpm --filter @fruitboard/client build` — pass.
+- `pnpm privacy:check && pnpm lint:docs && pnpm lint:scripts && node --test "tests/*.test.mjs"` — pass (225 pass, 1 skipped).
 - `pnpm audit --audit-level moderate` — pass (2 low); `cargo audit` — pass.
 - `cargo test/clippy -p fruitboard-desktop` were **not run locally**: this PC's C: volume sat at ~29–32 GiB free against the required 30 GiB reserve (sibling agents building concurrently), so the read-only preflight cannot authorize a multi-gigabyte Tauri compile here. The desktop crate parses clean under `cargo fmt`, was reviewed line-by-line for cross-crate visibility (including promoting the timeline `as_str` helpers to `pub`), and compiles in CI (`windows-foundation`, `windows-packaging-smoke`).
 - The pinned Node 24.20.0 toolchain is not installed on this PC (only Node 26.4.0), so `pnpm check`'s `verify:toolchains` gate cannot pass here; the individual lint/typecheck/test/build steps above all ran green under the available Node.
