@@ -1,7 +1,9 @@
 # Open questions needing owner decisions
 
-Date: 2026-12-15. Baseline: `origin/main` at `b0fff3d`. Scope: review of
-the Fruitboard application, docs, schema, and merged review packets through
+Date: 2026-12-15. Baseline: `origin/main` at `fdc44fd`. Open PR line citations
+were checked against PR #513 head `465af22a` and PR #518 head `f93fe4c2` (the
+cover-record file blob is identical at branch head `107e949f`). Scope: review
+of the Fruitboard application, docs, schema, and merged review packets through
 2026-12-15, including the Phase 8 decisions, the Kanban filter plan in open
 PR #513, the streaming album-cover research record in open PR #518, the
 merged visual unification guide (#511), the accepted Phase 7 media threat
@@ -36,35 +38,43 @@ The following are treated as settled context and are not re-asked here:
   (default AND) with AND across categories; merge keeps previous Board
   state in reversible history; unmerge restores exact pre-merge state; a
   merged track keeps the album version's rank; archiving an album does not
-  cascade to projects; linking exported audio is optional, never mandatory,
-  a bonus never a requirement; an all-archived album is not ready; Cancelled
+  cascade to projects; whether a track needs confirmed audio is the USER's
+  decision, not a hard rule, readiness is independent of audio by default,
+  "Has audio" is shown separately, and the scope of that choice (per release
+  versus global) remains an open implementation detail (P8-D7;
+  `docs/review/phase8-grouping-release-rules/README.md:579-583,1257-1259` at
+  PR #513 head `465af22a`); an all-archived album is not ready; Cancelled
   and Archived are ONE status (Archived), with no separate Cancelled stage;
   the album cover is copied into the app and must match the streaming
   standard exactly; cover removal is a remove button, replacement is by
   picking a new image, and the cover is included in backup; Board edit takes
   ONE click, not two.
-- **Kanban filter plan and completion rule (open PR #513,
-  `docs/review/phase8-grouping-release-rules/README.md:564-599,1242-1247`):**
+- **Kanban filter plan and completion rule (open PR #513 head `465af22a`,
+  `docs/review/phase8-grouping-release-rules/README.md:566-594,603,1261-1270`):**
   Track ready iff the workflow stage is terminal, source is available, and
-  membership is not archived; a Finalized track with missing source is Not
-  ready with reason "Source missing". A future user-selected current-file
-  readiness refinement is implementation follow-up, not a new owner decision.
-  Flag/tag table shape (shared versus separate typed tables), normalization,
-  case, deletion, orphan cleanup, native filter query/pagination, and the
-  Board filter session-state mechanism are implementation work. G-R6
-  (`README.md:385-390`) keeps `export_association` keyed to
+  membership is not archived; the worked example at line 603 gives a
+  Finalized track with missing source as Not ready with reason "Source
+  missing". A future user-selected current-file readiness refinement is
+  implementation follow-up, not a new owner decision. Flag/tag table shape
+  (shared versus separate typed tables), normalization, case, deletion, and
+  orphan cleanup are assigned as implementation work at lines 1265-1266;
+  native filter query/pagination and the Board filter session-state
+  mechanism are also implementation work in lines 1261-1270. G-R6
+  (`README.md:385-388`) keeps `export_association` keyed to
   `project_file_id`; grouping and splitting never rewrite, copy, or delete
   confirmed/rejected decisions or their provenance, and decisions travel with
   their file when it moves between projects.
-- **Streaming release-cover research record (open PR #518,
+- **Streaming release-cover research record (open PR #518 head `f93fe4c2`,
   `docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`):**
-  the release-cover validation profile requires exactly 3000 x 3000 pixels,
-  JPEG with `.jpg` extension, RGB/sRGB 8-bit (24 bits per pixel, no alpha),
-  no embedded ICC profile or orientation metadata, no upscaling, and fewer
-  than 10,000,000 bytes; non-conforming images are rejected non-destructively
-  with specific failed-rule guidance instead of silent resizing, cropping, or
-  conversion. Optional Apple-first 4000 export and opt-in fix/conversion
-  flow remain follow-ups below.
+  the normative release-cover validation profile in section 6.1 (`:125-141`)
+  requires exactly 3000 x 3000 pixels, JPEG with `.jpg` extension, RGB/sRGB
+  8-bit (24 bits per pixel, no alpha), no embedded ICC profile or orientation
+  metadata, no upscaling, and fewer than 10,000,000 bytes; section 7
+  (`:192-240`) rejects non-conforming images non-destructively with specific
+  failed-rule guidance instead of silent resizing, cropping, or conversion.
+  Section 6.3 (`:169-190`) and section 9 (`:255-296`) cover the 3000-vs-4000
+  conflict, unverified values, and the optional Apple-first 4000 export
+  decision; the opt-in fix/conversion flow remains a follow-up below.
 - **Merged visual unification guide (#511,
   `docs/review/visual-unification-guide/README.md`):** at 48rem and above
   use four full rectangular tabs; below 48rem use bottom navigation (the
@@ -73,12 +83,15 @@ The following are treated as settled context and are not re-asked here:
   (`:225`). Library rows keep inline Details as a sibling of the single
   `open project` link, use no future-section placeholder copy, and leave the
   `ProjectsView` harness unrouted and not treated as Detail evidence
-  (`:203-204,216`). Project Detail shows a permitted root-relative path,
-  never an absolute path (`:211,214`). One shared custom icon set uses a
-  24x24 grid with normally 2px round caps/joins, superseding and retiring
-  the 16x16 1.5px square-cap sets and Lucide (`:244-264`). App-authored
-  English copy is lowercase with stated proper-name and technical exceptions
-  (`:116-120`).
+  (`:203-204,216`). Project Detail shows the selected filename and permitted
+  root-relative path (`:211,214`); renderer payloads stay free of absolute
+  paths per the project-detail design
+  (`docs/review/project-detail-design/README.md:499,541`) and
+  `DATA_MODEL.md:508`. One shared custom icon set uses a 24x24 grid with
+  normally 2px round caps/joins, superseding and retiring the 16x16 1.5px
+  square-cap sets and Lucide (`:244-264`). App-authored English copy is
+  lowercase with stated proper-name and technical exceptions (`:116-120`;
+  design reference `:162`).
 - **Phase 7 accepted threat model (2026-12-15, A1-A8):** read-only
   discovery, explicit association, and local playback of WAV PCM, MP3, and
   FLAC exports; playback state is ephemeral; replaced files require renewed
@@ -102,9 +115,9 @@ The following are treated as settled context and are not re-asked here:
 | Backup, restore and data lifecycle      |         5 | What user-facing backup and restore workflow should exist, and how is a restored database adopted without overwriting the live one?                                                       |
 | Parser, FLP versions and dependencies   |         6 | What qualification gate turns unverified-era partial parsing from an experimental environment flag into default stored and displayed behavior?                                            |
 | Sync and PWA                            |         5 | Do you choose provider encryption or optional client-side end-to-end encryption for Phase 11, and exactly which categories and new release fields sync?                                   |
-| Design, visual system and accessibility |        19 | Which fonts will be licensed and bundled, do you approve the proposed Project and Plugins navigation mapping, and what permanent filename/location should the design reference use?       |
+| Design, visual system and accessibility |        18 | Which fonts will be licensed and bundled, do you approve the proposed Project and Plugins navigation mapping, and what permanent filename/location should the design reference use?       |
 | Privacy and diagnostics                 |         1 | Should telemetry, crash reporting, and a redacted diagnostic export stay absent, or is an opt-in support path wanted later?                                                               |
-| **Total**                               |    **80** |                                                                                                                                                                                           |
+| **Total**                               |    **79** |                                                                                                                                                                                           |
 
 ## 1. Roadmap, phase gates and release
 
@@ -355,8 +368,9 @@ exact totals and a `truncated` marker; cards beyond that cap are not in the
 client snapshot. The Kanban filter plan requires filtered counts to cover
 all matching projects beyond the bounded snapshot once album/genre/tag
 filters ship, and says the exact query/pagination contract is implementation
-work (`docs/review/phase8-grouping-release-rules/README.md`, open PR #513).
-Unfiltered browsing of card 101+ is still undefined.
+work (`docs/review/phase8-grouping-release-rules/README.md:1267-1268`, open
+PR #513 head `465af22a`). Unfiltered browsing of card 101+ is still
+undefined.
 
 **Recommendation (not a decision):** Keep bounded reads for performance,
 but define an explicit way to reach projects beyond the cap (filtered native
@@ -498,9 +512,9 @@ requires pixel/decompression limits and no SVG/HTML display.
 
 **Recommendation (not a decision):** Apply one shared image-asset policy to
 project artwork and release covers (the release-cover validation profile is
-recorded in open PR #518; see RL-9a and RL-9b for optional follow-ups),
-reject unsupported content with clear copy, and give Library rows
-display-only artwork unless a quick assign action is proven useful.
+recorded in open PR #518 head `f93fe4c2`; see RL-9a and RL-9b for optional
+follow-ups), reject unsupported content with clear copy, and give Library
+rows display-only artwork unless a quick assign action is proven useful.
 
 ### LP-9. Are the timeline and journal read bounds accepted as v1 limits?
 
@@ -526,12 +540,14 @@ exact totals. Revisit only if usage shows paging friction.
 "the full path" means the full distinguishing root-relative path, and
 should that wording be clarified in the reference document?
 
-**Context:** The visual unification guide (`:211,214`) settles that renderer
-payloads stay free of absolute paths and that Project Detail shows the
-selected filename and permitted root-relative path. The design system
-reference section 8.1 still says to show "the full path in 12.5 px mono"
-under a project title, which reads as ambiguous. Current Detail shows the
-filename and selected current file without any folder path
+**Context:** The visual unification guide (`:211,214`) settles that Project
+Detail shows the selected filename and permitted root-relative path. The
+no-absolute-path payload rule lives in the project-detail design
+(`docs/review/project-detail-design/README.md:499,541`) and
+`DATA_MODEL.md:508`. The design system reference section 8.1 still says to
+show "the full path in 12.5 px mono" under a project title, which reads as
+ambiguous. Current Detail shows the filename and selected current file
+without any folder path
 (`apps/client/src/project-detail/ProjectDetailPage.tsx`). Absolute paths are
 device-local in `DATA_MODEL.md` and excluded from sync/logs.
 
@@ -644,9 +660,9 @@ versus kept with the source or shared?
 
 **Context:** P8-D4 settled that the forward operation is duplicate/branch
 with a copy of current state (Board state, notes, tasks, tags) that diverges
-independently; Fruitboard never writes FLP files. G-R6 in open PR #513
-(`docs/review/phase8-grouping-release-rules/README.md:385-390`) already
-settles export associations: `export_association` stays keyed to
+independently; Fruitboard never writes FLP files. G-R6 in open PR #513 (head
+`465af22a`, `docs/review/phase8-grouping-release-rules/README.md:385-388`)
+already settles export associations: `export_association` stays keyed to
 `project_file_id`, grouping and splitting never rewrite, copy, or delete
 confirmed/rejected decisions or their provenance, and decisions travel with
 their file when it moves between projects. That leaves the copy/keep matrix
@@ -671,11 +687,12 @@ P8-D14 settled that a project can belong to several albums with no primary.
 Existing tags are free-form file-level labels with normalized unique names
 and a 40-character limit; Board filters already have a tag filter, and the
 Kanban filter plan adds separate Album, Genre, and Tags selectors. Open PR #513
-(`docs/review/phase8-grouping-release-rules/README.md:1242-1247`)
-assigns flag/tag table shape (shared versus separate typed tables),
-normalization, case, deletion, and orphan cleanup to implementation work,
-not product decisions. The remaining product question is whether users see
-these categories as distinct labeled concepts and filter namespaces.
+(head `465af22a`, `docs/review/phase8-grouping-release-rules/README.md:1261-1270`,
+with flag/tag table shape at `:1265-1266`) assigns flag/tag table shape
+(shared versus separate typed tables), normalization, case, deletion, and
+orphan cleanup to implementation work, not product decisions. The remaining
+product question is whether users see these categories as distinct labeled
+concepts and filter namespaces.
 
 **Recommendation (not a decision):** Keep the user-facing concepts, badges,
 and filter labels separate and typed (Album, Genre, Tags) so an album name
@@ -687,16 +704,21 @@ and a genre name cannot be confused, even if storage is shared.
 Apple-first 4000 x 4000 export from the same validated cover, in addition
 to storing the 3000 x 3000 cover?
 
-**Context:** Open PR #518
-(`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`,
-sections 6.3 and 9) settles the stored release-cover profile at 3000 x 3000
-JPEG `.jpg`, RGB/sRGB 24-bit, no alpha/ICC/orientation metadata, under
-10,000,000 bytes, no upscaling, and recommends rejecting non-conforming
-images non-destructively. Apple Music for Artists asks for at least
+**Context:** Open PR #518 (head `f93fe4c2`,
+`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`)
+defines the normative release-cover validation profile in section 6.1
+(`:125-141`): exactly 3000 x 3000 pixels, JPEG `.jpg`, RGB/sRGB 8-bit
+(24 bits per pixel, no alpha), no embedded ICC profile or orientation
+metadata, no upscaling, and fewer than 10,000,000 bytes. Section 7
+(`:192-240`) recommends rejecting non-conforming images non-destructively
+with specific failed-rule guidance and no automatic resize, crop, or
+conversion. Section 6.3 (`:169-190`) explains the 3000 x 3000 versus
+4000 x 4000 Apple conflict, and section 9 (`:255-296`) records the
+unverified values and the optional Apple-first 4000 x 4000 export as a
+future owner decision, recommending 3000 x 3000 as the stored cover and no
+second export until requested. Apple Music for Artists asks for at least
 4000 x 4000 while Apple provider delivery recommends 3000 x 3000, and
-TuneCore rejects art above 3000 x 3000. PR #518 records the Apple-first
-export as a future owner decision and recommends keeping 3000 x 3000 as the
-stored cover and not adding a second export until requested.
+TuneCore rejects art above 3000 x 3000.
 
 **Recommendation (not a decision):** Keep 3000 x 3000 as the only stored
 release cover for v1; defer an optional Apple-first 4000 export, warning
@@ -708,14 +730,15 @@ that TuneCore rejects 4000 if it is added.
 you want a future opt-in fix flow (explicit crop rectangle, no upscaling, a
 new derived copy, original kept separately) or reject-with-guidance only?
 
-**Context:** Open PR #518 section 7 recommends rejecting non-conforming
-images non-destructively by default, with no automatic resize, crop, or
-upscale. It says an explicit fix option is acceptable only as a separate
-user action that creates a new derived copy, never overwrites the original,
-never upscales, requires the user to confirm any crop rectangle, and keeps
-the source image separately identified. Whether to build that opt-in flow
-later is a product follow-up; no conversion UI or storage is implemented
-now.
+**Context:** Open PR #518 (head `f93fe4c2`,
+`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`,
+section 7 `:192-240`) recommends rejecting non-conforming images
+non-destructively by default, with no automatic resize, crop, or upscale. It
+says an explicit fix option is acceptable only as a separate user action
+that creates a new derived copy, never overwrites the original, never
+upscales, requires the user to confirm any crop rectangle, and keeps the
+source image separately identified. Whether to build that opt-in flow later
+is a product follow-up; no conversion UI or storage is implemented now.
 
 **Recommendation (not a decision):** Keep reject-with-guidance as the
 default v1 behavior; if usage shows a real need, add an opt-in fix flow
@@ -1443,28 +1466,6 @@ component and closes before new UI-heavy phases and before public release;
 record installed Windows WebView2/NVDA and rendered contrast evidence
 separately from component tests.
 
-### DS-11. Do you confirm lowercase app-authored English copy, or want to amend the guide?
-
-**Question:** Do you confirm the merged visual guide's lowercase policy for
-app-authored English headings and controls, or do you want to amend the
-guide to sentence case before implementation?
-
-**Context:** The merged visual unification guide (`:116-120`) and design
-system reference settle lowercase English for app-authored headings and
-controls, preserving proper names, FL Studio, technical abbreviations, the
-five stage spellings, and user-entered text, including placeholders, titles,
-tooltips, validation, accessible names, and live messages, with no
-app-authored Portuguese or emoji. The earlier Board visual proposal says
-sentence case, and current app copy uses sentence/title case with CSS
-uppercase transforms on some labels. English-only is settled; this asks for
-confirmation of the guide or an explicit amendment, not a choice between
-conflicting open docs.
-
-**Recommendation (not a decision):** Confirm the merged guide's lowercase
-policy and implement the copy and CSS uppercase-transform changes under
-visual unification step 2; if sentence case is preferred instead, amend the
-guide before implementation.
-
 ### DS-12a. Are the documented loading, empty, error, and offline state matrices complete? (design reference Q5)
 
 **Question:** Do the documented state matrices cover every loading, empty,
@@ -1499,10 +1500,10 @@ states also have distinct return paths.
 missing/unknown/deleted IDs with clear return actions, while preserving the
 guide's other Detail states.
 
-### DS-13. What permanent filename and location under `docs/design/` should the design reference use? (design reference Q9)
+### DS-13. What permanent filename and location under `docs/design/` should be used? (design reference Q9)
 
 **Question:** What permanent filename and location under `docs/design/`
-should the design system reference and visual reference use?
+should be used for the design system reference and visual reference?
 
 **Context:** Design-reference open question 9 asks this. Current files are
 `docs/design/fruitboard-design-system-reference.md` and
