@@ -59,7 +59,7 @@ Tasks. It is scoped to the current project file and its display filename.
 selected export` is two explicit user actions. Every candidate is labelled
    unreviewed; name-based heuristics cannot reliably classify stems or samples.
 6. **Rejected and historical associations.** Rejected rows remain visible in a
-   muted "Rejected — not suggested again" group with decision provenance and
+   muted "Rejected - not suggested again" group with decision provenance and
    optional removal. Missing/retired historical associations stay visible with
    their decision and replacement lineage; they are never deleted by scan or
    replacement. No confirm action is nagged on rejected rows.
@@ -107,17 +107,18 @@ stack and remain at least 48px touch height, filenames and evidence wrap in
 breakable monospace block. At 200% text no fixed-height labels or clipped
 single-line controls are used; text grows the layout. Motion is limited to
 existing focus/status transitions and respects `prefers-reduced-motion`.
-The existing shell currently exposes one graphite dark theme via
-`packages/ui/src/tokens.css`; this section consumes only shared semantic tokens
+The current shell exposes the shared light enclosure theme and role-based
+typography tokens via `packages/ui/src/tokens.css` (Steps 1-2, #517 and #525);
+this section consumes only shared semantic and typography role tokens
 (surface, text, muted, accent, warning, danger, border, focus, spacing, type)
-so it stays consistent with the shell and will follow any future light-theme
-token mapping without component-local color values.
+so it stays consistent with the shell without component-local color values or
+raw typography values and follows any further shared token updates.
 
 ## 4. States
 
 | State                       | Content and behavior                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Loading                     | `aria-busy="true"` region with heading and `Loading export associations…` polite status; no actions are focusable or auto-triggered.                                                                                                                                                                                                                         |
+| Loading                     | `aria-busy="true"` region with heading and `Loading export associations...` polite status; no actions are focusable or auto-triggered.                                                                                                                                                                                                                       |
 | Populated                   | Sections above; confirmed first for action, then likely suggestions, then manual association, then rejected/historical. Announcements are concise and committed only after a successful write.                                                                                                                                                               |
 | Empty                       | `No export associations yet` with hint to find likely matches or associate an export manually; no false confirmation count.                                                                                                                                                                                                                                  |
 | Error                       | Fixed alert copy `Export associations could not be read. Try again.` with a `Try again` button. A failed write keeps existing rows and shows fixed action copy. No raw OS/SQL/error text.                                                                                                                                                                    |

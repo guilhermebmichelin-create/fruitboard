@@ -587,6 +587,14 @@ mod tests {
         std::iter::repeat_n(character, 64).collect()
     }
 
+    #[cfg(feature = "export-matcher")]
+    fn expect_ok<T: std::fmt::Debug>(envelope: CommandEnvelope<T>) -> T {
+        match envelope {
+            CommandEnvelope::Ok { data, .. } => data,
+            other => panic!("unexpected error envelope: {other:?}"),
+        }
+    }
+
     #[test]
     fn strict_requests_reject_paths_scores_evidence_and_oversize_shapes() {
         assert!(decode_recompute_request(Some(json!({"schemaVersion": 1}))).is_ok());
@@ -1743,6 +1751,255 @@ mod tests {
                     && data.association.playback_gate
                         == ExportAssociationPlaybackGate::ConfirmedCurrent
         ));
+    }
+
+    #[cfg(feature = "export-matcher")]
+    #[test]
+    fn double_replacement_reconfirmation_binds_to_last_valid_confirmed_ancestor_through_commands() {
+        use fruitboard_storage::{
+            ExportAssociationPlaybackGate, ExportAssociationState, ExportFormat, ExportObservation,
+            ManualDecisionAction,
+        };
+
+        fn replacement_observation(
+            size: u64,
+            modified_at_ns: i64,
+            file_id: &str,
+        ) -> ExportObservation {
+            ExportObservation {
+                locator: r"Albums\Exports\Song.wav".to_owned(),
+                locator_key: "v1:s:Albums/s:Exports/s:Song.wav".to_owned(),
+                display_filename: "Song.wav".to_owned(),
+                format: ExportFormat::Wav,
+                byte_size: size,
+                modified_at_ns,
+                identity_volume_serial: "7".to_owned(),
+                identity_file_id: file_id.to_owned(),
+                hardlink_count: Some(1),
+                ambiguous_hardlink: false,
+            }
+        }
+
+        fn project_items(
+            commands: &CommandRuntime,
+            service: &Service,
+            project_file_id: &str,
+        ) -> Vec<fruitboard_storage::ExportAssociationSummary> {
+            match handle_list_export_associations(
+                commands,
+                service,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                })),
+            ) {
+                CommandEnvelope::Ok { data, .. } => data.page.items,
+                other => panic!("unexpected list: {other:?}"),
+            }
+        }
+
+        let (_directory, database, root_id, project_file_id) = setup_with_project();
+        let service = Service::new(database.clone());
+        let (commands, _logs) = runtime();
+        assert!(matches!(
+            handle_recompute_export_associations(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1})),
+                2_000,
+            ),
+            CommandEnvelope::Ok { .. }
+        ));
+        let old_a = project_items(&commands, &service, &project_file_id).remove(0);
+        let confirmed_a = expect_ok(handle_confirm_export_association(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": old_a.id,
+                "expectedFingerprint": old_a.fingerprint,
+            })),
+            3_000,
+        ))
+        .association;
+        assert_eq!(
+            confirmed_a.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+
+        {
+            let mut guard = database.lock().unwrap();
+            assert_eq!(
+                guard
+                    .apply_export_enumeration(
+                        &root_id,
+                        &[replacement_observation(2_500_000, 2_500_000_000_000, "101",)],
+                        4_000,
+                    )
+                    .unwrap()
+                    .replaced,
+                1
+            );
+        }
+        assert!(matches!(
+            handle_recompute_export_associations(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1})),
+                4_100,
+            ),
+            CommandEnvelope::Ok { data, .. } if data.created == 1
+        ));
+        let suggestion_b = project_items(&commands, &service, &project_file_id)
+            .into_iter()
+            .find(|item| item.id != old_a.id && item.state == ExportAssociationState::Suggested)
+            .unwrap();
+
+        {
+            let mut guard = database.lock().unwrap();
+            assert_eq!(
+                guard
+                    .apply_export_enumeration(
+                        &root_id,
+                        &[replacement_observation(3_000_000, 3_000_000_000_000, "102",)],
+                        5_000,
+                    )
+                    .unwrap()
+                    .replaced,
+                1
+            );
+        }
+        assert!(matches!(
+            handle_recompute_export_associations(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1})),
+                5_100,
+            ),
+            CommandEnvelope::Ok { data, .. } if data.created == 1
+        ));
+        let after_c = project_items(&commands, &service, &project_file_id);
+        let old_a_after_c = after_c.iter().find(|item| item.id == old_a.id).unwrap();
+        let replacement_a = old_a_after_c.replacement.as_ref().unwrap();
+        let suggestion_c = after_c
+            .iter()
+            .find(|item| {
+                item.id != old_a.id
+                    && item.id != suggestion_b.id
+                    && item.exported_audio_id != suggestion_b.exported_audio_id
+                    && item.state == ExportAssociationState::Suggested
+            })
+            .unwrap()
+            .clone();
+        assert_eq!(
+            replacement_a.replacement_exported_audio_id,
+            suggestion_c.exported_audio_id
+        );
+        assert_eq!(replacement_a.previous_fingerprint, old_a.fingerprint);
+        assert_eq!(
+            replacement_a.replacement_fingerprint,
+            suggestion_c.fingerprint
+        );
+        assert!(!replacement_a.replacement_retired);
+        assert!(replacement_a.reconfirmed_by_association_id.is_none());
+
+        // Re-confirming against the pending intermediate B is rejected.
+        let against_b = handle_reconfirm_replaced_export(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": old_a.id,
+                "expectedAssociationFingerprint": old_a.fingerprint,
+                "replacementExportedAudioId": suggestion_b.exported_audio_id,
+                "expectedReplacementFingerprint": suggestion_b.fingerprint,
+            })),
+            5_500,
+        );
+        assert!(matches!(
+            against_b,
+            CommandEnvelope::Error { error, .. } if error.code == ErrorCode::Conflict
+        ));
+
+        // Common confirmation of C stays pending against A.
+        let common_c = expect_ok(handle_confirm_export_association(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": suggestion_c.id,
+                "expectedFingerprint": suggestion_c.fingerprint,
+            })),
+            6_000,
+        ))
+        .association;
+        assert_eq!(
+            common_c.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert_eq!(common_c.replaces_association_id, None);
+        let old_after_common = project_items(&commands, &service, &project_file_id)
+            .into_iter()
+            .find(|item| item.id == old_a.id)
+            .unwrap();
+        assert!(
+            old_after_common
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .is_none()
+        );
+
+        // Explicit re-confirmation against terminal C links directly to A.
+        let reconfirmed = expect_ok(handle_reconfirm_replaced_export(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": old_a.id,
+                "expectedAssociationFingerprint": old_a.fingerprint,
+                "replacementExportedAudioId": suggestion_c.exported_audio_id,
+                "expectedReplacementFingerprint": suggestion_c.fingerprint,
+            })),
+            7_000,
+        ))
+        .association;
+        assert_eq!(reconfirmed.id, suggestion_c.id);
+        assert_eq!(
+            reconfirmed.replaces_association_id.as_deref(),
+            Some(old_a.id.as_str())
+        );
+        assert_eq!(
+            reconfirmed.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+        let provenance = reconfirmed.manual_provenance.as_ref().unwrap();
+        assert_eq!(
+            provenance.action,
+            ManualDecisionAction::ReplacementReconfirm
+        );
+        assert_eq!(
+            provenance.previous_fingerprint.as_deref(),
+            Some(old_a.fingerprint.as_str())
+        );
+        assert_eq!(
+            provenance.replacement_fingerprint.as_deref(),
+            Some(suggestion_c.fingerprint.as_str())
+        );
+        let old_final = project_items(&commands, &service, &project_file_id)
+            .into_iter()
+            .find(|item| item.id == old_a.id)
+            .unwrap();
+        assert_eq!(
+            old_final
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .as_deref(),
+            Some(suggestion_c.id.as_str())
+        );
     }
 
     #[cfg(feature = "export-matcher")]

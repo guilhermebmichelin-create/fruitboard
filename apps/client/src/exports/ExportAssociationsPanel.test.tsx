@@ -204,7 +204,7 @@ describe("ExportAssociationsPanel", () => {
       .getByText("Mix.flac")
       .closest("li") as HTMLElement;
     expect(
-      within(rejectedRow).getByText("Rejected — not suggested again"),
+      within(rejectedRow).getByText("Rejected - not suggested again"),
     ).toBeTruthy();
     const removeRejected = within(rejectedRow).getByRole("button", {
       name: "Remove association Mix.flac",
@@ -399,7 +399,7 @@ describe("ExportAssociationsPanel", () => {
     );
     expect(
       await screen.findByText(
-        "Confirmed — replacement requires re-confirmation before replay",
+        "Confirmed - replacement requires re-confirmation before replay",
       ),
     ).toBeTruthy();
     expect(
@@ -462,6 +462,113 @@ describe("ExportAssociationsPanel", () => {
     ).toBe("assoc-new");
   });
 
+  it("re-confirms a double-replacement chain against terminal C from confirmed A", async () => {
+    const fingerprintC = "c".repeat(64);
+    const old = makeAssociation({
+      id: "assoc-a",
+      projectFileId: projectId,
+      exportedAudioId: "audio-a",
+      state: "confirmed",
+      exportDisplayFilename: "Song.wav",
+      fingerprint: TEST_FINGERPRINT_A,
+      replacement: makeReplacement({
+        replacementExportedAudioId: "audio-c",
+        replacementDisplayFilename: "Song.wav",
+        previousFingerprint: TEST_FINGERPRINT_A,
+        replacementFingerprint: fingerprintC,
+        replacementPresence: "present",
+        replacementRetired: false,
+        reconfirmedByAssociationId: null,
+      }),
+      playbackGate: "replacement_reconfirmation_required",
+    });
+    const suggestionC = makeAssociation({
+      id: "assoc-c",
+      projectFileId: projectId,
+      exportedAudioId: "audio-c",
+      exportDisplayFilename: "Song.wav",
+      fingerprint: fingerprintC,
+    });
+    const base = createFakeExportAssociationsAdapter({
+      projectDisplayFilename: "Song.flp",
+      associations: [old, suggestionC],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    renderPanel(adapter);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Replacement re-confirmation required",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(TEST_FINGERPRINT_A)).toBeTruthy();
+    expect(screen.getByText(fingerprintC)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Re-confirm replacement Song.wav",
+      }).disabled,
+    ).toBe(false);
+
+    await user.click(
+      screen.getByRole("button", { name: "Confirm association Song.wav" }),
+    );
+    await waitFor(() =>
+      expect(adapter.confirmAssociation).toHaveBeenCalledWith(
+        "assoc-c",
+        fingerprintC,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "Confirmed - replacement requires re-confirmation before replay",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Replacement re-confirmation required",
+      }),
+    ).toBeTruthy();
+    expect(
+      base.associations().find((item) => item.id === "assoc-c")?.playbackGate,
+    ).toBe("replacement_reconfirmation_required");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Re-confirm replacement Song.wav",
+      }),
+    );
+    await waitFor(() =>
+      expect(adapter.reconfirmReplacedExport).toHaveBeenCalledWith(
+        "assoc-a",
+        TEST_FINGERPRINT_A,
+        "audio-c",
+        fingerprintC,
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", {
+          name: "Replacement re-confirmation required",
+        }),
+      ).toBeNull(),
+    );
+    const reconfirmed = base
+      .associations()
+      .find((item) => item.id === "assoc-c");
+    expect(reconfirmed?.playbackGate).toBe("confirmed_current");
+    expect(reconfirmed?.replacesAssociationId).toBe("assoc-a");
+    expect(reconfirmed?.manualProvenance?.previousFingerprint).toBe(
+      TEST_FINGERPRINT_A,
+    );
+    expect(reconfirmed?.manualProvenance?.replacementFingerprint).toBe(
+      fingerprintC,
+    );
+    expect(
+      base.associations().find((item) => item.id === "assoc-a")?.replacement
+        ?.reconfirmedByAssociationId,
+    ).toBe("assoc-c");
+  });
+
   it("covers loading, empty, error, offline and picker states with fixed copy", async () => {
     let resolvePage!: (page: ExportAssociationPage) => void;
     const pending: ExportAssociationsAdapter = {
@@ -474,7 +581,7 @@ describe("ExportAssociationsPanel", () => {
       ),
     };
     const loadingView = renderPanel(pending);
-    expect(screen.getByText("Loading export associations…")).toBeTruthy();
+    expect(screen.getByText("Loading export associations...")).toBeTruthy();
     expect(
       loadingView.container.querySelector('[aria-busy="true"]'),
     ).toBeTruthy();
@@ -543,7 +650,9 @@ describe("ExportAssociationsPanel", () => {
     await user.click(
       screen.getByRole("button", { name: "Associate an export manually" }),
     );
-    expect(await screen.findByText("Loading export candidates…")).toBeTruthy();
+    expect(
+      await screen.findByText("Loading export candidates..."),
+    ).toBeTruthy();
     pickerPending.unmount();
 
     const pickerEmpty = renderPanel(

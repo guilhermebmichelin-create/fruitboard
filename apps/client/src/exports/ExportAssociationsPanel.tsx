@@ -185,17 +185,17 @@ function actionErrorCopy(action: RowAction, error: unknown): string {
 }
 
 function gateCopy(item: ExportAssociationSummary): string {
-  if (item.state === "suggested") return "Likely match — not confirmed";
-  if (item.state === "rejected") return "Rejected — not suggested again";
+  if (item.state === "suggested") return "Likely match - not confirmed";
+  if (item.state === "rejected") return "Rejected - not suggested again";
   switch (item.playbackGate) {
     case "confirmed_current":
       return "Confirmed";
     case "replacement_reconfirmation_required":
-      return "Confirmed — replacement requires re-confirmation before replay";
+      return "Confirmed - replacement requires re-confirmation before replay";
     case "subject_unavailable":
-      return "Confirmed — file unavailable";
+      return "Confirmed - file unavailable";
     case "refused_ambiguous_hardlink":
-      return "Confirmed — multiple hard links flagged for playback review";
+      return "Confirmed - multiple hard links flagged for playback review";
     case "not_confirmed":
       return "Not confirmed";
   }
@@ -414,7 +414,7 @@ export function ExportAssociationsPanel({
       kind: "working",
       associationId: null,
       action: "recompute",
-      message: "Checking likely matches…",
+      message: "Checking likely matches...",
     });
     try {
       const summary = await adapter.recomputeAssociations();
@@ -461,12 +461,12 @@ export function ExportAssociationsPanel({
     setActionError(null);
     const workingMessage =
       action === "confirm"
-        ? `Confirming ${filename}…`
+        ? `Confirming ${filename}...`
         : action === "reject"
-          ? `Rejecting ${filename}…`
+          ? `Rejecting ${filename}...`
           : action === "remove"
-            ? `Removing association for ${filename}…`
-            : `Re-confirming replacement ${filename}…`;
+            ? `Removing association for ${filename}...`
+            : `Re-confirming replacement ${filename}...`;
     setActionState({
       kind: "working",
       associationId: item.id,
@@ -553,7 +553,7 @@ export function ExportAssociationsPanel({
       kind: "working",
       associationId: null,
       action: "manual",
-      message: `Associating ${channelLabel(candidate.displayFilename)}…`,
+      message: `Associating ${channelLabel(candidate.displayFilename)}...`,
     });
     try {
       await adapter.associateManually(
@@ -646,7 +646,7 @@ export function ExportAssociationsPanel({
       </p>
 
       {state.kind === "loading" && (
-        <p role="status">Loading export associations…</p>
+        <p role="status">Loading export associations...</p>
       )}
 
       {state.kind === "offline" && (
@@ -801,7 +801,7 @@ export function ExportAssociationsPanel({
                       </span>
                     </div>
                     <p className="export-associations__meta">
-                      {provenanceText(item) ?? "Confirmed"} · Origin:{" "}
+                      {provenanceText(item) ?? "Confirmed"} | Origin:{" "}
                       {originLabel(item.origin)}
                     </p>
                     <p className="export-associations__note">
@@ -862,7 +862,7 @@ export function ExportAssociationsPanel({
                 id="export-manual-picker"
               >
                 {pickerState.kind === "loading" && (
-                  <p role="status">Loading export candidates…</p>
+                  <p role="status">Loading export candidates...</p>
                 )}
                 {pickerState.kind === "offline" && (
                   <div>
@@ -917,18 +917,18 @@ export function ExportAssociationsPanel({
                           ref={selectRef}
                           value={selectedCandidateId}
                         >
-                          <option value="">Choose an export…</option>
+                          <option value="">Choose an export...</option>
                           {pickerState.page.items.map((candidate) => (
                             <option
                               disabled={candidate.presence !== "present"}
                               key={candidate.exportedAudioId}
                               value={candidate.exportedAudioId}
                             >
-                              {channelLabel(candidate.displayFilename)} ·{" "}
-                              {formatLabel(candidate.format)} ·{" "}
+                              {channelLabel(candidate.displayFilename)} |{" "}
+                              {formatLabel(candidate.format)} |{" "}
                               {presenceLabel(candidate.presence)}
                               {candidate.ambiguousHardlink
-                                ? " · multiple hard links flagged"
+                                ? " | multiple hard links flagged"
                                 : ""}
                             </option>
                           ))}
@@ -936,11 +936,11 @@ export function ExportAssociationsPanel({
                       </label>
                       {selectedCandidate !== undefined && (
                         <p className="export-associations__meta">
-                          {formatLabel(selectedCandidate.format)} ·{" "}
-                          {formatBytes(selectedCandidate.byteSize)} ·{" "}
+                          {formatLabel(selectedCandidate.format)} |{" "}
+                          {formatBytes(selectedCandidate.byteSize)} |{" "}
                           {presenceLabel(selectedCandidate.presence)}
                           {selectedCandidate.ambiguousHardlink
-                            ? " · Multiple hard links flagged; playback needs separate review."
+                            ? " | Multiple hard links flagged; playback needs separate review."
                             : ""}
                         </p>
                       )}
@@ -1004,7 +1004,7 @@ export function ExportAssociationsPanel({
                           type="button"
                         >
                           {pickerState.loadingMore
-                            ? "Loading more candidates…"
+                            ? "Loading more candidates..."
                             : "Load more candidates"}
                         </button>
                       )}
@@ -1052,7 +1052,7 @@ export function ExportAssociationsPanel({
               type="button"
             >
               {state.refreshing
-                ? "Loading more associations…"
+                ? "Loading more associations..."
                 : "Load more associations"}
             </button>
           )}
@@ -1075,7 +1075,7 @@ function EvidenceBlock({ item }: { readonly item: ExportAssociationSummary }) {
   return (
     <div className="export-associations__evidence">
       <p className="export-associations__meta">
-        Rule version: <bdi>{channelLabel(evidence.ruleVersion)}</bdi> ·{" "}
+        Rule version: <bdi>{channelLabel(evidence.ruleVersion)}</bdi> |{" "}
         {gateCopy(item)}
       </p>
       <ul aria-label="Suggestion evidence">{clauses}</ul>
@@ -1122,9 +1122,9 @@ function SuggestionCard({
         </span>
       </div>
       <p className="export-associations__meta">
-        Project: <bdi>{channelLabel(item.projectDisplayFilename)}</bdi> ·{" "}
+        Project: <bdi>{channelLabel(item.projectDisplayFilename)}</bdi> |{" "}
         {presenceLabel(item.presence)}
-        {item.retired ? " · historical file" : ""}
+        {item.retired ? " | historical file" : ""}
       </p>
       <EvidenceBlock item={item} />
       <div className="export-associations__actions">
@@ -1198,12 +1198,12 @@ function ReplacementDetails({
       </dl>
       <p className="export-associations__meta">
         Replacement file:{" "}
-        <bdi>{channelLabel(replacement.replacementDisplayFilename)}</bdi> ·{" "}
-        {formatLabel(replacement.replacementFormat)} ·{" "}
+        <bdi>{channelLabel(replacement.replacementDisplayFilename)}</bdi> |{" "}
+        {formatLabel(replacement.replacementFormat)} |{" "}
         {presenceLabel(replacement.replacementPresence)}
-        {replacement.replacementRetired ? " · later replaced again" : ""}
+        {replacement.replacementRetired ? " | later replaced again" : ""}
         {replacement.replacementAmbiguousHardlink
-          ? " · multiple hard links flagged"
+          ? " | multiple hard links flagged"
           : ""}
       </p>
     </div>
@@ -1238,7 +1238,7 @@ function ReconfirmationCard({
         </span>
       </div>
       <p className="export-associations__meta">
-        {provenanceText(item) ?? "Confirmed historical association"} · Origin:{" "}
+        {provenanceText(item) ?? "Confirmed historical association"} | Origin:{" "}
         {originLabel(item.origin)}
       </p>
       <ReplacementDetails item={item} />
@@ -1297,18 +1297,18 @@ function HistoricalCard({
         <bdi className="export-associations__name">{filename}</bdi>
         <span className="export-associations__badge">
           {item.state === "rejected"
-            ? "Rejected — not suggested again"
+            ? "Rejected - not suggested again"
             : item.state === "confirmed"
               ? "Historical confirmed association"
               : "Historical suggested association"}
         </span>
       </div>
       <p className="export-associations__meta">
-        {provenanceText(item) ?? "No manual decision"} · Origin:{" "}
+        {provenanceText(item) ?? "No manual decision"} | Origin:{" "}
         {originLabel(item.origin)}
         {item.replacesAssociationId === null
           ? ""
-          : ` · Replaces association ${item.replacesAssociationId}`}
+          : ` | Replaces association ${item.replacesAssociationId}`}
       </p>
       {replacement !== null && (
         <>

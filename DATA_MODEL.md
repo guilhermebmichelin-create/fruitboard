@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 22 (migrations 001–022). Migration 005 is the shared Phase 2
+The executable schema is version 22 (migrations 001-022). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -805,12 +805,22 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   `replaces_association_id` plus both previous and replacement fingerprints in
   the decision provenance, leaves the old association/manual decision/history
   intact, and upgrades or creates the replacement association in one short
-  transaction. Common confirmation of a replacement suggestion remains a
+  transaction. Replacement chains (`A -> B -> C`, bounded to 64 links; cycles or
+  mismatched stored fingerprints fail closed) are walked transitively: the read
+  model binds pending re-confirmation and its old/new fingerprints to the
+  nearest valid confirmed ancestor and terminal pending replacement (so `A`'s
+  summary targets active `C`, not retired `B`), and re-confirmation requires
+  the last valid confirmed ancestor as anchor and a non-superseded terminal
+  target. Re-confirming against a retired/pending intermediate or using a
+  still-pending common-confirmed intermediate as anchor is rejected. Common
+  confirmation or manual association of a replacement suggestion remains a
   `confirmed` row but does not clear pending replacement re-confirmation and
   does not become `confirmed_current`; pending state clears only when a
-  confirmed association for the replacement is linked to the previous
-  association and records both fingerprints via `replacement_reconfirm`.
-  `Database::remove_export_association`
+  confirmed association for the terminal replacement is linked to the last
+  valid confirmed ancestor and records that ancestor's and the replacement's
+  fingerprints via `replacement_reconfirm`. If an intermediate was validly
+  re-confirmed first, it becomes the anchor for the next replacement while the
+  older association remains settled at that intermediate. `Database::remove_export_association`
   deletes only the association row and its decision state, never `exported_audio`,
   `export_location`, roots, or the audio file. Matcher recomputation still
   updates only `suggested` rows, so manual decisions and rejection memory

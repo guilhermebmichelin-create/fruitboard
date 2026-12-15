@@ -38,6 +38,7 @@ const MAX_CURSOR_BYTES: usize = 32;
 const MAX_CURSOR_OFFSET: usize = 1_000_000;
 const MAX_OPAQUE_ID_BYTES: usize = 128;
 const MAX_MANUAL_PROVENANCE_BYTES: usize = 4096;
+const MAX_REPLACEMENT_CHAIN_LINKS: usize = 64;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -382,10 +383,27 @@ struct StoredAssociation {
 
 struct SubjectLocation {
     fingerprint: String,
+    identity_volume_serial: String,
+    identity_file_id: String,
     presence: ExportPresence,
     retired: bool,
     ambiguous_hardlink: bool,
     root_authorized: bool,
+}
+
+#[derive(Clone)]
+struct ReplacementLink {
+    previous_exported_audio_id: String,
+    replacement_exported_audio_id: String,
+    previous_fingerprint: String,
+    replacement_fingerprint: String,
+    detected_at_ms: i64,
+}
+
+#[derive(Clone)]
+struct ConfirmedAnchor {
+    association_id: String,
+    fingerprint: String,
 }
 
 struct CandidateLocation {
@@ -702,6 +720,8 @@ fn load_subject_location(
     }
     Ok(SubjectLocation {
         fingerprint: source_fingerprint(&volume, &file_id, byte_size, modified_at_ns),
+        identity_volume_serial: volume,
+        identity_file_id: file_id,
         presence: ExportPresence::parse(&presence)?,
         retired: retired_at_ms.is_some(),
         ambiguous_hardlink: ambiguous == 1,
@@ -1049,104 +1069,325 @@ fn insert_manual_association(
     load_association_by_id(transaction, &id)?.ok_or(StorageError::Conflict)
 }
 
-fn load_replacement_summary(
+fn parse_replacement_link(
+    previous_exported_audio_id: String,
+    replacement_exported_audio_id: String,
+    previous_fingerprint: String,
+    replacement_fingerprint: String,
+    identity_changed: i64,
+    detected_at_ms: i64,
+) -> Result<ReplacementLink> {
+    if !valid_opaque_id(&previous_exported_audio_id)
+        || !valid_opaque_id(&replacement_exported_audio_id)
+        || !valid_fingerprint(&previous_fingerprint)
+        || !valid_fingerprint(&replacement_fingerprint)
+        || (identity_changed != 0 && identity_changed != 1)
+        || detected_at_ms <= 0
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(ReplacementLink {
+        previous_exported_audio_id,
+        replacement_exported_audio_id,
+        previous_fingerprint,
+        replacement_fingerprint,
+        detected_at_ms,
+    })
+}
+
+fn load_replacement_successor(
     connection: &rusqlite::Connection,
-    row: &StoredAssociation,
-) -> Result<Option<ExportAssociationReplacement>> {
-    let replacement = connection
+    exported_audio_id: &str,
+) -> Result<Option<ReplacementLink>> {
+    let row = connection
         .query_row(
-            "SELECT er.replacement_exported_audio_id, er.previous_fingerprint,
-                    er.replacement_fingerprint, er.identity_changed,
-                    er.detected_at_ms
-             FROM export_replacement AS er
-             WHERE er.previous_exported_audio_id = ?1
-             ORDER BY er.detected_at_ms DESC, er.id COLLATE BINARY DESC
+            "SELECT previous_exported_audio_id, replacement_exported_audio_id,
+                    previous_fingerprint, replacement_fingerprint,
+                    identity_changed, detected_at_ms
+             FROM export_replacement
+             WHERE previous_exported_audio_id = ?1
+             ORDER BY detected_at_ms DESC, id COLLATE BINARY DESC
              LIMIT 1",
-            [&row.exported_audio_id],
+            [exported_audio_id],
             |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
-                    row.get::<_, i64>(3)?,
+                    row.get::<_, String>(3)?,
                     row.get::<_, i64>(4)?,
+                    row.get::<_, i64>(5)?,
                 ))
             },
         )
         .optional()?;
-    let Some((
-        replacement_exported_audio_id,
-        previous_fingerprint,
-        replacement_fingerprint,
-        identity_changed,
-        detected_at_ms,
-    )) = replacement
-    else {
-        return Ok(None);
-    };
-    if identity_changed != 0 && identity_changed != 1 {
+    row.map(
+        |(
+            previous_exported_audio_id,
+            replacement_exported_audio_id,
+            previous_fingerprint,
+            replacement_fingerprint,
+            identity_changed,
+            detected_at_ms,
+        )| {
+            parse_replacement_link(
+                previous_exported_audio_id,
+                replacement_exported_audio_id,
+                previous_fingerprint,
+                replacement_fingerprint,
+                identity_changed,
+                detected_at_ms,
+            )
+        },
+    )
+    .transpose()
+}
+
+fn load_replacement_predecessor(
+    connection: &rusqlite::Connection,
+    exported_audio_id: &str,
+) -> Result<Option<ReplacementLink>> {
+    let row = connection
+        .query_row(
+            "SELECT previous_exported_audio_id, replacement_exported_audio_id,
+                    previous_fingerprint, replacement_fingerprint,
+                    identity_changed, detected_at_ms
+             FROM export_replacement
+             WHERE replacement_exported_audio_id = ?1
+             ORDER BY detected_at_ms DESC, id COLLATE BINARY DESC
+             LIMIT 1",
+            [exported_audio_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, i64>(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    row.map(
+        |(
+            previous_exported_audio_id,
+            replacement_exported_audio_id,
+            previous_fingerprint,
+            replacement_fingerprint,
+            identity_changed,
+            detected_at_ms,
+        )| {
+            parse_replacement_link(
+                previous_exported_audio_id,
+                replacement_exported_audio_id,
+                previous_fingerprint,
+                replacement_fingerprint,
+                identity_changed,
+                detected_at_ms,
+            )
+        },
+    )
+    .transpose()
+}
+
+fn replacement_chain_from(
+    connection: &rusqlite::Connection,
+    exported_audio_id: &str,
+) -> Result<Vec<ReplacementLink>> {
+    let mut links = Vec::new();
+    let mut visited = BTreeSet::new();
+    visited.insert(exported_audio_id.to_owned());
+    let mut current = exported_audio_id.to_owned();
+    while let Some(link) = load_replacement_successor(connection, &current)? {
+        if link.previous_exported_audio_id != current
+            || links.len() >= MAX_REPLACEMENT_CHAIN_LINKS
+            || !visited.insert(link.replacement_exported_audio_id.clone())
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+        current = link.replacement_exported_audio_id.clone();
+        links.push(link);
+    }
+    Ok(links)
+}
+
+fn replacement_chain_to(
+    connection: &rusqlite::Connection,
+    exported_audio_id: &str,
+) -> Result<Vec<ReplacementLink>> {
+    let mut links = Vec::new();
+    let mut visited = BTreeSet::new();
+    visited.insert(exported_audio_id.to_owned());
+    let mut current = exported_audio_id.to_owned();
+    while let Some(link) = load_replacement_predecessor(connection, &current)? {
+        if link.replacement_exported_audio_id != current
+            || links.len() >= MAX_REPLACEMENT_CHAIN_LINKS
+            || !visited.insert(link.previous_exported_audio_id.clone())
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+        current = link.previous_exported_audio_id.clone();
+        links.push(link);
+    }
+    links.reverse();
+    Ok(links)
+}
+
+fn load_confirmed_association_for_asset(
+    connection: &rusqlite::Connection,
+    project_file_id: &str,
+    exported_audio_id: &str,
+) -> Result<Option<StoredAssociation>> {
+    Ok(
+        load_association_by_pair(connection, project_file_id, exported_audio_id)?
+            .filter(|row| row.state == ExportAssociationState::Confirmed),
+    )
+}
+
+/// Walks the replacement chain backwards from `target_exported_audio_id`
+/// and resolves the nearest valid confirmed ancestor: an ancestor whose
+/// confirmed association is itself validly anchored (the oldest confirmed
+/// association is valid, and a later confirmed association is valid only when
+/// its provenance is a linked `replacement_reconfirm` with the anchor and
+/// descendant fingerprints). Invalid/pending intermediate confirmations are
+/// skipped so a stale common confirmation cannot become the anchor.
+fn resolve_prior_valid_anchor(
+    connection: &rusqlite::Connection,
+    project_file_id: &str,
+    target_exported_audio_id: &str,
+) -> Result<(Option<ConfirmedAnchor>, Vec<ReplacementLink>, String)> {
+    let links = replacement_chain_to(connection, target_exported_audio_id)?;
+    let mut valid_anchor: Option<ConfirmedAnchor> = None;
+    let target_fingerprint =
+        load_subject_location(connection, target_exported_audio_id)?.fingerprint;
+    if links.is_empty() {
+        return Ok((None, links, target_fingerprint));
+    }
+    let mut previous_fingerprint =
+        load_subject_location(connection, &links[0].previous_exported_audio_id)?.fingerprint;
+    for link in &links {
+        let asset_fingerprint =
+            load_subject_location(connection, &link.previous_exported_audio_id)?.fingerprint;
+        if link.previous_fingerprint != previous_fingerprint
+            || link.previous_fingerprint != asset_fingerprint
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+        let next_fingerprint =
+            load_subject_location(connection, &link.replacement_exported_audio_id)?.fingerprint;
+        if link.replacement_fingerprint != next_fingerprint {
+            return Err(StorageError::InvalidSchema);
+        }
+        if let Some(association) = load_confirmed_association_for_asset(
+            connection,
+            project_file_id,
+            &link.previous_exported_audio_id,
+        )? {
+            let valid = match &valid_anchor {
+                None => true,
+                Some(anchor) => row_is_valid_reconfirmation(
+                    &association,
+                    &anchor.association_id,
+                    &anchor.fingerprint,
+                    &asset_fingerprint,
+                ),
+            };
+            if valid {
+                valid_anchor = Some(ConfirmedAnchor {
+                    association_id: association.id,
+                    fingerprint: asset_fingerprint,
+                });
+            }
+        }
+        previous_fingerprint = next_fingerprint;
+    }
+    if previous_fingerprint != target_fingerprint {
         return Err(StorageError::InvalidSchema);
     }
+    Ok((valid_anchor, links, target_fingerprint))
+}
+
+fn load_replacement_summary(
+    connection: &rusqlite::Connection,
+    row: &StoredAssociation,
+) -> Result<Option<ExportAssociationReplacement>> {
+    let links = replacement_chain_from(connection, &row.exported_audio_id)?;
+    if links.is_empty() {
+        return Ok(None);
+    }
+    let anchor_location = load_subject_location(connection, &row.exported_audio_id)?;
+    let mut previous_fingerprint = anchor_location.fingerprint.clone();
+    let mut detected_at_ms = 0i64;
+    let mut current_asset_id = row.exported_audio_id.clone();
+    let mut last_asset_id = row.exported_audio_id.clone();
+    let mut last_fingerprint = previous_fingerprint.clone();
+    let mut chosen: Option<(String, String, String, i64)> = None;
+    for link in &links {
+        if link.previous_exported_audio_id != current_asset_id
+            || link.previous_fingerprint != previous_fingerprint
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+        let target_location =
+            load_subject_location(connection, &link.replacement_exported_audio_id)?;
+        if link.replacement_fingerprint != target_location.fingerprint {
+            return Err(StorageError::InvalidSchema);
+        }
+        detected_at_ms = detected_at_ms.max(link.detected_at_ms);
+        previous_fingerprint = target_location.fingerprint.clone();
+        current_asset_id = link.replacement_exported_audio_id.clone();
+        last_asset_id = link.replacement_exported_audio_id.clone();
+        last_fingerprint = target_location.fingerprint;
+        if let Some(candidate) =
+            load_confirmed_association_for_asset(connection, &row.project_file_id, &last_asset_id)?
+            && row_is_valid_reconfirmation(
+                &candidate,
+                &row.id,
+                &anchor_location.fingerprint,
+                &last_fingerprint,
+            )
+        {
+            chosen = Some((
+                last_asset_id.clone(),
+                last_fingerprint.clone(),
+                candidate.id,
+                detected_at_ms,
+            ));
+            break;
+        }
+    }
+    let (target_asset_id, target_fingerprint, reconfirmed_by_association_id, detected_at_ms) =
+        match chosen {
+            Some((asset_id, fingerprint, reconfirmed_by, detected_at)) => {
+                (asset_id, fingerprint, Some(reconfirmed_by), detected_at)
+            }
+            None => (last_asset_id, last_fingerprint, None, detected_at_ms),
+        };
+    let target_location = load_subject_location(connection, &target_asset_id)?;
     let (replacement_display_filename, replacement_format): (String, String) = connection
         .query_row(
             "SELECT display_filename, format FROM exported_audio WHERE id = ?1",
-            [&replacement_exported_audio_id],
+            [&target_asset_id],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?
         .ok_or(StorageError::InvalidSchema)?;
     validate_display_filename(&replacement_display_filename)
         .map_err(|_| StorageError::InvalidSchema)?;
-    let previous_subject = load_subject_location(connection, &row.exported_audio_id)?;
-    if previous_subject.fingerprint != previous_fingerprint {
-        return Err(StorageError::InvalidSchema);
-    }
-    let replacement_location = load_subject_location(connection, &replacement_exported_audio_id)?;
-    if replacement_location.fingerprint != replacement_fingerprint {
-        return Err(StorageError::InvalidSchema);
-    }
-    let confirmed_candidate_id: Option<String> = connection
-        .query_row(
-            "SELECT id FROM export_association
-             WHERE project_file_id = ?1
-               AND exported_audio_id = ?2
-               AND state = 'confirmed'
-               AND replaces_association_id = ?3
-               AND id <> ?3
-             ORDER BY updated_at_ms DESC, id COLLATE BINARY DESC
-             LIMIT 1",
-            params![
-                &row.project_file_id,
-                &replacement_exported_audio_id,
-                &row.id
-            ],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let reconfirmed_by_association_id = match confirmed_candidate_id {
-        Some(candidate_id) => {
-            let candidate = load_association_by_id(connection, &candidate_id)?
-                .ok_or(StorageError::InvalidSchema)?;
-            row_is_valid_reconfirmation(
-                &candidate,
-                &row.id,
-                &previous_fingerprint,
-                &replacement_fingerprint,
-            )
-            .then_some(candidate_id)
-        }
-        None => None,
-    };
+    let identity_changed = anchor_location.identity_volume_serial
+        != target_location.identity_volume_serial
+        || anchor_location.identity_file_id != target_location.identity_file_id;
     Ok(Some(ExportAssociationReplacement {
-        replacement_exported_audio_id,
+        replacement_exported_audio_id: target_asset_id,
         replacement_display_filename,
         replacement_format: ExportFormat::parse(&replacement_format)?,
-        replacement_presence: replacement_location.presence,
-        replacement_ambiguous_hardlink: replacement_location.ambiguous_hardlink,
-        replacement_retired: replacement_location.retired,
-        previous_fingerprint,
-        replacement_fingerprint,
-        identity_changed: identity_changed == 1,
+        replacement_presence: target_location.presence,
+        replacement_ambiguous_hardlink: target_location.ambiguous_hardlink,
+        replacement_retired: target_location.retired,
+        previous_fingerprint: anchor_location.fingerprint,
+        replacement_fingerprint: target_fingerprint,
+        identity_changed,
         detected_at_ms,
         reconfirmed_by_association_id,
     }))
@@ -1156,50 +1397,19 @@ fn replacement_reconfirmation_pending(
     connection: &rusqlite::Connection,
     row: &StoredAssociation,
 ) -> Result<bool> {
-    let predecessor = connection
-        .query_row(
-            "SELECT previous_exported_audio_id, previous_fingerprint,
-                    replacement_fingerprint
-             FROM export_replacement
-             WHERE replacement_exported_audio_id = ?1
-             ORDER BY detected_at_ms DESC, id COLLATE BINARY DESC
-             LIMIT 1",
-            [&row.exported_audio_id],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                ))
-            },
-        )
-        .optional()?;
-    let Some((previous_exported_audio_id, previous_fingerprint, replacement_fingerprint)) =
-        predecessor
-    else {
+    if row.state != ExportAssociationState::Confirmed {
         return Ok(false);
-    };
-    let previous_association_id: Option<String> = connection
-        .query_row(
-            "SELECT id FROM export_association
-             WHERE project_file_id = ?1
-               AND exported_audio_id = ?2
-               AND state = 'confirmed'
-               AND id <> ?3
-             ORDER BY id COLLATE BINARY
-             LIMIT 1",
-            params![&row.project_file_id, &previous_exported_audio_id, &row.id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(previous_association_id) = previous_association_id else {
+    }
+    let (anchor, _links, target_fingerprint) =
+        resolve_prior_valid_anchor(connection, &row.project_file_id, &row.exported_audio_id)?;
+    let Some(anchor) = anchor else {
         return Ok(false);
     };
     Ok(!row_is_valid_reconfirmation(
         row,
-        &previous_association_id,
-        &previous_fingerprint,
-        &replacement_fingerprint,
+        &anchor.association_id,
+        &anchor.fingerprint,
+        &target_fingerprint,
     ))
 }
 
@@ -1691,21 +1901,23 @@ impl Database {
             if old_subject.fingerprint != expected_association_fingerprint {
                 return Err(StorageError::Conflict);
             }
-            let replacement_row = transaction
-                .query_row(
-                    "SELECT previous_fingerprint, replacement_fingerprint
-                     FROM export_replacement
-                     WHERE previous_exported_audio_id = ?1
-                       AND replacement_exported_audio_id = ?2
-                     ORDER BY detected_at_ms DESC, id COLLATE BINARY DESC
-                     LIMIT 1",
-                    params![&old.exported_audio_id, replacement_exported_audio_id],
-                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-                )
-                .optional()?
-                .ok_or(StorageError::Conflict)?;
-            if replacement_row.0 != expected_association_fingerprint
-                || replacement_row.1 != expected_replacement_fingerprint
+            if load_replacement_successor(transaction, replacement_exported_audio_id)?.is_some() {
+                // The requested target is a superseded/pending predecessor in
+                // the chain; re-confirm against the terminal replacement from
+                // its last valid confirmed ancestor instead.
+                return Err(StorageError::Conflict);
+            }
+            let (prior_anchor, _links, target_fingerprint) = resolve_prior_valid_anchor(
+                transaction,
+                &old.project_file_id,
+                replacement_exported_audio_id,
+            )?;
+            let Some(anchor) = prior_anchor else {
+                return Err(StorageError::Conflict);
+            };
+            if anchor.association_id != old.id
+                || anchor.fingerprint != expected_association_fingerprint
+                || target_fingerprint != expected_replacement_fingerprint
             {
                 return Err(StorageError::Conflict);
             }
@@ -1715,8 +1927,8 @@ impl Database {
                 return Err(StorageError::Conflict);
             }
             let fingerprints = ReconfirmationFingerprints {
-                previous: expected_association_fingerprint.to_owned(),
-                replacement: expected_replacement_fingerprint.to_owned(),
+                previous: anchor.fingerprint.clone(),
+                replacement: target_fingerprint,
             };
             if let Some(existing) = load_association_by_pair(
                 transaction,
@@ -2904,6 +3116,395 @@ mod tests {
                 .len(),
             2
         );
+    }
+
+    #[test]
+    fn double_replacement_binds_reconfirmation_to_last_valid_confirmed_ancestor() {
+        let (_directory, mut database, root) = setup();
+        let export_a = observation(r"Albums\Exports\Song.wav", "71", 2_000_000);
+        database
+            .apply_export_enumeration(&root.id, &[export_a], 1_000)
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let association_a = database
+            .list_export_associations(10, None)
+            .unwrap()
+            .items
+            .remove(0);
+        let confirmed_a = database
+            .confirm_export_association(&association_a.id, &association_a.fingerprint, 3_000)
+            .unwrap();
+        assert_eq!(
+            confirmed_a.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+
+        // A -> B
+        let export_b = observation(r"Albums\Exports\Song.wav", "72", 2_500_000);
+        database
+            .apply_export_enumeration(&root.id, &[export_b], 4_000)
+            .unwrap();
+        database.recompute_export_associations(4_100).unwrap();
+        let after_b = database.list_export_associations(10, None).unwrap();
+        let suggestion_b = after_b
+            .items
+            .iter()
+            .find(|item| {
+                item.id != association_a.id && item.state == ExportAssociationState::Suggested
+            })
+            .unwrap()
+            .clone();
+        let fingerprint_b = suggestion_b.fingerprint.clone();
+        let audio_b = suggestion_b.exported_audio_id.clone();
+
+        // B -> C before any replacement re-confirmation.
+        let export_c = observation(r"Albums\Exports\Song.wav", "73", 3_000_000);
+        database
+            .apply_export_enumeration(&root.id, &[export_c], 5_000)
+            .unwrap();
+        database.recompute_export_associations(5_100).unwrap();
+        let after_c = database.list_export_associations(10, None).unwrap();
+        let suggestion_c = after_c
+            .items
+            .iter()
+            .find(|item| {
+                item.id != association_a.id
+                    && item.id != suggestion_b.id
+                    && item.exported_audio_id != audio_b
+                    && item.state == ExportAssociationState::Suggested
+            })
+            .unwrap()
+            .clone();
+        let fingerprint_c = suggestion_c.fingerprint.clone();
+        let audio_c = suggestion_c.exported_audio_id.clone();
+        assert_ne!(fingerprint_b, fingerprint_c);
+
+        let old_a = after_c
+            .items
+            .iter()
+            .find(|item| item.id == association_a.id)
+            .unwrap();
+        let replacement_a = old_a.replacement.as_ref().unwrap();
+        assert_eq!(replacement_a.replacement_exported_audio_id, audio_c);
+        assert_eq!(
+            replacement_a.previous_fingerprint,
+            association_a.fingerprint
+        );
+        assert_eq!(replacement_a.replacement_fingerprint, fingerprint_c);
+        assert!(!replacement_a.replacement_retired);
+        assert_eq!(
+            old_a.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert!(replacement_a.reconfirmed_by_association_id.is_none());
+
+        // Re-confirming against the retired/pending intermediate B is rejected.
+        assert_eq!(
+            database.reconfirm_replaced_export(
+                &association_a.id,
+                &association_a.fingerprint,
+                &audio_b,
+                &fingerprint_b,
+                5_500,
+            ),
+            Err(StorageError::Conflict)
+        );
+
+        // A common confirmation of B is a still-pending predecessor and must
+        // not become the re-confirmation anchor for C.
+        let confirmed_b = database
+            .confirm_export_association(&suggestion_b.id, &fingerprint_b, 5_600)
+            .unwrap();
+        assert_eq!(confirmed_b.state, ExportAssociationState::Confirmed);
+        assert_eq!(
+            confirmed_b.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert_eq!(
+            database.reconfirm_replaced_export(
+                &suggestion_b.id,
+                &fingerprint_b,
+                &audio_c,
+                &fingerprint_c,
+                5_700,
+            ),
+            Err(StorageError::Conflict)
+        );
+
+        // Common confirmation of C does not clear pending re-confirmation
+        // against the last valid confirmed ancestor A.
+        let common_c = database
+            .confirm_export_association(&suggestion_c.id, &fingerprint_c, 6_000)
+            .unwrap();
+        assert_eq!(common_c.state, ExportAssociationState::Confirmed);
+        assert_eq!(common_c.replaces_association_id, None);
+        assert_eq!(
+            common_c.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        let after_common_c = database.list_export_associations(10, None).unwrap();
+        let old_a_after = after_common_c
+            .items
+            .iter()
+            .find(|item| item.id == association_a.id)
+            .unwrap();
+        assert!(
+            old_a_after
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .is_none()
+        );
+        assert_eq!(
+            old_a_after, old_a,
+            "historical A association and decision remain unchanged"
+        );
+
+        // Explicitly re-confirming A against terminal C links C directly to A
+        // and records A's and C's fingerprints, skipping pending B.
+        let reconfirmed_c = database
+            .reconfirm_replaced_export(
+                &association_a.id,
+                &association_a.fingerprint,
+                &audio_c,
+                &fingerprint_c,
+                7_000,
+            )
+            .unwrap();
+        assert_eq!(reconfirmed_c.id, common_c.id);
+        assert_eq!(reconfirmed_c.state, ExportAssociationState::Confirmed);
+        assert_eq!(
+            reconfirmed_c.replaces_association_id.as_deref(),
+            Some(association_a.id.as_str())
+        );
+        let provenance_c = reconfirmed_c.manual_provenance.as_ref().unwrap();
+        assert_eq!(
+            provenance_c.action,
+            ManualDecisionAction::ReplacementReconfirm
+        );
+        assert_eq!(
+            provenance_c.previous_fingerprint.as_deref(),
+            Some(association_a.fingerprint.as_str())
+        );
+        assert_eq!(
+            provenance_c.replacement_fingerprint.as_deref(),
+            Some(fingerprint_c.as_str())
+        );
+        assert_eq!(
+            reconfirmed_c.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+        let history_c = database
+            .list_export_association_decisions(&suggestion_c.id)
+            .unwrap();
+        assert_eq!(history_c.len(), 2);
+        assert_eq!(history_c[0].action, ManualDecisionAction::Confirm);
+        assert_eq!(
+            history_c[1].action,
+            ManualDecisionAction::ReplacementReconfirm
+        );
+        let after_reconfirm = database.list_export_associations(10, None).unwrap();
+        let old_a_reconfirmed = after_reconfirm
+            .items
+            .iter()
+            .find(|item| item.id == association_a.id)
+            .unwrap();
+        let replacement_a_final = old_a_reconfirmed.replacement.as_ref().unwrap();
+        assert_eq!(replacement_a_final.replacement_exported_audio_id, audio_c);
+        assert_eq!(
+            replacement_a_final.reconfirmed_by_association_id.as_deref(),
+            Some(common_c.id.as_str())
+        );
+        assert_eq!(
+            old_a_reconfirmed.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert_eq!(
+            database
+                .confirm_export_association(&suggestion_b.id, &fingerprint_b, 8_000)
+                .unwrap()
+                .playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        // Repeated explicit re-confirmation is idempotent.
+        let repeated = database
+            .reconfirm_replaced_export(
+                &association_a.id,
+                &association_a.fingerprint,
+                &audio_c,
+                &fingerprint_c,
+                9_000,
+            )
+            .unwrap();
+        assert_eq!(repeated, reconfirmed_c);
+        assert_eq!(
+            database
+                .list_export_association_decisions(&suggestion_c.id)
+                .unwrap()
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn valid_reconfirmed_intermediate_becomes_anchor_for_next_replacement() {
+        let (_directory, mut database, root) = setup();
+        let export_a = observation(r"Albums\Exports\Song.wav", "81", 2_000_000);
+        database
+            .apply_export_enumeration(&root.id, &[export_a], 1_000)
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let association_a = database
+            .list_export_associations(10, None)
+            .unwrap()
+            .items
+            .remove(0);
+        let confirmed_a = database
+            .confirm_export_association(&association_a.id, &association_a.fingerprint, 3_000)
+            .unwrap();
+
+        // A -> B, then explicitly re-confirm B from A.
+        let export_b = observation(r"Albums\Exports\Song.wav", "82", 2_500_000);
+        database
+            .apply_export_enumeration(&root.id, &[export_b], 4_000)
+            .unwrap();
+        database.recompute_export_associations(4_100).unwrap();
+        let suggestion_b = database
+            .list_export_associations(10, None)
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|item| {
+                item.id != association_a.id && item.state == ExportAssociationState::Suggested
+            })
+            .unwrap();
+        let confirmed_b = database
+            .reconfirm_replaced_export(
+                &association_a.id,
+                &association_a.fingerprint,
+                &suggestion_b.exported_audio_id,
+                &suggestion_b.fingerprint,
+                5_000,
+            )
+            .unwrap();
+        assert_eq!(confirmed_b.id, suggestion_b.id);
+        assert_eq!(
+            confirmed_b.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+
+        // B -> C: A is settled at B; B is the last valid confirmed ancestor
+        // for C, so re-confirming A against C is rejected and B must confirm C.
+        let export_c = observation(r"Albums\Exports\Song.wav", "83", 3_000_000);
+        database
+            .apply_export_enumeration(&root.id, &[export_c], 6_000)
+            .unwrap();
+        database.recompute_export_associations(6_100).unwrap();
+        let after_c = database.list_export_associations(10, None).unwrap();
+        let suggestion_c = after_c
+            .items
+            .iter()
+            .find(|item| {
+                item.exported_audio_id != suggestion_b.exported_audio_id
+                    && item.id != association_a.id
+                    && item.id != suggestion_b.id
+                    && item.state == ExportAssociationState::Suggested
+            })
+            .unwrap()
+            .clone();
+        let old_a = after_c
+            .items
+            .iter()
+            .find(|item| item.id == association_a.id)
+            .unwrap();
+        let replacement_a = old_a.replacement.as_ref().unwrap();
+        assert_eq!(
+            replacement_a.replacement_exported_audio_id,
+            suggestion_b.exported_audio_id
+        );
+        assert_eq!(
+            replacement_a.reconfirmed_by_association_id.as_deref(),
+            Some(confirmed_b.id.as_str())
+        );
+        let confirmed_b_after = after_c
+            .items
+            .iter()
+            .find(|item| item.id == confirmed_b.id)
+            .unwrap();
+        let replacement_b = confirmed_b_after.replacement.as_ref().unwrap();
+        assert_eq!(
+            replacement_b.replacement_exported_audio_id,
+            suggestion_c.exported_audio_id
+        );
+        assert_eq!(replacement_b.previous_fingerprint, suggestion_b.fingerprint);
+        assert_eq!(
+            replacement_b.replacement_fingerprint,
+            suggestion_c.fingerprint
+        );
+        assert!(replacement_b.reconfirmed_by_association_id.is_none());
+        assert_eq!(
+            confirmed_b_after.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert_eq!(
+            database.reconfirm_replaced_export(
+                &association_a.id,
+                &association_a.fingerprint,
+                &suggestion_c.exported_audio_id,
+                &suggestion_c.fingerprint,
+                7_000,
+            ),
+            Err(StorageError::Conflict)
+        );
+        let common_c = database
+            .confirm_export_association(&suggestion_c.id, &suggestion_c.fingerprint, 7_100)
+            .unwrap();
+        assert_eq!(
+            common_c.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        let reconfirmed_c = database
+            .reconfirm_replaced_export(
+                &confirmed_b.id,
+                &suggestion_b.fingerprint,
+                &suggestion_c.exported_audio_id,
+                &suggestion_c.fingerprint,
+                8_000,
+            )
+            .unwrap();
+        assert_eq!(reconfirmed_c.id, common_c.id);
+        assert_eq!(
+            reconfirmed_c.replaces_association_id.as_deref(),
+            Some(confirmed_b.id.as_str())
+        );
+        assert_eq!(
+            reconfirmed_c.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+        let final_items = database.list_export_associations(10, None).unwrap();
+        assert_eq!(
+            final_items
+                .items
+                .iter()
+                .find(|item| item.id == confirmed_b.id)
+                .unwrap()
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .as_deref(),
+            Some(common_c.id.as_str())
+        );
+        assert_eq!(
+            final_items
+                .items
+                .iter()
+                .find(|item| item.id == association_a.id)
+                .unwrap(),
+            old_a
+        );
+        assert_eq!(confirmed_a.manual_provenance, old_a.manual_provenance);
     }
 
     #[test]

@@ -319,9 +319,17 @@ has a replaced identity reports playback gate
 present replacement candidate, preserves the old row untouched, and creates or
 upgrades a new association linked by `replaces_association_id` with provenance
 action `replacement_reconfirm` recording both previous and replacement
-fingerprints. Common confirmation of a replacement suggestion does not clear
-this pending state and keeps the replacement gate non-current; only the linked
-`replacement_reconfirm` decision with both fingerprints clears it. Playback gate values are fixed
+fingerprints. Replacement chains are walked transitively (bounded 64 links,
+cycles/fingerprint mismatches fail closed): the read model binds pending
+re-confirmation and both fingerprints to the nearest valid confirmed ancestor
+and terminal replacement (for `A -> B -> C`, active `C` vs last confirmed `A`,
+not retired `B`); re-confirming against a superseded/pending intermediate or
+using a pending common-confirmed intermediate as anchor is rejected, and a
+validly re-confirmed intermediate becomes the anchor for the next replacement.
+Common confirmation or manual association of a replacement suggestion does not
+clear this pending state and keeps the replacement gate non-current; only the
+linked `replacement_reconfirm` decision with the anchor's and replacement's
+fingerprints clears it. Playback gate values are fixed
 (`not_confirmed`, `replacement_reconfirmation_required`,
 `subject_unavailable`, `refused_ambiguous_hardlink`, `confirmed_current`);
 they are not a media-read grant or playback capability, and #506 still owns
