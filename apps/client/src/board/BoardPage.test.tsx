@@ -2265,4 +2265,243 @@ describe("BoardPage", () => {
     });
     expect(screen.queryByText(/New projects start in/)).toBeNull();
   });
+
+  it("moves both locations of one file, preserves each location row, and repairs hidden-alias counts", async () => {
+    const user = userEvent.setup();
+    const stages = (await createFakeBoardAdapter().getBoard()).stages;
+    const freshness: BoardFreshness = {
+      generatedAt: "2026-01-02T00:00:00Z",
+      lastSuccessfulScanAt: null,
+      lastSuccessfulGeneration: null,
+      scannedRoots: 1,
+      totalRoots: 1,
+      cardLimit: 2,
+    };
+    const makeAlias = (
+      locationId: string,
+      relativePath: string,
+      rootId: string,
+    ) =>
+      makeBoardProject({
+        projectFileId: "shared",
+        locationId,
+        rootId,
+        rootDisplayName: rootId === "root-1" ? "Root A" : "Root B",
+        fileName: "Song.flp",
+        relativePath,
+        stageId: "ws_idea",
+        progressPercent: 10,
+        tags: ["demo"],
+      });
+    const aliasA = makeAlias("loc-a", "A/Song.flp", "root-1");
+    const aliasB = makeAlias("loc-b", "B/Song.flp", "root-2");
+    const hiddenAlias = makeAlias("loc-c", "C/Song.flp", "root-3");
+    const base = createFakeBoardAdapter({
+      projects: [aliasA, aliasB, hiddenAlias],
+      stages,
+      freshness,
+    });
+    let reads = 0;
+    const adapter: BoardAdapter = {
+      ...base,
+      async getBoard() {
+        reads += 1;
+        const page = await base.getBoard();
+        return {
+          ...page,
+          projects: page.projects.slice(0, 2),
+          truncated: true,
+        };
+      },
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(
+      screen.getByLabelText("3 projects in Idea; showing 2 in this view"),
+    ).toBeTruthy();
+    expect(
+      document.querySelectorAll('[data-board-action="loc-a"]'),
+    ).toHaveLength(1);
+    expect(
+      document.querySelectorAll('[data-board-action="loc-b"]'),
+    ).toHaveLength(1);
+    const openProjectLinks = screen.getAllByRole("link", {
+      name: "Open project",
+    });
+    expect(openProjectLinks).toHaveLength(2);
+    expect(
+      openProjectLinks.map((link) => link.getAttribute("href")).sort(),
+    ).toEqual([
+      "/project/shared?location=loc-a",
+      "/project/shared?location=loc-b",
+    ]);
+
+    const initiating = document.querySelector(
+      '[data-board-action="loc-b"]',
+    ) as HTMLButtonElement;
+    initiating.focus();
+    await user.click(initiating);
+    expect(await screen.findByText("Song.flp moved to Sketch.")).toBeTruthy();
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.getByLabelText("0 projects in Idea")).toBeTruthy();
+    expect(
+      screen.getByLabelText("3 projects in Sketch; showing 2 in this view"),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: "Song.flp" })).toHaveLength(
+      2,
+    );
+    const cardA = document
+      .querySelector('[data-board-action="loc-a"]')
+      ?.closest("li") as HTMLElement;
+    const cardB = document
+      .querySelector('[data-board-action="loc-b"]')
+      ?.closest("li") as HTMLElement;
+    expect(within(cardA).getByText("A")).toBeTruthy();
+    expect(within(cardB).getByText("B")).toBeTruthy();
+    expect(document.activeElement?.getAttribute("data-board-action")).toBe(
+      "loc-b",
+    );
+  });
+
+  it("restores both locations, exact counts, and focus when a multi-location move fails", async () => {
+    const user = userEvent.setup();
+    const stages = (await createFakeBoardAdapter().getBoard()).stages;
+    const freshness: BoardFreshness = {
+      generatedAt: "2026-01-02T00:00:00Z",
+      lastSuccessfulScanAt: null,
+      lastSuccessfulGeneration: null,
+      scannedRoots: 1,
+      totalRoots: 1,
+      cardLimit: 2,
+    };
+    const makeAlias = (
+      locationId: string,
+      relativePath: string,
+      rootId: string,
+    ) =>
+      makeBoardProject({
+        projectFileId: "shared",
+        locationId,
+        rootId,
+        rootDisplayName: rootId === "root-1" ? "Root A" : "Root B",
+        fileName: "Song.flp",
+        relativePath,
+        stageId: "ws_idea",
+        progressPercent: 10,
+        tags: ["demo"],
+      });
+    const aliasA = makeAlias("loc-a", "A/Song.flp", "root-1");
+    const aliasB = makeAlias("loc-b", "B/Song.flp", "root-2");
+    const hiddenAlias = makeAlias("loc-c", "C/Song.flp", "root-3");
+    const base = createFakeBoardAdapter({
+      projects: [aliasA, aliasB, hiddenAlias],
+      stages,
+      freshness,
+    });
+    const adapter: BoardAdapter = {
+      ...base,
+      async getBoard() {
+        const page = await base.getBoard();
+        return {
+          ...page,
+          projects: page.projects.slice(0, 2),
+          truncated: true,
+        };
+      },
+      async setStage() {
+        await Promise.resolve();
+        throw new LibraryAdapterError("unavailable");
+      },
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(
+      screen.getByLabelText("3 projects in Idea; showing 2 in this view"),
+    ).toBeTruthy();
+    const initiating = document.querySelector(
+      '[data-board-action="loc-b"]',
+    ) as HTMLButtonElement;
+    initiating.focus();
+    await user.click(initiating);
+    expect(
+      await screen.findByText(
+        "The board service is unavailable. Your move was reverted. Try again.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("3 projects in Idea; showing 2 in this view"),
+    ).toBeTruthy();
+    expect(screen.getByLabelText("0 projects in Sketch")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: "Song.flp" })).toHaveLength(
+      2,
+    );
+    const cardA = document
+      .querySelector('[data-board-action="loc-a"]')
+      ?.closest("li") as HTMLElement;
+    const cardB = document
+      .querySelector('[data-board-action="loc-b"]')
+      ?.closest("li") as HTMLElement;
+    expect(within(cardA).getByText("A")).toBeTruthy();
+    expect(within(cardB).getByText("B")).toBeTruthy();
+    expect(document.activeElement?.getAttribute("data-board-action")).toBe(
+      "loc-b",
+    );
+  });
+
+  it("merges a progress write into both location rows and re-reads the board", async () => {
+    const user = userEvent.setup();
+    const aliasA = makeBoardProject({
+      projectFileId: "shared",
+      locationId: "loc-a",
+      rootId: "root-1",
+      rootDisplayName: "Root A",
+      fileName: "Song.flp",
+      relativePath: "A/Song.flp",
+      stageId: "ws_idea",
+      progressPercent: 10,
+    });
+    const aliasB = makeBoardProject({
+      projectFileId: "shared",
+      locationId: "loc-b",
+      rootId: "root-2",
+      rootDisplayName: "Root B",
+      fileName: "Song.flp",
+      relativePath: "B/Song.flp",
+      stageId: "ws_idea",
+      progressPercent: 10,
+    });
+    const adapter = createFakeBoardAdapter({
+      projects: [aliasA, aliasB],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Production board" });
+    expect(adapter.calls.getBoard).toBe(1);
+    expect(screen.getAllByText("10%")).toHaveLength(2);
+    const input = screen.getAllByLabelText(
+      "Progress for Song.flp, 0 to 100",
+    )[0] as HTMLInputElement;
+    const card = input.closest("li") as HTMLElement;
+    await user.clear(input);
+    await user.type(input, "75");
+    await user.click(within(card).getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Song.flp progress set to 75 percent."),
+    ).toBeTruthy();
+    await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
+    expect(screen.getAllByText("75%")).toHaveLength(2);
+    expect(
+      document.querySelectorAll('[data-board-action="loc-a"]'),
+    ).toHaveLength(1);
+    expect(
+      document.querySelectorAll('[data-board-action="loc-b"]'),
+    ).toHaveLength(1);
+    const cardA = document
+      .querySelector('[data-board-action="loc-a"]')
+      ?.closest("li") as HTMLElement;
+    const cardB = document
+      .querySelector('[data-board-action="loc-b"]')
+      ?.closest("li") as HTMLElement;
+    expect(within(cardA).getByText("A")).toBeTruthy();
+    expect(within(cardB).getByText("B")).toBeTruthy();
+  });
 });
