@@ -82,7 +82,7 @@ Verified implementation:
   012-020, including stage configuration (013), project note (014), journal
   (015), tasks (016), quick fields (017), timeline (018), and English seed
   rename (019).
-- `crates/storage-sqlite/migrations/013_board_stage_configuration.sql:1-58`
+- `crates/storage-sqlite/migrations/013_board_stage_configuration.sql:1-47`
   rebuilds `workflow_stage` with nullable `built_in_key`, preserving rows and
   references. Migration 019 renames only legacy seeded rows by stable
   `built_in_key` and stored legacy name, leaving custom stages and explicit
@@ -167,10 +167,11 @@ desktop suite included board move/persistence tests in the 7
 Gaps and deferred notes: pointer/mouse HTML5 drag-and-drop only; touch drag is
 deferred and the Advance button remains the narrow-layout path
 (`docs/review/board-drag-drop/README.md:60-63`). The 2026-12-14 accessibility
-audit records an open Board progress-save focus finding (A11Y-01,
+audit records open Board progress-save focus (A11Y-01,
 `docs/review/a11y-audit-20261214.md:73-76`) and Board filter/no-match
-announcement finding (A11Y-09, `docs/review/a11y-audit-20261214.md:314-338`);
-neither is fixed by this docs-only checkpoint.
+announcement (A11Y-09, `docs/review/a11y-audit-20261214.md:314-338`) findings
+for this slice; Gaps found #3 lists all open Board-related audit findings. None
+is fixed by this docs-only checkpoint.
 
 ### Items 3-4: Quick fields (rating, priority, favorite, disposition, progress) and tags/combined filters (#472, #469)
 
@@ -420,10 +421,10 @@ is verified now on `e9138e3`.
 
 Verified implementation:
 
-- `crates/storage-sqlite/src/lib.rs:176-192` writes backups to a private
+- `crates/storage-sqlite/src/lib.rs:187-203` writes backups to a private
   `*.pending.db`, validates integrity, and only then renames to
   `*.backup.db`; interrupted backups are never recovery candidates.
-- `create_backup` is at `lib.rs:246-249`; `recover_to` is at `:251-291`: it
+- `create_backup` is at `lib.rs:257-260`; `recover_to` is at `:262-302`: it
   requires a `.backup.db` name, validates integrity and non-zero schema,
   verifies the startup view is readable, requires an empty recovery
   destination, copies through a pending file, migrates older backups to the
@@ -432,7 +433,7 @@ Verified implementation:
 - Native backup/recovery remains API-and-test level; `DEVELOPMENT.md:364-372`
   explicitly states there is no renderer recovery command yet and selecting/
   adopting the recovered location belongs to future native recovery UI
-  (`crates/storage-sqlite/src/lib.rs:251-254`).
+  (`crates/storage-sqlite/src/lib.rs:262-265`).
 - End-to-end workflow across layers is covered by the storage suite,
   desktop command suite, client component/adapter suite, and repository
   desktop-boundary suite cited in the table above. This refresh did not rerun
@@ -476,9 +477,24 @@ gate.
    adapter, and boundary evidence. Pointer drag was tested at the jsdom event
    level, not with a real mouse in the packaged app
    (`docs/review/board-drag-drop/README.md:41-43`, `:60-63`).
-3. **Open Board accessibility audit findings.** A11Y-01 progress-save focus
-   (`docs/review/a11y-audit-20261214.md:73-76`) and A11Y-09 Board filter/
-   no-match announcements (`:314-338`) remain open as of this refresh.
+3. **Open Board accessibility audit findings.** The 2026-12-14 audit records
+   open Board-related findings: High A11Y-01 progress-save focus
+   (`docs/review/a11y-audit-20261214.md:73-76`); Medium A11Y-03 BoardSettings
+   working/notice/error paragraphs conditionally mounted instead of persistent
+   (`docs/review/a11y-audit-20261214.md:138-175`,
+   `apps/client/src/board/BoardSettings.tsx:709-726`); Low A11Y-08 disabled
+   Delete for the only stage not programmatically associated with its reason
+   (`docs/review/a11y-audit-20261214.md:284-312`,
+   `apps/client/src/board/BoardSettings.tsx:645-663`, `:674-678`); Low A11Y-09
+   Board filter/no-match announcements
+   (`docs/review/a11y-audit-20261214.md:314-338`); Low A11Y-16 cross-view
+   rendered-contrast automation gap, which also covers the Board
+   (`docs/review/a11y-audit-20261214.md:505-536`); and Medium A11Y-17 stage
+   deletion confirmation rendered as an unannounced plain paragraph with focus
+   moved directly to the replacement select
+   (`docs/review/a11y-audit-20261214.md:538-568`,
+   `apps/client/src/board/BoardSettings.tsx:356-361`, `:527-565`). None is
+   fixed by this docs-only checkpoint.
 4. **Quick-field filter/query model is partial.** Combined filters cover
    search, presence, stage, favorite, and tags only; rating, priority, and
    disposition are editable but not filterable, and there is no free-form
@@ -504,7 +520,8 @@ gate.
 - Owner review and acceptance of the Phase 5 checkpoint, including an explicit
   decision on whether the gaps above are accepted deferrals or blocking
   follow-up issues (most notably installed-app/interactive verification and
-  the two open Board accessibility audit findings).
+  the open Board-related accessibility audit findings: A11Y-01, A11Y-03,
+  A11Y-08, A11Y-09, A11Y-16, and A11Y-17).
 - No Phase 6 work should start before that owner acceptance, per the working
   agreement (`DEVELOPMENT.md:13-16`).
 
