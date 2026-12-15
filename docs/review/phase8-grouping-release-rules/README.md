@@ -386,10 +386,12 @@ the owner decisions noted inline:
   `export_association` stays keyed to `project_file_id` as designed; grouping
   and splitting never rewrite, copy, or delete confirmed/rejected decisions or
   their provenance. Export decisions travel with their file when the file moves
-  between projects. Owner decided P8-D7: linking exported audio to a project is
-  OPTIONAL, never mandatory and never a gate for release readiness; confirmed
-  audio is a bonus, never a requirement anywhere in the app. Project- or
-  release-level audio summaries, if later added, aggregate from the files
+  between projects. Owner decision P8-D7: whether a track needs confirmed audio
+  is the USER's decision, not a hard rule; sometimes the user wants no exported
+  audio required. Readiness is independent of audio by default; "Has audio" is
+  shown separately, and the scope of that choice (per release versus global) is
+  an implementation detail to settle later. Project- or release-level audio
+  summaries, if later added, aggregate from the files
   currently assigned to the logical project; export presence and association
   state remain separate facts.
 
@@ -542,12 +544,12 @@ membership never counts as ready.
   unset or 43% can still be ready. Show progress as a separate per-track fact
   if useful; do not present an aggregate percentage as completion.
 - **Audio:** show "Has audio" as a separate facet/count once Phase 7 exists.
-  Readiness is terminal stage plus available source; audio is not required for
-  Track ready, so readiness is not conflated with "has audio" and remains
-  implementable before or independently of Phase 7. Owner decision P8-D7:
-  linking exported audio to a project is OPTIONAL, never mandatory and never a
-  gate for release readiness; confirmed audio is a bonus, never a requirement
-  anywhere in the app.
+  Owner decision P8-D7: whether a track needs confirmed audio is the USER's
+  decision, not a hard rule; sometimes the user wants no exported audio
+  required. Readiness is independent of audio by default, so readiness is not
+  conflated with "has audio" and remains implementable before or independently
+  of Phase 7. "Has audio" is shown separately. The scope of that choice (per
+  release versus global) is an implementation detail to settle later.
 
 #### Derived versus stored completion
 
@@ -574,10 +576,11 @@ For every track, evaluate independently:
    status, Archived); an archived project stays in its albums as an archived
    member and never counts as ready; the user removes it from an album manually
    if they want it out.
-4. **Track ready** iff terminal AND source available AND not archived. Linking
-   exported audio to a project is OPTIONAL, never mandatory and never a gate for
-   release readiness; confirmed audio is a bonus, never a requirement anywhere
-   in the app.
+4. **Track ready** iff terminal AND source available AND not archived. Whether
+   a track needs confirmed audio is the USER's decision, not a hard rule;
+   readiness is independent of audio by default and "Has audio" is shown
+   separately. The scope of that choice (per release versus global) is an
+   implementation detail to settle later.
 5. **Blocking reasons shown per active track** when not ready: "Stage not
    terminal" and/or "Source missing/unavailable"; a track can show both.
    Archived members are labeled "Archived" and never count as ready.
@@ -585,9 +588,10 @@ For every track, evaluate independently:
    with zero tracks is not ready; an album whose tracks are all archived is NOT
    ready; archived membership never counts as ready. Show active ready count,
    active total, archived count, and missing/freshness note; never claim
-   completion from progress or from confirmed audio. When Phase 7 data exists,
-   show a separate "Has audio" count and any missing/changed export warning as a
-   bonus fact, never as a requirement.
+   completion from progress or from audio presence alone. When Phase 7 data
+   exists, show a separate "Has audio" count and any missing/changed export
+   warning without folding it into readiness unless the user has chosen to
+   require confirmed audio (scope per release versus global settled later).
 
 ### 4.4 Worked examples (English copy only)
 
@@ -726,10 +730,11 @@ product decisions recorded on the call.
   and Archived are one status, Archived); archived projects stay as archived
   members of their albums, never count as ready, and are removed manually by
   the user. Zero-track and all-archived albums are not ready. Readiness is
-  independent of manual progress and of exported audio; linking exported audio
-  to a project is optional, never a gate, and confirmed audio is a bonus, never
-  a requirement anywhere in the app. Missing files block readiness but never
-  delete tracks or alter order.
+  independent of manual progress and independent of audio by default; whether
+  a track needs confirmed audio is the USER's decision, not a hard rule.
+  "Has audio" is shown separately; the scope of that choice (per release versus
+  global) is an implementation detail to settle later. Missing files block
+  readiness but never delete tracks or alter order.
 - **Board filters (owner decisions):** album/release, genre, and tag filters
   are filters over per-project flags/tags. Album allocation and one-or-more
   genre allocation use the same flag/tag model on top of the G1 logical
@@ -746,10 +751,12 @@ product decisions recorded on the call.
 - **Phase 7 checkpoint and implementation:** the mentor review says prepare
   Phase 8 on paper, then implement after the Phase 7 checkpoint. The accepted
   media threat model record is in PR #498; Phase 7 storage and player controls
-  are not on `main` at this baseline. Export association is optional and never a
-  gate for release readiness (P8-D7), so release readiness does not depend on
-  Phase 7; Phase 7 `export_association` and export presence supply the separate
-  "Has audio" bonus fact only.
+  are not on `main` at this baseline. Owner decision P8-D7: whether a track
+  needs confirmed audio is the USER's decision, not a hard rule; readiness is
+  independent of audio by default, so it does not depend on Phase 7. Phase 7
+  `export_association` and export presence supply the separate "Has audio"
+  fact; the scope of that choice (per release versus global) is an
+  implementation detail to settle later.
 - **Logical project entity / grouping slice:** G1 is owner-decided and requires
   a prerequisite project spine (backfill one project per `project_file`,
   duplicate/branch, explicit unmerge with reversible history restoring previous
@@ -799,7 +806,7 @@ resolved sub-items are recorded in
 | **P8-D4** | On split, what Board/user state does the split-off project receive, and how are notes/journal/tasks/tags/activity preserved for both? | copy current project state; start unset/default while preserving history; explicit choice | Copy or explicit state with exact undo; forward operation is duplicate/branch, split only as unmerge/undo restoring pre-merge state (owner-decided 2026-12-15). | Decided 2026-12-15 | "Split" as a general operation does not make sense. Forward operation is DUPLICATE / BRANCH: a song goes in two directions and the user tries two versions; branched copy starts as a duplicate inheriting a copy of current state (Board state, notes, tasks, tags) and diverges independently. "Split" exists ONLY as undo of a previous unification: unmerging restores each project's exact pre-merge state (stage, progress, rating, priority, favorite, disposition, notes, journal, tasks, tags, activity). (Owner decision, voice call 2026-12-15) | Avoids silent loss of file-scoped history and defines reversible split |
 | **P8-D5** | When merge/split collides with release membership (both projects in one release, or splitting a track), what happens? | block with conflict; explicit choice of surviving membership/rank; deterministic keep-original | Two versions of the same song in one album merge into one track; a branch of an album track enters the album as a version of the same song; album shows the song once and lists versions, user switches the album version; merged track keeps the rank/position of the album version (user-picked version) (owner-decided 2026-12-15). | Decided 2026-12-15 | (1) Two versions of the same song in the same album merge into one track. (2) A branch of an album track DOES enter the album as a version of the same song (same project cluster). The album shows the song once, listing its versions (V1, V2, V3...); one version is designated as the album's version, and the user can switch which version is the album version. (3) When two versions of the same song in one album merge into one track, the merged track keeps the rank/position of the album version (the user-picked version). (Owner decision, voice call 2026-12-15) | Enforces one live membership per project per release and stable order |
 | **P8-D6** | Does "archived track" mean an explicit release-membership archive state, project disposition/archive, or both? | membership archive (recommended); project disposition auto-applies; archived blocks | Project archive archives the whole project and reflects as archived on the album track; archive album and archive projects are separate functions; archiving an album does NOT cascade to its projects and tracks stay active on the Board (owner-decided 2026-12-15). | Decided 2026-12-15 | Project side: archiving a project archives the WHOLE project (not just its membership in one album), and that archive reflects in the album too (the track shows as archived there). Archive is two distinct functionalities: archive an album, and archive projects separately. Archiving an album does NOT cascade to its projects; tracks stay active on the Board. (Owner decision, voice call 2026-12-15) | Changes completion counts, UI order, and whether Board disposition affects releases |
-| **P8-D7** | Is confirmed audio required for Track ready? | workflow + source only with separate "Has audio" (recommended); audio-required from Phase 7 | Readiness independent of audio; Has audio shown separately; confirmed audio is a bonus, never a requirement anywhere in the app (owner-decided 2026-12-15). | Decided 2026-12-15 | Linking exported audio to a project is OPTIONAL, never mandatory and never a gate for release readiness; confirmed audio is a bonus, never a requirement anywhere in the app. Readiness is independent of audio; "Has audio" is shown separately. (Owner decision, voice call 2026-12-15) | Avoids coupling readiness to unshipped Phase 7 and keeps concepts distinct per mentor review |
+| **P8-D7** | Is confirmed audio required for Track ready? | workflow + source only with separate "Has audio" (recommended); audio-required from Phase 7 | Keep readiness independent of audio for v1; show Has audio separately; revisit after Phase 7 usage. **Refined and partly superseded by owner decision 2026-12-15:** user decides whether confirmed audio is required; readiness independent of audio by default; Has audio separate; scope of the choice is open. | Decided 2026-12-15; Open (scope per release vs global) | Whether a track needs confirmed audio is the USER's decision, not a hard rule; sometimes the user wants no exported audio required. Readiness is independent of audio by default; "Has audio" is shown separately. Scope of that choice (per release vs global) is an implementation detail to settle later. (Owner decision, voice call 2026-12-15) | Avoids coupling readiness to unshipped Phase 7 and keeps concepts distinct per mentor review |
 | **P8-D8** | Which presence rule defines an available source for a multi-file project, and how do unavailable roots/offline states affect ready? | any present location (recommended v1); durable current file only; all files present; warning-only | Any present location v1; show unverified/partial explicitly; refine to current file later. **Superseded/reframed by owner decision 2026-12-15:** availability lists all versions found (exported audio versions with dates, newest first as suggestion); app never assumes final for audio or project; user picks master/current and final; Phase 7 matcher may order by recency as suggestion only. | Decided 2026-12-15 | Availability means listing ALL versions found: like the search for the project file (.flp), the app lists every exported audio version of that song/project (MP3, WAV, FLAC) with dates, newest first as a SUGGESTION. The app NEVER assumes which version is final, for audio or for the project itself; the USER picks the master/current version and the final version. Implication for the Phase 7 matcher: it may suggest ordered by recency, but the master/final pick stays with the user. (Owner decision, voice call 2026-12-15) | Determines "missing files" handling and whether readiness can claim certainty |
 | **P8-D9** | Should zero-track and all-archived releases be Empty/not ready or allowed to appear ready? | Empty/not ready (recommended); vacuous ready; reject empty release | Empty/not ready with distinct "No tracks yet" / "No active tracks" copy; all-archived album is NOT ready and archived membership never counts as ready (owner-decided 2026-12-15). | Decided 2026-12-15 | An album with NO tracks is NOT ready. An album whose tracks are all archived is NOT ready; archived membership never counts as ready. (Owner decision, voice call 2026-12-15) | Prevents misleading completion claims |
 | **P8-D10** | Is completion derived on read or stored as a manual release flag/override? | derived (recommended); stored manual flag; derived plus override later | Derived on read v1 (confirmed by owner decision 2026-12-15) | Decided 2026-12-15 | Release completion is DERIVED on read from the tracks: when all tracks are marked complete, the album is complete. (Owner decision, voice call 2026-12-15) | Affects schema, drift, sync, and whether blockers can be overridden |
@@ -869,8 +876,10 @@ resolved sub-items are recorded in
   terminal; there is one Archived status (Cancelled and Archived unified as
   Archived), archived projects stay as archived album members and never count
   as ready, and users remove them from albums manually; readiness remains
-  distinct from progress and has-audio; linking exported audio is optional and
-  confirmed audio is never a requirement; missing data is never shown as ready.
+  distinct from progress and from "Has audio" shown separately; whether a track
+  needs confirmed audio is the USER's decision, not a hard rule, with the
+  choice scope (per release versus global) still open; missing data is never
+  shown as ready.
 - **Board filters (owner decisions):** Board provides album/release, genre,
   and tag filters over per-project flags/tags; genre comes from the `.flp`
   Genre field (event `0xCE` / 206) when present or the manual dropdown
@@ -1060,16 +1069,20 @@ Source: Owner decision, voice call 2026-12-15.
   The original A1 recommendation remains visible in sections 4.2 and 7 marked
   superseded in part.
 
-### P8-D7 - Linking exported audio is optional, never a release gate (Decided 2026-12-15)
+### P8-D7 - User decides whether confirmed audio is required (Decided 2026-12-15; scope open)
 
 Source: Owner decision, voice call 2026-12-15.
 
-- Linking exported audio to a project is OPTIONAL, never mandatory and never a
-  gate for release readiness.
-- Confirmed audio is a bonus, never a requirement anywhere in the app.
-- Readiness is independent of audio; "Has audio" is shown separately.
-- Recommendation status: supersedes the earlier audio-requirement question and
-  open scope. The separate "Has audio" fact remains visible as a bonus fact.
+- Whether a track needs confirmed audio is the USER's decision, not a hard
+  rule; sometimes the user wants no exported audio required.
+- Readiness is independent of audio by default; "Has audio" is shown
+  separately.
+- The scope of that choice (per release versus global) is an implementation
+  detail to settle later.
+- Recommendation status: refines and partly supersedes the fixed "audio not
+  required for v1" recommendation; the separate "Has audio" fact remains
+  confirmed. The original recommendation remains visible in sections 4.2 and 7
+  marked refined and partly superseded. Choice scope remains open.
 
 ### P8-D8 - Availability lists all versions; user picks master/current and final (Decided 2026-12-15)
 
@@ -1208,7 +1221,7 @@ Source: Owner decision, voice call 2026-12-15.
 ### Resolved sub-items from the 2026-12-15 voice call
 
 The sub-items left open by the landed P8-D1 through P8-D12 record are resolved
-as follows:
+as follows, except the P8-D7 scope choice recorded under Open sub-items:
 
 - **P8-D3 - Merge undo/history:** merging keeps the previous Board state values
   in reversible history (merge can be undone, old state restored).
@@ -1220,9 +1233,6 @@ as follows:
   album version (the user-picked version).
 - **P8-D6 - Album archive cascade:** archiving an album does NOT cascade to its
   projects; tracks stay active on the Board.
-- **P8-D7 - Confirmed audio:** linking exported audio to a project is OPTIONAL,
-  never mandatory and never a gate for release readiness; confirmed audio is a
-  bonus, never a requirement anywhere in the app.
 - **P8-D9 - All-archived album readiness:** an album whose tracks are all
   archived is NOT ready; archived membership never counts as ready.
 - **P8-D11 - Cancelled/Archived:** there is no separate Cancelled stage;
@@ -1238,6 +1248,15 @@ as follows:
 - **Board edit interaction:** editing a project on the Board must take ONE
   click, not two; no expand-then-edit flow; the edit action is directly
   accessible on the card.
+
+### Open sub-items from the 2026-12-15 voice call
+
+Open sub-items from the 2026-12-15 voice call (not decided; do not assume a
+default where marked undecided):
+
+- **P8-D7 - Scope of audio requirement choice:** whether the user's choice to
+  require confirmed audio is per release or global is an implementation detail
+  to settle later.
 
 ### Remaining implementation details (not product decisions)
 
