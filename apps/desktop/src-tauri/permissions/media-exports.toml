@@ -1,0 +1,11 @@
+"$schema" = "../gen/schemas/schema.json"
+
+[[permission]]
+identifier = "allow-enumerate-exports"
+description = "Allows an explicit bounded metadata-only enumeration of WAV, MP3, and FLAC export candidates inside one enabled qualified local NTFS root using opaque identities. No renderer paths or audio content are accepted."
+commands.allow = ["enumerate_exports"]
+
+[[permission]]
+identifier = "allow-list-export-candidates"
+description = "Allows the local main window to read one bounded, path-free page of enumerated export candidates for an opaque root identity and cursor."
+commands.allow = ["list_export_candidates"]

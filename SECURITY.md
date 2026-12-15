@@ -7,9 +7,11 @@ creative work. Its primary safety property is that analysis cannot modify,
 execute, or upload those files.
 
 The implemented desktop boundary below includes the opt-in native analysis and
-sample-presence workflow. OAuth, sync, media, PWA and signed-release controls
-remain requirements for their future phases; this document does not claim
-those surfaces or a complete parser sandbox are delivered.
+sample-presence workflow and the opt-in Phase 7 metadata-only export
+enumeration commands. OAuth, sync, audio content reading/playback/protocol,
+PWA and signed-release controls remain requirements for their future phases;
+this document does not claim those surfaces or a complete parser sandbox are
+delivered.
 
 ## Assets to protect
 
@@ -186,6 +188,45 @@ outcomes/reasons and opaque context; they contain no paths, raw errors, file
 identities or fingerprints. They are discarded on stale authorization and never
 persisted as proof of complete dependency availability.
 
+Phase 7 export enumeration (issue #503, opt-in `media-enumeration` desktop
+feature; default builds return fixed `unavailable`/`media_enumeration_disabled`
+envelopes and compile no media enumeration crate) is metadata-only. It discovers
+ordinary `.wav`, `.mp3`, and `.flac` candidate files inside enabled, qualified
+local NTFS roots through the existing handle-bound traversal policy, rejecting
+Drive virtual/offline/recall/reparse/changed/denied states fail closed; it
+never reads audio bodies, sniffs containers, hashes content, hydrates, decodes,
+plays, or writes files. The v1 format matrix is closed to WAV/MP3/FLAC; other
+common audio extensions are excluded with fixed reasons and unrelated files are
+ignored. Enforceable native limits bound candidates (10,000 audio-family
+observations), depth (64 components), directories (100,000), entries
+(1,000,000), path bytes (32 KiB per path / 4 MiB total), filename display text
+(255 UTF-16 units / 1024 bytes), candidate size (4 GiB; larger candidates are
+excluded with fixed `oversized`), and pages (100 items). A breach yields a
+fixed non-authoritative outcome and no persisted/rejected provisional rows.
+
+Only a complete authoritative enumeration of an enabled local NTFS root may
+apply rows through Rust-owned SQLite (`exported_audio`, `export_location`,
+migration 020); partial, denied, offline, cancelled, or missing-root runs leave
+committed rows untouched and never mark a candidate missing. Missing is a
+reversible presence state, not deletion. Source identity/fingerprint metadata
+and hardlink counts are stored; files with multiple links or unknown link count
+are flagged `ambiguous_hardlink` and refused for content reads (A4). Export
+locators are boundary-owned relative strings conformance-checked against
+ADR-007 forbidden syntax (absolute/UNC/device/ADS/dot-parent/controls/bidi/
+placeholders/wildcards/reserved/trailing/short-name forms) and are stored
+device-local with no syncable media path fields; the renderer receives only
+path-free bounded pages with approved display labels. No audio-content read
+authority exists in this slice (A1): scanner root configuration alone does not
+grant audio reads, and the explicit media-read grant/revocation/existing-root
+upgrade contract belongs to the safe local media protocol slice (#506). FLP
+sample references grant no enumeration or read authority (A7), and filename/
+folder proximity remains suggestion evidence only; no matcher or auto-confirm
+exists here. Export commands accept strict bounded opaque IDs/cursors and no
+paths, reject malformed/extended requests before I/O, and log fixed path-free
+diagnostic codes; `SafeDiagnostic` path redaction also covers relative audio
+paths and `.wav`/`.mp3`/`.flac` names. See the
+[export enumeration authority review](docs/review/phase7-export-enumeration-503/authority-review.md).
+
 Malformed command input is rejected before use-case work and is never copied to
 logs. Native operations run inside the command panic boundary, while unknown
 failures become the fixed `internal` response. The renderer accepts only the six
@@ -200,6 +241,10 @@ print only fixed safe text.
 
 - Accept a small allowlist initially: WAV/MP3/FLAC for audio and decoded
   JPEG/PNG/WebP for artwork after content sniffing.
+- Delivered export enumeration is metadata-only and performs no content
+  sniffing, header probe, or hashing; content sniffing/format verification stays
+  at explicit confirmation/playback in later reviewed slices (see the
+  [Phase 7 threat model](docs/review/phase7-media-threat-model/README.md)).
 - Apply file-size, pixel-count, duration/metadata, and decompression limits.
 - Do not display arbitrary SVG/HTML as artwork; convert or reject it.
 - Use a scoped Tauri asset/stream protocol tied to known database asset IDs,

@@ -10,6 +10,7 @@ members = [
   "crates/flp-parser",
   "crates/analysis-execution",
   "crates/sample-presence",
+  "crates/media-enumeration",
 ]
 resolver = "3"
 

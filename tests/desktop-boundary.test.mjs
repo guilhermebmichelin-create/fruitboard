@@ -125,6 +125,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const openActionsPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/open-actions.toml",
   );
+  const mediaExportsPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/media-exports.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -149,6 +152,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-request-project-analysis",
     "allow-check-saved-samples",
     "allow-cancel-sample-check",
+    "allow-enumerate-exports",
+    "allow-list-export-candidates",
     "allow-get-scan-console-state",
     "allow-get-board",
     "allow-get-project-detail",
@@ -223,7 +228,7 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     );
   }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
@@ -235,6 +240,13 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
   }
+  for (const command of ["enumerate_exports", "list_export_candidates"]) {
+    assert.match(
+      mediaExportsPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+  }
+
   for (const command of [
     "get_board",
     "set_board_stage",
@@ -347,6 +359,19 @@ test("shared client modules do not import Tauri APIs", () => {
   for (const path of sharedFiles) {
     assert.doesNotMatch(readRootFile(path), /@tauri-apps\//, path);
   }
+});
+
+test("media export enumeration runs off the command path", () => {
+  const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  assert.match(nativeHost, /async fn enumerate_exports\(/);
+  assert.match(
+    nativeHost,
+    /spawn_blocking\(move \|\| \{?\s*service\.enumerate\(request, now_ms\)/,
+  );
+  assert.doesNotMatch(
+    nativeHost,
+    /fn enumerate_exports\([^)]*\)[^{]*\{\s*handle_enumerate_exports/,
+  );
 });
 
 test("desktop version sources stay aligned", () => {

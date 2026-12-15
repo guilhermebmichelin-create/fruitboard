@@ -20,6 +20,9 @@ use foundation::journal::{
     handle_create_journal_entry, handle_get_journal, handle_get_journal_history,
     handle_update_journal_entry,
 };
+use foundation::media_exports::{
+    EnumerateExportsResponse, ListExportsResponse, handle_list_export_candidates,
+};
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
@@ -256,6 +259,7 @@ struct NativeFoundation {
     tasks: TaskService,
     timeline: TimelineService,
     sample_checks: foundation::sample_check::Service,
+    media_exports: Arc<foundation::media_exports::Service>,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
     #[cfg(feature = "analysis-jobs")]
@@ -290,6 +294,7 @@ impl NativeFoundation {
             tasks: TaskService::new(database.clone(), clock),
             timeline: TimelineService::new(database.clone()),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
+            media_exports: Arc::new(foundation::media_exports::Service::new(database.clone())),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
             #[cfg(feature = "analysis-jobs")]
@@ -780,6 +785,40 @@ fn get_scan_console_state(
 }
 
 #[tauri::command]
+async fn enumerate_exports(
+    request: Option<Value>,
+    app: tauri::AppHandle,
+) -> CommandEnvelope<EnumerateExportsResponse> {
+    let (now_ms, service, decoded) = {
+        let state = app.state::<NativeFoundation>();
+        (
+            state.commands.now_millis(),
+            state.media_exports.clone(),
+            foundation::media_exports::decode_enumerate_request(request),
+        )
+    };
+    let result = match decoded {
+        Err(error) => Err(error),
+        Ok(request) => {
+            tauri::async_runtime::spawn_blocking(move || service.enumerate(request, now_ms))
+                .await
+                .unwrap_or_else(|_| Err(AppError::command_panicked()))
+        }
+    };
+    app.state::<NativeFoundation>()
+        .commands
+        .execute("enumerate_exports", || result)
+}
+
+#[tauri::command]
+fn list_export_candidates(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ListExportsResponse> {
+    handle_list_export_candidates(&state.commands, &state.media_exports, request)
+}
+
+#[tauri::command]
 fn get_project_timeline(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1108,6 +1147,8 @@ pub fn run() -> tauri::Result<()> {
             request_project_analysis,
             check_saved_samples,
             cancel_sample_check,
+            enumerate_exports,
+            list_export_candidates,
             get_scan_console_state,
             get_board,
             get_project_detail,

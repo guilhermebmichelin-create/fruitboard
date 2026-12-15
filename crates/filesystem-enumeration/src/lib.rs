@@ -532,6 +532,11 @@ pub struct FileMetadata {
     pub identity: Option<QualifiedIdentity>,
     pub reparse_point: bool,
     pub recall_or_offline: bool,
+    /// Number of directory-entry links for a regular file when the filesystem
+    /// reports it. `None` is uncertain and must be treated fail-closed by a
+    /// caller that needs exclusive-link proof. Directory metadata carries
+    /// `None` because the link count is not a file alias count.
+    pub hardlink_count: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -544,6 +549,7 @@ pub enum FilesystemQualification {
     Unqualified,
 }
 
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 fn classify_filesystem(
     fixed_drive: bool,
     filesystem_name: &str,
@@ -769,6 +775,10 @@ pub struct Observation {
     /// Local-NTFS-only lookup signal. Non-unique: hardlink aliases remain
     /// separate locations that share one identity value.
     pub identity: Option<QualifiedIdentity>,
+    /// Filesystem link count for regular files when available. Non-unique
+    /// identities and counts greater than one (or `None`) require the caller's
+    /// hardlink policy; this crate never infers exclusive ownership.
+    pub hardlink_count: Option<u32>,
 }
 
 impl Observation {
@@ -1002,6 +1012,16 @@ pub enum CoverageFailureKind {
     LocatorKeyTooLong,
     InvalidEntryName,
     DuplicateLocator,
+    /// A metadata observation reported the Windows offline/recall attribute
+    /// set. A policy that disables hydration fails closed instead of treating
+    /// the placeholder as an ordinary resident file.
+    OfflineOrRecall,
+    /// A policy that requires qualified source identity observed a file
+    /// without one. The run is non-authoritative rather than storing an
+    /// unqualified candidate.
+    FileIdentityUnavailable,
+    /// Traversal would exceed `EnumerationLimits::max_depth` components.
+    DepthLimit,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1078,6 +1098,10 @@ pub struct EnumerationLimits {
     pub max_batch_records: usize,
     pub max_batch_bytes: usize,
     pub max_batches: usize,
+    /// Maximum root-relative path depth in components, including the file or
+    /// directory name. The root directory itself is depth zero. Exceeding it
+    /// is a non-authoritative `ResourceLimit`, never silent truncation.
+    pub max_depth: usize,
     pub progress_interval: Duration,
 }
 
@@ -1096,6 +1120,7 @@ impl Default for EnumerationLimits {
             max_batch_records: HARD_MAX_BATCH_RECORDS,
             max_batch_bytes: HARD_MAX_BATCH_BYTES,
             max_batches: 200_000,
+            max_depth: 64,
             progress_interval: Duration::from_millis(250),
         }
     }
@@ -1115,11 +1140,75 @@ impl EnumerationLimits {
             || self.max_batch_bytes == 0
             || self.max_batch_bytes > HARD_MAX_BATCH_BYTES
             || self.max_batches == 0
+            || self.max_depth == 0
         {
             return Err(());
         }
         Ok(())
     }
+}
+
+/// Which ordinary file names a traversal delivers to its sink.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntrySelection {
+    /// Existing FL Studio project scan behavior.
+    Flp,
+    /// Phase 7 audio-export candidate family: the v1 allowlist plus common
+    /// unsupported audio extensions so a caller can record a fixed exclusion
+    /// reason. Non-audio files are ignored.
+    AudioCandidate,
+}
+
+impl EntrySelection {
+    fn matches(self, name: &OsStr) -> bool {
+        let Some(extension) = Path::new(name).extension().and_then(OsStr::to_str) else {
+            return false;
+        };
+        match self {
+            Self::Flp => extension.eq_ignore_ascii_case("flp"),
+            Self::AudioCandidate => {
+                const SUPPORTED: [&str; 3] = ["wav", "mp3", "flac"];
+                const UNSUPPORTED: [&str; 10] = [
+                    "wave", "aac", "ogg", "oga", "opus", "m4a", "mp4", "wma", "aif", "aiff",
+                ];
+                SUPPORTED
+                    .iter()
+                    .chain(UNSUPPORTED.iter())
+                    .any(|candidate| extension.eq_ignore_ascii_case(candidate))
+            }
+        }
+    }
+}
+
+/// Policy switches that keep the legacy FLP scan behavior while allowing a
+/// dedicated metadata-only media enumeration policy to fail closed. The
+/// filesystem port still performs no content reads for any policy.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EnumerationPolicy {
+    pub selection: EntrySelection,
+    pub allow_drive_virtual: bool,
+    pub reject_offline_or_recall: bool,
+    pub require_observation_identity: bool,
+}
+
+impl EnumerationPolicy {
+    /// Exact legacy behavior used by the Phase 2 scanner.
+    pub const FLP: Self = Self {
+        selection: EntrySelection::Flp,
+        allow_drive_virtual: true,
+        reject_offline_or_recall: false,
+        require_observation_identity: false,
+    };
+
+    /// Phase 7 metadata-only audio export policy: qualified local NTFS only,
+    /// no Drive virtual candidate, offline/recall fail-closed, and a source
+    /// identity is required for every delivered candidate.
+    pub const AUDIO_EXPORT: Self = Self {
+        selection: EntrySelection::AudioCandidate,
+        allow_drive_virtual: false,
+        reject_offline_or_recall: true,
+        require_observation_identity: true,
+    };
 }
 
 /// Enumerate one already-selected root into bounded, provisional batches.
@@ -1137,11 +1226,41 @@ where
     C: Cancellation,
     R: ProgressSink,
 {
+    enumerate_with_policy(
+        port,
+        root,
+        limits,
+        cancellation,
+        EnumerationPolicy::FLP,
+        sink,
+        progress,
+    )
+}
+
+/// Enumerate one already-selected root under an explicit policy. The
+/// filesystem port remains metadata-only; callers that need fail-closed
+/// audio-export semantics use [`EnumerationPolicy::AUDIO_EXPORT`].
+pub fn enumerate_with_policy<P, S, C, R>(
+    port: &mut P,
+    root: &Path,
+    limits: &EnumerationLimits,
+    cancellation: &C,
+    policy: EnumerationPolicy,
+    sink: &mut S,
+    progress: &mut R,
+) -> EnumerationReport
+where
+    P: FilesystemPort,
+    S: BatchSink,
+    C: Cancellation,
+    R: ProgressSink,
+{
     let mut engine = Engine {
         port,
         root,
         limits: limits.clone(),
         cancellation,
+        policy,
         sink,
         progress,
         report: EnumerationReport::new(),
@@ -1202,6 +1321,7 @@ where
 struct DirectoryWork {
     relative: PathBuf,
     path_bytes: usize,
+    depth: usize,
     locator_key: LocatorKeyV1,
     opened: OpenedDirectory,
 }
@@ -1211,6 +1331,7 @@ struct Engine<'a, P, S, C, R> {
     root: &'a Path,
     limits: EnumerationLimits,
     cancellation: &'a C,
+    policy: EnumerationPolicy,
     sink: &'a mut S,
     progress: &'a mut R,
     report: EnumerationReport,
@@ -1296,6 +1417,7 @@ where
         self.stack.push(DirectoryWork {
             relative: PathBuf::new(),
             path_bytes: 0,
+            depth: 0,
             locator_key: LocatorKeyV1::root(),
             opened: opened_root,
         });
@@ -1335,6 +1457,15 @@ where
                 }
                 if self.cancellation.is_cancelled() {
                     return Outcome::Cancelled;
+                }
+                if work.depth >= self.limits.max_depth {
+                    self.add_failure(
+                        display_path_or_none(&work.relative),
+                        CoverageFailureKind::DepthLimit,
+                        Outcome::ResourceLimit,
+                    );
+                    self.status = Some(Outcome::ResourceLimit);
+                    return Outcome::ResourceLimit;
                 }
                 if validate_entry_name(&entry.name).is_err() {
                     self.add_failure(
@@ -1408,14 +1539,17 @@ where
                         continue;
                     }
                 };
-                if self.report.root_qualification == Some(FilesystemQualification::DriveVirtual)
-                    && metadata.recall_or_offline
+                if metadata.recall_or_offline
+                    && (self.report.root_qualification
+                        == Some(FilesystemQualification::DriveVirtual)
+                        || self.policy.reject_offline_or_recall)
                 {
-                    self.add_failure(
-                        Some(display_path.clone()),
-                        CoverageFailureKind::MetadataRead,
-                        Outcome::Partial,
-                    );
+                    let kind = if self.policy.reject_offline_or_recall {
+                        CoverageFailureKind::OfflineOrRecall
+                    } else {
+                        CoverageFailureKind::MetadataRead
+                    };
+                    self.add_failure(Some(display_path.clone()), kind, Outcome::Partial);
                     self.emit_progress(false, None);
                     continue;
                 }
@@ -1469,6 +1603,7 @@ where
                         self.stack.push(DirectoryWork {
                             relative: child_relative,
                             path_bytes: pending_path_bytes,
+                            depth: work.depth + 1,
                             locator_key,
                             opened,
                         });
@@ -1477,7 +1612,7 @@ where
                         self.add_exclusion(display_path, ExclusionReason::UnsupportedEntryType);
                     }
                     EntryKind::File => {
-                        if !is_flp_name(&entry.name) {
+                        if !self.policy.selection.matches(&entry.name) {
                             self.emit_progress(false, None);
                             continue;
                         }
@@ -1526,6 +1661,15 @@ where
                         if identity.is_none() {
                             self.report.identity_unavailable =
                                 self.report.identity_unavailable.saturating_add(1);
+                            if self.policy.require_observation_identity {
+                                self.add_failure(
+                                    Some(display_path),
+                                    CoverageFailureKind::FileIdentityUnavailable,
+                                    Outcome::Partial,
+                                );
+                                self.emit_progress(false, None);
+                                continue;
+                            }
                         }
                         let observation = Observation {
                             locator,
@@ -1534,6 +1678,7 @@ where
                             byte_size: metadata.byte_size,
                             modified_unix_ns: metadata.modified_unix_ns,
                             identity,
+                            hardlink_count: metadata.hardlink_count,
                         };
                         if !self.append_observation(observation) {
                             return self.append_failure_outcome();
@@ -1590,11 +1735,26 @@ where
         Ok(())
     }
 
+    fn qualification_allowed(&self, qualification: FilesystemQualification) -> bool {
+        match qualification {
+            FilesystemQualification::LocalNtfs => true,
+            FilesystemQualification::DriveVirtual => self.policy.allow_drive_virtual,
+            FilesystemQualification::Unqualified => false,
+        }
+    }
+
+    fn root_recall_rejected(
+        &self,
+        qualification: FilesystemQualification,
+        metadata: &FileMetadata,
+    ) -> bool {
+        metadata.recall_or_offline
+            && (self.policy.reject_offline_or_recall
+                || qualification == FilesystemQualification::DriveVirtual)
+    }
+
     fn validate_root_metadata(&mut self, root: &RootMetadata) -> Option<Outcome> {
-        if !matches!(
-            root.qualification,
-            FilesystemQualification::LocalNtfs | FilesystemQualification::DriveVirtual
-        ) {
+        if !self.qualification_allowed(root.qualification) {
             self.add_failure(
                 None,
                 CoverageFailureKind::UnsupportedFilesystem,
@@ -1610,12 +1770,14 @@ where
             );
             return Some(Outcome::RootUnavailable);
         }
-        if root.qualification == FilesystemQualification::DriveVirtual
-            && root.metadata.recall_or_offline
-        {
+        if self.root_recall_rejected(root.qualification, &root.metadata) {
             self.add_failure(
                 None,
-                CoverageFailureKind::RootChanged,
+                if self.policy.reject_offline_or_recall {
+                    CoverageFailureKind::OfflineOrRecall
+                } else {
+                    CoverageFailureKind::RootChanged
+                },
                 Outcome::RootUnavailable,
             );
             return Some(Outcome::RootUnavailable);
@@ -1646,12 +1808,14 @@ where
             );
             return Some(Outcome::RootUnavailable);
         }
-        if inspected.qualification == FilesystemQualification::DriveVirtual
-            && opened.metadata.recall_or_offline
-        {
+        if self.root_recall_rejected(inspected.qualification, &opened.metadata) {
             self.add_failure(
                 None,
-                CoverageFailureKind::RootChanged,
+                if self.policy.reject_offline_or_recall {
+                    CoverageFailureKind::OfflineOrRecall
+                } else {
+                    CoverageFailureKind::RootChanged
+                },
                 Outcome::RootUnavailable,
             );
             return Some(Outcome::RootUnavailable);
@@ -1723,10 +1887,7 @@ where
     }
 
     fn validate_final_root(&mut self, root: &RootMetadata) -> Option<Outcome> {
-        if !matches!(
-            root.qualification,
-            FilesystemQualification::LocalNtfs | FilesystemQualification::DriveVirtual
-        ) {
+        if !self.qualification_allowed(root.qualification) {
             self.add_failure(
                 None,
                 CoverageFailureKind::RootChanged,
@@ -1742,12 +1903,14 @@ where
             );
             return Some(Outcome::RootUnavailable);
         }
-        if root.qualification == FilesystemQualification::DriveVirtual
-            && root.metadata.recall_or_offline
-        {
+        if self.root_recall_rejected(root.qualification, &root.metadata) {
             self.add_failure(
                 None,
-                CoverageFailureKind::RootChanged,
+                if self.policy.reject_offline_or_recall {
+                    CoverageFailureKind::OfflineOrRecall
+                } else {
+                    CoverageFailureKind::RootChanged
+                },
                 Outcome::RootUnavailable,
             );
             return Some(Outcome::RootUnavailable);
@@ -2098,13 +2261,6 @@ fn validate_entry_name(name: &OsStr) -> Result<(), PathError> {
     validate_component(value)
 }
 
-fn is_flp_name(name: &OsStr) -> bool {
-    Path::new(name)
-        .extension()
-        .and_then(OsStr::to_str)
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("flp"))
-}
-
 /// One diagnostic-only timing bucket for a native-facing operation.
 ///
 /// This type is available only with the `diagnostics` feature. It is not part
@@ -2203,7 +2359,9 @@ impl NativeOperationProfile {
 /// The production Windows port. On non-Windows hosts it reports
 /// `Unsupported`; fake ports keep deterministic tests portable.
 pub struct WindowsFilesystemPort {
+    #[cfg_attr(not(windows), allow(dead_code))]
     qualification: Option<FilesystemQualification>,
+    #[cfg_attr(not(windows), allow(dead_code))]
     allow_drive_virtual: bool,
     #[cfg(feature = "diagnostics")]
     diagnostics: Option<Rc<RefCell<NativeOperationProfile>>>,
@@ -2939,6 +3097,11 @@ mod windows_port {
         } else {
             None
         };
+        let hardlink_count = if kind == EntryKind::File && standard.number_of_links > 0 {
+            Some(standard.number_of_links)
+        } else {
+            None
+        };
         Ok(FileMetadata {
             kind,
             byte_size: standard.end_of_file as u64,
@@ -2946,6 +3109,7 @@ mod windows_port {
             identity,
             reparse_point,
             recall_or_offline,
+            hardlink_count,
         })
     }
 

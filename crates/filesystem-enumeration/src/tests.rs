@@ -385,6 +385,7 @@ fn directory_metadata(file_id: u128) -> FileMetadata {
         identity: Some(identity(file_id)),
         reparse_point: false,
         recall_or_offline: false,
+        hardlink_count: None,
     }
 }
 
@@ -402,6 +403,7 @@ fn file_metadata(file_id: u128, byte_size: u64) -> FileMetadata {
         identity: Some(identity(file_id)),
         reparse_point: false,
         recall_or_offline: false,
+        hardlink_count: None,
     }
 }
 
@@ -413,6 +415,7 @@ fn reparse_file_metadata() -> FileMetadata {
         identity: None,
         reparse_point: true,
         recall_or_offline: false,
+        hardlink_count: None,
     }
 }
 
@@ -424,6 +427,7 @@ fn reparse_directory_metadata() -> FileMetadata {
         identity: None,
         reparse_point: true,
         recall_or_offline: false,
+        hardlink_count: None,
     }
 }
 
@@ -1330,6 +1334,7 @@ fn file_metadata_ns(file_id: u128, byte_size: u64, modified_unix_ns: i128) -> Fi
         identity: Some(identity(file_id)),
         reparse_point: false,
         recall_or_offline: false,
+        hardlink_count: None,
     }
 }
 

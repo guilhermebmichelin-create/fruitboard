@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 18 (migrations 001–018). Migration 005 is the shared Phase 2
+The executable schema is version 20 (migrations 001–020). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -48,6 +48,12 @@ per-project timeline (`activity_event` below); it is file-numbered
 (merged), so it applies last positionally after 017 and is ledger
 version 18.
 
+Migration 019 renames only legacy built-in Board stage seeds to their English
+defaults. Migration 020 adds the Phase 7 metadata-only export enumeration
+schema (`exported_audio`, `export_location` below); it is file-numbered 020
+because live `origin/main` held 001-019 and no open PR claimed a migration when
+the slice was prepared.
+
 | Table                    | Fields and constraints                                                                                                                                                                                                                                                                                           | Classification                                                                   |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `schema_migration`       | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                                                                                                   | Device-local migration ledger                                                    |
@@ -71,6 +77,8 @@ version 18.
 | `tag`                    | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`       | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                       | Device-local manual join                                                         |
 | `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
+| `exported_audio`         | Metadata-only enumerated export asset: bounded display filename, closed WAV/MP3/FLAC format, size/mtime, nullable duration/sample-rate/channels/content-hash metadata; no path field                                                                                                                             | Device-local export asset (no syncable path)                                     |
+| `export_location`        | Device-local root-scoped location: root ID or detached-root history, boundary-owned relative locator/key, canonical decimal source identity, hardlink count/ambiguous flag, reversible presence, last-seen, retirements; no audio content                                                                        | Device-local private location (never logs, IPC locators, or sync)                |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. Those seeds originally stored the legacy Portuguese labels (`ideia`,
@@ -686,17 +694,49 @@ history remain proposals
 - `id`, display filename, format, size, duration, sample rate/channels nullable,
   content hash nullable
 - represents an audio asset independent of a device path
+- **Delivered in migration 020 (issue #503, export enumeration):** `id`,
+  bounded `display_filename`, closed `format` (`wav`/`mp3`/`flac`), `byte_size`,
+  `modified_at_ns`, and nullable `duration_ms`, `sample_rate_hz`, `channels`,
+  and lowercase 64-hex `content_hash`. Enumeration reads metadata only; it
+  never fills duration/sample rate/channels or hashes content. A changed
+  source identity/fingerprint at the same active locator preserves the old
+  asset/location history and creates a new asset row instead of deleting or
+  mutating historical rows.
 
 `export_location` — device-local
 
 - `id`, `exported_audio_id`, `device_id`, path and presence fields analogous to
   `file_location`
+- **Delivered in migration 020 (issue #503, export enumeration):** `id`,
+  `exported_audio_id`, `scan_root_id` (or `detached_scan_root_id` after root
+  removal; root removal never deletes export rows), boundary-owned relative
+  `locator` and `locator_key` (never renderer/absolute paths; ADR-007
+  forbidden forms are rejected), canonical decimal
+  `identity_volume_serial`/`identity_file_id`, `hardlink_count`, enforced
+  `ambiguous_hardlink` flag (unknown or multiple links are ambiguous),
+  `presence` (`present`/`missing`/`offline`/`permission_denied`; this slice writes
+  `present` and reversible `missing` only), `last_seen_enumeration_id`,
+  `last_seen_at_ms`, `retired_at_ms` for replacement history, and
+  created/updated stamps. The active unique index is `(scan_root_id,
+  locator_key COLLATE BINARY)` for non-retired rows. Export locations and
+  decisions are device-local with no syncable media path fields. Only an
+  authoritative complete enumeration of an enabled local NTFS root may mark
+  unseen rows `missing`; partial/denied/offline/cancelled/changed runs leave
+  committed rows untouched. Content reads are still refused: ambiguous
+  hardlinks are explicitly refused and every candidate requires the later
+  explicit media-read grant.
+- Storage API: `Database::apply_export_enumeration` validates and atomically
+  applies one complete metadata enumeration; `Database::list_export_candidates`
+  returns bounded path-free pages (maximum 100 items) with an opaque root/offset
+  cursor and fixed content-read refusal policy. Rust remains the sole writer.
 
 `export_association`
 
 - `id`, `project_file_id`, `exported_audio_id`
 - `state` check `suggested|confirmed|rejected`
 - score, algorithm version, evidence JSON, manual override timestamp
+- **Not implemented by issue #503**; the matcher (#504) and
+  confirmation/override (#505) slices own this table.
 
 Mobile preview is a different asset/derivative, not a flag that uploads the
 desktop master.

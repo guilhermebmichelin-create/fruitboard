@@ -2306,6 +2306,7 @@ impl Database {
             super::Database::select_scan_root(transaction, id)?;
             cancel_root_work(transaction, id, now_ms)?;
             super::publication::detach_locations_for_root_tx(transaction, id, now_ms)?;
+            super::exports::detach_export_locations_for_root_tx(transaction, id, now_ms)?;
             let removed = transaction.execute("DELETE FROM scan_root WHERE id = ?1", [id])?;
             if removed != 1 {
                 return Err(StorageError::NotFound);

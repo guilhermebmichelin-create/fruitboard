@@ -96,6 +96,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "019_english_board_stage_names",
         sql: include_str!("../migrations/019_english_board_stage_names.sql"),
     },
+    // Numbered 020: origin/main held 001-019 and no open PR claimed a
+    // migration when this was added; see the header of
+    // 020_export_enumeration.sql. It stays last positionally after 019.
+    Migration {
+        name: "020_export_enumeration",
+        sql: include_str!("../migrations/020_export_enumeration.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

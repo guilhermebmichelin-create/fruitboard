@@ -30,7 +30,7 @@ static SECRET_PAIR: LazyLock<Regex> = LazyLock::new(|| {
     .expect("the static secret pair pattern must compile")
 });
 static PATH_SIGNAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)^/|[\s=('"]/|[a-z]:[\\/]|\\\\|\bfile:///|\.flp\b"#)
+    Regex::new(r#"(?i)^/|[\s=('"]/|[a-z]:[\\/]|\\\\|\bfile:///|\.flp\b|\.(?:wav|mp3|flac)\b"#)
         .expect("the static path signal pattern must compile")
 });
 
@@ -496,6 +496,25 @@ mod tests {
     }
 
     #[test]
+    fn redacts_relative_audio_paths_and_media_extensions_as_complete_values() {
+        for value in [
+            "exports/bounce.wav",
+            "exports\\stem.flac",
+            "failed to inspect Private Mix.mp3",
+            "sub/dir/private.wav",
+            "bounce.WAV",
+            "master.FLAC",
+            "rough.MP3",
+        ] {
+            assert_eq!(
+                SafeDiagnostic::new(value).as_str(),
+                "[REDACTED_PATH]",
+                "failed to redact {value:?}"
+            );
+        }
+    }
+
+    #[test]
     fn redacts_other_supported_path_forms_as_complete_values() {
         for value in [
             r#"D:/Users/artist/Exports/master.wav"#,
@@ -595,6 +614,7 @@ mod tests {
             r#"{"path":"/Users/example/My Music/private-master.wav"}"#,
             r#"C:\Users\example\Sets;Archive\private-master.wav"#,
             "failed to open Private Client Project.flp",
+            "relative exports/bounce.wav and stem.flac",
         ];
 
         for (offset, diagnostic) in diagnostics.iter().enumerate() {
@@ -612,6 +632,9 @@ mod tests {
             "private-master.wav",
             "Sets;Archive",
             "Private Client Project.flp",
+            "relative exports",
+            "bounce.wav",
+            "stem.flac",
         ] {
             assert!(!contents.contains(forbidden), "persisted {forbidden}");
         }
