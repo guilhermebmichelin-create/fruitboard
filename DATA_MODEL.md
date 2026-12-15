@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 20 (migrations 001–020). Migration 005 is the shared Phase 2
+The executable schema is version 21 (migrations 001–021). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -194,7 +194,7 @@ checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
 are refused. Tests upgrade fixtures from every shipped version, v0 through the
-current v19 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
+current v21 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
 converting legacy publication fields with checked bounds, and rolling back
 after a later failure.
 
