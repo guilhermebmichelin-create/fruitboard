@@ -33,6 +33,8 @@ import {
   formatProjectFact,
   type ProjectDetails,
 } from "../library/projectDetails";
+import { ExportAssociationsPanel } from "../exports/ExportAssociationsPanel";
+import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SamplePresenceControls } from "../library/SamplePresenceControls";
 import { useSamplePresence } from "../library/useSamplePresence";
 import { ProjectDetailCorner, ProjectDetailGlyph } from "./icons";
@@ -94,6 +96,7 @@ const SECTION_IDS = [
   "metadata",
   "versions",
   "dependencies",
+  "exports",
   "tasks",
   "timeline",
 ] as const;
@@ -143,9 +146,11 @@ function libraryRecordFor(project: BoardProject): PublishedFileLocation {
 export function ProjectDetailPage({
   boardAdapter,
   libraryAdapter,
+  mediaAssociationsAdapter,
 }: {
   readonly boardAdapter: BoardAdapter | undefined;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
+  readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
 }) {
   const params = useParams<{ readonly projectId: string }>();
   const projectId = params.projectId ?? "";
@@ -176,6 +181,7 @@ export function ProjectDetailPage({
       boardAdapter={boardAdapter}
       key={projectId}
       libraryAdapter={libraryAdapter}
+      mediaAssociationsAdapter={mediaAssociationsAdapter}
       projectId={projectId}
     />
   );
@@ -184,10 +190,12 @@ export function ProjectDetailPage({
 function ConnectedProjectDetailPage({
   boardAdapter,
   libraryAdapter,
+  mediaAssociationsAdapter,
   projectId,
 }: {
   readonly boardAdapter: BoardAdapter;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
+  readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
   readonly projectId: string;
 }) {
   const shell = useShellSession();
@@ -425,6 +433,7 @@ function ConnectedProjectDetailPage({
         currentEntry={currentEntry}
         key={selectedLocationKey}
         libraryAdapter={libraryAdapter}
+        mediaAssociationsAdapter={mediaAssociationsAdapter}
         onSelectCurrent={(entry) => {
           setSearchParams(
             (current) => {
@@ -474,7 +483,7 @@ function SectionFrame({
   readonly id: SectionId;
   readonly title: string;
   readonly glyph:
-    "metadata" | "versions" | "dependencies" | "tasks" | "timeline";
+    "metadata" | "versions" | "dependencies" | "exports" | "tasks" | "timeline";
   readonly count?: string | undefined;
   readonly tone?: "danger" | "warning" | undefined;
   readonly children: React.ReactNode;
@@ -869,9 +878,11 @@ function ProjectDetailHeader({
                 ? "versions"
                 : id === "dependencies"
                   ? "dependencies"
-                  : id === "tasks"
-                    ? "tasks"
-                    : "timeline"}
+                  : id === "exports"
+                    ? "exports"
+                    : id === "tasks"
+                      ? "tasks"
+                      : "timeline"}
           </button>
         ))}
       </nav>
@@ -884,12 +895,14 @@ function ProjectDetailSections({
   data,
   currentEntry,
   libraryAdapter,
+  mediaAssociationsAdapter,
   onSelectCurrent,
 }: {
   readonly boardAdapter: BoardAdapter;
   readonly data: ProjectDetailData;
   readonly currentEntry: BoardProject;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
+  readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
   readonly onSelectCurrent: (entry: BoardProject) => void;
 }) {
   const [sectionState, setSectionState] = useState<SectionState>({
@@ -1017,6 +1030,15 @@ function ProjectDetailSections({
         sectionState={sectionState}
         onRetry={retrySections}
       />
+      <SectionFrame glyph="exports" id="exports" title="exports">
+        <ExportAssociationsPanel
+          adapter={mediaAssociationsAdapter}
+          headingId="project-detail-exports-title"
+          projectDisplayFilename={data.project.fileName}
+          projectFileId={data.project.projectFileId}
+          rootId={currentEntry.rootId}
+        />
+      </SectionFrame>
       <div className="project-detail-lower">
         <TasksSection boardAdapter={boardAdapter} project={data.project} />
         <ProjectTimelineSection

@@ -6812,3 +6812,257 @@
     background: Highlight;
   }
 }
+
+/* Phase 7 export association confirmation and manual override */
+.export-associations {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-4);
+}
+
+.export-associations__intro,
+.export-associations__note,
+.export-associations__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  letter-spacing: var(--letter-spacing-body);
+  overflow-wrap: anywhere;
+}
+
+.export-associations__toolbar,
+.export-associations__actions,
+.export-associations__card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--space-2) var(--space-3);
+}
+
+.export-associations__count {
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono-count);
+  font-weight: var(--font-weight-mono-count);
+  line-height: var(--line-height-mono-count);
+  letter-spacing: var(--letter-spacing-mono-count);
+  font-variant-numeric: tabular-nums;
+}
+
+.export-associations__group {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-width-standard) solid var(--color-border);
+}
+
+.export-associations__group h3 {
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.export-associations__group--warning h3 {
+  color: var(--color-warning);
+}
+
+.export-associations__group--muted h3 {
+  color: var(--color-text-muted);
+}
+
+.export-associations__list {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.export-associations__card,
+.export-associations__state,
+.export-associations__picker {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width-standard) solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.export-associations__card--warning {
+  border-color: var(--color-warning);
+}
+
+.export-associations__card--muted {
+  background: var(--color-surface);
+}
+
+.export-associations__name {
+  min-inline-size: 0;
+  color: var(--color-text);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono-row);
+  font-weight: var(--font-weight-mono-row);
+  line-height: var(--line-height-mono-row);
+  letter-spacing: var(--letter-spacing-mono-row);
+  overflow-wrap: anywhere;
+}
+
+.export-associations__badge {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-size-compact);
+  padding-inline: var(--space-3);
+  border: var(--border-width-standard) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-size: var(--font-size-chip);
+  font-weight: var(--font-weight-chip);
+  line-height: var(--line-height-chip);
+  letter-spacing: var(--letter-spacing-chip);
+  overflow-wrap: anywhere;
+}
+
+.export-associations__badge--likely {
+  border-color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+.export-associations__badge--confirmed {
+  border-color: var(--color-success-indicator);
+  color: var(--color-success);
+}
+
+.export-associations__badge--warning {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.export-associations__evidence {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-inline-start: var(--focus-outline-width) solid var(--color-note);
+  background: var(--color-surface);
+}
+
+.export-associations__evidence ul {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  letter-spacing: var(--letter-spacing-body);
+}
+
+.export-associations__replacement {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width-standard) solid var(--color-warning);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+.export-associations__fingerprints {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.export-associations__fingerprints > div {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-1);
+}
+
+.export-associations__fingerprints dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-chip);
+  font-weight: var(--font-weight-chip);
+  line-height: var(--line-height-chip);
+  letter-spacing: var(--letter-spacing-chip);
+}
+
+.export-associations__fingerprints dd {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.export-associations__fingerprints code {
+  display: block;
+  color: var(--color-text);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono-path);
+  font-weight: var(--font-weight-mono-path);
+  line-height: var(--line-height-mono-path);
+  letter-spacing: var(--letter-spacing-mono-path);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.export-associations__picker {
+  margin-block-start: var(--space-2);
+}
+
+.export-associations__field {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  letter-spacing: var(--letter-spacing-body);
+}
+
+.export-associations__field select {
+  min-block-size: var(--control-size-touch);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-standard) solid var(--color-border-strong);
+  border-radius: var(--radius-small);
+  background: var(--color-canvas);
+  color: var(--color-text);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.export-associations .library-button {
+  min-block-size: var(--control-size-touch);
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 48rem) {
+  .export-associations__card,
+  .export-associations__state,
+  .export-associations__picker {
+    padding: var(--space-3);
+  }
+
+  .export-associations__toolbar,
+  .export-associations__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .export-associations .library-button {
+    inline-size: 100%;
+  }
+}

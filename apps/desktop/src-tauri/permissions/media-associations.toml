@@ -11,3 +11,33 @@ identifier = "allow-list-export-associations"
 description = "Allows the local main window to read one bounded, path-free page of stored export association suggestions and manual decisions for an opaque cursor."
 
 commands.allow = ["list_export_associations"]
+
+[[permission]]
+identifier = "allow-confirm-export-association"
+description = "Allows one explicit manual confirmation or override of a stored export association using opaque IDs and its displayed path-free fingerprint. Changes only association decision state; never reads, writes, or plays audio."
+
+commands.allow = ["confirm_export_association"]
+
+[[permission]]
+identifier = "allow-reject-export-association"
+description = "Allows one explicit manual rejection or override of a stored export association using opaque IDs and its displayed path-free fingerprint. Preserves rejection memory and never reads, writes, or plays audio."
+
+commands.allow = ["reject_export_association"]
+
+[[permission]]
+identifier = "allow-associate-export-manually"
+description = "Allows one explicit manual association of a stored project file with an already-enumerated in-root export candidate using opaque IDs and its displayed path-free fingerprint. Never accepts paths, searches folders, reads, writes, or plays audio."
+
+commands.allow = ["associate_export_manually"]
+
+[[permission]]
+identifier = "allow-reconfirm-replaced-export"
+description = "Allows one explicit re-confirmation of a replaced export with changed identity/fingerprint using opaque IDs and displayed path-free fingerprints while preserving the historical association. Never reads, writes, or plays audio."
+
+commands.allow = ["reconfirm_replaced_export"]
+
+[[permission]]
+identifier = "allow-remove-export-association"
+description = "Allows one explicit removal of a stored export association row and its decision state using opaque IDs and its displayed path-free fingerprint. Never deletes or modifies the audio file or stored export asset."
+
+commands.allow = ["remove_export_association"]

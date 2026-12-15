@@ -8,9 +8,11 @@ import type {
 } from "./library/contracts";
 
 import type { BoardAdapter } from "./board/contracts";
+import type { ExportAssociationsAdapter } from "./exports/contracts";
 
 export interface MountOptions {
   readonly libraryRenderContext?: LibraryRenderContext;
+  readonly mediaAssociationsAdapter?: ExportAssociationsAdapter;
 }
 
 export function mountFruitboard(
@@ -34,6 +36,7 @@ export function mountFruitboard(
       <StartupRouter
         libraryAdapter={libraryAdapter}
         boardAdapter={boardAdapter}
+        mediaAssociationsAdapter={options.mediaAssociationsAdapter}
         libraryRenderContext={options.libraryRenderContext ?? "native"}
         onError={containUntrustedRendererDiagnostic}
         platform={platform}

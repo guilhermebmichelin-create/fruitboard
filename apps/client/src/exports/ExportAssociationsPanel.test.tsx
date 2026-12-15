@@ -1,0 +1,613 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { describe, expect, it, vi } from "vitest";
+import {
+  ExportAssociationsError,
+  type ExportAssociationPage,
+  type ExportAssociationsAdapter,
+  type ExportCandidatePage,
+} from "./contracts";
+import {
+  createFakeExportAssociationsAdapter,
+  makeAssociation,
+  makeAssociationPage,
+  makeCandidate,
+  makeCandidatePage,
+  makeEvidence,
+  makeReplacement,
+  TEST_FINGERPRINT_A,
+  TEST_FINGERPRINT_B,
+} from "./fake";
+import { ExportAssociationsPanel } from "./ExportAssociationsPanel";
+
+const projectId = "project-1";
+const rootId = "root-1";
+const headingId = "project-detail-exports-title";
+
+function renderPanel(adapter: ExportAssociationsAdapter | undefined) {
+  return render(
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} tabIndex={-1}>
+        Exports
+      </h2>
+      <ExportAssociationsPanel
+        adapter={adapter}
+        headingId={headingId}
+        projectDisplayFilename="Song.flp"
+        projectFileId={projectId}
+        rootId={rootId}
+      />
+    </section>,
+  );
+}
+
+function spyAdapter(base: ExportAssociationsAdapter) {
+  return {
+    listProjectAssociations: vi.fn(
+      (projectFileId: string, cursor: string | null) =>
+        base.listProjectAssociations(projectFileId, cursor),
+    ),
+    listCandidates: vi.fn((rootId: string, cursor: string | null) =>
+      base.listCandidates(rootId, cursor),
+    ),
+    recomputeAssociations: vi.fn(() => base.recomputeAssociations()),
+    confirmAssociation: vi.fn((id: string, fp: string) =>
+      base.confirmAssociation(id, fp),
+    ),
+    rejectAssociation: vi.fn((id: string, fp: string) =>
+      base.rejectAssociation(id, fp),
+    ),
+    associateManually: vi.fn((project: string, audio: string, fp: string) =>
+      base.associateManually(project, audio, fp),
+    ),
+    reconfirmReplacedExport: vi.fn(
+      (id: string, oldFp: string, replacement: string, newFp: string) =>
+        base.reconfirmReplacedExport(id, oldFp, replacement, newFp),
+    ),
+    removeAssociation: vi.fn((id: string, fp: string) =>
+      base.removeAssociation(id, fp),
+    ),
+  };
+}
+
+async function expectNoAxeViolations(container: HTMLElement) {
+  const results = await axe.run(container, {
+    rules: { "color-contrast": { enabled: false } },
+  });
+  expect(
+    results.violations.map(({ id, nodes }) => ({
+      id,
+      targets: nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+}
+
+describe("ExportAssociationsPanel", () => {
+  it("shows likely evidence with rule version and never auto-confirms on render, focus, or refresh", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    const confirm = await screen.findByRole("button", {
+      name: "Confirm association Song.wav",
+    });
+    expect(screen.getByText("Likely match")).toBeTruthy();
+    expect(screen.getByText(/Rule version:/).textContent).toContain(
+      "export-match-v1",
+    );
+    expect(
+      screen.getAllByText(/Normalized filename stem exactly matches \(\+100\)/)
+        .length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText(/Same folder \(\+20\)/).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(adapter.confirmAssociation).not.toHaveBeenCalled();
+    expect(adapter.rejectAssociation).not.toHaveBeenCalled();
+    expect(adapter.recomputeAssociations).not.toHaveBeenCalled();
+    expect(base.recomputeCalls()).toBe(0);
+
+    expect(
+      container.querySelector('[data-association-state="populated"]'),
+    ).toBeTruthy();
+    confirm.focus();
+    await user.tab();
+    await user.tab();
+    window.dispatchEvent(new Event("focus"));
+    expect(adapter.confirmAssociation).not.toHaveBeenCalled();
+    expect(adapter.recomputeAssociations).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "Find likely matches" }),
+    );
+    await waitFor(() =>
+      expect(adapter.recomputeAssociations).toHaveBeenCalledTimes(1),
+    );
+    expect(adapter.confirmAssociation).not.toHaveBeenCalled();
+    expect(base.associations()[0]?.state).toBe("suggested");
+    expect(
+      await screen.findByText(/Nothing was confirmed automatically/),
+    ).toBeTruthy();
+    await expectNoAxeViolations(container);
+  });
+
+  it("confirms and rejects explicitly, preserves rejection memory, announces, and restores focus", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+          exportDisplayFilename: "Song.wav",
+        }),
+        makeAssociation({
+          id: "assoc-2",
+          projectFileId: projectId,
+          exportedAudioId: "audio-2",
+          exportDisplayFilename: "Mix.flac",
+          fingerprint: TEST_FINGERPRINT_B,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    renderPanel(adapter);
+    const confirm = await screen.findByRole("button", {
+      name: "Confirm association Song.wav",
+    });
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(adapter.confirmAssociation).toHaveBeenCalledWith(
+        "assoc-1",
+        TEST_FINGERPRINT_A,
+      ),
+    );
+    expect(await screen.findByText("Song.wav confirmed.")).toBeTruthy();
+    const remove = await screen.findByRole("button", {
+      name: "Remove association Song.wav",
+    });
+    expect(screen.getByText(/Manual confirm at/)).toBeTruthy();
+    expect(
+      base.associations().find((item) => item.id === "assoc-1")?.state,
+    ).toBe("confirmed");
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+
+    const reject = await screen.findByRole("button", {
+      name: "Reject association Mix.flac",
+    });
+    await user.click(reject);
+    await waitFor(() =>
+      expect(adapter.rejectAssociation).toHaveBeenCalledWith(
+        "assoc-2",
+        TEST_FINGERPRINT_B,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "Mix.flac rejected. It will not be suggested again.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Confirm association Mix.flac" }),
+    ).toBeNull();
+    const rejectedRow = screen
+      .getByText("Mix.flac")
+      .closest("li") as HTMLElement;
+    expect(
+      within(rejectedRow).getByText("Rejected — not suggested again"),
+    ).toBeTruthy();
+    const removeRejected = within(rejectedRow).getByRole("button", {
+      name: "Remove association Mix.flac",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(removeRejected));
+
+    await user.click(removeRejected);
+    await waitFor(() =>
+      expect(adapter.removeAssociation).toHaveBeenCalledWith(
+        "assoc-2",
+        TEST_FINGERPRINT_B,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "Association for Mix.flac removed. The audio file was not changed.",
+      ),
+    ).toBeTruthy();
+    expect(base.associations().some((item) => item.id === "assoc-2")).toBe(
+      false,
+    );
+  });
+
+  it("manual association requires opening, selecting, and clicking with opaque IDs only", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      projectDisplayFilename: "Song.flp",
+      candidates: [
+        makeCandidate({
+          exportedAudioId: "audio-1",
+          displayFilename: "Song.wav",
+        }),
+        makeCandidate({
+          exportedAudioId: "audio-2",
+          displayFilename: "Other.wav",
+          locationId: "location-2",
+          fingerprint: TEST_FINGERPRINT_B,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    renderPanel(adapter);
+    expect(await screen.findByText("No export associations yet")).toBeTruthy();
+    expect(adapter.listCandidates).not.toHaveBeenCalled();
+    expect(adapter.associateManually).not.toHaveBeenCalled();
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    const select = await screen.findByLabelText("Export candidate");
+    await waitFor(() =>
+      expect(adapter.listCandidates).toHaveBeenCalledTimes(1),
+    );
+    expect(adapter.associateManually).not.toHaveBeenCalled();
+    const associate = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Associate selected export",
+    });
+    expect(associate.disabled).toBe(true);
+
+    await user.selectOptions(select, "audio-2");
+    expect(adapter.associateManually).not.toHaveBeenCalled();
+    expect(associate.disabled).toBe(false);
+    await user.click(associate);
+    await waitFor(() =>
+      expect(adapter.associateManually).toHaveBeenCalledWith(
+        projectId,
+        "audio-2",
+        TEST_FINGERPRINT_B,
+      ),
+    );
+    expect(
+      await screen.findByText(/Other.wav associated manually\./),
+    ).toBeTruthy();
+    expect(base.associations()[0]?.origin).toBe("manual_association");
+    expect(base.associations()[0]?.suggestion).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Remove association Other.wav" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("shows replacement identity/fingerprint and requires explicit re-confirmation", async () => {
+    const old = makeAssociation({
+      id: "assoc-old",
+      projectFileId: projectId,
+      exportedAudioId: "audio-old",
+      state: "confirmed",
+      replacement: makeReplacement({
+        replacementExportedAudioId: "audio-new",
+        replacementDisplayFilename: "Song.wav",
+      }),
+      playbackGate: "replacement_reconfirmation_required",
+    });
+    const base = createFakeExportAssociationsAdapter({
+      projectDisplayFilename: "Song.flp",
+      associations: [old],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    renderPanel(adapter);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Replacement re-confirmation required",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(/File identity changed/)).toBeTruthy();
+    expect(screen.getByText(TEST_FINGERPRINT_A)).toBeTruthy();
+    expect(screen.getByText(TEST_FINGERPRINT_B)).toBeTruthy();
+    expect(
+      screen.getByText(/old association and manual decision stay in history/),
+    ).toBeTruthy();
+    expect(adapter.reconfirmReplacedExport).not.toHaveBeenCalled();
+    const reconfirm = screen.getByRole("button", {
+      name: "Re-confirm replacement Song.wav",
+    });
+    reconfirm.focus();
+    expect(adapter.reconfirmReplacedExport).not.toHaveBeenCalled();
+    await user.click(reconfirm);
+    await waitFor(() =>
+      expect(adapter.reconfirmReplacedExport).toHaveBeenCalledWith(
+        "assoc-old",
+        TEST_FINGERPRINT_A,
+        "audio-new",
+        TEST_FINGERPRINT_B,
+      ),
+    );
+    expect(
+      await screen.findByText("Replacement for Song.wav re-confirmed."),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Confirmed (1)" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Rejected and historical associations (1)",
+      }),
+    ).toBeTruthy();
+    const oldState = base
+      .associations()
+      .find((item) => item.id === "assoc-old");
+    expect(oldState?.state).toBe("confirmed");
+    expect(oldState?.replacement?.reconfirmedByAssociationId).toBeTruthy();
+    expect(screen.getByText(/Historical confirmed association/)).toBeTruthy();
+    expect(
+      screen.getByText(/Replacement re-confirmed in association/),
+    ).toBeTruthy();
+  });
+
+  it("covers loading, empty, error, offline and picker states with fixed copy", async () => {
+    let resolvePage!: (page: ExportAssociationPage) => void;
+    const pending: ExportAssociationsAdapter = {
+      ...createFakeExportAssociationsAdapter(),
+      listProjectAssociations: vi.fn(
+        () =>
+          new Promise<ExportAssociationPage>((resolve) => {
+            resolvePage = resolve;
+          }),
+      ),
+    };
+    const loadingView = renderPanel(pending);
+    expect(screen.getByText("Loading export associations…")).toBeTruthy();
+    expect(
+      loadingView.container.querySelector('[aria-busy="true"]'),
+    ).toBeTruthy();
+    await waitFor(() => expect(typeof resolvePage).toBe("function"));
+    resolvePage(makeAssociationPage([]));
+    await screen.findByText("No export associations yet");
+    loadingView.unmount();
+
+    const emptyView = renderPanel(createFakeExportAssociationsAdapter());
+    await screen.findByText("No export associations yet");
+    await expectNoAxeViolations(emptyView.container);
+    emptyView.unmount();
+
+    let attempts = 0;
+    const errorAdapter: ExportAssociationsAdapter = {
+      ...createFakeExportAssociationsAdapter(),
+      listProjectAssociations: vi.fn(() => {
+        attempts += 1;
+        if (attempts === 1) {
+          return Promise.reject(
+            new Error("raw path C:\\Private\\bounce.wav secret"),
+          );
+        }
+        return Promise.resolve(makeAssociationPage([]));
+      }),
+    };
+    const errorView = renderPanel(errorAdapter);
+    expect(
+      await screen.findByText(
+        "Export associations could not be read. Try again.",
+      ),
+    ).toBeTruthy();
+    expect(errorView.container.textContent).not.toContain("secret");
+    expect(errorView.container.textContent).not.toContain("C:\\\\Private");
+    await expectNoAxeViolations(errorView.container);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("No export associations yet");
+    expect(attempts).toBe(2);
+    errorView.unmount();
+
+    const offlineView = renderPanel({
+      ...createFakeExportAssociationsAdapter(),
+      listProjectAssociations: vi.fn(() =>
+        Promise.reject(new ExportAssociationsError("unavailable")),
+      ),
+    });
+    expect(
+      await screen.findByText(
+        "Export associations are offline or unavailable in this build. Saved decisions were not changed.",
+      ),
+    ).toBeTruthy();
+    expect(
+      offlineView.container.querySelector('[data-association-state="offline"]'),
+    ).toBeTruthy();
+    await expectNoAxeViolations(offlineView.container);
+    offlineView.unmount();
+
+    const pickerPending = renderPanel({
+      ...createFakeExportAssociationsAdapter(),
+      listCandidates: vi.fn(
+        () => new Promise<ExportCandidatePage>(() => undefined),
+      ),
+    });
+    await screen.findByText("No export associations yet");
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    expect(await screen.findByText("Loading export candidates…")).toBeTruthy();
+    pickerPending.unmount();
+
+    const pickerEmpty = renderPanel(
+      createFakeExportAssociationsAdapter({ candidates: [] }),
+    );
+    await screen.findByText("No export associations yet");
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    expect(
+      await screen.findByText(
+        /No export candidates were found in this project folder/,
+      ),
+    ).toBeTruthy();
+    pickerEmpty.unmount();
+
+    const pickerOffline = renderPanel({
+      ...createFakeExportAssociationsAdapter(),
+      listCandidates: vi.fn(() =>
+        Promise.reject(new ExportAssociationsError("unavailable")),
+      ),
+    });
+    await screen.findByText("No export associations yet");
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    expect(
+      await screen.findByText(
+        "Export candidates are offline or unavailable in this build. Saved decisions were not changed.",
+      ),
+    ).toBeTruthy();
+    pickerOffline.unmount();
+
+    let candidateAttempts = 0;
+    const pickerError = renderPanel({
+      ...createFakeExportAssociationsAdapter({
+        candidates: [
+          makeCandidate({
+            exportedAudioId: "audio-1",
+            presence: "missing",
+          }),
+        ],
+      }),
+      listCandidates: vi.fn(() => {
+        candidateAttempts += 1;
+        if (candidateAttempts === 1) {
+          return Promise.reject(new ExportAssociationsError("conflict"));
+        }
+        return Promise.resolve(
+          makeCandidatePage([
+            makeCandidate({ exportedAudioId: "audio-1", presence: "present" }),
+          ]),
+        );
+      }),
+    });
+    await screen.findByText("No export associations yet");
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    expect(
+      await screen.findByText(
+        "Export candidates could not be read. Try again.",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", {
+        name: "Try again loading export candidates",
+      }),
+    );
+    expect(await screen.findByLabelText("Export candidate")).toBeTruthy();
+    pickerError.unmount();
+  });
+
+  it("disables non-present candidates and keeps hostile metadata inert as bounded text", async () => {
+    const hostile = makeAssociation({
+      id: "assoc-hostile",
+      projectFileId: projectId,
+      exportedAudioId: "audio-1",
+      projectDisplayFilename: "<b>Bad</b>.flp",
+      exportDisplayFilename: "<img src=x onerror=alert(1)>.wav",
+      suggestion: {
+        score: 100,
+        algorithmVersion: "export-match-v1",
+        evidence: makeEvidence({
+          candidateLabel: "<script>alert(1)</script>",
+          projectLabel: "<b>Bad</b>.flp",
+        }),
+      },
+    });
+    const bidi = makeAssociation({
+      id: "assoc-bidi",
+      projectFileId: projectId,
+      exportedAudioId: "audio-2",
+      exportDisplayFilename: "Mix\u202e.wav",
+      fingerprint: TEST_FINGERPRINT_B,
+    });
+    const base = createFakeExportAssociationsAdapter({
+      associations: [hostile, bidi],
+      candidates: [
+        makeCandidate({
+          exportedAudioId: "audio-missing",
+          displayFilename: "Gone.wav",
+          presence: "missing",
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+    const { container } = renderPanel(base);
+    await screen.findAllByText("Likely match");
+    expect(container.querySelector("img, script, b")).toBeNull();
+    expect(container.textContent).toContain("<img src=x onerror=alert(1)>.wav");
+    expect(container.textContent).toContain("Mix\\u202e.wav");
+    expect(container.querySelector("a,[src]")).toBeNull();
+    expect(container.textContent).not.toContain("alert(1)\n");
+
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    const select = await screen.findByLabelText("Export candidate");
+    const option = within(select).getByRole<HTMLOptionElement>("option", {
+      name: /Gone\.wav/,
+    });
+    expect(option.disabled).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Associate selected export",
+      }).disabled,
+    ).toBe(true);
+  });
+
+  it("supports keyboard operation, accessible names and axe checks across populated states", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+        }),
+      ],
+      candidates: [
+        makeCandidate({
+          exportedAudioId: "audio-1",
+          displayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+    const confirm = await screen.findByRole("button", {
+      name: "Confirm association Song.wav",
+    });
+    expect(
+      screen.getByRole("button", { name: "Reject association Song.wav" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Find likely matches" }),
+    ).toBeTruthy();
+    await expectNoAxeViolations(container);
+
+    confirm.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(adapter.confirmAssociation).toHaveBeenCalledTimes(1),
+    );
+    await screen.findByText("Song.wav confirmed.");
+    await expectNoAxeViolations(container);
+
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    await screen.findByLabelText("Export candidate");
+    await expectNoAxeViolations(container);
+  });
+});

@@ -2,6 +2,7 @@ import "../styles.css";
 import { mountFruitboard } from "../mount";
 import {
   createTauriBoardAdapter,
+  createTauriExportAssociationsAdapter,
   createTauriLibraryScanAdapter,
   createTauriPlatform,
 } from "../platform/tauri";
@@ -17,5 +18,8 @@ mountFruitboard(
   createTauriPlatform(),
   createTauriLibraryScanAdapter(),
   createTauriBoardAdapter(),
-  { libraryRenderContext: "native" },
+  {
+    libraryRenderContext: "native",
+    mediaAssociationsAdapter: createTauriExportAssociationsAdapter(),
+  },
 );

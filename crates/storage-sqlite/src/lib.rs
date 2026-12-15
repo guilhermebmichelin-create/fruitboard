@@ -29,8 +29,12 @@ pub use activity::{
 };
 pub use associations::{
     CURRENT_EXPORT_MATCH_ALGORITHM_VERSION, ExportAssociationApplySummary,
-    ExportAssociationDecisionProjection, ExportAssociationPage, ExportAssociationState,
-    ExportAssociationSummary, MAX_EXPORT_ASSOCIATION_PAGE_SIZE,
+    ExportAssociationDecisionProjection, ExportAssociationDecisionRecord, ExportAssociationOrigin,
+    ExportAssociationPage, ExportAssociationPlaybackGate, ExportAssociationReplacement,
+    ExportAssociationState, ExportAssociationSuggestion, ExportAssociationSummary,
+    MANUAL_ASSOCIATION_ALGORITHM_VERSION, MAX_EXPORT_ASSOCIATION_DECISIONS,
+    MAX_EXPORT_ASSOCIATION_PAGE_SIZE, ManualDecisionAction, ManualDecisionProvenance,
+    ManualDecisionSource, REPLACEMENT_RECONFIRMATION_ALGORITHM_VERSION,
 };
 pub use board::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardFieldUpdate,

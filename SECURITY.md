@@ -8,10 +8,11 @@ execute, or upload those files.
 
 The implemented desktop boundary below includes the opt-in native analysis and
 sample-presence workflow and the opt-in Phase 7 metadata-only export
-enumeration and suggestion-only export matcher commands. OAuth, sync, audio
-content reading/playback/protocol, PWA and signed-release controls remain
-requirements for their future phases; this document does not claim those
-surfaces or a complete parser sandbox are delivered.
+enumeration, suggestion-only export matcher, and explicit export-association
+confirmation/manual-override commands. OAuth, sync, audio content
+reading/playback/protocol, PWA and signed-release controls remain requirements
+for their future phases; this document does not claim those surfaces or a
+complete parser sandbox are delivered.
 
 ## Assets to protect
 
@@ -276,6 +277,61 @@ filenames, evidence text, raw OS errors, or media metadata); path-bearing
 types add no `Debug`/`Serialize` implementation. See the
 [export matcher authority review](docs/review/phase7-export-matcher-504/authority-review.md).
 
+Phase 7 export association confirmation and manual override (issue #505,
+migration 022, opt-in `export-matcher` desktop feature; default builds return
+fixed `unavailable`/`export_matcher_disabled` envelopes) is explicit-user-action
+only and read-only with respect to audio. `confirm_export_association`,
+`reject_export_association`, `associate_export_manually`,
+`reconfirm_replaced_export`, and `remove_export_association` accept strict
+schema-version-1 requests containing only opaque IDs and displayed path-free
+SHA-256 fingerprints (64 lowercase hex); unknown/path/locator/filename/score/
+evidence fields or malformed sizes/fingerprints reject before database I/O
+with fixed error/diagnostic codes (`export_association_not_found`,
+`export_association_conflict`, existing `export_matcher_*` codes). Manual
+writes update one association row, timestamp, deterministic bounded provenance
+JSON (`provenanceVersion: 1`), and one immutable decision-history revision in
+one short transaction; repeated identical decisions are idempotent, and
+confirmed/rejected overrides append history without losing prior provenance.
+Recomputation/rescans/restarts/algorithm-version changes only update
+`suggested` rows; rejection memory is preserved and never nags again. Never
+auto-confirm on match, refresh, scan completion, focus, render, or selection;
+the UI renders no `<audio>` source, no HTML/URL from metadata, uses
+`dangerouslySetInnerHTML` nowhere, escapes control/bidi characters with
+`channelLabel` inside `<bdi>`, and maps failures to fixed copy. Manual
+association selects only an already-enumerated candidate with an active
+`present` location in an enabled qualified local-NTFS root matching its
+fingerprint; there is no path argument, folder browser, directory search, or
+external-folder picker. FLP sample references grant no association or playback
+authority (A7); a FLP sample reference cannot create a confirmed association
+or media capability. Removal deletes only the association row/decision state,
+never `exported_audio`, `export_location`, roots, or audio bytes (sentinel
+hashes verified unchanged before/after confirm/reject/remove).
+
+Replacement history (A3/T-05/T-10) is stored in `export_replacement` when
+enumeration retires an old active location and inserts a new asset at the same
+root locator with a changed identity/size/mtime fingerprint. The old asset,
+location, association, manual decision, and decision history remain intact.
+The path-free read model displays the previous and replacement fingerprints
+and identity-changed flag before replay. A confirmed association whose asset
+has a replaced identity reports playback gate
+`replacement_reconfirmation_required`; explicit
+`reconfirm_replaced_export` verifies both stored fingerprints and the active
+present replacement candidate, preserves the old row untouched, and creates or
+confirms a new association linked by `replaces_association_id` with provenance
+action `replacement_reconfirm`. Playback gate values are fixed
+(`not_confirmed`, `replacement_reconfirmation_required`,
+`subject_unavailable`, `refused_ambiguous_hardlink`, `confirmed_current`);
+they are not a media-read grant or playback capability, and #506 still owns
+explicit root media-read authority and session tokens. The Exports UI lives in
+Project Detail and consumes only semantic tokens (the current shell exposes one
+dark graphite theme; no component-local colors); it covers loading, populated,
+empty, error, offline, narrow, keyboard, focus-restoration, and live-region
+states, with axe tests in jsdom. Logs and diagnostics contain fixed operation
+and diagnostic codes only; path-, filename-, fingerprint-, evidence-, and
+token-bearing values never enter logs, error envelopes, or the Phase 11
+decision projection (exactly `decisionId`, `state`, `decidedAtMs`). See the
+[export confirmation authority review](docs/review/phase7-export-confirmation-505/authority-review.md).
+
 Malformed command input is rejected before use-case work and is never copied to
 logs. Native operations run inside the command panic boundary, while unknown
 failures become the fixed `internal` response. The renderer accepts only the six
@@ -290,12 +346,12 @@ print only fixed safe text.
 
 - Accept a small allowlist initially: WAV/MP3/FLAC for audio and decoded
   JPEG/PNG/WebP for artwork after content sniffing.
-- Delivered export enumeration and suggestion-only matching are metadata-only
-  and perform no content sniffing, header probe, or hashing; matching also
-  performs no audio-body read; content sniffing/format verification and
-  optional hashing stay at explicit confirmation/playback/duplicate workflows in
-  later reviewed slices (see the
-  [Phase 7 threat model](docs/review/phase7-media-threat-model/README.md)).
+- Delivered export enumeration, suggestion-only matching, and association
+  confirmation/manual override are metadata-only and perform no content
+  sniffing, header probe, or hashing; matching and confirmation also perform no
+  audio-body read; content sniffing/format verification and optional hashing
+  stay at explicit playback/duplicate workflows in later reviewed slices (see
+  the [Phase 7 threat model](docs/review/phase7-media-threat-model/README.md)).
 - Apply file-size, pixel-count, duration/metadata, and decompression limits.
 - Do not display arbitrary SVG/HTML as artwork; convert or reject it.
 - Use a scoped Tauri asset/stream protocol tied to known database asset IDs,
@@ -388,18 +444,18 @@ print only fixed safe text.
 
 ## Privacy defaults
 
-| Data/action | Default |
-| --- | --- |
-| Telemetry/product analytics | Disabled and absent |
-| Crash reporting | Absent; any future service must be explicit opt-in |
-| Local project metadata | Stored only on device |
-| Google Drive metadata sync | Off until explicitly connected |
-| FLP upload | Never part of metadata sync |
-| Original audio upload | Never automatic |
-| Optimized artwork/mobile preview | Explicit future opt-in |
-| Absolute filesystem paths | Device-local and redacted from logs/sync |
-| Logs | Local, bounded retention, path-redacted by default |
-| Personal FLP/audio test fixtures | Ignored by Git; explicit review required |
+| Data/action                      | Default                                            |
+| -------------------------------- | -------------------------------------------------- |
+| Telemetry/product analytics      | Disabled and absent                                |
+| Crash reporting                  | Absent; any future service must be explicit opt-in |
+| Local project metadata           | Stored only on device                              |
+| Google Drive metadata sync       | Off until explicitly connected                     |
+| FLP upload                       | Never part of metadata sync                        |
+| Original audio upload            | Never automatic                                    |
+| Optimized artwork/mobile preview | Explicit future opt-in                             |
+| Absolute filesystem paths        | Device-local and redacted from logs/sync           |
+| Logs                             | Local, bounded retention, path-redacted by default |
+| Personal FLP/audio test fixtures | Ignored by Git; explicit review required           |
 
 The repository privacy gate inspects tracked files and unignored untracked
 files. Ignored local/generated files are deliberately excluded: this gate guards

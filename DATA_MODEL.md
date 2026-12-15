@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 21 (migrations 001–021). Migration 005 is the shared Phase 2
+The executable schema is version 22 (migrations 001–022). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -55,34 +55,40 @@ because live `origin/main` held 001-019 and no open PR claimed a migration when
 the slice was prepared. Migration 021 adds `export_association` suggestion and
 manual-decision storage below; it is file-numbered 021 because live
 `origin/main` held 001-020 after #510 and no open PR claimed a migration when
-the slice was prepared on 2026-12-15.
+the slice was prepared on 2026-12-15. Migration 022 extends manual-decision
+storage with deterministic provenance, immutable decision history, and
+replacement lineage below; it is file-numbered 022 because live
+`origin/main` held 001-021 after #515 and open PRs #516-#521 claimed no
+migration when the slice was prepared on 2026-12-15.
 
-| Table                    | Fields and constraints                                                                                                                                                                                                                                                                                           | Classification                                                                   |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `schema_migration`       | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                                                                                                   | Device-local migration ledger                                                    |
-| `app_settings`           | Singleton primary key fixed to 1; `startup_view` constrained to `home`, `library`, `board`, or `preferences`                                                                                                                                                                                                     | Device-local preference                                                          |
-| `scan_root`              | Stable root ID, display name, canonical path, local NTFS or Drive virtual mode, enabled flag, availability and safe error; execution configuration revision and generation                                                                                                                                       | Device-local root configuration                                                  |
-| `scan_session`           | Process session ID and start/end timestamps                                                                                                                                                                                                                                                                      | Device-local execution fence                                                     |
-| `scan_job`               | One active queued/running job per root, retry chain/attempt budget, due time, follow-up and cancellation flags                                                                                                                                                                                                   | Device-local durable queue                                                       |
-| `scan_run`               | Run ID, root generation/revision, session ID, lease token/deadline, terminal outcome                                                                                                                                                                                                                             | Device-local leased attempt                                                      |
-| `project_file`           | Minimal UUIDv7 file metadata used by the filesystem-only publication checkpoint                                                                                                                                                                                                                                  | Device-local committed read model                                                |
-| `file_location`          | Per-locator-key/display-relative location, bounded decimal identity, nanosecond metadata, present or missing state, last-seen run, and detached-root history                                                                                                                                                     | Device-local committed read model                                                |
-| `scan_stage`             | Run-owned captured fences, bounded counters, and open/published/discarded state                                                                                                                                                                                                                                  | Device-local staging ledger                                                      |
-| `scan_stage_observation` | Bounded locator-key/display-relative metadata observations keyed by run and locator                                                                                                                                                                                                                              | Device-local staging data                                                        |
-| `metadata_snapshot`      | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload                                                                                                                                                                                 | Device-local private parser history                                              |
-| `analysis_job`           | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                        | Device-local private analysis queue                                              |
-| `workflow_stage`         | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                    | Device-local workflow configuration                                              |
-| `project_board_state`    | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts    | Device-local manual project state                                                |
-| `project_note`           | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 11)    |
-| `journal_entry`          | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                                                                                                | Device-local user-authored journal (sync classification is deferred to Phase 11) |
-| `journal_entry_revision` | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry                                                                                                                                                                                           | Device-local journal revision history                                            |
-| `project_task`           | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                | Device-local manual project state                                                |
-| `tag`                    | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                               | Device-local manual label                                                        |
-| `project_file_tag`       | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                       | Device-local manual join                                                         |
-| `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
-| `exported_audio`         | Metadata-only enumerated export asset: bounded display filename, closed WAV/MP3/FLAC format, size/mtime, nullable duration/sample-rate/channels/content-hash metadata; no path field                                                                                                                             | Device-local export asset (no syncable path)                                     |
-| `export_location`        | Device-local root-scoped location: root ID or detached-root history, boundary-owned relative locator/key, canonical decimal source identity, hardlink count/ambiguous flag, reversible presence, last-seen, retirements; no audio content                                                                        | Device-local private location (never logs, IPC locators, or sync)                |
-| `export_association`     | One state per project/export pair (`suggested`/`confirmed`/`rejected`), `0..=100` score, bounded rule version, bounded text evidence JSON, manual timestamp; manual decisions authoritative; no path field                                                                                                       | Device-local suggestion/decision (sync projection metadata only)                 |
+| Table                         | Fields and constraints                                                                                                                                                                                                                                                                                                                                                           | Classification                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `schema_migration`            | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                                                                                                                                                                   | Device-local migration ledger                                                    |
+| `app_settings`                | Singleton primary key fixed to 1; `startup_view` constrained to `home`, `library`, `board`, or `preferences`                                                                                                                                                                                                                                                                     | Device-local preference                                                          |
+| `scan_root`                   | Stable root ID, display name, canonical path, local NTFS or Drive virtual mode, enabled flag, availability and safe error; execution configuration revision and generation                                                                                                                                                                                                       | Device-local root configuration                                                  |
+| `scan_session`                | Process session ID and start/end timestamps                                                                                                                                                                                                                                                                                                                                      | Device-local execution fence                                                     |
+| `scan_job`                    | One active queued/running job per root, retry chain/attempt budget, due time, follow-up and cancellation flags                                                                                                                                                                                                                                                                   | Device-local durable queue                                                       |
+| `scan_run`                    | Run ID, root generation/revision, session ID, lease token/deadline, terminal outcome                                                                                                                                                                                                                                                                                             | Device-local leased attempt                                                      |
+| `project_file`                | Minimal UUIDv7 file metadata used by the filesystem-only publication checkpoint                                                                                                                                                                                                                                                                                                  | Device-local committed read model                                                |
+| `file_location`               | Per-locator-key/display-relative location, bounded decimal identity, nanosecond metadata, present or missing state, last-seen run, and detached-root history                                                                                                                                                                                                                     | Device-local committed read model                                                |
+| `scan_stage`                  | Run-owned captured fences, bounded counters, and open/published/discarded state                                                                                                                                                                                                                                                                                                  | Device-local staging ledger                                                      |
+| `scan_stage_observation`      | Bounded locator-key/display-relative metadata observations keyed by run and locator                                                                                                                                                                                                                                                                                              | Device-local staging data                                                        |
+| `metadata_snapshot`           | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload                                                                                                                                                                                                                                                 | Device-local private parser history                                              |
+| `analysis_job`                | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                                                                                        | Device-local private analysis queue                                              |
+| `workflow_stage`              | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                                                                                    | Device-local workflow configuration                                              |
+| `project_board_state`         | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts                                                                    | Device-local manual project state                                                |
+| `project_note`                | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 11)    |
+| `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                                                                                                                                                                | Device-local user-authored journal (sync classification is deferred to Phase 11) |
+| `journal_entry_revision`      | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry                                                                                                                                                                                                                                                           | Device-local journal revision history                                            |
+| `project_task`                | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                                                                                | Device-local manual project state                                                |
+| `tag`                         | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                                                                                               | Device-local manual label                                                        |
+| `project_file_tag`            | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                                                                                       | Device-local manual join                                                         |
+| `activity_event`              | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
+| `exported_audio`              | Metadata-only enumerated export asset: bounded display filename, closed WAV/MP3/FLAC format, size/mtime, nullable duration/sample-rate/channels/content-hash metadata; no path field                                                                                                                                                                                             | Device-local export asset (no syncable path)                                     |
+| `export_location`             | Device-local root-scoped location: root ID or detached-root history, boundary-owned relative locator/key, canonical decimal source identity, hardlink count/ambiguous flag, reversible presence, last-seen, retirements; no audio content                                                                                                                                        | Device-local private location (never logs, IPC locators, or sync)                |
+| `export_association`          | One state per project/export pair (`suggested`/`confirmed`/`rejected`), origin (`suggestion`/`manual_association`/`replacement_reconfirmation`), `0..=100` score, bounded rule version, bounded text evidence JSON, manual timestamp, bounded deterministic provenance JSON, optional replacement link; manual decisions authoritative; no path field                            | Device-local suggestion/decision (sync projection metadata only)                 |
+| `export_association_decision` | Immutable manual decision history per association revision: action (`confirm`/`reject`/`manual_associate`/`replacement_reconfirm`), previous state/origin/score/algorithm version/evidence SHA-256, decision timestamp, bounded provenance JSON; cascades only when the association row is explicitly removed                                                                    | Device-local decision provenance history                                         |
+| `export_replacement`          | Device-local replacement lineage when enumeration retires an old active location and inserts a new asset at the same root locator with changed identity/fingerprint: previous/replacement asset and location IDs, stored path-free previous/replacement SHA-256 fingerprints, identity-changed flag, detected timestamp; preserves history and requires explicit re-confirmation | Device-local historical replacement lineage                                      |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. Those seeds originally stored the legacy Portuguese labels (`ideia`,
@@ -194,7 +200,7 @@ checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
 are refused. Tests upgrade fixtures from every shipped version, v0 through the
-current v21 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
+current v22 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
 converting legacy publication fields with checked bounds, and rolling back
 after a later failure.
 
@@ -722,7 +728,7 @@ history remain proposals
   `present` and reversible `missing` only), `last_seen_enumeration_id`,
   `last_seen_at_ms`, `retired_at_ms` for replacement history, and
   created/updated stamps. The active unique index is `(scan_root_id,
-  locator_key COLLATE BINARY)` for non-retired rows. Export locations and
+locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   decisions are device-local with no syncable media path fields. Only an
   authoritative complete enumeration of an enabled local NTFS root may mark
   unseen rows `missing`; partial/denied/offline/cancelled/changed runs leave
@@ -768,16 +774,57 @@ history remain proposals
   fact. Suggestion evidence labels are bounded/truncated safe text and clauses
   carry fixed codes, deterministic weights, ambiguity, rule version, and the
   `likely`/`unreviewed_suggestion` presentation contract.
-- **Read model and future sync:** `Database::list_export_associations` returns
-  bounded path-free pages (maximum 100 items) of opaque IDs, approved bounded
-  display labels, state, score, algorithm version, validated typed evidence,
-  manual timestamp, and created/updated stamps; an opaque `v1:<offset>` cursor
-  cannot carry paths or filenames. The later confirmation/override authority
-  owns manual decision writes (#505). `list_export_association_decision_projection`
-  returns only decision identity/state/decision time for confirmed/rejected rows
-  (excluding suggested rows, paths, labels, audio, tokens, and raw evidence) as
-  the bounded input for future Phase 11 sync design. Manual decisions remain
-  authoritative.
+- **Delivered in migration 022 (issue #505, confirmation and manual override):**
+  `export_association` adds `origin` (`suggestion`/`manual_association`/
+  `replacement_reconfirmation`), nullable bounded `manual_provenance_json`
+  (valid JSON, at most 4096 bytes, deterministic `provenanceVersion: 1`
+  payload with fixed action/state/origin codes, prior decision metadata,
+  previous evidence SHA-256, timestamp, and replacement link only), and a
+  nullable opaque `replaces_association_id` historical link (no foreign-key
+  cascade; removing the old row leaves newer association history intact). New immutable
+  `export_association_decision` rows record each revision's action, previous
+  state/origin/score/algorithm version/evidence digest, decision timestamp, and
+  provenance JSON; new `export_replacement` rows record previous/replacement
+  asset and location IDs, path-free SHA-256 source fingerprints (identity,
+  size, and modification time tuple), identity-changed flag, and detection
+  timestamp. Applied forward-only with pre-migration backup and rollback on
+  SQL failure.
+- **Manual write authority:** `Database::confirm_export_association` and
+  `Database::reject_export_association` require an opaque association ID and
+  its displayed path-free fingerprint, write the timestamp/provenance/history
+  revision in one short transaction, support explicit confirmed/rejected
+  overrides with appended history, and are idempotent for repeated identical
+  decisions. `Database::associate_export_manually` accepts only an existing
+  project file plus an enumerated candidate with an active `present` location
+  inside an enabled qualified local-NTFS root and matching fingerprint; it
+  accepts no path or directory search and performs no filesystem I/O.
+  `Database::reconfirm_replaced_export` requires a confirmed historical
+  association, a recorded changed-identity/fingerprint replacement, active
+  present replacement candidate, and both expected fingerprints; it leaves the
+  old association/manual decision/history intact and creates or confirms a new
+  row linked with `replaces_association_id`. `Database::remove_export_association`
+  deletes only the association row and its decision state, never `exported_audio`,
+  `export_location`, roots, or the audio file. Matcher recomputation still
+  updates only `suggested` rows, so manual decisions and rejection memory
+  survive rescans, restarts, missing files, and algorithm-version changes.
+- **Read model and future sync:** `Database::list_export_associations` (and
+  project-filtered `list_project_export_associations`) returns bounded
+  path-free pages (maximum 100 items) of opaque IDs, approved bounded display
+  labels, state, origin, optional validated suggestion evidence/rule version/
+  score, manual timestamp/provenance, subject fingerprint/presence/retirement,
+  replacement signature details (previous/replacement fingerprints and
+  identity change) when present, fixed playback gate, and created/updated
+  stamps; an opaque `v1:<offset>` cursor cannot carry paths or filenames.
+  `Database::list_export_association_decisions` returns bounded immutable
+  provenance history (maximum 100 revisions). Playback gate values are
+  `not_confirmed`, `replacement_reconfirmation_required`, `subject_unavailable`,
+  `refused_ambiguous_hardlink`, and `confirmed_current`; `confirmed_current`
+  still grants no media-read permission or playback capability (owned by #506).
+  `list_export_association_decision_projection` returns only decision
+  identity/state/decision time for confirmed/rejected rows (excluding suggested
+  rows, paths, labels, audio, tokens, fingerprints, provenance, and raw
+  evidence) as the bounded input for future Phase 11 sync design. Manual
+  decisions remain authoritative.
 
 Mobile preview is a different asset/derivative, not a flag that uploads the
 desktop master.

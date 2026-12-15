@@ -6,6 +6,7 @@ import type {
   LibraryScanAdapter,
 } from "../library/contracts";
 import type { BoardAdapter } from "../board/contracts";
+import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { createFruitboardHashRouter } from "./router";
 import { ProjectDetailCorner } from "../project-detail/icons";
 
@@ -29,6 +30,7 @@ function ReadyFruitboard({
   platform,
   libraryAdapter,
   boardAdapter,
+  mediaAssociationsAdapter,
   libraryRenderContext,
   startupView,
 }: {
@@ -36,6 +38,7 @@ function ReadyFruitboard({
   readonly platform: PlatformPort;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly boardAdapter: BoardAdapter | undefined;
+  readonly mediaAssociationsAdapter: ExportAssociationsAdapter | undefined;
   readonly libraryRenderContext: LibraryRenderContext;
   readonly startupView: StartupView | null;
 }) {
@@ -45,6 +48,7 @@ function ReadyFruitboard({
       libraryAdapter,
       libraryRenderContext,
       boardAdapter,
+      mediaAssociationsAdapter,
     ),
   );
 
@@ -66,12 +70,14 @@ export function StartupRouter({
   platform,
   libraryAdapter,
   boardAdapter,
+  mediaAssociationsAdapter,
   libraryRenderContext = "native",
 }: {
   readonly onError: () => undefined;
   readonly platform: PlatformPort;
   readonly libraryAdapter?: LibraryScanAdapter | undefined;
   readonly boardAdapter?: BoardAdapter | undefined;
+  readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
   readonly libraryRenderContext?: LibraryRenderContext;
 }) {
   const [loadPreference] = useState(() => !hasExplicitRoute());
@@ -110,6 +116,7 @@ export function StartupRouter({
         onError={onError}
         libraryAdapter={libraryAdapter}
         boardAdapter={boardAdapter}
+        mediaAssociationsAdapter={mediaAssociationsAdapter}
         libraryRenderContext={libraryRenderContext}
         platform={platform}
         startupView={state.startupView}

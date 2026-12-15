@@ -156,16 +156,16 @@ architectural scaffolding remains deliberately avoided.
 
 ## Desktop framework evaluation
 
-| Criterion | Tauri 2 | Electron | Product-specific assessment |
-| --- | --- | --- | --- |
-| Renderer | OS webview (WebView2 on Windows, WebKit on macOS) | Bundled Chromium | Electron is more uniform; Tauri needs webview compatibility tests |
-| Native authority | Rust commands and capability ACL | Node main/preload IPC | Rust is a good fit for durable scanner/storage services and narrow privileges |
-| Distribution | Native installer plus app resources/sidecars | Chromium + Node + app bundle | Tauri should be smaller, though Python packaging may dominate |
-| File watching | Rust `notify`/Win32 integration | Mature Node ecosystem | Both are viable; reconciliation is required either way |
-| Python process | Supported external binary/sidecar | Child/utility process | Both need packaging, protocol, supervision, and signing |
-| Security surface | Explicit command permissions/capabilities; system webview patch channel | Strong sandbox available, but ships Node/Chromium and needs careful IPC/preload hardening | Tauri gives the preferred least-privilege shape |
-| Team cost | Rust and multi-toolchain expertise required | Predominantly TypeScript/Node | Tauri has higher initial engineering cost |
-| macOS future | Supported with WebKit and native bundling | Supported | Neither removes parser/signing/filesystem portability work |
+| Criterion        | Tauri 2                                                                 | Electron                                                                                  | Product-specific assessment                                                   |
+| ---------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Renderer         | OS webview (WebView2 on Windows, WebKit on macOS)                       | Bundled Chromium                                                                          | Electron is more uniform; Tauri needs webview compatibility tests             |
+| Native authority | Rust commands and capability ACL                                        | Node main/preload IPC                                                                     | Rust is a good fit for durable scanner/storage services and narrow privileges |
+| Distribution     | Native installer plus app resources/sidecars                            | Chromium + Node + app bundle                                                              | Tauri should be smaller, though Python packaging may dominate                 |
+| File watching    | Rust `notify`/Win32 integration                                         | Mature Node ecosystem                                                                     | Both are viable; reconciliation is required either way                        |
+| Python process   | Supported external binary/sidecar                                       | Child/utility process                                                                     | Both need packaging, protocol, supervision, and signing                       |
+| Security surface | Explicit command permissions/capabilities; system webview patch channel | Strong sandbox available, but ships Node/Chromium and needs careful IPC/preload hardening | Tauri gives the preferred least-privilege shape                               |
+| Team cost        | Rust and multi-toolchain expertise required                             | Predominantly TypeScript/Node                                                             | Tauri has higher initial engineering cost                                     |
+| macOS future     | Supported with WebKit and native bundling                               | Supported                                                                                 | Neither removes parser/signing/filesystem portability work                    |
 
 ### Recommendation
 
@@ -193,19 +193,19 @@ evidence is in `docs/review/issue-18/`.
 
 ## Frontend choices
 
-| Concern | Choice | Reason |
-| --- | --- | --- |
-| UI | React 19 + strict TypeScript | Mature ecosystem, current stable line, shared desktop/PWA client |
-| Build | Vite | Direct Tauri fit, static PWA output, fast workspace development |
-| Routing | React Router, current stable data-router APIs | Route-level loading/error boundaries without requiring a server framework |
-| Async server/platform state | TanStack Query | Cache/invalidation layer over ports; not the source of truth |
-| Accessible behavior | React Aria Components | Unstyled, keyboard/touch/screen-reader behavior without imposing a visual brand |
-| Styling | Vanilla CSS layers/modules + custom-property tokens | Native platform performance, inspectable output, no runtime CSS engine |
-| Forms/schema | React Hook Form + Zod at UI/IPC boundaries | Explicit validation; domain invariants still live in domain/application code |
-| Icons | Lucide with a wrapped icon primitive | Consistent sizing and accessible labeling; replaceable |
-| Large lists | Add TanStack Virtual only after measured need | Avoid early complexity; design list APIs to permit it |
-| PWA | Vite PWA/Workbox integration, introduced in Phase 12 | Versioned shell caching and explicit update UX |
-| Browser store | IndexedDB through a repository adapter; likely Dexie | Transactional offline records and outbox; verify library at Phase 11/12 |
+| Concern                     | Choice                                               | Reason                                                                          |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| UI                          | React 19 + strict TypeScript                         | Mature ecosystem, current stable line, shared desktop/PWA client                |
+| Build                       | Vite                                                 | Direct Tauri fit, static PWA output, fast workspace development                 |
+| Routing                     | React Router, current stable data-router APIs        | Route-level loading/error boundaries without requiring a server framework       |
+| Async server/platform state | TanStack Query                                       | Cache/invalidation layer over ports; not the source of truth                    |
+| Accessible behavior         | React Aria Components                                | Unstyled, keyboard/touch/screen-reader behavior without imposing a visual brand |
+| Styling                     | Vanilla CSS layers/modules + custom-property tokens  | Native platform performance, inspectable output, no runtime CSS engine          |
+| Forms/schema                | React Hook Form + Zod at UI/IPC boundaries           | Explicit validation; domain invariants still live in domain/application code    |
+| Icons                       | Lucide with a wrapped icon primitive                 | Consistent sizing and accessible labeling; replaceable                          |
+| Large lists                 | Add TanStack Virtual only after measured need        | Avoid early complexity; design list APIs to permit it                           |
+| PWA                         | Vite PWA/Workbox integration, introduced in Phase 12 | Versioned shell caching and explicit update UX                                  |
+| Browser store               | IndexedDB through a repository adapter; likely Dexie | Transactional offline records and outbox; verify library at Phase 11/12         |
 
 Pin exact versions and commit lockfiles in Phase 1. Use Node 24 LTS rather than
 the currently installed Node 26 Current release. Avoid Redux unless observed
@@ -466,8 +466,22 @@ explicit evidence, score, and rule/algorithm version. Matching performs no
 filesystem, audio-content, hash, playback, or capability work; planted/saved
 FLP strings are never accepted. Recomputation writes only `suggested` rows and
 never overwrites authoritative manual confirmed/rejected decisions or
-rejection memory. Confirmation/override UI and the media protocol remain later
-slices.
+rejection memory.
+
+Issue #505 delivers the Project Detail Exports section and native manual
+decision boundary (migration 022). The renderer receives only bounded path-free
+association pages, opaque IDs/fingerprints, and display labels; explicit user
+actions confirm, reject, override, manually associate an enumerated in-root
+candidate, re-confirm a replaced identity/fingerprint, or remove an association
+record. Manual confirm/reject/manual-association/replacement-reconfirmation
+writes a timestamp, deterministic provenance, and immutable history revision in
+one short transaction and never reads, writes, plays, or deletes audio.
+Historical associations and detached history survive missing files and
+same-locator replacements; changed previous/replacement fingerprints are stored
+and shown before replay, and the playback gate requires explicit
+re-confirmation while preserving the old decision. The safe local media
+protocol and player remain later slices; no media capability or read grant is
+minted here.
 
 ## Performance and observability
 

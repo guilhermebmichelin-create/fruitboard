@@ -9,6 +9,7 @@ import type {
   LibraryScanAdapter,
 } from "../library/contracts";
 import type { BoardAdapter } from "../board/contracts";
+import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SafeApplicationError } from "./AppErrorBoundary";
 import { FruitboardApp } from "./FruitboardApp";
 import { createShellSession } from "./shellSession";
@@ -26,6 +27,7 @@ export function createRoutes(
   libraryAdapter?: LibraryScanAdapter,
   libraryRenderContext: LibraryRenderContext = "native",
   boardAdapter?: BoardAdapter,
+  mediaAssociationsAdapter?: ExportAssociationsAdapter,
 ): RouteObject[] {
   const session = createShellSession();
   return [
@@ -51,6 +53,7 @@ export function createRoutes(
             <ProjectDetailPage
               boardAdapter={boardAdapter}
               libraryAdapter={libraryAdapter}
+              mediaAssociationsAdapter={mediaAssociationsAdapter}
             />
           ),
         },
@@ -71,9 +74,16 @@ export function createFruitboardHashRouter(
   libraryAdapter?: LibraryScanAdapter,
   libraryRenderContext: LibraryRenderContext = "native",
   boardAdapter?: BoardAdapter,
+  mediaAssociationsAdapter?: ExportAssociationsAdapter,
 ) {
   return createHashRouter(
-    createRoutes(platform, libraryAdapter, libraryRenderContext, boardAdapter),
+    createRoutes(
+      platform,
+      libraryAdapter,
+      libraryRenderContext,
+      boardAdapter,
+      mediaAssociationsAdapter,
+    ),
   );
 }
 
@@ -83,9 +93,16 @@ export function createFruitboardMemoryRouter(
   libraryAdapter?: LibraryScanAdapter,
   libraryRenderContext: LibraryRenderContext = "native",
   boardAdapter?: BoardAdapter,
+  mediaAssociationsAdapter?: ExportAssociationsAdapter,
 ) {
   return createMemoryRouter(
-    createRoutes(platform, libraryAdapter, libraryRenderContext, boardAdapter),
+    createRoutes(
+      platform,
+      libraryAdapter,
+      libraryRenderContext,
+      boardAdapter,
+      mediaAssociationsAdapter,
+    ),
     { initialEntries },
   );
 }
