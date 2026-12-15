@@ -2,6 +2,7 @@
 mod activity;
 #[cfg(feature = "analysis-jobs")]
 mod analysis;
+mod associations;
 mod error;
 #[cfg(feature = "analysis-jobs")]
 pub use analysis::{
@@ -26,11 +27,21 @@ pub use activity::{
     ActivityActor, ActivityCursor, ActivityEvent, ActivityEventType, ActivityPage,
     MAX_ACTIVITY_PAGE_SIZE, MAX_ACTIVITY_PAYLOAD_BYTES,
 };
+pub use associations::{
+    CURRENT_EXPORT_MATCH_ALGORITHM_VERSION, ExportAssociationApplySummary,
+    ExportAssociationDecisionProjection, ExportAssociationPage, ExportAssociationState,
+    ExportAssociationSummary, MAX_EXPORT_ASSOCIATION_PAGE_SIZE,
+};
 pub use board::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardFieldUpdate,
     BoardQuickFields, BoardRead, BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
     MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, MAX_TAGS_PER_FILE,
     PROJECT_NOTE_DOCUMENT_VERSION, ProjectNote, WorkflowStage, normalize_tag_name,
+};
+pub use fruitboard_export_matcher::{
+    EXPORT_MATCH_ALGORITHM_VERSION, ExportMatcher, MatchAmbiguity, MatchEvidence,
+    MatchEvidenceClause, MatchEvidenceCode, MatchLimits, MatchNameClassification, MatchOutcome,
+    MatchPresentation, MatchReviewState,
 };
 mod journal;
 pub use journal::{

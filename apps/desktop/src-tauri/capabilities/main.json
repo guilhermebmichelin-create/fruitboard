@@ -26,6 +26,8 @@
     "allow-cancel-sample-check",
     "allow-enumerate-exports",
     "allow-list-export-candidates",
+    "allow-recompute-export-associations",
+    "allow-list-export-associations",
     "allow-get-scan-console-state",
     "allow-get-board",
     "allow-get-project-detail",

@@ -123,6 +123,18 @@ pub(crate) enum DiagnosticCode {
     /// Export enumeration state changed or an observation conflicted.
     #[cfg_attr(not(feature = "media-enumeration"), allow(dead_code))]
     MediaEnumerationConflict,
+    /// Export matcher commands are compiled out in default builds.
+    #[cfg_attr(feature = "export-matcher", allow(dead_code))]
+    ExportMatcherDisabled,
+    /// Another bounded export matcher pass is already running.
+    #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
+    ExportMatcherBusy,
+    /// Export matcher state changed or an observation conflicted.
+    #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
+    ExportMatcherConflict,
+    /// An association page cursor is malformed or invalid.
+    #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
+    ExportMatcherInvalidCursor,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -165,6 +177,10 @@ impl DiagnosticCode {
             Self::MediaRootNotAuthorized => "media_root_not_authorized",
             Self::MediaInvalidCursor => "media_invalid_cursor",
             Self::MediaEnumerationConflict => "media_enumeration_conflict",
+            Self::ExportMatcherDisabled => "export_matcher_disabled",
+            Self::ExportMatcherBusy => "export_matcher_busy",
+            Self::ExportMatcherConflict => "export_matcher_conflict",
+            Self::ExportMatcherInvalidCursor => "export_matcher_invalid_cursor",
             Self::UnexpectedFailure => "unexpected_failure",
         }
     }

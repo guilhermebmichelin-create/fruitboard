@@ -20,6 +20,7 @@ use foundation::journal::{
     handle_create_journal_entry, handle_get_journal, handle_get_journal_history,
     handle_update_journal_entry,
 };
+use foundation::media_associations::{ListAssociationsResponse, handle_list_export_associations};
 use foundation::media_exports::{
     EnumerateExportsResponse, ListExportsResponse, handle_list_export_candidates,
 };
@@ -37,7 +38,9 @@ use foundation::{
     AppError, COMMAND_SCHEMA_VERSION, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode,
     ErrorCode, IdGenerator, SystemClock, SystemIdGenerator, default_log_sink,
 };
-use fruitboard_storage::{Database, ScanRoot, ScanRootMode, StartupView, StorageError};
+use fruitboard_storage::{
+    Database, ExportAssociationApplySummary, ScanRoot, ScanRootMode, StartupView, StorageError,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -260,6 +263,7 @@ struct NativeFoundation {
     timeline: TimelineService,
     sample_checks: foundation::sample_check::Service,
     media_exports: Arc<foundation::media_exports::Service>,
+    media_associations: Arc<foundation::media_associations::Service>,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
     #[cfg(feature = "analysis-jobs")]
@@ -295,6 +299,9 @@ impl NativeFoundation {
             timeline: TimelineService::new(database.clone()),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             media_exports: Arc::new(foundation::media_exports::Service::new(database.clone())),
+            media_associations: Arc::new(foundation::media_associations::Service::new(
+                database.clone(),
+            )),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
             #[cfg(feature = "analysis-jobs")]
@@ -819,6 +826,40 @@ fn list_export_candidates(
 }
 
 #[tauri::command]
+async fn recompute_export_associations(
+    request: Option<Value>,
+    app: tauri::AppHandle,
+) -> CommandEnvelope<ExportAssociationApplySummary> {
+    let (now_ms, service, decoded) = {
+        let state = app.state::<NativeFoundation>();
+        (
+            state.commands.now_millis(),
+            state.media_associations.clone(),
+            foundation::media_associations::decode_recompute_request(request),
+        )
+    };
+    let result = match decoded {
+        Err(error) => Err(error),
+        Ok(request) => {
+            tauri::async_runtime::spawn_blocking(move || service.recompute(request, now_ms))
+                .await
+                .unwrap_or_else(|_| Err(AppError::command_panicked()))
+        }
+    };
+    app.state::<NativeFoundation>()
+        .commands
+        .execute("recompute_export_associations", || result)
+}
+
+#[tauri::command]
+fn list_export_associations(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ListAssociationsResponse> {
+    handle_list_export_associations(&state.commands, &state.media_associations, request)
+}
+
+#[tauri::command]
 fn get_project_timeline(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1149,6 +1190,8 @@ pub fn run() -> tauri::Result<()> {
             cancel_sample_check,
             enumerate_exports,
             list_export_candidates,
+            recompute_export_associations,
+            list_export_associations,
             get_scan_console_state,
             get_board,
             get_project_detail,

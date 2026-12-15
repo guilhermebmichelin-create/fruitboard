@@ -129,6 +129,8 @@ jobs:
           cargo test -p fruitboard-sample-presence --locked
           cargo clippy -p fruitboard-media-enumeration --all-targets --locked -- -D warnings
           cargo test -p fruitboard-media-enumeration --locked
+          cargo clippy -p fruitboard-export-matcher --all-targets --locked -- -D warnings
+          cargo test -p fruitboard-export-matcher --locked
       - name: Check parser authorization on Linux
         run: |
           cargo clippy -p fruitboard-flp-parser --all-targets --locked -- -D warnings
@@ -189,6 +191,7 @@ jobs:
           cargo test -p fruitboard-storage --locked migration_quarantines_legacy_keys_and_first_v1_scan_retains_projects
           cargo test -p fruitboard-storage --locked killed_migration_recovers_the_original_committed_database
           cargo test -p fruitboard-storage --locked export_migration_rolls_back_on_failure_and_backup_recovery_preserves_export_rows
+          cargo test -p fruitboard-storage --locked association_migration_rolls_back_and_backup_recovery_preserves_decisions
           cargo test -p fruitboard-storage --locked backup_recovers_committed_state_after_original_corruption_without_overwriting_it
           cargo test -p fruitboard-storage --features parser-metadata --locked metadata
           cargo test -p fruitboard-storage --features analysis-jobs --locked analysis
@@ -294,6 +297,10 @@ jobs:
         run: cargo test -p fruitboard-desktop --features media-enumeration --locked
       - name: Lint enabled media export commands
         run: cargo clippy -p fruitboard-desktop --features media-enumeration --all-targets --locked -- -D warnings
+      - name: Test enabled export matcher commands
+        run: cargo test -p fruitboard-desktop --features export-matcher --locked
+      - name: Lint enabled export matcher commands
+        run: cargo clippy -p fruitboard-desktop --features export-matcher --all-targets --locked -- -D warnings
       - name: Test enabled native analysis jobs
         run: cargo test -p fruitboard-desktop --features analysis-jobs --locked
       - name: Lint enabled native analysis jobs

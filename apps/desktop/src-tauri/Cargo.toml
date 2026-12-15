@@ -15,6 +15,10 @@ analysis-jobs = ["scan-console", "packaging-smoke", "dep:fruitboard-analysis-exe
 # commands as fixed unavailable/disabled envelopes without enabling the desktop
 # traversal wiring; storage still links the validation crate transitively.
 media-enumeration = ["dep:fruitboard-media-enumeration"]
+# Phase 7 suggestion-only export matcher commands. Default builds return fixed
+# unavailable/export_matcher_disabled envelopes without enabling the desktop
+# matcher wiring; storage still links the pure matcher crate transitively.
+export-matcher = []
 # Hidden scan-console IPC: commands are always registered, but the host wiring
 # and worker thread only exist with this feature enabled. Default builds must
 # not compile the scanner crates at all.
