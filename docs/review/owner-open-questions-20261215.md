@@ -1,0 +1,1387 @@
+# Open questions needing owner decisions
+
+Date: 2026-12-15. Baseline: `origin/main` at `e9138e3`. Scope: review of
+the Fruitboard application, docs, schema, and merged review packets through
+2026-12-15, including the Phase 8 decisions, the Kanban filter plan in open
+PR #513, the accepted Phase 7 media threat model, and the current design,
+accessibility, parser, and qualification documents.
+
+This document does not decide anything. Each question names what exists
+today, what the docs say, what remains ambiguous, and an optional
+recommendation only where the answer seems obvious. Recommendations are
+marked "Recommendation (not a decision)".
+
+## Already settled - not asked again
+
+The following are treated as settled context and are not re-asked here:
+
+- **P8-D1 through P8-D17 (2026-12-15):** album/genre allocation is a
+  project tag/flag on the G1 logical project spine; manual merge/unmerge
+  only; merge keeps the most current version's Board state; forward split
+  is duplicate/branch and split means unmerge only; same-song versions in
+  an album merge into one track, branches enter as versions, the album
+  version is switchable; project archive is whole-project and reflects on
+  album tracks; availability lists all found versions with the user picking
+  master/current and final, never the app; zero-track albums are not ready;
+  completion is derived on read; only Finalized counts as ready and custom
+  stages cannot become terminal; release cover and notes are release-scoped
+  and cross-linked from Project Detail; genre comes from the `.flp` Genre
+  field (event 206) when present and never guessed, otherwise manual
+  dropdown; a project may belong to several albums/releases (M:N, no
+  primary); setting an album flag adds the project at the END and clearing
+  removes it; Board filters persist in-session and reset on app restart;
+  multi-value filter semantics within a category are user-selectable AND/OR
+  (default AND) with AND across categories; merge keeps previous Board
+  state in reversible history; unmerge restores exact pre-merge state; a
+  merged track keeps the album version's rank; archiving an album does not
+  cascade to projects; linking exported audio is optional, never mandatory,
+  a bonus never a requirement; an all-archived album is not ready; Cancelled
+  and Archived are ONE status (Archived), with no separate Cancelled stage;
+  the album cover is copied into the app and must match the streaming
+  standard exactly; cover removal is a remove button, replacement is by
+  picking a new image, and the cover is included in backup; Board edit takes
+  ONE click, not two.
+- **Phase 7 accepted threat model (2026-12-15, A1-A8):** read-only
+  discovery, explicit association, and local playback of WAV PCM, MP3, and
+  FLAC exports; playback state is ephemeral; replaced files require renewed
+  confirmation; external actions and audio writing are excluded; numeric
+  limits and protocol compatibility require documented validation before
+  acceptance.
+- **Earlier accepted decisions:** Rust read-only parser direction and
+  generic-walker/fail-soft direction; local NTFS as the supported scanner
+  scope; public open-source intent (exact license still open); no
+  telemetry/crash reporting by default; local-first desktop without login.
+
+## Summary
+
+| Area                                    | Questions | Most important question                                                                                                                                                                   |
+| --------------------------------------- | --------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roadmap, phase gates and release        |        10 | What is the formal phase status and next accepted milestone now that Phase 5/6/7 slices and Phase 8 decisions exist ahead of an accepted Phase 3 exit and before Phase 4 identity exists? |
+| Board and workflow                      |         6 | Where should archived projects appear on the Board and in Library counts, and how should Archived relate to the existing abandoned/deprecated disposition?                                |
+| Library, Project Detail and workspace   |        10 | What should Project Detail's route and "Versions" mean once a logical project can contain several FLP versions, and what happens to existing file-based links?                            |
+| Releases, albums and genre/tags         |         9 | How are "most current", "master/final", and "album version" distinguished and stored, and how does merge know which version is most current when the app is not allowed to guess?         |
+| Audio exports, playback and media       |         8 | How does the user grant audio-content read authority per root, and what exact codec and resource limits govern playback?                                                                  |
+| Backup, restore and data lifecycle      |         5 | What user-facing backup and restore workflow should exist, and how is a restored database adopted without overwriting the live one?                                                       |
+| Parser, FLP versions and dependencies   |         6 | What qualification gate turns unverified-era partial parsing from an experimental environment flag into default stored and displayed behavior?                                            |
+| Sync and PWA                            |         5 | Do you choose provider encryption or optional client-side end-to-end encryption for Phase 11, and exactly which categories and new release fields sync?                                   |
+| Design, visual system and accessibility |        12 | Which fonts will be licensed and bundled, and do you approve the proposed Project and Plugins navigation mapping?                                                                         |
+| Privacy and diagnostics                 |         1 | Should telemetry, crash reporting, and a redacted diagnostic export stay absent, or is an opt-in support path wanted later?                                                               |
+| **Total**                               |    **72** |                                                                                                                                                                                           |
+
+## 1. Roadmap, phase gates and release
+
+### RM-1. What is the formal phase status and next accepted milestone?
+
+**Question:** What do you consider the accepted status of Phases 4 through 8
+today, and which milestone do you want accepted next?
+
+**Context:** `ROADMAP.md` still lists Phase 3 as active and Phases 4-8 as
+outlines, with each phase stopping for explicit owner acceptance. Yet merged
+work already includes most Phase 5 items, Phase 6 Project Detail, the
+accepted Phase 7 threat model plus export enumeration, and the Phase 8
+product decisions, while the Phase 4 logical project spine and Phase 3 exit
+remain incomplete. No recorded acceptance exists for the Phase 5, 6, 7, or
+8 gates behind the Phase 8 decision record.
+
+**Gap:** The working agreement and the live repository disagree about where
+the project actually stands.
+
+**Recommendation (not a decision):** Record one dated gate-status note that
+states what is accepted, what is working-ahead, and which checkpoint comes
+next before starting another phase-sized slice.
+
+### RM-2. Do you accept the proposed Phase 3 exit scope and deferrals?
+
+**Question:** Do you want to accept the bounded local Library scope as the
+Phase 3 exit, and explicitly defer broader compatibility, sample resolution,
+and richer field work to named follow-ups?
+
+**Context:** The 2026-11-22 checkpoint proposed keeping the opt-in local
+Windows Library for exact builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530
+and deferring additional era support, broader sample resolution, richer
+arrangements/duration, MIDI, automation targets/curves, and mixer effects.
+It also states the owner must approve or revise each deferral; no exit
+acceptance has been recorded (`docs/review/phase3-checkpoint-20261122/README.md`,
+`docs/review/flp-intelligence-readiness/README.md`).
+
+**Gap:** Without an exit decision, G3/G5/G6 remain undefined blockers for
+later phases.
+
+### RM-3. Do you accept or revise the proposed Phase 3 performance budgets?
+
+**Question:** Which of the proposed native and whole-app latency/memory
+targets do you accept as future-validation expectations, and do you want
+the outstanding quiet-host runs repeated first?
+
+**Context:** `docs/review/phase3-qualification-306/budget-proposal.md`
+proposes native Explorer 200 ms p95, worker 1,000 ms through 25 MB and
+3,000 ms at 64 MiB, supervised parse 2,000 ms, 128 MiB per worker/parser,
+installed startup 1,500 ms, Explorer invoke 300 ms, refresh 500 ms, mixer
+refresh 100 ms, and whole-app memory candidates of 512/384 MiB steady and
+768/512 MiB during analysis. Current measurements are characterization
+because the all-process CPU quiet guard failed; the November 22 startup
+runs also failed the guard (`docs/review/phase3-qualification-306/README.md`,
+`docs/review/development-status-20261121/README.md`). No budget is accepted.
+
+**Recommendation (not a decision):** Treat any approval as targets for
+future validation, not as certification of current timings, and record any
+unmet cases explicitly.
+
+### RM-4. What happens to the Phase 2 carried gaps and scanner performance target?
+
+**Question:** Do you want the remaining Phase 2 Partial evidence gaps and
+the missed scanner performance target left as accepted known gaps, revised,
+or closed by further work?
+
+**Context:** Phase 2 was accepted with known gaps on 2026-09-14. P2-08
+stays Partial with missing typed `unsupported`/`worker_failed`/stable
+`interrupted` installed presentations; warm scanner p95 measured 10,173 ms
+against the unchanged 10,000 ms target; F1/F2/F3 remain unresolved and the
+100,000-entry memory target is unmeasured; issue #107 has no defect finding
+but stays open (`docs/review/phase-2-integration/acceptance-2026-09-14.md`).
+The accepted local-NTFS scope decision leaves #47/#48 open as unverified
+markers.
+
+**Gap:** It is unclear whether these are closed historical acceptances or
+still waiting for a disposition.
+
+### RM-5. When should the default desktop activate scanning, analysis, and media features?
+
+**Question:** Should the default build remain feature-disabled until a
+specific release or qualification gate, and what should first-run onboarding
+and consent look like when scanning and parsing are enabled by default?
+
+**Context:** `apps/desktop/src-tauri/Cargo.toml` has `default = []`;
+`scan-console`, `analysis-jobs`, and `media-enumeration` are opt-in
+features. `README.md`, `SECURITY.md`, and several review packets state that
+production activation is a separate owner decision. Today a normal build
+reports the scanner and analysis as disabled.
+
+### RM-6. What is the exact product license and PyFLP/GPL distribution path?
+
+**Question:** Which license do you want for Fruitboard, and do you confirm
+that PyFLP and pyflp-community remain test-time oracles only and never ship
+in installers?
+
+**Context:** `LICENSE_INTENT.md` records public open-source intent but no
+selected license and no repository `LICENSE` file. PyFLP is GPL-3.0 and
+blocked as a bundled or distributed component; P0-C requires a recorded
+choice between a GPL-compatible distribution model and a non-GPL path with
+legal review; ADR-002 confirms the independent Rust parser but distribution
+gates remain open.
+
+**Recommendation (not a decision):** Record the license and legal-review
+path before distributing any public binary or installer.
+
+### RM-7. What is the first public release posture: platforms, signing, updates, and commitments?
+
+**Question:** Is the first release Windows-only, should macOS or Linux be
+planned for later, and what signing, updater, SBOM, supported-Windows, and
+security-response commitments do you want to promise?
+
+**Context:** Current evidence is Windows-authoritative; macOS/Linux
+portability is unclaimed. The only package is an unsigned development NSIS
+smoke build. `DEVELOPMENT.md` and `SECURITY.md` require protected Windows
+signing/timestamping, SBOM generation, signature verification, rollback
+qualification, SmartScreen review, and signed update metadata for public
+distribution; Phase 1 has no automatic updater and says an approved
+replacement is installed manually. `SECURITY.md` leaves supported-release
+and response commitments as an owner decision.
+
+### RM-8. Should the experimental Drive virtual root stay visible?
+
+**Question:** Given that local NTFS is the supported scanner scope and
+DriveFS hosts remain unverified, should Preferences keep offering "Add
+Google Drive virtual drive (experimental)", hide it, or remove it?
+
+**Context:** `docs/research/non-ntfs-scope-decision-20260915.md` records
+local NTFS as the supported scope and excludes mirrored/streamed DriveFS,
+FAT32, and cross-volume identity; #47/#48 remain open markers. The
+Preferences UI still exposes the experimental virtual-drive add action
+(`apps/client/src/app/ScanRootsManager.tsx`). That mode is manual-scan-only,
+never marks files missing, is rejected by analysis/sample checks/export
+enumeration, and has only one partial streamed-host run; offline
+placeholders, mirrored comparison, and disconnect remain untested
+(`docs/research/drive-virtual-experimental.md`).
+
+**Recommendation (not a decision):** Keep local NTFS as the only supported
+scope; either hide the experimental option or keep it clearly labeled as
+manual-only and non-authoritative for missing detection until the host
+matrix passes.
+
+### RM-9. Should `flp-parser-portable` become a required branch-protection check?
+
+**Question:** Do you want to promote the additional `flp-parser-portable`
+CI job to a required check, and do you want to revisit the cost of running
+the full Windows packaging smoke on every pull request?
+
+**Context:** Branch protection requires ten checks; `flp-parser-portable`
+runs on every pull request as an additional always-present job but is
+deliberately not required. `DEVELOPMENT.md` says promoting it is an owner
+decision after the current open pull-request wave merges because a new
+required context blocks every older PR head. The docs also record that
+`windows-packaging-smoke` triggers on every PR as an accepted current cost
+that is revisited only by explicit owner decision.
+
+### RM-10. Do you accept the shipped Phase 5 slices with their documented v1 limits?
+
+**Question:** Do you accept the shipped project note, journal, tasks,
+activity timeline, quick fields, and drag-and-drop slices as-is with their v1
+limits, or do you want any deferred capability pulled into scope now?
+
+**Context:** The Phase 5 review notes still say "awaiting owner review" or
+"ready for review". Their documented limits include: note/journal/tasks
+keyed by `project_file_id` until the logical project spine; plain-text v1
+only; no rich-note sections, FTS, or revision/conflict behavior; no journal
+delete; no task category or revision history; activity timeline per file
+with no global feed or work sessions; pointer drag only with touch deferred.
+Accepting these does not decide the separate open questions in this document
+about editing placement, journal deletion, global activity, or touch drag.
+
+## 2. Board and workflow
+
+### BW-1. Where should archived projects appear on the Board and in Library?
+
+**Question:** When a project is archived, should it disappear from normal
+Board lanes and Library results, move to a separate Archive view, or stay
+visible with an Archived label and only be excluded from active counts?
+
+**Context:** P8-D6 settled that archiving a project archives the whole
+project and reflects on album tracks, but no archive column, command, or UI
+exists yet. `project_board_state` has no archive state; Board reads all
+committed locations; `disposition` currently offers only `normal`,
+`abandoned`, and `deprecated`. Archived is also distinct from missing and
+deleted in `DATA_MODEL.md`. No doc defines default visibility or
+reversibility on Board/Library.
+
+**Recommendation (not a decision):** Make Archived a reversible project
+flag independent of file presence; hide archived projects from the default
+active Board and Library views, and offer an explicit Archived filter or
+view for them.
+
+### BW-2. How does Archived relate to the existing abandoned/deprecated disposition?
+
+**Question:** Since Cancelled and Archived are now one status, do you want
+to keep the quick-field `abandoned` and `deprecated` dispositions as
+separate creative states, or should they be removed, renamed, or folded
+into Archived?
+
+**Context:** Migration 017 and the Board quick fields ship
+`disposition = normal | abandoned | deprecated`; `"done"` is rejected.
+`DATA_MODEL.md` models archive as a separate `archived_at_ms` concept
+distinct from disposition, while the owner decision says Cancelled and
+Archived are ONE status (Archived) with no separate Cancelled stage. The
+overlap between those two controls is undefined.
+
+### BW-3. What happens if the built-in Finalized stage is deleted or replaced?
+
+**Question:** Should the built-in Finalized stage be protected from deletion
+(rename allowed), or should deleting it deliberately make release readiness
+impossible until a terminal stage is restored?
+
+**Context:** Only Finalized counts as ready and custom stages cannot become
+terminal. Storage currently allows deleting any stage with a replacement, or
+deleting an unreferenced stage, including the seeded terminal `ws_finished`
+stage if it has no references (`crates/storage-sqlite/src/board.rs`). If
+the terminal stage disappears, no stage carries readiness semantics and the
+release-readiness rule has nothing to match. The docs do not define that
+state.
+
+**Recommendation (not a decision):** Protect the built-in Finalized stage
+from deletion so a terminal/ready stage always exists, while keeping rename
+and reorder allowed.
+
+### BW-4. How should a user browse beyond the 100-card lane cap?
+
+**Question:** When a lane has more than 100 projects, should the Board keep
+the 100-card snapshot and rely on filters for everything beyond it, or add
+pagination, "show more", or another way to browse the remaining cards?
+
+**Context:** A single Board read returns at most 100 cards per lane plus
+exact totals and a `truncated` marker; cards beyond that cap are not in the
+client snapshot. The Kanban filter plan requires filtered counts to cover
+all matching projects beyond the bounded snapshot once album/genre/tag
+filters ship, and says the exact query/pagination contract is implementation
+work (`docs/review/phase8-grouping-release-rules/README.md`, open PR #513).
+Unfiltered browsing of card 101+ is still undefined.
+
+**Recommendation (not a decision):** Keep bounded reads for performance,
+but define an explicit way to reach projects beyond the cap (filtered native
+reads plus paging or "show more") rather than leaving them silent.
+
+### BW-5. Is touch drag-and-drop required, or are Advance and the stage selector enough?
+
+**Question:** On narrow or touch layouts, should cards also be draggable by
+touch, or is the existing keyboard-accessible Advance button and
+move-anywhere selector sufficient?
+
+**Context:** Board pointer drag uses HTML5 drag-and-drop only; the drag
+review note lists touch drag as deferred and the Advance/selector path as
+the narrow-layout path (`docs/review/board-drag-drop/README.md`). The Board
+visual proposal requires 48 px touch targets but does not require touch
+dragging.
+
+**Recommendation (not a decision):** Keep pointer drag on desktop and rely
+on the native selector/Advance button on touch unless real phone/tablet
+usage shows a need for touch drag.
+
+### BW-6. What should the primary action on a terminal Board card be?
+
+**Question:** On a Finalized or last-stage card, should the full-width
+primary action open Project Detail, remain Open Library, or include both as
+primary and secondary actions?
+
+**Context:** The older Board visual proposal and implementation guidance say
+terminal cards show `Open Library`; the project-detail design asks whether to
+switch to `Open project` once the route ships; the newer visual unification
+guide says terminal or no-successor cards get one full-width `open project`
+with the initiating location. Current code renders `Open Library` first and
+also an `Open project` link on every card (`apps/client/src/board/BoardPage.tsx`).
+The routed Project Detail exists since #502.
+
+**Recommendation (not a decision):** Follow the newer guide: make `Open
+project` the single full-width terminal/no-successor action with the
+initiating location; drop the extra `Open Library` link there unless you
+still want a separate library shortcut.
+
+## 3. Library, Project Detail and workspace
+
+### LP-1. What should Project Detail's route and "Versions" mean after logical grouping?
+
+**Question:** Once a logical project can contain several FLP versions and
+locations, should `/project/:projectId` address the logical song, and should
+"Versions" list FLP versions separately from file locations/aliases?
+
+**Context:** The route is `/project/:projectId` but receives a
+`projectFileId` and an optional `?location=` query; Project Detail's
+"Versions" section currently lists all `file_location` rows of one
+`project_file` (marked "Alternate location"), not separate song versions
+(`apps/client/src/app/router.tsx`,
+`apps/client/src/project-detail/ProjectDetailPage.tsx`). The project-detail
+design left open whether routes are per logical project or per location
+(`docs/review/project-detail-design/README.md`). No old-link redirect or
+version/location naming is defined for the G1 spine.
+
+**Recommendation (not a decision):** Make the route address the stable
+logical project, keep the selected version/location as explicit state, and
+present "versions" and "locations/aliases" as distinct concepts. Keep old
+file-based links redirecting to the matching project/location.
+
+### LP-2. What happens to the inline Details expansion, unrouted ProjectsView, and future-section placeholders?
+
+**Question:** Now that a routed Project Detail page exists, should the
+Library row keep both the inline Details expansion and the Open project
+link, should the separate unrouted ProjectsView remain or retire, and should
+future sections show "Nothing here yet" placeholders before their phases
+ship?
+
+**Context:** Library rows render an `Open project` link to
+`/project/:projectFileId?location=...` and also a `ProjectDetailsPanel`
+inline expansion with saved facts, channels, patterns, samples, plugins,
+and open actions (`apps/client/src/library/LibraryPage.tsx`,
+`ProjectDetailsPanel.tsx`). `ProjectsView` is a separate unrouted review
+workspace with future-section placeholders; routed Detail has no
+placeholder sections but still shows `No pending suggestions.` even though
+the suggestion engine is deferred (P8-D2). The project-detail design and
+responsive-states docs list these as open owner questions, and the visual
+guide keeps inline inspection until routed parity.
+
+### LP-3. Where should note, journal, and task editing live?
+
+**Question:** Should Project Detail become the main place to edit the
+project note, journal entries, and tasks, while the Board keeps quick
+access, or should each surface own a different kind of editing?
+
+**Context:** Board cards currently contain inline editors for project note,
+journal entries with revisions, and the ordered task checklist. Project
+Detail shows the note read-only, hosts the full task checklist, and merges
+journal excerpts and activity in its Timeline section, but does not edit
+the note or journal there (`apps/client/src/board/BoardPage.tsx`,
+`apps/client/src/project-detail/ProjectDetailPage.tsx`). The detail design
+explicitly left open whether journal is a separate section, whether the
+note is edited in place or linked out, and how much task editing belongs
+in Project Detail.
+
+### LP-4. Should there be a global activity feed or Library timeline entry?
+
+**Question:** Do you want a global activity/journal feed in Library or Home,
+or should timeline history stay per-project only?
+
+**Context:** The activity timeline is currently available per project on
+Board cards and in Project Detail; there is no global feed or Library entry
+point. The activity review lists a global feed as a deferred follow-up
+(`docs/review/activity-timeline/README.md`), and the project-detail design
+mentions a timeline only inside one project.
+
+### LP-5. Should journal entries be deletable or only editable with history?
+
+**Question:** Should users be able to delete a journal entry, or should
+entries remain editable-only with immutable revision history?
+
+**Context:** Journal entries can be created and edited; every edit preserves
+a revision; the storage API has no delete command and deleting the
+underlying file row cascades entries (`crates/storage-sqlite/src/journal.rs`,
+`docs/review/journal/README.md`). The journal review lists entry deletion,
+FTS, and base-revision conflict detection as deferred. A delete/restore
+policy has product consequences for audit history.
+
+### LP-6. Should Library ever show all roots together or stay root-scoped?
+
+**Question:** Do you want Library to keep showing one scan root at a time,
+or should there be an all-roots view and global search/sort across roots?
+
+**Context:** Native Library pages are root-scoped and keyed by root cursor;
+the UI has a root selector and search/presence/sort within the selected root.
+The Phase 2 contract deliberately keeps one root per query so roots are
+never mixed. No all-roots library view exists.
+
+**Recommendation (not a decision):** Keep root-scoped Library reads as the
+default for isolation and bounded pagination; add an explicit multi-root
+view only if cross-root browsing becomes a real need.
+
+### LP-7. Should project artwork be copied into the app or reference a local file?
+
+**Question:** For project artwork (separate from album covers), should
+Fruitboard copy the chosen image into app data, reference the original local
+file, or support both, and do you want to pursue embedded FLP artwork as a
+future source?
+
+**Context:** `docs/review/project-artwork-design/README.md` proposes
+user-assigned local images only, with embedded FLP images unverified and
+deferred behind a parser spike. It explicitly leaves open reference-versus-
+copy storage, thumbnail derivation/caching, and the storage design; album
+covers are already decided to be copied into the app. Current parser
+resources extract no image data.
+
+**Recommendation (not a decision):** Use the same owned-copy model as album
+covers for consistency and resilience to moved local files; keep embedded
+FLP artwork behind a separate bounded parser spike.
+
+### LP-8. What limits and management UX apply to project artwork?
+
+**Question:** Which image formats, pixel/size limits, decode rules,
+thumbnail/cache behavior, removal confirmation, and Library-row artwork
+shortcut do you want for project artwork?
+
+**Context:** The artwork design specifies frames, placeholders, loading and
+error states, accessibility labels, and no-upscaling, but leaves open
+accepted formats, size caps, dimension limits, decode policy for animated
+or exotic files, thumbnail caching/invalidation, exact management UX
+placement, remove confirmation wording, and whether Library rows get a
+shortcut. `SECURITY.md` allows JPEG/PNG/WebP only after content sniffing and
+requires pixel/decompression limits and no SVG/HTML display.
+
+**Recommendation (not a decision):** Apply one shared image-asset policy to
+project artwork and release covers (see RL-9), reject unsupported content
+with clear copy, and give Library rows display-only artwork unless a quick
+assign action is proven useful.
+
+### LP-9. Are the timeline and journal read bounds accepted as v1 limits?
+
+**Question:** Are 50 timeline entries per page and a 500-row journal read
+bound the right v1 limits, or should Project Detail use the Board's
+100-per-section convention or a different page size?
+
+**Context:** The activity timeline page ceiling is 50 with an exact total
+and keyset cursor; the journal list is bounded at 500 rows with exact total;
+the Board uses 100 cards per lane. The project-detail design left this open
+as "same 100-per-section convention as the Board bounded read, or a smaller
+initial page for dated history?" (`docs/review/activity-timeline/README.md`,
+`docs/review/journal/README.md`,
+`docs/review/project-detail-design/README.md`).
+
+**Recommendation (not a decision):** Keep 50 per timeline page and the
+500-row journal read as accepted v1 limits; both are bounded and show
+exact totals. Revisit only if usage shows paging friction.
+
+### LP-10. Should Project Detail show a full path or only a root-relative path?
+
+**Question:** Should the Project Detail header show the full folder path as
+the design reference says, or only a permitted root-relative or
+display-relative path as the privacy-oriented design docs say?
+
+**Context:** The design system reference section 8.1 says to show "the full
+path in 12.5 px mono" under a project title. The project-detail design and
+visual unification guide say renderer payloads stay free of absolute paths
+and show only permitted root-relative labels; current Detail shows the
+filename and selected current file without any folder path
+(`apps/client/src/project-detail/ProjectDetailPage.tsx`). Absolute paths are
+device-local in `DATA_MODEL.md` and excluded from sync/logs.
+
+**Recommendation (not a decision):** Show the full distinguishing
+root-relative path (folder and filename) and never an absolute filesystem
+path; treat the design reference wording as meaning that relative path.
+
+## 4. Releases, albums and genre/tags
+
+### RL-1. Where do albums/releases live in navigation and what are the first release views?
+
+**Question:** Should releases/albums get their own main destination, live as
+a Library subview, or appear only through Board filters and Project Detail
+cross-links?
+
+**Context:** The roadmap says Phase 8 includes "releases views" and
+"albums/EPs/collections", but no release schema, route, or navigation item
+exists. The unified design guide proposes four main tabs (Library, Project,
+Board, Plugins) and does not mention Releases. The Kanban filter plan places
+album/genre/tag filters on the Board and says releases views ship in
+Phase 8. Where albums are created, edited, ordered, and inspected is
+undefined.
+
+### RL-2. What release metadata, track numbering, and ordering rules ship in v1?
+
+**Question:** Which release fields do you want in the first slice (title,
+kind album/EP/soundtrack/collection, notes, dates), should notes be plain
+text with a length bound, and should track numbers be automatic from order
+or manually editable?
+
+**Context:** `DATA_MODEL.md` proposes `release` fields title, kind
+`album|ep|soundtrack|collection`, description, notes, target/actual release
+dates, and optional `release_track` display track number. The roadmap
+mentions artwork/notes and ordered track editing, but no field list,
+notes format, length limit, or track-number rule is defined. Order must
+survive restart, backup, and restore.
+
+**Recommendation (not a decision):** Start minimal: title, kind, plain-text
+notes with a stated bound, cover, ordered tracks displayed as 1..N from
+order, and defer optional dates/extra metadata until needed. Keep manual
+numeric track numbers optional if you want them.
+
+### RL-3. Does a missing source file block a Finalized track from being ready?
+
+**Question:** If a track's project is in Finalized but every source FLP
+location is missing or its root is unavailable, should the track count as
+ready or blocked with a "source missing/unavailable" reason?
+
+**Context:** P8-D11 settled that only Finalized counts as ready; P8-D10
+settled completion is derived on read; P8-D8 settled that availability
+lists all versions and the user picks current/master/final. The original
+completion recommendation said Track ready requires Finalized AND at least
+one present location, but the owner decisions reframed availability to
+listing versions. No current field stores a durable current-file pointer
+(`current_file_id` is only proposed in `DATA_MODEL.md`), and missing is a
+reversible location state.
+
+**Recommendation (not a decision):** Keep Track ready = Finalized + not
+archived + at least one present active location of the project; show
+missing/unavailable as an explicit blocker rather than claiming readiness.
+
+### RL-4. How should an archived album behave in lists, filters, and unarchive?
+
+**Question:** When an album is archived (without cascading to its projects),
+should it disappear from active release views and Board album filters, move
+to an archive view, be unarchivable, and how should its readiness display?
+
+**Context:** P8-D6 settled that archive album and archive project are two
+separate functions and that archiving an album does not cascade to projects.
+No album archive field, UI, filter behavior, or unarchive flow exists. It is
+also undefined whether an archived album still shows readiness counts or
+the album filter in Board includes archived albums.
+
+### RL-5. How are "most current", "master/final", and "album version" distinguished and stored?
+
+**Question:** Should the user have durable separate choices for a project's
+current/master FLP version, its final audio version, and each album's
+chosen version, and how does merge know which version is "most current"
+without the app guessing?
+
+**Context:** P8-D8 says the app never assumes which version is final, for
+audio or the project, and the user picks master/current and final. P8-D5
+says an album shows a song once and one version is designated as the album
+version, switchable by the user. P8-D3 says merge keeps Board state of the
+most current version (for example V2). Today "Make current" in Project
+Detail only updates a URL search param/React view selection; no durable
+`current_file_id` exists (`DATA_MODEL.md` proposes one). Merge rules rely
+on knowing which version is most current.
+
+**Recommendation (not a decision):** Add durable user-selected pointers: a
+current/master FLP per project, a final export per project (or per album
+track if you want that granularity), and an album version per release
+track. Never infer "current" from modification time; use the selected
+pointer for merge defaults and show the selection clearly.
+
+### RL-6. How is a duplicate/branch created, and what exactly does it copy?
+
+**Question:** Does branching mean the user saves/copies an FLP in FL Studio
+and links it as a new version/project, or does Fruitboard create a logical
+branch without a file; and which state is copied vs kept fresh (journal
+revisions, activity, export associations, album membership)?
+
+**Context:** P8-D4 settled that the forward operation is duplicate/branch
+with a copy of current state (Board state, notes, tasks, tags) that diverges
+independently. Fruitboard never writes FLP files. All existing manual state
+is keyed by `project_file_id`; journal revisions, activity events, and
+export associations have no stated copy/keep policy. Branch creation UI and
+file/link behavior are undefined.
+
+**Recommendation (not a decision):** Define an explicit preservation matrix
+before implementation: copy user-authored current state (Board, note,
+journal current and revisions, tasks, tags), keep immutable observed
+history scoped to the source unless you want it copied, and do not copy
+confirmed export links automatically without an explicit prompt.
+
+### RL-7. How is the genre vocabulary managed?
+
+**Question:** With genre taken from the `.flp` Genre field (event 206) when
+present and otherwise chosen from a manual dropdown, where do dropdown
+options come from, can users create/rename/delete genres, and how are
+multiple genres, case, and combined FLP genre strings handled?
+
+**Context:** P8-D1 allows one or more genres per project; the owner settled
+that genre is read from event 206 when present, never guessed, otherwise
+manual dropdown. No genre field, flag table, vocabulary list, normalization
+rule, or parser extraction of event 206 exists today on `main`
+(`DATA_MODEL.md` only proposes manual `genre`/`subgenre` and an extracted
+genre field; `FLP_PARSER.md` lists genre as unimplemented).
+
+**Recommendation (not a decision):** Use a user-editable multi-value genre
+list with case-insensitive normalized names, seeded from observed event-206
+values and manual entries, never auto-invent genres. Treat an unexpected or
+compound FLP string as text to review rather than silently splitting it.
+
+### RL-8. Are album, genre, and ordinary tags one system or separate concepts?
+
+**Question:** Should album flags, genre flags, and ordinary user tags appear
+as distinct labeled concepts in the UI (even if they share storage), and can
+the same label exist in more than one of them?
+
+**Context:** P8-D1 made album and genre allocation tag/flag-shaped, and
+P8-D14 settled that a project can belong to several albums with no primary.
+Existing tags are free-form file-level labels with normalized unique names
+and a 40-character limit; Board filters already have a tag filter, and the
+Kanban filter plan adds separate Album, Genre, and Tags selectors. Whether
+they should share one visible tag namespace or stay typed/separate is not
+decided.
+
+**Recommendation (not a decision):** Keep the user-facing concepts and
+filter labels separate even if storage is shared, so an album name and a
+genre name cannot be confused in badges or filters.
+
+### RL-9. What exact streaming cover specification must be enforced?
+
+**Question:** Please record the exact specification you mean by the
+streaming standard for album covers (dimensions, aspect ratio, color mode,
+allowed formats, maximum file size), and should non-conforming images be
+rejected or automatically cropped/converted?
+
+**Context:** The owner settled that the album cover is copied into the app
+and must match the streaming standard exactly, with remove/replace and
+backup behavior. No exact numbers or validation behavior appear in the
+repository. `SECURITY.md` allows JPEG/PNG/WebP after content sniffing and
+requires pixel/decompression limits; `DATA_MODEL.md` lists artwork media
+type, dimensions, byte size, and hash. It is still open whether the app
+should refuse a non-conforming image or offer crop/resize, and whether a
+resized display derivative is cached separately from the stored cover.
+
+**Recommendation (not a decision):** Offer and display the exact required
+spec and reject non-conforming files with clear guidance instead of silently
+cropping or converting; keep the stored cover as the approved file and any
+thumbnail derived and invalidation-tested.
+
+## 5. Audio exports, playback and media
+
+### AU-1. May exports live outside the selected scan roots?
+
+**Question:** Should linkable exports remain limited to selected qualified
+local NTFS scan roots, or do you want a separate explicit export-folder
+grant later?
+
+**Context:** The accepted Phase 7 threat model (A1) requires explicit
+media-read authority and keeps export locations root-scoped; the mentor
+review recommends selected qualified roots only and says an external folder
+needs a separate native-picker grant and review. `SECURITY.md` says manual
+association may choose only enumerated in-root candidates. The draft still
+listed OQ-2 as an open question; no separate export-folder grant exists.
+
+**Recommendation (not a decision):** Keep v1 to selected local NTFS roots
+with explicit media-read grants; treat external export folders as a
+separate reviewed expansion.
+
+### AU-2. What exact codec/container variants and size/duration limits apply?
+
+**Question:** For the accepted WAV PCM, MP3, and FLAC allowlist, which
+exact variants matter (WAV bit depths/formats, MP3/FLAC constraints), and
+what maximum file size, duration, sample rate, or channel count should be
+supported or rejected?
+
+**Context:** The accepted threat model names WAV PCM, MP3, and FLAC and
+says exact variants/numerical limits need a reviewed matrix and measured
+evidence before acceptance (OQ-3, A5). Enumeration currently checks only
+the `.wav`/`.mp3`/`.flac` extension and format enum, records no content
+metadata, and excludes candidates over 4 GiB with a fixed reason
+(`crates/media-enumeration`, migration 020). No numeric duration or codec
+matrix is accepted.
+
+### AU-3. What streaming concurrency, resource limits, and range policy are accepted?
+
+**Question:** Do you approve one active stream per window (with one global
+stream initially), and what enforced limits should apply to response bytes,
+aggregate in-flight memory, outstanding requests, session lifetime, worker
+deadlines, unsupported range requests, and seek behavior?
+
+**Context:** Accepted amendment A5 requires enforceable numeric limits and
+fixed outcomes before the relevant implementation is accepted, with
+measurement evidence recorded separately from acceptance budgets. The
+mentor recommends one stream globally for the single-window app; T-06
+proposes bounded single-range responses, no whole-file preload, no
+unbounded queue, and HTTP-range-compatible seeking, but every numeric limit
+and size/duration ceiling remains unaccepted (`docs/review/phase7-media-threat-model/README.md`,
+`astra-mentor-review.md`).
+
+**Recommendation (not a decision):** Accept the one-global-stream and
+bounded single-range principles now; set final numbers only after
+representative synthetic master measurements and document what the browser
+decoder cannot enforce.
+
+### AU-4. How does the user grant, revoke, and upgrade media-read authority per root?
+
+**Question:** Should enabling a scan root ever grant audio playback/read
+permission automatically, or should each root require an explicit opt-in
+(with a one-time prompt for existing roots), and how should revocation look?
+
+**Context:** A1 says scanner root configuration must not silently expand
+into unrestricted audio-content permission; the host must establish
+explicit media-read authority with documented grant, revocation, and
+existing-root upgrade behavior before content reads. The enumeration slice
+refuses every candidate with `refused_media_read_grant_required` and leaves
+that contract to issue #506 (`docs/review/phase7-export-enumeration-503/authority-review.md`,
+`SECURITY.md`). No UI or storage field exists for the grant.
+
+**Recommendation (not a decision):** Add an explicit, per-root audio-read
+toggle off by default for new and existing roots, with a clear explanation
+and one-time prompt on first audio use; revoking should stop playback but
+preserve export rows and association history.
+
+### AU-5. What protocol/transport design and CSP contract do you approve?
+
+**Question:** Do you approve a small ADR for a dedicated Rust custom media
+protocol with opaque session tokens (rather than Tauri's generic asset
+protocol), and which sole token transport and packaged/development
+origin/CORS/CSP contract should be used?
+
+**Context:** The accepted threat model (A2, A6) requires one reviewed
+compatible origin/media-request/CORS/response-policy contract for packaged
+and development builds plus installed WebView2 evidence of authorized
+playback and unauthorized-context rejection. OQ-7 recommends a dedicated
+Rust protocol with a short ADR; the draft proposed the media request URL's
+opaque query component as the sole token transport, never URL path or
+command envelope. Current CSP and capability baseline has no media surface.
+
+**Recommendation (not a decision):** Approve the dedicated Rust-protocol
+ADR and the opaque-query transport, require packaged and development origin
+tests plus installed WebView2 evidence, and keep the generic asset protocol
+rejected.
+
+### AU-6. How should stems and sample-like audio candidates be presented?
+
+**Question:** Enumeration currently treats every `.wav`, `.mp3`, and
+`.flac` in an authorized root as an unreviewed candidate; how should the UI
+present stems/samples versus likely exports without claiming name-based
+classification, and can a user ignore or hide candidate folders?
+
+**Context:** A7 requires defining how stems and sample-like candidates are
+presented or excluded without claiming reliable classification from names
+alone; filename matching and folder proximity are suggestion evidence only.
+The export enumeration slice stores every ordinary supported file in an
+enabled root as an unreviewed candidate with no stem/sample classification
+and no matcher yet; the matcher PR is separate. No client UI exists.
+
+**Recommendation (not a decision):** Show all candidates with an explicit
+"unreviewed" state and recency-ordered suggestions (P8-D8), let users
+confirm/reject/ignore, and never hide or classify by name alone.
+
+### AU-7. Should Fruitboard extract and show audio duration, sample rate, channels, or format details?
+
+**Question:** Do you want the export list or player to show duration,
+sample rate, channel count, or container details, and should that require a
+bounded header check only at explicit confirm/play or a separate user
+action?
+
+**Context:** Migration 020 has nullable `duration_ms`, `sample_rate_hz`,
+`channels`, and `content_hash` fields that enumeration never fills. The
+accepted threat model keeps enumeration metadata-only and moves content
+sniffing/verification to explicit confirm/play; OQ-4 still asks whether
+duration/sample-rate/channel extraction belongs in Phase 7, should be
+deferred, or obtained after playback starts. `SECURITY.md` allows bounded
+header checks only.
+
+**Recommendation (not a decision):** Keep discovery metadata-only; if these
+values are shown, extract only a bounded fixed-prefix header at explicit
+confirm/play or a reviewed metadata action, with fixed unsupported outcomes.
+
+### AU-8. Should ambiguous multi-hardlink exports remain permanently unplayable?
+
+**Question:** Should exports flagged with multiple or unknown hardlinks
+stay refused for playback permanently, or should a user be allowed to
+explicitly override after seeing the ambiguity?
+
+**Context:** A4 requires refusing ambiguous multi-link candidates for
+content reads until a reviewed policy establishes acceptable behavior. The
+enumeration slice stores and flags them as `ambiguous_hardlink` and refuses
+all content reads with `refused_ambiguous_hardlink`; it also creates
+synthetic Windows tests for in-root and outside-root hardlinks
+(`docs/review/phase7-export-enumeration-503/authority-review.md`). No
+override UI or policy exists.
+
+**Recommendation (not a decision):** Keep the fail-closed refusal for v1;
+if a legitimate workflow needs hardlinked exports, add a separate reviewed
+policy with explicit user confirmation showing why playback is ambiguous.
+
+## 6. Backup, restore and data lifecycle
+
+### BR-1. What user-facing backup and restore workflow should exist?
+
+**Question:** Do you want an in-app "Back up now" and guided restore
+workflow, and should a restored database stay in a fresh location for
+manual adoption or be switchable/adoptable from the app after explicit
+confirmation?
+
+**Context:** SQLite `create_backup` runs automatically before migrations,
+producing verified `*.backup.db` files, and `recover_to` restores only into
+a fresh app-data location while refusing the live destination and
+preserving originals. There is no renderer recovery command or UI;
+`DEVELOPMENT.md` and `DATA_MODEL.md` say a future native recovery workflow
+must own selecting and adopting that location. The Phase 5 backup
+checkpoint verified the native path only, not an installed workflow.
+
+**Recommendation (not a decision):** Keep never-overwriting-live safety;
+add a native backup-now action and guided restore that validates into a
+fresh location, then offers an explicit switch/relaunch while preserving
+originals.
+
+### BR-2. What backup retention, pruning, and portable export policy do you want?
+
+**Question:** Should old backups be automatically pruned (and by what
+rule), and should users be able to export/import a portable backup file,
+with OAuth tokens and logs excluded?
+
+**Context:** Backups are preserved until explicitly managed; there is no
+automatic pruning, repair, or user-facing export. Pre-migration backups are
+created automatically on upgrade; `.pending.db` files are never recovery
+candidates. `SECURITY.md` requires backup/export without embedding OAuth
+tokens or logs but has no format or workflow. Disk growth and recovery
+discoverability are undefined.
+
+**Recommendation (not a decision):** Keep pre-migration backups but add a
+bounded retention rule (for example recent N plus one per schema version)
+and a manual portable backup/export that excludes tokens, logs, and private
+paths.
+
+### BR-3. How do copied assets (album covers and project artwork) join SQLite backups?
+
+**Question:** Since album covers are copied into the app (and future
+project artwork may be), should all copied assets live in one asset store
+that is included and validated atomically with database backups, and what
+should restore show for missing or stale assets?
+
+**Context:** The backup API snapshots only SQLite. The project artwork
+design flags that artwork files need backup/recovery together with the
+database and that stale-reference restore behavior is unspecified; the
+Phase 8 dependency note says cover implementation depends on storage/decode/
+backup rules. No asset-directory backup, manifest, or restore consistency
+policy exists yet.
+
+**Recommendation (not a decision):** Use one owned app-data asset store
+with content hashes, include an asset manifest in backup/restore validation,
+restore into a fresh location, and show the existing placeholder plus a
+clear warning if an asset is missing rather than blocking database restore.
+
+### BR-4. What should local data export/delete and "What syncs" include before sync is stable?
+
+**Question:** What local data export/delete workflow do you want before
+sync can be called stable, and what categories should the pre-sync "What
+syncs" view disclose?
+
+**Context:** `SECURITY.md` says the app should provide a readable "What
+syncs" view before Drive is enabled and a local data export/delete workflow
+before sync is called stable; `SYNC.md` requires a local metadata export
+and remote rebuild procedure before sync is stable. Neither exists. Deletion
+semantics for projects, notes, attachments/assets, backups, and tombstones
+are undefined.
+
+**Recommendation (not a decision):** Define an explicit export format and a
+local delete flow with clear scope and confirmation; show the sync category
+list and exclusions (paths, audio, FLPs, tokens) before the user enables
+Drive.
+
+### BR-5. How long should immutable analysis snapshots and history be kept?
+
+**Question:** Should every parser snapshot and its history be kept
+indefinitely, or should old immutable snapshots have an age/count retention
+rule?
+
+**Context:** `metadata_snapshot` rows are immutable with UPDATE/DELETE
+triggers; each analysis appends bounded payload history and there is no
+pruning policy. `DATA_MODEL.md` explicitly defers retention limits for
+immutable parser snapshots (and rejected suggestions/tombstones/sync ops)
+to a schema spike. Terminal scan history already has an explicit retention
+policy, but parser history does not.
+
+**Recommendation (not a decision):** Keep immutable history until storage
+measurements justify a policy; if pruning is added, define it as a separate
+reviewed maintenance operation that never rewrites or deletes the current
+good snapshot.
+
+## 7. Parser, FLP versions and dependencies
+
+### PP-1. When do unverified-era partial results become default product behavior?
+
+**Question:** What qualification gate and owner decision should flip
+unverified-build partial parsing from the experimental
+`FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS=1` flag into default stored and
+displayed results, and for which eras and fields?
+
+**Context:** The generic TLV walker and era detection are implemented, and
+saved-version strings map to eras; unverified builds fail soft in the parser
+core with per-field unsupported/unavailable states and warnings. Native
+validation still discards those replies as `UnsupportedSavedVersion` by
+default; only the experimental env flag promotes FL2024-2025 and FL2026
+partials with partial/unverified badges (`crates/flp-parser/README.md`,
+`docs/research/generic-parser-era-report-399.md`,
+`crates/flp-parser/src/validation.rs`). No genuine saves exist yet for
+25.2.4.5242 or 26.1.1.5547.
+
+**Recommendation (not a decision):** Keep the flag off until genuine era
+representative saves and GUI expectations exist, then make promotion an
+explicit versioned capability with a written per-era checklist rather than
+an environment variable.
+
+### PP-2. What is the desired era coverage and older-FL support scope?
+
+**Question:** Should Fruitboard invest in the two pending era
+representatives and older FL Studio eras, including pre-11.5 single-byte
+text decoding, or stay with the current verified builds and known-era
+partials?
+
+**Context:** Only builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 have
+independently verified genuine-save coverage in the 46-file corpus. The
+approved generic direction is era-first, but genuine saves for 25.2.4.5242
+and 26.1.1.5547 remain uncollected (downloads require sign-in), all older
+eras are untested, and pre-11.5 text encoding is undecided; the event-172
+extended-ID escape rule is implemented from 25.2.3 but its pilot proof is
+pending (`docs/review/cross-build-399/README.md`,
+`docs/research/generic-parser-era-report-399.md`).
+
+**Recommendation (not a decision):** Do not guess pre-11.5 encoding;
+collect the two era representatives before promoting their eras, and state
+explicitly whether older FL versions matter to your real projects.
+
+### PP-3. Which remaining FLP fields do you want next for Phase 3?
+
+**Question:** Beyond the delivered saved facts, patterns/notes, ordinary
+mixer records, sample observations, and automation counts, which remaining
+fields do you want prioritized: automation targets/curves/placement, MIDI
+summaries, mixer effects/routing/nested plugins, richer
+arrangements/duration, or generator names for other eras?
+
+**Context:** `field-reliability.md` records delivered fields and exact-build
+limits; automation currently covers only saved Automation Clip and control
+point totals for 26.1.0.5530 at 96 PPQ, with targets/curves/placement
+unsupported. MIDI has no qualified evidence; mixer effects/routing,
+tempo changes, richer arrangements, and FL20/21 saves remain open; each new
+field needs genuine fixtures, independent expectations, and privacy
+approval (`docs/review/flp-intelligence-readiness/gap-ledger.md`,
+`README.md`).
+
+**Recommendation (not a decision):** Tie this to the Phase 3 exit decision
+and pick one field-backed slice at a time with preregistered genuine
+fixtures rather than bundling several unqualified layouts.
+
+### PP-4. Should plugin identity stay exact saved references or include installed inventory/alias merging?
+
+**Question:** Do you want installed-plugin discovery or canonical
+plugin-name alias merging, or should Plugin Explorer remain grouped by exact
+saved reference text and provenance?
+
+**Context:** Plugin grouping is exact name/class/vendor/provenance with no
+case folding or alias merging; no installed-plugin inventory exists, and
+`SECURITY.md` forbids loading VST/native DLLs. `DATA_MODEL.md` reserves
+logical `plugin`/`plugin_alias`/`snapshot_plugin` tables. No approved
+external VST wrapper fixture exists (`field-reliability.md`).
+
+**Recommendation (not a decision):** Keep exact saved-reference groups
+until a separately reviewed normalization/inventory design; never load
+plugin binaries.
+
+### PP-5. What broader sample resolution and persistence do you want?
+
+**Question:** After literal absolute paths and same-root project-relative
+candidates, do you want placeholders/environment variables, external-folder
+grants, cloud/Drive resolution, or search fallbacks, and should sample-check
+results stay ephemeral or be saved?
+
+**Context:** ADR-007 delivered explicit ephemeral metadata-only observations
+for literal absolute paths inside the selected local NTFS root; ADR-008's
+accepted same-root project-relative candidate rule was delivered by PR348.
+Placeholders, external folders, cloud resolution, search fallback, and
+complete dependency availability remain unqualified. Reports are ephemeral
+and never persisted as proof of availability; ADR-007 also forbids claiming
+FL Studio resolver behavior (`docs/adr/007-sample-presence-boundary.md`,
+`docs/adr/008-project-relative-sample-candidates.md`,
+`docs/review/project-relative-installed-20261028/README.md`).
+
+**Recommendation (not a decision):** Keep reports ephemeral and
+non-authoritative; require a separate explicit grant and design review for
+each expansion, and do not claim FL Studio's resolver semantics.
+
+### PP-6. Should provenance and confidence be shown with one consistent vocabulary everywhere?
+
+**Question:** Do you want one consistent provenance/confidence treatment
+across Library, Board, Project Detail, and release views, including whether
+low-confidence estimates and unverified-build states need a Library-level
+indicator?
+
+**Context:** Current UI exposes `extracted`, `inferred`, `unverified`,
+`partial`, and fixed status copy plus ad-hoc confidence labels for Sampler
+inference, low-confidence playlist estimates, and promoted-partial
+warnings. Library rows show only an analysis outcome/partial state, while
+Project Detail shows badges and a warning banner. No single typed contract
+or display rule spans all screens (`field-reliability.md`,
+`apps/client/src/library/projectDetails.ts`,
+`apps/client/src/project-detail/ProjectDetailPage.tsx`).
+
+**Recommendation (not a decision):** Define one shared
+status/provenance/confidence contract and show it wherever a value is shown;
+keep manual data visually distinct from extracted and never put an extracted
+seal on an inference.
+
+## 8. Sync and PWA
+
+### SP-1. Do you want provider encryption or client-side end-to-end encryption?
+
+**Question:** For Google Drive metadata sync, do you choose the provider
+encryption baseline (Drive app-data with minimized payloads) or optional
+client-side envelope encryption with a user-held recovery secret?
+
+**Context:** `SYNC.md` says Phase 11 must make this product decision and that
+client-side encryption needs a versioned AEAD design, per-asset keys,
+passphrase recovery/multi-device bootstrap, and its own ADR and security
+review; no hidden embedded key is allowed. Drive app-data is already hidden
+from ordinary Drive UI and uses the narrow `drive.appdata` scope, but the
+provider can read stored data. The choice affects recovery UX and password
+loss risk.
+
+### SP-2. What exactly syncs, and which categories need granular opt-out?
+
+**Question:** Do you want work sessions and meaningful activity events
+included automatically once Drive is enabled, or should sync categories
+(activity, journal, notes, tasks, parser metadata, releases, genre flags,
+archive state, merge/unmerge history, album-version picks and confirmed/
+rejected export decisions) each have explicit visibility and opt-out?
+
+**Context:** `SYNC.md` says the owner confirmed work sessions and activity
+events sync after Drive is enabled, raw process/window evidence stays local,
+and Phase 11 must show the category in a pre-sync preview and revisit
+encryption and a granular opt-out before release. `DATA_MODEL.md` marks
+projects/stages/ratings/tasks/tags/notes/journal/releases and selected
+parser metadata syncable while some table notes say note/journal/activity
+sync classification is deferred to Phase 11. Phase 8 prep explicitly
+deferred all sync/PWA behavior. Export-association rules allow future sync
+only of confirmed/rejected decision projections, never paths/audio/tokens,
+but none of the new Phase 8 state has a sync classification or conflict
+rule.
+
+**Recommendation (not a decision):** Record the syncable field-by-field
+classification and conflict rules before Phase 11 OAuth work; keep
+work-session/activity history behind an explicit preview with a per-category
+opt-out, and never sync paths, raw audio, FLPs, tokens, or logs.
+
+### SP-3. What conflict retention, tombstone, and retired-device windows do you want?
+
+**Question:** How long should conflicts, deleted-item tombstones, and
+retired-device acknowledgements be kept before cleanup, and do you accept
+Drive app-data permanent deletion only under a conservative explicit policy?
+
+**Context:** `SYNC.md` says snapshot and operation cleanup starts without
+destructive compaction until scale requires it; Drive app-data files cannot
+be trashed, so cleanup is permanent delete and requires conservative tested
+policy; conflict/retired-device/tombstone expiration windows must be decided
+from measured data volume. `DATA_MODEL.md` also defers retention limits for
+tombstones and sync operations. No sync code exists.
+
+**Recommendation (not a decision):** Measure synthetic 10k/100k operation
+replay first; preserve unresolved conflict copies, choose a conservative
+explicit device-retirement window, and never auto-delete under uncertainty.
+
+### SP-4. What is the PWA product scope on iPhone?
+
+**Question:** Should the iPhone PWA be a browse/preview companion with
+light edits, or should it support full Board, notes, tasks, journal, and
+release editing offline with foreground sync?
+
+**Context:** `ROADMAP.md` Phase 12 names an installable iPhone companion
+with offline mutations and foreground sync; `SYNC.md` sets iOS 17+ as the
+initial baseline subject to a real-device PoC, foreground-only sync,
+IndexedDB outbox, and explicit reconnect after token expiry. It does not
+promise background sync and says audio preview is a later opt-in derivative.
+PWA route/navigation and feature scope are not defined.
+
+### SP-5. Should artwork/covers and mobile audio previews sync to the PWA?
+
+**Question:** Do you want album covers/project artwork available on the PWA
+at all (if so at what resized/optimized derivative), and do you want a
+mobile audio preview feature, given that original audio masters are never
+metadata-synced?
+
+**Context:** `DATA_MODEL.md` classifies an optimized artwork derivative as
+opt-in syncable and says original exports are never metadata-synced;
+`SYNC.md` says artwork sync uses an explicitly selected resized derivative
+and mobile audio preview is a later opt-in derivative, never masters.
+`SECURITY.md` defaults optimized artwork/mobile preview to explicit future
+opt-in. The owner settled album covers are copied at the streaming standard
+locally, but not whether or how they cross devices. No PWA sync asset code
+exists.
+
+**Recommendation (not a decision):** Keep desktop-local by default in v1;
+if added, sync only an explicitly selected resized derivative under byte/
+dimension limits, and require real-device qualification before any audio
+preview upload.
+
+## 9. Design, visual system and accessibility
+
+### DS-1. How will Archivo and IBM Plex Mono be licensed and bundled?
+
+**Question:** Do you approve bundling the Archivo and IBM Plex Mono font
+families with Fruitboard, and under what license notices and distribution
+terms?
+
+**Context:** The design system reference and visual unification guide specify
+Archivo (300-600 fallback to Helvetica Neue/Helvetica/Arial) and IBM Plex
+Mono (400/500 with monospace fallback), while saying to confirm licensing
+and bundling with the owner and to use local fallbacks in the meantime with
+no remote requests. The current app uses system Segoe/Cascadia stacks. Font
+distribution remains explicitly open in `docs/design/fruitboard-design-system-reference.md`.
+
+**Recommendation (not a decision):** Confirm the font licenses, bundle the
+font files locally with required notices, and keep the documented
+fallback stacks for cases where fonts are unavailable.
+
+### DS-2. Do you approve the proposed Project and Plugins navigation mapping?
+
+**Question:** Do you approve the proposed four main tabs (library, project,
+board, plugins) with Plugins opening as a Library subview and Project
+remembering the selected file, and Preferences moved to a setup key?
+
+**Context:** The current shell has four items: Home, Library, Board,
+Preferences. The visual unification guide proposes rectangular index tabs
+for library, project, board, and plugins, keeping Home reachable by the
+brand link and Preferences by a setup key, mapping Plugins to an expanded
+Plugin Explorer subview inside Library and Project to the selected file;
+it explicitly says owner review covers this mapping. It also says preserve
+startup choices and one set of focusable destinations.
+
+### DS-3. Which optional physical details and exploded drawing ship in the app?
+
+**Question:** Do you want the six chassis keys, corner screws, grille, and
+an in-app exploded control inspector, or should those stay in the design
+reference only?
+
+**Context:** `docs/design/fruitboard-design-system-reference.md` proposes
+physical details as optional specimens and opens with one physical-detail
+question and one in-app exploded-inspector question. The visual unification
+guide says to keep optional chassis keys, screws, grille, and exploded
+inspector in the reference sheet pending a decision. Current app surfaces do
+not include them; the bundled controls/rail are proposals in the guide.
+
+**Recommendation (not a decision):** Keep decorative chassis details and
+the exploded inspector out of the production UI unless they carry a real
+task; the rest of the unified visual system does not depend on them.
+
+### DS-4. Is the pattern preview an intended future feature or only a design concept?
+
+**Question:** Should the interactive pattern preview with step cells,
+preview-copy edits, a visual playhead, and `preview · inferred` labeling be
+implemented in a future phase, or should it remain a design-reference
+concept only?
+
+**Context:** `docs/design/fruitboard-design-system-reference.md` section
+8.8 specifies detailed pattern-preview interaction, including a preview copy
+that toggles steps and never writes back, with a silent clock driven by
+tempo. Today the parser exposes only saved pattern counts/names and a very
+narrow ordinary-note subset for exact build 26.1.0.5530 at 96 PPQ; the
+project explicitly does not edit FLPs, edit patterns, or play audio, and
+MIDI/richer note data remain unqualified (`field-reliability.md`). This
+creates a scope expectation gap.
+
+**Recommendation (not a decision):** Keep pattern preview out of scope until
+a qualified note/pattern data contract and a decision to support silent
+preview exist; do not implement editing-style preview controls on guessed
+data.
+
+### DS-5. What conventions should tooltips, context menus, dialogs, and toasts use?
+
+**Question:** Do you want a single overlay system for tooltips, context
+menus, dialogs, and toasts, or should Fruitboard keep its current inline
+messages, native controls, and two-step inline confirmations?
+
+**Context:** The design system reference lists this as an open question.
+Current UI uses inline status/alert regions, native buttons, two-step
+delete confirmations in some editors, and native OS dialogs where needed;
+there is no tooltip/context-menu/toast system. The visual unification guide
+emphasizes accessible states and no unexpected focus loss.
+
+**Recommendation (not a decision):** Stay with inline status/alerts and
+native dialogs/controls; add toasts or context menus only where a concrete
+task requires them, with keyboard/focus/announcement rules defined first.
+
+### DS-6. What desktop window minimums, multi-window behavior, and exact 48rem boundary are supported?
+
+**Question:** What is the minimum supported desktop window size, should
+Fruitboard remain single-window, and should exactly 768px/48rem use the wide
+shell with full tabs or the narrow bottom navigation?
+
+**Context:** The design system reference lists window minimums and
+multi-window behavior as open. `tauri.conf.json` creates one window at
+900x600 with no minimum size; responsive evidence covers 1280x800, 390x844,
+320px width, and 200% text. The visual unification guide says at or above
+48rem use four full tabs and below 48rem the bottom navigation, but the
+current CSS uses a max-width 48rem narrow rule so exactly 768px is narrow;
+the existing responsive evidence notes that changing the boundary affects
+every view at 768px. No decision records whether multi-window is ever
+intended.
+
+### DS-7. How should the custom icon system be consolidated and approved?
+
+**Question:** Should Fruitboard standardize on the newer 24x24, 2px
+round-cap/round-join custom icon grid and retire the current 16x16 1.5px
+square-cap sets and Lucide icons, and who approves new drawings before use?
+
+**Context:** The board, library, and project-detail areas have local 16x16
+SVG sets with 1.5 strokes and square caps; `AppIcon` forces a 1.8 stroke and
+Lucide typing, and `lucide-react` is still used for Home, Library,
+Preferences, Star, arrows, add, History, alert, and loading. The newer
+design reference and visual unification guide specify 24x24 icons with
+normally 2px round caps/joins, call the newer grid a superseding change from
+the earlier 16-unit Board grid, require documenting new shapes in the
+pictogram inventory before use, and say to remove the unused icon dependency
+when the last consumer is gone. New Phase 7/8 surfaces also need new
+pictograms.
+
+**Recommendation (not a decision):** Adopt one shared custom icon module on
+the newer 24x24 grid, normalize/deduplicate old paths, remove the forced 1.8
+stroke and Lucide dependency after migration, and have you approve each new
+drawing added to the design reference inventory.
+
+### DS-8. Which additional domain colors, app icon, and final branding are wanted?
+
+**Question:** As releases, audio, artwork, and analytics surfaces arrive,
+which new semantic colors (if any) are needed beyond assigned roles, should
+the installed Split Fruit app icon stay, and what in-app wordmark/logo
+lockup do you want beyond the fruit mark, Fruitboard name, and orange
+`fb-01` suffix/version?
+
+**Context:** The design system reference asks which additional domain colors
+are needed beyond assigned roles and what app icon/logo lockup should exist
+beyond fruit and wordmark. Current tokens include domain accents such as
+automation pink and mixer blue not listed in the design reference's role
+set. The installed desktop uses the colorful Split Fruit icon
+(`apps/desktop/src-tauri/icons/app-icon.svg`), while the visual guide says
+to use a fruit/leaf line mark for the in-app wordmark and to leave installed
+packaging assets alone; the reference sheet shows `model fb-01` branding.
+New audio/release/artwork surfaces have no assigned colors or icons yet.
+
+**Recommendation (not a decision):** Reuse existing role colors and neutral
+markers unless a new domain truly needs meaning-bearing color; keep installed
+packaging assets unchanged for now; add new drawings/colors only to the
+documented inventory before use.
+
+### DS-9. Is dark mode still wanted, and when?
+
+**Question:** Should dark mode remain a deliberate future theme to schedule,
+or should Fruitboard stay light-only for the foreseeable product?
+
+**Context:** `DEVELOPMENT.md` says dark mode remains a deliberate future
+theme. The current approved visual direction is a light enclosure with a
+black drawing surface inside figures; the current shipped tokens are still
+dark graphite, and the visual unification guide sets a light scheme with no
+theme toggle or `prefers-color-scheme` handling. No owner decision confirms
+removing the dark theme permanently or scheduling dark mode later.
+
+**Recommendation (not a decision):** Ship light-only now as the guide
+directs, keep dark mode deferred as a separate future theme preserving
+semantic token names and contrast gates, and confirm that replacing the
+current dark graphite theme is intended.
+
+### DS-10. What is the release bar for visual unification and the 19 open accessibility findings?
+
+**Question:** Should all 19 accessibility audit findings and the full
+five-step visual unification (including rendered axe, keyboard,
+screen-reader/NVDA, forced-colors, reduced-motion, and installed Luna
+evidence) be completed before any new Phase 7/8 UI ships or before a public
+release, or can those land later?
+
+**Context:** The 2026-12-14 accessibility audit records 19 findings (1 high,
+8 medium, 10 low) across shell, Library, Board, Plugins, Preferences, and
+async actions; current axe tests exclude contrast checks and rendered
+screen-reader/installed observations are outstanding. The visual unification
+guide says implement in five steps, complete accessibility as each component
+changes, and close the audit across the assembled app in step 5; it also
+says component tests alone cannot close the audit. No phase/release gate
+currently names this closure explicitly, and the source audit made no real
+screen-reader session.
+
+**Recommendation (not a decision):** Treat the 19 findings and rendered
+accessibility checks as a required program that lands with each touched
+component and closes before new UI-heavy phases and before public release;
+record installed Windows WebView2/NVDA and rendered contrast evidence
+separately from component tests.
+
+### DS-11. Should app-authored English copy be lowercase or sentence case?
+
+**Question:** Is the app-authored copy policy all lowercase for headings and
+controls (as the newer design reference and visual guide specify), or
+sentence case (as the Board proposal and current UI use)?
+
+**Context:** The board visual proposal says to keep labels in sentence case,
+and current app copy uses sentence/title case with CSS uppercase transforms
+on some labels. The design system reference and visual unification guide
+say to use lowercase English for app-authored headings and controls,
+preserving proper names, FL Studio, technical abbreviations, the five stage
+spellings, and user-entered text, including placeholders, tooltips,
+validation, accessible names, and live messages. English-only/no-Portuguese/
+no-emoji is settled; casing is contradictory across documents and would
+change almost every visible string and copy test.
+
+**Recommendation (not a decision):** Follow the newer visual unification
+guide (lowercase app-authored copy with stated exceptions) and remove CSS
+uppercase transforms; if you prefer sentence case, amend the guide before
+implementation.
+
+### DS-12. Are the current loading, empty, error, and offline state definitions complete, including missing-ID Detail?
+
+**Question:** Do the documented state matrices cover every state you want,
+and should a missing/unknown project ID be a distinct Project Detail state
+from an empty ID, with clear return actions?
+
+**Context:** The design reference still asks which error and loading states
+are needed beyond scan and verify; the Board, Library, Detail, and visual
+guide define detailed state matrices. Today an empty or unknown/deleted
+project ID renders the same "Project not found" component, while the visual
+guide asks to keep loading, disconnected, missing ID, failed read, and
+retained same-file refresh distinct; Home, Preferences, startup, and fatal
+error states are also covered by separate implementation steps. Artwork
+loading/error states remain deferred with artwork.
+
+**Recommendation (not a decision):** Adopt the state matrices already
+specified by the Board/Library/Detail/visual documents, distinguish
+missing/unknown IDs from invalid/empty IDs with clear return actions, and
+keep artwork states out until artwork is approved.
+
+## 10. Privacy and diagnostics
+
+### PD-1. Should telemetry, crash reporting, or redacted diagnostic export ever exist?
+
+**Question:** Do you want Fruitboard to keep telemetry, crash reporting, and
+diagnostic export completely absent, or plan an explicit opt-in support path
+(such as a redacted log preview/export) later?
+
+**Context:** `SECURITY.md` privacy defaults say telemetry is disabled and
+absent, crash reporting is absent (any future service must be explicit
+opt-in), and there is no diagnostic export command; any future export must
+default to the already-redacted log with preview and confirmation and must
+not include paths, project notes, parser payloads, or plugin state. No
+telemetry or crash reporting service exists.
+
+**Recommendation (not a decision):** Keep telemetry and crash reporting
+absent; if support diagnostics are requested later, limit them to an explicit
+local, previewed export of already-redacted logs with no automatic upload.
