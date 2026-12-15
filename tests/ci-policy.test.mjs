@@ -57,7 +57,7 @@ test("workflow permissions and third-party execution fail closed", () => {
     "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
-    "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2",
+    "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
   ]);
   assert.ok(actionReferences.length > 0);
   for (const reference of actionReferences) {
