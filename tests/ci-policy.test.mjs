@@ -86,7 +86,7 @@ test("workflow permissions and third-party execution fail closed", () => {
 test("security workflows stay pinned, read-only, and informational", () => {
   const approvedSecurityActionReferences = new Set([
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-    "actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294",
+    "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec",
     "github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
     "github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
   ]);

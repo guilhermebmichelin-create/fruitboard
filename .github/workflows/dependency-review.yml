@@ -4,9 +4,9 @@
 # is unchanged. The existing lockfile privacy/RustSec checks remain in
 # place.
 #
-# Action SHA provenance (verified 2026-09-29 via the GitHub API):
-# - actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
-#   = tag v5.0.0 (merge commit, 2026-05-08).
+# Action SHA provenance (verified via the GitHub API):
+# - actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+#   = tag v5.0.1 (merge commit, 2026-11-17; verified 2026-12-14).
 # - actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 is the pin
 #   already reviewed and allowlisted for foundation.yml.
 name: Dependency Review
@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Review dependency changes
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           fail-on-severity: high
           comment-summary-in-pr: never
