@@ -26,7 +26,6 @@ import {
   formatBoardTime,
   formatBoardTimePrecise,
   formatFlTime,
-  formatTaskDueDate,
   formatTaskSummary,
   groupBoardProjects,
   isBoardStale,
@@ -34,12 +33,9 @@ import {
   mergeSharedBoardFields,
   nextStageId,
   normalizeBoardTag,
-  parseTaskDueDateInput,
   progressSegments,
   PROJECT_NOTE_BODY_MAX_LENGTH,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
-  PROJECT_TASK_NOTES_MAX_LENGTH,
-  PROJECT_TASK_TITLE_MAX_LENGTH,
   sortBoardProjects,
   type BoardAdapter,
   type BoardData,
@@ -55,8 +51,8 @@ import {
   type BoardStageCount,
   type JournalEntry,
   type JournalRevision,
-  type ProjectTask,
 } from "./contracts";
+import { ProjectTaskChecklist } from "./ProjectTaskChecklist";
 import type { TimelineReader } from "./timeline";
 import { TimelineSection } from "./TimelineSection";
 
@@ -2477,15 +2473,6 @@ function JournalHistoryView({
   );
 }
 
-type TaskLoadState = "loading" | "error" | "ready";
-
-/**
- * One project's ordered checklist with its completion summary. The list
- * loads when the section opens; every mutation reply replaces the local
- * rows, so the visible order and the "N of M done" summary always reflect
- * the last committed write. Order changes use keyboard-operable Move
- * up/down buttons that rewrite the whole order in one call.
- */
 function ProjectTaskList({
   adapter,
   project,
@@ -2494,208 +2481,9 @@ function ProjectTaskList({
   readonly project: BoardProject;
 }) {
   const [open, setOpen] = useState(false);
-  const [loadState, setLoadState] = useState<TaskLoadState>("loading");
-  const [attempt, setAttempt] = useState(0);
-  const [tasks, setTasks] = useState<readonly ProjectTask[]>([]);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState(false);
-  const [addingTitle, setAddingTitle] = useState("");
-  const [addingNotes, setAddingNotes] = useState("");
-  const [addingDue, setAddingDue] = useState("");
-  const [addError, setAddError] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editNotes, setEditNotes] = useState("");
-  const [editDue, setEditDue] = useState("");
-  const [editError, setEditError] = useState<string | null>(null);
-  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
-    null,
-  );
-
+  const [summary, setSummary] = useState<string | null>(null);
   const panelId = `board-tasks-${project.locationId}`;
   const toggleId = `board-tasks-toggle-${project.locationId}`;
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    void adapter.listProjectTasks(project.projectFileId).then(
-      (list) => {
-        if (!active) return;
-        setTasks(list.tasks);
-        setLoadState("ready");
-      },
-      () => {
-        if (active) setLoadState("error");
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [adapter, open, attempt, project.projectFileId]);
-
-  const completedCount = tasks.filter(
-    (task) => task.completedAtMs !== null,
-  ).length;
-  const summary =
-    loadState === "ready"
-      ? ` · ${formatTaskSummary(tasks.length, completedCount)}`
-      : "";
-
-  const markPending = (key: string) =>
-    setPending((current) => new Set(current).add(key));
-  const clearPending = (key: string) =>
-    setPending((current) => {
-      const next = new Set(current);
-      next.delete(key);
-      return next;
-    });
-
-  const toggleTask = async (task: ProjectTask) => {
-    markPending(task.id);
-    setActionError(null);
-    try {
-      const updated = await adapter.setTaskCompleted(
-        task.id,
-        task.completedAtMs === null,
-      );
-      setTasks((current) =>
-        current.map((item) => (item.id === updated.id ? updated : item)),
-      );
-      setStatusMessage(
-        updated.completedAtMs === null
-          ? `"${updated.title}" reopened.`
-          : `"${updated.title}" done.`,
-      );
-    } catch {
-      setActionError("The task could not be updated. Try again.");
-    } finally {
-      clearPending(task.id);
-    }
-  };
-
-  const moveTask = async (taskId: string, direction: -1 | 1) => {
-    const index = tasks.findIndex((task) => task.id === taskId);
-    const swap = index + direction;
-    if (index === -1 || swap < 0 || swap >= tasks.length) return;
-    const reordered = [...tasks];
-    const current = reordered[index];
-    const other = reordered[swap];
-    if (current === undefined || other === undefined) return;
-    reordered[index] = other;
-    reordered[swap] = current;
-    markPending(taskId);
-    setActionError(null);
-    try {
-      const list = await adapter.reorderProjectTasks(
-        project.projectFileId,
-        reordered.map((task) => task.id),
-      );
-      setTasks(list.tasks);
-      setStatusMessage(
-        `"${current.title}" moved ${direction === -1 ? "up" : "down"}.`,
-      );
-    } catch {
-      setActionError("The order could not be saved. Try again.");
-    } finally {
-      clearPending(taskId);
-    }
-  };
-
-  const submitAdd = async (event: { preventDefault(): void }) => {
-    event.preventDefault();
-    if (addingTitle.trim() === "") {
-      setAddError("Enter a title for the task.");
-      return;
-    }
-    let dueDateMs: number | null;
-    try {
-      dueDateMs = parseTaskDueDateInput(addingDue);
-    } catch {
-      setAddError("Enter a due date like 2026-12-20, or leave it blank.");
-      return;
-    }
-    setAdding(true);
-    setAddError(null);
-    setActionError(null);
-    try {
-      const created = await adapter.addProjectTask(project.projectFileId, {
-        title: addingTitle,
-        notes: addingNotes,
-        dueDateMs,
-      });
-      setTasks((current) => [...current, created]);
-      setAddingTitle("");
-      setAddingNotes("");
-      setAddingDue("");
-      setStatusMessage(`"${created.title}" added.`);
-    } catch {
-      setActionError("The task could not be added. Try again.");
-    } finally {
-      setAdding(false);
-    }
-  };
-
-  const startEditing = (task: ProjectTask) => {
-    setEditingId(task.id);
-    setEditTitle(task.title);
-    setEditNotes(task.notes);
-    setEditDue(formatTaskDueDate(task.dueDateMs));
-    setEditError(null);
-    setConfirmingDeleteId(null);
-  };
-
-  const submitEdit = async (event: { preventDefault(): void }) => {
-    event.preventDefault();
-    if (editingId === null) return;
-    if (editTitle.trim() === "") {
-      setEditError("Enter a title for the task.");
-      return;
-    }
-    let dueDateMs: number | null;
-    try {
-      dueDateMs = parseTaskDueDateInput(editDue);
-    } catch {
-      setEditError("Enter a due date like 2026-12-20, or leave it blank.");
-      return;
-    }
-    markPending(editingId);
-    setEditError(null);
-    setActionError(null);
-    try {
-      const updated = await adapter.updateProjectTask(editingId, {
-        title: editTitle,
-        notes: editNotes,
-        dueDateMs,
-      });
-      setTasks((current) =>
-        current.map((item) => (item.id === updated.id ? updated : item)),
-      );
-      setEditingId(null);
-      setStatusMessage(`"${updated.title}" saved.`);
-    } catch {
-      setEditError("The task could not be saved. Try again.");
-    } finally {
-      if (editingId !== null) clearPending(editingId);
-    }
-  };
-
-  const deleteTask = async (taskId: string) => {
-    markPending(taskId);
-    setActionError(null);
-    try {
-      const deletedId = await adapter.deleteProjectTask(taskId);
-      setTasks((current) => current.filter((item) => item.id !== deletedId));
-      setConfirmingDeleteId(null);
-      if (editingId === taskId) setEditingId(null);
-      setStatusMessage("Task deleted.");
-    } catch {
-      setActionError("The task could not be deleted. Try again.");
-    } finally {
-      clearPending(taskId);
-    }
-  };
 
   return (
     <>
@@ -2706,11 +2494,13 @@ function ProjectTaskList({
         className="library-button library-button--secondary board-card__action"
         type="button"
         onClick={() => {
-          if (!open) setLoadState("loading");
+          if (!open) setSummary(null);
           setOpen(!open);
         }}
       >
-        {open ? "Hide tasks" : `Tasks${summary}`}
+        {open
+          ? "Hide tasks"
+          : `Tasks${summary === null ? "" : ` ? ${summary}`}`}
       </button>
       {open && (
         <section
@@ -2718,277 +2508,15 @@ function ProjectTaskList({
           className="board-card__tasks"
           id={panelId}
         >
-          {loadState === "loading" && <p role="status">Loading tasks…</p>}
-          {loadState === "error" && (
-            <>
-              <p className="library-inline-error" role="alert">
-                The checklist could not be loaded.
-              </p>
-              <button
-                className="library-button library-button--secondary"
-                type="button"
-                onClick={() => {
-                  setLoadState("loading");
-                  setAttempt((count) => count + 1);
-                }}
-              >
-                Try again
-              </button>
-            </>
-          )}
-          {loadState === "ready" && (
-            <>
-              <p className="board-card__tasks-summary">
-                {tasks.length === 0
-                  ? "No tasks yet."
-                  : formatTaskSummary(tasks.length, completedCount)}
-              </p>
-              {statusMessage !== null && <p role="status">{statusMessage}</p>}
-              {actionError !== null && (
-                <p className="library-inline-error" role="alert">
-                  {actionError}
-                </p>
-              )}
-              {tasks.length > 0 && (
-                <ul className="board-card__tasks-list">
-                  {tasks.map((task, index) => {
-                    const busy = pending.has(task.id);
-                    const completed = task.completedAtMs !== null;
-                    const checkboxId = `board-task-check-${project.locationId}-${task.id}`;
-                    return (
-                      <li
-                        key={task.id}
-                        className="board-card__task"
-                        data-completed={completed ? "true" : undefined}
-                      >
-                        <label
-                          className="board-card__task-label"
-                          htmlFor={checkboxId}
-                        >
-                          <input
-                            id={checkboxId}
-                            type="checkbox"
-                            checked={completed}
-                            disabled={busy}
-                            onChange={() => void toggleTask(task)}
-                          />
-                          <span
-                            className={
-                              completed
-                                ? "board-card__task-title board-card__task-title--done"
-                                : "board-card__task-title"
-                            }
-                          >
-                            {task.title}
-                          </span>
-                        </label>
-                        {task.notes !== "" && (
-                          <p className="board-card__task-notes">{task.notes}</p>
-                        )}
-                        {task.dueDateMs !== null && (
-                          <p className="board-card__task-due">
-                            Due {formatTaskDueDate(task.dueDateMs)}
-                          </p>
-                        )}
-                        <div className="board-card__task-buttons">
-                          <button
-                            className="library-button library-button--secondary"
-                            disabled={busy || index === 0}
-                            type="button"
-                            aria-label={`Move ${task.title} up`}
-                            onClick={() => void moveTask(task.id, -1)}
-                          >
-                            Up
-                          </button>
-                          <button
-                            className="library-button library-button--secondary"
-                            disabled={busy || index === tasks.length - 1}
-                            type="button"
-                            aria-label={`Move ${task.title} down`}
-                            onClick={() => void moveTask(task.id, 1)}
-                          >
-                            Down
-                          </button>
-                          <button
-                            className="library-button library-button--secondary"
-                            disabled={busy}
-                            type="button"
-                            onClick={() => startEditing(task)}
-                          >
-                            Edit
-                          </button>
-                          {confirmingDeleteId === task.id ? (
-                            <>
-                              <button
-                                className="library-button library-button--secondary"
-                                disabled={busy}
-                                type="button"
-                                onClick={() => void deleteTask(task.id)}
-                              >
-                                Confirm delete
-                              </button>
-                              <button
-                                className="library-button library-button--secondary"
-                                disabled={busy}
-                                type="button"
-                                onClick={() => setConfirmingDeleteId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              className="library-button library-button--secondary"
-                              disabled={busy}
-                              type="button"
-                              onClick={() => {
-                                setConfirmingDeleteId(task.id);
-                                setEditingId(null);
-                              }}
-                            >
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                        {editingId === task.id && (
-                          <form
-                            className="board-card__task-edit"
-                            noValidate
-                            onSubmit={(event) => void submitEdit(event)}
-                          >
-                            <label
-                              className="board-card__field"
-                              htmlFor={`board-task-edit-title-${project.locationId}-${task.id}`}
-                            >
-                              <span>Task title</span>
-                              <input
-                                id={`board-task-edit-title-${project.locationId}-${task.id}`}
-                                maxLength={PROJECT_TASK_TITLE_MAX_LENGTH}
-                                type="text"
-                                value={editTitle}
-                                onChange={(event) =>
-                                  setEditTitle(event.target.value)
-                                }
-                              />
-                            </label>
-                            <label
-                              className="board-card__field"
-                              htmlFor={`board-task-edit-notes-${project.locationId}-${task.id}`}
-                            >
-                              <span>Task notes</span>
-                              <textarea
-                                id={`board-task-edit-notes-${project.locationId}-${task.id}`}
-                                maxLength={PROJECT_TASK_NOTES_MAX_LENGTH}
-                                rows={3}
-                                value={editNotes}
-                                onChange={(event) =>
-                                  setEditNotes(event.target.value)
-                                }
-                              />
-                            </label>
-                            <label
-                              className="board-card__field"
-                              htmlFor={`board-task-edit-due-${project.locationId}-${task.id}`}
-                            >
-                              <span>Due date</span>
-                              <input
-                                id={`board-task-edit-due-${project.locationId}-${task.id}`}
-                                type="date"
-                                value={editDue}
-                                onChange={(event) =>
-                                  setEditDue(event.target.value)
-                                }
-                              />
-                            </label>
-                            {editError !== null && (
-                              <p className="board-card__error" role="alert">
-                                {editError}
-                              </p>
-                            )}
-                            <div className="board-card__task-buttons">
-                              <button
-                                className="library-button library-button--primary"
-                                disabled={busy}
-                                type="submit"
-                              >
-                                Save task
-                              </button>
-                              <button
-                                className="library-button library-button--secondary"
-                                disabled={busy}
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </form>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              <form
-                className="board-card__task-add"
-                noValidate
-                onSubmit={(event) => void submitAdd(event)}
-              >
-                <label
-                  className="board-card__field"
-                  htmlFor={`board-task-add-title-${project.locationId}`}
-                >
-                  <span>New task title</span>
-                  <input
-                    id={`board-task-add-title-${project.locationId}`}
-                    maxLength={PROJECT_TASK_TITLE_MAX_LENGTH}
-                    placeholder="Tighten the low end"
-                    type="text"
-                    value={addingTitle}
-                    onChange={(event) => setAddingTitle(event.target.value)}
-                  />
-                </label>
-                <label
-                  className="board-card__field"
-                  htmlFor={`board-task-add-notes-${project.locationId}`}
-                >
-                  <span>Notes (optional)</span>
-                  <textarea
-                    id={`board-task-add-notes-${project.locationId}`}
-                    maxLength={PROJECT_TASK_NOTES_MAX_LENGTH}
-                    placeholder="Reference mix, bypass chain"
-                    rows={2}
-                    value={addingNotes}
-                    onChange={(event) => setAddingNotes(event.target.value)}
-                  />
-                </label>
-                <label
-                  className="board-card__field"
-                  htmlFor={`board-task-add-due-${project.locationId}`}
-                >
-                  <span>Due date (optional)</span>
-                  <input
-                    id={`board-task-add-due-${project.locationId}`}
-                    type="date"
-                    value={addingDue}
-                    onChange={(event) => setAddingDue(event.target.value)}
-                  />
-                </label>
-                {addError !== null && (
-                  <p className="board-card__error" role="alert">
-                    {addError}
-                  </p>
-                )}
-                <button
-                  className="library-button library-button--primary"
-                  disabled={adding}
-                  type="submit"
-                >
-                  {adding ? "Adding…" : "Add task"}
-                </button>
-              </form>
-            </>
-          )}
+          <ProjectTaskChecklist
+            adapter={adapter}
+            idPrefix="board"
+            project={project}
+            variant="board"
+            onSummaryChange={(total, completed, ready) =>
+              setSummary(ready ? formatTaskSummary(total, completed) : null)
+            }
+          />
         </section>
       )}
     </>
