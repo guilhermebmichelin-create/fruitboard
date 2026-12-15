@@ -11,7 +11,7 @@ describe("StartupViewPreference", () => {
 
     const select = await screen.findByRole("combobox");
     const saveButton = screen.getByRole("button", {
-      name: "Save preference",
+      name: "save preference",
     });
     if (
       !(select instanceof HTMLSelectElement) ||
@@ -20,7 +20,7 @@ describe("StartupViewPreference", () => {
       throw new Error("preference controls should use native form elements");
     }
     expect(select.value).toBe("home");
-    expect(screen.getByText("Home is the default startup view.")).toBeTruthy();
+    expect(screen.getByText("home is the default startup view.")).toBeTruthy();
     expect(saveButton.disabled).toBe(true);
   });
 
@@ -29,18 +29,18 @@ describe("StartupViewPreference", () => {
     const platform = createFakePlatform();
     render(<StartupViewPreference platform={platform} />);
     const select = await screen.findByRole("combobox", {
-      name: "Open Fruitboard on",
+      name: "open Fruitboard on",
     });
 
     await user.selectOptions(select, "library");
     await user.tab();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Save preference" }),
+      screen.getByRole("button", { name: "save preference" }),
     );
     await user.keyboard("{Enter}");
 
     expect((await screen.findByRole("status")).textContent).toContain(
-      "Startup view saved.",
+      "startup view saved.",
     );
     await expect(platform.getStartupView()).resolves.toEqual({
       startupView: "library",
@@ -64,14 +64,14 @@ describe("StartupViewPreference", () => {
     render(<StartupViewPreference platform={platform} />);
 
     expect(screen.getByRole("status").textContent).toContain(
-      "Loading your preference",
+      "loading your preference",
     );
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Your existing preference was not changed.",
+      "your existing preference was not changed.",
     );
     expect(document.body.textContent).not.toContain("private-master.flp");
 
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "try again" }));
 
     const select = await screen.findByRole("combobox");
     if (!(select instanceof HTMLSelectElement)) {
@@ -94,10 +94,10 @@ describe("StartupViewPreference", () => {
     const select = await screen.findByRole("combobox");
 
     await user.selectOptions(select, "board");
-    await user.click(screen.getByRole("button", { name: "Save preference" }));
+    await user.click(screen.getByRole("button", { name: "save preference" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Fruitboard could not save this preference. Try again.",
+      "Fruitboard could not save this preference. try again.",
     );
     expect((select as HTMLSelectElement).value).toBe("board");
     expect(document.body.textContent).not.toContain("Bearer");

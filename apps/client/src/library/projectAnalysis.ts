@@ -86,52 +86,52 @@ export function parseProjectAnalysis(value: unknown): ProjectAnalysis {
 export const ANALYSIS_LABELS: Readonly<
   Record<ProjectAnalysis["state"], string>
 > = {
-  not_reported: "No analysis attempt reported",
-  not_current: "No status for this scanned file",
-  queued: "Waiting for analysis",
-  running: "Reading project",
-  complete: "Analysis finished",
-  unsupported: "Saved build unsupported",
-  failed: "Analysis failed",
-  cancelled: "Analysis cancelled",
-  stale: "Source changed",
+  not_reported: "no analysis attempt reported",
+  not_current: "no status for this scanned file",
+  queued: "waiting for analysis",
+  running: "reading project",
+  complete: "analysis finished",
+  unsupported: "saved build unsupported",
+  failed: "analysis failed",
+  cancelled: "analysis cancelled",
+  stale: "source changed",
 };
 export const ANALYSIS_NOTES: Readonly<
   Record<ProjectAnalysis["state"], string>
 > = {
   not_reported:
-    "No matching attempt was recorded for this file. Saved facts may have been read by an older version of Fruitboard or through another file location.",
+    "no matching attempt was recorded for this file. saved facts may have been read by an older version of Fruitboard or through another file location.",
   not_current:
-    "The file is missing, changed, or no longer available through this folder. Refresh the Library before checking again.",
+    "the file is missing, changed, or no longer available through this folder. refresh the library before checking again.",
   queued:
-    "An attempt is waiting. This saved state does not confirm that analysis is currently active.",
+    "an attempt is waiting. this saved state does not confirm that analysis is currently active.",
   running:
-    "An attempt was recorded as reading this file. This saved state does not confirm that it is still running.",
+    "an attempt was recorded as reading this file. this saved state does not confirm that it is still running.",
   complete:
-    "The recorded attempt finished. Only supported fields can be shown.",
+    "the recorded attempt finished. only supported fields can be shown.",
   unsupported:
-    "The saved FL Studio build is outside the parser's verified support. No new project facts were published by this attempt.",
-  failed: "The recorded attempt could not produce new project facts.",
+    "the saved FL Studio build is outside the parser's verified support. no new project facts were published by this attempt.",
+  failed: "the recorded attempt could not produce new project facts.",
   cancelled:
-    "The recorded attempt was cancelled before publishing new project facts.",
+    "the recorded attempt was cancelled before publishing new project facts.",
   stale:
-    "The file changed during analysis. That attempt cannot provide current project facts.",
+    "the file changed during analysis. that attempt cannot provide current project facts.",
 };
 export const ANALYSIS_REASONS: Readonly<
   Record<NonNullable<ProjectAnalysis["reason"]>, string>
 > = {
   interrupted:
-    "Analysis was interrupted. Its started attempts still count toward the limit.",
+    "analysis was interrupted. its started attempts still count toward the limit.",
   source_unavailable:
-    "The file could not be read through its approved local folder.",
-  source_changed: "The file changed while it was being read.",
-  parser_unavailable: "The project reader could not complete its response.",
+    "the file could not be read through its approved local folder.",
+  source_changed: "the file changed while it was being read.",
+  parser_unavailable: "the project reader could not complete its response.",
   invalid_result:
-    "The project reader returned a result that could not be accepted safely.",
-  cancelled: "Cancellation was recorded for this attempt.",
+    "the project reader returned a result that could not be accepted safely.",
+  cancelled: "cancellation was recorded for this attempt.",
   unsupported_version:
-    "This saved FL Studio build has not been verified for project analysis.",
-  resource_limit: "The project exceeds a supported analysis limit.",
-  invalid_file: "The saved project data could not be understood safely.",
-  unclassified: "A problem was recorded without a supported explanation.",
+    "this saved FL Studio build has not been verified for project analysis.",
+  resource_limit: "the project exceeds a supported analysis limit.",
+  invalid_file: "the saved project data could not be understood safely.",
+  unclassified: "a problem was recorded without a supported explanation.",
 };

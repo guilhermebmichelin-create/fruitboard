@@ -126,12 +126,12 @@ export function StartupRouter({
         >
           <ProjectDetailCorner className="projected-frame__corner" />
           <div role="alert">
-            <p className="eyebrow">Startup preference</p>
+            <p className="eyebrow">startup preference</p>
             <h1 id="startup-error-title" tabIndex={-1}>
-              Startup preference unavailable
+              startup preference unavailable
             </h1>
             <p>
-              Fruitboard could not read your preferred page. Your saved data was
+              Fruitboard could not read your preferred page. your saved data was
               not changed.
             </p>
           </div>
@@ -144,14 +144,14 @@ export function StartupRouter({
               }}
               type="button"
             >
-              Try again
+              try again
             </button>
             <button
               className="shallow-key startup-gate__secondary"
               onClick={() => setState({ kind: "ready", startupView: "home" })}
               type="button"
             >
-              Open Home
+              open home
             </button>
           </div>
         </section>
@@ -170,12 +170,12 @@ export function StartupRouter({
         className="startup-gate__panel shell-state-frame projected-frame"
       >
         <ProjectDetailCorner className="projected-frame__corner" />
-        <p className="eyebrow">Local preference</p>
+        <p className="eyebrow">local preference</p>
         <h1 id="startup-loading-title" tabIndex={-1}>
-          Opening Fruitboard
+          opening Fruitboard
         </h1>
         <p aria-live="polite" role="status">
-          Loading your startup view…
+          loading your startup view…
         </p>
       </section>
     </main>

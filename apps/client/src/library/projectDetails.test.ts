@@ -35,7 +35,7 @@ describe("typed project details", () => {
         value: "18446744073709551615",
         explanation: null,
       }),
-    ).toBe("Outside the supported date range");
+    ).toBe("outside the supported date range");
     expect(formatProjectFact(details.facts[3]!)).toBe(
       "2026-01-02 03:04:05.123 (local)",
     );
@@ -168,7 +168,7 @@ describe("typed project details", () => {
       identity,
     );
     expect(result).toEqual(details);
-    expect(channelLabel("")).toBe("Empty saved label");
+    expect(channelLabel("")).toBe("empty saved label");
     expect(channelLabel("Lead\n\u202eName")).toBe("Lead\\u000a\\u202eName");
     expect(channelLabel("鼓 / Bass 🎵")).toBe("鼓 / Bass 🎵");
     const empty = {
@@ -222,7 +222,7 @@ describe("typed project details", () => {
         instrument: {
           status: "unsupported",
           value: "3x Osc",
-          explanation: "Unknown",
+          explanation: "unknown",
         },
       }));
     },

@@ -86,7 +86,7 @@ type ActionState =
 const terminalStates = new Set(["cancelled", "failed", "interrupted"]);
 
 const cancelUnavailableMessage =
-  "The scan could not be cancelled safely. Refresh and try again.";
+  "the scan could not be cancelled safely. refresh and try again.";
 
 const restartPaginationCooldownMs = 250;
 const activeScanRefreshIntervalMs = 5_000;
@@ -106,25 +106,25 @@ type RuntimeHealthRefresh = {
 
 const scanErrorMessages: Readonly<Record<ScanErrorCode, string>> = {
   access_denied:
-    "The folder could not be read. Previous committed results were kept.",
+    "the folder could not be read. previous committed results were kept.",
   unavailable:
-    "The folder is unavailable. Previous committed results were kept.",
+    "the folder is unavailable. previous committed results were kept.",
   unsupported:
-    "This folder is not supported for scanning yet. Previous committed results were kept.",
+    "this folder is not supported for scanning yet. previous committed results were kept.",
   resource_limit:
-    "The scan reached a safe resource limit. Previous committed results were kept.",
-  conflict: "The scan state changed. Refresh the status and try again.",
+    "the scan reached a safe resource limit. previous committed results were kept.",
+  conflict: "the scan state changed. refresh the status and try again.",
   not_found:
-    "That folder is no longer tracked. Refresh Preferences to confirm.",
-  cancelled: "The scan was cancelled. No new results were published.",
+    "that folder is no longer tracked. refresh preferences to confirm.",
+  cancelled: "the scan was cancelled. no new results were published.",
   internal:
-    "The scan could not complete safely. Previous committed results were kept.",
+    "the scan could not complete safely. previous committed results were kept.",
 };
 
 const formatDateTime = (value: string | null): string => {
-  if (value === null) return "Never";
+  if (value === null) return "never";
   const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return "Unavailable";
+  if (Number.isNaN(date.valueOf())) return "unavailable";
   return `${new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -136,26 +136,26 @@ const formatBytes = (bytes: DecimalString): string => {
   try {
     return formatByteSizeDecimal(bytes);
   } catch {
-    return "Unavailable";
+    return "unavailable";
   }
 };
 
 const formatAvailability = (
   availability: ScanStatus["root"]["availability"],
 ) => {
-  if (availability === "available") return "Available";
-  if (availability === "unavailable") return "Unavailable";
-  return "Availability unknown";
+  if (availability === "available") return "available";
+  if (availability === "unavailable") return "unavailable";
+  return "availability unknown";
 };
 
 const formatExecution = (status: ScanStatus): string => {
-  if (status.state === "idle") return "Not scanned yet";
-  if (status.state === "queued") return "Queued";
-  if (status.state === "running") return "Running";
-  if (status.state === "completed") return "Completed";
-  if (status.state === "cancelled") return "Cancelled";
-  if (status.state === "failed") return "Failed";
-  return "Interrupted";
+  if (status.state === "idle") return "not scanned yet";
+  if (status.state === "queued") return "queued";
+  if (status.state === "running") return "running";
+  if (status.state === "completed") return "completed";
+  if (status.state === "cancelled") return "cancelled";
+  if (status.state === "failed") return "failed";
+  return "interrupted";
 };
 
 const rootControlName = (
@@ -205,20 +205,20 @@ function LibraryIntegrationDisabled({
         <FolderSearchIcon className="app-icon app-icon--large" />
       </div>
       <p className="eyebrow">
-        {featureDisabled ? "Build capability" : "Desktop adapter"}
+        {featureDisabled ? "build capability" : "desktop adapter"}
       </p>
       <h2 id="library-disabled-title" tabIndex={-1}>
         {featureDisabled
-          ? "Library scanning is not enabled in this build"
-          : "Library scanning is not enabled"}
+          ? "library scanning is not enabled in this build"
+          : "library scanning is not enabled"}
       </h2>
       <p className="state-panel__description">
         {featureDisabled
-          ? "The library list and scan controls are unavailable here."
-          : "The desktop scanning adapter is not connected in this build. The library list and scan controls are unavailable here."}
+          ? "the library list and scan controls are unavailable here."
+          : "the desktop scanning adapter is not connected in this build. the library list and scan controls are unavailable here."}
       </p>
       <Link className="inline-action" to="/preferences">
-        Review scan roots
+        review scan roots
       </Link>
     </section>
   );
@@ -499,7 +499,7 @@ function ConnectedLibraryPage({
       setExplorerSnapshot(null);
       setPaginationNotice(
         notice ??
-          "The committed Library snapshot changed. Pagination restarted at page 1.",
+          "the committed library snapshot changed. pagination restarted at page 1.",
       );
       setPageAttempt((attempt) => attempt + 1);
     },
@@ -659,7 +659,7 @@ function ConnectedLibraryPage({
             restoredSnapshotRef.current = null;
             if (page.snapshotId !== expectedSnapshot) {
               setPaginationNotice(
-                "The committed Library snapshot changed. Pagination restarted at page 1.",
+                "the committed library snapshot changed. pagination restarted at page 1.",
               );
             }
           }
@@ -675,7 +675,7 @@ function ConnectedLibraryPage({
           ) {
             restartPagination(
               isInvalidCursorError(error)
-                ? "The saved Library position was invalid. Pagination restarted at page 1."
+                ? "the saved library position was invalid. pagination restarted at page 1."
                 : undefined,
             );
             return;
@@ -910,7 +910,7 @@ function ConnectedLibraryPage({
     const count = pageState.page.records.length;
     const announcement =
       count === 0
-        ? "No projects to show."
+        ? "no projects to show."
         : `${count} committed ${count === 1 ? "location" : "locations"} on page ${pageNumber}`;
     const timer = window.setTimeout(() => {
       if (mounted.current) setPageAnnouncement(announcement);
@@ -949,7 +949,7 @@ function ConnectedLibraryPage({
     setActionState({
       kind: "working",
       rootId,
-      message: retry ? `Retrying ${name}…` : `Queueing a scan for ${name}…`,
+      message: retry ? `retrying ${name}…` : `queueing a scan for ${name}…`,
     });
     try {
       if (retry) {
@@ -1005,7 +1005,7 @@ function ConnectedLibraryPage({
         rootId,
         message:
           code === "unavailable"
-            ? "Scanning is unavailable. Restart Fruitboard to continue; saved Library results are still available."
+            ? "scanning is unavailable. restart Fruitboard to continue; saved library results are still available."
             : scanErrorMessages[code],
       });
       restoreFocus(
@@ -1040,7 +1040,7 @@ function ConnectedLibraryPage({
     setActionState({
       kind: "working",
       rootId,
-      message: `Cancelling the scan for ${name}…`,
+      message: `cancelling the scan for ${name}…`,
     });
     try {
       await adapter.cancelScan(status.jobId);
@@ -1273,8 +1273,8 @@ function ConnectedLibraryPage({
     const currentStatuses = statusState.statuses;
     if (currentStatuses.length === 0 || resolvedRootId === null) {
       setShellStatusCallback({
-        rootLabel: "No scan roots",
-        rootDetail: "Add a folder in Preferences",
+        rootLabel: "no scan roots",
+        rootDetail: "add a folder in preferences",
         lastScanAt: null,
         state: "idle",
       });
@@ -1333,13 +1333,13 @@ function ConnectedLibraryPage({
         className="library-page library-page--loading"
         data-library-state="loading"
       >
-        <p className="eyebrow">Committed file locations</p>
+        <p className="eyebrow">committed file locations</p>
         <div aria-hidden="true" className="library-loading-frame" />
         <h2 id="library-loading-title" tabIndex={-1}>
-          Loading your library
+          loading your library
         </h2>
         <p aria-live="polite" className="library-loading-copy" role="status">
-          Reading committed results and scan status…
+          reading committed results and scan status…
         </p>
       </section>
     );
@@ -1391,13 +1391,13 @@ function ConnectedLibraryPage({
     selectedStatus === null
       ? null
       : unavailableRootBusy
-        ? "A scan action is already in progress for this root."
+        ? "a scan action is already in progress for this root."
         : unavailableRootActiveScan
-          ? `A scan is already ${selectedStatus.state} for this root.`
+          ? `a scan is already ${selectedStatus.state} for this root.`
           : !selectedStatus.root.enabled
-            ? "Enable this root in Preferences."
+            ? "enable this root in preferences."
             : !runtimeAvailable
-              ? "Restart Fruitboard to resume scanning."
+              ? "restart Fruitboard to resume scanning."
               : null;
   const unavailableRootDisabled = unavailableRootDisabledReason !== null;
 
@@ -1419,7 +1419,7 @@ function ConnectedLibraryPage({
         <header className="library-index-heading">
           <h2 id="library-content-title">
             <LibraryIndexIcon className="app-icon" />
-            Project index
+            project index
           </h2>
           <div className="library-jumps">
             {selectedStatus && (
@@ -1430,7 +1430,7 @@ function ConnectedLibraryPage({
                 to="/library?view=plugins"
               >
                 <PluginSignalIcon className="app-icon app-icon--small" />
-                Plugins
+                plugins
               </Link>
             )}
             <button
@@ -1440,13 +1440,13 @@ function ConnectedLibraryPage({
               }
             >
               <ScanFrameIcon className="app-icon app-icon--small" />
-              Scan status
+              scan status
             </button>
           </div>
         </header>
         {renderContext === "review-harness" && (
           <span className="library-review-badge">
-            Review harness · fake adapter
+            review harness · fake adapter
           </span>
         )}
         {statusState.kind === "ready" && statuses.length > 0 && (
@@ -1454,7 +1454,7 @@ function ConnectedLibraryPage({
             <label className="index-field" htmlFor="library-root-select">
               <span>
                 <FolderFrameIcon className="app-icon app-icon--small" />
-                Scan root
+                scan root
               </span>
               <select
                 id="library-root-select"
@@ -1471,20 +1471,20 @@ function ConnectedLibraryPage({
             <label className="index-field" htmlFor="library-search">
               <span>
                 <SearchFrameIcon className="app-icon app-icon--small" />
-                Find a project
+                find a project
               </span>
               <input
                 id="library-search"
                 type="search"
                 ref={searchInput}
-                placeholder="Name or folder…"
+                placeholder="name or folder…"
                 maxLength={160}
                 value={searchDraft}
                 onChange={(event) => setSearchDraft(event.target.value)}
               />
             </label>
             <label className="index-field" htmlFor="library-presence">
-              <span>File status</span>
+              <span>file status</span>
               <select
                 id="library-presence"
                 value={view.presence ?? ""}
@@ -1497,15 +1497,15 @@ function ConnectedLibraryPage({
                   })
                 }
               >
-                <option value="">All files</option>
-                <option value="present">Present files</option>
-                <option value="missing">Missing files</option>
+                <option value="">all files</option>
+                <option value="present">present files</option>
+                <option value="missing">missing files</option>
               </select>
             </label>
             <label className="index-field" htmlFor="library-sort">
               <span>
                 <SortTicksIcon className="app-icon app-icon--small" />
-                Sort by
+                sort by
               </span>
               <select
                 id="library-sort"
@@ -1518,11 +1518,11 @@ function ConnectedLibraryPage({
                   })
                 }
               >
-                <option value="path">Folder order</option>
-                <option value="name">Name A–Z</option>
-                <option value="newest">Newest modified</option>
-                <option value="oldest">Oldest modified</option>
-                <option value="largest">Largest first</option>
+                <option value="path">folder order</option>
+                <option value="name">name a–z</option>
+                <option value="newest">newest modified</option>
+                <option value="oldest">oldest modified</option>
+                <option value="largest">largest first</option>
               </select>
             </label>
           </div>
@@ -1538,10 +1538,10 @@ function ConnectedLibraryPage({
           <AlertFrameIcon className="library-state-panel__icon" />
           <div role="alert">
             <h2 id="library-error-title" tabIndex={-1}>
-              Library results unavailable
+              library results unavailable
             </h2>
             <p>
-              The committed list could not be read. No files were marked
+              the committed list could not be read. no files were marked
               missing.
             </p>
           </div>
@@ -1555,7 +1555,7 @@ function ConnectedLibraryPage({
             }}
             type="button"
           >
-            Try again
+            try again
           </button>
         </section>
       )}
@@ -1568,7 +1568,7 @@ function ConnectedLibraryPage({
 
       {pageState.kind === "ready" && pageState.refreshError && (
         <p className="library-inline-error" role="alert">
-          The latest committed page could not be refreshed. Previous results
+          the latest committed page could not be refreshed. previous results
           remain unchanged.
         </p>
       )}
@@ -1582,10 +1582,10 @@ function ConnectedLibraryPage({
         >
           <FreshnessTicksIcon className="library-stale-banner__icon" />
           <div>
-            <h2 id="library-stale-title">Showing previous committed results</h2>
+            <h2 id="library-stale-title">showing previous committed results</h2>
             <p>
-              The current scan is not authoritative yet. Existing locations
-              remain visible with their last committed Present or Missing state;
+              the current scan is not authoritative yet. existing locations
+              remain visible with their last committed present or missing state;
               no new missing files are being inferred.
             </p>
           </div>
@@ -1594,7 +1594,7 @@ function ConnectedLibraryPage({
 
       {pageState.kind === "loading" &&
         !showEmptyForMissingRoots &&
-        resolvedRootId && <p role="status">Loading projects…</p>}
+        resolvedRootId && <p role="status">loading projects…</p>}
       {pageState.kind === "ready" &&
         filtered &&
         !pageHasRecords &&
@@ -1606,15 +1606,15 @@ function ConnectedLibraryPage({
           >
             <SearchFrameIcon className="library-state-panel__icon" />
             <h2 id="library-no-matches" tabIndex={-1}>
-              No matching projects
+              no matching projects
             </h2>
-            <p>Try another name, folder or file status.</p>
+            <p>try another name, folder or file status.</p>
             <button
               className="library-button library-button--secondary"
               type="button"
               onClick={clearFilters}
             >
-              Clear filters
+              clear filters
             </button>
           </section>
         )}
@@ -1633,13 +1633,13 @@ function ConnectedLibraryPage({
             )}
             <h2 id="library-empty-title" tabIndex={-1}>
               {rootUnavailable
-                ? "A scan root is unavailable"
-                : "No committed files yet"}
+                ? "a scan root is unavailable"
+                : "no committed files yet"}
             </h2>
             <p>
               {rootUnavailable
-                ? "The last committed results were not changed. Restore access or retry the root before expecting new locations."
-                : "Add and scan a root to discover FLP-named files. A run must complete authoritatively before anything is published here."}
+                ? "the last committed results were not changed. restore access or retry the root before expecting new locations."
+                : "add and scan a root to discover FLP-named files. a run must complete authoritatively before anything is published here."}
             </p>
             {rootUnavailable && selectedStatus !== null ? (
               <div className="library-state-panel__actions">
@@ -1649,7 +1649,7 @@ function ConnectedLibraryPage({
                       ? "library-unavailable-root-reason"
                       : undefined
                   }
-                  aria-label={`${unavailableRootRetry ? "Retry root" : "Scan root now"} ${rootControlName(selectedStatus, duplicateDisplayNames)}`}
+                  aria-label={`${unavailableRootRetry ? "retry root" : "scan root now"} ${rootControlName(selectedStatus, duplicateDisplayNames)}`}
                   className="library-button library-button--secondary"
                   disabled={unavailableRootDisabled}
                   onClick={() => {
@@ -1674,7 +1674,7 @@ function ConnectedLibraryPage({
                   type="button"
                 >
                   <RefreshFrameIcon className="library-button__icon" />
-                  {unavailableRootRetry ? "Retry root" : "Scan root now"}
+                  {unavailableRootRetry ? "retry root" : "scan root now"}
                 </button>
                 {unavailableRootDisabledReason !== null && (
                   <p
@@ -1688,7 +1688,7 @@ function ConnectedLibraryPage({
             ) : (
               !rootUnavailable && (
                 <Link className="inline-action" to="/preferences">
-                  Manage scan roots
+                  manage scan roots
                 </Link>
               )
             )}
@@ -1707,19 +1707,26 @@ function ConnectedLibraryPage({
                 ref={listHeadingReference}
                 tabIndex={-1}
               >
-                Project files
+                project files
               </h2>
             </div>
             <p>
               {page.records.length}{" "}
               {page.records.length === 1 ? "file" : "files"} on page{" "}
               {cursorHistory.length + 1}
-              {selectedRootLabel === null ? "" : ` in ${selectedRootLabel}`}
+              {selectedRootLabel === null ? (
+                ""
+              ) : (
+                <>
+                  {" in "}
+                  <bdi>{selectedRootLabel}</bdi>
+                </>
+              )}
             </p>
           </div>
 
           <ul
-            aria-label="Committed library file locations"
+            aria-label="committed library file locations"
             className="library-record-list"
           >
             {page.records.map((record) => (
@@ -1746,26 +1753,26 @@ function ConnectedLibraryPage({
           </ul>
 
           {(cursorHistory.length > 0 || page.nextCursor !== null) && (
-            <nav aria-label="Library pages" className="library-pagination">
+            <nav aria-label="library pages" className="library-pagination">
               <button
-                aria-label="Previous library page"
+                aria-label="previous library page"
                 className="library-button library-button--secondary"
                 disabled={cursorHistory.length === 0}
                 onClick={goToPreviousPage}
                 type="button"
               >
                 <PreviousTickIcon className="library-button__icon" />
-                Previous
+                previous
               </button>
-              <span aria-current="page">Page {cursorHistory.length + 1}</span>
+              <span aria-current="page">page {cursorHistory.length + 1}</span>
               <button
-                aria-label="Next library page"
+                aria-label="next library page"
                 className="library-button library-button--secondary"
                 disabled={page.nextCursor === null}
                 onClick={goToNextPage}
                 type="button"
               >
-                Next
+                next
                 <NextTickIcon className="library-button__icon" />
               </button>
             </nav>
@@ -1818,36 +1825,36 @@ function ConnectedLibraryPage({
           <div className="library-results__heading">
             <div>
               <h2 id="plugin-explorer-title" tabIndex={-1}>
-                Plugin Explorer
+                plugin explorer
               </h2>
             </div>
           </div>
           {statusState.kind === "loading" && (
             <p aria-busy="true" role="status">
-              Loading scan roots…
+              loading scan roots…
             </p>
           )}
           {statusState.kind === "error" && (
             <p role="alert">
-              Scan roots could not be read. Open Preferences to review your
+              scan roots could not be read. open preferences to review your
               folders.
             </p>
           )}
           {statusState.kind === "ready" && (
             <>
               <p>
-                No scan root is selected. Add a folder in Preferences, then scan
-                it in Library to inspect saved plugin references.
+                no scan root is selected. add a folder in preferences, then scan
+                it in library to inspect saved plugin references.
               </p>
               <p className="library-state-panel__actions">
                 <Link className="inline-action" to="/preferences">
-                  Open Preferences
+                  open preferences
                 </Link>{" "}
                 <Link
                   className="library-button library-button--secondary"
                   to="/library"
                 >
-                  Open Library
+                  open library
                 </Link>
               </p>
             </>
@@ -1926,22 +1933,22 @@ function ScanStatusPanel({
       <div className="library-scan-panel__heading">
         <div>
           <h2 tabIndex={-1} id="scan-status-title">
-            Scan status
+            scan status
           </h2>
         </div>
-        <p>Scan a folder to update its project list.</p>
+        <p>scan a folder to update its project list.</p>
       </div>
 
       {!runtimeAvailable && (
         <p className="library-inline-error" role="alert">
-          Scanning has stopped in this session. Restart Fruitboard to continue.
-          Your saved Library results are still available.
+          scanning has stopped in this session. restart Fruitboard to continue.
+          your saved library results are still available.
         </p>
       )}
 
       {runtimeAvailable && subscriptionState === "unavailable" && (
         <p className="library-inline-notice" role="status">
-          Live scan updates are not connected. Status checks continue every five
+          live scan updates are not connected. status checks continue every five
           seconds while work is active, and when you return to this window.
         </p>
       )}
@@ -1964,20 +1971,20 @@ function ScanStatusPanel({
 
       {statusState.kind === "loading" && (
         <p aria-live="polite" className="library-status-loading" role="status">
-          Loading scan status…
+          loading scan status…
         </p>
       )}
       {statusState.kind === "error" && (
         <div className="library-status-error" role="alert">
           <p>
-            Scan status is unavailable. Committed Library results are unchanged.
+            scan status is unavailable. committed library results are unchanged.
           </p>
           <button
             className="library-button library-button--secondary"
             onClick={onRetryStatus}
             type="button"
           >
-            Retry status
+            retry status
           </button>
         </div>
       )}
@@ -1985,17 +1992,17 @@ function ScanStatusPanel({
         <>
           {statusState.refreshError && (
             <p className="library-inline-error" role="alert">
-              Scan status could not be refreshed. The last known status is
+              scan status could not be refreshed. the last known status is
               shown.
             </p>
           )}
           {statusState.statuses.length === 0 ? (
             <p className="library-status-empty">
-              No scan roots are configured. Add one in Preferences before
+              no scan roots are configured. add one in preferences before
               starting a scan.
             </p>
           ) : (
-            <ul aria-label="Scan root status" className="library-scan-list">
+            <ul aria-label="scan root status" className="library-scan-list">
               {statusState.statuses.map((status) => (
                 <ScanStatusCard
                   actionState={actionState}
@@ -2056,38 +2063,41 @@ function ScanStatusCard({
     <li className="library-scan-item" data-root-id={status.root.id}>
       <div className="library-scan-item__copy">
         <div className="library-scan-item__title">
-          <h3>{status.root.displayName}</h3>
+          <h3>
+            <bdi>{status.root.displayName}</bdi>
+          </h3>
           <span
             className={`library-status-chip library-status-chip--${status.root.availability}`}
           >
             {formatAvailability(status.root.availability)}
           </span>
         </div>
-        <p className="library-scan-item__path">{status.root.canonicalPath}</p>
+        <p className="library-scan-item__path">
+          <bdi>{status.root.canonicalPath}</bdi>
+        </p>
         <p className="library-scan-item__availability-note">
           {isScanAvailabilityUnknown(status.root.availability)
-            ? "Reachability has not been checked recently; Scan now will verify access."
-            : "This availability is the last adapter observation, not a live check."}
+            ? "reachability has not been checked recently; scan now will verify access."
+            : "this availability is the last adapter observation, not a live check."}
         </p>
         <dl className="library-scan-facts">
           <div>
-            <dt>Root availability</dt>
+            <dt>root availability</dt>
             <dd>{formatAvailability(status.root.availability)}</dd>
           </div>
           <div>
-            <dt>Execution</dt>
+            <dt>execution</dt>
             <dd>{formatExecution(status)}</dd>
           </div>
           <div>
-            <dt>Last successful results</dt>
+            <dt>last successful results</dt>
             <dd>{formatDateTime(status.lastSuccessfulScanAt)}</dd>
           </div>
           {status.lastFinishedAttempt && (
             <div data-last-finished-attempt={status.lastFinishedAttempt.state}>
-              <dt>Last finished attempt</dt>
+              <dt>last finished attempt</dt>
               <dd>
-                {status.lastFinishedAttempt.state.charAt(0).toUpperCase() +
-                  status.lastFinishedAttempt.state.slice(1)}
+                {status.lastFinishedAttempt.state}
                 {" · "}
                 {formatDateTime(status.lastFinishedAttempt.finishedAt)}
               </dd>
@@ -2104,31 +2114,31 @@ function ScanStatusCard({
         >
           <div className="library-progress__heading">
             <strong>
-              {status.state === "completed" ? "Committed" : "Progress counters"}
+              {status.state === "completed" ? "committed" : "progress counters"}
             </strong>
-            {status.state !== "completed" && <span>Total work unknown</span>}
+            {status.state !== "completed" && <span>total work unknown</span>}
           </div>
           <dl className="library-progress__facts">
             <div>
-              <dt>Files observed</dt>
+              <dt>files observed</dt>
               <dd>{status.counters.filesObserved}</dd>
             </div>
             <div>
-              <dt>Directories visited</dt>
+              <dt>directories visited</dt>
               <dd>{status.counters.directoriesVisited}</dd>
             </div>
             <div>
-              <dt>Total files</dt>
+              <dt>total files</dt>
               <dd>
                 {status.counters.totalFiles === null
-                  ? "Unknown"
+                  ? "unknown"
                   : status.counters.totalFiles}
               </dd>
             </div>
           </dl>
           {status.state !== "completed" && (
             <p className="library-progress__note">
-              Progress is shown as counters; no percentage is estimated.
+              progress is shown as counters; no percentage is estimated.
             </p>
           )}
         </div>
@@ -2139,22 +2149,22 @@ function ScanStatusCard({
           {status.state === "cancelled"
             ? scanErrorMessages.cancelled
             : status.state === "interrupted"
-              ? "The previous run was interrupted. Previous committed results were kept."
+              ? "the previous run was interrupted. previous committed results were kept."
               : scanErrorMessages[status.errorCode ?? "internal"]}
         </p>
       )}
 
       {isActive && status.lastFinishedAttempt?.state === "interrupted" && (
         <p className="library-scan-outcome">
-          The last finished attempt was interrupted. The next scan is{" "}
-          {status.state}. Previous committed results were kept.
+          the last finished attempt was interrupted. the next scan is{" "}
+          {status.state}. previous committed results were kept.
         </p>
       )}
 
       <div className="library-scan-item__actions">
         {isActive ? (
           <button
-            aria-label={`Cancel scan ${name}`}
+            aria-label={`cancel scan ${name}`}
             className="library-button library-button--secondary"
             disabled={busy || !runtimeAvailable}
             onClick={onCancel}
@@ -2166,11 +2176,11 @@ function ScanStatusCard({
             type="button"
           >
             <CancelFrameIcon className="library-button__icon" />
-            Cancel
+            cancel
           </button>
         ) : showRetry ? (
           <button
-            aria-label={`Retry scan ${name}`}
+            aria-label={`retry scan ${name}`}
             className="library-button library-button--primary"
             disabled={busy || !status.root.enabled || !runtimeAvailable}
             onClick={() => onRun("retry")}
@@ -2182,11 +2192,11 @@ function ScanStatusCard({
             type="button"
           >
             <RefreshFrameIcon className="library-button__icon" />
-            Retry
+            retry
           </button>
         ) : (
           <button
-            aria-label={`Scan now ${name}`}
+            aria-label={`scan now ${name}`}
             className="library-button library-button--primary"
             disabled={busy || !canScan || !runtimeAvailable}
             onClick={() => onRun("scan-now")}
@@ -2198,17 +2208,17 @@ function ScanStatusCard({
             type="button"
           >
             <ScanFrameIcon className="library-button__icon" />
-            Scan now
+            scan now
           </button>
         )}
         {!status.root.enabled && (
           <span className="library-scan-item__hint">
-            Enable this root in Preferences.
+            enable this root in preferences.
           </span>
         )}
         {!runtimeAvailable && (
           <span className="library-scan-item__hint">
-            Restart Fruitboard to resume scanning.
+            restart Fruitboard to resume scanning.
           </span>
         )}
       </div>
@@ -2272,31 +2282,33 @@ function LibraryRecord({
           ) : (
             <MissingFrameIcon className="app-icon app-icon--small" />
           )}
-          {record.presence === "present" ? "Present" : "Missing"}
+          {record.presence === "present" ? "present" : "missing"}
         </span>
         <dl className="library-record-facts">
           <div className="library-visually-hidden">
-            <dt>Root</dt>
-            <dd>{rootLabel}</dd>
+            <dt>root</dt>
+            <dd>
+              <bdi>{rootLabel}</bdi>
+            </dd>
           </div>
           <div>
-            <dt>Size</dt>
+            <dt>size</dt>
             <dd>{formatBytes(record.byteSize)}</dd>
           </div>
           <div>
-            <dt>Modified</dt>
+            <dt>modified</dt>
             <dd>{formatDateTime(record.modifiedAt)}</dd>
           </div>
         </dl>
         {record.projectFileId !== undefined && record.projectFileId !== "" && (
           <Link
-            aria-label={`Open project ${record.fileName}`}
+            aria-label={`open project ${record.fileName}`}
             className="library-button library-button--secondary"
             data-return-location={record.locationId}
             onClick={onOpenProject}
             to={`/project/${encodeURIComponent(record.projectFileId)}?location=${encodeURIComponent(record.locationId)}`}
           >
-            Open project
+            open project
           </Link>
         )}
         <ProjectDetailsPanel

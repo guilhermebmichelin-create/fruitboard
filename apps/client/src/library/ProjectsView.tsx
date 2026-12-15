@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { displayBoardStageName } from "../board/contracts";
 import type {
   LibraryRenderContext,
   LibraryScanAdapter,
@@ -40,36 +41,36 @@ export interface ProjectStageMembership {
   readonly displayName?: string;
 }
 
-const STAGE_LABELS: Readonly<Record<ProjectBuiltInStageKey, string>> = {
-  idea: "Idea",
-  sketch: "Sketch",
-  arrangement: "Arrangement",
-  mix: "Mix",
-  finished: "Finalized",
-};
+const BUILT_IN_STAGE_KEYS = new Set<string>([
+  "idea",
+  "sketch",
+  "arrangement",
+  "mix",
+  "finished",
+]);
 
 function resolveStage(stage: ProjectStageMembership | null | undefined): {
   readonly key: ProjectBuiltInStageKey | null;
   readonly label: string;
 } {
   if (stage === null || stage === undefined)
-    return { key: null, label: "Not set" };
+    return { key: null, label: "not set" };
+  const rawKey = typeof stage.builtInKey === "string" ? stage.builtInKey : null;
   const key =
-    typeof stage.builtInKey === "string" &&
-    Object.hasOwn(STAGE_LABELS, stage.builtInKey)
-      ? (stage.builtInKey as ProjectBuiltInStageKey)
+    rawKey !== null && BUILT_IN_STAGE_KEYS.has(rawKey)
+      ? (rawKey as ProjectBuiltInStageKey)
       : null;
-  const displayName =
-    typeof stage.displayName === "string" && stage.displayName.length > 0
-      ? stage.displayName
-      : undefined;
-  const label =
-    displayName ??
-    (key !== null ? STAGE_LABELS[key] : undefined) ??
-    (typeof stage.name === "string" && stage.name.length > 0
+  const name =
+    typeof stage.name === "string" && stage.name.length > 0
       ? stage.name
-      : "Not set");
-  return { key, label };
+      : typeof stage.displayName === "string" && stage.displayName.length > 0
+        ? stage.displayName
+        : undefined;
+  const label = displayBoardStageName({
+    builtInKey: rawKey,
+    ...(name === undefined ? {} : { name }),
+  });
+  return { key, label: label.length === 0 ? "not set" : label };
 }
 
 type AvailableDetails = Extract<ProjectDetails, { state: "available" }>;
@@ -94,7 +95,7 @@ function summaryFact(
     fact.status === "unavailable" ||
     fact.status === "unsupported"
   ) {
-    return "Not set";
+    return "not set";
   }
   return formatProjectFact(fact);
 }
@@ -260,27 +261,27 @@ export function ProjectsView({
   const actionsUnavailable = openActions.openDisabledReason === "unavailable";
   const offlineHeading =
     presence === "missing"
-      ? "Missing file"
+      ? "missing file"
       : changedFile
-        ? "File changed"
+        ? "file changed"
         : openActions.openDisabledReason === "ineligible"
-          ? "Open actions are unavailable"
+          ? "open actions are unavailable"
           : detailsDisabled && actionsUnavailable
-            ? "Project details and open actions are unavailable"
+            ? "project details and open actions are unavailable"
             : detailsDisabled
-              ? "Project details are unavailable"
-              : "Open actions are unavailable";
+              ? "project details are unavailable"
+              : "open actions are unavailable";
   const offlineMessage =
     presence === "missing"
       ? OPEN_DISABLED_COPY.missing
       : changedFile
-        ? "The file changed since it was scanned. Refresh details before trying again."
+        ? "the file changed since it was scanned. refresh details before trying again."
         : openActions.openDisabledReason === "ineligible"
           ? OPEN_DISABLED_COPY.ineligible
           : detailsDisabled && actionsUnavailable
-            ? "Project details are unavailable in this version of Fruitboard. Open actions are unavailable in this version of Fruitboard."
+            ? "project details are unavailable in this version of Fruitboard. open actions are unavailable in this version of Fruitboard."
             : detailsDisabled
-              ? "Project details are unavailable in this version of Fruitboard."
+              ? "project details are unavailable in this version of Fruitboard."
               : OPEN_DISABLED_COPY.unavailable;
   const analysisContext = details ?? retainedAvailable;
 
@@ -294,7 +295,7 @@ export function ProjectsView({
     >
       {renderContext === "review-harness" && (
         <span className="library-review-badge">
-          Review harness · fake adapter
+          review harness · fake adapter
         </span>
       )}
       <header className="projects-header">
@@ -302,7 +303,7 @@ export function ProjectsView({
           <div className="projects-identity">
             <ProjectFileIcon className="projects-identity__icon" />
             <div className="projects-identity__copy">
-              <p className="eyebrow">Projects</p>
+              <p className="eyebrow">projects</p>
               <h2 className="projects-header__name">
                 <bdi>{record.fileName}</bdi>
               </h2>
@@ -320,20 +321,20 @@ export function ProjectsView({
               ) : (
                 <MissingFrameIcon className="app-icon app-icon--small" />
               )}
-              {record.presence === "present" ? "Present" : "Missing"}
+              {record.presence === "present" ? "present" : "missing"}
             </span>
             <p
               className="projects-stage"
               data-stage={resolvedStage.key ?? undefined}
             >
               <span className="projects-stage__label">
-                Stage: {resolvedStage.label}
+                stage: <bdi>{resolvedStage.label}</bdi>
               </span>
             </p>
           </div>
         </div>
         {summary !== null && (
-          <dl aria-label="Saved facts summary" className="projects-summary">
+          <dl aria-label="saved facts summary" className="projects-summary">
             {summary.map((item) => (
               <div key={item.label}>
                 <dt>{item.label}</dt>
@@ -354,13 +355,13 @@ export function ProjectsView({
         <button
           className="library-button library-button--secondary"
           type="button"
-          aria-label={`Refresh details ${record.fileName}`}
+          aria-label={`refresh details ${record.fileName}`}
           disabled={state.kind === "loading"}
           onClick={refreshDetails}
           ref={refreshButton}
         >
           <RefreshFrameIcon className="library-button__icon" />
-          Refresh details
+          refresh details
         </button>
       </div>
 
@@ -370,10 +371,10 @@ export function ProjectsView({
           aria-labelledby="projects-loading-title"
           className="projects-state-panel projects-state-panel--loading"
         >
-          <p className="eyebrow">Saved project details</p>
+          <p className="eyebrow">saved project details</p>
           <div aria-hidden="true" className="projects-state-panel__frame" />
-          <h2 id="projects-loading-title">Loading project details</h2>
-          <p role="status">Reading saved project details…</p>
+          <h2 id="projects-loading-title">loading project details</h2>
+          <p role="status">reading saved project details…</p>
         </section>
       )}
 
@@ -385,9 +386,9 @@ export function ProjectsView({
           <AlertFrameIcon className="projects-state-panel__icon" />
           <div role="alert">
             <h2 id="projects-error-title">
-              Project details could not be read safely
+              project details could not be read safely
             </h2>
-            <p>Refresh details to try again.</p>
+            <p>refresh details to try again.</p>
           </div>
         </section>
       )}
@@ -418,14 +419,14 @@ export function ProjectsView({
         >
           <FolderSearchIcon className="projects-state-panel__icon" />
           <div>
-            <h2 id="projects-empty-title">No current saved project details</h2>
+            <h2 id="projects-empty-title">no current saved project details</h2>
             <p>
-              The file may be missing, changed, not yet analyzed, or
+              the file may be missing, changed, not yet analyzed, or
               unsupported.
             </p>
           </div>
           <Link className="inline-action" to="/library">
-            Open Library record
+            open library record
           </Link>
         </section>
       )}
@@ -436,7 +437,7 @@ export function ProjectsView({
           className="projects-section-stack"
         >
           <div className="projects-section-stack__heading">
-            <h3 id="projects-sections-title">Saved project details</h3>
+            <h3 id="projects-sections-title">saved project details</h3>
           </div>
           <ProjectDetailsSections
             adapter={adapter}
@@ -451,7 +452,7 @@ export function ProjectsView({
         (projectsState === "empty" || projectsState === "offline") &&
         availableDetails === null && (
           <section
-            aria-label="Planned project sections"
+            aria-label="planned project sections"
             className="projects-section-stack"
           >
             <ProjectFutureSections />

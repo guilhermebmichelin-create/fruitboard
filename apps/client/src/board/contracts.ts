@@ -22,38 +22,61 @@ export interface BoardStage {
 }
 
 /**
- * Stored seeded names are the legacy Portuguese labels (`ideia`, `esboço`,
- * `arranjo`, `mix`, `finalizada`). The app UI is English only, so the Board
- * displays the English name whenever a built-in stage still carries its exact
- * legacy seed name. Custom names and user renames always display as stored;
- * this helper never rewrites storage.
+ * One stage display table keyed by the stable `builtInKey`. Stored seeded
+ * names may still be the legacy Portuguese labels (`ideia`, `esboço`,
+ * `arranjo`, `mix`, `finalizada`) or their English seed names. Either exact
+ * seed spelling displays the English stage name; renames and custom stages
+ * always display their stored name verbatim. This helper never rewrites
+ * storage.
  */
-const LEGACY_BOARD_STAGE_NAMES: Readonly<Record<string, string>> = {
-  idea: "ideia",
-  sketch: "esboço",
-  arrangement: "arranjo",
-  mix: "mix",
-  finished: "finalizada",
-};
-
-const ENGLISH_BOARD_STAGE_NAMES: Readonly<Record<string, string>> = {
-  idea: "Idea",
-  sketch: "Sketch",
-  arrangement: "Arrangement",
-  mix: "Mix",
-  finished: "Finalized",
+const BUILT_IN_BOARD_STAGES: Readonly<
+  Record<string, { readonly legacyName: string; readonly displayName: string }>
+> = {
+  idea: { legacyName: "ideia", displayName: "Idea" },
+  sketch: { legacyName: "esboço", displayName: "Sketch" },
+  arrangement: { legacyName: "arranjo", displayName: "Arrangement" },
+  mix: { legacyName: "mix", displayName: "Mix" },
+  finished: { legacyName: "finalizada", displayName: "Finalized" },
 };
 
 export function displayBoardStageName(
-  stage: Pick<BoardStage, "builtInKey" | "name">,
+  stage: Pick<BoardStage, "builtInKey"> & { readonly name?: string },
 ): string {
-  if (stage.builtInKey === null) return stage.name;
-  const legacy = LEGACY_BOARD_STAGE_NAMES[stage.builtInKey];
-  const english = ENGLISH_BOARD_STAGE_NAMES[stage.builtInKey];
-  if (legacy !== undefined && english !== undefined && stage.name === legacy) {
-    return english;
+  if (
+    stage.builtInKey === null ||
+    !Object.hasOwn(BUILT_IN_BOARD_STAGES, stage.builtInKey)
+  ) {
+    return stage.name ?? "";
   }
-  return stage.name;
+  const known = BUILT_IN_BOARD_STAGES[stage.builtInKey];
+  if (known === undefined) return stage.name ?? "";
+  if (stage.name === undefined) return known.displayName;
+  return stage.name === known.legacyName || stage.name === known.displayName
+    ? known.displayName
+    : stage.name;
+}
+
+/**
+ * Display label disambiguated by position only when another stage would read
+ * identically (for example two custom "Review" stages). Writes and keys keep
+ * raw stage ids; only visible labels and announcements use the suffix.
+ */
+export function displayBoardStageLabel(
+  stage: Pick<BoardStage, "id" | "name" | "builtInKey" | "rankKey">,
+  stages: readonly Pick<BoardStage, "id" | "name" | "builtInKey" | "rankKey">[],
+): string {
+  const display = displayBoardStageName(stage);
+  const repeated =
+    stages.filter((candidate) => displayBoardStageName(candidate) === display)
+      .length > 1;
+  if (!repeated) return display;
+  const ordered = [...stages].sort(
+    (left, right) =>
+      left.rankKey - right.rankKey ||
+      (left.id < right.id ? -1 : left.id > right.id ? 1 : 0),
+  );
+  const index = ordered.findIndex((candidate) => candidate.id === stage.id);
+  return index === -1 ? display : `${display} (stage ${index + 1})`;
 }
 
 export interface BoardProject {
@@ -206,40 +229,11 @@ export interface ProjectDetailData {
   readonly freshness: BoardFreshness;
 }
 
-/**
- * English display names for the seeded stages, keyed by the stable
- * `builtInKey` and matched against the exact legacy seed name so explicit
- * renames are preserved. Custom stages keep their stored name verbatim.
- */
-const BUILT_IN_STAGE_DISPLAY: Readonly<
-  Record<string, { readonly legacyName: string; readonly displayName: string }>
-> = {
-  idea: { legacyName: "ideia", displayName: "Idea" },
-  sketch: { legacyName: "esboço", displayName: "Sketch" },
-  arrangement: { legacyName: "arranjo", displayName: "Arrangement" },
-  mix: { legacyName: "mix", displayName: "Mix" },
-  finished: { legacyName: "finalizada", displayName: "Finalized" },
-};
-
-export function boardStageDisplayName(stage: BoardStage): string {
-  if (stage.builtInKey === null) return stage.name;
-  const known = BUILT_IN_STAGE_DISPLAY[stage.builtInKey];
-  if (known === undefined) return stage.name;
-  return stage.name === known.legacyName || stage.name === known.displayName
-    ? known.displayName
-    : stage.name;
-}
-
 export interface BoardAdapter {
   getBoard(): Promise<BoardData>;
   /**
    * Optional single-project composed read. Adapters without it fall back to
    * locating the project in the bounded Board snapshot.
-   */
-  getProjectDetail?(projectFileId: string): Promise<ProjectDetailData>;
-  /**
-   * One project's detail read. Optional so older adapters and review fakes
-   * keep working; the detail page falls back to a bounded Board search.
    */
   getProjectDetail?(projectFileId: string): Promise<ProjectDetailData>;
   setStage(projectFileId: string, stageId: string): Promise<BoardProject>;
@@ -968,12 +962,12 @@ export function normalizeBoardTag(input: string): string | null {
 }
 
 export function validateBoardTags(tags: readonly string[]): string | null {
-  if (tags.length > 24) return "Keep at most 24 tags.";
+  if (tags.length > 24) return "keep at most 24 tags.";
   const seen = new Set<string>();
   for (const tag of tags) {
     const normalized = normalizeBoardTag(tag);
-    if (normalized === null) return "Tags use 1 to 40 characters.";
-    if (seen.has(normalized)) return "Tags must not repeat.";
+    if (normalized === null) return "tags use 1 to 40 characters.";
+    if (seen.has(normalized)) return "tags must not repeat.";
     seen.add(normalized);
   }
   return null;

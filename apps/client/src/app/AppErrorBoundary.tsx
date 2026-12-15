@@ -11,7 +11,7 @@ interface AppErrorBoundaryState {
 
 export function SafeApplicationError() {
   useEffect(() => {
-    document.title = "Application error · Fruitboard";
+    document.title = "application error · Fruitboard";
   }, []);
 
   return (
@@ -22,11 +22,11 @@ export function SafeApplicationError() {
         role="alert"
       >
         <ProjectDetailCorner className="projected-frame__corner" />
-        <p className="eyebrow">Application error</p>
+        <p className="eyebrow">application error</p>
         <h1 id="fatal-error-title" tabIndex={-1}>
           Fruitboard needs to restart
         </h1>
-        <p>The current view stopped safely. Restart Fruitboard to continue.</p>
+        <p>the current view stopped safely. restart Fruitboard to continue.</p>
       </section>
     </main>
   );

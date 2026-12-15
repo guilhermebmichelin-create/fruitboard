@@ -234,7 +234,7 @@ describe("LibraryPage", () => {
     expect(
       nativeView.container.querySelector('[data-review-adapter="native"]'),
     ).toBeTruthy();
-    expect(screen.queryByText("Review harness · fake adapter")).toBeNull();
+    expect(screen.queryByText("review harness · fake adapter")).toBeNull();
     nativeView.unmount();
 
     const harnessView = renderLibrary(adapter, "review-harness");
@@ -244,7 +244,7 @@ describe("LibraryPage", () => {
         '[data-review-adapter="fake-or-proposed"]',
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Review harness · fake adapter")).toBeTruthy();
+    expect(screen.getByText("review harness · fake adapter")).toBeTruthy();
   });
 
   it("renders the initial loading state before an empty committed dataset", async () => {
@@ -255,15 +255,15 @@ describe("LibraryPage", () => {
       view.container.querySelector('[data-library-state="loading"]'),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Loading your library" }),
+      screen.getByRole("heading", { name: "loading your library" }),
     ).toBeTruthy();
     expect(
-      await screen.findByRole("heading", { name: "No committed files yet" }),
+      await screen.findByRole("heading", { name: "no committed files yet" }),
     ).toBeTruthy();
     expect(
       view.container.querySelector('[data-library-state="empty"]'),
     ).toBeTruthy();
-    expect(screen.getByText(/No scan roots are configured/)).toBeTruthy();
+    expect(screen.getByText(/no scan roots are configured/)).toBeTruthy();
   });
 
   it("shows the honest disabled panel when this build has no scanning", async () => {
@@ -275,7 +275,7 @@ describe("LibraryPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Library scanning is not enabled in this build",
+        name: "library scanning is not enabled in this build",
       }),
     ).toBeTruthy();
     expect(
@@ -283,14 +283,14 @@ describe("LibraryPage", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "The library list and scan controls are unavailable here.",
+        "the library list and scan controls are unavailable here.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Scan now/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /scan now/i })).toBeNull();
     expect(
       view.container.querySelector('[data-library-state="error"]'),
     ).toBeNull();
-    expect(screen.queryByText(/Try again/)).toBeNull();
+    expect(screen.queryByText(/try again/)).toBeNull();
   });
 
   it("polls without a listener, refreshes stopped health, and reconciles on focus", async () => {
@@ -359,10 +359,10 @@ describe("LibraryPage", () => {
       });
       await drainFakeTimerTurns();
       expect(
-        screen.getByRole("button", { name: /Cancel scan Projects/ }),
+        screen.getByRole("button", { name: /cancel scan Projects/ }),
       ).toBeTruthy();
       expect(
-        screen.getByText(/Live scan updates are not connected/),
+        screen.getByText(/live scan updates are not connected/),
       ).toBeTruthy();
 
       runtimeAvailable = false;
@@ -370,16 +370,16 @@ describe("LibraryPage", () => {
         await vi.advanceTimersByTimeAsync(5_000);
       });
       expect(screen.getByRole("alert").textContent).toMatch(
-        /Restart Fruitboard/,
+        /restart Fruitboard/,
       );
       expect(
-        screen.getByRole("button", { name: /Cancel scan Projects/ }),
+        screen.getByRole("button", { name: /cancel scan Projects/ }),
       ).toHaveProperty("disabled", true);
       expect(
-        screen.getByRole("button", { name: /Retry scan Projects/ }),
+        screen.getByRole("button", { name: /retry scan Projects/ }),
       ).toHaveProperty("disabled", true);
       expect(
-        screen.getByRole("button", { name: "Scan now Archive" }),
+        screen.getByRole("button", { name: "scan now Archive" }),
       ).toHaveProperty("disabled", true);
       expect(screen.getByRole("heading", { name: "Saved.flp" })).toBeTruthy();
 
@@ -394,9 +394,9 @@ describe("LibraryPage", () => {
       await drainFakeTimerTurns();
 
       expect(
-        screen.queryByRole("button", { name: /Cancel scan Projects/ }),
+        screen.queryByRole("button", { name: /cancel scan Projects/ }),
       ).toBeNull();
-      expect(screen.getByText("Completed")).toBeTruthy();
+      expect(screen.getByText("completed")).toBeTruthy();
       expect(
         screen.getByRole("heading", { name: "Published.flp" }),
       ).toBeTruthy();
@@ -476,7 +476,7 @@ describe("LibraryPage", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       await drainFakeTimerTurns();
-      expect(screen.getByText("Not scanned yet")).toBeTruthy();
+      expect(screen.getByText("not scanned yet")).toBeTruthy();
 
       // Work changes after the initial status snapshot but before the async
       // event registration resolves, so no event can report this transition.
@@ -487,7 +487,7 @@ describe("LibraryPage", () => {
         await vi.advanceTimersByTimeAsync(100);
       });
       expect(
-        screen.getByRole("button", { name: /Cancel scan Projects/ }),
+        screen.getByRole("button", { name: /cancel scan Projects/ }),
       ).toBeTruthy();
 
       // The window-focus reconciliation catches a completion that happened
@@ -501,7 +501,7 @@ describe("LibraryPage", () => {
         await vi.advanceTimersByTimeAsync(100);
       });
       await drainFakeTimerTurns();
-      expect(screen.getByText("Completed")).toBeTruthy();
+      expect(screen.getByText("completed")).toBeTruthy();
       expect(
         screen.getByRole("heading", { name: "AfterFocus.flp" }),
       ).toBeTruthy();
@@ -537,7 +537,7 @@ describe("LibraryPage", () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole("heading", {
-        name: "Library scanning is not enabled in this build",
+        name: "library scanning is not enabled in this build",
       }),
     ).toBeNull();
   });
@@ -555,13 +555,13 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
 
     expect(
-      await screen.findByRole("heading", { name: "Project index" }),
+      await screen.findByRole("heading", { name: "project index" }),
     ).toBeTruthy();
     expect(
       await screen.findByRole("heading", { name: "First.flp" }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Second.flp" })).toBeNull();
-    expect(screen.getByText("Present")).toBeTruthy();
+    expect(screen.getByText("present")).toBeTruthy();
     expect(screen.getByText("1,024 bytes")).toBeTruthy();
     expect(screen.getAllByText(/Jan 2, 2026/)).not.toHaveLength(0);
     expect(
@@ -574,7 +574,7 @@ describe("LibraryPage", () => {
       ),
     ).toBe(true);
 
-    const selector = screen.getByLabelText("Scan root");
+    const selector = screen.getByLabelText("scan root");
     const options = within(selector).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "Projects (C:\\Synthetic\\Music\\Projects)",
@@ -587,7 +587,7 @@ describe("LibraryPage", () => {
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Third.flp" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "First.flp" })).toBeNull();
-    expect(screen.getByText("Missing")).toBeTruthy();
+    expect(screen.getByText("missing")).toBeTruthy();
     expect(
       adapter.calls.pageRequests[adapter.calls.pageRequests.length - 1],
     ).toEqual({ rootId: rootB.id, limit: 4, cursor: null });
@@ -606,25 +606,25 @@ describe("LibraryPage", () => {
     });
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Zulu.flp" });
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Alpha.flp" });
-    await user.selectOptions(screen.getByLabelText("Sort by"), "largest");
+    await user.selectOptions(screen.getByLabelText("sort by"), "largest");
     await screen.findByRole("heading", { name: "Pulse.flp" });
     expect(
       screen
-        .getByRole("button", { name: "Previous library page" })
+        .getByRole("button", { name: "previous library page" })
         .hasAttribute("disabled"),
     ).toBe(true);
-    await user.selectOptions(screen.getByLabelText("File status"), "missing");
+    await user.selectOptions(screen.getByLabelText("file status"), "missing");
     await screen.findByRole("heading", { name: "Alpha.flp" });
-    const input = screen.getByRole("searchbox", { name: "Find a project" });
+    const input = screen.getByRole("searchbox", { name: "find a project" });
     await user.type(input, "Pulse");
-    await screen.findByRole("heading", { name: "No matching projects" });
-    await user.selectOptions(screen.getByLabelText("File status"), "");
+    await screen.findByRole("heading", { name: "no matching projects" });
+    await user.selectOptions(screen.getByLabelText("file status"), "");
     await screen.findByRole("heading", { name: "Pulse.flp" });
     await user.type(input, "xxx");
     await user.click(
-      await screen.findByRole("button", { name: "Clear filters" }),
+      await screen.findByRole("button", { name: "clear filters" }),
     );
     await screen.findByRole("heading", { name: "Pulse.flp" });
     expect(document.activeElement).toBe(input);
@@ -646,30 +646,30 @@ describe("LibraryPage", () => {
       await screen.findByRole("heading", { name: "First.flp" }),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Second.flp" })).toBeTruthy();
-    expect(screen.queryByText("Missing")).toBeNull();
+    expect(screen.queryByText("missing")).toBeNull();
 
-    const next = screen.getByRole("button", { name: "Next library page" });
+    const next = screen.getByRole("button", { name: "next library page" });
     await userEvent.setup().click(next);
     expect(
       await screen.findByRole("heading", { name: "Third.flp" }),
     ).toBeTruthy();
-    expect(screen.getByText("Missing")).toBeTruthy();
+    expect(screen.getByText("missing")).toBeTruthy();
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("heading", { name: "Project files" }),
+        screen.getByRole("heading", { name: "project files" }),
       );
     });
 
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "Previous library page" }));
+      .click(screen.getByRole("button", { name: "previous library page" }));
     expect(
       await screen.findByRole("heading", { name: "First.flp" }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Third.flp" })).toBeNull();
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("heading", { name: "Project files" }),
+        screen.getByRole("heading", { name: "project files" }),
       );
     });
   });
@@ -697,8 +697,8 @@ describe("LibraryPage", () => {
     await screen.findByRole("heading", { name: "First.flp" });
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "Next library page" }));
-    const selector = screen.getByRole("combobox", { name: "Scan root" });
+      .click(screen.getByRole("button", { name: "next library page" }));
+    const selector = screen.getByRole("combobox", { name: "scan root" });
     selector.focus();
     expect(pendingRequest).toBeDefined();
     await settle(nextPage, await fake.getLibraryPage(pendingRequest!));
@@ -732,7 +732,7 @@ describe("LibraryPage", () => {
 
     await userEvent
       .setup()
-      .selectOptions(screen.getByLabelText("Scan root"), rootB.id);
+      .selectOptions(screen.getByLabelText("scan root"), rootB.id);
     await waitFor(() => expect(harness.pageRequests).toHaveLength(3));
     expect(harness.pageRequests[2]!.request).toEqual({
       rootId: rootB.id,
@@ -769,44 +769,44 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Committed.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
-    expect(await screen.findByText("Queued")).toBeTruthy();
-    expect(screen.getByText("Total work unknown")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    expect(await screen.findByText("queued")).toBeTruthy();
+    expect(screen.getByText("total work unknown")).toBeTruthy();
     expect(
       screen.getByText(
-        "Progress is shown as counters; no percentage is estimated.",
+        "progress is shown as counters; no percentage is estimated.",
       ),
     ).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\d+%/);
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Cancel scan Projects" }),
+        screen.getByRole("button", { name: "cancel scan Projects" }),
       );
     });
 
     adapter.advanceRun(rootA.id);
-    expect(await screen.findByText("Running")).toBeTruthy();
+    expect(await screen.findByText("running")).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Cancel scan Projects" }),
+      screen.getByRole("button", { name: "cancel scan Projects" }),
     );
 
-    expect(await screen.findByText("Cancelled")).toBeTruthy();
-    expect(screen.getByText("Showing previous committed results")).toBeTruthy();
+    expect(await screen.findByText("cancelled")).toBeTruthy();
+    expect(screen.getByText("showing previous committed results")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Committed.flp" })).toBeTruthy();
-    expect(screen.getByText("Present")).toBeTruthy();
+    expect(screen.getByText("present")).toBeTruthy();
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Scan now Projects" }),
+        screen.getByRole("button", { name: "scan now Projects" }),
       );
     });
     expect(
-      screen.queryByRole("button", { name: "Retry scan Projects" }),
+      screen.queryByRole("button", { name: "retry scan Projects" }),
     ).toBeNull();
     expect(adapter.calls.scanNow).toEqual([rootA.id]);
     expect(adapter.calls.cancelScan).toEqual(["fake-job-1"]);
 
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
-    expect(await screen.findByText("Queued")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    expect(await screen.findByText("queued")).toBeTruthy();
     expect(adapter.calls.scanNow).toEqual([rootA.id, rootA.id]);
   });
 
@@ -819,29 +819,29 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Kept.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
     adapter.advanceRun(rootA.id);
     adapter.failScan(rootA.id, "access_denied");
-    expect(await screen.findByText("Failed")).toBeTruthy();
+    expect(await screen.findByText("failed")).toBeTruthy();
     expect(
       screen.getByText(
-        "The folder could not be read. Previous committed results were kept.",
+        "the folder could not be read. previous committed results were kept.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
-    expect(screen.getByText("Showing previous committed results")).toBeTruthy();
+    expect(screen.getByText("showing previous committed results")).toBeTruthy();
 
     await user.click(
-      screen.getByRole("button", { name: "Retry scan Projects" }),
+      screen.getByRole("button", { name: "retry scan Projects" }),
     );
-    expect(await screen.findByText("Queued")).toBeTruthy();
+    expect(await screen.findByText("queued")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Cancel scan Projects" }),
+      screen.getByRole("button", { name: "cancel scan Projects" }),
     ).toBeTruthy();
 
     adapter.advanceRun(rootA.id);
     adapter.interruptScan(rootA.id);
-    expect(await screen.findByText("Interrupted")).toBeTruthy();
+    expect(await screen.findByText("interrupted")).toBeTruthy();
     expect(
       screen.getByText(/previous committed results were kept/i),
     ).toBeTruthy();
@@ -856,13 +856,13 @@ describe("LibraryPage", () => {
     });
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Kept.flp" });
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
     adapter.advanceRun(rootA.id);
     adapter.interruptScan(rootA.id);
-    await screen.findByText("Interrupted");
+    await screen.findByText("interrupted");
     const finished = (await adapter.listScanStatuses())[0]!.lastFinishedAttempt;
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
-    await screen.findByText("Queued");
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    await screen.findByText("queued");
     expect(
       screen.getByText(
         /last finished attempt was interrupted.*next scan is queued/i,
@@ -872,7 +872,7 @@ describe("LibraryPage", () => {
       finished,
     );
     adapter.advanceRun(rootA.id);
-    await screen.findByText("Running");
+    await screen.findByText("running");
     expect(
       screen.getByText(
         /last finished attempt was interrupted.*next scan is running/i,
@@ -880,7 +880,7 @@ describe("LibraryPage", () => {
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
     adapter.completeScan(rootA.id);
-    await screen.findByText("Completed");
+    await screen.findByText("completed");
     expect(
       screen.queryByText(/last finished attempt was interrupted/i),
     ).toBeNull();
@@ -905,15 +905,15 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
 
     await screen.findByRole("heading", { name: "Exhausted.flp" });
-    expect(screen.getByText("Failed")).toBeTruthy();
+    expect(screen.getByText("failed")).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Retry scan Projects" }),
+      screen.queryByRole("button", { name: "retry scan Projects" }),
     ).toBeNull();
-    const scan = screen.getByRole("button", { name: "Scan now Projects" });
+    const scan = screen.getByRole("button", { name: "scan now Projects" });
     expect(scan).toHaveProperty("disabled", false);
 
     await user.click(scan);
-    expect(await screen.findByText("Queued")).toBeTruthy();
+    expect(await screen.findByText("queued")).toBeTruthy();
     expect(adapter.calls.retryScan).toEqual([]);
     expect(adapter.calls.scanNow).toEqual([rootA.id]);
     expect(screen.getByRole("heading", { name: "Exhausted.flp" })).toBeTruthy();
@@ -938,12 +938,12 @@ describe("LibraryPage", () => {
 
     await screen.findByRole("heading", { name: "Raced.flp" });
     await user.click(
-      screen.getByRole("button", { name: "Retry scan Projects" }),
+      screen.getByRole("button", { name: "retry scan Projects" }),
     );
 
     // The Retry action still converges: the client falls back to a fresh
     // explicit scan instead of surfacing "The scan state changed".
-    expect(await screen.findByText("Queued")).toBeTruthy();
+    expect(await screen.findByText("queued")).toBeTruthy();
     expect(base.calls.scanNow).toEqual([rootA.id]);
     expect(screen.queryByText(/state changed/i)).toBeNull();
     expect(screen.getByRole("heading", { name: "Raced.flp" })).toBeTruthy();
@@ -957,18 +957,18 @@ describe("LibraryPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "A scan root is unavailable",
+        name: "a scan root is unavailable",
       }),
     ).toBeTruthy();
-    expect(screen.getAllByText("Unavailable")).toHaveLength(2);
-    expect(screen.queryByText("Missing")).toBeNull();
+    expect(screen.getAllByText("unavailable")).toHaveLength(2);
+    expect(screen.queryByText("missing")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Scan root now Projects" }),
+      screen.getByRole("button", { name: "scan root now Projects" }),
     ).toHaveProperty("disabled", false);
-    const scan = screen.getByRole("button", { name: "Scan now Projects" });
+    const scan = screen.getByRole("button", { name: "scan now Projects" });
     expect(scan).toHaveProperty("disabled", false);
     await user.click(scan);
-    expect(await screen.findByText("Queued")).toBeTruthy();
+    expect(await screen.findByText("queued")).toBeTruthy();
     expect(adapter.calls.scanNow).toEqual([rootA.id]);
   });
 
@@ -993,13 +993,13 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
 
     await screen.findByRole("heading", {
-      name: "A scan root is unavailable",
+      name: "a scan root is unavailable",
     });
     const action = screen.getByRole("button", {
-      name: "Retry root Projects",
+      name: "retry root Projects",
     });
     expect(action).toHaveProperty("disabled", false);
-    expect(action.textContent).toContain("Retry root");
+    expect(action.textContent).toContain("retry root");
 
     act(() => {
       action.click();
@@ -1008,7 +1008,7 @@ describe("LibraryPage", () => {
     await waitFor(() => expect(retryScan).toHaveBeenCalledTimes(1));
     expect(action).toHaveProperty("disabled", true);
     const reason = screen.getByText(
-      "A scan action is already in progress for this root.",
+      "a scan action is already in progress for this root.",
     );
     expect(action.getAttribute("aria-describedby")).toBe(reason.id);
     expect(scanNow).not.toHaveBeenCalled();
@@ -1017,12 +1017,12 @@ describe("LibraryPage", () => {
       release();
       await Promise.resolve();
     });
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     expect(retryScan).toHaveBeenCalledTimes(1);
     expect(scanNow).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Cancel scan Projects" }),
+        screen.getByRole("button", { name: "cancel scan Projects" }),
       ),
     );
   });
@@ -1037,17 +1037,17 @@ describe("LibraryPage", () => {
     });
     const activeView = renderLibrary(queued);
     await screen.findByRole("heading", {
-      name: "A scan root is unavailable",
+      name: "a scan root is unavailable",
     });
     const activeAction = screen.getByRole("button", {
-      name: "Scan root now Projects",
+      name: "scan root now Projects",
     });
     expect(activeAction).toHaveProperty("disabled", true);
-    expect(activeAction.textContent).toContain("Scan root now");
+    expect(activeAction.textContent).toContain("scan root now");
     expect(
-      screen.getByText("A scan is already queued for this root."),
+      screen.getByText("a scan is already queued for this root."),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Retry root/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /retry root/ })).toBeNull();
     activeView.unmount();
 
     const base = createFakeLibraryScanAdapter({
@@ -1067,10 +1067,10 @@ describe("LibraryPage", () => {
     const freshAdapter = { ...base, scanNow };
     renderLibrary(freshAdapter);
     await screen.findByRole("heading", {
-      name: "A scan root is unavailable",
+      name: "a scan root is unavailable",
     });
     const freshAction = screen.getByRole("button", {
-      name: "Scan root now Projects",
+      name: "scan root now Projects",
     });
     act(() => {
       freshAction.click();
@@ -1082,7 +1082,7 @@ describe("LibraryPage", () => {
       release();
       await Promise.resolve();
     });
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     expect(scanNow).toHaveBeenCalledTimes(1);
   });
 
@@ -1105,18 +1105,18 @@ describe("LibraryPage", () => {
     expect(
       view.container.querySelector('[data-library-state="stale-results"]'),
     ).toBeNull();
-    expect(screen.queryByText("Showing previous committed results")).toBeNull();
+    expect(screen.queryByText("showing previous committed results")).toBeNull();
     expect(
-      screen.queryByRole("heading", { name: "A scan root is unavailable" }),
+      screen.queryByRole("heading", { name: "a scan root is unavailable" }),
     ).toBeNull();
 
     await user.selectOptions(
-      screen.getByLabelText("Scan root"),
+      screen.getByLabelText("scan root"),
       unavailableRoot.id,
     );
     expect(
       await screen.findByRole("heading", {
-        name: "A scan root is unavailable",
+        name: "a scan root is unavailable",
       }),
     ).toBeTruthy();
   });
@@ -1132,12 +1132,12 @@ describe("LibraryPage", () => {
     const view = renderLibrary(adapter);
 
     expect(
-      await screen.findByRole("heading", { name: "No committed files yet" }),
+      await screen.findByRole("heading", { name: "no committed files yet" }),
     ).toBeTruthy();
     expect(
-      screen.queryByRole("heading", { name: "A scan root is unavailable" }),
+      screen.queryByRole("heading", { name: "a scan root is unavailable" }),
     ).toBeNull();
-    expect(screen.queryByText("Showing previous committed results")).toBeNull();
+    expect(screen.queryByText("showing previous committed results")).toBeNull();
     expect(
       view.container.querySelector('[data-library-state="empty"]'),
     ).toBeTruthy();
@@ -1164,12 +1164,12 @@ describe("LibraryPage", () => {
 
     await screen.findByRole("heading", { name: "Disabled.flp" });
     expect(
-      screen.queryByRole("button", { name: "Retry scan Projects" }),
+      screen.queryByRole("button", { name: "retry scan Projects" }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Scan now Projects" }),
+      screen.getByRole("button", { name: "scan now Projects" }),
     ).toHaveProperty("disabled", true);
-    expect(screen.getByText("Enable this root in Preferences.")).toBeTruthy();
+    expect(screen.getByText("enable this root in preferences.")).toBeTruthy();
     expect(adapter.calls.scanNow).toEqual([]);
     expect(adapter.calls.retryScan).toEqual([]);
   });
@@ -1187,12 +1187,12 @@ describe("LibraryPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Library results unavailable",
+        name: "library results unavailable",
       }),
     ).toBeTruthy();
-    expect(screen.getByText(/No files were marked missing/)).toBeTruthy();
+    expect(screen.getByText(/no files were marked missing/)).toBeTruthy();
     adapter.setPageError(null);
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "try again" }));
     expect(
       await screen.findByRole("heading", { name: "Recovered.flp" }),
     ).toBeTruthy();
@@ -1207,8 +1207,8 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Queued.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
-    await screen.findByText("Queued");
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    await screen.findByText("queued");
     await expect(adapter.listScanStatuses()).resolves.toEqual([
       expect.objectContaining({
         jobId: "fake-job-1",
@@ -1217,10 +1217,10 @@ describe("LibraryPage", () => {
       }),
     ]);
     await user.click(
-      screen.getByRole("button", { name: "Cancel scan Projects" }),
+      screen.getByRole("button", { name: "cancel scan Projects" }),
     );
 
-    await screen.findByText("Cancelled");
+    await screen.findByText("cancelled");
     expect(screen.getByRole("heading", { name: "Queued.flp" })).toBeTruthy();
     expect(adapter.calls.cancelScan).toEqual(["fake-job-1"]);
   });
@@ -1239,28 +1239,28 @@ describe("LibraryPage", () => {
         }),
     };
     renderLibrary(adapter);
-    await screen.findByRole("heading", { name: "No committed files yet" });
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
+    await screen.findByRole("heading", { name: "no committed files yet" });
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
     act(() => fake.advanceRun(rootA.id));
-    await screen.findByText("Running");
+    await screen.findByText("running");
     await user.click(
-      screen.getByRole("button", { name: "Cancel scan Projects" }),
+      screen.getByRole("button", { name: "cancel scan Projects" }),
     );
     // The acknowledgement refresh still reports Running. Completion arrives
     // in a later status event, after the old ten zero-delay focus retries.
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Cancel scan Projects" }),
+        screen.getByRole("button", { name: "cancel scan Projects" }),
       ).toHaveProperty("disabled", false),
     );
     await new Promise((resolve) => setTimeout(resolve, 100));
     await act(async () => {
       await fake.cancelScan("fake-job-1");
     });
-    await screen.findByText("Cancelled");
+    await screen.findByText("cancelled");
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Scan now Projects" }),
+        screen.getByRole("button", { name: "scan now Projects" }),
       ),
     );
   });
@@ -1278,20 +1278,20 @@ describe("LibraryPage", () => {
           : Promise.resolve(idleStatuses),
     };
     renderLibrary(adapter);
-    await screen.findByRole("heading", { name: "No committed files yet" });
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
+    await screen.findByRole("heading", { name: "no committed files yet" });
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Scan now Projects" }),
+        screen.getByRole("button", { name: "scan now Projects" }),
       ).toHaveProperty("disabled", false),
     );
     // Status delivery can be much slower than the old ten zero-delay retries.
     await new Promise((resolve) => setTimeout(resolve, 100));
     exposeActiveStatus = true;
     act(() => fake.advanceRun(rootA.id));
-    await screen.findByText("Running");
+    await screen.findByText("running");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Cancel scan Projects" }),
+      screen.getByRole("button", { name: "cancel scan Projects" }),
     );
   });
 
@@ -1309,24 +1309,24 @@ describe("LibraryPage", () => {
         }),
     };
     renderLibrary(adapter);
-    await screen.findByRole("heading", { name: "No committed files yet" });
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
+    await screen.findByRole("heading", { name: "no committed files yet" });
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
     act(() => fake.advanceRun(rootA.id));
-    await screen.findByText("Running");
+    await screen.findByText("running");
     await user.click(
-      screen.getByRole("button", { name: "Cancel scan Projects" }),
+      screen.getByRole("button", { name: "cancel scan Projects" }),
     );
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Cancel scan Projects" }),
+        screen.getByRole("button", { name: "cancel scan Projects" }),
       ).toHaveProperty("disabled", false),
     );
-    const selector = screen.getByRole("combobox", { name: "Scan root" });
+    const selector = screen.getByRole("combobox", { name: "scan root" });
     selector.focus();
     await act(async () => {
       await fake.cancelScan("fake-job-1");
     });
-    await screen.findByText("Cancelled");
+    await screen.findByText("cancelled");
     expect(document.activeElement).toBe(selector);
   });
 
@@ -1337,18 +1337,18 @@ describe("LibraryPage", () => {
     });
     renderLibrary(adapter);
 
-    await screen.findByRole("heading", { name: "No committed files yet" });
+    await screen.findByRole("heading", { name: "no committed files yet" });
     expect(
       screen.getByText(
-        "Reachability has not been checked recently; Scan now will verify access.",
+        "reachability has not been checked recently; scan now will verify access.",
       ),
     ).toBeTruthy();
-    const scan = screen.getByRole("button", { name: "Scan now Projects" });
+    const scan = screen.getByRole("button", { name: "scan now Projects" });
     expect(scan).toHaveProperty("disabled", false);
 
     adapter.setRootAvailability(rootA.id, "available");
-    await user.click(screen.getByRole("button", { name: "Scan now Projects" }));
-    expect(await screen.findByText("Queued")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    expect(await screen.findByText("queued")).toBeTruthy();
   });
 
   it("renders maximum decimal numerics without precision loss", async () => {
@@ -1439,7 +1439,7 @@ describe("LibraryPage", () => {
       limit: 4,
       cursor: null,
     });
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await waitFor(() => expect(harness.pageRequests).toHaveLength(3));
     expect(harness.pageRequests[2]!.request.cursor).toBe("cursor-1");
     expect(harness.pageRequests[2]!.request.rootId).toBe(rootA.id);
@@ -1486,7 +1486,7 @@ describe("LibraryPage", () => {
     await waitFor(() => expect(harness.pageRequests).toHaveLength(1));
     expect(harness.pageRequests[0]!.request.rootId).toBe(rootA.id);
 
-    await user.selectOptions(screen.getByLabelText("Scan root"), rootB.id);
+    await user.selectOptions(screen.getByLabelText("scan root"), rootB.id);
     await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
     await settle(
       harness.pageRequests[1]!.deferred,
@@ -1496,7 +1496,7 @@ describe("LibraryPage", () => {
     );
     await screen.findByRole("heading", { name: "Other root.flp" });
 
-    await user.selectOptions(screen.getByLabelText("Scan root"), rootA.id);
+    await user.selectOptions(screen.getByLabelText("scan root"), rootA.id);
     expect(harness.pageRequests).toHaveLength(2);
     await settle(
       harness.pageRequests[0]!.deferred,
@@ -1585,10 +1585,10 @@ describe("LibraryPage", () => {
     await settle(harness.statusRequests[1]!, [
       makeStatus(rootA, "queued", "new-job", null),
     ]);
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
 
-    expect(screen.getByText("Queued")).toBeTruthy();
-    expect(screen.queryByText("Not scanned yet")).toBeNull();
+    expect(screen.getByText("queued")).toBeTruthy();
+    expect(screen.queryByText("not scanned yet")).toBeNull();
   });
 
   it("restarts per-root pagination when publication invalidates a cursor", async () => {
@@ -1605,13 +1605,13 @@ describe("LibraryPage", () => {
     const user = userEvent.setup();
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "First.flp" });
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Second.flp" });
 
     adapter.completeScan(rootA.id);
 
     await screen.findByRole("heading", { name: "First.flp" });
-    expect(screen.getByText("Page 1")).toBeTruthy();
+    expect(screen.getByText("page 1")).toBeTruthy();
     const lastRequest =
       adapter.calls.pageRequests[adapter.calls.pageRequests.length - 1];
     expect(lastRequest).toEqual({
@@ -1638,9 +1638,9 @@ describe("LibraryPage", () => {
 
     await userEvent
       .setup()
-      .selectOptions(screen.getByLabelText("Scan root"), rootB.id);
+      .selectOptions(screen.getByLabelText("scan root"), rootB.id);
     await screen.findByRole("heading", { name: "BFirst.flp" });
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "BSecond.flp" });
 
     adapter.completeScan(rootA.id);
@@ -1724,13 +1724,13 @@ describe("LibraryPage", () => {
       makeStatus(rootA, "queued", null, null),
     ]);
     const cancel = await screen.findByRole("button", {
-      name: "Cancel scan Projects",
+      name: "cancel scan Projects",
     });
     await userEvent.setup().click(cancel);
 
     expect(
       await screen.findByText(
-        "The scan could not be cancelled safely. Refresh and try again.",
+        "the scan could not be cancelled safely. refresh and try again.",
       ),
     ).toBeTruthy();
     expect(document.activeElement).toBe(cancel);
@@ -1750,7 +1750,7 @@ describe("LibraryPage", () => {
     await screen.findByRole("heading", { name: "First.flp" });
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "Next library page" }));
+      .click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Second.flp" });
 
     act(() => {
@@ -1760,10 +1760,10 @@ describe("LibraryPage", () => {
     });
 
     await screen.findByRole("heading", { name: "First.flp" });
-    expect(screen.getByText("Page 1")).toBeTruthy();
+    expect(screen.getByText("page 1")).toBeTruthy();
     expect(
       screen.getByText(
-        "The committed Library snapshot changed. Pagination restarted at page 1.",
+        "the committed library snapshot changed. pagination restarted at page 1.",
       ),
     ).toBeTruthy();
 
@@ -1787,10 +1787,10 @@ describe("LibraryPage", () => {
     });
     expect(adapter.calls.pageRequests.length).toBe(stableRequestCount);
     expect(screen.getByRole("heading", { name: "First.flp" })).toBeTruthy();
-    expect(screen.getByText("Page 1")).toBeTruthy();
+    expect(screen.getByText("page 1")).toBeTruthy();
   });
 
-  it("emits exactly one Open project link per row and keeps the initiating location", async () => {
+  it("emits exactly one open project link per row and keeps the initiating location", async () => {
     const statuses = [makeStatus(rootA)];
     const recordPage = page(rootA.id, "snapshot-project-links", [
       {
@@ -1837,20 +1837,20 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
 
     const firstLink = await screen.findByRole("link", {
-      name: "Open project First.flp",
+      name: "open project First.flp",
     });
-    expect(firstLink.textContent).toBe("Open project");
+    expect(firstLink.textContent).toBe("open project");
     expect(firstLink.getAttribute("href")).toBe(
       "/project/file-a?location=loc-a",
     );
     expect(
-      screen.getAllByRole("link", { name: "Open project First.flp" }),
+      screen.getAllByRole("link", { name: "open project First.flp" }),
     ).toHaveLength(1);
     expect(
-      screen.getAllByRole("link", { name: "Open project Second.flp" }),
+      screen.getAllByRole("link", { name: "open project Second.flp" }),
     ).toHaveLength(1);
     expect(
-      screen.queryByRole("link", { name: "Open project NoProject.flp" }),
+      screen.queryByRole("link", { name: "open project NoProject.flp" }),
     ).toBeNull();
     const firstRow = screen
       .getByRole("heading", { name: "First.flp" })
@@ -1858,7 +1858,7 @@ describe("LibraryPage", () => {
     expect(
       within(firstRow)
         .getAllByRole("link")
-        .filter((link) => link.textContent === "Open project"),
+        .filter((link) => link.textContent === "open project"),
     ).toHaveLength(1);
   });
 

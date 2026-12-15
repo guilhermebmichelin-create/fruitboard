@@ -190,17 +190,17 @@ export function describeTimelineEvent(
 ): string {
   switch (event.detail.kind) {
     case "discovered":
-      return "Discovered by scan";
+      return "discovered by scan";
     case "scan_missing":
-      return "File went missing during scan";
+      return "file went missing during scan";
     case "scan_restored":
-      return "File reappeared during scan";
+      return "file reappeared during scan";
     case "stage_changed":
-      return `Moved from ${stageNameOf(event.detail.fromStageId)} to ${stageNameOf(event.detail.toStageId)}`;
+      return `moved from ${stageNameOf(event.detail.fromStageId)} to ${stageNameOf(event.detail.toStageId)}`;
     case "progress_changed":
       if (event.detail.fromProgress === null) {
-        return `Progress set to ${progressLabel(event.detail.toProgress)}`;
+        return `progress set to ${progressLabel(event.detail.toProgress)}`;
       }
-      return `Progress changed from ${progressLabel(event.detail.fromProgress)} to ${progressLabel(event.detail.toProgress)}`;
+      return `progress changed from ${progressLabel(event.detail.fromProgress)} to ${progressLabel(event.detail.toProgress)}`;
   }
 }

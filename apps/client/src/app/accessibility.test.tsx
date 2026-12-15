@@ -71,7 +71,7 @@ async function expectNoAutomatedViolations(container: HTMLElement) {
 
 describe("application shell accessibility", () => {
   it("has no automated violations in the initial state", async () => {
-    await expectAccessible("/", readyPlatform, "Connected");
+    await expectAccessible("/", readyPlatform, "connected");
   });
 
   it("has no automated violations in the loading state", async () => {
@@ -79,19 +79,19 @@ describe("application shell accessibility", () => {
   });
 
   it("has no automated violations in the empty state", async () => {
-    await expectAccessible("/library", readyPlatform, "Connected");
+    await expectAccessible("/library", readyPlatform, "connected");
   });
 
   it("has no automated violations in route and connection errors", async () => {
-    await expectAccessible("/missing", readyPlatform, "Connected");
-    await expectAccessible("/", errorPlatform, "Connection unavailable");
+    await expectAccessible("/missing", readyPlatform, "connected");
+    await expectAccessible("/", errorPlatform, "connection unavailable");
   });
 
   it("has no automated violations in the startup preference state", async () => {
     await expectAccessible(
       "/preferences",
       readyPlatform,
-      "Home is the default startup view.",
+      "home is the default startup view.",
     );
   });
 
@@ -107,7 +107,7 @@ describe("application shell accessibility", () => {
     const errorView = render(
       <StartupRouter onError={() => undefined} platform={errorPlatform} />,
     );
-    await screen.findByText("Startup preference unavailable");
+    await screen.findByText("startup preference unavailable");
     await expectNoAutomatedViolations(errorView.container);
   });
 
@@ -119,8 +119,8 @@ describe("application shell accessibility", () => {
     await screen.findByText("Projects");
     await expectNoAutomatedViolations(view.container);
 
-    await user.click(screen.getByRole("button", { name: "Rename Projects" }));
-    await screen.findByLabelText("Folder name");
+    await user.click(screen.getByRole("button", { name: "rename Projects" }));
+    await screen.findByLabelText("folder name");
     await expectNoAutomatedViolations(view.container);
     await user.keyboard("{Escape}");
 

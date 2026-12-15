@@ -21,19 +21,19 @@ export const UNCHECKED_REASONS = [
 ] as const;
 export type UncheckedReason = (typeof UNCHECKED_REASONS)[number];
 export const UNCHECKED_COPY: Readonly<Record<UncheckedReason, string>> = {
-  outside_root: "Outside the selected folder.",
-  unsupported_path_syntax: "This saved path format is not supported.",
-  relative_reference: "This relative reference could not be checked.",
-  unresolved_placeholder: "This reference contains an unresolved placeholder.",
+  outside_root: "outside the selected folder.",
+  unsupported_path_syntax: "this saved path format is not supported.",
+  relative_reference: "this relative reference could not be checked.",
+  unresolved_placeholder: "this reference contains an unresolved placeholder.",
   unqualified_filesystem:
-    "The source folder could not be qualified as local NTFS.",
-  unsupported_case_mode: "This path's letter case could not be matched safely.",
-  reparse_or_offline: "A linked or offline location cannot be checked.",
-  access_denied: "Metadata access was denied.",
-  not_regular_file: "The checked location is not an ordinary file.",
-  limit_reached: "The check reached its work limit.",
-  deadline: "The check reached its time limit.",
-  cancelled: "The check was cancelled.",
+    "the source folder could not be qualified as local NTFS.",
+  unsupported_case_mode: "this path's letter case could not be matched safely.",
+  reparse_or_offline: "a linked or offline location cannot be checked.",
+  access_denied: "metadata access was denied.",
+  not_regular_file: "the checked location is not an ordinary file.",
+  limit_reached: "the check reached its work limit.",
+  deadline: "the check reached its time limit.",
+  cancelled: "the check was cancelled.",
 };
 export interface SampleCheckRequest {
   readonly schemaVersion: 1;

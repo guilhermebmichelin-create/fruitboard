@@ -71,12 +71,12 @@ export function byteSizeValidationMessage(
   reason: ByteSizeValidationReason,
 ): string {
   if (reason === "u64_overflow") {
-    return `The stored byte size exceeds the maximum u64 value (${groupDecimalDigits(U64_MAX_DECIMAL)} bytes).`;
+    return `the stored byte size exceeds the maximum u64 value (${groupDecimalDigits(U64_MAX_DECIMAL)} bytes).`;
   }
   if (reason === "sqlite_bound") {
-    return `The stored byte size exceeds the maximum supported SQLite value (${groupDecimalDigits(MAX_SQLITE_BYTE_SIZE_DECIMAL)} bytes).`;
+    return `the stored byte size exceeds the maximum supported SQLite value (${groupDecimalDigits(MAX_SQLITE_BYTE_SIZE_DECIMAL)} bytes).`;
   }
-  return "The stored byte size is not a canonical unsigned decimal string.";
+  return "the stored byte size is not a canonical unsigned decimal string.";
 }
 
 /**

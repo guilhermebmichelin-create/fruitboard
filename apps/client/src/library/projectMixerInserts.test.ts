@@ -54,7 +54,7 @@ describe("saved mixer insert decoding", () => {
   it("rejects wrong IDs, forbidden names, inference and malformed text rather than accepting a partial list", () => {
     for (const item of [
       { savedInsertId: 0, name: { status: "extracted", value: "Master" } },
-      { savedInsertId: 17, name: { status: "extracted", value: "Current" } },
+      { savedInsertId: 17, name: { status: "extracted", value: "current" } },
       {
         savedInsertId: 2,
         name: { status: "extracted", value: "Duplicate ID" },

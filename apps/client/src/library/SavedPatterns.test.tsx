@@ -38,8 +38,8 @@ describe("saved patterns", () => {
       screen.getByText(/no note data was stored for this pattern/),
     ).toBeTruthy();
     expect(screen.getByText(/note layout is not verified/)).toBeTruthy();
-    expect(screen.getByText(/Reusing a pattern in the Playlist/)).toBeTruthy();
-    expect(view.container.textContent).not.toContain("Saved note records0");
+    expect(screen.getByText(/reusing a pattern in the Playlist/)).toBeTruthy();
+    expect(view.container.textContent).not.toContain("saved note records0");
     view.rerender(
       <ProjectPatterns
         patterns={{
@@ -51,7 +51,7 @@ describe("saved patterns", () => {
         }}
       />,
     );
-    expect(screen.getByText(/Note counts were not saved/)).toBeTruthy();
+    expect(screen.getByText(/note counts were not saved/)).toBeTruthy();
   });
   it("shows counts separately from placements and names as inert, escaped text", async () => {
     const view = render(
@@ -73,16 +73,16 @@ describe("saved patterns", () => {
         }}
       />,
     );
-    expect(screen.getByText("Showing 3 of 3 saved patterns.")).toBeTruthy();
+    expect(screen.getByText("showing 3 of 3 saved patterns.")).toBeTruthy();
     expect(
-      screen.getByText(/distinct stored patterns, not playlist placements/),
+      screen.getByText(/distinct stored patterns, not Playlist placements/),
     ).toBeTruthy();
-    expect(screen.getByText("Empty saved name")).toBeTruthy();
+    expect(screen.getByText("empty saved name")).toBeTruthy();
     const missing = screen
-      .getByRole("heading", { name: "Pattern 200" })
+      .getByRole("heading", { name: "pattern 200" })
       .closest("li")!;
-    expect(within(missing).getByText("No saved name")).toBeTruthy();
-    expect(within(missing).getByText("Unavailable")).toBeTruthy();
+    expect(within(missing).getByText("no saved name")).toBeTruthy();
+    expect(within(missing).getByText("unavailable")).toBeTruthy();
     expect(
       screen.getByText("<img src=x onerror=alert(1)>\\u202e\\u000a"),
     ).toBeTruthy();
@@ -108,15 +108,15 @@ describe("saved patterns", () => {
     render(<ProjectPatterns patterns={patterns} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     const control = screen.getByRole("button", {
-      name: "Show next 20 patterns",
+      name: "show next 20 patterns",
     });
     control.focus();
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(40);
     expect(document.activeElement).toBe(control);
     await user.keyboard("{Enter}");
-    expect(screen.getByRole("heading", { name: "Pattern 89" })).toBeTruthy();
-    expect(control.textContent).toBe("Show fewer patterns");
+    expect(screen.getByRole("heading", { name: "pattern 89" })).toBeTruthy();
+    expect(control.textContent).toBe("show fewer patterns");
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     expect(document.activeElement).toBe(control);

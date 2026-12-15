@@ -34,10 +34,10 @@ describe("saved sample reference view", () => {
     const view = render(<ProjectSamples samples={samples} />);
     expect(screen.getAllByText("..\\Samples\\Kick.wav")).toHaveLength(2);
     expect(
-      screen.getByRole("heading", { name: "Sample reference for channel 2" }),
+      screen.getByRole("heading", { name: "sample reference for channel 2" }),
     ).toBeTruthy();
     expect(
-      screen.getByText("No sample reference was stored for this channel."),
+      screen.getByText("no sample reference was stored for this channel."),
     ).toBeTruthy();
     expect(
       screen.getByText(/does not prove a file is present or missing/),
@@ -66,7 +66,7 @@ describe("saved sample reference view", () => {
         "<img src=x onerror=alert(1)> https://example.invalid/音\\u000a\\u202e.wav",
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/Control characters/)).toBeTruthy();
+    expect(screen.getByText(/control characters/)).toBeTruthy();
     expect(view.container.querySelector("img,a")).toBeNull();
   });
   it.each([
@@ -75,14 +75,14 @@ describe("saved sample reference view", () => {
     [{ position: 1, status: "unavailable", value: null }] as const,
   ])("explains older, zero-channel, and missing results %#", (value) => {
     render(<ProjectSamples samples={value} />);
-    expect(screen.queryByText(/Location not checked/)).toBeNull();
+    expect(screen.queryByText(/location not checked/)).toBeNull();
     expect(
       screen.getByText(
         value === undefined
           ? /did not report sample references/
           : value.length === 0
             ? /no per-channel references are shown/
-            : /No sample references were stored for the reported channels/,
+            : /no sample references were stored for the reported channels/,
       ),
     ).toBeTruthy();
   });
@@ -99,7 +99,7 @@ describe("saved sample reference view", () => {
     render(<ProjectSamples samples={many} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     const button = screen.getByRole("button", {
-      name: "Show next 20 channels for sample references",
+      name: "show next 20 channels for sample references",
     });
     button.focus();
     await user.keyboard("{Enter}");
@@ -107,7 +107,7 @@ describe("saved sample reference view", () => {
     expect(document.activeElement).toBe(button);
     for (let i = 0; i < 11; i++) await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(256);
-    expect(button.textContent).toBe("Show fewer sample references");
+    expect(button.textContent).toBe("show fewer sample references");
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     expect(document.activeElement).toBe(button);
@@ -130,12 +130,12 @@ describe("saved sample reference view", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByRole("region", { name: "Saved sample references" });
+    await screen.findByRole("region", { name: "saved sample references" });
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
     await screen.findByRole("alert");
@@ -198,16 +198,16 @@ describe("saved sample reference view", () => {
       );
       await user.click(
         await screen.findByRole("button", {
-          name: "Project details Example.flp",
+          name: "project details Example.flp",
         }),
       );
-      await screen.findByRole("region", { name: "Saved sample references" });
+      await screen.findByRole("region", { name: "saved sample references" });
       await user.click(
         screen.getByRole("button", {
-          name: "Refresh details Example.flp",
+          name: "refresh details Example.flp",
         }),
       );
-      await screen.findByText(/Loading saved project details/);
+      await screen.findByText(/loading saved project details/);
       if (transition === "new_scan") generation = 2;
       else enabled = false;
       act(() => {
@@ -216,7 +216,7 @@ describe("saved sample reference view", () => {
       await waitFor(() =>
         expect(
           screen
-            .getByRole("button", { name: "Project details Example.flp" })
+            .getByRole("button", { name: "project details Example.flp" })
             .getAttribute("aria-expanded"),
         ).toBe("false"),
       );
@@ -225,7 +225,7 @@ describe("saved sample reference view", () => {
         await Promise.resolve();
       });
       expect(
-        screen.queryByRole("region", { name: "Saved sample references" }),
+        screen.queryByRole("region", { name: "saved sample references" }),
       ).toBeNull();
       expect(screen.queryByText("..\\Samples\\Kick.wav")).toBeNull();
     },

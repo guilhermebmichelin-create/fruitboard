@@ -277,7 +277,7 @@ describe("Board state panel and action styles", () => {
 
   it("covers the Refresh board button and disabled panel markup", () => {
     expect(boardPage).toMatch(
-      /className="board-page board-page--empty board-state-panel"[\s\S]*?className="library-button library-button--secondary"[\s\S]*?>\s*Refresh board\s*<\/button>/,
+      /className="board-page board-page--empty board-state-panel"[\s\S]*?className="library-button library-button--secondary"[\s\S]*?>\s*refresh board\s*<\/button>/,
     );
     expect(boardPage).toMatch(
       /className="state-panel state-panel--empty"[\s\S]*?data-board-state="disabled"[\s\S]*?className="inline-action"/,

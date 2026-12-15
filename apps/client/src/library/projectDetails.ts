@@ -506,7 +506,7 @@ function parseChannelDetail(
 
 /** Keep control/bidi characters visible rather than letting them alter labels. */
 export function channelLabel(value: string): string {
-  if (value.length === 0) return "Empty saved label";
+  if (value.length === 0) return "empty saved label";
   return [...value]
     .map((char) =>
       displayControl(char)
@@ -539,33 +539,33 @@ function validLocalDate(value: string): boolean {
 }
 
 export const FACT_LABELS: Readonly<Record<ProjectFactKey, string>> = {
-  savedVersion: "Saved FL Studio version",
-  baseTempoBpm: "Base tempo",
-  channelCount: "Channels",
-  projectCreatedLocal: "Project created",
-  filesystemCreatedAtMs: "File created",
+  savedVersion: "saved FL Studio version",
+  baseTempoBpm: "base tempo",
+  channelCount: "channels",
+  projectCreatedLocal: "project created",
+  filesystemCreatedAtMs: "file created",
   flStudioTimeSpentMs: "FL Studio saved time counter",
-  playlistPatternEndTick: "Pattern clip endpoint",
-  playlistPatternSpanBars: "Pattern clip span",
-  playlistPatternNominalSeconds: "Pattern clip time estimate",
+  playlistPatternEndTick: "pattern clip endpoint",
+  playlistPatternSpanBars: "pattern clip span",
+  playlistPatternNominalSeconds: "pattern clip time estimate",
 };
 export const FACT_NOTES: Partial<Readonly<Record<ProjectFactKey, string>>> = {
-  baseTempoBpm: "Saved base tempo; tempo automation may change playback.",
-  projectCreatedLocal: "Saved local date and time; timezone unspecified.",
+  baseTempoBpm: "saved base tempo; tempo automation may change playback.",
+  projectCreatedLocal: "saved local date and time; timezone unspecified.",
   filesystemCreatedAtMs:
-    "Filesystem creation time; copying a file can change it.",
+    "filesystem creation time; copying a file can change it.",
   flStudioTimeSpentMs:
     "FL Studio’s saved counter; Fruitboard has not measured your work time.",
-  playlistPatternEndTick: "Latest verified pattern clip endpoint, in ticks.",
+  playlistPatternEndTick: "latest verified pattern clip endpoint, in ticks.",
   playlistPatternSpanBars:
-    "Verified pattern clips only; excludes unverified clip kinds.",
+    "verified pattern clips only; excludes unverified clip kinds.",
   playlistPatternNominalSeconds:
-    "An estimate for verified pattern clips, not the finished song’s length.",
+    "an estimate for verified pattern clips, not the finished song’s length.",
 };
 
 export function formatProjectFact(fact: ProjectFact): string {
   if (fact.value === null)
-    return fact.status === "unsupported" ? "Unsupported" : "Unavailable";
+    return fact.status === "unsupported" ? "unsupported" : "unavailable";
   const text = fact.value;
   switch (fact.key) {
     case "baseTempoBpm":
@@ -574,7 +574,7 @@ export function formatProjectFact(fact: ProjectFact): string {
       return `${text.replace("T", " ")} (local)`;
     case "filesystemCreatedAtMs": {
       if (BigInt(text) > 8640000000000000n)
-        return "Outside the supported date range";
+        return "outside the supported date range";
       return `${new Date(Number(text)).toISOString().replace("T", " ").replace(".000Z", " UTC").replace(/Z$/, " UTC")}`;
     }
     case "flStudioTimeSpentMs": {

@@ -226,7 +226,7 @@ describe("scan-root platform commands", () => {
     const platform = createTauriPlatform(invokeCommand);
 
     await expect(
-      platform.updateScanRootDisplayName("", "Name"),
+      platform.updateScanRootDisplayName("", "name"),
     ).rejects.toMatchObject({ code: "invalid_request" });
     await expect(
       platform.updateScanRootDisplayName("root-1", "   "),

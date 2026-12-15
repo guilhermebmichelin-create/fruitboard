@@ -29,6 +29,7 @@ import {
 import {
   applyBoardFilters,
   availableBoardTags,
+  displayBoardStageLabel,
   displayBoardStageName,
   formatBoardMeta,
   formatBoardTime,
@@ -65,27 +66,27 @@ import type { TimelineReader } from "./timeline";
 import { TimelineSection } from "./TimelineSection";
 
 const SORT_OPTIONS: ReadonlyArray<{ value: BoardSortKey; label: string }> = [
-  { value: "name", label: "Name" },
-  { value: "bpm", label: "Tempo" },
-  { value: "progress", label: "Progress" },
-  { value: "stage", label: "Stage" },
+  { value: "name", label: "name" },
+  { value: "bpm", label: "tempo" },
+  { value: "progress", label: "progress" },
+  { value: "stage", label: "stage" },
 ];
 
 const PRIORITY_OPTIONS: ReadonlyArray<{ value: BoardPriority; label: string }> =
   [
-    { value: "none", label: "No priority" },
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
+    { value: "none", label: "no priority" },
+    { value: "low", label: "low" },
+    { value: "medium", label: "medium" },
+    { value: "high", label: "high" },
   ];
 
 const DISPOSITION_OPTIONS: ReadonlyArray<{
   value: BoardDisposition;
   label: string;
 }> = [
-  { value: "normal", label: "Normal" },
-  { value: "abandoned", label: "Abandoned" },
-  { value: "deprecated", label: "Deprecated" },
+  { value: "normal", label: "normal" },
+  { value: "abandoned", label: "abandoned" },
+  { value: "deprecated", label: "deprecated" },
 ];
 
 type BoardState =
@@ -108,14 +109,14 @@ function BoardDisabled() {
       <div className="state-panel__icon">
         <AppIcon icon={SteppedFolderIcon} size="large" />
       </div>
-      <p className="eyebrow">Board unavailable</p>
-      <h2 id="board-disabled-title">The board is not connected</h2>
+      <p className="eyebrow">board unavailable</p>
+      <h2 id="board-disabled-title">the board is not connected</h2>
       <p className="state-panel__description">
-        The production board needs the desktop adapter. Open the Library to keep
+        the production board needs the desktop adapter. open the library to keep
         browsing committed projects.
       </p>
       <Link className="inline-action" to="/library">
-        Open Library
+        open library
       </Link>
     </section>
   );
@@ -144,48 +145,48 @@ function getAdapterErrorCode(error: unknown): string {
 
 function moveErrorMessage(code: string): string {
   if (code === "not_found") {
-    return "That stage or project was not found. No changes were made.";
+    return "that stage or project was not found. no changes were made.";
   }
   if (code === "unavailable") {
-    return "The board service is unavailable. Your move was reverted. Try again.";
+    return "the board service is unavailable. your move was reverted. try again.";
   }
   if (code === "cancelled") {
-    return "The move was cancelled. Your move was reverted.";
+    return "the move was cancelled. your move was reverted.";
   }
-  return "The project could not be moved. Your move was reverted. Try again.";
+  return "the project could not be moved. your move was reverted. try again.";
 }
 
 function progressErrorMessage(code: string): string {
   if (code === "not_found") {
-    return "That project was not found. Progress was reverted.";
+    return "that project was not found. progress was reverted.";
   }
   if (code === "unavailable") {
-    return "The board service is unavailable. Progress was reverted. Try again.";
+    return "the board service is unavailable. progress was reverted. try again.";
   }
   if (code === "cancelled") {
-    return "The progress change was cancelled. Progress was reverted.";
+    return "the progress change was cancelled. progress was reverted.";
   }
-  return "Progress could not be saved. Your change was reverted. Try again.";
+  return "progress could not be saved. your change was reverted. try again.";
 }
 
 function fieldErrorMessage(code: string): string {
   if (code === "not_found") {
-    return "That project was not found. The quick field was reverted.";
+    return "that project was not found. the quick field was reverted.";
   }
   if (code === "unavailable") {
-    return "The board service is unavailable. The quick field was reverted. Try again.";
+    return "the board service is unavailable. the quick field was reverted. try again.";
   }
-  return "The quick field could not be saved. Your change was reverted. Try again.";
+  return "the quick field could not be saved. your change was reverted. try again.";
 }
 
 function tagsErrorMessage(code: string): string {
   if (code === "not_found") {
-    return "That project was not found. The tags were reverted.";
+    return "that project was not found. the tags were reverted.";
   }
   if (code === "unavailable") {
-    return "The board service is unavailable. The tags were reverted. Try again.";
+    return "the board service is unavailable. the tags were reverted. try again.";
   }
-  return "The tags could not be saved. Your change was reverted. Try again.";
+  return "the tags could not be saved. your change was reverted. try again.";
 }
 
 function parseTagDraft(draft: string): readonly string[] {
@@ -386,7 +387,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       (stage) => stage.id === targetStageId,
     );
     if (targetStage === undefined) {
-      setActionError("That stage was not found. No changes were made.");
+      setActionError("that stage was not found. no changes were made.");
       return;
     }
     const previousStageId = project.stageId;
@@ -429,7 +430,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         targetStageId,
       );
       if (updated.projectFileId !== project.projectFileId) {
-        throw new Error("Board write returned another project file.");
+        throw new Error("board write returned another project file.");
       }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -462,7 +463,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         };
       });
       setAnnouncement(
-        `${project.fileName} moved to ${displayBoardStageName(targetStage)}.`,
+        `${project.fileName} moved to ${displayBoardStageLabel(targetStage, boardState.data.stages)}.`,
       );
       // Resolve the enabled destination action by location id after
       // reconciliation, falling back to the destination heading when the
@@ -592,7 +593,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         nextPercent,
       );
       if (updated.projectFileId !== project.projectFileId) {
-        throw new Error("Board write returned another project file.");
+        throw new Error("board write returned another project file.");
       }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -678,7 +679,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     try {
       const updated = await adapter.setFields(project.projectFileId, patch);
       if (updated.projectFileId !== project.projectFileId) {
-        throw new Error("Board write returned another project file.");
+        throw new Error("board write returned another project file.");
       }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -743,7 +744,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     try {
       const updated = await adapter.setTags(project.projectFileId, tags);
       if (updated.projectFileId !== project.projectFileId) {
-        throw new Error("Board write returned another project file.");
+        throw new Error("board write returned another project file.");
       }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -1028,7 +1029,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     }
     const existing = shellSession?.shellStatus ?? null;
     setShellStatusCallback({
-      rootLabel: existing?.rootLabel ?? "Board snapshot",
+      rootLabel: existing?.rootLabel ?? "board snapshot",
       rootDetail: existing?.rootDetail ?? "committed board data",
       lastScanAt: boardState.data.freshness.lastSuccessfulScanAt,
       state: "ready",
@@ -1057,9 +1058,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         data-board-state="loading"
       >
         <div aria-hidden="true" className="board-state-panel__frame" />
-        <h2 className="library-visually-hidden">Production board</h2>
-        <h2 id="board-loading-title">Loading your board</h2>
-        <p role="status">Reading stages and projects…</p>
+        <h2 className="library-visually-hidden">production board</h2>
+        <h2 id="board-loading-title">loading your board</h2>
+        <p role="status">reading stages and projects…</p>
       </section>
     );
   }
@@ -1071,11 +1072,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         className="board-page board-page--error board-state-panel"
         data-board-state="error"
       >
-        <h2 className="library-visually-hidden">Production board</h2>
+        <h2 className="library-visually-hidden">production board</h2>
         <h2 id="board-error-title" tabIndex={-1}>
-          Board unavailable
+          board unavailable
         </h2>
-        <p role="alert">The board could not be read. No projects were moved.</p>
+        <p role="alert">the board could not be read. no projects were moved.</p>
         <button
           className="library-button library-button--primary"
           onClick={() => {
@@ -1084,7 +1085,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           }}
           type="button"
         >
-          Try again
+          try again
         </button>
       </section>
     );
@@ -1102,15 +1103,19 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         className="board-page board-page--empty board-state-panel"
         data-board-state="empty"
       >
-        <h2 className="library-visually-hidden">Production board</h2>
+        <h2 className="library-visually-hidden">production board</h2>
         <h2 id="board-empty-title" tabIndex={-1}>
-          No projects on the board yet
+          no projects on the board yet
         </h2>
         <p>
-          Add and scan a folder.
-          {ideaStage !== undefined
-            ? ` New projects start in ${displayBoardStageName(ideaStage)}.`
-            : ""}
+          add and scan a folder.
+          {ideaStage !== undefined && (
+            <>
+              {" "}
+              new projects start in{" "}
+              <bdi>{displayBoardStageName(ideaStage)}</bdi>.
+            </>
+          )}
         </p>
         <BoardFreshnessLine
           data={boardState.data}
@@ -1121,10 +1126,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         />
         <p className="board-empty-links">
           <Link className="inline-action" to="/preferences">
-            Manage folders
+            manage folders
           </Link>{" "}
           <Link className="inline-action" to="/library">
-            Open Library
+            open library
           </Link>
         </p>
         {!staleEmpty && (
@@ -1134,7 +1139,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               onClick={() => refreshBoard()}
               type="button"
             >
-              Refresh board
+              refresh board
             </button>
           </p>
         )}
@@ -1148,7 +1153,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const stageNameOf = (stageId: string): string => {
     const stage = stages.find((candidate) => candidate.id === stageId);
     if (stage === undefined) return stageId;
-    return displayBoardStageName(stage);
+    return displayBoardStageLabel(stage, stages);
   };
   const cardLimit = boardState.data.freshness.cardLimit;
   const matchCount = filtered?.length ?? 0;
@@ -1174,27 +1179,27 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
             className="library-visually-hidden"
             tabIndex={-1}
           >
-            Production board
+            production board
           </h2>
         </header>
         <div className="library-controls board-controls">
           <label className="index-field" htmlFor="board-search">
             <span>
               <AppIcon icon={SearchFrameIcon} size="small" />
-              Find a project
+              find a project
             </span>
             <input
               id="board-search"
               ref={searchInputReference}
               type="search"
-              placeholder="Name or folder…"
+              placeholder="name or folder…"
               maxLength={160}
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
             />
           </label>
           <label className="index-field" htmlFor="board-presence">
-            <span>File status</span>
+            <span>file status</span>
             <select
               id="board-presence"
               value={presence ?? ""}
@@ -1202,28 +1207,28 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                 setPresence((event.target.value as BoardPresence | "") || null)
               }
             >
-              <option value="">All files</option>
-              <option value="present">Present files</option>
-              <option value="missing">Missing files</option>
+              <option value="">all files</option>
+              <option value="present">present files</option>
+              <option value="missing">missing files</option>
             </select>
           </label>
           <label className="index-field" htmlFor="board-stage-filter">
-            <span>Stage</span>
+            <span>stage</span>
             <select
               id="board-stage-filter"
               value={stageFilter ?? ""}
               onChange={(event) => setStageFilter(event.target.value || null)}
             >
-              <option value="">All stages</option>
+              <option value="">all stages</option>
               {stages.map((stage) => (
                 <option key={stage.id} value={stage.id}>
-                  {displayBoardStageName(stage)}
+                  {displayBoardStageLabel(stage, stages)}
                 </option>
               ))}
             </select>
           </label>
           <label className="index-field" htmlFor="board-tag-filter">
-            <span>Filter tags</span>
+            <span>filter tags</span>
             <input
               id="board-tag-filter"
               type="text"
@@ -1240,7 +1245,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
             </datalist>
           </label>
           <label className="index-field" htmlFor="board-sort">
-            <span>Sort by</span>
+            <span>sort by</span>
             <select
               id="board-sort"
               value={sortKey}
@@ -1256,7 +1261,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
             </select>
           </label>
           <label className="index-field" htmlFor="board-direction">
-            <span>Direction</span>
+            <span>direction</span>
             <select
               id="board-direction"
               value={sortDirection}
@@ -1264,8 +1269,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                 setSortDirection(event.target.value as BoardSortDirection)
               }
             >
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
+              <option value="asc">ascending</option>
+              <option value="desc">descending</option>
             </select>
           </label>
           <label className="index-checkbox" htmlFor="board-favorites-only">
@@ -1275,7 +1280,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               checked={favoritesOnly}
               onChange={(event) => setFavoritesOnly(event.target.checked)}
             />
-            <span>Favorites only</span>
+            <span>favorites only</span>
           </label>
         </div>
         <div className="board-summary">
@@ -1286,7 +1291,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                 {" · "}
                 {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
                 on the board
-                {partialData ? " · Filters search listed cards only" : ""}
+                {partialData ? " · filters search listed cards only" : ""}
               </>
             ) : (
               <>
@@ -1304,7 +1309,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               type="button"
               onClick={clearFiltersAndFocusSearch}
             >
-              Clear filters
+              clear filters
             </button>
           )}
         </div>
@@ -1334,16 +1339,16 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           </div>
           <h2 id="board-no-matches">
             {partialData
-              ? "No matches in listed cards"
-              : "No matching projects"}
+              ? "no matches in listed cards"
+              : "no matching projects"}
           </h2>
           <p>
             {searchDraft.trim() !== ""
-              ? `No matches for “${searchDraft.trim()}”. `
+              ? `no matches for “${searchDraft.trim()}”. `
               : ""}
             {partialData
-              ? "Search covers only the listed cards. "
-              : "Try another name, stage, favorite, or tag filter. "}
+              ? "search covers only the listed cards. "
+              : "try another name, stage, favorite, or tag filter. "}
             {totalProjects} {totalProjects === 1 ? "project" : "projects"} on
             the board.
           </p>
@@ -1352,18 +1357,18 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
             type="button"
             onClick={clearFiltersAndFocusSearch}
           >
-            Clear filters
+            clear filters
           </button>
         </section>
       ) : (
         <>
           {stages.length > 1 && (
-            <nav aria-label="Stage shortcuts" className="board-shortcuts">
+            <nav aria-label="stage shortcuts" className="board-shortcuts">
               <ul className="board-shortcuts__list">
                 {stages.map((stage) => (
                   <li key={stage.id}>
                     <button type="button" onClick={() => jumpToStage(stage.id)}>
-                      {displayBoardStageName(stage)}
+                      <bdi>{displayBoardStageLabel(stage, stages)}</bdi>
                     </button>
                   </li>
                 ))}
@@ -1374,17 +1379,17 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           <div className="board-columns">
             {stages.map((stage, index) => {
               const cards = grouped?.get(stage.id) ?? [];
-              const display = displayBoardStageName(stage);
+              const stageLabel = displayBoardStageLabel(stage, stages);
               const total = stageCounts.get(stage.id) ?? cards.length;
               const listed = isFiltered
                 ? cards.length
                 : (unfilteredGrouped?.get(stage.id)?.length ?? cards.length);
               const bounded = listed < total;
               const countLabel = isFiltered
-                ? `${cards.length} ${cards.length === 1 ? "match" : "matches"} in ${display}`
+                ? `${cards.length} ${cards.length === 1 ? "match" : "matches"} in ${stageLabel}`
                 : bounded
-                  ? `${total} projects in ${display}; showing ${listed} in this view`
-                  : `${total} projects in ${display}`;
+                  ? `${total} projects in ${stageLabel}; showing ${listed} in this view`
+                  : `${total} projects in ${stageLabel}`;
               const isDropTarget =
                 dropStageId === stage.id && isValidDropTarget(stage.id);
               const position = String(index + 1).padStart(2, "0");
@@ -1408,7 +1413,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                       {position}
                     </span>
                     <h3 id={`board-column-${stage.id}`} tabIndex={-1}>
-                      {display}
+                      <bdi>{stageLabel}</bdi>
                     </h3>
                     <span
                       className="board-column__count"
@@ -1428,16 +1433,16 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                       role={isDropTarget ? "status" : undefined}
                       aria-hidden={isDropTarget ? undefined : "true"}
                     >
-                      {isDropTarget ? "Release to move here" : " "}
+                      {isDropTarget ? "release to move here" : "\u00a0"}
                     </p>
                   )}
                   {cards.length === 0 ? (
                     <p className="board-column__empty">
                       {isFiltered
-                        ? "No matches here"
+                        ? "no matches here"
                         : total > 0
-                          ? "No cards listed here"
-                          : "No projects here"}
+                          ? "no cards listed here"
+                          : "no projects here"}
                     </p>
                   ) : (
                     <ul className="board-cards">
@@ -1570,15 +1575,15 @@ function BoardFreshnessLine({
 
   let lead: string;
   if (refreshing) {
-    lead = "Updating board…";
+    lead = "updating board…";
   } else if (refreshError) {
-    lead = `Refresh failed. Showing board from ${generated}.`;
+    lead = `refresh failed. showing board from ${generated}.`;
   } else if (stale) {
-    lead = "Newer scan";
+    lead = "newer scan";
   } else if (lastScan === null) {
-    lead = "No completed scan yet";
+    lead = "no completed scan yet";
   } else {
-    lead = "Board and scan times";
+    lead = "board and scan times";
   }
 
   return (
@@ -1587,7 +1592,7 @@ function BoardFreshnessLine({
       tabIndex={-1}
       className="board-freshness"
       data-board-freshness={state}
-      aria-label="Board freshness"
+      aria-label="board freshness"
     >
       {attention && (
         <span aria-hidden="true" className="board-freshness__mark">
@@ -1604,19 +1609,19 @@ function BoardFreshnessLine({
         {!refreshing && (stale || refreshError || lastScan !== null) && (
           <dl className="board-freshness__times">
             <div className="board-freshness__time">
-              <dt>Board</dt>
+              <dt>board</dt>
               <dd>{generated}</dd>
             </div>
             {lastScan !== null && (
               <div className="board-freshness__time">
-                <dt>Scan</dt>
+                <dt>scan</dt>
                 <dd>{lastScan}</dd>
               </div>
             )}
           </dl>
         )}
         {!refreshing && lastScan === null && !refreshError && (
-          <p className="board-freshness__times">Board {generated}</p>
+          <p className="board-freshness__times">board {generated}</p>
         )}
         {!refreshing && coverage !== null && (
           <p className="board-freshness__coverage">{coverage}</p>
@@ -1628,7 +1633,7 @@ function BoardFreshnessLine({
           type="button"
           onClick={(event) => onRefresh(event)}
         >
-          Refresh board
+          refresh board
         </button>
       )}
     </div>
@@ -1699,10 +1704,10 @@ function BoardCard({
   const pending = moving || saving || updatingFields;
   const progressLabel =
     project.progressPercent === null
-      ? "Progress not set"
-      : `Progress ${project.progressPercent} percent`;
+      ? "progress not set"
+      : `progress ${project.progressPercent} percent`;
   const ratingLabel =
-    project.rating === null ? "No rating" : `Rated ${project.rating} of 5`;
+    project.rating === null ? "no rating" : `rated ${project.rating} of 5`;
   const moveSelectId = `board-move-${project.locationId}`;
   const committedTags = project.tags.join(", ");
   const [tagBaseline, setTagBaseline] = useState(committedTags);
@@ -1725,13 +1730,13 @@ function BoardCard({
     for (const tag of tags) {
       const normalized = normalizeBoardTag(tag);
       if (normalized === null || seen.has(normalized)) {
-        setTagError("Tags use 1 to 40 characters and must not repeat.");
+        setTagError("tags use 1 to 40 characters and must not repeat.");
         return;
       }
       seen.add(normalized);
     }
     if (tags.length > 24) {
-      setTagError("Keep at most 24 tags.");
+      setTagError("keep at most 24 tags.");
       return;
     }
     setTagError(null);
@@ -1760,7 +1765,7 @@ function BoardCard({
         </h4>
         {showLocation && (
           <p className="board-card__location">
-            {duplicateLocationLine(project)}
+            <bdi>{duplicateLocationLine(project)}</bdi>
           </p>
         )}
         <p className="board-card__meta" title={formatBoardMeta(project)}>
@@ -1770,7 +1775,7 @@ function BoardCard({
           </span>
           <span className="board-card__meta-field">
             <span className="library-visually-hidden">
-              Time spent in FL Studio:{" "}
+              time spent in FL Studio:{" "}
             </span>
             FL {flText}
           </span>
@@ -1786,18 +1791,23 @@ function BoardCard({
             {project.presence === "missing" && (
               <AppIcon icon={MissingTickIcon} size="small" />
             )}
-            {project.presence === "present" ? "Present" : "Missing"}
+            {project.presence === "present" ? "present" : "missing"}
           </span>
           {project.isFavorite ? (
-            <span className="board-card__favorite" aria-label="Favorite">
+            <span className="board-card__favorite" aria-label="favorite">
               <AppIcon icon={Star} size="small" />
-              <span aria-hidden="true">Favorite</span>
+              <span aria-hidden="true">favorite</span>
             </span>
           ) : null}
         </p>
         <p className="board-card__meta">
           {ratingLabel} · {project.priority} · {project.disposition}
-          {project.tags.length > 0 ? ` · ${project.tags.join(", ")}` : ""}
+          {project.tags.length > 0 && (
+            <>
+              {" · "}
+              <bdi>{project.tags.join(", ")}</bdi>
+            </>
+          )}
         </p>
         {project.progressPercent === null ? (
           <div
@@ -1806,7 +1816,7 @@ function BoardCard({
             aria-label={progressLabel}
           >
             <span aria-hidden="true" className="board-progress__rule" />
-            <span className="board-progress__value">Not set</span>
+            <span className="board-progress__value">not set</span>
           </div>
         ) : (
           <div className="board-progress" role="img" aria-label={progressLabel}>
@@ -1833,7 +1843,7 @@ function BoardCard({
           <div
             className="board-field"
             role="group"
-            aria-label={`Rating for ${project.fileName}`}
+            aria-label={`rating for ${project.fileName}`}
           >
             {[1, 2, 3, 4, 5].map((value) => (
               <button
@@ -1845,7 +1855,7 @@ function BoardCard({
                     : "board-star"
                 }
                 aria-pressed={project.rating === value}
-                aria-label={`Rate ${value} of 5`}
+                aria-label={`rate ${value} of 5`}
                 disabled={updatingFields}
                 onClick={() => onFields({ rating: value })}
               >
@@ -1858,22 +1868,22 @@ function BoardCard({
                 className="board-clear"
                 disabled={updatingFields}
                 onClick={() => onFields({ rating: null })}
-                aria-label={`Clear rating for ${project.fileName}`}
+                aria-label={`clear rating for ${project.fileName}`}
               >
-                Clear
+                clear
               </button>
             )}
           </div>
 
           <label className="board-field">
-            <span>Priority</span>
+            <span>priority</span>
             <select
               value={project.priority}
               disabled={updatingFields}
               onChange={(event) =>
                 onFields({ priority: event.target.value as BoardPriority })
               }
-              aria-label={`Priority for ${project.fileName}`}
+              aria-label={`priority for ${project.fileName}`}
             >
               {PRIORITY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1884,7 +1894,7 @@ function BoardCard({
           </label>
 
           <label className="board-field">
-            <span>Disposition</span>
+            <span>disposition</span>
             <select
               value={project.disposition}
               disabled={updatingFields}
@@ -1893,7 +1903,7 @@ function BoardCard({
                   disposition: event.target.value as BoardDisposition,
                 })
               }
-              aria-label={`Disposition for ${project.fileName}`}
+              aria-label={`disposition for ${project.fileName}`}
             >
               {DISPOSITION_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1911,17 +1921,17 @@ function BoardCard({
             onClick={() => onFields({ isFavorite: !project.isFavorite })}
             aria-label={
               project.isFavorite
-                ? `Remove ${project.fileName} from favorites`
-                : `Mark ${project.fileName} as favorite`
+                ? `remove ${project.fileName} from favorites`
+                : `mark ${project.fileName} as favorite`
             }
           >
             <AppIcon icon={Star} size="small" />
-            {project.isFavorite ? "Favorited" : "Favorite"}
+            {project.isFavorite ? "favorited" : "favorite"}
           </button>
 
           <div className="board-field">
             <label htmlFor={`board-tags-${project.locationId}`}>
-              <span>Tags (comma-separated)</span>
+              <span>tags (comma-separated)</span>
             </label>
             <input
               id={`board-tags-${project.locationId}`}
@@ -1938,7 +1948,7 @@ function BoardCard({
               disabled={updatingFields}
               onClick={saveTags}
             >
-              Save tags
+              save tags
             </button>
             {tagError !== null && (
               <p className="library-inline-error" role="alert">
@@ -1948,9 +1958,11 @@ function BoardCard({
           </div>
         </div>
         <details className="board-card__editor">
-          <summary>Edit project</summary>
+          <summary>edit project</summary>
           <label className="board-card__field" htmlFor={moveSelectId}>
-            <span>Move {project.fileName} to stage</span>
+            <span>
+              move <bdi>{project.fileName}</bdi> to stage
+            </span>
             <select
               id={moveSelectId}
               value={project.stageId}
@@ -1963,7 +1975,7 @@ function BoardCard({
             >
               {stages.map((stage) => (
                 <option key={stage.id} value={stage.id}>
-                  {displayBoardStageName(stage)}
+                  {displayBoardStageLabel(stage, stages)}
                 </option>
               ))}
             </select>
@@ -1990,7 +2002,7 @@ function BoardCard({
             onClick={onOpenLibrary}
             aria-describedby={`board-card-${project.locationId}`}
           >
-            Open Library
+            open library
             <AppIcon icon={AdvanceShaftIcon} size="small" />
           </Link>
         ) : (
@@ -2002,9 +2014,14 @@ function BoardCard({
             data-board-action={project.locationId}
             aria-describedby={`board-card-${project.locationId}`}
           >
-            {moving
-              ? "Moving…"
-              : `Advance to ${displayBoardStageName(nextStage)}`}
+            {moving ? (
+              "moving…"
+            ) : (
+              <>
+                advance to{" "}
+                <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
+              </>
+            )}
             <AppIcon icon={AdvanceShaftIcon} size="small" />
           </button>
         )}
@@ -2015,7 +2032,7 @@ function BoardCard({
           to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
           aria-describedby={`board-card-${project.locationId}`}
         >
-          Open project
+          open project
         </Link>
         <button
           aria-controls={notePanelId}
@@ -2024,7 +2041,7 @@ function BoardCard({
           type="button"
           onClick={() => setNoteOpen((open) => !open)}
         >
-          Project note
+          project note
         </button>
         {noteOpen && (
           <ProjectNoteEditor
@@ -2040,7 +2057,7 @@ function BoardCard({
           type="button"
           onClick={() => setJournalOpen((open) => !open)}
         >
-          Journal
+          journal
         </button>
         {journalOpen && (
           <JournalPanel
@@ -2087,12 +2104,12 @@ function ProgressEditor({
     event.preventDefault();
     const trimmed = draft.trim();
     if (!/^(0|[1-9]\d?|100)$/.test(trimmed)) {
-      setProgressError("Enter a whole number from 0 to 100.");
+      setProgressError("enter a whole number from 0 to 100.");
       return;
     }
     const next = Number(trimmed);
     if (!Number.isInteger(next) || next < 0 || next > 100) {
-      setProgressError("Enter a whole number from 0 to 100.");
+      setProgressError("enter a whole number from 0 to 100.");
       return;
     }
     setProgressError(null);
@@ -2114,7 +2131,9 @@ function ProgressEditor({
       }
     >
       <label htmlFor={progressInputId}>
-        <span>Progress for {project.fileName}, 0 to 100</span>
+        <span>
+          progress for <bdi>{project.fileName}</bdi>, 0 to 100
+        </span>
       </label>
       <div className="board-card__progress-row">
         <input
@@ -2138,7 +2157,7 @@ function ProgressEditor({
           disabled={disabled}
           type="submit"
         >
-          {saving ? "Saving…" : "Save"}
+          {saving ? "saving…" : "save"}
         </button>
       </div>
       {progressError !== null && (
@@ -2210,7 +2229,7 @@ function ProjectNoteEditor({
       setBody(saved.body);
       setUpdatedAtMs(saved.updatedAtMs);
       setSavedMessage(
-        saved.updatedAtMs === null ? "Note cleared." : "Note saved.",
+        saved.updatedAtMs === null ? "note cleared." : "note saved.",
       );
     } catch {
       setSaveError(true);
@@ -2225,15 +2244,15 @@ function ProjectNoteEditor({
 
   return (
     <section
-      aria-label={`Project note for ${project.fileName}`}
+      aria-label={`project note for ${project.fileName}`}
       className="board-card__note"
       id={panelId}
     >
-      {loadState === "loading" && <p role="status">Loading note…</p>}
+      {loadState === "loading" && <p role="status">loading note…</p>}
       {loadState === "error" && (
         <>
           <p className="library-inline-error" role="alert">
-            The note could not be loaded.
+            the note could not be loaded.
           </p>
           <button
             className="library-button library-button--secondary"
@@ -2243,41 +2262,41 @@ function ProjectNoteEditor({
               setAttempt((count) => count + 1);
             }}
           >
-            Try again
+            try again
           </button>
         </>
       )}
       {loadState === "ready" && (
         <form onSubmit={(event) => void save(event)}>
           <label className="index-field" htmlFor={titleId}>
-            <span>Note heading</span>
+            <span>note heading</span>
             <input
               id={titleId}
               maxLength={PROJECT_NOTE_TITLE_MAX_LENGTH}
-              placeholder="Give this project a heading"
+              placeholder="give this project a heading"
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
           </label>
           <label className="index-field" htmlFor={bodyId}>
-            <span>Note body</span>
+            <span>note body</span>
             <textarea
               id={bodyId}
               maxLength={PROJECT_NOTE_BODY_MAX_LENGTH}
-              placeholder="Bassline ideas, references, next steps"
+              placeholder="bassline ideas, references, next steps"
               rows={5}
               value={body}
               onChange={(event) => setBody(event.target.value)}
             />
           </label>
           {savedDate !== null && (
-            <p className="board-card__note-saved">Last saved {savedDate}</p>
+            <p className="board-card__note-saved">last saved {savedDate}</p>
           )}
           {savedMessage !== null && <p role="status">{savedMessage}</p>}
           {saveError && (
             <p className="library-inline-error" role="alert">
-              The note could not be saved. Try again.
+              the note could not be saved. try again.
             </p>
           )}
           <button
@@ -2285,7 +2304,7 @@ function ProjectNoteEditor({
             disabled={saving}
             type="submit"
           >
-            {saving ? "Saving…" : "Save note"}
+            {saving ? "saving…" : "save note"}
           </button>
         </form>
       )}
@@ -2355,29 +2374,29 @@ function JournalPanel({
 
   return (
     <section
-      aria-label={`Journal for ${project.fileName}`}
+      aria-label={`journal for ${project.fileName}`}
       className="board-card__journal"
       id={panelId}
     >
-      {loadState === "loading" && <p role="status">Loading journal…</p>}
+      {loadState === "loading" && <p role="status">loading journal…</p>}
       {loadState === "error" && (
         <>
           <p className="library-inline-error" role="alert">
-            The journal could not be loaded.
+            the journal could not be loaded.
           </p>
           <button
             className="library-button library-button--secondary"
             type="button"
             onClick={reload}
           >
-            Try again
+            try again
           </button>
         </>
       )}
       {loadState === "ready" && (
         <>
           {entries.length === 0 ? (
-            <p className="board-hint">No journal entries yet.</p>
+            <p className="board-hint">no journal entries yet.</p>
           ) : (
             <ul className="board-card__journal-entries">
               {entries.map((entry) => (
@@ -2392,7 +2411,7 @@ function JournalPanel({
           )}
           {truncated && (
             <p className="board-hint">
-              Showing {entries.length} of {totalEntries} entries.
+              showing {entries.length} of {totalEntries} entries.
             </p>
           )}
           <JournalAddForm
@@ -2427,11 +2446,11 @@ function JournalAddForm({
     event.preventDefault();
     const occurredAtMs = parseJournalDateInput(date);
     if (occurredAtMs === null) {
-      setError("Enter a valid journal date.");
+      setError("enter a valid journal date.");
       return;
     }
     if (body.trim() === "") {
-      setError("Write the entry before adding it.");
+      setError("write the entry before adding it.");
       return;
     }
     setAdding(true);
@@ -2444,7 +2463,7 @@ function JournalAddForm({
       setAddedMessage(true);
       onAdded();
     } catch {
-      setError("The entry could not be added. Try again.");
+      setError("the entry could not be added. try again.");
     } finally {
       setAdding(false);
     }
@@ -2452,12 +2471,12 @@ function JournalAddForm({
 
   return (
     <form
-      aria-label="Add a journal entry"
+      aria-label="add a journal entry"
       className="board-card__journal-add"
       onSubmit={(event) => void add(event)}
     >
       <label className="index-field" htmlFor={dateId}>
-        <span>Entry date</span>
+        <span>entry date</span>
         <input
           id={dateId}
           type="date"
@@ -2466,17 +2485,17 @@ function JournalAddForm({
         />
       </label>
       <label className="index-field" htmlFor={bodyId}>
-        <span>Entry</span>
+        <span>entry</span>
         <textarea
           id={bodyId}
           maxLength={JOURNAL_BODY_MAX_LENGTH}
-          placeholder="What happened in this session?"
+          placeholder="what happened in this session?"
           rows={4}
           value={body}
           onChange={(event) => setBody(event.target.value)}
         />
       </label>
-      {addedMessage && <p role="status">Entry added.</p>}
+      {addedMessage && <p role="status">entry added.</p>}
       {error !== null && (
         <p className="library-inline-error" role="alert">
           {error}
@@ -2487,7 +2506,7 @@ function JournalAddForm({
         disabled={adding}
         type="submit"
       >
-        {adding ? "Adding…" : "Add entry"}
+        {adding ? "adding…" : "add entry"}
       </button>
     </form>
   );
@@ -2518,11 +2537,11 @@ function JournalEntryItem({
     event.preventDefault();
     const occurredAtMs = parseJournalDateInput(editDate);
     if (occurredAtMs === null) {
-      setSaveError("Enter a valid journal date.");
+      setSaveError("enter a valid journal date.");
       return;
     }
     if (editBody.trim() === "") {
-      setSaveError("Write the entry before saving it.");
+      setSaveError("write the entry before saving it.");
       return;
     }
     setSaving(true);
@@ -2532,7 +2551,7 @@ function JournalEntryItem({
       setEditing(false);
       onChanged();
     } catch {
-      setSaveError("The entry could not be saved. Try again.");
+      setSaveError("the entry could not be saved. try again.");
     } finally {
       setSaving(false);
     }
@@ -2551,14 +2570,18 @@ function JournalEntryItem({
         {formatJournalDate(entry.occurredAtMs)}
         {entry.updatedAtMs !== entry.createdAtMs && " · edited"}
       </p>
-      {!editing && <p className="board-card__journal-body">{entry.body}</p>}
+      {!editing && (
+        <p className="board-card__journal-body">
+          <bdi>{entry.body}</bdi>
+        </p>
+      )}
       {editing ? (
         <form
-          aria-label="Edit journal entry"
+          aria-label="edit journal entry"
           onSubmit={(event) => void save(event)}
         >
           <label className="index-field" htmlFor={editDateId}>
-            <span>Entry date</span>
+            <span>entry date</span>
             <input
               id={editDateId}
               type="date"
@@ -2567,7 +2590,7 @@ function JournalEntryItem({
             />
           </label>
           <label className="index-field" htmlFor={editBodyId}>
-            <span>Entry</span>
+            <span>entry</span>
             <textarea
               id={editBodyId}
               maxLength={JOURNAL_BODY_MAX_LENGTH}
@@ -2587,7 +2610,7 @@ function JournalEntryItem({
               disabled={saving}
               type="submit"
             >
-              {saving ? "Saving…" : "Save entry"}
+              {saving ? "saving…" : "save entry"}
             </button>
             <button
               className="library-button library-button--secondary"
@@ -2595,14 +2618,14 @@ function JournalEntryItem({
               type="button"
               onClick={() => setEditing(false)}
             >
-              Cancel
+              cancel
             </button>
           </div>
         </form>
       ) : (
         <div className="board-card__journal-actions">
           <button className="board-clear" type="button" onClick={startEditing}>
-            Edit
+            edit
           </button>
           <button
             aria-controls={historyId}
@@ -2611,7 +2634,7 @@ function JournalEntryItem({
             type="button"
             onClick={() => setHistoryOpen((open) => !open)}
           >
-            History
+            history
           </button>
         </div>
       )}
@@ -2657,12 +2680,12 @@ function JournalHistoryView({
   }, [adapter, attempt, entryId]);
 
   return (
-    <section aria-label="Entry revision history" id={historyId}>
-      {state === "loading" && <p role="status">Loading history…</p>}
+    <section aria-label="entry revision history" id={historyId}>
+      {state === "loading" && <p role="status">loading history…</p>}
       {state === "error" && (
         <>
           <p className="library-inline-error" role="alert">
-            The history could not be loaded.
+            the history could not be loaded.
           </p>
           <button
             className="library-button library-button--secondary"
@@ -2672,7 +2695,7 @@ function JournalHistoryView({
               setAttempt((count) => count + 1);
             }}
           >
-            Try again
+            try again
           </button>
         </>
       )}
@@ -2681,11 +2704,13 @@ function JournalHistoryView({
           {revisions.map((revision) => (
             <li key={revision.id}>
               <p className="board-card__journal-meta">
-                Revision {revision.revisionNumber} · entry date{" "}
+                revision {revision.revisionNumber} · entry date{" "}
                 {formatJournalDate(revision.occurredAtMs)} · saved{" "}
                 {formatJournalDate(revision.createdAtMs)}
               </p>
-              <p className="board-card__journal-body">{revision.body}</p>
+              <p className="board-card__journal-body">
+                <bdi>{revision.body}</bdi>
+              </p>
             </li>
           ))}
         </ol>
@@ -2720,12 +2745,12 @@ function ProjectTaskList({
         }}
       >
         {open
-          ? "Hide tasks"
-          : `Tasks${summary === null ? "" : ` ? ${summary}`}`}
+          ? "hide tasks"
+          : `tasks${summary === null ? "" : ` · ${summary}`}`}
       </button>
       {open && (
         <section
-          aria-label={`Tasks for ${project.fileName}`}
+          aria-label={`tasks for ${project.fileName}`}
           className="board-card__tasks"
           id={panelId}
         >

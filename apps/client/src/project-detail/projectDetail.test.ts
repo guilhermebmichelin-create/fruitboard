@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeBoardProject } from "../board/fake";
 import type { BoardStage } from "../board/contracts";
-import { boardStageDisplayName } from "../board/contracts";
+import { displayBoardStageName } from "../board/contracts";
 import {
   aggregatePlugins,
   aggregateSamples,
@@ -48,11 +48,11 @@ const stages: readonly BoardStage[] = [
 
 describe("board stage display names", () => {
   it("maps legacy seeded names to English defaults and preserves renames", () => {
-    expect(boardStageDisplayName(stages[0]!)).toBe("Idea");
-    expect(boardStageDisplayName(stages[1]!)).toBe("Mix");
-    expect(boardStageDisplayName(stages[2]!)).toBe("Finalized");
-    expect(boardStageDisplayName(stages[3]!)).toBe("Review");
-    expect(boardStageDisplayName({ ...stages[2]!, name: "Done deal" })).toBe(
+    expect(displayBoardStageName(stages[0]!)).toBe("Idea");
+    expect(displayBoardStageName(stages[1]!)).toBe("Mix");
+    expect(displayBoardStageName(stages[2]!)).toBe("Finalized");
+    expect(displayBoardStageName(stages[3]!)).toBe("Review");
+    expect(displayBoardStageName({ ...stages[2]!, name: "Done deal" })).toBe(
       "Done deal",
     );
   });
@@ -70,7 +70,7 @@ describe("project detail helpers", () => {
       presence: "missing",
     });
     expect(presenceSummary([present])).toBe("1 of 1 file present");
-    expect(presenceSummary([missing])).toBe("File missing");
+    expect(presenceSummary([missing])).toBe("file missing");
     expect(presenceSummary([present, missing])).toBe(
       "1 of 2 locations present",
     );

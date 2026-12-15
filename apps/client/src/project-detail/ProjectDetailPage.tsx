@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { useShellSession } from "../app/shellSession";
 import { ProjectTaskChecklist } from "../board/ProjectTaskChecklist";
 import {
-  boardStageDisplayName,
+  displayBoardStageLabel,
   formatBoardTime,
   formatBoardTimePrecise,
   formatTaskSummary,
@@ -157,16 +157,16 @@ export function ProjectDetailPage({
         className="state-panel state-panel--empty project-detail-state"
         data-project-detail-state="disabled"
       >
-        <p className="eyebrow">Project</p>
+        <p className="eyebrow">project</p>
         <h2 id="project-detail-disabled-title">
-          The project detail is not connected
+          the project detail is not connected
         </h2>
         <p className="state-panel__description">
-          Project Detail needs the desktop adapter. Open the Library to keep
+          project detail needs the desktop adapter. open the library to keep
           browsing committed projects.
         </p>
         <Link className="inline-action" to="/library">
-          Open Library
+          open library
         </Link>
       </section>
     );
@@ -321,9 +321,9 @@ function ConnectedProjectDetailPage({
         className="project-detail-page project-detail-page--loading"
         data-project-detail-state="loading"
       >
-        <p className="eyebrow">Project</p>
-        <h2 id="project-detail-loading-title">Loading project</h2>
-        <p role="status">Reading project and sections…</p>
+        <p className="eyebrow">project</p>
+        <h2 id="project-detail-loading-title">loading project</h2>
+        <p role="status">reading project and sections…</p>
       </section>
     );
   }
@@ -339,9 +339,9 @@ function ConnectedProjectDetailPage({
         className="project-detail-page project-detail-page--error"
         data-project-detail-state="error"
       >
-        <p className="eyebrow">Project</p>
-        <h2 id="project-detail-error-title">Project unavailable</h2>
-        <p role="alert">The project could not be read safely.</p>
+        <p className="eyebrow">project</p>
+        <h2 id="project-detail-error-title">project unavailable</h2>
+        <p role="alert">the project could not be read safely.</p>
         <button
           className="library-button library-button--primary"
           onClick={() => {
@@ -350,7 +350,7 @@ function ConnectedProjectDetailPage({
           }}
           type="button"
         >
-          Try again
+          try again
         </button>
       </section>
     );
@@ -448,16 +448,16 @@ function ProjectDetailNotFound() {
       className="project-detail-page project-detail-page--error"
       data-project-detail-state="not-found"
     >
-      <p className="eyebrow">Project</p>
-      <h2 id="project-detail-not-found-title">Project not found</h2>
+      <p className="eyebrow">project</p>
+      <h2 id="project-detail-not-found-title">project not found</h2>
       <p>
-        That project is not available. It may have been removed by a later scan.
+        that project is not available. it may have been removed by a later scan.
       </p>
       <Link className="inline-action" to="/board">
-        Open Board
+        open board
       </Link>{" "}
       <Link className="inline-action" to="/library">
-        Open Library
+        open library
       </Link>
     </section>
   );
@@ -529,7 +529,9 @@ function ProjectDetailHeader({
   const { project, stages, freshness } = data;
   const stage = stages.find((entry) => entry.id === project.stageId);
   const stageName =
-    stage === undefined ? "Unknown stage" : boardStageDisplayName(stage);
+    stage === undefined
+      ? "unknown stage"
+      : displayBoardStageLabel(stage, stages);
   const position = stagePosition(stages, project.stageId);
   const nextId = stage === undefined ? null : nextStageId(stages, stage.id);
   const nextStage = stages.find((entry) => entry.id === nextId);
@@ -576,8 +578,8 @@ function ProjectDetailHeader({
   const segments = progressSegments(project.progressPercent);
   const progressLabel =
     project.progressPercent === null
-      ? "Progress not set"
-      : `Progress ${project.progressPercent} percent`;
+      ? "progress not set"
+      : `progress ${project.progressPercent} percent`;
 
   const currentEligibility =
     libraryAdapter !== undefined &&
@@ -640,11 +642,11 @@ function ProjectDetailHeader({
     try {
       const updated = await boardAdapter.setStage(requestedFileId, nextId);
       if (updated.projectFileId !== requestedFileId) {
-        throw new Error("Board write returned another project file.");
+        throw new Error("board write returned another project file.");
       }
       onAdvance(updated);
     } catch {
-      setStageError("The project could not be moved. Try again.");
+      setStageError("the project could not be moved. try again.");
     } finally {
       setStagePending(false);
     }
@@ -672,23 +674,23 @@ function ProjectDetailHeader({
       : null;
   const comparison =
     lastScan === null
-      ? `Board ${generated}`
-      : `Board ${generated} · Scan ${lastScan}`;
+      ? `board ${generated}`
+      : `board ${generated} · scan ${lastScan}`;
   const coverageSuffix = coverage === null ? "" : ` · ${coverage}`;
   const freshnessMessage = refreshing
-    ? "Updating project…"
+    ? "updating project…"
     : refreshFailed
-      ? `Refresh failed. Showing stale project from ${generated}. ${comparison}${coverageSuffix}`
+      ? `refresh failed. showing stale project from ${generated}. ${comparison}${coverageSuffix}`
       : stale
-        ? `Newer scan available. ${comparison}${coverageSuffix}`
+        ? `newer scan available. ${comparison}${coverageSuffix}`
         : lastScan === null
-          ? `Board ${generated} · no completed scan yet${coverageSuffix}`
+          ? `board ${generated} · no completed scan yet${coverageSuffix}`
           : `${comparison}${coverageSuffix}`;
 
   return (
     <section
       aria-label={
-        shell === null ? undefined : `Project summary for ${project.fileName}`
+        shell === null ? undefined : `project summary for ${project.fileName}`
       }
       aria-labelledby={shell === null ? "project-detail-title" : undefined}
       className="project-detail-header"
@@ -698,7 +700,7 @@ function ProjectDetailHeader({
         <ProjectDetailCorner tone="stage" />
       </div>
       <p className="eyebrow">
-        <ProjectDetailGlyph kind="header" /> Project
+        <ProjectDetailGlyph kind="header" /> project
       </p>
       {shell === null && (
         <h1 id="project-detail-title">
@@ -709,19 +711,21 @@ function ProjectDetailHeader({
         {position !== null && (
           <span className="project-detail-header__position">{position}</span>
         )}{" "}
-        <span>{stageName}</span>
+        <span>
+          <bdi>{stageName}</bdi>
+        </span>
         <span aria-hidden="true"> · </span>
         <span>{presenceSummary(data.versions)}</span>
       </p>
       <p className="project-detail-header__current">
-        Current file: <bdi>{currentEntry.fileName}</bdi>{" "}
+        current file: <bdi>{currentEntry.fileName}</bdi>{" "}
         <span
           className={`library-presence library-presence--${currentEntry.presence}`}
         >
-          {currentEntry.presence === "present" ? "Present" : "Missing"}
+          {currentEntry.presence === "present" ? "present" : "missing"}
         </span>
         {currentEntry.locationId !== project.locationId && (
-          <span> · Selected for this view</span>
+          <span> · selected for this view</span>
         )}
       </p>
       <div
@@ -746,13 +750,13 @@ function ProjectDetailHeader({
         )}
         <span className="project-detail-progress__value">
           {project.progressPercent === null
-            ? "Not set"
+            ? "not set"
             : `${project.progressPercent}%`}
         </span>
       </div>
       <div className="project-detail-header__actions">
         <button
-          aria-label={`Open in FL Studio ${currentEntry.fileName}`}
+          aria-label={`open in FL Studio ${currentEntry.fileName}`}
           className="library-button library-button--primary"
           disabled={openDisabled}
           onClick={() => void submitOpen("flStudio")}
@@ -760,11 +764,11 @@ function ProjectDetailHeader({
         >
           {currentOpenState.kind === "pending" &&
           currentOpenState.action === "flStudio"
-            ? "Opening…"
-            : "Open in FL Studio"}
+            ? "opening…"
+            : "open in FL Studio"}
         </button>
         <button
-          aria-label={`Open folder ${currentEntry.fileName}`}
+          aria-label={`open folder ${currentEntry.fileName}`}
           className="library-button library-button--secondary"
           disabled={openDisabled}
           onClick={() => void submitOpen("containingFolder")}
@@ -772,15 +776,15 @@ function ProjectDetailHeader({
         >
           {currentOpenState.kind === "pending" &&
           currentOpenState.action === "containingFolder"
-            ? "Opening…"
-            : "Open folder"}
+            ? "opening…"
+            : "open folder"}
         </button>
         {stage?.isTerminal === true || nextStage === undefined ? (
           <Link
             className="library-button library-button--secondary"
             to="/library"
           >
-            Open Library
+            open library
           </Link>
         ) : (
           <button
@@ -789,33 +793,38 @@ function ProjectDetailHeader({
             onClick={() => void advance()}
             type="button"
           >
-            {stagePending
-              ? "Moving…"
-              : `Advance to ${boardStageDisplayName(nextStage)}`}
+            {stagePending ? (
+              "moving…"
+            ) : (
+              <>
+                advance to{" "}
+                <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
+              </>
+            )}
           </button>
         )}
       </div>
       {openDisabledReason === "missing" && (
         <p>
-          The project file is missing, so it cannot be opened. The Library
+          the project file is missing, so it cannot be opened. the library
           record is kept until a later scan finds the file again.
         </p>
       )}
       {openDisabledReason === "ineligible" && (
         <p>
-          Open actions are available when this project comes from an enabled
+          open actions are available when this project comes from an enabled
           scan root.
         </p>
       )}
       {openDisabledReason === "unavailable" && (
-        <p>Open actions are unavailable in this version of Fruitboard.</p>
+        <p>open actions are unavailable in this version of Fruitboard.</p>
       )}
-      {currentOpenState.kind === "pending" && <p role="status">Opening…</p>}
+      {currentOpenState.kind === "pending" && <p role="status">opening…</p>}
       {currentOpenState.kind === "done" && (
         <p role="status">
           {currentOpenState.action === "flStudio"
             ? "FL Studio is opening the project."
-            : "Opening the containing folder in Explorer."}
+            : "opening the containing folder in Explorer."}
         </p>
       )}
       {currentOpenState.kind === "error" && (
@@ -842,11 +851,11 @@ function ProjectDetailHeader({
             onClick={onRefresh}
             type="button"
           >
-            Refresh project
+            refresh project
           </button>
         )}
       </div>
-      <nav aria-label="Project sections" className="project-detail-shortcuts">
+      <nav aria-label="project sections" className="project-detail-shortcuts">
         {SECTION_IDS.map((id) => (
           <button
             className="library-button library-button--secondary"
@@ -855,14 +864,14 @@ function ProjectDetailHeader({
             type="button"
           >
             {id === "metadata"
-              ? "Metadata"
+              ? "metadata"
               : id === "versions"
-                ? "Versions"
+                ? "versions"
                 : id === "dependencies"
-                  ? "Dependencies"
+                  ? "dependencies"
                   : id === "tasks"
-                    ? "Tasks"
-                    : "Timeline"}
+                    ? "tasks"
+                    : "timeline"}
           </button>
         ))}
       </nav>
@@ -1048,30 +1057,30 @@ function MetadataSection({
   const stage = data.stages.find((entry) => entry.id === data.project.stageId);
 
   return (
-    <SectionFrame glyph="metadata" id="metadata" title="Metadata">
+    <SectionFrame glyph="metadata" id="metadata" title="metadata">
       {sectionState.kind === "loading" && (
-        <p role="status">Loading saved metadata…</p>
+        <p role="status">loading saved metadata…</p>
       )}
       {sectionState.kind === "error" && (
         <>
-          <p role="alert">Metadata could not be read safely.</p>
+          <p role="alert">metadata could not be read safely.</p>
           <button
             className="library-button library-button--secondary"
             onClick={onRefresh}
             type="button"
           >
-            Refresh details
+            refresh details
           </button>
         </>
       )}
       {details !== null && details.state === "disabled" && (
-        <p>Project details are unavailable in this version of Fruitboard.</p>
+        <p>project details are unavailable in this version of Fruitboard.</p>
       )}
       {details !== null && details.state === "no_current" && (
         <>
-          <p>No saved metadata yet</p>
+          <p>no saved metadata yet</p>
           <p>
-            The file may be missing, changed, not yet analyzed, or unsupported.
+            the file may be missing, changed, not yet analyzed, or unsupported.
           </p>
           {libraryAdapter !== undefined && (
             <ProjectAnalysisAction
@@ -1091,7 +1100,7 @@ function MetadataSection({
             onClick={onRefresh}
             type="button"
           >
-            Refresh details
+            refresh details
           </button>
         </>
       )}
@@ -1099,30 +1108,30 @@ function MetadataSection({
         <>
           <p className="project-detail-meta-line">
             {details.outcome === "partial"
-              ? "Partial coverage"
-              : "Supported fields read"}
-            {" · Matched the scanned file."}
+              ? "partial coverage"
+              : "supported fields read"}
+            {" · matched the scanned file."}
           </p>
           {details.warnings?.includes("unverified_events") && (
             <p>
-              Some saved events are not understood. Supported fields are still
+              some saved events are not understood. supported fields are still
               shown.
             </p>
           )}
           {details.warnings?.includes("unverified_build") && (
             <p>
-              This project was saved by an unverified FL Studio build
+              this project was saved by an unverified FL Studio build
               {details.provenance
                 ? ` (era ${details.provenance.savedEra})`
                 : ""}
-              . Values below are partial and unverified; do not treat them as
+              . values below are partial and unverified; do not treat them as
               trusted facts.
             </p>
           )}
         </>
       )}
       <dl className="project-detail-facts">
-        <ManualFact label="Display name" value={data.project.fileName} />
+        <ManualFact label="display name" value={data.project.fileName} />
         {details !== null &&
           details.state === "available" &&
           details.facts.map((fact) => (
@@ -1134,14 +1143,13 @@ function MetadataSection({
                   <span
                     className={`project-details__badge project-details__badge--${fact.status}`}
                   >
-                    {fact.status[0]?.toUpperCase()}
-                    {fact.status.slice(1)}
+                    {fact.status}
                   </span>
                   {fact.provenance !== undefined && (
                     <span
                       className={`project-details__badge project-details__badge--provenance-${fact.provenance}`}
                     >
-                      {fact.provenance === "partial" ? "Partial" : "Unverified"}
+                      {fact.provenance === "partial" ? "partial" : "unverified"}
                     </span>
                   )}
                 </span>
@@ -1151,44 +1159,46 @@ function MetadataSection({
             </div>
           ))}
         <ManualFact
-          label="Stage"
+          label="stage"
           value={
-            stage === undefined ? "Unknown stage" : boardStageDisplayName(stage)
+            stage === undefined
+              ? "unknown stage"
+              : displayBoardStageLabel(stage, data.stages)
           }
         />
         <ManualFact
-          label="Progress"
+          label="progress"
           value={
             data.project.progressPercent === null
-              ? "Not set"
+              ? "not set"
               : `${data.project.progressPercent}%`
           }
         />
         <div>
-          <dt>Project note</dt>
+          <dt>project note</dt>
           <dd>
             {noteState.kind === "loading" ? (
-              <span role="status">Loading note…</span>
+              <span role="status">loading note…</span>
             ) : noteState.kind === "error" ? (
               <>
-                Note could not be read.{" "}
+                note could not be read.{" "}
                 <button
                   className="library-button library-button--secondary"
                   onClick={onRetryNote}
                   type="button"
                 >
-                  Retry note
+                  retry note
                 </button>
               </>
             ) : note === null ? (
-              "Not set"
+              "not set"
             ) : (
               <>
                 <bdi>
-                  {note.title.trim() === "" ? "Untitled note" : note.title}
+                  {note.title.trim() === "" ? "untitled note" : note.title}
                 </bdi>{" "}
                 <span className="project-details__badge project-details__badge--extracted">
-                  Manual
+                  manual
                 </span>
                 {note.body.trim() !== "" && (
                   <p className="project-detail-note">
@@ -1199,7 +1209,7 @@ function MetadataSection({
             )}
           </dd>
         </div>
-        <ManualFact label="Current file" value={currentEntry.fileName} />
+        <ManualFact label="current file" value={currentEntry.fileName} />
       </dl>
       {details !== null &&
         details.state === "available" &&
@@ -1252,7 +1262,7 @@ function VersionsSection({
       count={`${versions.length} ${versions.length === 1 ? "file" : "locations"}`}
       glyph="versions"
       id="versions"
-      title="Versions"
+      title="versions"
     >
       <ul className="project-detail-versions">
         {versions.map((entry) => {
@@ -1270,11 +1280,11 @@ function VersionsSection({
               <span className="project-detail-version__name">
                 <bdi>{entry.fileName}</bdi>
               </span>
-              <span>{isCurrent ? "Current" : "Alternate location"}</span>
+              <span>{isCurrent ? "current" : "alternate location"}</span>
               <span
                 className={`library-presence library-presence--${entry.presence}`}
               >
-                {entry.presence === "present" ? "Present" : "Missing"}
+                {entry.presence === "present" ? "present" : "missing"}
               </span>
               <span className="project-detail-mono">
                 {formatVersionSize(entry.byteSize)}
@@ -1284,19 +1294,19 @@ function VersionsSection({
               </span>
               {!isCurrent && (
                 <button
-                  aria-label={`Make ${entry.fileName} the current file`}
+                  aria-label={`make ${entry.fileName} the current file`}
                   className="library-button library-button--secondary"
                   onClick={() => onSelectCurrent(entry)}
                   type="button"
                 >
-                  Make current
+                  make current
                 </button>
               )}
             </li>
           );
         })}
       </ul>
-      <p className="project-detail-suggestions">No pending suggestions.</p>
+      <p className="project-detail-suggestions">no pending suggestions.</p>
     </SectionFrame>
   );
 }
@@ -1385,15 +1395,15 @@ function DependenciesSection({
     if (notFound > 0) parts.push(`${notFound} not found`);
     if (notChecked > 0) parts.push(`${notChecked} not checked`);
     if (parts.length === 0) {
-      return `Checked in ${currentEntry.rootDisplayName}: no result`;
+      return `checked in ${currentEntry.rootDisplayName}: no result`;
     }
     if (present > 0 && notFound === 0 && notChecked === 0) {
-      return `Checked in ${currentEntry.rootDisplayName}: found`;
+      return `checked in ${currentEntry.rootDisplayName}: found`;
     }
     if (notFound > 0 && present === 0 && notChecked === 0) {
-      return `Checked in ${currentEntry.rootDisplayName}: not found`;
+      return `checked in ${currentEntry.rootDisplayName}: not found`;
     }
-    return `Checked in ${currentEntry.rootDisplayName}: ${parts.join(", ")}`;
+    return `checked in ${currentEntry.rootDisplayName}: ${parts.join(", ")}`;
   };
 
   return (
@@ -1401,50 +1411,50 @@ function DependenciesSection({
       count={count}
       glyph="dependencies"
       id="dependencies"
-      title="Dependencies"
+      title="dependencies"
     >
       {sectionState.kind === "loading" && (
-        <p role="status">Loading saved dependencies…</p>
+        <p role="status">loading saved dependencies…</p>
       )}
       {sectionState.kind === "error" && (
         <>
-          <p role="alert">Dependencies could not be read.</p>
+          <p role="alert">dependencies could not be read.</p>
           <button
             className="library-button library-button--secondary"
             onClick={onRetry}
             type="button"
           >
-            Try again
+            try again
           </button>
         </>
       )}
       {details !== null && details.state === "disabled" && (
-        <p>Saved dependencies are unavailable in this version of Fruitboard.</p>
+        <p>saved dependencies are unavailable in this version of Fruitboard.</p>
       )}
       {details !== null && details.state === "no_current" && (
         <p>
-          Not analyzed yet. Saved dependencies appear here after analysis; see
-          Metadata above.
+          not analyzed yet. saved dependencies appear here after analysis; see
+          metadata above.
         </p>
       )}
       {details !== null && details.state === "available" && (
         <>
           {verifiedEmpty ? (
-            <p>No saved dependencies</p>
+            <p>no saved dependencies</p>
           ) : (
             <>
-              <h3>Plugins</h3>
+              <h3>plugins</h3>
               <p>
                 Fruitboard has not checked plugin installation or availability.
               </p>
               {details.pluginReferences === undefined ? (
                 <p>
-                  This version of the app did not report plugin references for
+                  this version of the app did not report plugin references for
                   this result.
                 </p>
               ) : plugins.length === 0 ? (
                 <p>
-                  No saved plugin references were reported for this snapshot.
+                  no saved plugin references were reported for this snapshot.
                 </p>
               ) : (
                 <ul>
@@ -1456,18 +1466,18 @@ function DependenciesSection({
                   ))}
                 </ul>
               )}
-              <h3>Samples</h3>
+              <h3>samples</h3>
               <p>
-                A saved reference does not prove a file is present or missing.
+                a saved reference does not prove a file is present or missing.
               </p>
               {details.sampleReferences === undefined ? (
                 <p>
-                  This version of the app did not report sample references for
+                  this version of the app did not report sample references for
                   this result.
                 </p>
               ) : sampleGroups.length === 0 ? (
                 <p>
-                  No saved sample references were reported for this snapshot.
+                  no saved sample references were reported for this snapshot.
                 </p>
               ) : (
                 <ul>
@@ -1483,8 +1493,8 @@ function DependenciesSection({
                             key={provenance}
                           >
                             {provenance === "partial"
-                              ? "Partial"
-                              : "Unverified"}
+                              ? "partial"
+                              : "unverified"}
                           </span>
                         ))}
                         {checkLabel !== null && (
@@ -1535,7 +1545,7 @@ function TasksSection({
       count={summary ?? undefined}
       glyph="tasks"
       id="tasks"
-      title="Tasks"
+      title="tasks"
     >
       <ProjectTaskChecklist
         adapter={boardAdapter}
@@ -1598,7 +1608,9 @@ function ProjectTimelineSection({
   const stageNameOf = useCallback(
     (stageId: string) => {
       const stage = stages.find((entry) => entry.id === stageId);
-      return stage === undefined ? stageId : boardStageDisplayName(stage);
+      return stage === undefined
+        ? stageId
+        : displayBoardStageLabel(stage, stages);
     },
     [stages],
   );
@@ -1626,17 +1638,17 @@ function ProjectTimelineSection({
       : [];
 
   return (
-    <SectionFrame glyph="timeline" id="timeline" title="Timeline">
-      {loading && <p role="status">Loading timeline…</p>}
+    <SectionFrame glyph="timeline" id="timeline" title="timeline">
+      {loading && <p role="status">loading timeline…</p>}
       {!loading && error && (
         <>
-          <p role="alert">Timeline could not be read.</p>
+          <p role="alert">timeline could not be read.</p>
           <button
             className="library-button library-button--secondary"
             onClick={retry}
             type="button"
           >
-            Try again
+            try again
           </button>
         </>
       )}
@@ -1644,9 +1656,9 @@ function ProjectTimelineSection({
         <>
           {feed.length === 0 ? (
             <>
-              <p>Nothing recorded yet</p>
+              <p>nothing recorded yet</p>
               <p>
-                Journal entries and project history will appear here as they
+                journal entries and project history will appear here as they
                 happen.
               </p>
             </>
@@ -1659,14 +1671,14 @@ function ProjectTimelineSection({
                     key={`journal-${entry.id}`}
                   >
                     <p className="board-timeline__sentence">
-                      <strong>Journal</strong>{" "}
+                      <strong>journal</strong>{" "}
                       <bdi>{journalExcerpt(entry.body)}</bdi>
                     </p>
                     <p className="board-timeline__time">
                       <time dateTime={entry.occurredAt}>
                         {entry.occurredAt.slice(0, 10)}
                       </time>
-                      {entry.edited && <> · Edited</>}
+                      {entry.edited && <> · edited</>}
                     </p>
                   </li>
                 ) : (
@@ -1675,7 +1687,9 @@ function ProjectTimelineSection({
                     key={`activity-${entry.id}`}
                   >
                     <p className="board-timeline__sentence">
-                      {describeTimelineEvent(entry.event, stageNameOf)}
+                      <bdi>
+                        {describeTimelineEvent(entry.event, stageNameOf)}
+                      </bdi>
                     </p>
                     <p className="board-timeline__time">
                       <time dateTime={entry.occurredAt}>
@@ -1689,12 +1703,12 @@ function ProjectTimelineSection({
           )}
           {journalReady !== null && journalReady.truncated && (
             <p>
-              Showing {journalReady.entries.length} of{" "}
+              showing {journalReady.entries.length} of{" "}
               {journalReady.totalEntries} journal entries.
             </p>
           )}
           {timelineState.refreshError && (
-            <p role="alert">Older history could not be loaded.</p>
+            <p role="alert">older history could not be loaded.</p>
           )}
           {timelineState.hasMore && (
             <button
@@ -1703,7 +1717,7 @@ function ProjectTimelineSection({
               onClick={timeline.loadMore}
               type="button"
             >
-              {timelineState.loadingMore ? "Loading…" : "Show older entries"}
+              {timelineState.loadingMore ? "loading…" : "show older entries"}
             </button>
           )}
         </>

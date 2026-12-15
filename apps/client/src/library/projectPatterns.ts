@@ -94,10 +94,10 @@ export function parseProjectPatterns(
 
 export const PATTERN_REASONS = {
   not_saved:
-    "Pattern details were not saved with this result. A new analysis is needed to add them.",
-  not_advertised: "The parser did not include pattern details in this result.",
+    "pattern details were not saved with this result. a new analysis is needed to add them.",
+  not_advertised: "the parser did not include pattern details in this result.",
   unverified_build:
-    "Pattern details are not verified for this saved FL Studio build.",
+    "pattern details are not verified for this saved FL Studio build.",
   no_stored_patterns:
-    "No pattern data was stored. FL Studio may show a default empty pattern; its saved count is unknown.",
+    "no pattern data was stored. FL Studio may show a default empty pattern; its saved count is unknown.",
 } as const;

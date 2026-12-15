@@ -46,7 +46,7 @@ const raw = () => ({
 describe("strict ephemeral sample results", () => {
   it("keeps the retained relative-reference reason specific to one reference", () => {
     expect(UNCHECKED_COPY.relative_reference).toBe(
-      "This relative reference could not be checked.",
+      "this relative reference could not be checked.",
     );
     expect(UNCHECKED_COPY.relative_reference).not.toMatch(
       /relative references cannot be checked|remain unchecked/i,

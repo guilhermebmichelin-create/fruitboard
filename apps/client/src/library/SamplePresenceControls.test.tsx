@@ -61,15 +61,15 @@ describe("explicit sample check controls", () => {
     );
     expect(adapter.checkSavedSamples).not.toHaveBeenCalled();
     expect(screen.getByText("Selected projects")).toBeTruthy();
-    const scope = screen.getByText(/Absolute paths are checked as saved/);
+    const scope = screen.getByText(/absolute paths are checked as saved/);
     expect(scope.textContent).toContain(
-      "Relative references start in the folder containing this project file",
+      "relative references start in the folder containing this project file",
     );
     expect(scope.textContent).toContain(
       "which may differ from the selected folder",
     );
     expect(scope.textContent).toContain(
-      "Checks stay inside the selected folder: Selected projects.",
+      "checks stay inside the selected folder: Selected projects.",
     );
     const interpretation = screen.getByText(/Fruitboard reads/);
     const compactInterpretation = interpretation.textContent?.replace(
@@ -77,7 +77,7 @@ describe("explicit sample check controls", () => {
       " ",
     );
     expect(compactInterpretation).toContain(
-      "A folder step cancelled by .. is not checked on disk.",
+      "a folder step cancelled by .. is not checked on disk.",
     );
     expect(compactInterpretation).toContain(
       "Missing\\..\\Kick.wav checks Kick.wav beside this project file",
@@ -85,17 +85,17 @@ describe("explicit sample check controls", () => {
     expect(compactInterpretation).toContain(
       "without checking whether Missing exists.",
     );
-    const button = screen.getByRole("button", { name: "Check saved samples" });
+    const button = screen.getByRole("button", { name: "check saved samples" });
     button.focus();
     await user.keyboard("{Enter}");
-    expect(await screen.findByText(/Present when checked/)).toBeTruthy();
-    expect(screen.getByText(/Not found at checked candidate/)).toBeTruthy();
-    const checkTime = screen.getByText(/Checked 3 channel references at/);
+    expect(await screen.findByText(/present when checked/)).toBeTruthy();
+    expect(screen.getByText(/not found at checked candidate/)).toBeTruthy();
+    const checkTime = screen.getByText(/checked 3 channel references at/);
     expect(checkTime.textContent).toContain(
       new Date(complete.report.checkedAt).toLocaleString(),
     );
     expect(checkTime.textContent).toContain(
-      "Results describe when this check ran.",
+      "results describe when this check ran.",
     );
     expect(screen.getByText("C:\\Private\\one.wav")).toBeTruthy();
     expect(screen.getByText("relative.wav")).toBeTruthy();
@@ -116,7 +116,7 @@ describe("explicit sample check controls", () => {
       "path",
     );
     await user.click(
-      screen.getByRole("button", { name: "Check saved samples again" }),
+      screen.getByRole("button", { name: "check saved samples again" }),
     );
     expect(adapter.checkSavedSamples).toHaveBeenCalledTimes(2);
     expect(adapter.checkSavedSamples.mock.calls[0]?.[0].requestId).not.toBe(
@@ -155,10 +155,10 @@ describe("explicit sample check controls", () => {
     );
     expect(check).not.toHaveBeenCalled();
     await user.click(
-      screen.getByRole("button", { name: "Check saved samples" }),
+      screen.getByRole("button", { name: "check saved samples" }),
     );
     expect(
-      await screen.findAllByText(/Not found at checked candidate/),
+      await screen.findAllByText(/not found at checked candidate/),
     ).toHaveLength(2);
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
@@ -168,7 +168,7 @@ describe("explicit sample check controls", () => {
           item.querySelector(".project-samples__reference")?.textContent,
       ),
     ).toEqual([absoluteReference, relativeReference]);
-    const checkTime = screen.getByText(/Checked 2 channel references at/);
+    const checkTime = screen.getByText(/checked 2 channel references at/);
     expect(checkTime.textContent).toContain(
       new Date(absent.report.checkedAt).toLocaleString(),
     );
@@ -205,22 +205,22 @@ describe("explicit sample check controls", () => {
       <ProjectSamples samples={samples} checkView={view} />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Check saved samples" }),
+      screen.getByRole("button", { name: "check saved samples" }),
     );
-    expect(screen.getByText(/Checking saved samples/)).toBeTruthy();
-    const cancel = screen.getByRole("button", { name: "Cancel sample check" });
+    expect(screen.getByText(/checking saved samples/)).toBeTruthy();
+    const cancel = screen.getByRole("button", { name: "cancel sample check" });
     cancel.focus();
     await user.keyboard("{Enter}");
     expect(adapter.cancelSampleCheck).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Check saved samples" }),
+      screen.getByRole("button", { name: "check saved samples" }),
     );
-    expect(screen.getByText(/Sample check cancelled/)).toBeTruthy();
+    expect(screen.getByText(/sample check cancelled/)).toBeTruthy();
     await act(async () => {
       resolve(complete);
       await Promise.resolve();
     });
-    expect(screen.queryByText(/Present when checked/)).toBeNull();
+    expect(screen.queryByText(/present when checked/)).toBeNull();
     expect(
       (
         await axe.run(rendered.container, {
@@ -229,9 +229,9 @@ describe("explicit sample check controls", () => {
       ).violations,
     ).toEqual([]);
     await user.click(
-      screen.getByRole("button", { name: "Check saved samples" }),
+      screen.getByRole("button", { name: "check saved samples" }),
     );
-    expect(await screen.findByText(/Present when checked/)).toBeTruthy();
+    expect(await screen.findByText(/present when checked/)).toBeTruthy();
   });
   it("navigation/snapshot/fingerprint changes cancel pending work and discard its report", async () => {
     for (const change of ["root", "snapshot", "fingerprint"]) {
@@ -255,7 +255,7 @@ describe("explicit sample check controls", () => {
         <ProjectSamples samples={samples} checkView={view} />,
       );
       await user.click(
-        screen.getByRole("button", { name: "Check saved samples" }),
+        screen.getByRole("button", { name: "check saved samples" }),
       );
       const next = {
         ...view,
@@ -272,7 +272,7 @@ describe("explicit sample check controls", () => {
         await Promise.resolve();
       });
       expect(adapter.cancelSampleCheck).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText(/Present when checked/)).toBeNull();
+      expect(screen.queryByText(/present when checked/)).toBeNull();
       rendered.unmount();
     }
   });
@@ -283,16 +283,16 @@ describe("explicit sample check controls", () => {
       <ProjectSamples samples={samples} checkView={view} />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Check saved samples" }),
+      screen.getByRole("button", { name: "check saved samples" }),
     );
-    await screen.findByText(/Present when checked/);
+    await screen.findByText(/present when checked/);
     rendered.rerender(
       <ProjectSamples
         samples={samples}
         checkView={{ ...view, snapshotId: "new-snapshot" }}
       />,
     );
-    expect(screen.queryByText(/Present when checked/)).toBeNull();
+    expect(screen.queryByText(/present when checked/)).toBeNull();
   });
   it.each(["busy", "stale", "deadline", "disabled"] as const)(
     "shows a fixed %s state with no absence claim",
@@ -311,10 +311,10 @@ describe("explicit sample check controls", () => {
         <ProjectSamples samples={samples} checkView={view} />,
       );
       await user.click(
-        screen.getByRole("button", { name: "Check saved samples" }),
+        screen.getByRole("button", { name: "check saved samples" }),
       );
       await waitFor(() => expect(check).toHaveBeenCalled());
-      expect(screen.queryByText(/Not found at checked candidate/)).toBeNull();
+      expect(screen.queryByText(/not found at checked candidate/)).toBeNull();
       expect(
         (
           await axe.run(rendered.container, {
@@ -337,11 +337,11 @@ describe("explicit sample check controls", () => {
     const user = userEvent.setup();
     render(<ProjectSamples samples={samples} checkView={view} />);
     await user.click(
-      screen.getByRole("button", { name: "Check saved samples" }),
+      screen.getByRole("button", { name: "check saved samples" }),
     );
     expect(await screen.findByRole("alert")).toHaveProperty(
       "textContent",
-      "Samples could not be checked safely. Try again.",
+      "samples could not be checked safely. try again.",
     );
     expect(screen.queryByText(/private OS diagnostic/)).toBeNull();
   });

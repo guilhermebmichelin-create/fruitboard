@@ -98,7 +98,7 @@ async function expectNoViolations(container: HTMLElement) {
   ).toEqual([]);
 }
 
-describe("LibraryPage accessibility", () => {
+describe("Librarypage accessibility", () => {
   it("rechecks an audit crossed by a DOM transition", async () => {
     const view = render(
       <section>
@@ -149,18 +149,18 @@ describe("LibraryPage accessibility", () => {
     await adapter.scanNow(root.id);
     adapter.advanceRun(root.id);
     adapter.interruptScan(root.id);
-    await screen.findByText("Interrupted");
+    await screen.findByText("interrupted");
     await adapter.scanNow(root.id);
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     const cancel = screen.getByRole("button", {
-      name: "Cancel scan Accessible Projects",
+      name: "cancel scan Accessible Projects",
     });
     cancel.focus();
     await expectNoViolations(view.container);
     adapter.advanceRun(root.id);
-    await screen.findByText("Running");
+    await screen.findByText("running");
     expect(document.activeElement).toBe(cancel);
-    expect(screen.getByText("Last finished attempt")).toBeTruthy();
+    expect(screen.getByText("last finished attempt")).toBeTruthy();
     await expectNoViolations(view.container);
   });
 
@@ -175,26 +175,26 @@ describe("LibraryPage accessibility", () => {
     await expectNoViolations(view.container);
 
     await user.click(
-      screen.getByRole("button", { name: "Scan now Accessible Projects" }),
+      screen.getByRole("button", { name: "scan now Accessible Projects" }),
     );
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     await expectNoViolations(view.container);
     await screen.findByRole("button", {
-      name: "Cancel scan Accessible Projects",
+      name: "cancel scan Accessible Projects",
     });
     adapter.advanceRun(root.id);
-    await screen.findByText("Running");
+    await screen.findByText("running");
     await expectNoViolations(view.container);
 
     await user.click(
-      screen.getByRole("button", { name: "Cancel scan Accessible Projects" }),
+      screen.getByRole("button", { name: "cancel scan Accessible Projects" }),
     );
-    await screen.findByText("Cancelled");
+    await screen.findByText("cancelled");
     await expectNoViolations(view.container);
     await user.click(
-      screen.getByRole("button", { name: "Scan now Accessible Projects" }),
+      screen.getByRole("button", { name: "scan now Accessible Projects" }),
     );
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     await expectNoViolations(view.container);
     view.unmount();
 
@@ -202,7 +202,7 @@ describe("LibraryPage accessibility", () => {
       roots: [{ ...root, availability: "unavailable" }],
     });
     const unavailableView = renderLibrary(unavailable);
-    await screen.findByRole("heading", { name: "A scan root is unavailable" });
+    await screen.findByRole("heading", { name: "a scan root is unavailable" });
     await expectNoViolations(unavailableView.container);
     unavailableView.unmount();
   });
@@ -217,29 +217,29 @@ describe("LibraryPage accessibility", () => {
     await screen.findByRole("heading", { name: "Accessible.flp" });
 
     const scan = screen.getByRole("button", {
-      name: "Scan now Accessible Projects",
+      name: "scan now Accessible Projects",
     });
     scan.focus();
     await user.keyboard("{Enter}");
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     const cancel = screen.getByRole("button", {
-      name: "Cancel scan Accessible Projects",
+      name: "cancel scan Accessible Projects",
     });
     await waitFor(() => expect(document.activeElement).toBe(cancel));
 
     await user.keyboard("{Enter}");
-    await screen.findByText("Cancelled");
+    await screen.findByText("cancelled");
     const scanAgain = screen.getByRole("button", {
-      name: "Scan now Accessible Projects",
+      name: "scan now Accessible Projects",
     });
     await waitFor(() => expect(document.activeElement).toBe(scanAgain));
 
     await user.keyboard("{Enter}");
-    await screen.findByText("Queued");
+    await screen.findByText("queued");
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole("button", {
-          name: "Cancel scan Accessible Projects",
+          name: "cancel scan Accessible Projects",
         }),
       ),
     );
@@ -264,7 +264,7 @@ describe("LibraryPage accessibility", () => {
     await screen.findByRole("heading", { name: "Accessible.flp" });
     await expectNoViolations(view.container);
 
-    const selector = screen.getByLabelText("Scan root");
+    const selector = screen.getByLabelText("scan root");
     const options = within(selector).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "Accessible Projects (C:\\Synthetic\\Accessible)",
@@ -304,7 +304,7 @@ describe("LibraryPage accessibility", () => {
     await screen.findByRole("heading", { name: "Accessible.flp" });
     await expectNoViolations(view.container);
 
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Second accessible.flp" });
     await expectNoViolations(view.container);
 
@@ -314,7 +314,7 @@ describe("LibraryPage accessibility", () => {
     // completed transition rather than a document still being replaced.
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("heading", { name: "Project files" }),
+        screen.getByRole("heading", { name: "project files" }),
       ),
     );
     await expectNoViolations(view.container);

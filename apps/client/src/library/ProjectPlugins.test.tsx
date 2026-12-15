@@ -30,7 +30,7 @@ describe("saved plugin reference view", () => {
     expect(screen.getAllByText("3x Osc")).toHaveLength(4);
     expect(screen.getByText("Synthetic Vendor")).toBeTruthy();
     expect(
-      screen.getByText(/Default Sampler name for this verified saved build/),
+      screen.getByText(/default Sampler name for this verified saved build/),
     ).toBeTruthy();
     expect(
       screen.getByText(/not checked plugin installation or availability/),
@@ -112,8 +112,8 @@ describe("saved plugin reference view", () => {
         }}
       />,
     );
-    expect(screen.getByText("No name was stored.")).toBeTruthy();
-    expect(screen.getAllByText(/Multiple saved wrapper records/)).toHaveLength(
+    expect(screen.getByText("no name was stored.")).toBeTruthy();
+    expect(screen.getAllByText(/multiple saved wrapper records/)).toHaveLength(
       2,
     );
   });
@@ -126,13 +126,13 @@ describe("saved plugin reference view", () => {
     render(<ProjectPlugins plugins={plugins} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     const button = screen.getByRole("button", {
-      name: "Show next 20 plugin references",
+      name: "show next 20 plugin references",
     });
     button.focus();
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(40);
     expect(document.activeElement).toBe(button);
-    expect(button.textContent).toBe("Show next 3 plugin references");
+    expect(button.textContent).toBe("show next 3 plugin references");
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(43);
     expect(document.activeElement).toBe(button);
@@ -151,7 +151,7 @@ describe("saved plugin reference view", () => {
     );
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     expect(screen.getByRole("status").textContent).toBe(
-      "Showing 20 of 1024 plugin references.",
+      "showing 20 of 1024 plugin references.",
     );
   });
   it("refreshes read-only, resets batching for a new snapshot and keeps errors fixed", async () => {
@@ -181,30 +181,30 @@ describe("saved plugin reference view", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByRole("region", { name: "Saved plugin references" });
+    await screen.findByRole("region", { name: "saved plugin references" });
     await user.click(
-      screen.getByRole("button", { name: "Show next 20 plugin references" }),
+      screen.getByRole("button", { name: "show next 20 plugin references" }),
     );
     expect(
-      screen.getByText("Showing 40 of 43 plugin references."),
+      screen.getByText("showing 40 of 43 plugin references."),
     ).toBeTruthy();
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
-    await screen.findByText("Showing 20 of 43 plugin references.");
+    await screen.findByText("showing 20 of 43 plugin references.");
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
     await screen.findByRole("alert");
     expect(screen.queryByText(/private plugin/)).toBeNull();
     expect(
-      screen.queryByRole("region", { name: "Saved plugin references" }),
+      screen.queryByRole("region", { name: "saved plugin references" }),
     ).toBeNull();
     expect(read).toHaveBeenCalledTimes(3);
     expect(request).not.toHaveBeenCalled();
@@ -225,7 +225,7 @@ describe("saved plugin reference view", () => {
       />,
     );
     const toggle = screen.getByRole("button", {
-      name: "Project details Example.flp",
+      name: "project details Example.flp",
     });
     await user.click(toggle);
     await user.click(toggle);
@@ -234,7 +234,7 @@ describe("saved plugin reference view", () => {
       await Promise.resolve();
     });
     expect(
-      screen.queryByRole("region", { name: "Saved plugin references" }),
+      screen.queryByRole("region", { name: "saved plugin references" }),
     ).toBeNull();
     expect(document.activeElement).toBe(toggle);
   });
@@ -292,13 +292,13 @@ describe("saved plugin reference view", () => {
       );
       await user.click(
         await screen.findByRole("button", {
-          name: "Project details Example.flp",
+          name: "project details Example.flp",
         }),
       );
-      await screen.findByRole("region", { name: "Saved plugin references" });
+      await screen.findByRole("region", { name: "saved plugin references" });
       await user.click(
         screen.getByRole("button", {
-          name: "Refresh details Example.flp",
+          name: "refresh details Example.flp",
         }),
       );
       if (transition === "new_scan") generation += 1;
@@ -311,13 +311,13 @@ describe("saved plugin reference view", () => {
       await waitFor(() =>
         expect(
           screen
-            .getByRole("button", { name: "Project details Example.flp" })
+            .getByRole("button", { name: "project details Example.flp" })
             .getAttribute("aria-expanded"),
         ).toBe("false"),
       );
       await waitFor(() =>
         expect(
-          screen.queryByRole("region", { name: "Saved plugin references" }),
+          screen.queryByRole("region", { name: "saved plugin references" }),
         ).toBeNull(),
       );
       await act(async () => {
@@ -325,7 +325,7 @@ describe("saved plugin reference view", () => {
         await Promise.resolve();
       });
       expect(
-        screen.queryByRole("region", { name: "Saved plugin references" }),
+        screen.queryByRole("region", { name: "saved plugin references" }),
       ).toBeNull();
       expect(screen.queryByText("Synthetic Vendor")).toBeNull();
     },

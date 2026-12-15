@@ -25,17 +25,17 @@ type RenameState =
 const defaultDisplayName = (path: string): string => {
   const segments = path.split(/[\\/]/).filter((segment) => segment !== "");
   const last = segments[segments.length - 1];
-  return last === undefined || last === "" ? "Scan root" : last;
+  return last === undefined || last === "" ? "scan root" : last;
 };
 
 const addFailureMessage = (error: unknown): string => {
   if (error instanceof PlatformError && error.code === "conflict") {
-    return "That folder is already tracked or overlaps another root.";
+    return "that folder is already tracked or overlaps another root.";
   }
   if (error instanceof PlatformError && error.code === "invalid_request") {
-    return "That folder could not be used. Choose another folder.";
+    return "that folder could not be used. choose another folder.";
   }
-  return "Fruitboard could not add that folder. Try again.";
+  return "Fruitboard could not add that folder. try again.";
 };
 
 export function ScanRootsManager({
@@ -112,7 +112,7 @@ export function ScanRootsManager({
         setActionState({
           kind: "error",
           message:
-            "Saved, but the list could not be refreshed. Reopen Preferences to confirm.",
+            "saved, but the list could not be refreshed. reopen preferences to confirm.",
         });
       }
       return;
@@ -127,7 +127,7 @@ export function ScanRootsManager({
   };
 
   const addFolder = async (mode?: ScanRootMode) => {
-    setActionState({ kind: "working", action: "Opening the folder picker…" });
+    setActionState({ kind: "working", action: "opening the folder picker…" });
     let picked: string | null;
     try {
       picked = await platform.pickScanRootDirectory();
@@ -135,7 +135,7 @@ export function ScanRootsManager({
       if (mounted.current) {
         setActionState({
           kind: "error",
-          message: "Fruitboard could not open the folder picker. Try again.",
+          message: "Fruitboard could not open the folder picker. try again.",
         });
       }
       return;
@@ -147,7 +147,7 @@ export function ScanRootsManager({
       return;
     }
     if (mounted.current) {
-      setActionState({ kind: "working", action: "Adding the folder…" });
+      setActionState({ kind: "working", action: "adding the folder…" });
     }
     try {
       await platform.addScanRoot(defaultDisplayName(picked), picked, mode);
@@ -157,7 +157,7 @@ export function ScanRootsManager({
       }
       return;
     }
-    await refreshAfterMutation("Folder added.");
+    await refreshAfterMutation("folder added.");
   };
 
   const addFolderFromButton = (
@@ -171,7 +171,7 @@ export function ScanRootsManager({
   const removeRoot = async (id: string) => {
     const restoreFocus = prepareFocus();
     setConfirmingRemoval(null);
-    setActionState({ kind: "working", action: "Removing the folder…" });
+    setActionState({ kind: "working", action: "removing the folder…" });
     try {
       await platform.removeScanRoot(id);
     } catch (error) {
@@ -179,26 +179,26 @@ export function ScanRootsManager({
         error instanceof PlatformError &&
         (error.code === "not_found" || error.code === "conflict")
       ) {
-        await refreshAfterMutation("Folder removed.");
+        await refreshAfterMutation("folder removed.");
         restoreFocus(() => addButtonReference.current);
         return;
       }
       if (mounted.current) {
         setActionState({
           kind: "error",
-          message: "Fruitboard could not remove that folder. Try again.",
+          message: "Fruitboard could not remove that folder. try again.",
         });
       }
       return;
     }
-    await refreshAfterMutation("Folder removed.");
+    await refreshAfterMutation("folder removed.");
     restoreFocus(() => addButtonReference.current);
   };
 
   const saveRename = async (id: string, draft: string) => {
     const restoreFocus = prepareFocus();
     const displayName = draft.trim();
-    setActionState({ kind: "working", action: "Saving the name…" });
+    setActionState({ kind: "working", action: "saving the name…" });
     try {
       await platform.updateScanRootDisplayName(id, displayName);
     } catch (error) {
@@ -208,8 +208,8 @@ export function ScanRootsManager({
           kind: "error",
           message:
             error instanceof PlatformError && error.code === "not_found"
-              ? "That folder is no longer tracked. Reopen Preferences to confirm."
-              : "Fruitboard could not save that name. Try again.",
+              ? "that folder is no longer tracked. reopen preferences to confirm."
+              : "Fruitboard could not save that name. try again.",
         });
       }
       return;
@@ -217,19 +217,19 @@ export function ScanRootsManager({
     if (mounted.current) {
       setRenameState({ kind: "closed" });
     }
-    await refreshAfterMutation("Name saved.");
+    await refreshAfterMutation("name saved.");
     restoreFocus(() => renameButtonReferences.current.get(id) ?? null);
   };
 
   const toggleEnabled = async (root: ScanRoot) => {
-    setActionState({ kind: "working", action: "Saving the setting…" });
+    setActionState({ kind: "working", action: "saving the setting…" });
     try {
       await platform.setScanRootEnabled(root.id, !root.enabled);
     } catch {
       if (mounted.current) {
         setActionState({
           kind: "error",
-          message: "Fruitboard could not save that setting. Try again.",
+          message: "Fruitboard could not save that setting. try again.",
         });
       }
       return;
@@ -244,9 +244,9 @@ export function ScanRootsManager({
         aria-labelledby="scan-roots-title"
         className="preferences-card preference-state"
       >
-        <h2 id="scan-roots-title">Scan roots</h2>
+        <h2 id="scan-roots-title">scan roots</h2>
         <p aria-live="polite" role="status">
-          Loading your folders…
+          loading your folders…
         </p>
       </section>
     );
@@ -259,11 +259,11 @@ export function ScanRootsManager({
         className="preferences-card preference-state preference-state--error"
       >
         <div role="alert">
-          <h2 id="scan-roots-error-title">Folders unavailable</h2>
-          <p>Your folders were not changed.</p>
+          <h2 id="scan-roots-error-title">folders unavailable</h2>
+          <p>your folders were not changed.</p>
         </div>
         <button className="preference-button" onClick={retry} type="button">
-          Try again
+          try again
         </button>
       </section>
     );
@@ -284,10 +284,10 @@ export function ScanRootsManager({
     >
       <div className="section-heading section-heading--compact">
         <div>
-          <h2 id="scan-roots-title">Scan roots</h2>
+          <h2 id="scan-roots-title">scan roots</h2>
         </div>
         <p>
-          Choose the folders shown in your Library. Removing a folder keeps its
+          choose the folders shown in your library. removing a folder keeps its
           files on disk.
         </p>
       </div>
@@ -295,7 +295,7 @@ export function ScanRootsManager({
       {loadState.roots.length === 0 ? (
         <div className="scan-roots-onboarding">
           <p className="preference-hint" role="status">
-            No folders yet. Add one, then open Library to run its first scan.
+            no folders yet. add one, then open library to run its first scan.
           </p>
         </div>
       ) : (
@@ -312,7 +312,7 @@ export function ScanRootsManager({
                       void saveRename(root.id, renameState.draft);
                     }}
                   >
-                    <label htmlFor={`rename-${root.id}`}>Folder name</label>
+                    <label htmlFor={`rename-${root.id}`}>folder name</label>
                     <input
                       disabled={busy}
                       id={`rename-${root.id}`}
@@ -343,7 +343,7 @@ export function ScanRootsManager({
                         disabled={busy || renameState.draft.trim() === ""}
                         type="submit"
                       >
-                        Save name
+                        save name
                       </button>
                       <button
                         className="preference-button preference-button--secondary"
@@ -359,19 +359,21 @@ export function ScanRootsManager({
                         }}
                         type="button"
                       >
-                        Cancel
+                        cancel
                       </button>
                     </div>
                   </form>
                 ) : (
                   <>
-                    <strong>{root.displayName}</strong>
+                    <strong>
+                      <bdi>{root.displayName}</bdi>
+                    </strong>
                     <span className="scan-roots-item__path">
-                      {root.canonicalPath}
+                      <bdi>{root.canonicalPath}</bdi>
                     </span>
                     {root.mode === "driveVirtual" && (
                       <span className="scan-roots-item__status">
-                        Google Drive virtual drive · Experimental
+                        Google Drive virtual drive · experimental
                       </span>
                     )}
                   </>
@@ -386,12 +388,12 @@ export function ScanRootsManager({
                     onChange={() => void toggleEnabled(root)}
                     type="checkbox"
                   />
-                  Enabled
+                  enabled
                 </label>
                 {renameState.kind !== "editing" && (
                   <div className="scan-roots-item__actions">
                     <button
-                      aria-label={`Rename ${controlName(root)}`}
+                      aria-label={`rename ${controlName(root)}`}
                       className="preference-button preference-button--secondary"
                       disabled={busy}
                       onClick={() => {
@@ -412,21 +414,21 @@ export function ScanRootsManager({
                       }}
                       type="button"
                     >
-                      Rename
+                      rename
                     </button>
                     {confirmingRemoval === root.id ? (
                       <>
                         <button
-                          aria-label={`Confirm removal of ${controlName(root)}`}
+                          aria-label={`confirm removal of ${controlName(root)}`}
                           className="preference-button"
                           disabled={busy}
                           onClick={() => void removeRoot(root.id)}
                           type="button"
                         >
-                          Confirm removal
+                          confirm removal
                         </button>
                         <button
-                          aria-label={`Keep ${controlName(root)}`}
+                          aria-label={`keep ${controlName(root)}`}
                           className="preference-button preference-button--secondary"
                           disabled={busy}
                           onClick={() => {
@@ -449,12 +451,12 @@ export function ScanRootsManager({
                           }}
                           type="button"
                         >
-                          Keep
+                          keep
                         </button>
                       </>
                     ) : (
                       <button
-                        aria-label={`Remove ${controlName(root)}`}
+                        aria-label={`remove ${controlName(root)}`}
                         className="preference-button preference-button--secondary"
                         disabled={busy}
                         onClick={() => {
@@ -476,7 +478,7 @@ export function ScanRootsManager({
                         }}
                         type="button"
                       >
-                        Remove
+                        remove
                       </button>
                     )}
                   </div>
@@ -498,7 +500,7 @@ export function ScanRootsManager({
         >
           {busy && actionState.kind === "working"
             ? actionState.action
-            : "Add folder"}
+            : "add folder"}
         </button>
         <button
           aria-busy={busy}
@@ -510,13 +512,13 @@ export function ScanRootsManager({
           }
           type="button"
         >
-          Add Google Drive virtual drive (experimental)
+          add Google Drive virtual drive (experimental)
         </button>
       </div>
 
       <p className="preference-hint" id="drive-virtual-help">
-        Virtual drives use manual scans. Files keep their status if a drive is
-        offline. For mirrored Google Drive folders, choose Add folder.
+        virtual drives use manual scans. files keep their status if a drive is
+        offline. for mirrored Google Drive folders, choose add folder.
       </p>
 
       {actionState.kind === "notice" && (

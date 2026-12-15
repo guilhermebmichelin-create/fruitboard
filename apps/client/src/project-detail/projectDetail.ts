@@ -1,5 +1,5 @@
 import {
-  boardStageDisplayName,
+  displayBoardStageName,
   formatBoardTime,
   progressSegments,
   type BoardProject,
@@ -51,7 +51,7 @@ export function stageDisplayName(
   stageId: string,
 ): string | null {
   const stage = stages.find((candidate) => candidate.id === stageId);
-  return stage === undefined ? null : boardStageDisplayName(stage);
+  return stage === undefined ? null : displayBoardStageName(stage);
 }
 
 /**
@@ -63,7 +63,7 @@ export function presenceSummary(versions: readonly BoardProject[]): string {
     (entry) => entry.presence === "present",
   ).length;
   if (versions.length === 1) {
-    return present === 1 ? "1 of 1 file present" : "File missing";
+    return present === 1 ? "1 of 1 file present" : "file missing";
   }
   return `${present} of ${versions.length} locations present`;
 }
@@ -123,7 +123,7 @@ export function aggregatePlugins(
         ? channelLabel(name)
         : className !== null
           ? channelLabel(className)
-          : "Name not stored";
+          : "name not stored";
     const key = `${label}\u0000${className ?? ""}`;
     const existing = groups.get(key);
     if (existing === undefined) {
@@ -315,7 +315,7 @@ export function formatVersionSize(byteSize: string): string {
   try {
     return formatByteSizeDecimal(byteSize);
   } catch {
-    return "Unavailable";
+    return "unavailable";
   }
 }
 

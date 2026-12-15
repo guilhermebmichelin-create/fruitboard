@@ -11,34 +11,34 @@ export function SavedMixerInserts({
   const [visible, setVisible] = useState(BATCH_SIZE);
   if (!mixer || mixer.state !== "available")
     return (
-      <section className="project-channels" aria-label="Saved mixer inserts">
-        <h5>Saved mixer inserts</h5>
+      <section className="project-channels" aria-label="saved mixer inserts">
+        <h5>saved mixer inserts</h5>
         <p>{MIXER_REASONS[mixer?.reason ?? "not_saved"]}</p>
       </section>
     );
   const shown = Math.min(visible, mixer.count);
   return (
-    <section className="project-channels" aria-label="Saved mixer inserts">
-      <h5>Saved mixer inserts</h5>
+    <section className="project-channels" aria-label="saved mixer inserts">
+      <h5>saved mixer inserts</h5>
       <p className="project-channels__note">
-        These are explicit saved records. The count does not show which inserts
-        are used or audible. Saved IDs are positions in this save, not stable FL
+        these are explicit saved records. the count does not show which inserts
+        are used or audible. saved IDs are positions in this save, not stable FL
         Studio track numbers. Master and Current are excluded.
       </p>
       <p role="status">
-        Showing {shown} of {mixer.count} saved mixer inserts.
+        showing {shown} of {mixer.count} saved mixer inserts.
       </p>
       <ol className="project-channels__list">
         {mixer.items.slice(0, shown).map((insert) => {
           const value =
             insert.name.status === "extracted" ? insert.name.value : null;
-          const text = value === null ? "No saved name" : channelLabel(value);
+          const text = value === null ? "no saved name" : channelLabel(value);
           return (
             <li key={insert.savedInsertId}>
-              <h6>Saved insert ID: {insert.savedInsertId}</h6>
+              <h6>saved insert ID: {insert.savedInsertId}</h6>
               <dl className="project-details__facts">
                 <div>
-                  <dt>Saved name</dt>
+                  <dt>saved name</dt>
                   <dd>
                     <div className="project-details__value">
                       <strong>
@@ -47,14 +47,12 @@ export function SavedMixerInserts({
                       <span
                         className={`project-details__badge project-details__badge--${insert.name.status}`}
                       >
-                        {insert.name.status === "extracted"
-                          ? "Extracted"
-                          : "Unavailable"}
+                        {insert.name.status}
                       </span>
                     </div>
-                    {value === null && <p>This record has no stored name.</p>}
+                    {value === null && <p>this record has no stored name.</p>}
                     {value !== null && text !== value && (
-                      <p>Control characters are shown as escape codes.</p>
+                      <p>control characters are shown as escape codes.</p>
                     )}
                   </dd>
                 </div>
@@ -76,8 +74,8 @@ export function SavedMixerInserts({
           }
         >
           {shown === mixer.count
-            ? "Show fewer mixer inserts"
-            : `Show next ${Math.min(BATCH_SIZE, mixer.count - shown)} mixer inserts`}
+            ? "show fewer mixer inserts"
+            : `show next ${Math.min(BATCH_SIZE, mixer.count - shown)} mixer inserts`}
         </button>
       )}
     </section>

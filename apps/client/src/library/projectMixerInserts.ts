@@ -118,13 +118,13 @@ export function parseProjectMixerInserts(
 
 export const MIXER_REASONS = {
   not_saved:
-    "Mixer details were not saved in this result. Run a new analysis to read them.",
-  not_advertised: "This parser did not provide saved mixer insert details.",
-  no_saved_section: "No qualified saved mixer insert section was found.",
+    "mixer details were not saved in this result. run a new analysis to read them.",
+  not_advertised: "this parser did not provide saved mixer insert details.",
+  no_saved_section: "no qualified saved mixer insert section was found.",
   unverified_build:
-    "Saved mixer inserts are not verified for this FL Studio build.",
-  unverified_layout: "This saved mixer layout is not verified.",
-  unverified_binding: "Saved mixer insert identities could not be verified.",
-  ambiguous_records: "Saved mixer insert records are ambiguous.",
-  limit_exceeded: "Saved mixer insert details exceed the supported limits.",
+    "saved mixer inserts are not verified for this FL Studio build.",
+  unverified_layout: "this saved mixer layout is not verified.",
+  unverified_binding: "saved mixer insert identities could not be verified.",
+  ambiguous_records: "saved mixer insert records are ambiguous.",
+  limit_exceeded: "saved mixer insert details exceed the supported limits.",
 } as const;

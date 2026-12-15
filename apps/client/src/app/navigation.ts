@@ -25,8 +25,8 @@ export const navigationItems: readonly NavigationItem[] = [
     path: "/library",
     label: "library",
     subtitle: "01 · collection",
-    title: "Library",
-    description: "Browse your FL Studio projects and inspect saved details.",
+    title: "library",
+    description: "browse your FL Studio projects and inspect saved details.",
     colorToken: "--nav-library",
     icon: LibraryBig,
   },
@@ -36,9 +36,9 @@ export const navigationItems: readonly NavigationItem[] = [
     path: "/project",
     label: "project",
     subtitle: "02 · detail",
-    title: "Project",
+    title: "project",
     description:
-      "Inspect one project, its versions, dependencies, tasks, and timeline.",
+      "inspect one project, its versions, dependencies, tasks, and timeline.",
     colorToken: "--nav-project",
     icon: ListMusic,
   },
@@ -48,8 +48,8 @@ export const navigationItems: readonly NavigationItem[] = [
     path: "/board",
     label: "board",
     subtitle: "03 · production",
-    title: "Board",
-    description: "Move projects through production stages.",
+    title: "board",
+    description: "move projects through production stages.",
     colorToken: "--nav-board",
     icon: BoardFramesIcon,
   },
@@ -59,8 +59,8 @@ export const navigationItems: readonly NavigationItem[] = [
     path: PLUGINS_VIEW_PATH,
     label: "plugins",
     subtitle: "04 · explorer",
-    title: "Plugins",
-    description: "Search saved plugin groups across Library entries.",
+    title: "plugins",
+    description: "search saved plugin groups across library entries.",
     colorToken: "--nav-plugins",
     icon: Plug,
   },
@@ -76,20 +76,20 @@ export interface RouteInfo {
 
 const notFoundRoute: RouteInfo = {
   id: "not-found",
-  title: "Page not found",
+  title: "page not found",
   description: "",
 };
 
 const preferencesRoute: RouteInfo = {
   id: "preferences",
-  title: "Preferences",
-  description: "Choose where your local workspace opens and manage scan roots.",
+  title: "preferences",
+  description: "choose where your local workspace opens and manage scan roots.",
 };
 
 const homeRoute: RouteInfo = {
   id: "home",
-  title: "Home",
-  description: "Discover projects and inspect saved FL Studio data.",
+  title: "home",
+  description: "discover projects and inspect saved FL Studio data.",
 };
 
 export function normalizePathname(pathname: string): string {

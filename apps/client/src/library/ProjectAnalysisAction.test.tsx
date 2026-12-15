@@ -32,7 +32,7 @@ const queued = { ...identity, state: "queued", reason: null } as const;
 const expand = async () => {
   await userEvent.setup().click(
     await screen.findByRole("button", {
-      name: "Project details Example.flp",
+      name: "project details Example.flp",
     }),
   );
 };
@@ -70,7 +70,7 @@ describe("explicit Library analysis action", () => {
     );
     await expand();
     const button = await screen.findByRole("button", {
-      name: "Analyze again Example.flp",
+      name: "analyze again Example.flp",
     });
     expect(request).not.toHaveBeenCalled();
     button.focus();
@@ -97,8 +97,8 @@ describe("explicit Library analysis action", () => {
       });
       await Promise.resolve();
     });
-    await screen.findByText("Waiting for analysis");
-    expect(screen.getByText("Attempts started: 1 of 3.")).toBeTruthy();
+    await screen.findByText("waiting for analysis");
+    expect(screen.getByText("attempts started: 1 of 3.")).toBeTruthy();
     expect(screen.getByText("120 BPM")).toBeTruthy();
     expect(request).toHaveBeenCalledTimes(1);
     const accessibility = await axe.run(view.container, {
@@ -107,18 +107,18 @@ describe("explicit Library analysis action", () => {
     expect(accessibility.violations).toEqual([]);
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
-    await screen.findByRole("button", { name: "Analyze again Example.flp" });
+    await screen.findByRole("button", { name: "analyze again Example.flp" });
     expect(read).toHaveBeenCalledTimes(3);
     expect(request).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ["no_current", "not_reported", "Analyze project"],
-    ["no_current", "failed", "Retry analysis"],
-    ["available", "cancelled", "Retry analysis"],
+    ["no_current", "not_reported", "analyze project"],
+    ["no_current", "failed", "retry analysis"],
+    ["available", "cancelled", "retry analysis"],
   ] as const)(
     "labels %s / %s without inventing an attempt",
     async (state, analysisState, label) => {
@@ -171,7 +171,7 @@ describe("explicit Library analysis action", () => {
       );
       await expand();
       const button = await screen.findByRole("button", {
-        name: "Analyze again Example.flp",
+        name: "analyze again Example.flp",
       });
       expect(button.hasAttribute("disabled")).toBe(true);
       expect(screen.getByText(ANALYSIS_REQUEST_NOTES[state])).toBeTruthy();
@@ -211,30 +211,30 @@ describe("explicit Library analysis action", () => {
       await expand();
       await user.click(
         await screen.findByRole("button", {
-          name: "Analyze again Example.flp",
+          name: "analyze again Example.flp",
         }),
       );
-      await screen.findByText(/Refresh details before trying again/);
+      await screen.findByText(/refresh details before trying again/);
       expect(screen.getByText("120 BPM")).toBeTruthy();
       expect(screen.queryByText(/parser-secret/)).toBeNull();
       expect(read).toHaveBeenCalledTimes(1);
       expect(
         screen
-          .getByRole("button", { name: "Analyze again Example.flp" })
+          .getByRole("button", { name: "analyze again Example.flp" })
           .hasAttribute("disabled"),
       ).toBe(true);
       await user.click(
         screen.getByRole("button", {
-          name: "Refresh details Example.flp",
+          name: "refresh details Example.flp",
         }),
       );
       const next = await screen.findByRole("button", {
-        name: "Analyze again Example.flp",
+        name: "analyze again Example.flp",
       });
       expect(next.hasAttribute("disabled")).toBe(false);
       expect(request).toHaveBeenCalledTimes(1);
       await user.click(next);
-      await screen.findByText(/Analysis requested/);
+      await screen.findByText(/analysis requested/);
       expect(request.mock.calls[1]?.[1]).toBe("b".repeat(64));
     },
   );
@@ -252,7 +252,7 @@ describe("explicit Library analysis action", () => {
     await expand();
     await screen.findByText("120 BPM");
     expect(
-      screen.queryByRole("button", { name: "Analyze again Example.flp" }),
+      screen.queryByRole("button", { name: "analyze again Example.flp" }),
     ).toBeNull();
     view.unmount();
     render(
@@ -268,7 +268,7 @@ describe("explicit Library analysis action", () => {
     await expand();
     await screen.findByText("120 BPM");
     expect(
-      screen.queryByRole("button", { name: "Analyze again Example.flp" }),
+      screen.queryByRole("button", { name: "analyze again Example.flp" }),
     ).toBeNull();
   });
 
@@ -325,13 +325,13 @@ describe("explicit Library analysis action", () => {
       await expand();
       await userEvent.setup().click(
         await screen.findByRole("button", {
-          name: "Analyze again Example.flp",
+          name: "analyze again Example.flp",
         }),
       );
       if (transition === "close")
         await userEvent.setup().click(
           screen.getByRole("button", {
-            name: "Hide project details Example.flp",
+            name: "hide project details Example.flp",
           }),
         );
       else {
@@ -344,7 +344,7 @@ describe("explicit Library analysis action", () => {
       await waitFor(() =>
         expect(
           screen
-            .getByRole("button", { name: "Project details Example.flp" })
+            .getByRole("button", { name: "project details Example.flp" })
             .getAttribute("aria-expanded"),
         ).toBe("false"),
       );
@@ -353,7 +353,7 @@ describe("explicit Library analysis action", () => {
         await Promise.resolve();
       });
       expect(read).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText(/Analysis requested/)).toBeNull();
+      expect(screen.queryByText(/analysis requested/)).toBeNull();
       expect(screen.queryByText("120 BPM")).toBeNull();
     },
   );

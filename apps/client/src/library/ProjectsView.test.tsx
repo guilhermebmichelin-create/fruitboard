@@ -60,14 +60,16 @@ describe("ProjectsView", () => {
       view.container.querySelector('[data-projects-state="loading"]'),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Loading project details" }),
+      screen.getByRole("heading", { name: "loading project details" }),
     ).toBeTruthy();
-    expect(screen.getByText("Reading saved project details…")).toBeTruthy();
+    expect(screen.getByText("reading saved project details…")).toBeTruthy();
     expect(view.container.querySelector('[aria-busy="true"]')).toBeTruthy();
-    expect(screen.getByText("Stage: Arrangement")).toBeTruthy();
+    expect(view.container.querySelector(".projects-stage")?.textContent).toBe(
+      "stage: Arrangement",
+    );
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     ).toHaveProperty("disabled", true);
     expect(screen.getByText("Glass take 7.flp")).toBeTruthy();
@@ -82,32 +84,32 @@ describe("ProjectsView", () => {
     expect(
       view.container.querySelector('[data-projects-state="populated"]'),
     ).toBeTruthy();
-    expect(screen.getByText("Present")).toBeTruthy();
-    expect(screen.getAllByText("Base tempo").length).toBeGreaterThan(0);
+    expect(screen.getByText("present")).toBeTruthy();
+    expect(screen.getAllByText("base tempo").length).toBeGreaterThan(0);
     expect(
-      screen.getAllByText("Saved FL Studio version").length,
+      screen.getAllByText("saved FL Studio version").length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText("Channels").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("channels").length).toBeGreaterThan(0);
     expect(screen.getAllByText("26.1.0.5530").length).toBeGreaterThan(0);
-    expect(screen.getByText("Partial coverage")).toBeTruthy();
-    expect(screen.getByText(/Matched the scanned file/)).toBeTruthy();
+    expect(screen.getByText("partial coverage")).toBeTruthy();
+    expect(screen.getByText(/matched the scanned file/)).toBeTruthy();
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     ).toHaveProperty("disabled", false);
     for (const label of [
-      "Versions",
-      "Dependencies",
-      "Tasks",
-      "Timeline entries",
-      "Notes",
-      "Artwork",
+      "versions",
+      "dependencies",
+      "tasks",
+      "timeline entries",
+      "notes",
+      "artwork",
     ]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
-    expect(screen.getAllByText("Nothing here yet").length).toBeGreaterThan(0);
-    expect(screen.getByText("Analysis finished")).toBeTruthy();
+    expect(screen.getAllByText("nothing here yet").length).toBeGreaterThan(0);
+    expect(screen.getByText("analysis finished")).toBeTruthy();
     expect((await axe.run(view.container)).violations).toEqual([]);
   });
 
@@ -118,7 +120,7 @@ describe("ProjectsView", () => {
     ["mix", "Mix"],
     ["finished", "Finalized"],
   ] as const)(
-    "renders the %s stage variant as Stage: %s",
+    "renders the %s stage variant as stage: %s",
     async (builtInKey, label) => {
       const adapter = createFakeLibraryScanAdapter({
         projectDetails: { [record.locationId]: savedDetails() },
@@ -127,7 +129,7 @@ describe("ProjectsView", () => {
       await screen.findAllByText("120 BPM");
       const stage = view.container.querySelector(".projects-stage");
       expect(stage?.getAttribute("data-stage")).toBe(builtInKey);
-      expect(stage?.textContent).toBe(`Stage: ${label}`);
+      expect(stage?.textContent).toBe(`stage: ${label}`);
       view.unmount();
     },
   );
@@ -140,7 +142,9 @@ describe("ProjectsView", () => {
       stage: { builtInKey: "toString", name: "Custom stage" },
     });
     await screen.findAllByText("120 BPM");
-    expect(screen.getByText("Stage: Custom stage")).toBeTruthy();
+    expect(
+      prototypeKey.container.querySelector(".projects-stage")?.textContent,
+    ).toBe("stage: Custom stage");
     expect(
       prototypeKey.container
         .querySelector(".projects-stage")
@@ -148,23 +152,30 @@ describe("ProjectsView", () => {
     ).toBeNull();
     prototypeKey.unmount();
 
-    const emptyDisplayName = renderProjects(adapter, {
+    const renamed = renderProjects(adapter, {
       stage: { builtInKey: "idea", displayName: "", name: "Ignored rename" },
     });
     await screen.findAllByText("120 BPM");
-    expect(screen.getByText("Stage: Idea")).toBeTruthy();
-    emptyDisplayName.unmount();
+    expect(
+      renamed.container.querySelector(".projects-stage")?.textContent,
+    ).toBe("stage: Ignored rename");
+    renamed.unmount();
 
     const customEmptyDisplayName = renderProjects(adapter, {
       stage: { builtInKey: null, displayName: "", name: "Custom" },
     });
     await screen.findAllByText("120 BPM");
-    expect(screen.getByText("Stage: Custom")).toBeTruthy();
+    expect(
+      customEmptyDisplayName.container.querySelector(".projects-stage")
+        ?.textContent,
+    ).toBe("stage: Custom");
     customEmptyDisplayName.unmount();
 
     const unset = renderProjects(adapter);
     await screen.findAllByText("120 BPM");
-    expect(screen.getByText("Stage: Not set")).toBeTruthy();
+    expect(unset.container.querySelector(".projects-stage")?.textContent).toBe(
+      "stage: not set",
+    );
     unset.unmount();
   });
 
@@ -176,24 +187,24 @@ describe("ProjectsView", () => {
     const view = renderProjects(adapter);
 
     await screen.findByRole("heading", {
-      name: "No current saved project details",
+      name: "no current saved project details",
     });
     expect(
       view.container.querySelector('[data-projects-state="empty"]'),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "The file may be missing, changed, not yet analyzed, or unsupported.",
+        "the file may be missing, changed, not yet analyzed, or unsupported.",
       ),
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Open Library record" })
+        .getByRole("link", { name: "open library record" })
         .getAttribute("href"),
     ).toBe("/library");
     expect(screen.queryByText("120 BPM")).toBeNull();
-    expect(screen.getAllByText("Nothing here yet")).toHaveLength(6);
-    expect(screen.getByText("No status for this scanned file")).toBeTruthy();
+    expect(screen.getAllByText("nothing here yet")).toHaveLength(6);
+    expect(screen.getByText("no status for this scanned file")).toBeTruthy();
   });
 
   it("recovers from a failed initial details read with the retry control focused", async () => {
@@ -208,15 +219,15 @@ describe("ProjectsView", () => {
     });
 
     await screen.findByRole("heading", {
-      name: "Project details could not be read safely",
+      name: "project details could not be read safely",
     });
-    expect(screen.getByText("Refresh details to try again.")).toBeTruthy();
+    expect(screen.getByText("refresh details to try again.")).toBeTruthy();
     expect(screen.queryByText(/secret/)).toBeNull();
     expect(
       view.container.querySelector('[data-projects-state="error"]'),
     ).toBeTruthy();
     const refresh = screen.getByRole("button", {
-      name: "Refresh details Glass take 7.flp",
+      name: "refresh details Glass take 7.flp",
     });
     await waitFor(() => expect(document.activeElement).toBe(refresh));
     await user.click(refresh);
@@ -239,15 +250,15 @@ describe("ProjectsView", () => {
     });
     await screen.findAllByText("120 BPM");
     const refresh = screen.getByRole("button", {
-      name: "Refresh details Glass take 7.flp",
+      name: "refresh details Glass take 7.flp",
     });
     await user.click(refresh);
     await screen.findByRole("heading", {
-      name: "Project details could not be read safely",
+      name: "project details could not be read safely",
     });
     expect(screen.queryByText(/secret/)).toBeNull();
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Base tempo").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("base tempo").length).toBeGreaterThan(0);
     expect(
       view.container.querySelector('[data-projects-state="error"]'),
     ).toBeTruthy();
@@ -273,20 +284,20 @@ describe("ProjectsView", () => {
         view.container.querySelector('[data-projects-state="offline"]'),
       ).toBeTruthy(),
     );
-    expect(screen.getAllByText("Missing").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("missing").length).toBeGreaterThan(0);
     expect(
       screen.getByText(
-        "The project file is missing, so it cannot be opened. The Library record is kept until a later scan finds the file again.",
+        "the project file is missing, so it cannot be opened. the library record is kept until a later scan finds the file again.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     ).toHaveProperty("disabled", true);
     expect(
-      screen.getByRole("button", { name: "Open folder Glass take 7.flp" }),
+      screen.getByRole("button", { name: "open folder Glass take 7.flp" }),
     ).toHaveProperty("disabled", true);
   });
 
@@ -309,7 +320,7 @@ describe("ProjectsView", () => {
         />
       </MemoryRouter>,
     );
-    await screen.findByRole("heading", { name: "Missing file" });
+    await screen.findByRole("heading", { name: "missing file" });
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
 
     view.rerender(
@@ -322,17 +333,17 @@ describe("ProjectsView", () => {
       </MemoryRouter>,
     );
     await screen.findByRole("heading", {
-      name: "Open actions are unavailable",
+      name: "open actions are unavailable",
     });
     expect(
       screen.getByText(
-        "Open actions are available when this project comes from an enabled scan root.",
+        "open actions are available when this project comes from an enabled scan root.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     ).toHaveProperty("disabled", true);
   });
@@ -342,19 +353,19 @@ describe("ProjectsView", () => {
     delete detailsUnavailable.getProjectDetails;
     const detailsOnly = renderProjects(detailsUnavailable);
     await screen.findByRole("heading", {
-      name: "Project details are unavailable",
+      name: "project details are unavailable",
     });
     expect(
       screen.getByText(
-        "Project details are unavailable in this version of Fruitboard.",
+        "project details are unavailable in this version of Fruitboard.",
       ),
     ).toBeTruthy();
     expect(
-      screen.queryByText("Open actions are unavailable", { exact: true }),
+      screen.queryByText("open actions are unavailable", { exact: true }),
     ).toBeNull();
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     ).toHaveProperty("disabled", false);
     detailsOnly.unmount();
@@ -371,17 +382,17 @@ describe("ProjectsView", () => {
     );
     expect(
       screen.getByRole("heading", {
-        name: "Project details and open actions are unavailable",
+        name: "project details and open actions are unavailable",
       }),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Project details are unavailable in this version of Fruitboard. Open actions are unavailable in this version of Fruitboard.",
+        "project details are unavailable in this version of Fruitboard. open actions are unavailable in this version of Fruitboard.",
       ),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     ).toHaveProperty("disabled", true);
   });
@@ -404,10 +415,10 @@ describe("ProjectsView", () => {
         />
       </MemoryRouter>,
     );
-    await screen.findByRole("heading", { name: "File changed" });
+    await screen.findByRole("heading", { name: "file changed" });
     expect(
       screen.getByText(
-        "The file changed since it was scanned. Refresh details before trying again.",
+        "the file changed since it was scanned. refresh details before trying again.",
       ),
     ).toBeTruthy();
     expect(
@@ -425,10 +436,10 @@ describe("ProjectsView", () => {
       ...createFakeLibraryScanAdapter(),
       getProjectDetails: vi.fn().mockResolvedValue(stale),
     });
-    await screen.findByRole("heading", { name: "File changed" });
+    await screen.findByRole("heading", { name: "file changed" });
     expect(
       screen.getByText(
-        "The file changed since it was scanned. Refresh details before trying again.",
+        "the file changed since it was scanned. refresh details before trying again.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
@@ -451,12 +462,12 @@ describe("ProjectsView", () => {
     await screen.findAllByText("120 BPM");
     await user.click(
       screen.getByRole("button", {
-        name: "Open in FL Studio Glass take 7.flp",
+        name: "open in FL Studio Glass take 7.flp",
       }),
     );
     expect(await screen.findByRole("alert")).toHaveProperty(
       "textContent",
-      "The file changed since it was scanned. Refresh details before trying again.",
+      "the file changed since it was scanned. refresh details before trying again.",
     );
   });
 
@@ -488,11 +499,11 @@ describe("ProjectsView", () => {
     });
     await screen.findAllByText("120 BPM");
     await user.click(
-      screen.getByRole("button", { name: "Analyze again Glass take 7.flp" }),
+      screen.getByRole("button", { name: "analyze again Glass take 7.flp" }),
     );
     expect(
       await screen.findByText(
-        "Analysis requested. Saved facts remain visible while another attempt runs.",
+        "analysis requested. saved facts remain visible while another attempt runs.",
       ),
     ).toBeTruthy();
     expect(requestProjectAnalysis).toHaveBeenCalledExactlyOnceWith(
@@ -529,7 +540,7 @@ describe("ProjectsView", () => {
     );
     await userEvent.setup().click(
       await screen.findByRole("button", {
-        name: "Project details Glass take 7.flp",
+        name: "project details Glass take 7.flp",
       }),
     );
     await screen.findByText("120 BPM");
@@ -544,19 +555,19 @@ describe("ProjectsView", () => {
     await screen.findAllByText("120 BPM");
     const projectsText = projects.container.textContent ?? "";
     for (const expected of [
-      "Saved FL Studio version",
-      "Base tempo",
-      "Channels",
+      "saved FL Studio version",
+      "base tempo",
+      "channels",
       "26.1.0.5530",
       "120 BPM",
-      "Partial coverage",
-      "Matched the scanned file.",
-      "Project timeline",
-      "Channels and instruments",
-      "Patterns and notes",
-      "Automation",
-      "Mixer inserts",
-      "Samples and plugins",
+      "partial coverage",
+      "matched the scanned file.",
+      "project timeline",
+      "channels and instruments",
+      "patterns and notes",
+      "automation",
+      "mixer inserts",
+      "samples and plugins",
     ]) {
       expect(libraryText).toContain(expected);
       expect(projectsText).toContain(expected);
@@ -601,8 +612,8 @@ describe("ProjectsView", () => {
     await screen.findByText(/unverified FL Studio build/);
     expect(screen.getByText(/era FL2026/)).toBeTruthy();
     expect(screen.getByText(/partial and unverified/)).toBeTruthy();
-    expect(screen.getAllByText("Partial").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Unverified").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("partial").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("unverified").length).toBeGreaterThan(0);
   });
 
   it("keeps a long bidirectional filename complete in a bdi", async () => {

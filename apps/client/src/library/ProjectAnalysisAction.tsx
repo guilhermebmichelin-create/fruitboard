@@ -38,10 +38,10 @@ export function ProjectAnalysisAction({
   if (request === undefined || adapter.requestProjectAnalysis === undefined)
     return null;
   const label = failed
-    ? "Retry analysis"
+    ? "retry analysis"
     : hasFacts
-      ? "Analyze again"
-      : "Analyze project";
+      ? "analyze again"
+      : "analyze project";
   const submit = async () => {
     if (
       busy.current ||
@@ -52,7 +52,7 @@ export function ProjectAnalysisAction({
       return;
     busy.current = true;
     setPending(true);
-    setMessage("Requesting analysis…");
+    setMessage("requesting analysis…");
     const requestRecord = {
       rootId: record.rootId,
       locationId: record.locationId,
@@ -69,15 +69,15 @@ export function ProjectAnalysisAction({
       if (result.state === "queued") {
         setMessage(
           hasFacts
-            ? "Analysis requested. Saved facts remain visible while another attempt runs."
-            : "Analysis requested. Refresh details to check for a result.",
+            ? "analysis requested. saved facts remain visible while another attempt runs."
+            : "analysis requested. refresh details to check for a result.",
         );
         onQueued();
       } else
         setMessage(
           result.state === "blocked"
             ? ANALYSIS_REQUEST_NOTES[result.reason]
-            : "Analysis is unavailable in this version of Fruitboard.",
+            : "analysis is unavailable in this version of Fruitboard.",
         );
     } catch (error) {
       if (!active.current) return;
@@ -85,8 +85,8 @@ export function ProjectAnalysisAction({
       setMessage(
         error instanceof LibraryAdapterError &&
           ["conflict", "not_found"].includes(error.code)
-          ? "The file or analysis state changed. Refresh details before trying again."
-          : "Analysis could not be requested safely. Refresh details before trying again.",
+          ? "the file or analysis state changed. refresh details before trying again."
+          : "analysis could not be requested safely. refresh details before trying again.",
       );
     } finally {
       busy.current = false;
@@ -107,7 +107,7 @@ export function ProjectAnalysisAction({
         {label}
       </button>
       <p>
-        A new request keeps the attempt count for this unchanged file.
+        a new request keeps the attempt count for this unchanged file.
         Fruitboard reads the project; it does not modify its FLP bytes.
       </p>
       {request.state !== "ready" && (

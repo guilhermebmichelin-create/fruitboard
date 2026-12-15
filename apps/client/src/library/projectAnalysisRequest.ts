@@ -73,18 +73,18 @@ export const ANALYSIS_REQUEST_NOTES: Readonly<
   Record<AnalysisRequestBlock, string>
 > = {
   pending:
-    "Analysis is already waiting or reading. Refresh details to check for a result.",
+    "analysis is already waiting or reading. refresh details to check for a result.",
   attempt_limit:
-    "All three attempts for this unchanged file have been started. Another request cannot reset that limit.",
+    "all three attempts for this unchanged file have been started. another request cannot reset that limit.",
   unsupported:
-    "This saved build is unsupported. Another attempt with the same file and reader cannot add support.",
+    "this saved build is unsupported. another attempt with the same file and reader cannot add support.",
   source_changed:
-    "The source changed or is no longer eligible. Refresh the Library before requesting analysis.",
+    "the source changed or is no longer eligible. refresh the library before requesting analysis.",
   unqualified_source:
-    "This file has no verified local identity. Scan its approved local folder before requesting analysis.",
-  too_large: "This file exceeds the 64 MiB analysis limit (67,108,864 bytes).",
+    "this file has no verified local identity. scan its approved local folder before requesting analysis.",
+  too_large: "this file exceeds the 64 MiB analysis limit (67,108,864 bytes).",
   queue_full:
-    "The analysis queue is full. Refresh details after other work finishes.",
+    "the analysis queue is full. refresh details after other work finishes.",
   runtime_unavailable:
-    "The analysis worker is unavailable in this session. Reopen the development app before requesting analysis.",
+    "the analysis worker is unavailable in this session. reopen the development app before requesting analysis.",
 };

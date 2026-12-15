@@ -27,28 +27,28 @@ import {
 
 const FUTURE_SECTIONS = [
   {
-    label: "Versions",
-    hint: "Saving a project version will create the first entry.",
+    label: "versions",
+    hint: "saving a project version will create the first entry.",
   },
   {
-    label: "Dependencies",
-    hint: "Linking a dependency will create the first entry.",
+    label: "dependencies",
+    hint: "linking a dependency will create the first entry.",
   },
   {
-    label: "Tasks",
-    hint: "Adding a task will create the first entry.",
+    label: "tasks",
+    hint: "adding a task will create the first entry.",
   },
   {
-    label: "Timeline entries",
-    hint: "Adding a timeline entry will create the first entry.",
+    label: "timeline entries",
+    hint: "adding a timeline entry will create the first entry.",
   },
   {
-    label: "Notes",
-    hint: "Adding a note will create the first entry.",
+    label: "notes",
+    hint: "adding a note will create the first entry.",
   },
   {
-    label: "Artwork",
-    hint: "Adding artwork will create the first entry.",
+    label: "artwork",
+    hint: "adding artwork will create the first entry.",
   },
 ] as const;
 
@@ -68,48 +68,48 @@ export function ProjectDetailsSections({
       <p className="project-details__intro">
         <span>
           {details.outcome === "partial"
-            ? "Partial coverage"
-            : "Supported fields read"}
+            ? "partial coverage"
+            : "supported fields read"}
         </span>{" "}
-        · <span>Matched the scanned file.</span>
+        · <span>matched the scanned file.</span>
       </p>
       {details.warnings?.includes("unverified_events") && (
         <p>
-          Some saved events are not understood. Supported fields are still
+          some saved events are not understood. supported fields are still
           shown.
         </p>
       )}
       {details.warnings?.includes("unverified_build") && (
         <p>
-          This project was saved by an unverified FL Studio build
+          this project was saved by an unverified FL Studio build
           {details.provenance ? ` (era ${details.provenance.savedEra})` : ""}.
-          Values below are partial and unverified; do not treat them as trusted
+          values below are partial and unverified; do not treat them as trusted
           facts.
         </p>
       )}
       <FactList primary facts={details.facts.slice(0, 3)} />
       <div className="project-sections" key={details.snapshotId}>
         <DetailGroup
-          label="Project timeline"
+          label="project timeline"
           icon={TimelineFrameIcon}
-          value="Dates and estimates"
+          value="dates and estimates"
         >
           <FactList facts={details.facts.slice(3)} />
         </DetailGroup>
         <DetailGroup
-          label="Channels and instruments"
+          label="channels and instruments"
           icon={ChannelsFrameIcon}
           value={String(details.channels.length)}
         >
           <ProjectChannels channels={details.channels} />
         </DetailGroup>
         <DetailGroup
-          label="Patterns and notes"
+          label="patterns and notes"
           icon={PatternsFrameIcon}
           value={
             details.patterns?.state === "available"
               ? String(details.patterns.count)
-              : "No verified count"
+              : "no verified count"
           }
         >
           <ProjectPatterns
@@ -121,25 +121,25 @@ export function ProjectDetailsSections({
           />
         </DetailGroup>
         <DetailGroup
-          label="Automation"
+          label="automation"
           tone="automation"
           icon={AutomationFrameIcon}
           value={
             details.automationCounts?.state === "available"
               ? `${details.automationCounts.objectCount} objects`
-              : "No verified count"
+              : "no verified count"
           }
         >
           <SavedAutomationCounts counts={details.automationCounts} />
         </DetailGroup>
         <DetailGroup
-          label="Mixer inserts"
+          label="mixer inserts"
           tone="mixer"
           icon={MixerFrameIcon}
           value={
             details.mixerInserts?.state === "available"
               ? String(details.mixerInserts.count)
-              : "No verified count"
+              : "no verified count"
           }
         >
           <SavedMixerInserts
@@ -148,9 +148,9 @@ export function ProjectDetailsSections({
           />
         </DetailGroup>
         <DetailGroup
-          label="Samples and plugins"
+          label="samples and plugins"
           icon={SamplesFrameIcon}
-          value="References"
+          value="references"
         >
           <ProjectSamples
             key={`samples:${details.snapshotId}`}
@@ -172,10 +172,10 @@ export function ProjectDetailsSections({
               key={section.label}
               label={section.label}
               icon={PlaceholderFrameIcon}
-              value="Nothing here yet"
+              value="nothing here yet"
             >
               <p className="projects-placeholder-note">
-                Nothing here yet. {section.hint}
+                nothing here yet. {section.hint}
               </p>
             </DetailGroup>
           ))}
@@ -192,10 +192,10 @@ export function ProjectFutureSections() {
           key={section.label}
           label={section.label}
           icon={PlaceholderFrameIcon}
-          value="Nothing here yet"
+          value="nothing here yet"
         >
           <p className="projects-placeholder-note">
-            Nothing here yet. {section.hint}
+            nothing here yet. {section.hint}
           </p>
         </DetailGroup>
       ))}
@@ -253,14 +253,13 @@ export function FactList({
               <span
                 className={`project-details__badge project-details__badge--${fact.status}`}
               >
-                {fact.status[0]?.toUpperCase()}
-                {fact.status.slice(1)}
+                {fact.status}
               </span>
               {fact.provenance && (
                 <span
                   className={`project-details__badge project-details__badge--provenance-${fact.provenance}`}
                 >
-                  {fact.provenance === "partial" ? "Partial" : "Unverified"}
+                  {fact.provenance === "partial" ? "partial" : "unverified"}
                 </span>
               )}
             </div>

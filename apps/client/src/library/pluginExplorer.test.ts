@@ -4,7 +4,7 @@ import { createNativeLibraryScanAdapter, parseRecord } from "./native";
 import { parsePluginExplorer } from "./pluginExplorer";
 import { explorerFixture } from "./pluginExplorer.fixture";
 
-describe("root-scoped Plugin Explorer contract", () => {
+describe("root-scoped plugin explorer contract", () => {
   it("preserves exact spellings, provenance, distinct entries and duplicate reference counts", () => {
     const fixture = explorerFixture();
     expect(parsePluginExplorer(fixture, fixture.rootId, parseRecord)).toEqual(

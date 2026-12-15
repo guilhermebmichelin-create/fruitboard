@@ -21,25 +21,25 @@ describe("BoardSettings", () => {
     renderSettings(adapter);
 
     expect(
-      await screen.findByRole("heading", { name: "Board stages" }),
+      await screen.findByRole("heading", { name: "board stages" }),
     ).toBeTruthy();
     expect(screen.getByText("Idea")).toBeTruthy();
-    expect(screen.getAllByText("Built-in")).toHaveLength(5);
-    expect(screen.getByText("Terminal")).toBeTruthy();
+    expect(screen.getAllByText("built-in")).toHaveLength(5);
+    expect(screen.getByText("terminal")).toBeTruthy();
     expect(screen.getByText("1 project on the board")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Move up Idea" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "move up Idea" })).toHaveProperty(
       "disabled",
       true,
     );
     expect(
-      screen.getByRole("button", { name: "Move down Finalized" }),
+      screen.getByRole("button", { name: "move down Finalized" }),
     ).toHaveProperty("disabled", true);
   });
 
   it("shows an honest unavailable state without an adapter", async () => {
     render(<BoardSettings adapter={undefined} />);
     expect(
-      await screen.findByRole("heading", { name: "Board stages" }),
+      await screen.findByRole("heading", { name: "board stages" }),
     ).toBeTruthy();
     expect(screen.getByText(/need the desktop adapter/)).toBeTruthy();
   });
@@ -48,14 +48,14 @@ describe("BoardSettings", () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    const input = screen.getByLabelText("New stage name");
+    const input = screen.getByLabelText("new stage name");
     await user.type(input, "Review");
-    await user.click(screen.getByRole("button", { name: "Add stage" }));
+    await user.click(screen.getByRole("button", { name: "add stage" }));
 
     expect(await screen.findByText("Review")).toBeTruthy();
-    expect(screen.getByText("Stage added.")).toBeTruthy();
+    expect(screen.getByText("stage added.")).toBeTruthy();
     expect(adapter.calls.createStage).toBe(1);
     expect(document.activeElement).toBe(input);
   });
@@ -64,30 +64,30 @@ describe("BoardSettings", () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Rename Mix" }));
-    const input = screen.getByLabelText("Stage name");
+    await user.click(screen.getByRole("button", { name: "rename Mix" }));
+    const input = screen.getByLabelText("stage name");
     expect(document.activeElement).toBe(input);
     await user.clear(input);
     await user.type(input, "Mixdown");
-    await user.click(screen.getByRole("button", { name: "Save name" }));
+    await user.click(screen.getByRole("button", { name: "save name" }));
 
     expect(await screen.findByText("Mixdown")).toBeTruthy();
-    expect(screen.getByText("Stage name saved.")).toBeTruthy();
+    expect(screen.getByText("stage name saved.")).toBeTruthy();
     expect(adapter.calls.renameStage).toBe(1);
-    const renameButton = screen.getByRole("button", { name: "Rename Mixdown" });
+    const renameButton = screen.getByRole("button", { name: "rename Mixdown" });
     expect(document.activeElement).toBe(renameButton);
 
     await user.click(renameButton);
-    const editing = screen.getByLabelText("Stage name");
+    const editing = screen.getByLabelText("stage name");
     await user.clear(editing);
     await user.type(editing, "discarded");
     await user.keyboard("{Escape}");
-    expect(screen.queryByLabelText("Stage name")).toBeNull();
+    expect(screen.queryByLabelText("stage name")).toBeNull();
     expect(screen.getByText("Mixdown")).toBeTruthy();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Rename Mixdown" }),
+      screen.getByRole("button", { name: "rename Mixdown" }),
     );
   });
 
@@ -95,18 +95,18 @@ describe("BoardSettings", () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    const moveDown = screen.getByRole("button", { name: "Move down Idea" });
+    const moveDown = screen.getByRole("button", { name: "move down Idea" });
     moveDown.focus();
     await user.keyboard("{Enter}");
 
     expect(
-      await screen.findByRole("button", { name: "Move up Idea" }),
+      await screen.findByRole("button", { name: "move up Idea" }),
     ).toBeTruthy();
     expect(adapter.calls.reorderStages).toBe(1);
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Move down Idea" }),
+      screen.getByRole("button", { name: "move down Idea" }),
     );
     const names = [...document.querySelectorAll(".scan-roots-item strong")].map(
       (element) => element.textContent,
@@ -118,19 +118,19 @@ describe("BoardSettings", () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Delete Finalized" }));
-    expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "delete Finalized" }));
+    expect(screen.getByText(/this cannot be undone/)).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Delete stage Finalized" }),
+      screen.getByRole("button", { name: "delete stage Finalized" }),
     );
 
-    expect(await screen.findByText("Stage deleted.")).toBeTruthy();
+    expect(await screen.findByText("stage deleted.")).toBeTruthy();
     expect(screen.queryByText("Finalized")).toBeNull();
     expect(adapter.calls.deleteStage).toBe(1);
     expect(document.activeElement).toBe(
-      screen.getByLabelText("New stage name"),
+      screen.getByLabelText("new stage name"),
     );
   });
 
@@ -140,20 +140,20 @@ describe("BoardSettings", () => {
       projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_mix" })],
     });
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
-    const confirm = screen.getByRole("button", { name: "Delete stage Mix" });
+    await user.click(screen.getByRole("button", { name: "delete Mix" }));
+    const confirm = screen.getByRole("button", { name: "delete stage Mix" });
     expect(confirm).toHaveProperty("disabled", true);
 
     await user.selectOptions(
-      screen.getByLabelText("Move projects to"),
+      screen.getByLabelText("move projects to"),
       "ws_sketch",
     );
     expect(confirm).toHaveProperty("disabled", false);
     await user.click(confirm);
 
-    expect(await screen.findByText("Stage deleted.")).toBeTruthy();
+    expect(await screen.findByText("stage deleted.")).toBeTruthy();
     const { projects, stages } = await adapter.getBoard();
     expect(projects[0]?.stageId).toBe("ws_sketch");
     expect(stages.some((stage) => stage.id === "ws_mix")).toBe(false);
@@ -171,19 +171,19 @@ describe("BoardSettings", () => {
         .mockRejectedValue(new LibraryAdapterError("conflict")),
     };
     render(<BoardSettings adapter={adapter} />);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
+    await user.click(screen.getByRole("button", { name: "delete Mix" }));
     await user.selectOptions(
-      screen.getByLabelText("Move projects to"),
+      screen.getByLabelText("move projects to"),
       "ws_sketch",
     );
-    await user.click(screen.getByRole("button", { name: "Delete stage Mix" }));
+    await user.click(screen.getByRole("button", { name: "delete stage Mix" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Choose a replacement stage");
+    expect(alert.textContent).toContain("choose a replacement stage");
     expect(
-      screen.getByRole("button", { name: "Delete stage Mix" }),
+      screen.getByRole("button", { name: "delete stage Mix" }),
     ).toBeTruthy();
   });
 
@@ -197,11 +197,11 @@ describe("BoardSettings", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Board stages unavailable",
+        name: "board stages unavailable",
       }),
     ).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("were not changed");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
   });
 
   it("reflects a rename on the board immediately", async () => {
@@ -210,13 +210,13 @@ describe("BoardSettings", () => {
       projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_idea" })],
     });
     const settings = renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Rename Idea" }));
-    const input = screen.getByLabelText("Stage name");
+    await user.click(screen.getByRole("button", { name: "rename Idea" }));
+    const input = screen.getByLabelText("stage name");
     await user.clear(input);
     await user.type(input, "inbox");
-    await user.click(screen.getByRole("button", { name: "Save name" }));
+    await user.click(screen.getByRole("button", { name: "save name" }));
     expect(await screen.findByText("inbox")).toBeTruthy();
     settings.unmount();
 
@@ -232,9 +232,9 @@ describe("BoardSettings", () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    const moveUp = screen.getByRole("button", { name: "Move up Sketch" });
+    const moveUp = screen.getByRole("button", { name: "move up Sketch" });
     moveUp.focus();
     await user.keyboard("{Enter}");
 
@@ -242,7 +242,7 @@ describe("BoardSettings", () => {
       await screen.findByText("Sketch moved to position 1 of 5."),
     ).toBeTruthy();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Move down Sketch" }),
+      screen.getByRole("button", { name: "move down Sketch" }),
     );
   });
 
@@ -256,16 +256,16 @@ describe("BoardSettings", () => {
         .mockRejectedValue(new LibraryAdapterError("internal")),
     };
     render(<BoardSettings adapter={adapter} />);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "Rename Mix" }));
-    const input = screen.getByLabelText("Stage name");
+    await user.click(screen.getByRole("button", { name: "rename Mix" }));
+    const input = screen.getByLabelText("stage name");
     await user.clear(input);
     await user.type(input, "Mixdown");
-    await user.click(screen.getByRole("button", { name: "Save name" }));
+    await user.click(screen.getByRole("button", { name: "save name" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByLabelText("Stage name")).toBe(input);
+    expect(screen.getByLabelText("stage name")).toBe(input);
     expect(document.activeElement).toBe(input);
   });
 
@@ -274,22 +274,22 @@ describe("BoardSettings", () => {
     await adapter.createStage("review");
     await adapter.createStage("review");
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
     expect(
-      screen.getByRole("button", { name: "Rename review (stage 6)" }),
+      screen.getByRole("button", { name: "rename review (stage 6)" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Rename review (stage 7)" }),
+      screen.getByRole("button", { name: "rename review (stage 7)" }),
     ).toBeTruthy();
   });
 
   it("limits stage names to 80 characters by code point", async () => {
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
 
-    const input = screen.getByLabelText("New stage name");
+    const input = screen.getByLabelText("new stage name");
     fireEvent.change(input, { target: { value: "á".repeat(90) } });
     expect((input as HTMLInputElement).value).toHaveLength(80);
     fireEvent.change(input, { target: { value: "\u{1f3a7}".repeat(90) } });
@@ -315,23 +315,23 @@ describe("BoardSettings", () => {
       ],
     });
     renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
     // Exact total from the bounded read, not the 100 loaded cards.
     expect(screen.getByText("150 projects on the board")).toBeTruthy();
 
-    const input = screen.getByLabelText("New stage name");
+    const input = screen.getByLabelText("new stage name");
     await user.type(input, "extra");
-    await user.click(screen.getByRole("button", { name: "Add stage" }));
+    await user.click(screen.getByRole("button", { name: "add stage" }));
     expect(await screen.findByText("extra")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
+    await user.click(screen.getByRole("button", { name: "delete Mix" }));
     await user.selectOptions(
-      screen.getByLabelText("Move projects to"),
+      screen.getByLabelText("move projects to"),
       "extra",
     );
-    await user.click(screen.getByRole("button", { name: "Delete stage Mix" }));
+    await user.click(screen.getByRole("button", { name: "delete stage Mix" }));
 
-    expect(await screen.findByText("Stage deleted.")).toBeTruthy();
+    expect(await screen.findByText("stage deleted.")).toBeTruthy();
     expect(screen.getByText("150 projects on the board")).toBeTruthy();
     expect(adapter.calls.deleteStage).toBe(1);
   });
@@ -342,20 +342,20 @@ describe("BoardSettings", () => {
       projects: [makeBoardProject({ projectFileId: "a", stageId: "ws_mix" })],
     });
     const view = renderSettings(adapter);
-    await screen.findByRole("heading", { name: "Board stages" });
+    await screen.findByRole("heading", { name: "board stages" });
     let results = await axe.run(view.container, {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(results.violations).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "Rename Mix" }));
+    await user.click(screen.getByRole("button", { name: "rename Mix" }));
     results = await axe.run(view.container, {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(results.violations).toEqual([]);
 
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Delete Mix" }));
+    await user.click(screen.getByRole("button", { name: "delete Mix" }));
     results = await axe.run(view.container, {
       rules: { "color-contrast": { enabled: false } },
     });
