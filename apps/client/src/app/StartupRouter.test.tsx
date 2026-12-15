@@ -24,9 +24,19 @@ describe("StartupRouter", () => {
       ...pendingScanRootMethods,
     };
 
-    render(<StartupRouter onError={containDiagnostic} platform={platform} />);
+    const view = render(
+      <StartupRouter onError={containDiagnostic} platform={platform} />,
+    );
 
-    expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("true");
+    const main = screen.getByRole("main");
+    expect(main.getAttribute("aria-busy")).toBe("true");
+    expect(main.getAttribute("aria-labelledby")).toBe("startup-loading-title");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Opening Fruitboard" }),
+    ).toBeTruthy();
+    expect(
+      view.container.querySelector(".projected-frame__corner"),
+    ).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain(
       "Loading your startup view",
     );
@@ -92,7 +102,9 @@ describe("StartupRouter", () => {
       ...failingScanRootMethods(new Error("storage unavailable")),
     };
 
-    render(<StartupRouter onError={containDiagnostic} platform={platform} />);
+    const view = render(
+      <StartupRouter onError={containDiagnostic} platform={platform} />,
+    );
 
     expect(
       await screen.findByRole("heading", {
@@ -100,6 +112,13 @@ describe("StartupRouter", () => {
         name: "Startup preference unavailable",
       }),
     ).toBeTruthy();
+    expect(screen.getByRole("main").getAttribute("aria-labelledby")).toBe(
+      "startup-error-title",
+    );
+    expect(
+      view.container.querySelector(".projected-frame__corner"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Home" })).toBeTruthy();
     expect(document.body.textContent).not.toContain("private.flp");
 
     await user.click(screen.getByRole("button", { name: "Try again" }));

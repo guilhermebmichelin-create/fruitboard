@@ -11,6 +11,7 @@ import type {
 import type { BoardAdapter } from "../board/contracts";
 import { SafeApplicationError } from "./AppErrorBoundary";
 import { FruitboardApp } from "./FruitboardApp";
+import { createShellSession } from "./shellSession";
 import {
   BoardPage,
   HomePage,
@@ -26,10 +27,11 @@ export function createRoutes(
   libraryRenderContext: LibraryRenderContext = "native",
   boardAdapter?: BoardAdapter,
 ): RouteObject[] {
+  const session = createShellSession();
   return [
     {
       path: "/",
-      element: <FruitboardApp platform={platform} />,
+      element: <FruitboardApp platform={platform} session={session} />,
       errorElement: <SafeApplicationError />,
       children: [
         { index: true, element: <HomePage /> },

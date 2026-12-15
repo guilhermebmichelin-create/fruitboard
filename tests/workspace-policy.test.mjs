@@ -143,25 +143,54 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
     assert.match(tokens, new RegExp(`--${tokenGroup}`));
   }
 
+  for (const [name, value] of [
+    ["enclosure", "#e7e7e2"],
+    ["seam", "#d0d0c8"],
+    ["surface", "#f6f6f2"],
+    ["inset", "#ecece6"],
+    ["ink", "#151513"],
+    ["secondary", "#55554f"],
+    ["action", "#ff4d00"],
+    ["focus", "#2e62d6"],
+    ["nav-library", "#2e62d6"],
+    ["nav-project", "#1d9e63"],
+    ["nav-board", "#ff4d00"],
+    ["nav-plugins", "#9a9a94"],
+    ["stage-idea", "#f2b705"],
+    ["stage-sketch", "#8dbbff"],
+    ["stage-arrangement", "#ff4d00"],
+    ["stage-mix", "#35d07f"],
+    ["stage-finalized", "#b7aaff"],
+  ]) {
+    assert.match(
+      tokens,
+      new RegExp(`--${name}:\\s*${value};`, "i"),
+      `shared token --${name} must keep the approved value`,
+    );
+  }
+  assert.match(tokens, /color-scheme:\s*light/);
+
   assert.match(clientStyles, /prefers-reduced-motion: reduce/);
   assert.match(clientStyles, /forced-colors: active/);
   assert.match(clientStyles, /var\(--control-size-touch\)/);
   assert.match(clientStyles, /var\(--duration-spin\)/);
   assert.doesNotMatch(clientStyles, /0\.0625rem solid/);
+  assert.doesNotMatch(clientStyles, /gradient|blur\(|backdrop-filter/i);
 
   for (const [foreground, background] of [
     ["color-text", "color-surface"],
+    ["color-text", "color-canvas"],
     ["color-text-muted", "color-surface"],
+    ["color-text-muted", "color-canvas"],
+    ["color-text-on-dark", "color-sidebar"],
     ["color-text-on-dark-muted", "color-sidebar"],
     ["color-accent-strong", "color-accent-soft"],
     ["color-text-on-accent", "color-accent"],
-    ["color-text-on-accent", "color-accent-strong"],
-    ["color-accent", "color-surface"],
-    ["color-note", "color-surface"],
+    ["color-text-on-accent", "action-top"],
     ["color-danger", "color-danger-soft"],
     // Pairs actually used by the CSS: preference and library error text,
     // the narrow-layout connection error, the desktop sidebar connection
-    // error (via its on-dark token), and the stale-banner warning icon.
+    // error (via its on-dark token), and the stale-banner warning text.
     ["color-danger", "color-surface"],
     ["color-danger", "color-canvas"],
     ["color-danger", "color-surface-strong"],
@@ -177,13 +206,20 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
     );
   }
 
-  assert.ok(
-    contrastRatio(
-      readHexToken(tokens, "color-focus"),
-      readHexToken(tokens, "color-surface"),
-    ) >= 3,
-    "the focus indicator must retain 3:1 non-text contrast",
-  );
+  for (const [foreground, background] of [
+    ["focus", "surface"],
+    ["focus", "enclosure"],
+    ["action", "surface"],
+    ["ink", "action"],
+  ]) {
+    assert.ok(
+      contrastRatio(
+        readHexToken(tokens, foreground),
+        readHexToken(tokens, background),
+      ) >= 3,
+      `${foreground} must retain 3:1 non-text contrast on ${background}`,
+    );
+  }
 });
 
 test("the Phase 1 shell does not introduce PWA or scanner authority", () => {

@@ -7,6 +7,7 @@ import type {
 } from "../library/contracts";
 import type { BoardAdapter } from "../board/contracts";
 import { createFruitboardHashRouter } from "./router";
+import { ProjectedCorner } from "./ShellIcons";
 
 const startupPaths: Readonly<Record<StartupView, string>> = {
   home: "/",
@@ -118,13 +119,17 @@ export function StartupRouter({
 
   if (state.kind === "error") {
     return (
-      <main className="startup-gate">
+      <main aria-labelledby="startup-error-title" className="startup-gate">
         <section
           aria-labelledby="startup-error-title"
-          className="startup-gate__panel startup-gate__panel--error"
+          className="startup-gate__panel startup-gate__panel--error shell-state-frame projected-frame"
         >
+          <ProjectedCorner className="projected-frame__corner" />
           <div role="alert">
-            <h1 id="startup-error-title">Startup preference unavailable</h1>
+            <p className="eyebrow">Startup preference</p>
+            <h1 id="startup-error-title" tabIndex={-1}>
+              Startup preference unavailable
+            </h1>
             <p>
               Fruitboard could not read your preferred page. Your saved data was
               not changed.
@@ -132,7 +137,7 @@ export function StartupRouter({
           </div>
           <div className="startup-gate__actions">
             <button
-              className="preference-button"
+              className="inline-action"
               onClick={() => {
                 setState({ kind: "loading" });
                 setAttempt((value) => value + 1);
@@ -142,7 +147,7 @@ export function StartupRouter({
               Try again
             </button>
             <button
-              className="startup-gate__secondary"
+              className="shallow-key startup-gate__secondary"
               onClick={() => setState({ kind: "ready", startupView: "home" })}
               type="button"
             >
@@ -155,13 +160,20 @@ export function StartupRouter({
   }
 
   return (
-    <main aria-busy="true" className="startup-gate">
+    <main
+      aria-busy="true"
+      aria-labelledby="startup-loading-title"
+      className="startup-gate"
+    >
       <section
         aria-labelledby="startup-loading-title"
-        className="startup-gate__panel"
+        className="startup-gate__panel shell-state-frame projected-frame"
       >
+        <ProjectedCorner className="projected-frame__corner" />
         <p className="eyebrow">Local preference</p>
-        <h1 id="startup-loading-title">Opening Fruitboard</h1>
+        <h1 id="startup-loading-title" tabIndex={-1}>
+          Opening Fruitboard
+        </h1>
         <p aria-live="polite" role="status">
           Loading your startup view…
         </p>
