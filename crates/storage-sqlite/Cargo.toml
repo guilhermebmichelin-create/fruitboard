@@ -10,6 +10,7 @@ parser-metadata = ["dep:fruitboard-flp-parser"]
 analysis-jobs = ["parser-metadata"]
 
 [dependencies]
+fruitboard-export-matcher = { path = "../export-matcher" }
 fruitboard-flp-parser = { path = "../flp-parser", optional = true }
 fruitboard-media-enumeration = { path = "../media-enumeration" }
 rusqlite = { workspace = true, features = ["functions"] }

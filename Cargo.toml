@@ -11,6 +11,7 @@ members = [
   "crates/analysis-execution",
   "crates/sample-presence",
   "crates/media-enumeration",
+  "crates/export-matcher",
 ]
 resolver = "3"
 

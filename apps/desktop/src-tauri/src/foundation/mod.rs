@@ -9,6 +9,7 @@ mod identifiers;
 mod jobs;
 pub(crate) mod journal;
 mod logging;
+pub(crate) mod media_associations;
 pub(crate) mod media_exports;
 pub(crate) mod open_actions;
 #[cfg(feature = "packaging-smoke")]

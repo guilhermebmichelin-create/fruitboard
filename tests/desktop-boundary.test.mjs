@@ -128,6 +128,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const mediaExportsPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/media-exports.toml",
   );
+  const mediaAssociationsPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/media-associations.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -154,6 +157,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-cancel-sample-check",
     "allow-enumerate-exports",
     "allow-list-export-candidates",
+    "allow-recompute-export-associations",
+    "allow-list-export-associations",
     "allow-get-scan-console-state",
     "allow-get-board",
     "allow-get-project-detail",
@@ -228,7 +233,7 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     );
   }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}\n${mediaAssociationsPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
@@ -246,6 +251,19 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
   }
+  for (const command of [
+    "recompute_export_associations",
+    "list_export_associations",
+  ]) {
+    assert.match(
+      mediaAssociationsPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+  }
+  assert.doesNotMatch(
+    mediaAssociationsPermission,
+    /(?:dialog|fs|shell|sql|process|opener):/,
+  );
 
   for (const command of [
     "get_board",
@@ -371,6 +389,43 @@ test("media export enumeration runs off the command path", () => {
   assert.doesNotMatch(
     nativeHost,
     /fn enumerate_exports\([^)]*\)[^{]*\{\s*handle_enumerate_exports/,
+  );
+});
+
+test("export matcher recomputation runs off the command path", () => {
+  const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  assert.match(nativeHost, /async fn recompute_export_associations\(/);
+  assert.match(
+    nativeHost,
+    /spawn_blocking\(move \|\| service\.recompute\(request, now_ms\)/,
+  );
+  assert.doesNotMatch(
+    nativeHost,
+    /fn recompute_export_associations\([^)]*\)[^{]*\{\s*handle_recompute_export_associations/,
+  );
+});
+
+test("export matcher capability adds no media protocol or path authority", () => {
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const config = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/tauri.conf.json"),
+  );
+  const matcherPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/media-associations.toml",
+  );
+  for (const permission of capability.permissions) {
+    assert.doesNotMatch(
+      permission,
+      /allow-(?:confirm|reject|play(?:back)?[-_]|media|asset|opener)|(?:dialog|fs|shell|sql|process|opener):/i,
+    );
+  }
+  assert.equal(config.app.security.assetProtocol, undefined);
+  assert.equal(config.app.security.csp["media-src"], undefined);
+  assert.doesNotMatch(
+    matcherPermission,
+    /media-src|assetProtocol|file:\/\/|convertFileSrc|confirm_export|reject_export|play_/,
   );
 });
 

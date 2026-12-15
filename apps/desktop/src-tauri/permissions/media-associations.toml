@@ -1,0 +1,13 @@
+"$schema" = "../gen/schemas/schema.json"
+
+[[permission]]
+identifier = "allow-recompute-export-associations"
+description = "Allows one bounded, read-only metadata recomputation of suggestion-only export-to-project associations from stored display metadata. No renderer paths, scores, evidence text, audio content, confirmation, playback, or media capability are accepted or created."
+
+commands.allow = ["recompute_export_associations"]
+
+[[permission]]
+identifier = "allow-list-export-associations"
+description = "Allows the local main window to read one bounded, path-free page of stored export association suggestions and manual decisions for an opaque cursor."
+
+commands.allow = ["list_export_associations"]

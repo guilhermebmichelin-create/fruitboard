@@ -920,6 +920,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fruitboard-export-matcher"
+version = "0.1.0"
+dependencies = [
+ "fruitboard-media-enumeration",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fruitboard-filesystem-enumeration"
 version = "0.1.0"
 dependencies = [
@@ -984,6 +993,7 @@ dependencies = [
 name = "fruitboard-storage"
 version = "0.1.0"
 dependencies = [
+ "fruitboard-export-matcher",
  "fruitboard-flp-parser",
  "fruitboard-media-enumeration",
  "rusqlite",

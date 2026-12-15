@@ -454,10 +454,20 @@ audio bodies. Matching scores:
   unrelated folder distance.
 
 Store candidates separately from confirmed `ExportedAudio` associations. A high
-score may be shown as “likely,” never silently confirmed. Manual association or
+score may be shown as "likely," never silently confirmed. Manual association or
 rejection is authoritative. Hash only to confirm duplicates. Desktop playback
 uses a scoped asset protocol or safe local stream rather than exposing arbitrary
 `file://` access. Mobile previews are a later explicit, size-limited opt-in.
+
+Issue #504 delivers the pure, metadata-only `ExportMatcher` boundary in
+`crates/export-matcher`: stored validated display metadata and bounded stored
+folder components are evaluated into suggestion-only associations with
+explicit evidence, score, and rule/algorithm version. Matching performs no
+filesystem, audio-content, hash, playback, or capability work; planted/saved
+FLP strings are never accepted. Recomputation writes only `suggested` rows and
+never overwrites authoritative manual confirmed/rejected decisions or
+rejection memory. Confirmation/override UI and the media protocol remain later
+slices.
 
 ## Performance and observability
 

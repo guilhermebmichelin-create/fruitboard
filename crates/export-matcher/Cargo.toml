@@ -1,0 +1,11 @@
+[package]
+name = "fruitboard-export-matcher"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fruitboard-media-enumeration = { path = "../media-enumeration" }
+serde.workspace = true
+serde_json.workspace = true

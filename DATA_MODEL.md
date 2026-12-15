@@ -9,7 +9,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 20 (migrations 001–020). Migration 005 is the shared Phase 2
+The executable schema is version 21 (migrations 001–021). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -52,7 +52,10 @@ Migration 019 renames only legacy built-in Board stage seeds to their English
 defaults. Migration 020 adds the Phase 7 metadata-only export enumeration
 schema (`exported_audio`, `export_location` below); it is file-numbered 020
 because live `origin/main` held 001-019 and no open PR claimed a migration when
-the slice was prepared.
+the slice was prepared. Migration 021 adds `export_association` suggestion and
+manual-decision storage below; it is file-numbered 021 because live
+`origin/main` held 001-020 after #510 and no open PR claimed a migration when
+the slice was prepared on 2026-12-15.
 
 | Table                    | Fields and constraints                                                                                                                                                                                                                                                                                           | Classification                                                                   |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -79,6 +82,7 @@ the slice was prepared.
 | `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
 | `exported_audio`         | Metadata-only enumerated export asset: bounded display filename, closed WAV/MP3/FLAC format, size/mtime, nullable duration/sample-rate/channels/content-hash metadata; no path field                                                                                                                             | Device-local export asset (no syncable path)                                     |
 | `export_location`        | Device-local root-scoped location: root ID or detached-root history, boundary-owned relative locator/key, canonical decimal source identity, hardlink count/ambiguous flag, reversible presence, last-seen, retirements; no audio content                                                                        | Device-local private location (never logs, IPC locators, or sync)                |
+| `export_association`     | One state per project/export pair (`suggested`/`confirmed`/`rejected`), `0..=100` score, bounded rule version, bounded text evidence JSON, manual timestamp; manual decisions authoritative; no path field                                                                                                       | Device-local suggestion/decision (sync projection metadata only)                 |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. Those seeds originally stored the legacy Portuguese labels (`ideia`,
@@ -190,7 +194,7 @@ checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
 are refused. Tests upgrade fixtures from every shipped version, v0 through the
-current v19 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
+current v21 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
 converting legacy publication fields with checked bounds, and rolling back
 after a later failure.
 
@@ -735,8 +739,45 @@ history remain proposals
 - `id`, `project_file_id`, `exported_audio_id`
 - `state` check `suggested|confirmed|rejected`
 - score, algorithm version, evidence JSON, manual override timestamp
-- **Not implemented by issue #503**; the matcher (#504) and
-  confirmation/override (#505) slices own this table.
+- **Delivered in migration 021 (issue #504, export matcher):** `id`,
+  `project_file_id`, `exported_audio_id`, `state` (`suggested`/`confirmed`/
+  `rejected`), integer `score` in `0..=100`, bounded
+  `algorithm_version` (`export-match-v1` for the current deterministic
+  matcher), bounded `evidence_json` (valid JSON, at most 4096 bytes), nullable
+  `manual_override_at_ms` required for manual `confirmed`/`rejected` rows and
+  absent for `suggested` rows, plus `created_at_ms`/`updated_at_ms`. A unique
+  index on `(project_file_id, exported_audio_id)` enforces one authoritative
+  state per pair: rejection memory survives rescans and algorithm-version
+  changes instead of creating a fresh suggestion row. No path, locator, folder,
+  audio-content, token, or syncable media field exists in the table.
+- **Suggestion-only and manual authority:** matcher recomputation
+  (`Database::recompute_export_associations`) creates or updates only
+  `suggested` rows. It never writes `confirmed`, never auto-confirms, never
+  overwrites or deletes manual confirmed/rejected rows, and never deletes rows
+  on missing files, rescans, restarts, disabled/removed roots, or algorithm
+  changes. Replaying the same inputs and matcher version leaves rows
+  byte-identical (including timestamps). An algorithm-version change updates
+  unreviewed suggestion rows with the new version/evidence while leaving manual
+  decisions with their original version, evidence, state, and override
+  timestamp. The evaluation rules come from the pure
+  `fruitboard-export-matcher` boundary using validated stored display metadata
+  and bounded stored folder components only; planted/outside saved FLP strings
+  are never accepted, and no filesystem, audio, hash, network, clock, or
+  playback operation occurs. Name heuristics keep stem/sample-like candidates
+  as explicit unreviewed suggestions; classification is never presented as
+  fact. Suggestion evidence labels are bounded/truncated safe text and clauses
+  carry fixed codes, deterministic weights, ambiguity, rule version, and the
+  `likely`/`unreviewed_suggestion` presentation contract.
+- **Read model and future sync:** `Database::list_export_associations` returns
+  bounded path-free pages (maximum 100 items) of opaque IDs, approved bounded
+  display labels, state, score, algorithm version, validated typed evidence,
+  manual timestamp, and created/updated stamps; an opaque `v1:<offset>` cursor
+  cannot carry paths or filenames. The later confirmation/override authority
+  owns manual decision writes (#505). `list_export_association_decision_projection`
+  returns only decision identity/state/decision time for confirmed/rejected rows
+  (excluding suggested rows, paths, labels, audio, tokens, and raw evidence) as
+  the bounded input for future Phase 11 sync design. Manual decisions remain
+  authoritative.
 
 Mobile preview is a different asset/derivative, not a flag that uploads the
 desktop master.

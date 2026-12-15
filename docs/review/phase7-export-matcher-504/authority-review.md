@@ -1,0 +1,183 @@
+# Phase 7 export matcher native authority review
+
+Status: **Issue #504 implementation for owner review; not merged, no Phase 7
+acceptance claim.**
+Date: 2026-12-15.
+Issue: [#504](https://github.com/guilhermebmichelin-create/fruitboard/issues/504).
+Entry gate: accepted media threat model
+([README](../phase7-media-threat-model/README.md), SHA-256
+`DEA16CEF54F5E86CCD7F283FB7E2531AF543B81539262AD390AC6D2D7DF6C6CB`) with
+amendments A1-A8.
+Scope: the **second** Phase 7 slice only (suggestion-only export matcher).
+Issues #505 (confirmation/override UI and manual writes), #506 (safe local
+media protocol and explicit media-read grant), #507 (player), and #508
+(unavailable-file recovery) are separate follow-ups and are not implemented
+here. No new user-facing UI or player is added.
+
+## Owner summary
+
+Fruitboard can now suggest which already-enumerated audio export likely belongs
+to which project, and save each suggestion with its evidence, score, and rule
+version so the later confirmation screen can show "likely" instead of a bare
+number. Matching reads only stored display names and stored folder proximity;
+it never touches the filesystem, audio bytes, hashes, a parser, the network, or
+playback. Suggestions are always stored as `suggested`; recomputation never
+confirms anything, never plays anything, never grants audio-read authority,
+and never overwrites a manual confirm/reject or forgets a rejection. The owner
+still makes the final association decision in the next slice.
+
+## Delivered boundary and files
+
+- `crates/export-matcher/` (new workspace crate): pure deterministic
+  `ExportMatcher` boundary with validated candidate/project metadata inputs,
+  bounded work limits, fixed outcomes, fixed evidence vocabulary, bounded
+  text/evidence labels, ambiguity evidence, stem/sample-like unreviewed
+  classification, and portable tests. No `std::fs`, `std::net`,
+  `std::process`, audio, network, parser, SQLite, hash, or clock dependency;
+  path-bearing inputs have no `Debug`/`Serialize` implementation.
+- `crates/export-matcher/src/limits.rs`: enforce 10,000 candidates, 10,000
+  projects, 1,000,000 pair comparisons, 20,000 suggestions, 16 evidence
+  clauses, 64 folder components / 32 KiB, bounded tokens, and fixed outcomes.
+- `crates/export-matcher/src/text.rs`: bounded safe-text validation for
+  display metadata, folder components, and evidence labels (256 UTF-8 bytes /
+  128 UTF-16 units; rejects controls, bidi controls, path separators,
+  HTML/URL punctuation, fullwidth lookalikes, placeholders, and oversized
+  text).
+- `crates/storage-sqlite/migrations/021_export_associations.sql`: forward
+  migration adding `export_association` with one authoritative state per
+  project/export pair, bounded/valid evidence JSON, score `0..=100`, bounded
+  rule/algorithm version, manual override timestamp, and consistency checks.
+  Numbered 021 after live `origin/main` held 001-020 following #510 and open
+  PRs #511-#514 claimed no migration when prepared on 2026-12-15.
+- `crates/storage-sqlite/src/associations.rs` and wiring in `lib.rs`:
+  Rust-owned suggestion recomputation and bounded path-free read pages,
+  rollback-on-failure and backup/upgrade/recovery tests, deterministic replay,
+  rejection memory, algorithm-version behavior, and decision-only future sync
+  projection.
+- `apps/desktop/src-tauri/src/foundation/media_associations.rs`: strict
+  versioned commands `recompute_export_associations` and
+  `list_export_associations` behind the opt-in `export-matcher` feature; default
+  builds return fixed `unavailable`/`export_matcher_disabled` envelopes before
+  database work. Recompute runs off the command path via `spawn_blocking` with
+  a one-at-a-time busy gate; malformed/extended requests carrying paths,
+  scores, evidence, or injection fields reject before I/O.
+- `apps/desktop/src-tauri/permissions/media-associations.toml`,
+  `capabilities/main.json`, `tests/desktop-boundary.test.mjs`: only the two
+  specific new command permissions are added; broad filesystem/shell/SQL/
+  process/opener permissions remain rejected. No `media-src`, asset protocol,
+  or media capability is added.
+- `crates/storage-sqlite/src/errors`/desktop `errors.rs`: fixed diagnostic codes
+  `export_matcher_disabled`, `export_matcher_busy`, `export_matcher_conflict`,
+  and `export_matcher_invalid_cursor`.
+- `DATA_MODEL.md`, `SECURITY.md`, `ARCHITECTURE.md`, and this review record the
+  delivered schema, suggestion-only/manual-authority contract, and media
+  controls. No client UI or copy is added.
+
+## Threat-model and amendment mapping
+
+| Requirement | Delivered control and evidence |
+| --- | --- |
+| Suggestion-only contract (T-11, T-01) | `ExportMatcher` emits only `suggested` suggestions with `reviewState: unreviewed_suggestion`, `presentation: likely`, and `requiresExplicitConfirmation: true`. Storage recomputation inserts/updates only `state = 'suggested'` rows in one transaction; it never writes confirmed/rejected, never auto-confirms, never overwrites manual rows, and never deletes associations. Matcher and storage tests assert only suggested rows after recompute/rescan/restart and assert manual confirmed/rejected rows are byte-identical after recomputation and algorithm-version changes. |
+| Evidence, not bare scores (T-01/T-11) | Every suggestion persists `score`, `algorithm_version` (`export-match-v1`), and typed evidence JSON with fixed clause codes, deterministic weights, ambiguity classification, name-heuristic classification, bounded truncated labels, evidence schema version 1, and rule version. Tests assert evidence/rule-version persistence, deterministic replay, and rule-version change behavior. |
+| Authority boundary (A1/A7/T-01) | Candidate/project inputs accept only validated display filenames and bounded stored relative folder components; no saved FLP path or sample reference is an input. The matcher crate has no filesystem/network/process/audio/hash dependency and static source/Cargo tests prove it; planted or outside-root strings are rejected/bounded as text and storage tests prove outside sentinel bytes are unchanged and planted `metadata_snapshot` sample references never become suggestions or evidence. FLP sample references grant no audio-read, playback, or association eligibility authority. |
+| A1 no new path authority / no media-read grant | Renderer commands accept no paths or media identities, only strict version fields/page cursor; Rust resolves stored rows from SQLite without touching files. No media-read grant is added: every candidate still reports `refused_media_read_grant_required` or `refused_ambiguous_hardlink`, and the explicit grant/revocation/existing-root upgrade contract remains in #506. No socket, protocol, playback session, or capability mint exists in this slice. |
+| Manual-state preservation and rejection memory (T-11) | Unique `(project_file_id, exported_audio_id)` index gives one authoritative state; recomputation skips any non-suggested row and never deletes suggestions/manual rows on missing, rescan, restart, disabled/removed roots, or version change. Manual decisions are authoritative; tests cover confirmed and rejected preservation across rescans, missing files, restart, and v1→v2 matcher version change. |
+| Stem/sample-like boundary (A7) | Name heuristics never claim reliable classification. Stem/sample-like names carry `stem_or_sample_like_name_heuristic_unreviewed` classification plus an explicit unreviewed evidence clause and remain suggestion rows until the reviewed confirmation workflow; they are not excluded as fact, confirmed, read, or played. Tests include `kick.wav`, `mixer_2.wav`, and `My Song Loop.wav`. |
+| Bounded matching (A5/T-06) | Enforceable numeric limits and fixed outcomes are documented in the matcher README and code; limit breaches return `resource_limit` with zero suggestions and zero writes; invalid metadata returns `invalid`/rejects input; evidence labels are truncated on character boundaries; pages are bounded to 100 items with opaque cursor rejection. Tests cover each limit, many-candidate (300) input, 65-level folder rejection, page-size/cursor rejection, and clause bounds. Matching performs no audio-body read, content sniff, or full-file hash. |
+| Strict contracts and privacy (T-07/B2/B4/B6) | Renderer requests are strict `schemaVersion: 1` objects with `deny_unknown_fields`; `recompute_export_associations` accepts no paths/scores/evidence/IDs/version, and `list_export_associations` accepts only page size and opaque cursor. Tests reject paths, scores, evidence, injected algorithm versions, oversized bodies, and malformed cursors before I/O. Read pages contain only opaque IDs, approved bounded display labels, state, score, rule version, validated evidence, and timestamps; no locator, root ID, folder, identity, or raw OS/parser data. Logs/diagnostics use fixed codes only and tests assert no filenames, paths, evidence, or cursors. Path-bearing inputs add no `Debug`/`Serialize`. Future sync projection returns only decision identity/state/decision time for confirmed/rejected rows; tests assert exact keys and no labels/paths/evidence/suggestions. |
+| Safe text handling (T-01/T-07/T-09) | Unicode text is preserved literally; bidi controls, controls, separators, markup/URL punctuation, fullwidth lookalikes, placeholders, and oversized labels are rejected or bounded as text; evidence labels are truncated on char boundaries. Evidence/summary labels are plain strings never interpreted as HTML or used to build URLs. Tests cover Unicode, bidi/control rejection, oversized names, hostile markup/URLs, fullwidth angle brackets, and bounded evidence validation. |
+| Manual decisions are authoritative; algorithm versions (T-11) | Documented in DATA_MODEL, SECURITY, matcher README, and this review. v1 suggestions update to v2 on deterministic recompute; manual confirmed/rejected rows keep original version/evidence/state/timestamp. |
+| Migration, backup, recovery, fixtures | Migration 021 is forward-only with a pre-migration backup; failing-migration test appends a failing probe to real 021 SQL and proves schema/ledger/version roll back to 20 with no `export_association` table; every supported fixture upgrade test covers v0..v21; backup and `recover_to` preserve associations/manual decisions and indexes. No audio or FLP fixture is committed; all repository test data is synthetic and generated in disposable temp directories; sentinel bytes unchanged. |
+| A4 hardlink boundary | Matching accepts the stored `ambiguous_hardlink` flag only as suggestion evidence (`ambiguous_hardlink_unreviewed`, small penalty) and never as a content-read authority; every stored candidate still reports `refused_media_read_grant_required` or `refused_ambiguous_hardlink`, and no media-read grant or playback capability exists. |
+| A8 scope-appropriate validation | No confirmation/rejection UI, manual write command, playback session, media protocol, capability mint, or player exists in this slice. No autoplay or audio source is attached. Host commands are bounded DB/CPU work; recompute runs off the command path with a busy gate. Installed playback/malformed-media evidence remains owned by #506/#507 and complete end-to-end evidence by Phase 7 exit. |
+
+## Algorithm and evidence contract (v1)
+
+- Deterministic tokenization normalizes Unicode case and splits on
+  non-alphanumeric boundaries with bounded token count/length.
+- Evidence clauses include exact normalized stem, stem after recognized export
+  suffix/version tokens, bounded token overlap, folder relation (same folder,
+  nested export folder, nearby, distant, different root), modified-time
+  relation, tiny-file size heuristic, stem/sample-like unreviewed heuristic,
+  ambiguous hardlink flag, and ambiguity penalties for multiple candidates per
+  project or multiple projects per candidate.
+- Duplicate stems/ambiguous candidates produce separate suggestion rows ordered
+  by `(project_file_id, exported_audio_id)`; they are never collapsed into one
+  auto-confirmation or auto-play result.
+- Folder components are used only for proximity comparison and never persisted
+  in evidence, responses, or logs. Display labels in evidence are bounded to
+  256 UTF-8 bytes / 128 UTF-16 units.
+- The matcher is independent of wall-clock time; tests use fixed metadata
+  values and sort inputs by opaque ID internally, so replay is order-independent
+  and byte-deterministic.
+
+## Limits and measurement evidence (separate)
+
+Product acceptance stops are the enforceable numeric limits in
+`crates/export-matcher/src/limits.rs` and the matcher README. Measurement below
+is local host observation only, not a performance budget or qualification
+claim.
+
+| Measurement | Environment and result | Limit |
+| --- | --- | --- |
+| Matcher crate test suite | Local Windows debug test harness: 7 tests passed in 0.01 s; includes 300-candidate ambiguity case, limit outcomes, deterministic replay, planted/outside text rejection, and safe-text bounds | Correctness of stops only |
+| Storage suggestion suite | Local Windows debug test harness: 157 storage tests passed including 5 new association/migration tests and the existing backup/upgrade matrix; parser-metadata feature suite 192 passed, 1 ignored (existing subprocess helper) | Correctness only |
+| Desktop export-matcher suite | Local Windows debug test harness: 69 tests passed in 7.24 s (feature enabled) including strict contracts, off-command-path recompute, disabled default envelope, and no path/evidence log assertions; default workspace suite also 69 passed | Correctness only |
+| Policy / node suites | `node --test "tests/*.test.mjs"`: 229 passed, 1 skipped (existing non-Windows FIFO skip), 0 failed; client 642 Vitest tests passed | Policy correctness only |
+
+These stops are enforced natively; they are not accepted as final product
+performance budgets, and no audio/decode/stream limits or macOS/Linux
+qualification are claimed.
+
+## Explicit limitations and deferred work
+
+- Manual confirmation/rejection commands and UI are owned by #505; this slice
+  intentionally has no manual-decision writer command and no user-facing UI.
+- No content sniffing, header probe, duplicate hashing, media-read grant,
+  media protocol, playback, player, audio writes, external folders,
+  artwork/tags, or unavailable-file recovery UI. Matching never hashes audio.
+- Existing unreviewed suggestions whose files disappear remain preserved as
+  rows (never deleted) and are not re-created for missing candidates; later
+  recovery/confirmation slices can present or resolve them.
+- Windows is the authoritative platform; matching logic is portable and tested
+  portably, but macOS/Linux qualification is unverified and unclaimed.
+- Installed playback and malformed-media evidence is not applicable to this
+  metadata-only slice (A8 scope-appropriate check); later protocol/player slices
+  require it.
+
+## Checks and handoff
+
+Local checks on this implementation head (2026-12-15, Windows host):
+
+- `cargo fmt --all --check`: passed.
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`: passed.
+- `cargo clippy -p fruitboard-desktop --features export-matcher --all-targets --locked -- -D warnings`: passed.
+- `cargo test --workspace --locked`: passed (matcher 7, desktop default 69, storage unified-feature 216 passed / 2 ignored, and existing crate suites).
+- `cargo test -p fruitboard-export-matcher --locked`: 7 passed, 0 failed.
+- `cargo test -p fruitboard-storage --locked`: 157 passed, 0 failed.
+- `cargo test -p fruitboard-storage --features parser-metadata --locked`: 192 passed, 1 ignored (existing subprocess helper).
+- `cargo test -p fruitboard-desktop --features export-matcher --locked`: 69 passed, 0 failed.
+- `node --test "tests/*.test.mjs"`: 230 tests, 229 passed, 1 skipped, 0 failed (includes capability/CSP boundary tests).
+- `pnpm privacy:check`: passed (969 files); `pnpm lint:docs`, `pnpm lint:scripts` (52 files), `pnpm format:check`: passed.
+- `pnpm --recursive --if-present lint`, `typecheck`, `test` (client 48 files / 642 tests), and `pnpm --filter @fruitboard/client build`: passed.
+- `pnpm verify:sqlite:embedded`: passed (SQLite 3.55.0 meets 3.51.3 minimum).
+- `pnpm verify:toolchains` is blocked on this host (Node 26.4.0 instead of
+  pinned 24.20.0; `uv` absent from PATH; no local `.venv`), so the full root
+  `pnpm check` command cannot pass locally and is left to final-head CI. Cargo
+  checks used pinned Rust 1.98.1 explicitly with one isolated temporary
+  validation cache; the read-only storage preflight passed with 45.36 GiB
+  available before building (estimated output 2 GiB, reserve 30 GiB).
+
+Cache/handoff: one task-local disposable validation cache outside the
+repository was used sequentially by this task only; no hardlinks were created
+into retained evidence. Private measurement/evidence notes stay outside the
+repository so source and evidence remain separate. Rebuilding from this cache
+may require only incremental work; no user data or repository files were
+deleted.
+
+Required final-head CI includes `docs-policy`, `client`, `rust-portable`,
+`migration`, `windows-foundation`, `security`, `windows-packaging-smoke`,
+`enumeration-windows`, `filesystem-watcher-windows`, and
+`scan-execution-windows` (plus `flp-parser-portable`). Exact PR number, head
+SHA, and live CI state are recorded in the PR and final handoff; pending checks
+are not presented as passing evidence.

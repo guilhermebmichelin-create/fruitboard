@@ -8,10 +8,10 @@ execute, or upload those files.
 
 The implemented desktop boundary below includes the opt-in native analysis and
 sample-presence workflow and the opt-in Phase 7 metadata-only export
-enumeration commands. OAuth, sync, audio content reading/playback/protocol,
-PWA and signed-release controls remain requirements for their future phases;
-this document does not claim those surfaces or a complete parser sandbox are
-delivered.
+enumeration and suggestion-only export matcher commands. OAuth, sync, audio
+content reading/playback/protocol, PWA and signed-release controls remain
+requirements for their future phases; this document does not claim those
+surfaces or a complete parser sandbox are delivered.
 
 ## Assets to protect
 
@@ -221,12 +221,60 @@ authority exists in this slice (A1): scanner root configuration alone does not
 grant audio reads, and the explicit media-read grant/revocation/existing-root
 upgrade contract belongs to the safe local media protocol slice (#506). FLP
 sample references grant no enumeration or read authority (A7), and filename/
-folder proximity remains suggestion evidence only; no matcher or auto-confirm
-exists here. Export commands accept strict bounded opaque IDs/cursors and no
-paths, reject malformed/extended requests before I/O, and log fixed path-free
-diagnostic codes; `SafeDiagnostic` path redaction also covers relative audio
-paths and `.wav`/`.mp3`/`.flac` names. See the
-[export enumeration authority review](docs/review/phase7-export-enumeration-503/authority-review.md).
+folder proximity remains suggestion evidence only; no content read/playback or
+auto-confirm exists in the enumeration slice. Export commands accept strict
+bounded opaque IDs/cursors and no paths, reject malformed/extended requests
+before I/O, and log fixed path-free diagnostic codes; `SafeDiagnostic` path
+redaction also covers relative audio paths and `.wav`/`.mp3`/`.flac` names. See
+the [export enumeration authority review](docs/review/phase7-export-enumeration-503/authority-review.md).
+
+Phase 7 export matcher (issue #504, opt-in `export-matcher` desktop feature;
+default builds return fixed `unavailable`/`export_matcher_disabled` envelopes
+without enabling matcher wiring, while storage links the pure matcher crate
+transitively) is suggestion-only. `crates/export-matcher` is a pure native
+evaluation boundary with no filesystem, audio, hash, network, parser, clock,
+playback, or renderer-request dependency. Matching derives stems and folder
+proximity only from validated stored display metadata and bounded stored
+relative folder components; planted or outside-root saved FLP strings and
+sample references are never accepted, read, or probed, and produce zero
+filesystem probes/reads. FLP sample references grant no audio-read, playback,
+or association-eligibility authority. Filename matching and folder proximity
+are suggestion evidence only; every suggestion persists explicit bounded text
+evidence, score, and rule/algorithm version (`export-match-v1`), is presented
+as `likely`/`unreviewed_suggestion`, and requires explicit later confirmation.
+Name heuristics never claim reliable stem/sample/export classification; a
+stem/sample-like name remains an explicit unreviewed suggestion. Matching never
+reads audio bodies, sniffs content, or computes full-file hashes; hashing
+remains reserved for an explicit duplicate confirmation in its own reviewed
+slice.
+
+Matcher recomputation (`recompute_export_associations`, migration 021
+`export_association`) creates or updates only `suggested` rows through
+Rust-owned SQLite. It never writes `confirmed`, never auto-confirms, never
+overwrites or deletes manual confirmed/rejected decisions, never starts
+playback, and never mints a media capability or read grant (A1/A7/A8). Manual
+decisions are authoritative; rejection memory survives rescans, restarts,
+missing files, disabled/removed roots, and algorithm-version changes. A
+deterministic repeated replay leaves rows unchanged. The closed read command
+`list_export_associations` returns bounded path-free pages (maximum 100 items)
+with approved bounded display labels, typed validated evidence, state, score,
+algorithm version, and manual timestamp; the future Phase 11 decision projection
+is code-level only and excludes suggestions, paths, labels, audio, tokens, and
+raw evidence.
+
+Enforceable matcher stops (A5/T-06): 10,000 candidates, 10,000 projects,
+1,000,000 pair comparisons, 20,000 suggestions, and 16 evidence clauses per
+pass; breaches return fixed `resource_limit` with zero suggestions/writes.
+Evidence text labels are bounded/truncated (256 UTF-8 bytes / 128 UTF-16
+units), display metadata and folder components are validated, and Unicode/
+bidi/control/markup/URL/oversized adversarial text is rejected or bounded as
+text only, never interpreted as HTML or used to construct URLs. Frontend
+commands accept strict versioned request shapes (schema version 1), reject
+malformed/extended requests carrying paths, scores, evidence, or injection
+fields before I/O, and log fixed path-free diagnostic codes only (no paths,
+filenames, evidence text, raw OS errors, or media metadata); path-bearing
+types add no `Debug`/`Serialize` implementation. See the
+[export matcher authority review](docs/review/phase7-export-matcher-504/authority-review.md).
 
 Malformed command input is rejected before use-case work and is never copied to
 logs. Native operations run inside the command panic boundary, while unknown
@@ -242,9 +290,11 @@ print only fixed safe text.
 
 - Accept a small allowlist initially: WAV/MP3/FLAC for audio and decoded
   JPEG/PNG/WebP for artwork after content sniffing.
-- Delivered export enumeration is metadata-only and performs no content
-  sniffing, header probe, or hashing; content sniffing/format verification stays
-  at explicit confirmation/playback in later reviewed slices (see the
+- Delivered export enumeration and suggestion-only matching are metadata-only
+  and perform no content sniffing, header probe, or hashing; matching also
+  performs no audio-body read; content sniffing/format verification and
+  optional hashing stay at explicit confirmation/playback/duplicate workflows in
+  later reviewed slices (see the
   [Phase 7 threat model](docs/review/phase7-media-threat-model/README.md)).
 - Apply file-size, pixel-count, duration/metadata, and decompression limits.
 - Do not display arbitrary SVG/HTML as artwork; convert or reject it.
