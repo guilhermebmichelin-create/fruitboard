@@ -1,10 +1,12 @@
 # Open questions needing owner decisions
 
-Date: 2026-12-15. Baseline: `origin/main` at `e9138e3`. Scope: review of
+Date: 2026-12-15. Baseline: `origin/main` at `b0fff3d`. Scope: review of
 the Fruitboard application, docs, schema, and merged review packets through
 2026-12-15, including the Phase 8 decisions, the Kanban filter plan in open
-PR #513, the accepted Phase 7 media threat model, and the current design,
-accessibility, parser, and qualification documents.
+PR #513, the streaming album-cover research record in open PR #518, the
+merged visual unification guide (#511), the accepted Phase 7 media threat
+model, and the current design, accessibility, parser, and qualification
+documents.
 
 This document does not decide anything. Each question names what exists
 today, what the docs say, what remains ambiguous, and an optional
@@ -41,6 +43,42 @@ The following are treated as settled context and are not re-asked here:
   standard exactly; cover removal is a remove button, replacement is by
   picking a new image, and the cover is included in backup; Board edit takes
   ONE click, not two.
+- **Kanban filter plan and completion rule (open PR #513,
+  `docs/review/phase8-grouping-release-rules/README.md:564-599,1242-1247`):**
+  Track ready iff the workflow stage is terminal, source is available, and
+  membership is not archived; a Finalized track with missing source is Not
+  ready with reason "Source missing". A future user-selected current-file
+  readiness refinement is implementation follow-up, not a new owner decision.
+  Flag/tag table shape (shared versus separate typed tables), normalization,
+  case, deletion, orphan cleanup, native filter query/pagination, and the
+  Board filter session-state mechanism are implementation work. G-R6
+  (`README.md:385-390`) keeps `export_association` keyed to
+  `project_file_id`; grouping and splitting never rewrite, copy, or delete
+  confirmed/rejected decisions or their provenance, and decisions travel with
+  their file when it moves between projects.
+- **Streaming release-cover research record (open PR #518,
+  `docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`):**
+  the release-cover validation profile requires exactly 3000 x 3000 pixels,
+  JPEG with `.jpg` extension, RGB/sRGB 8-bit (24 bits per pixel, no alpha),
+  no embedded ICC profile or orientation metadata, no upscaling, and fewer
+  than 10,000,000 bytes; non-conforming images are rejected non-destructively
+  with specific failed-rule guidance instead of silent resizing, cropping, or
+  conversion. Optional Apple-first 4000 export and opt-in fix/conversion
+  flow remain follow-ups below.
+- **Merged visual unification guide (#511,
+  `docs/review/visual-unification-guide/README.md`):** at 48rem and above
+  use four full rectangular tabs; below 48rem use bottom navigation (the
+  current max-width 48rem CSS mismatch is implementation/test work). Terminal
+  and no-successor Board cards use one full-width `open project` action
+  (`:225`). Library rows keep inline Details as a sibling of the single
+  `open project` link, use no future-section placeholder copy, and leave the
+  `ProjectsView` harness unrouted and not treated as Detail evidence
+  (`:203-204,216`). Project Detail shows a permitted root-relative path,
+  never an absolute path (`:211,214`). One shared custom icon set uses a
+  24x24 grid with normally 2px round caps/joins, superseding and retiring
+  the 16x16 1.5px square-cap sets and Lucide (`:244-264`). App-authored
+  English copy is lowercase with stated proper-name and technical exceptions
+  (`:116-120`).
 - **Phase 7 accepted threat model (2026-12-15, A1-A8):** read-only
   discovery, explicit association, and local playback of WAV PCM, MP3, and
   FLAC exports; playback state is ephemeral; replaced files require renewed
@@ -59,14 +97,14 @@ The following are treated as settled context and are not re-asked here:
 | Roadmap, phase gates and release        |        10 | What is the formal phase status and next accepted milestone now that Phase 5/6/7 slices and Phase 8 decisions exist ahead of an accepted Phase 3 exit and before Phase 4 identity exists? |
 | Board and workflow                      |         6 | Where should archived projects appear on the Board and in Library counts, and how should Archived relate to the existing abandoned/deprecated disposition?                                |
 | Library, Project Detail and workspace   |        10 | What should Project Detail's route and "Versions" mean once a logical project can contain several FLP versions, and what happens to existing file-based links?                            |
-| Releases, albums and genre/tags         |         9 | How are "most current", "master/final", and "album version" distinguished and stored, and how does merge know which version is most current when the app is not allowed to guess?         |
+| Releases, albums and genre/tags         |        10 | Where are the already-decided user selections (master/current, final, album version) stored durably, and how does merge read the current pointer without guessing?                        |
 | Audio exports, playback and media       |         8 | How does the user grant audio-content read authority per root, and what exact codec and resource limits govern playback?                                                                  |
 | Backup, restore and data lifecycle      |         5 | What user-facing backup and restore workflow should exist, and how is a restored database adopted without overwriting the live one?                                                       |
 | Parser, FLP versions and dependencies   |         6 | What qualification gate turns unverified-era partial parsing from an experimental environment flag into default stored and displayed behavior?                                            |
 | Sync and PWA                            |         5 | Do you choose provider encryption or optional client-side end-to-end encryption for Phase 11, and exactly which categories and new release fields sync?                                   |
-| Design, visual system and accessibility |        12 | Which fonts will be licensed and bundled, and do you approve the proposed Project and Plugins navigation mapping?                                                                         |
+| Design, visual system and accessibility |        19 | Which fonts will be licensed and bundled, do you approve the proposed Project and Plugins navigation mapping, and what permanent filename/location should the design reference use?       |
 | Privacy and diagnostics                 |         1 | Should telemetry, crash reporting, and a redacted diagnostic export stay absent, or is an opt-in support path wanted later?                                                               |
-| **Total**                               |    **72** |                                                                                                                                                                                           |
+| **Total**                               |    **80** |                                                                                                                                                                                           |
 
 ## 1. Roadmap, phase gates and release
 
@@ -240,24 +278,39 @@ about editing placement, journal deletion, global activity, or touch drag.
 
 ## 2. Board and workflow
 
-### BW-1. Where should archived projects appear on the Board and in Library?
+### BW-1a. Where should archived projects appear on the Board?
 
 **Question:** When a project is archived, should it disappear from normal
-Board lanes and Library results, move to a separate Archive view, or stay
-visible with an Archived label and only be excluded from active counts?
+Board lanes, move to a separate Archive view, or stay visible with an
+Archived label and only be excluded from active Board counts?
 
 **Context:** P8-D6 settled that archiving a project archives the whole
 project and reflects on album tracks, but no archive column, command, or UI
 exists yet. `project_board_state` has no archive state; Board reads all
 committed locations; `disposition` currently offers only `normal`,
 `abandoned`, and `deprecated`. Archived is also distinct from missing and
-deleted in `DATA_MODEL.md`. No doc defines default visibility or
-reversibility on Board/Library.
+deleted in `DATA_MODEL.md`. No doc defines default Board visibility or
+reversibility.
 
 **Recommendation (not a decision):** Make Archived a reversible project
-flag independent of file presence; hide archived projects from the default
-active Board and Library views, and offer an explicit Archived filter or
-view for them.
+flag independent of file presence; hide archived projects from default
+active Board lanes and offer an explicit Archived filter or view.
+
+### BW-1b. Where should archived projects appear in Library?
+
+**Question:** When a project is archived, should it disappear from normal
+Library results, move to a separate Archive view, or stay visible with an
+Archived label and only be excluded from active Library counts?
+
+**Context:** P8-D6 settled whole-project archive and its reflection on album
+tracks, but no archive column, command, or UI exists yet. Library is
+root-scoped and paged by cursor, and no archive filter or separate Archive
+view is defined. Archived is distinct from missing and deleted in
+`DATA_MODEL.md`, and no doc defines default Library visibility.
+
+**Recommendation (not a decision):** Hide archived projects from default
+active Library results and offer an explicit Archived filter or view that
+keeps their counts separate from active totals.
 
 ### BW-2. How does Archived relate to the existing abandoned/deprecated disposition?
 
@@ -325,25 +378,6 @@ dragging.
 on the native selector/Advance button on touch unless real phone/tablet
 usage shows a need for touch drag.
 
-### BW-6. What should the primary action on a terminal Board card be?
-
-**Question:** On a Finalized or last-stage card, should the full-width
-primary action open Project Detail, remain Open Library, or include both as
-primary and secondary actions?
-
-**Context:** The older Board visual proposal and implementation guidance say
-terminal cards show `Open Library`; the project-detail design asks whether to
-switch to `Open project` once the route ships; the newer visual unification
-guide says terminal or no-successor cards get one full-width `open project`
-with the initiating location. Current code renders `Open Library` first and
-also an `Open project` link on every card (`apps/client/src/board/BoardPage.tsx`).
-The routed Project Detail exists since #502.
-
-**Recommendation (not a decision):** Follow the newer guide: make `Open
-project` the single full-width terminal/no-successor action with the
-initiating location; drop the extra `Open Library` link there unless you
-still want a separate library shortcut.
-
 ## 3. Library, Project Detail and workspace
 
 ### LP-1. What should Project Detail's route and "Versions" mean after logical grouping?
@@ -366,25 +400,6 @@ version/location naming is defined for the G1 spine.
 logical project, keep the selected version/location as explicit state, and
 present "versions" and "locations/aliases" as distinct concepts. Keep old
 file-based links redirecting to the matching project/location.
-
-### LP-2. What happens to the inline Details expansion, unrouted ProjectsView, and future-section placeholders?
-
-**Question:** Now that a routed Project Detail page exists, should the
-Library row keep both the inline Details expansion and the Open project
-link, should the separate unrouted ProjectsView remain or retire, and should
-future sections show "Nothing here yet" placeholders before their phases
-ship?
-
-**Context:** Library rows render an `Open project` link to
-`/project/:projectFileId?location=...` and also a `ProjectDetailsPanel`
-inline expansion with saved facts, channels, patterns, samples, plugins,
-and open actions (`apps/client/src/library/LibraryPage.tsx`,
-`ProjectDetailsPanel.tsx`). `ProjectsView` is a separate unrouted review
-workspace with future-section placeholders; routed Detail has no
-placeholder sections but still shows `No pending suggestions.` even though
-the suggestion engine is deferred (P8-D2). The project-detail design and
-responsive-states docs list these as open owner questions, and the visual
-guide keeps inline inspection until routed parity.
 
 ### LP-3. Where should note, journal, and task editing live?
 
@@ -439,23 +454,33 @@ never mixed. No all-roots library view exists.
 default for isolation and bounded pagination; add an explicit multi-root
 view only if cross-root browsing becomes a real need.
 
-### LP-7. Should project artwork be copied into the app or reference a local file?
+### LP-7a. Should project artwork be copied into the app or reference a local file?
 
 **Question:** For project artwork (separate from album covers), should
 Fruitboard copy the chosen image into app data, reference the original local
-file, or support both, and do you want to pursue embedded FLP artwork as a
-future source?
+file, or support both?
 
 **Context:** `docs/review/project-artwork-design/README.md` proposes
-user-assigned local images only, with embedded FLP images unverified and
-deferred behind a parser spike. It explicitly leaves open reference-versus-
-copy storage, thumbnail derivation/caching, and the storage design; album
-covers are already decided to be copied into the app. Current parser
-resources extract no image data.
+user-assigned local images only and explicitly leaves open
+reference-versus-copy storage, thumbnail derivation/caching, and the storage
+design; album covers are already decided to be copied into the app. Current
+parser resources extract no image data.
 
 **Recommendation (not a decision):** Use the same owned-copy model as album
-covers for consistency and resilience to moved local files; keep embedded
-FLP artwork behind a separate bounded parser spike.
+covers for consistency and resilience to moved local files.
+
+### LP-7b. Should embedded FLP artwork become a future project-artwork source?
+
+**Question:** Do you want to pursue embedded FLP artwork as a future source,
+or keep project artwork limited to user-assigned local images?
+
+**Context:** `docs/review/project-artwork-design/README.md` treats embedded
+FLP images as unverified and deferred behind a parser spike. The current
+parser resources extract no image data, and no qualified embedded-artwork
+fixture or data contract exists.
+
+**Recommendation (not a decision):** Keep embedded FLP artwork behind a
+separate bounded parser spike and make no current-scope promise.
 
 ### LP-8. What limits and management UX apply to project artwork?
 
@@ -472,9 +497,10 @@ shortcut. `SECURITY.md` allows JPEG/PNG/WebP only after content sniffing and
 requires pixel/decompression limits and no SVG/HTML display.
 
 **Recommendation (not a decision):** Apply one shared image-asset policy to
-project artwork and release covers (see RL-9), reject unsupported content
-with clear copy, and give Library rows display-only artwork unless a quick
-assign action is proven useful.
+project artwork and release covers (the release-cover validation profile is
+recorded in open PR #518; see RL-9a and RL-9b for optional follow-ups),
+reject unsupported content with clear copy, and give Library rows
+display-only artwork unless a quick assign action is proven useful.
 
 ### LP-9. Are the timeline and journal read bounds accepted as v1 limits?
 
@@ -494,23 +520,24 @@ initial page for dated history?" (`docs/review/activity-timeline/README.md`,
 500-row journal read as accepted v1 limits; both are bounded and show
 exact totals. Revisit only if usage shows paging friction.
 
-### LP-10. Should Project Detail show a full path or only a root-relative path?
+### LP-10. Should the design-reference "full path" wording be clarified as the permitted root-relative path?
 
-**Question:** Should the Project Detail header show the full folder path as
-the design reference says, or only a permitted root-relative or
-display-relative path as the privacy-oriented design docs say?
+**Question:** Do you confirm that the design-reference instruction to show
+"the full path" means the full distinguishing root-relative path, and
+should that wording be clarified in the reference document?
 
-**Context:** The design system reference section 8.1 says to show "the full
-path in 12.5 px mono" under a project title. The project-detail design and
-visual unification guide say renderer payloads stay free of absolute paths
-and show only permitted root-relative labels; current Detail shows the
+**Context:** The visual unification guide (`:211,214`) settles that renderer
+payloads stay free of absolute paths and that Project Detail shows the
+selected filename and permitted root-relative path. The design system
+reference section 8.1 still says to show "the full path in 12.5 px mono"
+under a project title, which reads as ambiguous. Current Detail shows the
 filename and selected current file without any folder path
 (`apps/client/src/project-detail/ProjectDetailPage.tsx`). Absolute paths are
 device-local in `DATA_MODEL.md` and excluded from sync/logs.
 
-**Recommendation (not a decision):** Show the full distinguishing
-root-relative path (folder and filename) and never an absolute filesystem
-path; treat the design reference wording as meaning that relative path.
+**Recommendation (not a decision):** Keep the merged guide's root-relative
+policy and update the design-reference wording to "full distinguishing
+root-relative path" so it cannot be read as requesting an absolute path.
 
 ## 4. Releases, albums and genre/tags
 
@@ -528,43 +555,51 @@ album/genre/tag filters on the Board and says releases views ship in
 Phase 8. Where albums are created, edited, ordered, and inspected is
 undefined.
 
-### RL-2. What release metadata, track numbering, and ordering rules ship in v1?
+### RL-2a. Which release metadata fields should ship in the first slice?
 
-**Question:** Which release fields do you want in the first slice (title,
-kind album/EP/soundtrack/collection, notes, dates), should notes be plain
-text with a length bound, and should track numbers be automatic from order
-or manually editable?
+**Question:** Which release metadata fields do you want in the first slice:
+title, kind (`album`, `ep`, `soundtrack`, `collection`), description,
+target release date, and actual release date?
 
 **Context:** `DATA_MODEL.md` proposes `release` fields title, kind
 `album|ep|soundtrack|collection`, description, notes, target/actual release
 dates, and optional `release_track` display track number. The roadmap
-mentions artwork/notes and ordered track editing, but no field list,
-notes format, length limit, or track-number rule is defined. Order must
-survive restart, backup, and restore.
+mentions artwork/notes and ordered track editing, but no required field list
+is defined. Release-scoped notes and cover ownership are already settled by
+P8-D12; notes format is RL-2b and track numbering is RL-2c.
 
-**Recommendation (not a decision):** Start minimal: title, kind, plain-text
-notes with a stated bound, cover, ordered tracks displayed as 1..N from
-order, and defer optional dates/extra metadata until needed. Keep manual
-numeric track numbers optional if you want them.
+**Recommendation (not a decision):** Start with title and kind, and defer
+description, target date, actual date, and other optional metadata until a
+real need appears.
 
-### RL-3. Does a missing source file block a Finalized track from being ready?
+### RL-2b. What notes format and length bound should release notes use?
 
-**Question:** If a track's project is in Finalized but every source FLP
-location is missing or its root is unavailable, should the track count as
-ready or blocked with a "source missing/unavailable" reason?
+**Question:** Should release notes be plain text with a stated length bound,
+or use richer text?
 
-**Context:** P8-D11 settled that only Finalized counts as ready; P8-D10
-settled completion is derived on read; P8-D8 settled that availability
-lists all versions and the user picks current/master/final. The original
-completion recommendation said Track ready requires Finalized AND at least
-one present location, but the owner decisions reframed availability to
-listing versions. No current field stores a durable current-file pointer
-(`current_file_id` is only proposed in `DATA_MODEL.md`), and missing is a
-reversible location state.
+**Context:** P8-D12 settled that release notes are release-scoped and
+separate from project artwork, but no format or storage limit is defined.
+`DATA_MODEL.md` lists a release `notes` field and the roadmap mentions
+notes; existing project notes are plain-text v1.
 
-**Recommendation (not a decision):** Keep Track ready = Finalized + not
-archived + at least one present active location of the project; show
-missing/unavailable as an explicit blocker rather than claiming readiness.
+**Recommendation (not a decision):** Use plain text with a stated length
+bound for v1, matching the project-note baseline, and defer rich text.
+
+### RL-2c. Should release track numbers be automatic from order or manually editable?
+
+**Question:** Should track numbers be automatic `1..N` from the ordered
+track list, manually editable, or automatic with an optional manual display
+number?
+
+**Context:** `DATA_MODEL.md` proposes an optional `release_track` display
+track number. The roadmap requires ordered track editing that survives
+restart, backup, and restore; P8-D15 settles that setting an album flag adds
+the project at the END of the track list (next rank/track number) and the
+user reorders afterwards. No display-number rule is defined.
+
+**Recommendation (not a decision):** Display automatic `1..N` from order
+for v1; keep an optional manual display number only if real releases need
+it. The underlying stable rank still controls order.
 
 ### RL-4. How should an archived album behave in lists, filters, and unarchive?
 
@@ -578,105 +613,113 @@ No album archive field, UI, filter behavior, or unarchive flow exists. It is
 also undefined whether an archived album still shows readiness counts or
 the album filter in Board includes archived albums.
 
-### RL-5. How are "most current", "master/final", and "album version" distinguished and stored?
+### RL-5. Where are the already-decided user selections stored durably, and how does merge read the current pointer?
 
-**Question:** Should the user have durable separate choices for a project's
-current/master FLP version, its final audio version, and each album's
-chosen version, and how does merge know which version is "most current"
-without the app guessing?
+**Question:** How and where are the user-picked master/current FLP version,
+final audio version, and per-album chosen version stored durably, and how
+does merge read the current pointer without inferring or guessing?
 
-**Context:** P8-D8 says the app never assumes which version is final, for
-audio or the project, and the user picks master/current and final. P8-D5
-says an album shows a song once and one version is designated as the album
-version, switchable by the user. P8-D3 says merge keeps Board state of the
-most current version (for example V2). Today "Make current" in Project
-Detail only updates a URL search param/React view selection; no durable
-`current_file_id` exists (`DATA_MODEL.md` proposes one). Merge rules rely
-on knowing which version is most current.
+**Context:** P8-D8 settled that the user picks master/current and final for
+the project and audio, and the app never assumes which version is final.
+P8-D5 settled that an album shows a song once with a user-switchable album
+version. P8-D3 settled that merge keeps the Board state of the most current
+version. Today "Make current" in Project Detail only updates a URL search
+param/React view selection; no durable `current_file_id` or per-album
+version pointer exists (`DATA_MODEL.md` proposes `current_file_id`). Merge
+rules depend on reading an explicitly chosen pointer, not filename or
+modification time.
 
-**Recommendation (not a decision):** Add durable user-selected pointers: a
-current/master FLP per project, a final export per project (or per album
-track if you want that granularity), and an album version per release
-track. Never infer "current" from modification time; use the selected
-pointer for merge defaults and show the selection clearly.
+**Recommendation (not a decision):** Define durable, explicitly user-chosen
+pointers: a current/master FLP per logical project, a final export per
+project (or per album track if you want that granularity), and a chosen
+album version per release track. Never infer "current" from modification
+time or filename; merge reads the persisted current-project-version
+pointer and shows the selected version clearly.
 
-### RL-6. How is a duplicate/branch created, and what exactly does it copy?
+### RL-6. Which state is copied versus kept with the source when branching?
 
-**Question:** Does branching mean the user saves/copies an FLP in FL Studio
-and links it as a new version/project, or does Fruitboard create a logical
-branch without a file; and which state is copied vs kept fresh (journal
-revisions, activity, export associations, album membership)?
+**Question:** When a user creates a duplicate/branch, which of journal
+revisions, activity events, and album membership are copied to the branch
+versus kept with the source or shared?
 
 **Context:** P8-D4 settled that the forward operation is duplicate/branch
 with a copy of current state (Board state, notes, tasks, tags) that diverges
-independently. Fruitboard never writes FLP files. All existing manual state
-is keyed by `project_file_id`; journal revisions, activity events, and
-export associations have no stated copy/keep policy. Branch creation UI and
-file/link behavior are undefined.
+independently; Fruitboard never writes FLP files. G-R6 in open PR #513
+(`docs/review/phase8-grouping-release-rules/README.md:385-390`) already
+settles export associations: `export_association` stays keyed to
+`project_file_id`, grouping and splitting never rewrite, copy, or delete
+confirmed/rejected decisions or their provenance, and decisions travel with
+their file when it moves between projects. That leaves the copy/keep matrix
+for journal revisions, activity events, and album membership undefined; all
+existing manual state is keyed by `project_file_id` today.
 
 **Recommendation (not a decision):** Define an explicit preservation matrix
-before implementation: copy user-authored current state (Board, note,
-journal current and revisions, tasks, tags), keep immutable observed
-history scoped to the source unless you want it copied, and do not copy
-confirmed export links automatically without an explicit prompt.
+before implementation: copy user-authored current state including the
+current journal text and its revisions, keep immutable observed activity
+history scoped to the source unless you want it copied, and follow P8-D5 for
+an album track branch (it enters the same album as a version) while
+confirming whether other album flags copy.
 
-### RL-7. How is the genre vocabulary managed?
-
-**Question:** With genre taken from the `.flp` Genre field (event 206) when
-present and otherwise chosen from a manual dropdown, where do dropdown
-options come from, can users create/rename/delete genres, and how are
-multiple genres, case, and combined FLP genre strings handled?
-
-**Context:** P8-D1 allows one or more genres per project; the owner settled
-that genre is read from event 206 when present, never guessed, otherwise
-manual dropdown. No genre field, flag table, vocabulary list, normalization
-rule, or parser extraction of event 206 exists today on `main`
-(`DATA_MODEL.md` only proposes manual `genre`/`subgenre` and an extracted
-genre field; `FLP_PARSER.md` lists genre as unimplemented).
-
-**Recommendation (not a decision):** Use a user-editable multi-value genre
-list with case-insensitive normalized names, seeded from observed event-206
-values and manual entries, never auto-invent genres. Treat an unexpected or
-compound FLP string as text to review rather than silently splitting it.
-
-### RL-8. Are album, genre, and ordinary tags one system or separate concepts?
+### RL-8. Should album flags, genre flags, and ordinary tags appear as distinct labeled concepts in the UI?
 
 **Question:** Should album flags, genre flags, and ordinary user tags appear
-as distinct labeled concepts in the UI (even if they share storage), and can
-the same label exist in more than one of them?
+as distinct labeled concepts and filter namespaces in the UI, or share one
+visible tag namespace?
 
 **Context:** P8-D1 made album and genre allocation tag/flag-shaped, and
 P8-D14 settled that a project can belong to several albums with no primary.
 Existing tags are free-form file-level labels with normalized unique names
 and a 40-character limit; Board filters already have a tag filter, and the
-Kanban filter plan adds separate Album, Genre, and Tags selectors. Whether
-they should share one visible tag namespace or stay typed/separate is not
-decided.
+Kanban filter plan adds separate Album, Genre, and Tags selectors. Open PR #513
+(`docs/review/phase8-grouping-release-rules/README.md:1242-1247`)
+assigns flag/tag table shape (shared versus separate typed tables),
+normalization, case, deletion, and orphan cleanup to implementation work,
+not product decisions. The remaining product question is whether users see
+these categories as distinct labeled concepts and filter namespaces.
 
-**Recommendation (not a decision):** Keep the user-facing concepts and
-filter labels separate even if storage is shared, so an album name and a
-genre name cannot be confused in badges or filters.
+**Recommendation (not a decision):** Keep the user-facing concepts, badges,
+and filter labels separate and typed (Album, Genre, Tags) so an album name
+and a genre name cannot be confused, even if storage is shared.
 
-### RL-9. What exact streaming cover specification must be enforced?
+### RL-9a. Should Fruitboard offer an optional Apple-first 4000 x 4000 release-cover export?
 
-**Question:** Please record the exact specification you mean by the
-streaming standard for album covers (dimensions, aspect ratio, color mode,
-allowed formats, maximum file size), and should non-conforming images be
-rejected or automatically cropped/converted?
+**Question:** Should Fruitboard later derive and offer an optional
+Apple-first 4000 x 4000 export from the same validated cover, in addition
+to storing the 3000 x 3000 cover?
 
-**Context:** The owner settled that the album cover is copied into the app
-and must match the streaming standard exactly, with remove/replace and
-backup behavior. No exact numbers or validation behavior appear in the
-repository. `SECURITY.md` allows JPEG/PNG/WebP after content sniffing and
-requires pixel/decompression limits; `DATA_MODEL.md` lists artwork media
-type, dimensions, byte size, and hash. It is still open whether the app
-should refuse a non-conforming image or offer crop/resize, and whether a
-resized display derivative is cached separately from the stored cover.
+**Context:** Open PR #518
+(`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`,
+sections 6.3 and 9) settles the stored release-cover profile at 3000 x 3000
+JPEG `.jpg`, RGB/sRGB 24-bit, no alpha/ICC/orientation metadata, under
+10,000,000 bytes, no upscaling, and recommends rejecting non-conforming
+images non-destructively. Apple Music for Artists asks for at least
+4000 x 4000 while Apple provider delivery recommends 3000 x 3000, and
+TuneCore rejects art above 3000 x 3000. PR #518 records the Apple-first
+export as a future owner decision and recommends keeping 3000 x 3000 as the
+stored cover and not adding a second export until requested.
 
-**Recommendation (not a decision):** Offer and display the exact required
-spec and reject non-conforming files with clear guidance instead of silently
-cropping or converting; keep the stored cover as the approved file and any
-thumbnail derived and invalidation-tested.
+**Recommendation (not a decision):** Keep 3000 x 3000 as the only stored
+release cover for v1; defer an optional Apple-first 4000 export, warning
+that TuneCore rejects 4000 if it is added.
+
+### RL-9b. Should Fruitboard later add an opt-in cover fix/conversion flow?
+
+**Question:** Beyond rejecting a non-conforming cover non-destructively, do
+you want a future opt-in fix flow (explicit crop rectangle, no upscaling, a
+new derived copy, original kept separately) or reject-with-guidance only?
+
+**Context:** Open PR #518 section 7 recommends rejecting non-conforming
+images non-destructively by default, with no automatic resize, crop, or
+upscale. It says an explicit fix option is acceptable only as a separate
+user action that creates a new derived copy, never overwrites the original,
+never upscales, requires the user to confirm any crop rectangle, and keeps
+the source image separately identified. Whether to build that opt-in flow
+later is a product follow-up; no conversion UI or storage is implemented
+now.
+
+**Recommendation (not a decision):** Keep reject-with-guidance as the
+default v1 behavior; if usage shows a real need, add an opt-in fix flow
+under PR #518's constraints and never silently convert.
 
 ## 5. Audio exports, playback and media
 
@@ -1139,6 +1182,10 @@ preview upload.
 
 ## 9. Design, visual system and accessibility
 
+Design-reference open questions 1-10 are covered by DS-3a (Q1), DS-8a (Q2),
+DS-6a and DS-6b (Q3), DS-5 (Q4), DS-12a (Q5), DS-7a (Q6), DS-8b and DS-8c
+(Q7), DS-1 (Q8), DS-13 (Q9), and DS-3b (Q10).
+
 ### DS-1. How will Archivo and IBM Plex Mono be licensed and bundled?
 
 **Question:** Do you approve bundling the Archivo and IBM Plex Mono font
@@ -1150,7 +1197,8 @@ Archivo (300-600 fallback to Helvetica Neue/Helvetica/Arial) and IBM Plex
 Mono (400/500 with monospace fallback), while saying to confirm licensing
 and bundling with the owner and to use local fallbacks in the meantime with
 no remote requests. The current app uses system Segoe/Cascadia stacks. Font
-distribution remains explicitly open in `docs/design/fruitboard-design-system-reference.md`.
+distribution remains explicitly open in
+`docs/design/fruitboard-design-system-reference.md` (open question 8).
 
 **Recommendation (not a decision):** Confirm the font licenses, bundle the
 font files locally with required notices, and keep the documented
@@ -1170,22 +1218,35 @@ Plugin Explorer subview inside Library and Project to the selected file;
 it explicitly says owner review covers this mapping. It also says preserve
 startup choices and one set of focusable destinations.
 
-### DS-3. Which optional physical details and exploded drawing ship in the app?
+### DS-3a. Which optional physical details ship in the app? (design reference Q1)
 
-**Question:** Do you want the six chassis keys, corner screws, grille, and
-an in-app exploded control inspector, or should those stay in the design
-reference only?
+**Question:** Do you want the six chassis keys, corner screws, and grille in
+the production app, or should those stay in the design reference only?
 
 **Context:** `docs/design/fruitboard-design-system-reference.md` proposes
-physical details as optional specimens and opens with one physical-detail
-question and one in-app exploded-inspector question. The visual unification
-guide says to keep optional chassis keys, screws, grille, and exploded
-inspector in the reference sheet pending a decision. Current app surfaces do
-not include them; the bundled controls/rail are proposals in the guide.
+physical details as optional specimens and opens with a physical-detail
+question. The visual unification guide says to keep optional chassis keys,
+screws, and grille in the reference sheet pending a decision. Current app
+surfaces do not include them; the bundled controls/rail are proposals in the
+guide.
 
-**Recommendation (not a decision):** Keep decorative chassis details and
-the exploded inspector out of the production UI unless they carry a real
-task; the rest of the unified visual system does not depend on them.
+**Recommendation (not a decision):** Keep decorative chassis details out of
+the production UI unless they carry a real task; the rest of the unified
+visual system does not depend on them.
+
+### DS-3b. Should the exploded control drawing also ship as an in-app inspector? (design reference Q10)
+
+**Question:** Do you want an in-app exploded control inspector, or should
+the exploded drawing stay in the design reference only?
+
+**Context:** The design system reference asks as open question 10 whether
+the exploded control drawing should also ship as an in-app inspector. The
+visual unification guide says to keep the exploded inspector in the
+reference sheet pending a decision. Current app surfaces do not include it.
+
+**Recommendation (not a decision):** Keep the exploded inspector out of the
+production UI unless it carries a real task; the rest of the unified visual
+system does not depend on it.
 
 ### DS-4. Is the pattern preview an intended future feature or only a design concept?
 
@@ -1214,7 +1275,7 @@ data.
 menus, dialogs, and toasts, or should Fruitboard keep its current inline
 messages, native controls, and two-step inline confirmations?
 
-**Context:** The design system reference lists this as an open question.
+**Context:** The design system reference lists this as open question 4.
 Current UI uses inline status/alert regions, native buttons, two-step
 delete confirmations in some editors, and native OS dialogs where needed;
 there is no tooltip/context-menu/toast system. The visual unification guide
@@ -1224,66 +1285,122 @@ emphasizes accessible states and no unexpected focus loss.
 native dialogs/controls; add toasts or context menus only where a concrete
 task requires them, with keyboard/focus/announcement rules defined first.
 
-### DS-6. What desktop window minimums, multi-window behavior, and exact 48rem boundary are supported?
+### DS-6a. What is the minimum supported desktop window size? (design reference Q3)
 
-**Question:** What is the minimum supported desktop window size, should
-Fruitboard remain single-window, and should exactly 768px/48rem use the wide
-shell with full tabs or the narrow bottom navigation?
+**Question:** What minimum desktop window width and height should
+Fruitboard support?
 
 **Context:** The design system reference lists window minimums and
-multi-window behavior as open. `tauri.conf.json` creates one window at
-900x600 with no minimum size; responsive evidence covers 1280x800, 390x844,
-320px width, and 200% text. The visual unification guide says at or above
-48rem use four full tabs and below 48rem the bottom navigation, but the
-current CSS uses a max-width 48rem narrow rule so exactly 768px is narrow;
-the existing responsive evidence notes that changing the boundary affects
-every view at 768px. No decision records whether multi-window is ever
-intended.
+multi-window behavior as open question 3. `tauri.conf.json` creates one
+window at 900x600 with no minimum size; responsive evidence covers 1280x800,
+390x844, 320px width, and 200% text. No minimum window decision is recorded,
+and a window below the tested layout can clip the shell.
 
-### DS-7. How should the custom icon system be consolidated and approved?
+**Recommendation (not a decision):** Choose a minimum backed by the
+responsive evidence and enforce it in the Tauri window configuration, with
+the layout usable at that minimum and at 200% text.
 
-**Question:** Should Fruitboard standardize on the newer 24x24, 2px
-round-cap/round-join custom icon grid and retire the current 16x16 1.5px
-square-cap sets and Lucide icons, and who approves new drawings before use?
+### DS-6b. Should Fruitboard remain single-window, or support multiple windows? (design reference Q3)
 
-**Context:** The board, library, and project-detail areas have local 16x16
-SVG sets with 1.5 strokes and square caps; `AppIcon` forces a 1.8 stroke and
-Lucide typing, and `lucide-react` is still used for Home, Library,
-Preferences, Star, arrows, add, History, alert, and loading. The newer
-design reference and visual unification guide specify 24x24 icons with
-normally 2px round caps/joins, call the newer grid a superseding change from
-the earlier 16-unit Board grid, require documenting new shapes in the
-pictogram inventory before use, and say to remove the unused icon dependency
-when the last consumer is gone. New Phase 7/8 surfaces also need new
-pictograms.
+**Question:** Should Fruitboard remain a single-window application, or
+should it later support multiple windows?
 
-**Recommendation (not a decision):** Adopt one shared custom icon module on
-the newer 24x24 grid, normalize/deduplicate old paths, remove the forced 1.8
-stroke and Lucide dependency after migration, and have you approve each new
-drawing added to the design reference inventory.
+**Context:** The design system reference lists multi-window behavior as
+open question 3. `tauri.conf.json` creates one window, and the accepted
+Phase 7 media model assumes a single-window app (one global stream
+proposed). No decision records whether multi-window is ever intended. The
+former 48rem boundary question is settled by the merged visual unification
+guide (`:69-73`): at 48rem and above use four full rectangular tabs, below
+48rem use bottom navigation; the current max-width 48rem CSS mismatch is
+implementation/test work, not an owner decision.
 
-### DS-8. Which additional domain colors, app icon, and final branding are wanted?
+**Recommendation (not a decision):** Keep Fruitboard single-window for v1;
+treat multi-window as a separate reviewed expansion if a real need appears.
+
+### DS-7a. Which future icons need drawings? (design reference Q6)
+
+**Question:** Which future surfaces need new icon drawings, for example
+Phase 7 audio playback/export or Phase 8 release, album, cover, and filter
+surfaces?
+
+**Context:** The merged visual unification guide (`:244-264`) settles the
+custom icon implementation: one shared 24x24 grid with normally 2px round
+caps/joins, superseding the earlier 16-unit Board grid, retiring the local
+16x16 1.5px square-cap sets, removing `AppIcon`'s forced 1.8 stroke and
+Lucide typing, and documenting new shapes in the pictogram inventory before
+use. The current inventory covers the shell, Library, Board, Project Detail,
+Timeline, rating/direction/add/history, and root rows. New Phase 7 and
+Phase 8 surfaces have no assigned pictograms yet. Design-reference open
+question 6 asks which future icons need drawings.
+
+**Recommendation (not a decision):** List each future icon with the surface
+that needs it before implementation; use visible text labels where no
+drawing is warranted, and add only approved drawings to the pictogram
+inventory.
+
+### DS-7b. Who approves each new icon drawing before it enters the inventory?
+
+**Question:** Do you want to approve each new icon drawing personally before
+use, or delegate approval to a documented review rule?
+
+**Context:** The visual unification guide requires documenting new shapes in
+the pictogram inventory before use, and the design reference requires
+approval of new drawings, but no approval role or process is recorded. The
+merged guide has already settled the grid, stroke, retirement of the old
+sets, and Lucide removal; only future-drawing approval and which new icons
+are needed remain open.
+
+**Recommendation (not a decision):** Have the owner approve each new drawing
+added to the design-reference pictogram inventory before it ships, with the
+approved shape documented in the same change.
+
+### DS-8a. Which additional domain colors, if any, are needed beyond assigned roles? (design reference Q2)
 
 **Question:** As releases, audio, artwork, and analytics surfaces arrive,
-which new semantic colors (if any) are needed beyond assigned roles, should
-the installed Split Fruit app icon stay, and what in-app wordmark/logo
-lockup do you want beyond the fruit mark, Fruitboard name, and orange
-`fb-01` suffix/version?
+which new semantic colors, if any, are needed beyond the assigned roles?
 
-**Context:** The design system reference asks which additional domain colors
-are needed beyond assigned roles and what app icon/logo lockup should exist
-beyond fruit and wordmark. Current tokens include domain accents such as
-automation pink and mixer blue not listed in the design reference's role
-set. The installed desktop uses the colorful Split Fruit icon
-(`apps/desktop/src-tauri/icons/app-icon.svg`), while the visual guide says
-to use a fruit/leaf line mark for the in-app wordmark and to leave installed
-packaging assets alone; the reference sheet shows `model fb-01` branding.
-New audio/release/artwork surfaces have no assigned colors or icons yet.
+**Context:** The design system reference asks as open question 2 which
+additional domain colors are needed beyond assigned roles. Current tokens
+include domain accents such as automation pink and mixer blue not listed in
+the design reference's role set. New audio, release, and artwork surfaces
+have no assigned colors yet.
 
 **Recommendation (not a decision):** Reuse existing role colors and neutral
-markers unless a new domain truly needs meaning-bearing color; keep installed
-packaging assets unchanged for now; add new drawings/colors only to the
-documented inventory before use.
+markers unless a new domain truly needs meaning-bearing color; add new
+colors only to the documented inventory before use.
+
+### DS-8b. Should the installed Split Fruit app icon stay? (design reference Q7)
+
+**Question:** Should the installed desktop app icon remain the colorful
+Split Fruit icon, or be redesigned?
+
+**Context:** The design system reference asks as open question 7 what the
+app icon and logo lockup should be beyond the fruit and wordmark. The
+installed desktop uses the colorful Split Fruit icon
+(`apps/desktop/src-tauri/icons/app-icon.svg`), while the visual unification
+guide says to leave installed packaging assets alone. The reference sheet
+shows `model fb-01` branding.
+
+**Recommendation (not a decision):** Keep the installed Split Fruit
+packaging icon unchanged for now; do not fold a packaging redesign into the
+visual unification work.
+
+### DS-8c. What in-app wordmark and logo lockup do you want beyond the fruit mark, Fruitboard name, and orange `fb-01` suffix/version? (design reference Q7)
+
+**Question:** Beyond the fruit/leaf line mark, Fruitboard name, and orange
+`fb-01` suffix/version, what in-app wordmark or logo lockup do you want, if
+any?
+
+**Context:** The visual unification guide says to use a fruit/leaf line mark
+for the wordmark and orange `fb-01` suffix by real connection text and
+version. The design system reference's open question 7 asks for the app
+icon and logo lockup beyond fruit and wordmark, and the reference sheet
+shows `model fb-01` branding. No additional lockup beyond the guide's in-app
+treatment is approved yet.
+
+**Recommendation (not a decision):** Keep the guide's fruit/leaf line mark,
+Fruitboard wordmark, and `fb-01` suffix/version for the in-app lockup; add
+no separate logo unless a concrete need appears.
 
 ### DS-9. Is dark mode still wanted, and when?
 
@@ -1326,46 +1443,77 @@ component and closes before new UI-heavy phases and before public release;
 record installed Windows WebView2/NVDA and rendered contrast evidence
 separately from component tests.
 
-### DS-11. Should app-authored English copy be lowercase or sentence case?
+### DS-11. Do you confirm lowercase app-authored English copy, or want to amend the guide?
 
-**Question:** Is the app-authored copy policy all lowercase for headings and
-controls (as the newer design reference and visual guide specify), or
-sentence case (as the Board proposal and current UI use)?
+**Question:** Do you confirm the merged visual guide's lowercase policy for
+app-authored English headings and controls, or do you want to amend the
+guide to sentence case before implementation?
 
-**Context:** The board visual proposal says to keep labels in sentence case,
-and current app copy uses sentence/title case with CSS uppercase transforms
-on some labels. The design system reference and visual unification guide
-say to use lowercase English for app-authored headings and controls,
-preserving proper names, FL Studio, technical abbreviations, the five stage
-spellings, and user-entered text, including placeholders, tooltips,
-validation, accessible names, and live messages. English-only/no-Portuguese/
-no-emoji is settled; casing is contradictory across documents and would
-change almost every visible string and copy test.
+**Context:** The merged visual unification guide (`:116-120`) and design
+system reference settle lowercase English for app-authored headings and
+controls, preserving proper names, FL Studio, technical abbreviations, the
+five stage spellings, and user-entered text, including placeholders, titles,
+tooltips, validation, accessible names, and live messages, with no
+app-authored Portuguese or emoji. The earlier Board visual proposal says
+sentence case, and current app copy uses sentence/title case with CSS
+uppercase transforms on some labels. English-only is settled; this asks for
+confirmation of the guide or an explicit amendment, not a choice between
+conflicting open docs.
 
-**Recommendation (not a decision):** Follow the newer visual unification
-guide (lowercase app-authored copy with stated exceptions) and remove CSS
-uppercase transforms; if you prefer sentence case, amend the guide before
-implementation.
+**Recommendation (not a decision):** Confirm the merged guide's lowercase
+policy and implement the copy and CSS uppercase-transform changes under
+visual unification step 2; if sentence case is preferred instead, amend the
+guide before implementation.
 
-### DS-12. Are the current loading, empty, error, and offline state definitions complete, including missing-ID Detail?
+### DS-12a. Are the documented loading, empty, error, and offline state matrices complete? (design reference Q5)
 
-**Question:** Do the documented state matrices cover every state you want,
-and should a missing/unknown project ID be a distinct Project Detail state
-from an empty ID, with clear return actions?
+**Question:** Do the documented state matrices cover every loading, empty,
+error, disconnected, and offline state you want beyond scan and verify?
 
-**Context:** The design reference still asks which error and loading states
-are needed beyond scan and verify; the Board, Library, Detail, and visual
-guide define detailed state matrices. Today an empty or unknown/deleted
-project ID renders the same "Project not found" component, while the visual
-guide asks to keep loading, disconnected, missing ID, failed read, and
-retained same-file refresh distinct; Home, Preferences, startup, and fatal
-error states are also covered by separate implementation steps. Artwork
-loading/error states remain deferred with artwork.
+**Context:** The design system reference asks as open question 5 which
+error and loading states are needed beyond scan and verify. The Board,
+Library, Detail, and visual guide define detailed state matrices, including
+loading, disconnected, missing ID, failed read, and retained same-file
+refresh; Home, Preferences, startup, and fatal error states are covered by
+separate implementation steps. Artwork loading/error states remain deferred
+with artwork.
 
 **Recommendation (not a decision):** Adopt the state matrices already
-specified by the Board/Library/Detail/visual documents, distinguish
-missing/unknown IDs from invalid/empty IDs with clear return actions, and
-keep artwork states out until artwork is approved.
+specified by the Board, Library, Detail, and visual documents as complete
+for current surfaces, and revisit only when new surfaces or artwork ship.
+
+### DS-12b. Should a missing/unknown project ID be distinct from an empty ID in Project Detail?
+
+**Question:** Should an invalid or empty project ID be a distinct Project
+Detail state from a missing/unknown/deleted project ID, each with clear
+return actions?
+
+**Context:** Today an empty or unknown/deleted project ID renders the same
+"Project not found" component. The visual unification guide asks to keep
+loading, disconnected, missing ID, failed read, and retained same-file
+refresh distinct, but does not explicitly separate an empty/invalid ID from
+a missing/unknown/deleted ID. Home, Preferences, startup, and fatal error
+states also have distinct return paths.
+
+**Recommendation (not a decision):** Distinguish invalid/empty IDs from
+missing/unknown/deleted IDs with clear return actions, while preserving the
+guide's other Detail states.
+
+### DS-13. What permanent filename and location under `docs/design/` should the design reference use? (design reference Q9)
+
+**Question:** What permanent filename and location under `docs/design/`
+should the design system reference and visual reference use?
+
+**Context:** Design-reference open question 9 asks this. Current files are
+`docs/design/fruitboard-design-system-reference.md` and
+`docs/design/fruitboard-visual-reference.html`; the visual unification
+guide lives under `docs/review/visual-unification-guide/README.md`. No
+naming convention or planned index under `docs/design/` is documented. This
+is docs-maintenance/naming, not product behavior.
+
+**Recommendation (not a decision):** Keep the current filenames and
+locations unless a broader design-docs folder convention is planned; if
+renamed, update links in the same change.
 
 ## 10. Privacy and diagnostics
 
