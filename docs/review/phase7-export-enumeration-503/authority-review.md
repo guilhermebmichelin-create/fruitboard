@@ -13,7 +13,7 @@ Scope: the **first** Phase 7 slice only (export enumeration). Issues #504
 and #507 (player) plus #508 (unavailable recovery) are separate follow-ups and
 are not implemented here.
 
-> **Reconciliation annotations — 2026-12-15 (docs-only).** The original review
+> **Reconciliation annotations - 2026-12-15 (docs-only).** The original review
 > text is kept verbatim; these notes are added beside it against live `main` at
 > `fdc44fd10b0927078efd0c211bcf935ec868a5f1`.
 >
@@ -33,7 +33,7 @@ are not implemented here.
 >   `f48a618a6c4b2c8987574e328be7595eee978610`), adding migration
 >   `021_export_associations.sql` (`export_association`, schema version 21).
 >   Migration 020 and its enumeration boundary are unchanged by #515.
-> - **`[OPEN — #505]`:** Issue #505 (confirmation and manual override) remains
+> - **`[OPEN - #505]`:** Issue #505 (confirmation and manual override) remains
 >   open, with the implementation under review in PR
 >   [#522](https://github.com/guilhermebmichelin-create/fruitboard/pull/522),
 >   not yet merged into main as of 2026-12-15; the confirmation/override and
@@ -101,9 +101,9 @@ explicit grant belongs to the later media protocol slice.
 - `DATA_MODEL.md`, `SECURITY.md`, and this review record the delivered schema
   and media controls. No client UI or copy is added or changed.
 
-> **Annotations for the delivered-boundary list — 2026-12-15:**
+> **Annotations for the delivered-boundary list - 2026-12-15:**
 >
-> - **`crates/filesystem-enumeration` bullet — `[IMPRECISE — CORRECTION]`:**
+> - **`crates/filesystem-enumeration` bullet - `[IMPRECISE - CORRECTION]`:**
 >   There is no sibling-specific depth coverage code or test. The shared
 >   `max_depth` check emits `CoverageFailureKind::DepthLimit` and
 >   non-authoritative `Outcome::ResourceLimit`
@@ -112,11 +112,11 @@ explicit grant belongs to the later media protocol slice.
 >   policy still uses the default `max_depth: 64`. The other described policy
 >   switches and the Windows metadata-only
 >   `FileStandardInfo.number_of_links` read match main.
-> - **`020_export_enumeration.sql` bullet — `[VERIFIED; SCHEMA NOW 21]`:**
+> - **`020_export_enumeration.sql` bullet - `[VERIFIED; SCHEMA NOW 21]`:**
 >   Migration 020 and its numbering rationale are unchanged on main. PR #515
 >   later appended migration `021_export_associations.sql`, so the executable
 >   schema version is now 21 and "latest" below includes migration 021.
-> - **`media_exports.rs` bullet — `[IMPRECISE — CORRECTION]`:** Default builds
+> - **`media_exports.rs` bullet - `[IMPRECISE - CORRECTION]`:** Default builds
 >   still register both commands (and their capability entries), but
 >   `Service::{enumerate,list}` return the fixed
 >   `unavailable`/`media_enumeration_disabled` envelope before database work;
@@ -127,7 +127,7 @@ explicit grant belongs to the later media protocol slice.
 >   The renderer supplies an opaque root ID; the service resolves the stored
 >   `canonical_path` under the database guard, drops the guard for traversal,
 >   and re-locks only to persist authoritative results.
-> - **Capability/permission bullet — `[SUPERSEDED BY #515]`:** PR #510 added
+> - **Capability/permission bullet - `[SUPERSEDED BY #515]`:** PR #510 added
 >   only the two enumeration permissions; PR #515 later added
 >   `permissions/media-associations.toml` plus
 >   `allow-recompute-export-associations` and
@@ -135,7 +135,7 @@ explicit grant belongs to the later media protocol slice.
 >   narrow media command permissions while still rejecting broad
 >   filesystem/shell/SQL/process/opener permissions and adding no media
 >   capability, `media-src`, or asset protocol.
-> - **Docs bullet — `[UPDATED BY #515]`:** `DATA_MODEL.md` and `SECURITY.md`
+> - **Docs bullet - `[UPDATED BY #515]`:** `DATA_MODEL.md` and `SECURITY.md`
 >   now also record the #504 matcher/migration 021 controls, and PR #515
 >   updated `ARCHITECTURE.md`; neither PR added client UI or copy. The private
 >   path/locator/identity types introduced by #510 still have no
@@ -160,9 +160,9 @@ explicit grant belongs to the later media protocol slice.
 | T-10 unavailable-file state | Presence includes present, missing, offline, and permission-denied states; this slice writes only `present` and authoritative unseen present-to-missing transitions. Partial/denied/offline/cancelled/root-missing/changed runs never mark missing and leave rows untouched (host and storage tests). Missing rows are retained and restore to present on the next authoritative observation; changed identity/fingerprint retires old rows instead of deleting history. Offline/permission-denied transitions remain later recovery slice work. |
 | A8 scope-appropriate validation | No capability is minted and no media source is attached/played in this slice; no autoplay or player exists. Host command is async `spawn_blocking` with one-at-a-time busy gate; no UI was added, so installed playback evidence does not apply to this slice. Installed/malformed playback evidence remains owned by #506/#507 and complete end-to-end evidence by Phase 7 exit. |
 
-> **Annotations for the threat-model table — 2026-12-15:**
+> **Annotations for the threat-model table - 2026-12-15:**
 >
-> - **Scanner-consistent authority row — `[IMPRECISE — CORRECTION]`:** The host
+> - **Scanner-consistent authority row - `[IMPRECISE - CORRECTION]`:** The host
 >   command calls storage only after an authoritative `Complete` enumeration
 >   (`media_exports.rs`), but `Database::apply_export_enumeration` receives no
 >   outcome or completeness flag. It validates the observation batch and
@@ -170,19 +170,19 @@ explicit grant belongs to the later media protocol slice.
 >   (`crates/storage-sqlite/src/exports.rs` lines 342-383); completeness remains
 >   a caller precondition documented at lines 343-351, and a partial valid
 >   observation slice passed directly would mark unseen rows missing.
-> - **A1 row — `[IMPRECISE — CORRECTION]`:** Every enumeration candidate has
+> - **A1 row - `[IMPRECISE - CORRECTION]`:** Every enumeration candidate has
 >   `content_read_eligible() == false`, but stored page rows report one of three
 >   refusal policies: `refused_media_read_grant_required` for present
 >   exclusive-link rows, `refused_ambiguous_hardlink` for present ambiguous
 >   rows, and `refused_not_present` for non-present rows
 >   (`ExportContentReadPolicy::for_location`, `exports.rs` lines 91-106; tested
 >   at lines 704-717 and 781-819). All remain refusal-only.
-> - **A4 row — `[IMPRECISE — CORRECTION]`:** The outside-root origin name
+> - **A4 row - `[IMPRECISE - CORRECTION]`:** The outside-root origin name
 >   (`outside-origin.mp3`) is not enumerated; the observed ambiguous in-root
 >   names are `inside-a.wav`, `inside-b.WAV`, and
 >   `linked-from-outside.mp3`. Both same-identity in-root names remain separate
 >   locators. The Windows fixture also leaves the outside sentinels unchanged.
-> - **A7 row — `[UPDATED BY #515; IMPRECISE — CORRECTION]`:** Enumeration still
+> - **A7 row - `[UPDATED BY #515; IMPRECISE - CORRECTION]`:** Enumeration still
 >   does not classify stems/samples; PR #515 / migration 021 now adds the
 >   suggestion-only matcher and `export_association` storage (`suggested` rows
 >   only, evidence/score/rule version `export-match-v1`; never auto-confirms or
@@ -195,7 +195,7 @@ explicit grant belongs to the later media protocol slice.
 >   untouched. "Unsupported formats" exclusions cover the ten common audio
 >   extensions in `EntrySelection::AudioCandidate`; unrelated/unknown files are
 >   ignored, not emitted as exclusions.
-> - **T-07/A6 row — `[SCOPE NOTES AFTER #515]`:** No syncable media path field
+> - **T-07/A6 row - `[SCOPE NOTES AFTER #515]`:** No syncable media path field
 >   exists; PR #515 adds `export_association`, classified device-local with a
 >   code-level future Phase 11 decision-only projection (`decisionId`, `state`,
 >   `decidedAtMs` for confirmed/rejected rows only; no paths, labels, evidence,
@@ -204,7 +204,7 @@ explicit grant belongs to the later media protocol slice.
 >   pre-existing `filesystem-enumeration` path-bearing types
 >   (`DisplayRelativePath`, `NormalizedLocator`, `LocatorKeyV1`,
 >   `QualifiedIdentity`, `FileMetadata`, `Observation`) still derive `Debug`.
-> - **T-08 row — `[IMPRECISE; #505 OPEN/PENDING]`:** Migration 020 has no
+> - **T-08 row - `[IMPRECISE; #505 OPEN/PENDING]`:** Migration 020 has no
 >   manual-history table. Root removal detaches active and retired
 >   `export_location` rows and preserves `exported_audio` (tested in
 >   `exports.rs`); PR #515's `export_association` references
@@ -212,7 +212,7 @@ explicit grant belongs to the later media protocol slice.
 >   dedicated association root-removal test exists. Manual decision writes and
 >   history remain **open/pending** in issue #505 (under review in PR #522, not
 >   yet merged into main as of 2026-12-15); no #505 contract is decided here.
-> - **T-10/A8 rows — `[EVIDENCE / SCOPE NOTES]`:** Fake-port media tests cover
+> - **T-10/A8 rows - `[EVIDENCE / SCOPE NOTES]`:** Fake-port media tests cover
 >   denied/offline/cancelled/changed non-authoritative outcomes; host tests
 >   cover root-missing and disabled roots; storage tests cover
 >   disabled/Drive-virtual roots and rejected applies. Host/storage tests do not
@@ -220,7 +220,7 @@ explicit grant belongs to the later media protocol slice.
 >   because storage is called only after authoritative completion. After #515,
 >   no capability, media protocol, player, autoplay, confirmation UI, or manual
 >   write command exists; #515 adds only suggestion-only
->   matcher/storage/commands (see `[OPEN — #505]` above; #506-#508 remain
+>   matcher/storage/commands (see `[OPEN - #505]` above; #506-#508 remain
 >   unimplemented).
 
 ## Hardlink policy
@@ -237,7 +237,7 @@ covers in-root aliases, same identity with different names, and an
 outside-root origin linked into the root; the outside name is not enumerated
 and the link count exposes the ambiguity.
 
-> **Reconciliation annotation — 2026-12-15:** `HardlinkState::from_count` is a
+> **Reconciliation annotation - 2026-12-15:** `HardlinkState::from_count` is a
 > private helper used by `ExportCandidate::hardlink_state`, and its mapping
 > matches this section. There is no separate media-read grant check yet for
 > `ExportContentReadPolicy::for_location` to precede: the function returns
@@ -258,7 +258,7 @@ references are never read or accepted as input. Later matcher UI must present
 suggestions as likely/unreviewed with evidence and rule version, never
 auto-confirm, and still require the explicit association workflow.
 
-> **Reconciliation annotation — `[PARTIALLY SUPERSEDED BY #515; #505 OPEN]`:**
+> **Reconciliation annotation - `[PARTIALLY SUPERSEDED BY #515; #505 OPEN]`:**
 > Enumeration still performs no filename-based classification or content read.
 > PR #515 / migration 021 now provides the suggestion-only native matcher and
 > `export_association` storage: suggestions are stored only as `suggested`, with
@@ -281,14 +281,14 @@ budget or DriveFS/network/decoder qualification.
 | Windows NTFS fixture suite | Local Windows debug test harness: disposable synthetic-only roots, sparse-size extension, in-root/outside hardlinks, junction and root-junction rejection completed with sentinel bytes unchanged; `cargo test -p fruitboard-media-enumeration --locked` reported 11 passed in 0.05 s | Correctness only |
 | `filesystem-enumeration` existing benchmark/profiling | Not re-run for this slice; the added checks are a scalar depth compare, one link-count copy, and an enum-selected extension check; its existing suite reported 51 passed, 2 ignored (ACL/DriveFS host gaps) | No new performance claim |
 
-> **Annotations for the measurement table — 2026-12-15:**
+> **Annotations for the measurement table - 2026-12-15:**
 >
-> - **`[IMPRECISE — CORRECTION]` Windows NTFS fixture:** The oversized fixture is
+> - **`[IMPRECISE - CORRECTION]` Windows NTFS fixture:** The oversized fixture is
 >   extended with `set_len(4096)` and tested against a lowered 1024-byte limit
 >   (`windows_tests.rs` lines 108-115, 138, 190), not a sparse-attribute or
 >   4 GiB fixture; the `>4 GiB` exclusion is the portable fake-port metadata
 >   test (`MAX_EXPORT_CANDIDATE_BYTES + 1`).
-> - **`[IMPRECISE — CORRECTION]` filesystem-enumeration changes:** PR #510 also
+> - **`[IMPRECISE - CORRECTION]` filesystem-enumeration changes:** PR #510 also
 >   added `EnumerationPolicy`/`EntrySelection` (replacing the FLP-only name
 >   check), `CoverageFailureKind::{OfflineOrRecall, FileIdentityUnavailable,
 >   DepthLimit}`, offline/recall and required-identity rejection branches, and
@@ -318,7 +318,7 @@ generated synthetically inside disposable temporary directories, and existing
 repository privacy rules were not weakened. No extension/format/state data is
 written to logs or sync; no personal audio or FLP was opened or added.
 
-> **Reconciliation annotation — `[IMPRECISE; SCHEMA NOW 21]`:** Migration 020
+> **Reconciliation annotation - `[IMPRECISE; SCHEMA NOW 21]`:** Migration 020
 > and its rollback/backup/recovery tests remain on main, and the supported
 > fixture upgrade loop covers `0..=MIGRATIONS.len()` (now 21 after PR #515's
 > migration 021). There is no single explicit test that asserts both new tables
@@ -353,7 +353,7 @@ written to logs or sync; no personal audio or FLP was opened or added.
 - No installed UI playback evidence is applicable to this enumeration-only
   slice (A8 scope-appropriate check); later protocol/player slices require it.
 
-> **Reconciliation annotation — `[OUTDATED IN PART]`:** Matcher and association
+> **Reconciliation annotation - `[OUTDATED IN PART]`:** Matcher and association
 > storage/commands are no longer deferred: PR #515 / migration 021 delivered the
 > suggestion-only matcher, `export_association`, and
 > `recompute_export_associations`/`list_export_associations`. Still absent on
@@ -404,7 +404,7 @@ Required final-head CI includes `docs-policy`, `client`, `rust-portable`,
 SHA, and live CI state are recorded in the PR and final handoff; pending checks
 are not presented as passing evidence.
 
-> **Reconciliation annotation — `[UPDATED HANDOFF]`:** PR #510 merged as
+> **Reconciliation annotation - `[UPDATED HANDOFF]`:** PR #510 merged as
 > `4cb87d4067b356210102def28309d2bf90d1272c` with PR head
 > `fe64458f1cb32d820863f7425688f9191a83674e`; GitHub reports its required checks
 > passed. The test counts above are historical observations at the #510 head:
