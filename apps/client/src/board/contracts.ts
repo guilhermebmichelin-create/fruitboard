@@ -77,6 +77,31 @@ export interface BoardProject {
   readonly flTimeMs: string | null;
 }
 
+/**
+ * Applies only file-level shared fields from an updated board entry onto a
+ * location row, preserving the row's own location identity, path, presence,
+ * and fingerprint. Board writes are file-scoped in storage, so every location
+ * of the same project file receives the same manual values.
+ */
+export function mergeSharedBoardFields(
+  target: BoardProject,
+  updated: BoardProject,
+): BoardProject {
+  if (target.projectFileId !== updated.projectFileId) return target;
+  return {
+    ...target,
+    stageId: updated.stageId,
+    progressPercent: updated.progressPercent,
+    rating: updated.rating,
+    priority: updated.priority,
+    isFavorite: updated.isFavorite,
+    disposition: updated.disposition,
+    tags: [...updated.tags],
+    bpm: updated.bpm,
+    flTimeMs: updated.flTimeMs,
+  };
+}
+
 export interface BoardStageCount {
   readonly stageId: string;
   readonly totalCount: number;

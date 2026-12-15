@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import {
   boardStageDisplayName,
   formatBoardTime,
+  formatBoardTimePrecise,
   isBoardStale,
+  mergeSharedBoardFields,
   nextStageId,
   progressSegments,
   type BoardAdapter,
@@ -30,6 +32,7 @@ import {
   aggregatePlugins,
   aggregateSamples,
   formatVersionSize,
+  locationFingerprint,
   orderedVersions,
   presenceSummary,
   referenceCountLabel,
@@ -40,7 +43,12 @@ type DetailState =
   | { readonly kind: "loading" }
   | { readonly kind: "not-found" }
   | { readonly kind: "error" }
-  | { readonly kind: "ready"; readonly data: ProjectDetailData };
+  | {
+      readonly kind: "ready";
+      readonly data: ProjectDetailData;
+      readonly refreshing: boolean;
+      readonly refreshFailed: boolean;
+    };
 
 type SectionState =
   | { readonly kind: "loading" }
@@ -54,12 +62,21 @@ type NoteState =
 
 type OpenActionState =
   | { readonly kind: "idle" }
-  | { readonly kind: "pending"; readonly action: ProjectOpenAction }
-  | { readonly kind: "done"; readonly action: ProjectOpenAction }
+  | {
+      readonly kind: "pending";
+      readonly action: ProjectOpenAction;
+      readonly targetKey: string;
+    }
+  | {
+      readonly kind: "done";
+      readonly action: ProjectOpenAction;
+      readonly targetKey: string;
+    }
   | {
       readonly kind: "error";
       readonly action: ProjectOpenAction;
       readonly code: LibraryErrorCode;
+      readonly targetKey: string;
     };
 
 const SECTION_IDS = [
@@ -146,6 +163,7 @@ export function ProjectDetailPage({
   return (
     <ConnectedProjectDetailPage
       boardAdapter={boardAdapter}
+      key={projectId}
       libraryAdapter={libraryAdapter}
       projectId={projectId}
     />
@@ -165,60 +183,63 @@ function ConnectedProjectDetailPage({
     kind: "loading",
   });
   const [detailAttempt, setDetailAttempt] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshFailed, setRefreshFailed] = useState(false);
-  const [currentLocationId, setCurrentLocationId] = useState<string | null>(
-    null,
-  );
   const [announcement, setAnnouncement] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedLocationId = searchParams.get("location");
 
   useEffect(() => {
     let active = true;
     const load = async (): Promise<ProjectDetailData> => {
+      let data: ProjectDetailData;
       if (boardAdapter.getProjectDetail !== undefined) {
-        return boardAdapter.getProjectDetail(projectId);
-      }
-      const board = await boardAdapter.getBoard();
-      const project = board.projects.find(
-        (entry) => entry.projectFileId === projectId,
-      );
-      if (project === undefined) throw new LibraryAdapterError("not_found");
-      return {
-        project,
-        versions: board.projects.filter(
+        data = await boardAdapter.getProjectDetail(projectId);
+      } else {
+        const board = await boardAdapter.getBoard();
+        const project = board.projects.find(
           (entry) => entry.projectFileId === projectId,
-        ),
-        stages: board.stages,
-        freshness: board.freshness,
-      };
+        );
+        if (project === undefined) throw new LibraryAdapterError("not_found");
+        data = {
+          project,
+          versions: board.projects.filter(
+            (entry) => entry.projectFileId === projectId,
+          ),
+          stages: board.stages,
+          freshness: board.freshness,
+        };
+      }
+      if (data.project.projectFileId !== projectId) {
+        throw new LibraryAdapterError("internal");
+      }
+      return data;
     };
     void load().then(
       (data) => {
         if (!active) return;
-        setCurrentLocationId(data.project.locationId);
-        setRefreshing(false);
-        setRefreshFailed(false);
-        setDetailState({ kind: "ready", data });
+        setDetailState({
+          kind: "ready",
+          data,
+          refreshing: false,
+          refreshFailed: false,
+        });
       },
       (error: unknown) => {
         if (!active) return;
-        setRefreshing(false);
         setDetailState((current) => {
-          if (current.kind === "ready")
-            return { ...current, data: current.data };
+          if (current.kind === "ready") {
+            // Only the same requested project (this keyed page instance) may
+            // retain its previous read on a failed refresh; label it stale.
+            return { ...current, refreshing: false, refreshFailed: true };
+          }
           return errorCode(error) === "not_found"
             ? { kind: "not-found" }
             : { kind: "error" };
         });
-        setRefreshFailed((failed) => failed || detailState.kind !== "ready");
       },
     );
     return () => {
       active = false;
     };
-    // detailState is read only for the refresh-failure fallback; attempts
-    // and identity intentionally drive the read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardAdapter, detailAttempt, projectId]);
 
   if (projectId === "") {
@@ -268,11 +289,19 @@ function ConnectedProjectDetailPage({
     );
   }
 
-  const { data } = detailState;
-  const selectedLocationId = currentLocationId ?? data.project.locationId;
+  const { data, refreshing, refreshFailed } = detailState;
+  const selectedLocationId =
+    requestedLocationId !== null &&
+    data.versions.some((entry) => entry.locationId === requestedLocationId)
+      ? requestedLocationId
+      : data.project.locationId;
   const currentEntry =
     data.versions.find((entry) => entry.locationId === selectedLocationId) ??
     data.project;
+  const selectedLocationKey = locationFingerprint(
+    data.project.projectFileId,
+    currentEntry,
+  );
 
   const rootStage = data.stages.find(
     (entry) => entry.id === data.project.stageId,
@@ -301,9 +330,12 @@ function ConnectedProjectDetailPage({
                   ...current,
                   data: {
                     ...current.data,
-                    project: updated,
+                    project: mergeSharedBoardFields(
+                      current.data.project,
+                      updated,
+                    ),
                     versions: current.data.versions.map((entry) =>
-                      entry.locationId === updated.locationId ? updated : entry,
+                      mergeSharedBoardFields(entry, updated),
                     ),
                   },
                 }
@@ -312,19 +344,29 @@ function ConnectedProjectDetailPage({
           setAnnouncement(`${updated.fileName} moved.`);
         }}
         onRefresh={() => {
-          setRefreshing(true);
-          setRefreshFailed(false);
+          setDetailState((current) =>
+            current.kind === "ready"
+              ? { ...current, refreshing: true, refreshFailed: false }
+              : current,
+          );
           setDetailAttempt((count) => count + 1);
         }}
       />
       <ProjectDetailSections
-        key={data.project.projectFileId}
         boardAdapter={boardAdapter}
         data={data}
         currentEntry={currentEntry}
+        key={selectedLocationKey}
         libraryAdapter={libraryAdapter}
         onSelectCurrent={(entry) => {
-          setCurrentLocationId(entry.locationId);
+          setSearchParams(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.set("location", entry.locationId);
+              return next;
+            },
+            { replace: true },
+          );
           setAnnouncement(`${entry.fileName} is now the current file.`);
         }}
       />
@@ -426,8 +468,12 @@ function ProjectDetailHeader({
   const [openState, setOpenState] = useState<OpenActionState>({ kind: "idle" });
   const [stagePending, setStagePending] = useState(false);
   const [stageError, setStageError] = useState<string | null>(null);
-  const [sourceEligible, setSourceEligible] = useState<boolean | null>(null);
-  const openBusy = useRef(false);
+  const [eligibility, setEligibility] = useState<{
+    readonly key: string;
+    readonly eligible: boolean;
+  } | null>(null);
+  const openRequest = useRef(0);
+  const locationKey = locationFingerprint(project.projectFileId, currentEntry);
 
   useEffect(() => {
     let active = true;
@@ -441,19 +487,23 @@ function ProjectDetailHeader({
         const status = statuses.find(
           (entry) => entry.root.id === currentEntry.rootId,
         );
-        setSourceEligible(
+        setEligibility(
           status === undefined
             ? null
-            : status.root.enabled && status.root.mode === "localNtfs",
+            : {
+                key: locationKey,
+                eligible:
+                  status.root.enabled && status.root.mode === "localNtfs",
+              },
         );
       })
       .catch(() => {
-        if (active) setSourceEligible(null);
+        if (active) setEligibility(null);
       });
     return () => {
       active = false;
     };
-  }, [libraryAdapter, currentEntry.rootId]);
+  }, [libraryAdapter, currentEntry.rootId, locationKey]);
 
   const segments = progressSegments(project.progressPercent);
   const progressLabel =
@@ -461,61 +511,69 @@ function ProjectDetailHeader({
       ? "Progress not set"
       : `Progress ${project.progressPercent} percent`;
 
+  const currentEligibility =
+    libraryAdapter !== undefined &&
+    eligibility !== null &&
+    eligibility.key === locationKey
+      ? eligibility.eligible
+      : null;
+  const currentOpenState: OpenActionState =
+    openState.kind === "idle" || openState.targetKey === locationKey
+      ? openState
+      : { kind: "idle" };
   const openMethodMissing =
     libraryAdapter?.openInFlStudio === undefined ||
     libraryAdapter?.openContainingFolder === undefined;
   const openDisabledReason =
     currentEntry.presence === "missing"
       ? "missing"
-      : sourceEligible === false
-        ? "ineligible"
-        : openMethodMissing
-          ? "unavailable"
+      : openMethodMissing
+        ? "unavailable"
+        : currentEligibility !== true
+          ? "ineligible"
           : null;
   const openDisabled =
-    openDisabledReason !== null || openState.kind === "pending";
+    openDisabledReason !== null || currentOpenState.kind === "pending";
 
   const submitOpen = async (action: ProjectOpenAction) => {
-    if (
-      openBusy.current ||
-      openDisabledReason !== null ||
-      libraryAdapter === undefined
-    )
-      return;
-    openBusy.current = true;
-    setOpenState({ kind: "pending", action });
+    if (openDisabledReason !== null || libraryAdapter === undefined) return;
+    const targetKey = locationKey;
+    const targetRecord = openRecordFor(currentEntry);
+    const requestId = openRequest.current + 1;
+    openRequest.current = requestId;
+    setOpenState({ kind: "pending", action, targetKey });
     try {
       const result =
         action === "flStudio"
-          ? await libraryAdapter.openInFlStudio?.(openRecordFor(currentEntry))
-          : await libraryAdapter.openContainingFolder?.(
-              openRecordFor(currentEntry),
-            );
+          ? await libraryAdapter.openInFlStudio?.(targetRecord)
+          : await libraryAdapter.openContainingFolder?.(targetRecord);
+      if (openRequest.current !== requestId) return;
       setOpenState(
         result?.action === action
-          ? { kind: "done", action }
-          : { kind: "error", action, code: "internal" },
+          ? { kind: "done", action, targetKey }
+          : { kind: "error", action, code: "internal", targetKey },
       );
     } catch (error) {
+      if (openRequest.current !== requestId) return;
       setOpenState({
         kind: "error",
         action,
         code: error instanceof LibraryAdapterError ? error.code : "internal",
+        targetKey,
       });
-    } finally {
-      openBusy.current = false;
     }
   };
 
   const advance = async () => {
     if (nextId === null || stagePending) return;
+    const requestedFileId = project.projectFileId;
     setStagePending(true);
     setStageError(null);
     try {
-      const updated = await boardAdapter.setStage(
-        project.projectFileId,
-        nextId,
-      );
+      const updated = await boardAdapter.setStage(requestedFileId, nextId);
+      if (updated.projectFileId !== requestedFileId) {
+        throw new Error("Board write returned another project file.");
+      }
       onAdvance(updated);
     } catch {
       setStageError("The project could not be moved. Try again.");
@@ -525,24 +583,39 @@ function ProjectDetailHeader({
   };
 
   const stale = isBoardStale(freshness);
-  const generated = formatBoardTime(freshness.generatedAt);
+  const showPrecise =
+    stale &&
+    freshness.lastSuccessfulScanAt !== null &&
+    freshness.generatedAt !== freshness.lastSuccessfulScanAt &&
+    formatBoardTime(freshness.generatedAt) ===
+      formatBoardTime(freshness.lastSuccessfulScanAt);
+  const generated = showPrecise
+    ? formatBoardTimePrecise(freshness.generatedAt)
+    : formatBoardTime(freshness.generatedAt);
   const lastScan =
     freshness.lastSuccessfulScanAt === null
       ? null
-      : formatBoardTime(freshness.lastSuccessfulScanAt);
-  const partial =
+      : showPrecise
+        ? formatBoardTimePrecise(freshness.lastSuccessfulScanAt)
+        : formatBoardTime(freshness.lastSuccessfulScanAt);
+  const coverage =
     freshness.totalRoots > 0 && freshness.scannedRoots < freshness.totalRoots
-      ? ` · ${freshness.scannedRoots} of ${freshness.totalRoots} folders scanned`
-      : "";
+      ? `${freshness.scannedRoots} of ${freshness.totalRoots} folders scanned`
+      : null;
+  const comparison =
+    lastScan === null
+      ? `Board ${generated}`
+      : `Board ${generated} · Scan ${lastScan}`;
+  const coverageSuffix = coverage === null ? "" : ` · ${coverage}`;
   const freshnessMessage = refreshing
     ? "Updating project…"
     : refreshFailed
-      ? `Refresh failed. Showing project from ${generated}.`
+      ? `Refresh failed. Showing stale project from ${generated}. ${comparison}${coverageSuffix}`
       : stale
-        ? "Newer scan available."
+        ? `Newer scan available. ${comparison}${coverageSuffix}`
         : lastScan === null
-          ? `Board ${generated} · no completed scan yet${partial}`
-          : `Board ${generated} · Scan ${lastScan}${partial}`;
+          ? `Board ${generated} · no completed scan yet${coverageSuffix}`
+          : `${comparison}${coverageSuffix}`;
 
   return (
     <section
@@ -574,6 +647,9 @@ function ProjectDetailHeader({
         >
           {currentEntry.presence === "present" ? "Present" : "Missing"}
         </span>
+        {currentEntry.locationId !== project.locationId && (
+          <span> · Selected for this view</span>
+        )}
       </p>
       <div
         className="project-detail-progress"
@@ -609,7 +685,8 @@ function ProjectDetailHeader({
           onClick={() => void submitOpen("flStudio")}
           type="button"
         >
-          {openState.kind === "pending" && openState.action === "flStudio"
+          {currentOpenState.kind === "pending" &&
+          currentOpenState.action === "flStudio"
             ? "Opening…"
             : "Open in FL Studio"}
         </button>
@@ -620,8 +697,8 @@ function ProjectDetailHeader({
           onClick={() => void submitOpen("containingFolder")}
           type="button"
         >
-          {openState.kind === "pending" &&
-          openState.action === "containingFolder"
+          {currentOpenState.kind === "pending" &&
+          currentOpenState.action === "containingFolder"
             ? "Opening…"
             : "Open folder"}
         </button>
@@ -660,17 +737,20 @@ function ProjectDetailHeader({
       {openDisabledReason === "unavailable" && (
         <p>Open actions are unavailable in this version of Fruitboard.</p>
       )}
-      {openState.kind === "pending" && <p role="status">Opening…</p>}
-      {openState.kind === "done" && (
+      {currentOpenState.kind === "pending" && <p role="status">Opening…</p>}
+      {currentOpenState.kind === "done" && (
         <p role="status">
-          {openState.action === "flStudio"
+          {currentOpenState.action === "flStudio"
             ? "FL Studio is opening the project."
             : "Opening the containing folder in Explorer."}
         </p>
       )}
-      {openState.kind === "error" && (
+      {currentOpenState.kind === "error" && (
         <p role="alert">
-          {openActionErrorMessage(openState.action, openState.code)}
+          {openActionErrorMessage(
+            currentOpenState.action,
+            currentOpenState.code,
+          )}
         </p>
       )}
       {stageError !== null && (
@@ -740,9 +820,7 @@ function ProjectDetailSections({
   useEffect(() => {
     let active = true;
     const pending =
-      currentEntry.presence === "missing" ||
-      libraryAdapter === null ||
-      libraryAdapter === undefined
+      currentEntry.presence === "missing" || libraryAdapter === undefined
         ? Promise.resolve<ProjectDetails>(
             currentEntry.presence === "missing"
               ? {
@@ -771,7 +849,15 @@ function ProjectDetailSections({
           );
     void pending.then(
       (details) => {
-        if (active) setSectionState({ kind: "ready", details });
+        if (!active) return;
+        if (
+          details.rootId !== record.rootId ||
+          details.locationId !== record.locationId
+        ) {
+          setSectionState({ kind: "error" });
+          return;
+        }
+        setSectionState({ kind: "ready", details });
       },
       () => {
         if (active) setSectionState({ kind: "error" });
@@ -797,7 +883,12 @@ function ProjectDetailSections({
     let active = true;
     void boardAdapter.getProjectNote(data.project.projectFileId).then(
       (note) => {
-        if (active) setNoteState({ kind: "ready", note });
+        if (!active) return;
+        if (note.projectFileId !== data.project.projectFileId) {
+          setNoteState({ kind: "error" });
+          return;
+        }
+        setNoteState({ kind: "ready", note });
       },
       () => {
         if (active) setNoteState({ kind: "error" });

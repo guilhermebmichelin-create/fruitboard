@@ -1790,6 +1790,78 @@ describe("LibraryPage", () => {
     expect(screen.getByText("Page 1")).toBeTruthy();
   });
 
+  it("emits exactly one Open project link per row and keeps the initiating location", async () => {
+    const statuses = [makeStatus(rootA)];
+    const recordPage = page(rootA.id, "snapshot-project-links", [
+      {
+        ...makeRecord(rootA, "loc-a", "First.flp", "First.flp"),
+        projectFileId: "file-a",
+      },
+      {
+        ...makeRecord(rootA, "loc-b", "Second.flp", "Second.flp"),
+        projectFileId: "file-b",
+      },
+      makeRecord(rootA, "loc-c", "NoProject.flp", "NoProject.flp"),
+    ]);
+    const adapter: LibraryScanAdapter = {
+      getConsoleState: () =>
+        Promise.resolve({ enabled: true, runtimeAvailable: true }),
+      getLibraryPage: () => Promise.resolve(recordPage),
+      listScanStatuses: () => Promise.resolve(statuses),
+      scanNow: (rootId) =>
+        Promise.resolve({
+          rootId,
+          jobId: "static-job",
+          runId: null,
+          outcome: "queued" as const,
+        }),
+      cancelScan: (jobId) =>
+        Promise.resolve({
+          rootId: rootA.id,
+          jobId,
+          runId: null,
+          outcome: "cancelled" as const,
+        }),
+      retryScan: (jobId) =>
+        Promise.resolve({
+          rootId: rootA.id,
+          jobId,
+          runId: null,
+          outcome: "queued" as const,
+        }),
+      subscribe: (_listener, onStateChange) => {
+        onStateChange?.("attached");
+        return () => {};
+      },
+    };
+    renderLibrary(adapter);
+
+    const firstLink = await screen.findByRole("link", {
+      name: "Open project First.flp",
+    });
+    expect(firstLink.textContent).toBe("Open project");
+    expect(firstLink.getAttribute("href")).toBe(
+      "/project/file-a?location=loc-a",
+    );
+    expect(
+      screen.getAllByRole("link", { name: "Open project First.flp" }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("link", { name: "Open project Second.flp" }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("link", { name: "Open project NoProject.flp" }),
+    ).toBeNull();
+    const firstRow = screen
+      .getByRole("heading", { name: "First.flp" })
+      .closest("article") as HTMLElement;
+    expect(
+      within(firstRow)
+        .getAllByRole("link")
+        .filter((link) => link.textContent === "Open project"),
+    ).toHaveLength(1);
+  });
+
   it("disambiguates detached-history records that share an active root name", async () => {
     const statuses = [makeStatus(rootA)];
     const recordPage = page(rootA.id, "snapshot-union", [

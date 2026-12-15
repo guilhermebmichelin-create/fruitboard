@@ -11,6 +11,28 @@ import { formatByteSizeDecimal } from "../library/contracts";
 import type { ProjectPluginReferences } from "../library/pluginReferences";
 import type { ProjectSampleReference } from "../library/sampleReferences";
 
+/**
+ * Identity + fingerprint key for the selected location. Sections and open
+ * eligibility are bound to this key so a result for one location or file
+ * fingerprint is never attributed to another.
+ */
+export function locationFingerprint(
+  projectFileId: string,
+  entry: Pick<
+    BoardProject,
+    "locationId" | "rootId" | "byteSize" | "modifiedAt" | "presence"
+  >,
+): string {
+  return [
+    projectFileId,
+    entry.locationId,
+    entry.rootId,
+    entry.byteSize,
+    entry.modifiedAt,
+    entry.presence,
+  ].join("\u0000");
+}
+
 /** Stage position padded to at least two digits, from rank order. */
 export function stagePosition(
   stages: readonly BoardStage[],

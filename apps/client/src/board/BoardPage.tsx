@@ -31,6 +31,7 @@ import {
   groupBoardProjects,
   isBoardStale,
   JOURNAL_BODY_MAX_LENGTH,
+  mergeSharedBoardFields,
   nextStageId,
   normalizeBoardTag,
   parseTaskDueDateInput,
@@ -356,10 +357,17 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     setActionError(null);
     setBoardState((current) => {
       if (current.kind !== "ready") return current;
+      const matchingCount = Math.max(
+        1,
+        current.data.projects.filter(
+          (item) => item.projectFileId === project.projectFileId,
+        ).length,
+      );
       const counts = adjustStageCounts(
         current.data.counts,
         previousStageId,
         targetStageId,
+        matchingCount,
       );
       return {
         ...current,
@@ -382,19 +390,31 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         project.projectFileId,
         targetStageId,
       );
+      if (updated.projectFileId !== project.projectFileId) {
+        throw new Error("Board write returned another project file.");
+      }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
+        const matchingCount = Math.max(
+          1,
+          current.data.projects.filter(
+            (item) => item.projectFileId === project.projectFileId,
+          ).length,
+        );
         const counts = adjustStageCounts(
           current.data.counts,
           targetStageId,
           updated.stageId,
+          matchingCount,
         );
         return {
           ...current,
           data: {
             ...current.data,
             projects: current.data.projects.map((item) =>
-              item.projectFileId === updated.projectFileId ? updated : item,
+              item.projectFileId === updated.projectFileId
+                ? mergeSharedBoardFields(item, updated)
+                : item,
             ),
             counts,
             truncated: counts.some(
@@ -435,10 +455,17 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     } catch (error) {
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
+        const matchingCount = Math.max(
+          1,
+          current.data.projects.filter(
+            (item) => item.projectFileId === project.projectFileId,
+          ).length,
+        );
         const counts = adjustStageCounts(
           current.data.counts,
           targetStageId,
           previousStageId,
+          matchingCount,
         );
         return {
           ...current,
@@ -526,6 +553,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         project.projectFileId,
         nextPercent,
       );
+      if (updated.projectFileId !== project.projectFileId) {
+        throw new Error("Board write returned another project file.");
+      }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
         return {
@@ -533,7 +563,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           data: {
             ...current.data,
             projects: current.data.projects.map((item) =>
-              item.projectFileId === updated.projectFileId ? updated : item,
+              item.projectFileId === updated.projectFileId
+                ? mergeSharedBoardFields(item, updated)
+                : item,
             ),
           },
         };
@@ -541,6 +573,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       setAnnouncement(
         `${project.fileName} progress set to ${nextPercent} percent.`,
       );
+      // A write updates every location of the file. Re-read the bounded page
+      // so hidden aliases and exact totals converge on the committed state.
+      setAttempt((count) => count + 1);
     } catch (error) {
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -604,6 +639,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     });
     try {
       const updated = await adapter.setFields(project.projectFileId, patch);
+      if (updated.projectFileId !== project.projectFileId) {
+        throw new Error("Board write returned another project file.");
+      }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
         return {
@@ -611,12 +649,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           data: {
             ...current.data,
             projects: current.data.projects.map((item) =>
-              item.projectFileId === updated.projectFileId ? updated : item,
+              item.projectFileId === updated.projectFileId
+                ? mergeSharedBoardFields(item, updated)
+                : item,
             ),
           },
         };
       });
       setAnnouncement(`${project.fileName} details saved.`);
+      setAttempt((count) => count + 1);
     } catch (error) {
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -625,7 +666,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           data: {
             ...current.data,
             projects: current.data.projects.map((item) =>
-              item.projectFileId === project.projectFileId ? previous : item,
+              item.projectFileId === project.projectFileId
+                ? mergeSharedBoardFields(item, previous)
+                : item,
             ),
           },
         };
@@ -661,6 +704,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     });
     try {
       const updated = await adapter.setTags(project.projectFileId, tags);
+      if (updated.projectFileId !== project.projectFileId) {
+        throw new Error("Board write returned another project file.");
+      }
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
         return {
@@ -668,12 +714,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           data: {
             ...current.data,
             projects: current.data.projects.map((item) =>
-              item.projectFileId === updated.projectFileId ? updated : item,
+              item.projectFileId === updated.projectFileId
+                ? mergeSharedBoardFields(item, updated)
+                : item,
             ),
           },
         };
       });
       setAnnouncement(`${project.fileName} tags saved.`);
+      setAttempt((count) => count + 1);
     } catch (error) {
       setBoardState((current) => {
         if (current.kind !== "ready") return current;
@@ -683,7 +732,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
             ...current.data,
             projects: current.data.projects.map((item) =>
               item.projectFileId === project.projectFileId
-                ? { ...item, tags: previousTags }
+                ? { ...item, tags: [...previousTags] }
                 : item,
             ),
           },
@@ -1251,14 +1300,18 @@ function adjustStageCounts(
   counts: readonly BoardStageCount[],
   fromStageId: string,
   toStageId: string,
+  amount = 1,
 ): readonly BoardStageCount[] {
-  if (fromStageId === toStageId) return counts;
+  if (fromStageId === toStageId || amount === 0) return counts;
   return counts.map((count) => {
     if (count.stageId === fromStageId) {
-      return { ...count, totalCount: Math.max(0, count.totalCount - 1) };
+      return {
+        ...count,
+        totalCount: Math.max(0, count.totalCount - amount),
+      };
     }
     if (count.stageId === toStageId) {
-      return { ...count, totalCount: count.totalCount + 1 };
+      return { ...count, totalCount: count.totalCount + amount };
     }
     return count;
   });
@@ -1702,7 +1755,6 @@ function BoardCard({
             </select>
           </label>
           <ProgressEditor
-            key={`${project.projectFileId}-${project.progressPercent ?? "unset"}`}
             project={project}
             saving={saving}
             disabled={pending}
@@ -1743,7 +1795,7 @@ function BoardCard({
         )}
         <Link
           className="library-button library-button--secondary board-card__action"
-          to={`/project/${encodeURIComponent(project.projectFileId)}`}
+          to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
           aria-describedby={`board-card-${project.locationId}`}
         >
           Open project
@@ -1801,9 +1853,14 @@ function ProgressEditor({
 }) {
   const progressInputId = `board-progress-${project.locationId}`;
   const progressErrorId = `board-progress-error-${project.locationId}`;
-  const [draft, setDraft] = useState(
-    project.progressPercent === null ? "" : String(project.progressPercent),
-  );
+  const committed =
+    project.progressPercent === null ? "" : String(project.progressPercent);
+  const [baseline, setBaseline] = useState(committed);
+  const [draft, setDraft] = useState(committed);
+  if (baseline !== committed) {
+    setBaseline(committed);
+    setDraft(committed);
+  }
   const [progressError, setProgressError] = useState<string | null>(null);
 
   const submitProgress = (

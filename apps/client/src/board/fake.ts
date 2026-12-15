@@ -373,9 +373,21 @@ export function createFakeBoardAdapter(
     },
     async getProjectDetail(projectFileId: string) {
       await Promise.resolve();
-      const versions = projects.filter(
-        (project) => project.projectFileId === projectFileId,
-      );
+      const versions = projects
+        .filter((project) => project.projectFileId === projectFileId)
+        .sort(
+          (left, right) =>
+            (left.relativePath < right.relativePath
+              ? -1
+              : left.relativePath > right.relativePath
+                ? 1
+                : 0) ||
+            (left.locationId < right.locationId
+              ? -1
+              : left.locationId > right.locationId
+                ? 1
+                : 0),
+        );
       const project = versions[0];
       if (project === undefined) {
         const { LibraryAdapterError } = await import("../library/contracts");
@@ -446,15 +458,16 @@ export function createFakeBoardAdapter(
     async setStage(projectFileId: string, stageId: string) {
       await Promise.resolve();
       setStageCalls += 1;
-      const index = projects.findIndex(
+      const current = projects.find(
         (project) => project.projectFileId === projectFileId,
       );
-      if (index === -1 || !stages.some((stage) => stage.id === stageId)) {
+      if (
+        current === undefined ||
+        !stages.some((stage) => stage.id === stageId)
+      ) {
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("not_found");
       }
-      const current = projects[index];
-      if (current === undefined) throw new Error("missing board project");
       if (current.stageId !== stageId) {
         recordTimelineEvent(
           makeTimelineEvent(
@@ -468,13 +481,12 @@ export function createFakeBoardAdapter(
           ),
         );
       }
-      const next: BoardProject = { ...current, stageId };
-      projects = [
-        ...projects.slice(0, index),
-        next,
-        ...projects.slice(index + 1),
-      ];
-      return next;
+      projects = projects.map((project) =>
+        project.projectFileId === projectFileId
+          ? { ...project, stageId }
+          : project,
+      );
+      return { ...current, stageId };
     },
     async setProgress(projectFileId: string, progressPercent: number) {
       await Promise.resolve();
@@ -487,15 +499,13 @@ export function createFakeBoardAdapter(
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("internal");
       }
-      const index = projects.findIndex(
+      const current = projects.find(
         (project) => project.projectFileId === projectFileId,
       );
-      if (index === -1) {
+      if (current === undefined) {
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("not_found");
       }
-      const current = projects[index];
-      if (current === undefined) throw new Error("missing board project");
       if (current.progressPercent !== progressPercent) {
         recordTimelineEvent(
           makeTimelineEvent(
@@ -509,13 +519,12 @@ export function createFakeBoardAdapter(
           ),
         );
       }
-      const next: BoardProject = { ...current, progressPercent };
-      projects = [
-        ...projects.slice(0, index),
-        next,
-        ...projects.slice(index + 1),
-      ];
-      return next;
+      projects = projects.map((project) =>
+        project.projectFileId === projectFileId
+          ? { ...project, progressPercent }
+          : project,
+      );
+      return { ...current, progressPercent };
     },
     async createStage(name: string) {
       await Promise.resolve();
@@ -982,17 +991,14 @@ export function createFakeBoardAdapter(
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("internal");
       }
-      const index = projects.findIndex(
+      const current = projects.find(
         (project) => project.projectFileId === projectFileId,
       );
-      if (index === -1) {
+      if (current === undefined) {
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("not_found");
       }
-      const current = projects[index];
-      if (current === undefined) throw new Error("missing board project");
-      const next: BoardProject = {
-        ...current,
+      const patchFields = {
         ...(patch.rating !== undefined ? { rating: patch.rating } : {}),
         ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
         ...(patch.isFavorite !== undefined
@@ -1002,12 +1008,12 @@ export function createFakeBoardAdapter(
           ? { disposition: patch.disposition }
           : {}),
       };
-      projects = [
-        ...projects.slice(0, index),
-        next,
-        ...projects.slice(index + 1),
-      ];
-      return next;
+      projects = projects.map((project) =>
+        project.projectFileId === projectFileId
+          ? { ...project, ...patchFields }
+          : project,
+      );
+      return { ...current, ...patchFields };
     },
     async setTags(projectFileId: string, tags: string[]) {
       await Promise.resolve();
@@ -1025,25 +1031,20 @@ export function createFakeBoardAdapter(
         }
         seen.add(normalized);
       }
-      const index = projects.findIndex(
+      const current = projects.find(
         (project) => project.projectFileId === projectFileId,
       );
-      if (index === -1) {
+      if (current === undefined) {
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("not_found");
       }
-      const current = projects[index];
-      if (current === undefined) throw new Error("missing board project");
-      const next: BoardProject = {
-        ...current,
-        tags: tags.map((tag) => tag.trim()),
-      };
-      projects = [
-        ...projects.slice(0, index),
-        next,
-        ...projects.slice(index + 1),
-      ];
-      return next;
+      const nextTags = tags.map((tag) => tag.trim());
+      projects = projects.map((project) =>
+        project.projectFileId === projectFileId
+          ? { ...project, tags: [...nextTags] }
+          : project,
+      );
+      return { ...current, tags: [...nextTags] };
     },
   };
 }
