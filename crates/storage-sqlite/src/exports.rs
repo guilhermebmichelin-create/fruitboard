@@ -524,15 +524,17 @@ impl Database {
         if !valid_identifier(root_id) || page_size == 0 || page_size > MAX_EXPORT_PAGE_SIZE {
             return Err(StorageError::InvalidSchema);
         }
-        let root_exists: bool = self
+        let root = self
             .connection
-            .query_row("SELECT 1 FROM scan_root WHERE id = ?1", [root_id], |_| {
-                Ok(true)
-            })
+            .query_row(
+                "SELECT enabled, mode FROM scan_root WHERE id = ?1",
+                [root_id],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+            )
             .optional()?
-            .unwrap_or(false);
-        if !root_exists {
-            return Err(StorageError::NotFound);
+            .ok_or(StorageError::NotFound)?;
+        if root.0 != 1 || root.1 != "local_ntfs" {
+            return Err(StorageError::Conflict);
         }
         let offset = match cursor {
             Some(value) => decode_cursor(root_id, value)?,
@@ -937,27 +939,44 @@ mod tests {
         assert_eq!(page.items[0].byte_size, 11);
         assert_eq!(page.items[0].modified_at_ns, 300);
 
-        // Disabled roots and drive-virtual roots cannot apply or mark missing.
+        // Disabled roots and drive-virtual roots cannot apply, list, or mark missing.
         database
             .set_scan_root_enabled_at(&root.id, false, 4_000)
             .unwrap();
-        let before = database.list_export_candidates(&root.id, 10, None).unwrap();
+        let before = {
+            database
+                .set_scan_root_enabled_at(&root.id, true, 4_500)
+                .unwrap();
+            let page = database.list_export_candidates(&root.id, 10, None).unwrap();
+            database
+                .set_scan_root_enabled_at(&root.id, false, 4_750)
+                .unwrap();
+            page
+        };
         assert_eq!(
             database.apply_export_enumeration(&root.id, &[], 5_000),
             Err(StorageError::Conflict)
         );
         assert_eq!(
-            database.list_export_candidates(&root.id, 10, None).unwrap(),
-            before
+            database.list_export_candidates(&root.id, 10, None),
+            Err(StorageError::Conflict)
         );
         database
             .set_scan_root_enabled_at(&root.id, true, 6_000)
             .unwrap();
+        assert_eq!(
+            database.list_export_candidates(&root.id, 10, None).unwrap(),
+            before
+        );
         let drive = database
             .add_scan_root_with_mode("Drive", "G:\\My Drive", crate::ScanRootMode::DriveVirtual)
             .unwrap();
         assert_eq!(
             database.apply_export_enumeration(&drive.id, &[], 7_000),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            database.list_export_candidates(&drive.id, 10, None),
             Err(StorageError::Conflict)
         );
 

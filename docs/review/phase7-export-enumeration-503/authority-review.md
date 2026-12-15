@@ -35,9 +35,13 @@ explicit grant belongs to the later media protocol slice.
 - `crates/filesystem-enumeration/`: additive policy hook
   (`EnumerationPolicy::AUDIO_EXPORT`), `max_depth`, hardlink count propagation,
   offline/recall fail-closed policy, optional file-identity requirement, and
-  sibling-directory depth coverage failure. Legacy FLP behavior is unchanged.
-  The Windows port reads the existing `FileStandardInfo` link count; it still
-  requests metadata attributes only and has no content-read method.
+  sibling-directory depth coverage failure. Legacy FLP selection, identity,
+  and Drive-virtual policy switches remain unchanged; the shared default
+  `max_depth: 64` now also tightens FLP scans so trees deeper than 64 path
+  components return non-authoritative `ResourceLimit` instead of traversing
+  unboundedly. The Windows port reads the existing `FileStandardInfo` link
+  count; it still requests metadata attributes only and has no content-read
+  method.
 - `crates/storage-sqlite/migrations/020_export_enumeration.sql`: forward
   migration adding `exported_audio` and `export_location` with path-free safe
   read model, root-removal detachment, reversible presence, source
@@ -51,10 +55,15 @@ explicit grant belongs to the later media protocol slice.
 - `apps/desktop/src-tauri/src/foundation/media_exports.rs`: strict versioned
   commands `enumerate_exports` and `list_export_candidates` behind the opt-in
   `media-enumeration` feature; default builds return fixed
-  `unavailable`/`media_enumeration_disabled` envelopes. Enumeration runs off
-  the command path via `spawn_blocking`, captures only an opaque root ID from
-  the database, releases the database guard during traversal, re-locks only for
-  authoritative persistence, and rejects malformed/extended requests before I/O.
+  `unavailable`/`media_enumeration_disabled` envelopes and do not enable the
+  desktop traversal commands, while storage links the locator-validation crate
+  transitively. Enumeration runs off the command path via `spawn_blocking`,
+  captures only an opaque root ID from the database, releases the database
+  guard during traversal, re-locks only for authoritative persistence, and
+  rejects malformed/extended requests before I/O. Both `enumerate_exports` and
+  `list_export_candidates` reject disabled and non-local-NTFS roots with
+  `access_denied`/`media_root_not_authorized`; the storage page reader enforces
+  the same enabled local-NTFS check for non-command callers.
 - `apps/desktop/src-tauri/src/foundation/logging.rs`: `PATH_SIGNAL` now also
   redacts relative audio paths and `.wav`/`.mp3`/`.flac` names as complete
   values; regression tests added.
@@ -162,7 +171,8 @@ Local checks on this implementation head (2026-12-15, Windows host):
 - Warning-denied Clippy passed for `fruitboard-media-enumeration` and
   `fruitboard-filesystem-enumeration`; `fruitboard-storage` (default and
   `--features parser-metadata`); `fruitboard-scan-execution`; and
-  `fruitboard-desktop` (default and `--features media-enumeration`).
+  `fruitboard-desktop` (default, `--features scan-console`, and
+  `--features media-enumeration`).
 - `cargo test -p fruitboard-media-enumeration --locked`: 11 passed, 0 failed
   (including real NTFS fixture tests).
 - `cargo test -p fruitboard-filesystem-enumeration --locked`: 51 passed, 0
@@ -171,6 +181,8 @@ Local checks on this implementation head (2026-12-15, Windows host):
 - `cargo test -p fruitboard-scan-execution --locked`: 68 passed, 0 failed, 1
   ignored (existing host-gated fixture).
 - `cargo test -p fruitboard-desktop --locked`: 67 passed, 0 failed.
+- `cargo test -p fruitboard-desktop --features scan-console --locked`: 145
+  passed, 0 failed (includes the feature-gated `FileMetadata` fixtures).
 - `cargo test -p fruitboard-desktop --features media-enumeration --locked`: 67
   passed, 0 failed.
 - `node --test "tests/*.test.mjs"`: 227 passed, 1 skipped, 0 failed (includes

@@ -265,8 +265,8 @@ fn map_storage_list_error(error: StorageError) -> AppError {
         }
         StorageError::Busy => AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy),
         StorageError::Conflict => AppError::new(
-            ErrorCode::Conflict,
-            DiagnosticCode::MediaEnumerationConflict,
+            ErrorCode::AccessDenied,
+            DiagnosticCode::MediaRootNotAuthorized,
         ),
         _ => storage_failed(),
     }
@@ -644,6 +644,21 @@ mod tests {
                 assert_eq!(error.code, ErrorCode::AccessDenied);
             }
             other => panic!("expected access denied: {other:?}"),
+        }
+        let disabled_list = handle_list_export_candidates(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1, "rootId": root.id})),
+        );
+        match disabled_list {
+            CommandEnvelope::Error { error, .. } => {
+                assert_eq!(error.code, ErrorCode::AccessDenied);
+            }
+            other => panic!("expected access denied list: {other:?}"),
+        }
+        {
+            let mut guard = database.lock().unwrap();
+            guard.set_scan_root_enabled(&root.id, true).unwrap();
         }
         let bad_cursor = handle_list_export_candidates(
             &commands,

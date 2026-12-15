@@ -190,7 +190,8 @@ persisted as proof of complete dependency availability.
 
 Phase 7 export enumeration (issue #503, opt-in `media-enumeration` desktop
 feature; default builds return fixed `unavailable`/`media_enumeration_disabled`
-envelopes and compile no media enumeration crate) is metadata-only. It discovers
+envelopes and do not enable the desktop traversal commands, while storage links
+the locator-validation crate transitively) is metadata-only. It discovers
 ordinary `.wav`, `.mp3`, and `.flac` candidate files inside enabled, qualified
 local NTFS roots through the existing handle-bound traversal policy, rejecting
 Drive virtual/offline/recall/reparse/changed/denied states fail closed; it

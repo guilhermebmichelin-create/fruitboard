@@ -316,6 +316,7 @@ fn failed_retry_behind_queued_follow_up_does_not_block_the_worker() {
                     }),
                     reparse_point: false,
                     recall_or_offline: false,
+                    hardlink_count: None,
                 },
                 qualification: FilesystemQualification::LocalNtfs,
             })
@@ -336,6 +337,7 @@ fn failed_retry_behind_queued_follow_up_does_not_block_the_worker() {
                     }),
                     reparse_point: false,
                     recall_or_offline: false,
+                    hardlink_count: None,
                 },
                 case_sensitivity: DirectoryCaseSensitivity::Insensitive,
                 cursor: Box::new(EmptyCursor),

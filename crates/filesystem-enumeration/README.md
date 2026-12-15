@@ -172,9 +172,11 @@ precision, and signed `i64` endpoints plus all-zero/all-one identity bytes.
 
 ### Batches and limits
 
-`EnumerationLimits` bounds directories, pending directory work, entries
-examined, FLP observations, path bytes, diagnostic entries, batch records,
-batch bytes, and emitted batch count. The default observation batch is at most
+`EnumerationLimits` bounds path depth (default 64 components, including the
+file or directory name; deeper trees return non-authoritative `ResourceLimit`),
+directories, pending directory work, entries examined, FLP observations, path
+bytes, diagnostic entries, batch records, batch bytes, and emitted batch
+count. The default observation batch is at most
 512 records and the default batch quota is 256 MiB, matching the provisional
 Phase 2 budget. Traversal is streaming: the complete observation set is never
 accumulated in memory, and every work structure is bounded — but bounded is

@@ -1192,7 +1192,9 @@ pub struct EnumerationPolicy {
 }
 
 impl EnumerationPolicy {
-    /// Exact legacy behavior used by the Phase 2 scanner.
+    /// Legacy FLP policy switches used by the Phase 2 scanner. Traversal depth
+    /// is bounded by `EnumerationLimits::max_depth` (default 64) for both
+    /// policies, so over-deep trees now fail closed as `ResourceLimit`.
     pub const FLP: Self = Self {
         selection: EntrySelection::Flp,
         allow_drive_virtual: true,

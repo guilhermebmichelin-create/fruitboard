@@ -12,7 +12,8 @@ packaging-smoke = ["dep:tauri-plugin-shell"]
 # Explicit development composition; default builds still read no FLP contents.
 analysis-jobs = ["scan-console", "packaging-smoke", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
 # Phase 7 metadata-only export enumeration commands. Default builds expose the
-# commands as fixed unavailable/disabled envelopes without compiling this crate.
+# commands as fixed unavailable/disabled envelopes without enabling the desktop
+# traversal wiring; storage still links the validation crate transitively.
 media-enumeration = ["dep:fruitboard-media-enumeration"]
 # Hidden scan-console IPC: commands are always registered, but the host wiring
 # and worker thread only exist with this feature enabled. Default builds must
