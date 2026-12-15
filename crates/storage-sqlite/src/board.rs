@@ -1370,7 +1370,7 @@ mod tests {
                 .iter()
                 .map(|stage| stage.name.as_str())
                 .collect::<Vec<_>>(),
-            vec!["ideia", "esboço", "arranjo", "mix", "finalizada"]
+            vec!["Idea", "Sketch", "Arrangement", "Mix", "Finalized"]
         );
         assert_eq!(
             stages
@@ -1420,6 +1420,136 @@ mod tests {
             )
             .unwrap();
         assert_eq!(database.list_workflow_stages().unwrap().len(), 5);
+        assert_eq!(
+            database
+                .list_workflow_stages()
+                .unwrap()
+                .iter()
+                .map(|stage| stage.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Idea", "Sketch", "Arrangement", "Mix", "Finalized"],
+            "re-running the legacy seed inserts must not revert English names"
+        );
+    }
+
+    #[test]
+    fn upgrades_v18_renaming_legacy_portuguese_seed_names() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        {
+            let fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..18]).unwrap();
+            let stages = fixture.list_workflow_stages().unwrap();
+            assert_eq!(
+                stages
+                    .iter()
+                    .map(|stage| stage.name.as_str())
+                    .collect::<Vec<_>>(),
+                vec!["ideia", "esboço", "arranjo", "mix", "finalizada"],
+                "the v18 fixture must still carry the legacy stored seed names"
+            );
+        }
+        let database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        let stages = database.list_workflow_stages().unwrap();
+        assert_eq!(
+            stages
+                .iter()
+                .map(|stage| {
+                    (
+                        stage.id.as_str(),
+                        stage.name.as_str(),
+                        stage.rank_key,
+                        stage.built_in_key.as_deref(),
+                        stage.is_terminal,
+                        stage.is_archived_stage,
+                    )
+                })
+                .collect::<Vec<_>>(),
+            vec![
+                ("ws_idea", "Idea", 0, Some("idea"), false, false),
+                ("ws_sketch", "Sketch", 1, Some("sketch"), false, false),
+                (
+                    "ws_arrangement",
+                    "Arrangement",
+                    2,
+                    Some("arrangement"),
+                    false,
+                    false
+                ),
+                ("ws_mix", "Mix", 3, Some("mix"), false, false),
+                ("ws_finished", "Finalized", 4, Some("finished"), true, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn upgrade_preserves_user_renamed_built_in_stages_and_custom_stages() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..18]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
+            let id: String = fixture
+                .connection
+                .query_row("SELECT id FROM project_file LIMIT 1", [], |row| row.get(0))
+                .unwrap();
+            fixture
+                .set_project_stage(&id, "ws_mix", 10, ActivityActor::LocalUser)
+                .unwrap();
+            // Explicit user renames use custom labels that differ from both
+            // the legacy seed names and the English defaults.
+            fixture
+                .connection
+                .execute(
+                    "UPDATE workflow_stage SET name = 'mixagem' WHERE id = 'ws_mix'",
+                    [],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "UPDATE workflow_stage SET name = 'My sketches' WHERE id = 'ws_sketch'",
+                    [],
+                )
+                .unwrap();
+            // A custom stage may even reuse a legacy name; it has no built-in
+            // key, so it must never be touched by the seed rename.
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO workflow_stage
+                        (id, name, rank_key, built_in_key, is_terminal, is_archived_stage)
+                     VALUES ('ws_custom', 'ideia', 5, NULL, 0, 0)",
+                    [],
+                )
+                .unwrap();
+            id
+        };
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        let stages = database.list_workflow_stages().unwrap();
+        let by_id = |id: &str| stages.iter().find(|stage| stage.id == id).unwrap();
+        assert_eq!(by_id("ws_idea").name, "Idea");
+        assert_eq!(by_id("ws_sketch").name, "My sketches");
+        assert_eq!(by_id("ws_sketch").built_in_key.as_deref(), Some("sketch"));
+        assert_eq!(by_id("ws_arrangement").name, "Arrangement");
+        assert_eq!(by_id("ws_mix").name, "mixagem");
+        assert_eq!(by_id("ws_mix").built_in_key.as_deref(), Some("mix"));
+        assert_eq!(by_id("ws_finished").name, "Finalized");
+        let custom = by_id("ws_custom");
+        assert_eq!(custom.name, "ideia");
+        assert_eq!(custom.built_in_key, None);
+        assert_eq!(
+            database.get_project_board_state(&project_file_id).unwrap(),
+            ("ws_mix".to_owned(), None)
+        );
+        let custom_again = database.create_workflow_stage("extra").unwrap();
+        assert_eq!(custom_again.built_in_key, None);
     }
 
     #[test]

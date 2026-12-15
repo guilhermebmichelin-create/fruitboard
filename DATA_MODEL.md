@@ -63,7 +63,7 @@ version 18.
 | `metadata_snapshot`      | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload                                                                                                                                                                                 | Device-local private parser history                                              |
 | `analysis_job`           | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                        | Device-local private analysis queue                                              |
 | `workflow_stage`         | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                    | Device-local workflow configuration                                              |
-| `project_board_state`    | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ideia`, unset, none, not-favorite, normal; the Board displays the English names Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts | Device-local manual project state                                                |
+| `project_board_state`    | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts    | Device-local manual project state                                                |
 | `project_note`           | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 11)    |
 | `journal_entry`          | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                                                                                                | Device-local user-authored journal (sync classification is deferred to Phase 11) |
 | `journal_entry_revision` | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry                                                                                                                                                                                           | Device-local journal revision history                                            |
@@ -73,11 +73,14 @@ version 18.
 | `activity_event`         | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
-cell. The seeded stored names are the legacy Portuguese labels (`ideia`,
-`esboço`, `arranjo`, `mix`, `finalizada`); the English-only Board UI displays
-them by stable `built_in_key` as Idea, Sketch, Arrangement, Mix, and Finalized
-whenever the stored name still equals its legacy seed, and shows the stored
-name otherwise. Display mapping never rewrites storage. The Board read model is bounded: a single read returns at most 100 cards
+cell. Those seeds originally stored the legacy Portuguese labels (`ideia`,
+`esboço`, `arranjo`, `mix`, `finalizada`). Migration 019 renames only the
+built-in rows whose stable `built_in_key` maps to an English default and whose
+stored name still equals the exact legacy seed, producing Idea, Sketch,
+Arrangement, Mix, and Finalized; explicit user renames and custom stages are
+left untouched. The English-only Board UI still normalizes the legacy names by
+`built_in_key` for any row not renamed, and shows the stored name otherwise.
+Display mapping never rewrites storage. The Board read model is bounded: a single read returns at most 100 cards
 per effective lane (`BOARD_CARDS_PER_COLUMN_LIMIT`) plus exact per-lane totals,
 and mutation replies read only their one affected card. A missing manual cell
 defaults to `ws_idea` (or to the first remaining stage if `ws_idea` was
@@ -179,7 +182,7 @@ checks the application ID, `user_version`, and the complete ordered ledger,
 then commits all pending SQL, seeds, ledger rows, and the version in one
 IMMEDIATE transaction. Changed history, unrelated databases, and newer schemas
 are refused. Tests upgrade fixtures from every shipped version, v0 through the
-current v18 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
+current v19 (`MIGRATIONS.len()`), and cover preserving roots/preferences,
 converting legacy publication fields with checked bounds, and rolling back
 after a later failure.
 
