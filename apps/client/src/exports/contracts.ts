@@ -68,6 +68,8 @@ export interface ManualDecisionProvenance {
   readonly previousEvidenceSha256?: string | undefined;
   readonly decidedAtMs: number;
   readonly replacesAssociationId?: string | undefined;
+  readonly previousFingerprint?: string | undefined;
+  readonly replacementFingerprint?: string | undefined;
 }
 
 export interface ExportAssociationSuggestion {
@@ -469,6 +471,8 @@ export function parseManualDecisionProvenance(
       "previousAlgorithmVersion",
       "previousEvidenceSha256",
       "replacesAssociationId",
+      "previousFingerprint",
+      "replacementFingerprint",
     ],
   );
   if (record["provenanceVersion"] !== 1)
@@ -476,6 +480,7 @@ export function parseManualDecisionProvenance(
   if (record["source"] !== "explicit_user_action") {
     throw new Error("Bad provenance source.");
   }
+  const action = parseEnum(record["action"], actions);
   const decisionState = parseEnum(
     record["decisionState"],
     new Set(["confirmed", "rejected"] as const),
@@ -506,10 +511,34 @@ export function parseManualDecisionProvenance(
     }
     previousScore = previousScoreValue;
   }
+  const previousFingerprintValue = record["previousFingerprint"];
+  const replacementFingerprintValue = record["replacementFingerprint"];
+  if (action === "replacement_reconfirm") {
+    if (
+      previousFingerprintValue === undefined ||
+      replacementFingerprintValue === undefined ||
+      record["replacesAssociationId"] === undefined
+    ) {
+      throw new Error(
+        "Replacement re-confirmation requires both fingerprints.",
+      );
+    }
+    if (
+      asFingerprint(previousFingerprintValue) ===
+      asFingerprint(replacementFingerprintValue)
+    ) {
+      throw new Error("Replacement fingerprints must differ.");
+    }
+  } else if (
+    previousFingerprintValue !== undefined ||
+    replacementFingerprintValue !== undefined
+  ) {
+    throw new Error("Unexpected replacement fingerprints.");
+  }
   return {
     provenanceVersion: 1,
     source: "explicit_user_action",
-    action: parseEnum(record["action"], actions),
+    action,
     decisionState,
     ...(previousState === undefined ? {} : { previousState }),
     ...(previousOrigin === undefined ? {} : { previousOrigin }),
@@ -534,6 +563,14 @@ export function parseManualDecisionProvenance(
       ? {}
       : {
           replacesAssociationId: asOpaqueId(record["replacesAssociationId"]),
+        }),
+    ...(previousFingerprintValue === undefined
+      ? {}
+      : { previousFingerprint: asFingerprint(previousFingerprintValue) }),
+    ...(replacementFingerprintValue === undefined
+      ? {}
+      : {
+          replacementFingerprint: asFingerprint(replacementFingerprintValue),
         }),
   };
 }

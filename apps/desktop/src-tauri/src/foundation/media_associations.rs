@@ -1577,6 +1577,176 @@ mod tests {
 
     #[cfg(feature = "export-matcher")]
     #[test]
+    fn common_confirmation_does_not_clear_replacement_reconfirmation_through_commands() {
+        use fruitboard_storage::{
+            ExportAssociationPlaybackGate, ExportAssociationState, ExportFormat, ExportObservation,
+        };
+
+        let (_directory, database, root_id, project_file_id) = setup_with_project();
+        let service = Service::new(database.clone());
+        let (commands, _logs) = runtime();
+        let recompute = handle_recompute_export_associations(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1})),
+            2_000,
+        );
+        assert!(matches!(recompute, CommandEnvelope::Ok { .. }));
+        let old = match handle_list_export_associations(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ) {
+            CommandEnvelope::Ok { data, .. } => data.page.items[0].clone(),
+            other => panic!("unexpected list: {other:?}"),
+        };
+        let confirmed = handle_confirm_export_association(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": old.id,
+                "expectedFingerprint": old.fingerprint,
+            })),
+            3_000,
+        );
+        assert!(matches!(confirmed, CommandEnvelope::Ok { .. }));
+        {
+            let mut guard = database.lock().unwrap();
+            let summary = guard
+                .apply_export_enumeration(
+                    &root_id,
+                    &[ExportObservation {
+                        locator: r"Albums\Exports\Song.wav".to_owned(),
+                        locator_key: "v1:s:Albums/s:Exports/s:Song.wav".to_owned(),
+                        display_filename: "Song.wav".to_owned(),
+                        format: ExportFormat::Wav,
+                        byte_size: 2_500_000,
+                        modified_at_ns: 2_500_000_000_000,
+                        identity_volume_serial: "7".to_owned(),
+                        identity_file_id: "99".to_owned(),
+                        hardlink_count: Some(1),
+                        ambiguous_hardlink: false,
+                    }],
+                    4_000,
+                )
+                .unwrap();
+            assert_eq!(summary.replaced, 1);
+        }
+        assert!(matches!(
+            handle_recompute_export_associations(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1})),
+                4_100,
+            ),
+            CommandEnvelope::Ok { data, .. } if data.created == 1
+        ));
+        let items = match handle_list_export_associations(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ) {
+            CommandEnvelope::Ok { data, .. } => data.page.items,
+            other => panic!("unexpected list: {other:?}"),
+        };
+        let old_row = items.iter().find(|item| item.id == old.id).unwrap();
+        let replacement = old_row.replacement.clone().unwrap();
+        let suggestion = items
+            .iter()
+            .find(|item| item.id != old.id && item.state == ExportAssociationState::Suggested)
+            .unwrap()
+            .clone();
+        let common = handle_confirm_export_association(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": suggestion.id,
+                "expectedFingerprint": suggestion.fingerprint,
+            })),
+            5_000,
+        );
+        match common {
+            CommandEnvelope::Ok { data, .. } => {
+                assert_eq!(data.association.state, ExportAssociationState::Confirmed);
+                assert_eq!(
+                    data.association.playback_gate,
+                    ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+                );
+                assert!(data.association.replaces_association_id.is_none());
+                assert_eq!(
+                    data.association
+                        .manual_provenance
+                        .as_ref()
+                        .unwrap()
+                        .previous_fingerprint,
+                    None
+                );
+            }
+            other => panic!("unexpected common confirmation: {other:?}"),
+        }
+        let after_common = match handle_list_export_associations(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ) {
+            CommandEnvelope::Ok { data, .. } => data.page.items,
+            other => panic!("unexpected list: {other:?}"),
+        };
+        let old_after = after_common.iter().find(|item| item.id == old.id).unwrap();
+        assert_eq!(
+            old_after.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert!(
+            old_after
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .is_none()
+        );
+        assert_eq!(
+            after_common
+                .iter()
+                .find(|item| item.id == suggestion.id)
+                .unwrap()
+                .playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        let reconfirmed = handle_reconfirm_replaced_export(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": old.id,
+                "expectedAssociationFingerprint": old.fingerprint,
+                "replacementExportedAudioId": replacement.replacement_exported_audio_id,
+                "expectedReplacementFingerprint": replacement.replacement_fingerprint,
+            })),
+            6_000,
+        );
+        assert!(matches!(
+            reconfirmed,
+            CommandEnvelope::Ok { data, .. }
+                if data.association.id == suggestion.id
+                    && data.association.playback_gate
+                        == ExportAssociationPlaybackGate::ConfirmedCurrent
+        ));
+    }
+
+    #[cfg(feature = "export-matcher")]
+    #[test]
     fn busy_gate_and_cursor_errors_stay_fixed() {
         let (_directory, database, _root_id, _project_file_id) = setup_with_project();
         let service = Service::new(database);

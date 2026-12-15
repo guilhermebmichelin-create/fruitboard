@@ -100,6 +100,16 @@ export function makeAssociation(
         ...(base.replacesAssociationId === null
           ? {}
           : { replacesAssociationId: base.replacesAssociationId }),
+        ...(action === "replacement_reconfirm" &&
+        base.replacesAssociationId !== null
+          ? {
+              previousFingerprint:
+                base.fingerprint === TEST_FINGERPRINT_A
+                  ? TEST_FINGERPRINT_B
+                  : TEST_FINGERPRINT_A,
+              replacementFingerprint: base.fingerprint,
+            }
+          : {}),
       },
       playbackGate:
         overrides.playbackGate ??
@@ -230,6 +240,32 @@ export function createFakeExportAssociationsAdapter(
     return updated;
   };
 
+  const hasPendingReplacementReconfirmation = (
+    row: ExportAssociationSummary,
+  ): boolean => {
+    const previous = associations.find(
+      (candidate) =>
+        candidate.id !== row.id &&
+        candidate.state === "confirmed" &&
+        candidate.replacement?.replacementExportedAudioId ===
+          row.exportedAudioId,
+    );
+    if (previous?.replacement === null || previous?.replacement === undefined) {
+      return false;
+    }
+    const provenance = row.manualProvenance;
+    const valid =
+      row.state === "confirmed" &&
+      row.replacesAssociationId === previous.id &&
+      provenance?.action === "replacement_reconfirm" &&
+      provenance.replacesAssociationId === previous.id &&
+      provenance.previousFingerprint ===
+        previous.replacement.previousFingerprint &&
+      provenance.replacementFingerprint ===
+        previous.replacement.replacementFingerprint;
+    return !valid;
+  };
+
   const decide = (
     id: string,
     expectedFingerprint: string,
@@ -254,16 +290,22 @@ export function createFakeExportAssociationsAdapter(
         ? {}
         : { replacesAssociationId: current.replacesAssociationId }),
     };
-    return replace({
+    const candidate: ExportAssociationSummary = {
       ...current,
       state: decision,
       manualOverrideAtMs: decidedAtMs,
       manualProvenance: provenance,
       updatedAtMs: decidedAtMs,
+    };
+    const pendingReconfirmation =
+      decision === "confirmed" &&
+      hasPendingReplacementReconfirmation(candidate);
+    return replace({
+      ...candidate,
       playbackGate:
         decision === "rejected"
           ? "not_confirmed"
-          : current.replacement !== null
+          : pendingReconfirmation || current.replacement !== null
             ? "replacement_reconfirmation_required"
             : current.presence === "present" && !current.retired
               ? "confirmed_current"
@@ -335,6 +377,11 @@ export function createFakeExportAssociationsAdapter(
             "manual_associate",
           );
         }
+        const prior = associations.find(
+          (entry) =>
+            entry.state === "confirmed" &&
+            entry.replacement?.replacementExportedAudioId === exportedAudioId,
+        );
         const decidedAtMs = now();
         const created = makeAssociation({
           id: nextId("manual"),
@@ -352,13 +399,18 @@ export function createFakeExportAssociationsAdapter(
             action: "manual_associate",
             decisionState: "confirmed",
             decidedAtMs,
+            ...(prior === undefined ? {} : { replacesAssociationId: prior.id }),
           },
+          replacesAssociationId: prior?.id ?? null,
           fingerprint: candidate.fingerprint,
           presence: candidate.presence,
           ambiguousHardlink: candidate.ambiguousHardlink,
-          playbackGate: candidate.ambiguousHardlink
-            ? "refused_ambiguous_hardlink"
-            : "confirmed_current",
+          playbackGate:
+            prior !== undefined
+              ? "replacement_reconfirmation_required"
+              : candidate.ambiguousHardlink
+                ? "refused_ambiguous_hardlink"
+                : "confirmed_current",
           createdAtMs: decidedAtMs,
           updatedAtMs: decidedAtMs,
         });
@@ -392,23 +444,45 @@ export function createFakeExportAssociationsAdapter(
         );
         let confirmed: ExportAssociationSummary;
         if (existing !== undefined) {
-          confirmed = decide(
-            existing.id,
-            existing.fingerprint,
-            "confirmed",
-            "replacement_reconfirm",
-          );
-          if (confirmed.replacesAssociationId === null) {
+          const alreadyConfirmed =
+            existing.state === "confirmed" &&
+            existing.replacesAssociationId === old.id &&
+            existing.manualProvenance?.action === "replacement_reconfirm" &&
+            existing.manualProvenance.replacesAssociationId === old.id &&
+            existing.manualProvenance.previousFingerprint ===
+              old.replacement.previousFingerprint &&
+            existing.manualProvenance.replacementFingerprint ===
+              old.replacement.replacementFingerprint;
+          if (alreadyConfirmed) {
+            confirmed = existing;
+          } else {
+            const decidedAtMs = now();
             confirmed = replace({
-              ...confirmed,
+              ...existing,
+              state: "confirmed",
+              manualOverrideAtMs: decidedAtMs,
+              manualProvenance: {
+                provenanceVersion: 1,
+                source: "explicit_user_action",
+                action: "replacement_reconfirm",
+                decisionState: "confirmed",
+                previousState: existing.state,
+                previousOrigin: existing.origin,
+                decidedAtMs,
+                replacesAssociationId: old.id,
+                previousFingerprint: old.replacement.previousFingerprint,
+                replacementFingerprint: old.replacement.replacementFingerprint,
+              },
               replacesAssociationId: old.id,
-              manualProvenance:
-                confirmed.manualProvenance === null
-                  ? null
-                  : {
-                      ...confirmed.manualProvenance,
-                      replacesAssociationId: old.id,
-                    },
+              fingerprint: old.replacement.replacementFingerprint,
+              presence: old.replacement.replacementPresence,
+              retired: old.replacement.replacementRetired,
+              ambiguousHardlink: old.replacement.replacementAmbiguousHardlink,
+              playbackGate:
+                old.replacement.replacementPresence === "present"
+                  ? "confirmed_current"
+                  : "subject_unavailable",
+              updatedAtMs: decidedAtMs,
             });
           }
         } else {
@@ -432,6 +506,8 @@ export function createFakeExportAssociationsAdapter(
               previousOrigin: old.origin,
               decidedAtMs,
               replacesAssociationId: old.id,
+              previousFingerprint: old.replacement.previousFingerprint,
+              replacementFingerprint: old.replacement.replacementFingerprint,
             },
             replacesAssociationId: old.id,
             fingerprint: old.replacement.replacementFingerprint,

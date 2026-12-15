@@ -161,10 +161,30 @@ pub struct ManualDecisionProvenance {
     pub decided_at_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces_association_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_fingerprint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement_fingerprint: Option<String>,
 }
 
 impl ManualDecisionProvenance {
     fn validate(&self, expected_state: ExportAssociationState, manual_ms: Option<i64>) -> bool {
+        let replacement_link_valid = if self.action == ManualDecisionAction::ReplacementReconfirm {
+            self.replaces_association_id
+                .as_deref()
+                .is_some_and(valid_opaque_id)
+                && self
+                    .previous_fingerprint
+                    .as_deref()
+                    .is_some_and(valid_fingerprint)
+                && self
+                    .replacement_fingerprint
+                    .as_deref()
+                    .is_some_and(valid_fingerprint)
+                && self.previous_fingerprint != self.replacement_fingerprint
+        } else {
+            self.previous_fingerprint.is_none() && self.replacement_fingerprint.is_none()
+        };
         self.provenance_version == 1
             && self.source == ManualDecisionSource::ExplicitUserAction
             && self.decision_state == expected_state
@@ -185,6 +205,7 @@ impl ManualDecisionProvenance {
                 .replaces_association_id
                 .as_deref()
                 .is_none_or(valid_opaque_id)
+            && replacement_link_valid
     }
 }
 
@@ -369,6 +390,11 @@ struct SubjectLocation {
 
 struct CandidateLocation {
     fingerprint: String,
+}
+
+struct ReconfirmationFingerprints {
+    previous: String,
+    replacement: String,
 }
 
 fn valid_opaque_id(value: &str) -> bool {
@@ -752,6 +778,7 @@ fn build_provenance(
     previous_evidence_sha256: Option<String>,
     decided_at_ms: i64,
     replaces_association_id: Option<String>,
+    reconfirmation: Option<&ReconfirmationFingerprints>,
 ) -> Result<ManualDecisionProvenance> {
     let (previous_state, previous_origin, previous_score, previous_algorithm_version) =
         match previous {
@@ -766,6 +793,17 @@ fn build_provenance(
             ),
             None => (None, None, None, None),
         };
+    let (previous_fingerprint, replacement_fingerprint) = match (action, reconfirmation) {
+        (ManualDecisionAction::ReplacementReconfirm, Some(fingerprints)) => (
+            Some(fingerprints.previous.clone()),
+            Some(fingerprints.replacement.clone()),
+        ),
+        (ManualDecisionAction::ReplacementReconfirm, None) => {
+            return Err(StorageError::InvalidSchema);
+        }
+        (_, Some(_)) => return Err(StorageError::InvalidSchema),
+        (_, None) => (None, None),
+    };
     let provenance = ManualDecisionProvenance {
         provenance_version: 1,
         source: ManualDecisionSource::ExplicitUserAction,
@@ -778,11 +816,40 @@ fn build_provenance(
         previous_evidence_sha256,
         decided_at_ms,
         replaces_association_id,
+        previous_fingerprint,
+        replacement_fingerprint,
     };
     if !provenance.validate(decision_state, Some(decided_at_ms)) {
         return Err(StorageError::InvalidSchema);
     }
     Ok(provenance)
+}
+
+fn row_is_valid_reconfirmation(
+    row: &StoredAssociation,
+    previous_association_id: &str,
+    previous_fingerprint: &str,
+    replacement_fingerprint: &str,
+) -> bool {
+    if row.state != ExportAssociationState::Confirmed
+        || row.replaces_association_id.as_deref() != Some(previous_association_id)
+    {
+        return false;
+    }
+    let Some(json) = row.manual_provenance_json.as_deref() else {
+        return false;
+    };
+    if json.len() > MAX_MANUAL_PROVENANCE_BYTES {
+        return false;
+    }
+    let Ok(provenance) = serde_json::from_str::<ManualDecisionProvenance>(json) else {
+        return false;
+    };
+    provenance.validate(row.state, row.manual_override_at_ms)
+        && provenance.action == ManualDecisionAction::ReplacementReconfirm
+        && provenance.replaces_association_id.as_deref() == Some(previous_association_id)
+        && provenance.previous_fingerprint.as_deref() == Some(previous_fingerprint)
+        && provenance.replacement_fingerprint.as_deref() == Some(replacement_fingerprint)
 }
 
 fn append_decision_history(
@@ -844,14 +911,17 @@ fn transition_existing_manual(
     action: ManualDecisionAction,
     target_state: ExportAssociationState,
     requested_replaces_id: Option<&str>,
+    reconfirmation: Option<&ReconfirmationFingerprints>,
     now_ms: i64,
 ) -> Result<StoredAssociation> {
     if target_state == ExportAssociationState::Suggested {
         return Err(StorageError::InvalidSchema);
     }
-    if row.state == target_state {
+    if row.state == target_state && action != ManualDecisionAction::ReplacementReconfirm {
         // Repeated identical explicit decision: idempotent no-op with the
-        // original timestamp and provenance preserved.
+        // original timestamp and provenance preserved. Replacement
+        // re-confirmation is handled below so a plain confirmed row can be
+        // upgraded with the explicit replacement link and both fingerprints.
         return Ok(row.clone());
     }
     if row
@@ -862,10 +932,15 @@ fn transition_existing_manual(
     }
     let previous_evidence_sha256 = (row.origin == ExportAssociationOrigin::Suggestion)
         .then(|| evidence_sha256(&row.evidence_json));
-    let replaces_association_id = row
-        .replaces_association_id
-        .clone()
-        .or_else(|| requested_replaces_id.map(str::to_owned));
+    let replaces_association_id = if action == ManualDecisionAction::ReplacementReconfirm {
+        requested_replaces_id
+            .map(str::to_owned)
+            .or_else(|| row.replaces_association_id.clone())
+    } else {
+        row.replaces_association_id
+            .clone()
+            .or_else(|| requested_replaces_id.map(str::to_owned))
+    };
     let provenance = build_provenance(
         action,
         target_state,
@@ -873,6 +948,7 @@ fn transition_existing_manual(
         previous_evidence_sha256.clone(),
         now_ms,
         replaces_association_id.clone(),
+        reconfirmation,
     )?;
     let provenance_json =
         serde_json::to_string(&provenance).map_err(|_| StorageError::InvalidSchema)?;
@@ -908,6 +984,7 @@ fn transition_existing_manual(
     load_association_by_id(transaction, &row.id)?.ok_or(StorageError::Conflict)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn insert_manual_association(
     transaction: &Transaction<'_>,
     project_file_id: &str,
@@ -915,6 +992,7 @@ fn insert_manual_association(
     action: ManualDecisionAction,
     origin: ExportAssociationOrigin,
     replaces_association_id: Option<&str>,
+    reconfirmation: Option<&ReconfirmationFingerprints>,
     now_ms: i64,
 ) -> Result<StoredAssociation> {
     let target_state = action.decision_state();
@@ -934,6 +1012,7 @@ fn insert_manual_association(
         None,
         now_ms,
         replaces_association_id.map(str::to_owned),
+        reconfirmation,
     )?;
     let provenance_json =
         serde_json::to_string(&provenance).map_err(|_| StorageError::InvalidSchema)?;
@@ -1018,16 +1097,21 @@ fn load_replacement_summary(
         .ok_or(StorageError::InvalidSchema)?;
     validate_display_filename(&replacement_display_filename)
         .map_err(|_| StorageError::InvalidSchema)?;
+    let previous_subject = load_subject_location(connection, &row.exported_audio_id)?;
+    if previous_subject.fingerprint != previous_fingerprint {
+        return Err(StorageError::InvalidSchema);
+    }
     let replacement_location = load_subject_location(connection, &replacement_exported_audio_id)?;
     if replacement_location.fingerprint != replacement_fingerprint {
         return Err(StorageError::InvalidSchema);
     }
-    let reconfirmed_by_association_id: Option<String> = connection
+    let confirmed_candidate_id: Option<String> = connection
         .query_row(
             "SELECT id FROM export_association
              WHERE project_file_id = ?1
                AND exported_audio_id = ?2
                AND state = 'confirmed'
+               AND replaces_association_id = ?3
                AND id <> ?3
              ORDER BY updated_at_ms DESC, id COLLATE BINARY DESC
              LIMIT 1",
@@ -1039,6 +1123,20 @@ fn load_replacement_summary(
             |row| row.get(0),
         )
         .optional()?;
+    let reconfirmed_by_association_id = match confirmed_candidate_id {
+        Some(candidate_id) => {
+            let candidate = load_association_by_id(connection, &candidate_id)?
+                .ok_or(StorageError::InvalidSchema)?;
+            row_is_valid_reconfirmation(
+                &candidate,
+                &row.id,
+                &previous_fingerprint,
+                &replacement_fingerprint,
+            )
+            .then_some(candidate_id)
+        }
+        None => None,
+    };
     Ok(Some(ExportAssociationReplacement {
         replacement_exported_audio_id,
         replacement_display_filename,
@@ -1052,6 +1150,57 @@ fn load_replacement_summary(
         detected_at_ms,
         reconfirmed_by_association_id,
     }))
+}
+
+fn replacement_reconfirmation_pending(
+    connection: &rusqlite::Connection,
+    row: &StoredAssociation,
+) -> Result<bool> {
+    let predecessor = connection
+        .query_row(
+            "SELECT previous_exported_audio_id, previous_fingerprint,
+                    replacement_fingerprint
+             FROM export_replacement
+             WHERE replacement_exported_audio_id = ?1
+             ORDER BY detected_at_ms DESC, id COLLATE BINARY DESC
+             LIMIT 1",
+            [&row.exported_audio_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((previous_exported_audio_id, previous_fingerprint, replacement_fingerprint)) =
+        predecessor
+    else {
+        return Ok(false);
+    };
+    let previous_association_id: Option<String> = connection
+        .query_row(
+            "SELECT id FROM export_association
+             WHERE project_file_id = ?1
+               AND exported_audio_id = ?2
+               AND state = 'confirmed'
+               AND id <> ?3
+             ORDER BY id COLLATE BINARY
+             LIMIT 1",
+            params![&row.project_file_id, &previous_exported_audio_id, &row.id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(previous_association_id) = previous_association_id else {
+        return Ok(false);
+    };
+    Ok(!row_is_valid_reconfirmation(
+        row,
+        &previous_association_id,
+        &previous_fingerprint,
+        &replacement_fingerprint,
+    ))
 }
 
 fn build_summary(
@@ -1156,9 +1305,10 @@ fn build_summary(
     }
     let subject = load_subject_location(connection, &row.exported_audio_id)?;
     let replacement = load_replacement_summary(connection, row)?;
+    let predecessor_reconfirmation_pending = replacement_reconfirmation_pending(connection, row)?;
     let playback_gate = if row.state != ExportAssociationState::Confirmed {
         ExportAssociationPlaybackGate::NotConfirmed
-    } else if replacement.is_some() {
+    } else if replacement.is_some() || predecessor_reconfirmation_pending {
         ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
     } else if !subject.root_authorized
         || subject.retired
@@ -1390,7 +1540,15 @@ impl Database {
             if subject.fingerprint != expected_fingerprint {
                 return Err(StorageError::Conflict);
             }
-            transition_existing_manual(transaction, &row, action, decision_state, None, now_ms)?;
+            transition_existing_manual(
+                transaction,
+                &row,
+                action,
+                decision_state,
+                None,
+                None,
+                now_ms,
+            )?;
             Ok(())
         })?;
         let row = load_association_by_id(&self.connection, association_id)?
@@ -1466,6 +1624,7 @@ impl Database {
                     ManualDecisionAction::ManualAssociate,
                     ExportAssociationState::Confirmed,
                     None,
+                    None,
                     now_ms,
                 )?;
                 return Ok(updated.id);
@@ -1492,6 +1651,7 @@ impl Database {
                 ManualDecisionAction::ManualAssociate,
                 ExportAssociationOrigin::ManualAssociation,
                 prior_association_id.as_deref(),
+                None,
                 now_ms,
             )?;
             Ok(inserted.id)
@@ -1554,17 +1714,30 @@ impl Database {
             if replacement_candidate.fingerprint != expected_replacement_fingerprint {
                 return Err(StorageError::Conflict);
             }
+            let fingerprints = ReconfirmationFingerprints {
+                previous: expected_association_fingerprint.to_owned(),
+                replacement: expected_replacement_fingerprint.to_owned(),
+            };
             if let Some(existing) = load_association_by_pair(
                 transaction,
                 &old.project_file_id,
                 replacement_exported_audio_id,
             )? {
+                if row_is_valid_reconfirmation(
+                    &existing,
+                    &old.id,
+                    expected_association_fingerprint,
+                    expected_replacement_fingerprint,
+                ) {
+                    return Ok(existing.id);
+                }
                 let updated = transition_existing_manual(
                     transaction,
                     &existing,
                     ManualDecisionAction::ReplacementReconfirm,
                     ExportAssociationState::Confirmed,
                     Some(&old.id),
+                    Some(&fingerprints),
                     now_ms,
                 )?;
                 return Ok(updated.id);
@@ -1576,6 +1749,7 @@ impl Database {
                 ManualDecisionAction::ReplacementReconfirm,
                 ExportAssociationOrigin::ReplacementReconfirmation,
                 Some(&old.id),
+                Some(&fingerprints),
                 now_ms,
             )?;
             Ok(inserted.id)
@@ -2521,6 +2695,215 @@ mod tests {
         );
         assert!(remaining.items.iter().all(|item| item.id != suggested.id));
         assert_eq!(fs::read(&sentinel).unwrap(), sentinel_before);
+    }
+
+    #[test]
+    fn common_confirmation_does_not_clear_replacement_reconfirmation_pending_state() {
+        let (_directory, mut database, root) = setup();
+        let original = observation(r"Albums\Exports\Song.wav", "61", 2_000_000);
+        database
+            .apply_export_enumeration(&root.id, &[original], 1_000)
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let old = database
+            .list_export_associations(10, None)
+            .unwrap()
+            .items
+            .remove(0);
+        let old_confirmed = database
+            .confirm_export_association(&old.id, &old.fingerprint, 3_000)
+            .unwrap();
+        assert_eq!(
+            old_confirmed.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+
+        let mut replacement = observation(r"Albums\Exports\Song.wav", "62", 2_500_000);
+        replacement.modified_at_ns = 2_500_000_000_000;
+        let applied = database
+            .apply_export_enumeration(&root.id, &[replacement], 4_000)
+            .unwrap();
+        assert_eq!(applied.replaced, 1);
+        let recomputed = database.recompute_export_associations(4_100).unwrap();
+        assert_eq!(recomputed.created, 1);
+
+        let listed = database.list_export_associations(10, None).unwrap();
+        let old_before = listed.items.iter().find(|item| item.id == old.id).unwrap();
+        let suggestion = listed
+            .items
+            .iter()
+            .find(|item| item.id != old.id && item.state == ExportAssociationState::Suggested)
+            .unwrap()
+            .clone();
+        let replacement_info = old_before.replacement.clone().unwrap();
+        assert_eq!(
+            old_before.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert!(replacement_info.reconfirmed_by_association_id.is_none());
+
+        // Common confirmation of a replacement suggestion is still an
+        // explicit confirmed state, but it is not linked to the previous
+        // association or both fingerprints and must not clear pending
+        // replacement re-confirmation.
+        let common_confirmed = database
+            .confirm_export_association(&suggestion.id, &suggestion.fingerprint, 5_000)
+            .unwrap();
+        assert_eq!(common_confirmed.state, ExportAssociationState::Confirmed);
+        assert_eq!(common_confirmed.replaces_association_id, None);
+        let common_provenance = common_confirmed.manual_provenance.as_ref().unwrap();
+        assert_eq!(common_provenance.action, ManualDecisionAction::Confirm);
+        assert_eq!(common_provenance.previous_fingerprint, None);
+        assert_eq!(common_provenance.replacement_fingerprint, None);
+        assert_eq!(
+            common_confirmed.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        let common_history = database
+            .list_export_association_decisions(&suggestion.id)
+            .unwrap();
+        assert_eq!(common_history.len(), 1);
+        assert_eq!(common_history[0].action, ManualDecisionAction::Confirm);
+
+        let after_common = database.list_export_associations(10, None).unwrap();
+        let old_after_common = after_common
+            .items
+            .iter()
+            .find(|item| item.id == old.id)
+            .unwrap();
+        assert_eq!(
+            old_after_common.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+        assert!(
+            old_after_common
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .is_none(),
+            "plain confirmation must not clear re-confirmation pending"
+        );
+        assert_eq!(old_after_common.manual_override_at_ms, Some(3_000));
+        assert_eq!(
+            old_after_common.manual_provenance,
+            old_confirmed.manual_provenance
+        );
+        let common_after_common = after_common
+            .items
+            .iter()
+            .find(|item| item.id == suggestion.id)
+            .unwrap();
+        assert_eq!(
+            common_after_common.playback_gate,
+            ExportAssociationPlaybackGate::ReplacementReconfirmationRequired
+        );
+
+        // Only the explicit replacement re-confirmation flow, linked to the
+        // old association and both fingerprints, clears the pending state.
+        let reconfirmed = database
+            .reconfirm_replaced_export(
+                &old.id,
+                &old.fingerprint,
+                &replacement_info.replacement_exported_audio_id,
+                &replacement_info.replacement_fingerprint,
+                6_000,
+            )
+            .unwrap();
+        assert_eq!(reconfirmed.id, common_confirmed.id);
+        assert_eq!(reconfirmed.state, ExportAssociationState::Confirmed);
+        assert_eq!(reconfirmed.origin, ExportAssociationOrigin::Suggestion);
+        assert_eq!(
+            reconfirmed.replaces_association_id.as_deref(),
+            Some(old.id.as_str())
+        );
+        let reconfirmed_provenance = reconfirmed.manual_provenance.as_ref().unwrap();
+        assert_eq!(
+            reconfirmed_provenance.action,
+            ManualDecisionAction::ReplacementReconfirm
+        );
+        assert_eq!(
+            reconfirmed_provenance.previous_fingerprint.as_deref(),
+            Some(old.fingerprint.as_str())
+        );
+        assert_eq!(
+            reconfirmed_provenance.replacement_fingerprint.as_deref(),
+            Some(replacement_info.replacement_fingerprint.as_str())
+        );
+        assert_eq!(
+            reconfirmed_provenance.replaces_association_id.as_deref(),
+            Some(old.id.as_str())
+        );
+        assert_eq!(
+            reconfirmed.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+        let history_after_reconfirm = database
+            .list_export_association_decisions(&suggestion.id)
+            .unwrap();
+        assert_eq!(history_after_reconfirm.len(), 2);
+        assert_eq!(
+            history_after_reconfirm[0].action,
+            ManualDecisionAction::Confirm
+        );
+        assert_eq!(
+            history_after_reconfirm[1].action,
+            ManualDecisionAction::ReplacementReconfirm
+        );
+        assert_eq!(
+            history_after_reconfirm[1]
+                .provenance
+                .previous_fingerprint
+                .as_deref(),
+            Some(old.fingerprint.as_str())
+        );
+        assert_eq!(
+            history_after_reconfirm[1]
+                .provenance
+                .replacement_fingerprint
+                .as_deref(),
+            Some(replacement_info.replacement_fingerprint.as_str())
+        );
+
+        let after_reconfirm = database.list_export_associations(10, None).unwrap();
+        let old_after_reconfirm = after_reconfirm
+            .items
+            .iter()
+            .find(|item| item.id == old.id)
+            .unwrap();
+        assert_eq!(
+            old_after_reconfirm
+                .replacement
+                .as_ref()
+                .unwrap()
+                .reconfirmed_by_association_id
+                .as_deref(),
+            Some(common_confirmed.id.as_str())
+        );
+        assert_eq!(old_after_reconfirm.manual_override_at_ms, Some(3_000));
+        assert_eq!(
+            old_after_reconfirm.manual_provenance,
+            old_confirmed.manual_provenance
+        );
+
+        // Repeated re-confirmation is idempotent and does not append history.
+        let repeated = database
+            .reconfirm_replaced_export(
+                &old.id,
+                &old.fingerprint,
+                &replacement_info.replacement_exported_audio_id,
+                &replacement_info.replacement_fingerprint,
+                9_000,
+            )
+            .unwrap();
+        assert_eq!(repeated, reconfirmed);
+        assert_eq!(
+            database
+                .list_export_association_decisions(&suggestion.id)
+                .unwrap()
+                .len(),
+            2
+        );
     }
 
     #[test]

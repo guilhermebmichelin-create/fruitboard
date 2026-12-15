@@ -779,7 +779,8 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   `replacement_reconfirmation`), nullable bounded `manual_provenance_json`
   (valid JSON, at most 4096 bytes, deterministic `provenanceVersion: 1`
   payload with fixed action/state/origin codes, prior decision metadata,
-  previous evidence SHA-256, timestamp, and replacement link only), and a
+  previous evidence SHA-256, timestamp, replacement link, and both previous and
+  replacement fingerprints for `replacement_reconfirm` decisions only), and a
   nullable opaque `replaces_association_id` historical link (no foreign-key
   cascade; removing the old row leaves newer association history intact). New immutable
   `export_association_decision` rows record each revision's action, previous
@@ -800,9 +801,16 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   accepts no path or directory search and performs no filesystem I/O.
   `Database::reconfirm_replaced_export` requires a confirmed historical
   association, a recorded changed-identity/fingerprint replacement, active
-  present replacement candidate, and both expected fingerprints; it leaves the
-  old association/manual decision/history intact and creates or confirms a new
-  row linked with `replaces_association_id`. `Database::remove_export_association`
+  present replacement candidate, and both expected fingerprints; it records
+  `replaces_association_id` plus both previous and replacement fingerprints in
+  the decision provenance, leaves the old association/manual decision/history
+  intact, and upgrades or creates the replacement association in one short
+  transaction. Common confirmation of a replacement suggestion remains a
+  `confirmed` row but does not clear pending replacement re-confirmation and
+  does not become `confirmed_current`; pending state clears only when a
+  confirmed association for the replacement is linked to the previous
+  association and records both fingerprints via `replacement_reconfirm`.
+  `Database::remove_export_association`
   deletes only the association row and its decision state, never `exported_audio`,
   `export_location`, roots, or the audio file. Matcher recomputation still
   updates only `suggested` rows, so manual decisions and rejection memory

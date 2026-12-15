@@ -317,8 +317,11 @@ has a replaced identity reports playback gate
 `replacement_reconfirmation_required`; explicit
 `reconfirm_replaced_export` verifies both stored fingerprints and the active
 present replacement candidate, preserves the old row untouched, and creates or
-confirms a new association linked by `replaces_association_id` with provenance
-action `replacement_reconfirm`. Playback gate values are fixed
+upgrades a new association linked by `replaces_association_id` with provenance
+action `replacement_reconfirm` recording both previous and replacement
+fingerprints. Common confirmation of a replacement suggestion does not clear
+this pending state and keeps the replacement gate non-current; only the linked
+`replacement_reconfirm` decision with both fingerprints clears it. Playback gate values are fixed
 (`not_confirmed`, `replacement_reconfirmation_required`,
 `subject_unavailable`, `refused_ambiguous_hardlink`, `confirmed_current`);
 they are not a media-read grant or playback capability, and #506 still owns
