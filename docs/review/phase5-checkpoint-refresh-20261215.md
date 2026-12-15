@@ -8,11 +8,11 @@ product code changed.**
 - Scope authority: `ROADMAP.md:305-317`, Phase 5 "Project management" items
   1-9.
 - Verified boundary: `origin/main` at
-  `e9138e3fed243288af4b5e85766062f6f9a91018`
-  (`docs(phase8): record 2026-12-15 owner decisions (#512)`).
-- Worktree: `t3/refresh-phase5-checkpoint`, freshly checked out from
-  `origin/main` above, with only this new review document added. No code,
-  migration, test, or config file was modified.
+  `fdc44fd10b0927078efd0c211bcf935ec868a5f1`
+  (`docs(review): add design-lead visual checklist for proposal 4 (#516)`).
+- Worktree: `t3/refresh-phase5-checkpoint`, rebased onto `origin/main` above,
+  with only this new review document added. No code, migration, test, or config
+  file was modified.
 - Previous checkpoint:
   `docs/notes/phase-5/backup-recovery-checkpoint.md` (#483). It was gathered
   on `main` at `ff1e552` and its sections "Workflows listed in the task brief
@@ -31,36 +31,39 @@ pnpm `11.25.0`; Cargo/Rust `1.98.1` (the repository-pinned toolchain);
 Storage preflight:
 
 ```text
-node scripts/preflight-build-storage.mjs --source <worktree> --build <validation-cache-root>/current-validation --cache <validation-cache-root>/current-validation --evidence <evidence-root> --estimated-output-gib 2
+node scripts/preflight-build-storage.mjs --source <worktree> --build <validation-cache-root>/current-validation --cache <validation-cache-root>/current-validation --evidence <evidence-root> --estimated-output-gib 1.5
 ```
 
-Outcome: capacity check passed (`C:` available 33.92 GiB, estimated output
-2.00 GiB, remaining 31.92 GiB against the 30.00 GiB reserve), but the
+Outcome: capacity check passed (`C:` available 31.91 GiB, estimated output
+1.50 GiB, remaining 30.41 GiB against the 30.00 GiB reserve), but the
 pre-existing cache contains Cargo-internal hardlink aliases, so the cache was
-not certified isolated. The cache was reused sequentially in place under this
-task's ownership (`t3/refresh-phase5-checkpoint`), with no concurrent Cargo
-build. No cache cleanup was performed.
+not certified isolated. Before the preflight, obsolete compiler intermediates
+were reclaimed to restore the 30 GiB reserve: the validation cache's `release`
+and `debug/incremental` outputs and the `target/` directories of three clean
+worktrees for already-merged Phase 5 branches. Debug dependency artifacts were
+retained. The cache was reused sequentially in place under this task's
+ownership (`t3/refresh-phase5-checkpoint`), with no concurrent Cargo build.
 
 Test commands and exact results:
 
 | Command | Result |
 | --- | --- |
-| `cargo test -p fruitboard-storage --locked` | 152 passed, 0 failed; 0 doc-tests |
-| `cargo test -p fruitboard-storage --locked board::` | 21 passed, 0 failed (131 filtered) |
-| `cargo test -p fruitboard-storage --locked journal::` | 5 passed, 0 failed (147 filtered) |
-| `cargo test -p fruitboard-storage --locked tasks::` | 6 passed, 0 failed (146 filtered) |
-| `cargo test -p fruitboard-storage --locked activity::` | 7 passed, 0 failed (145 filtered) |
-| `cargo test -p fruitboard-storage --locked backup` | 9 passed, 0 failed (143 filtered) |
-| `cargo test -p fruitboard-storage --locked recovery` | 13 passed, 0 failed (139 filtered) |
-| `cargo test -p fruitboard-desktop --locked` | 67 passed, 0 failed; 0 doc-tests |
-| `cargo test -p fruitboard-desktop --locked foundation::board` | 7 passed, 0 failed (60 filtered) |
-| `cargo test -p fruitboard-desktop --locked foundation::journal` | 2 passed, 0 failed (65 filtered) |
-| `cargo test -p fruitboard-desktop --locked foundation::tasks` | 2 passed, 0 failed (65 filtered) |
-| `cargo test -p fruitboard-desktop --locked foundation::activity` | 2 passed, 0 failed (65 filtered) |
+| `cargo test -p fruitboard-storage --locked` | 157 passed, 0 failed; 0 doc-tests |
+| `cargo test -p fruitboard-storage --locked board::` | 21 passed, 0 failed (136 filtered) |
+| `cargo test -p fruitboard-storage --locked journal::` | 5 passed, 0 failed (152 filtered) |
+| `cargo test -p fruitboard-storage --locked tasks::` | 6 passed, 0 failed (151 filtered) |
+| `cargo test -p fruitboard-storage --locked activity::` | 7 passed, 0 failed (150 filtered) |
+| `cargo test -p fruitboard-storage --locked backup` | 10 passed, 0 failed (147 filtered) |
+| `cargo test -p fruitboard-storage --locked recovery` | 14 passed, 0 failed (143 filtered) |
+| `cargo test -p fruitboard-desktop --locked` | 69 passed, 0 failed; 0 doc-tests |
+| `cargo test -p fruitboard-desktop --locked foundation::board` | 7 passed, 0 failed (62 filtered) |
+| `cargo test -p fruitboard-desktop --locked foundation::journal` | 2 passed, 0 failed (67 filtered) |
+| `cargo test -p fruitboard-desktop --locked foundation::tasks` | 2 passed, 0 failed (67 filtered) |
+| `cargo test -p fruitboard-desktop --locked foundation::activity` | 2 passed, 0 failed (67 filtered) |
 | `pnpm --filter @fruitboard/client test` | 48 files, 645 tests passed; exit 0 |
 | `pnpm --filter @fruitboard/client typecheck` | exit 0 |
 | `pnpm --filter @fruitboard/client lint` | exit 0 |
-| `node --test tests/desktop-boundary.test.mjs` | 9 passed, 0 failed |
+| `node --test tests/desktop-boundary.test.mjs` | 11 passed, 0 failed |
 | `pnpm lint:docs` | passed (exit 0) |
 | `pnpm privacy:check` | passed (exit 0) |
 
@@ -121,7 +124,7 @@ reported 21 passed, including `seeds_five_stable_stages_idempotently`
 (`board.rs:2357`). Desktop `foundation::board` reported 7 passed;
 `pnpm --filter @fruitboard/client test` reported 48 files, 645 tests passed,
 including `BoardSettings.test.tsx`; `node --test
-tests/desktop-boundary.test.mjs` passed all 9 boundary checks, including
+tests/desktop-boundary.test.mjs` passed all 11 boundary checks, including
 native command/permission alignment.
 
 Gaps and deferred notes: `is_archived_stage` is stored but deliberately not
@@ -167,11 +170,11 @@ desktop suite included board move/persistence tests in the 7
 Gaps and deferred notes: pointer/mouse HTML5 drag-and-drop only; touch drag is
 deferred and the Advance button remains the narrow-layout path
 (`docs/review/board-drag-drop/README.md:60-63`). The 2026-12-14 accessibility
-audit records open Board progress-save focus (A11Y-01,
+audit records Board progress-save focus (A11Y-01,
 `docs/review/a11y-audit-20261214.md:73-76`) and Board filter/no-match
 announcement (A11Y-09, `docs/review/a11y-audit-20261214.md:314-338`) findings
-for this slice; Gaps found #3 lists all open Board-related audit findings. None
-is fixed by this docs-only checkpoint.
+for this slice; Gaps found #3 lists all Board-related audit findings and their
+current merged-guide statuses. None is fixed by this docs-only checkpoint.
 
 ### Items 3-4: Quick fields (rating, priority, favorite, disposition, progress) and tags/combined filters (#472, #469)
 
@@ -417,7 +420,7 @@ deferred (`docs/review/activity-timeline/README.md:122-129`).
 
 Spec: Phase 5 item 9 (`ROADMAP.md:317`). The #483 note is at
 `docs/notes/phase-5/backup-recovery-checkpoint.md`; this section records what
-is verified now on `e9138e3`.
+is verified now on `fdc44fd`.
 
 Verified implementation:
 
@@ -442,10 +445,10 @@ Verified implementation:
   invalid/incomplete/existing-destination rejection, hot-journal protection,
   migration pre-backup rollback, and recovery fencing.
 
-Verification results: `cargo test -p fruitboard-storage --locked` reported 152
+Verification results: `cargo test -p fruitboard-storage --locked` reported 157
 passed, 0 failed; `cargo test -p fruitboard-storage --locked backup` reported
-9 passed, 0 failed; `cargo test -p fruitboard-storage --locked recovery`
-reported 13 passed, 0 failed. Named backup/recovery tests read at
+10 passed, 0 failed; `cargo test -p fruitboard-storage --locked recovery`
+reported 14 passed, 0 failed. Named backup/recovery tests read at
 `crates/storage-sqlite/src/tests.rs` include
 `future_upgrade_creates_a_restorable_pre_migration_backup` (`:641`),
 `backup_recovers_committed_state_after_original_corruption_without_overwriting_it`
@@ -457,8 +460,8 @@ reported 13 passed, 0 failed. Named backup/recovery tests read at
 (`:1086`), `backup_failure_prevents_migration_from_touching_original_data`
 (`:1142`), `rejects_a_hardlinked_backup_before_creating_the_recovery_destination`
 (`:1258`), and `killed_migration_recovers_the_original_committed_database`
-(`:1338`). Desktop suite reported 67 passed, 0 failed; client suite reported
-645 passed; boundary tests reported 9 passed.
+(`:1338`). Desktop suite reported 69 passed, 0 failed; client suite reported
+645 passed; boundary tests reported 11 passed.
 
 Gaps and deferred notes: no renderer recovery command/UI yet
 (`DEVELOPMENT.md:368-372`); no installed-app backup/restore or interactive
@@ -477,24 +480,37 @@ gate.
    adapter, and boundary evidence. Pointer drag was tested at the jsdom event
    level, not with a real mouse in the packaged app
    (`docs/review/board-drag-drop/README.md:41-43`, `:60-63`).
-3. **Open Board accessibility audit findings.** The 2026-12-14 audit records
-   open Board-related findings: High A11Y-01 progress-save focus
-   (`docs/review/a11y-audit-20261214.md:73-76`); Medium A11Y-03 BoardSettings
+3. **Board-related accessibility findings and statuses.** The merged
+   visual-unification guide tracks current statuses
+   (`docs/review/visual-unification-guide/README.md:280-296`): A11Y-01 high,
+   partial (`:280`); A11Y-03 open, includes #502 (`:282`); A11Y-08 partial
+   (`:287`); A11Y-09 open (`:288`); A11Y-15 open, also Board (`:294`); A11Y-16
+   coverage open (`:295`); and A11Y-17 open (`:296`). Board-specific scope:
+   A11Y-01 progress-save focus
+   (`docs/review/a11y-audit-20261214.md:73-76`); A11Y-03 BoardSettings
    working/notice/error paragraphs conditionally mounted instead of persistent
-   (`docs/review/a11y-audit-20261214.md:138-175`,
-   `apps/client/src/board/BoardSettings.tsx:709-726`); Low A11Y-08 disabled
-   Delete for the only stage not programmatically associated with its reason
-   (`docs/review/a11y-audit-20261214.md:284-312`,
-   `apps/client/src/board/BoardSettings.tsx:645-663`, `:674-678`); Low A11Y-09
-   Board filter/no-match announcements
-   (`docs/review/a11y-audit-20261214.md:314-338`); Low A11Y-16 cross-view
-   rendered-contrast automation gap, which also covers the Board
-   (`docs/review/a11y-audit-20261214.md:505-536`); and Medium A11Y-17 stage
-   deletion confirmation rendered as an unannounced plain paragraph with focus
-   moved directly to the replacement select
-   (`docs/review/a11y-audit-20261214.md:538-568`,
-   `apps/client/src/board/BoardSettings.tsx:356-361`, `:527-565`). None is
-   fixed by this docs-only checkpoint.
+   (`apps/client/src/board/BoardSettings.tsx:709-726`), Board note and journal
+   save announcements conditionally mounted
+   (`apps/client/src/board/BoardPage.tsx:2056`, `:2258`), and the shared task
+   checklist status/duplicate-summary concern
+   (`apps/client/src/board/ProjectTaskChecklist.tsx:332-336`; audit
+   `docs/review/a11y-audit-20261214.md:138-175`); A11Y-08 disabled Delete for
+   the only stage not programmatically associated with its reason
+   (`apps/client/src/board/BoardSettings.tsx:645-663`, `:674-678`;
+   `docs/review/a11y-audit-20261214.md:284-312`); A11Y-09 Board filter/no-match
+   announcements (`docs/review/a11y-audit-20261214.md:314-338`); A11Y-15 Board
+   note/journal/task toggles and TimelineSection `aria-controls` reference
+   absent panels while collapsed
+   (`apps/client/src/board/BoardPage.tsx:1799-1830`, `:2490-2521`;
+   `apps/client/src/board/TimelineSection.tsx:29-55`;
+   `docs/review/a11y-audit-20261214.md:478-503`); A11Y-16 cross-view
+   rendered-contrast automation gap, also covering the Board
+   (`docs/review/a11y-audit-20261214.md:505-536`); and A11Y-17 stage deletion
+   confirmation rendered as an unannounced plain paragraph with focus moved
+   directly to the replacement select
+   (`apps/client/src/board/BoardSettings.tsx:356-361`, `:527-565`;
+   `docs/review/a11y-audit-20261214.md:538-568`). None is fixed by this
+   docs-only checkpoint.
 4. **Quick-field filter/query model is partial.** Combined filters cover
    search, presence, stage, favorite, and tags only; rating, priority, and
    disposition are editable but not filterable, and there is no free-form
@@ -520,8 +536,8 @@ gate.
 - Owner review and acceptance of the Phase 5 checkpoint, including an explicit
   decision on whether the gaps above are accepted deferrals or blocking
   follow-up issues (most notably installed-app/interactive verification and
-  the open Board-related accessibility audit findings: A11Y-01, A11Y-03,
-  A11Y-08, A11Y-09, A11Y-16, and A11Y-17).
+  the Board-related accessibility audit findings with current statuses in
+  Gaps #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16, and A11Y-17).
 - No Phase 6 work should start before that owner acceptance, per the working
   agreement (`DEVELOPMENT.md:13-16`).
 
@@ -531,9 +547,12 @@ gate.
   `fruitboard-validation-cache/current-validation` (absolute path recorded in
   the task handoff), sole owner for this window:
   `t3/refresh-phase5-checkpoint`.
-- Disk capacity at preflight: `C:` 33.92 GiB free (31.92 GiB projected after
-  the 2 GiB estimate); no cleanup was performed, and the cache remains
-  reusable for later validation.
+- Disk capacity at preflight: `C:` 31.91 GiB free (30.41 GiB projected after
+  the 1.5 GiB estimate); obsolete compiler intermediates were reclaimed before
+  the run as described above, and the cache remains reusable for later
+  validation. Debug dependencies were retained; `release` and incremental
+  outputs plus three stale merged-branch worktree `target/` directories need
+  rebuilding if used again.
 - Test logs are outside the repository under the local temporary directory;
   the only repository change is this document. Install artifacts are the
   git-ignored `node_modules` created by the frozen install; retain or remove
