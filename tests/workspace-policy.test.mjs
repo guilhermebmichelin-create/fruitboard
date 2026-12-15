@@ -240,13 +240,27 @@ test("Step 2 uses role-based typography and shared stage roles", () => {
   assert.doesNotMatch(tokens, /Segoe|Cascadia/);
   assert.match(tokens, /font-synthesis:\s*none;/);
 
-  // Every typography size is expressed in rem (or a rem-based clamp).
+  // Every typography size is expressed in rem, without viewport units that
+  // would ignore text scaling (especially the responsive screen title).
   const sizes = [...tokens.matchAll(/--font-size-[a-z-]+:\s*([^;]+);/g)];
   assert.ok(sizes.length >= 20, "role font sizes must be defined");
   for (const [, value] of sizes) {
     assert.match(value, /rem\b/);
     assert.doesNotMatch(value, /px\b/);
+    assert.doesNotMatch(value, /\d(?:\.\d+)?v[wh]\b/);
   }
+  const screenTitleSteps = [
+    ...tokens.matchAll(/--font-size-screen-title:\s*([^;]+);/g),
+  ].map(([, value]) => value.trim());
+  assert.deepEqual(screenTitleSteps, [
+    "2.125rem",
+    "2.25rem",
+    "2.5rem",
+    "2.75rem",
+    "3rem",
+    "3.2rem",
+    "3.25rem",
+  ]);
 
   // No legacy competing weight defaults or uppercase control styling remains.
   assert.doesNotMatch(tokens, /--font-weight-(?:regular|medium|bold)/);
