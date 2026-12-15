@@ -5,11 +5,19 @@ product code changed.**
 
 ## Boundary and scope
 
-- Scope authority: `ROADMAP.md:305-317`, Phase 5 "Project management" items
-  1-9.
+- Scope authority: `ROADMAP.md:305-403`, Phase 5 "Project management" items
+  1-9 (`ROADMAP.md:309-318`) plus the 15 December 2026 Board filter requirement
+  (`ROADMAP.md:320-394`) and Board interaction requirement
+  (`ROADMAP.md:396-403`).
 - Verified boundary: `origin/main` at
-  `fdc44fd10b0927078efd0c211bcf935ec868a5f1`
-  (`docs(review): add design-lead visual checklist for proposal 4 (#516)`).
+  `6c9e4186ee2579a97db9711620bfe95ab5a1d183`
+  (`docs(review): streaming album-cover standards for releases (#518)`).
+  Since the prior boundary `fdc44fd10b0927078efd0c211bcf935ec868a5f1`,
+  `main` added `e769116f7660988c20ade9031e4a6258519c2df5` (#513) and
+  `6c9e4186` (#518). Both are documentation-only changes; `crates/`, `apps/`,
+  `packages/`, `tests/`, `scripts/`, and workflows are unchanged from
+  `fdc44fd`, so the automated verification counts below remain exact for
+  `6c9e4186`.
 - Worktree: `t3/refresh-phase5-checkpoint`, rebased onto `origin/main` above,
   with only this new review document added. No code, migration, test, or config
   file was modified.
@@ -21,6 +29,68 @@ product code changed.**
   remaining Phase 5 slices have merged since then, and the seeded stage names
   were renamed by migration 019 (#496). This document refreshes that
   checkpoint; the #483 note is retained as historical evidence.
+
+### Main changes absorbed during this refresh (#513, #518)
+
+- **#513 (`e769116`) — Board filter and interaction scope.** `ROADMAP.md`
+  expands Phase 5 item 4 to "Tags and combined filter/query model for the
+  Board, including the Board filter requirement below"
+  (`ROADMAP.md:312-313`) and records the owner direction from 15 December 2026
+  (`ROADMAP.md:320-403`). The Board must provide filters for album/release,
+  genre, and tags over per-project flags/tags: album flags append membership at
+  the end of the track list, clearing removes it, and one project may belong to
+  several albums (M:N, no primary album); genre comes from the `.flp` Genre
+  field (event `0xCE` / 206) when present, never guessed from filename or BPM,
+  or from the manual dropdown when absent; tags extend the existing tag filter.
+  For Phase 5 this means extending the Board filter model so album/release,
+  genre, tags, and existing filters (search, file status, stage, favorites)
+  compose with AND across categories; defining combined-filter behavior and
+  filtered lane counts now, with album/release and genre data arriving in
+  Phase 8; and making filtered counts cover matching projects beyond the
+  bounded card snapshot once the new filters ship. Within a category (album,
+  genre, tags), multi-value semantics is user-selectable AND (all of these) vs
+  OR (any of these), default AND; filters persist across in-app navigation
+  within a session and reset on app close/restart; English copy includes
+  "All albums", "All genres", "No matches here", "No matching projects",
+  "Clear filters", and middle-dot (`U+00B7`) results summaries
+  (`ROADMAP.md:365-388`). The Phase 8 prep document now records current Board
+  filtering behavior
+  (`docs/review/phase8-grouping-release-rules/README.md:247-312`), the Board
+  filter/interaction decisions (`:608-748`), and owner decisions P8-D1 through
+  P8-D17 (`:939-1270`), including P8-D13 genre source, P8-D14 multiple albums,
+  P8-D15 album flag ordering, P8-D16 filter persistence, and P8-D17 multi-value
+  filter semantics (`:1162-1212`).
+- **#513 one-click Board editing.** `ROADMAP.md:396-403` and
+  `docs/review/phase8-grouping-release-rules/README.md:689-693` require editing
+  a project on the Board to take one click, with no expand-then-edit flow and
+  the edit action directly accessible on the card; Phase 5 and Phase 6 Board,
+  visual, and accessibility work must preserve this. On the verified tree,
+  move/progress editing still sits inside the
+  `<details><summary>Edit project</summary>` disclosure
+  (`apps/client/src/board/BoardPage.tsx:1732-1759`), so one-click editing is
+  recorded as an open Phase 5/6 gap below. The later-phase outlines also now
+  call out Board filter review in Phase 6 and the G1 release spine, per-project
+  album/genre flags, and Board filters in Phase 8 (`ROADMAP.md:405-421`).
+- **#518 (`6c9e418`) — Streaming album-cover standards.** Adds
+  `docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`
+  to define the streaming-standard release cover required by P8-D12: release
+  cover and notes are release-scoped and separate from project artwork; the
+  chosen cover is copied into Fruitboard's own storage (not a pointer), removed
+  with a remove button, replaced by picking a new image over the old one, and
+  included in backup/restore
+  (`docs/review/phase8-grouping-release-rules/README.md:1143-1161`). The
+  checkpoint must also record the normative release-cover profile
+  (`streaming-album-cover-standards.md:123-191`): exactly 3000 x 3000 pixels,
+  1:1 square, JPEG with `.jpg` extension only (not `.jpeg`), RGB/sRGB 8 bits
+  per channel with no alpha, no embedded ICC color profile or orientation
+  metadata, smaller than 10,000,000 bytes, 300 DPI recommended and at least
+  72 DPI when DPI metadata is present, no upscaling, plus the human
+  content-review checklist. Non-conforming images must be rejected
+  non-destructively with the specific failed rules; do not auto-resize,
+  auto-crop, or upscale, and offer any fix flow only as a separate explicit user
+  action (`:192-241`). This is a design standard for Phase 8 implementation: no
+  release, cover, artwork, or genre schema/UI exists on the verified tree, and
+  #513/#518 changed no code, schema, migration, or test.
 
 ## Verification environment and commands run
 
@@ -65,7 +135,18 @@ Test commands and exact results:
 | `pnpm --filter @fruitboard/client lint` | exit 0 |
 | `node --test tests/desktop-boundary.test.mjs` | 11 passed, 0 failed |
 | `pnpm lint:docs` | passed (exit 0) |
-| `pnpm privacy:check` | passed (exit 0) |
+| `pnpm privacy:check` | passed (980 files; exit 0) |
+
+The counts above were verified on the `fdc44fd` code tree. `git diff
+fdc44fd..6c9e418` changes only three documentation files (`ROADMAP.md`,
+`docs/review/phase8-grouping-release-rules/README.md`, and
+`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`),
+so every code and test count remains exact for `6c9e4186`. On the rebased head,
+only `pnpm lint:docs` and `pnpm privacy:check` were rerun (both exit 0; privacy
+scanned 980 files); no Cargo or client test rerun was needed for this
+docs-only delta. The host shell emitted an unsupported-engine warning for Node
+`v26.4.0` against the repository pin `24.20.0`; the docs/policy checks passed
+with that warning only.
 
 Not run in this refresh: full `pnpm check`, installed packaging smoke, and a
 live interactive packaged-app/GUI session. The verification below is through
@@ -178,7 +259,8 @@ current merged-guide statuses. None is fixed by this docs-only checkpoint.
 
 ### Items 3-4: Quick fields (rating, priority, favorite, disposition, progress) and tags/combined filters (#472, #469)
 
-Spec: Phase 5 items 3-4 (`ROADMAP.md:311-312`).
+Spec: Phase 5 items 3-4 (`ROADMAP.md:311-313`) plus the expanded Phase 5
+item 4 Board filter requirement (`ROADMAP.md:320-394`).
 
 Verified implementation:
 
@@ -224,15 +306,21 @@ Gaps and deferred notes: the shipped "combined filter/query model" is an AND
 composition of search, presence, stage, favorite, and tag filters with four
 sort keys; it does not filter by rating, priority, or disposition and has no
 free-form query expression parser (`apps/client/src/board/contracts.ts:162-168`,
-`:867-895`). Progress clearing is accepted by storage
-(`set_project_progress` takes `Option<i64>`,
+`:867-895`). It also predates the 15 December 2026 Board filter requirement
+(`ROADMAP.md:320-394`): album/release and genre data/filters arrive in Phase 8,
+while Phase 5 must define the combined-filter behavior and filtered lane counts
+now, make counts cover matching projects beyond the bounded snapshot once the
+new filters ship, support user-selectable AND/OR within categories (default
+AND; P8-D17), persist filters across in-app navigation within a session (P8-D16),
+and verify the English empty/no-match/bounded copy. Progress clearing is
+accepted by storage (`set_project_progress` takes `Option<i64>`,
 `crates/storage-sqlite/src/board.rs:535-604`) but the desktop command still
 requires 0-100, so clearing progress from the UI is deferred
 (`docs/review/activity-timeline/README.md:124-125`).
 
 ### Item 5: Persistent structured project note (#475)
 
-Spec: Phase 5 item 5 (`ROADMAP.md:313`).
+Spec: Phase 5 item 5 (`ROADMAP.md:314`).
 
 Verified implementation:
 
@@ -272,7 +360,7 @@ keyed by `project_file_id` until the Phase 4 logical project exists
 
 ### Item 6: Timestamped journal and revision behavior (#480)
 
-Spec: Phase 5 item 6 (`ROADMAP.md:314`).
+Spec: Phase 5 item 6 (`ROADMAP.md:315`).
 
 Verified implementation:
 
@@ -317,7 +405,7 @@ until Phase 4 (`docs/review/journal/README.md:140-150`).
 
 ### Item 7: Ordered tasks/checklists and completion summary (#481)
 
-Spec: Phase 5 item 7 (`ROADMAP.md:315`).
+Spec: Phase 5 item 7 (`ROADMAP.md:316`).
 
 Verified implementation:
 
@@ -364,7 +452,7 @@ is not combined with Board filters or progress
 
 ### Item 8: Semantic activity events and per-project timeline (#482)
 
-Spec: Phase 5 item 8 (`ROADMAP.md:316`).
+Spec: Phase 5 item 8 (`ROADMAP.md:317`).
 
 Verified implementation:
 
@@ -418,9 +506,9 @@ deferred (`docs/review/activity-timeline/README.md:122-129`).
 
 ### Item 9: Backup/recovery and end-to-end workflow checkpoint (#483 and this refresh)
 
-Spec: Phase 5 item 9 (`ROADMAP.md:317`). The #483 note is at
+Spec: Phase 5 item 9 (`ROADMAP.md:318`). The #483 note is at
 `docs/notes/phase-5/backup-recovery-checkpoint.md`; this section records what
-is verified now on `fdc44fd`.
+is verified now on `6c9e418`.
 
 Verified implementation:
 
@@ -511,15 +599,40 @@ gate.
    (`apps/client/src/board/BoardSettings.tsx:356-361`, `:527-565`;
    `docs/review/a11y-audit-20261214.md:538-568`). None is fixed by this
    docs-only checkpoint.
-4. **Quick-field filter/query model is partial.** Combined filters cover
-   search, presence, stage, favorite, and tags only; rating, priority, and
-   disposition are editable but not filterable, and there is no free-form
-   query parser (`apps/client/src/board/contracts.ts:162-168`, `:867-895`).
-5. **Progress clearing is incomplete across layers.** Storage accepts a null
+4. **Board filter model is partial against the expanded Phase 5 item 4.**
+   Combined filters cover search, presence, stage, favorite, and tags only;
+   rating, priority, and disposition are editable but not filterable, and there
+   is no free-form query parser (`apps/client/src/board/contracts.ts:162-168`,
+   `:867-895`). The 15 December 2026 Board filter requirement
+   (`ROADMAP.md:320-394`) adds album/release, genre, and tag filters over
+   per-project flags/tags with AND across categories and user-selectable AND/OR
+   within a category (default AND; P8-D17), session-scoped filter persistence
+   (P8-D16), filtered lane counts covering matching projects beyond the bounded
+   snapshot once the new filters ship, and specific English empty/no-match
+   copy. None of those new requirements is implemented on the verified tree:
+   there is no release/album or genre storage or filter (`project_file_tag`
+   tags are per file), filtering is client-side over at most 100 cards per lane,
+   filter state is React-local and resets on unmount, and only AND across
+   categories/tags is supported. Album/release and genre data arrive with the
+   Phase 8 G1 storage and release views; the checkpoint records the filter-model
+   requirement now, and the owner should decide whether the remaining Phase 5
+   filter-model work blocks the gate.
+5. **One-click Board editing is not yet satisfied.** The Board interaction
+   requirement (`ROADMAP.md:396-403`;
+   `docs/review/phase8-grouping-release-rules/README.md:689-693`) says editing
+   on the Board must take one click, with no expand-then-edit flow and the edit
+   action directly accessible on the card. Current move/progress editing still
+   sits behind the `<details>` "Edit project" disclosure
+   (`apps/client/src/board/BoardPage.tsx:1732-1759`), while quick fields and tag
+   editing render directly on the card. Phase 5 and Phase 6 Board, visual, and
+   accessibility work must preserve the one-click rule; the owner should decide
+   whether replacing the disclosure is a Phase 5 gate item or a Phase 6
+   follow-up.
+6. **Progress clearing is incomplete across layers.** Storage accepts a null
    progress clear (`crates/storage-sqlite/src/board.rs:535-604`) while the
    desktop contract requires 0-100 and UI clearing is deferred
    (`docs/review/activity-timeline/README.md:124-125`).
-6. **Deliberate v1 limits remain.** Note/journal/task plain-text document v1
+7. **Deliberate v1 limits remain.** Note/journal/task plain-text document v1
    limits and keying by `project_file_id` until Phase 4, task/revision/list
    bounds, timeline per-project-only scope and lack of quick-field/note/
    journal/task events, and no renderer backup/recovery UI
@@ -528,6 +641,15 @@ gate.
    `docs/review/tasks/README.md:125-139`,
    `docs/review/activity-timeline/README.md:122-129`,
    `DEVELOPMENT.md:364-372`).
+8. **#513/#518 record design standards, not shipped behavior.** They add no
+   release, album flag, genre field/filter, artwork, cover storage, or schema/UI
+   on `6c9e4186` (`docs/review/phase8-grouping-release-rules/README.md:247-312`,
+   `docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md:1-23`).
+   Phase 8 must implement P8-D12 cover copy/removal/replacement/backup rules,
+   the FC-1 through FC-9 release-cover validation profile
+   (`streaming-album-cover-standards.md:123-191`), non-destructive rejection of
+   non-conforming covers (`:192-241`), and the human content-review checklist.
+   This Phase 5 checkpoint does not claim any of them as shipped.
 
 ## What remains for the Phase 5 gate
 
@@ -535,9 +657,14 @@ gate.
   on its head; no product code changes are included.
 - Owner review and acceptance of the Phase 5 checkpoint, including an explicit
   decision on whether the gaps above are accepted deferrals or blocking
-  follow-up issues (most notably installed-app/interactive verification and
-  the Board-related accessibility audit findings with current statuses in
-  Gaps #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16, and A11Y-17).
+  follow-up issues (most notably installed-app/interactive verification, the
+  Board-related accessibility audit findings with current statuses in Gaps #3:
+  A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16, and A11Y-17, the
+  expanded Board filter-model scope in Gaps #4, and one-click Board editing in
+  Gaps #5).
+- Confirm that #513/#518 are accepted as Phase 5/6/8 direction and Phase 8
+  design standards; their release, genre, cover, and filter-implementation
+  pieces remain Phase 8 scope rather than shipped Phase 5 behavior.
 - No Phase 6 work should start before that owner acceptance, per the working
   agreement (`DEVELOPMENT.md:13-16`).
 
@@ -557,3 +684,7 @@ gate.
   the only repository change is this document. Install artifacts are the
   git-ignored `node_modules` created by the frozen install; retain or remove
   them according to normal worktree cache handling.
+- This refresh was rebased onto `6c9e4186` after #513/#518 (docs-only) with no
+  new Cargo or client test run; only `pnpm lint:docs` and `pnpm privacy:check`
+  were rerun. The cache ownership and disk-capacity notes above describe the
+  original verification window and remain the handoff for that cache.
