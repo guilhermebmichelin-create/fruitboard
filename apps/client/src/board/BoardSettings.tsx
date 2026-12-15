@@ -11,6 +11,7 @@ import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { LibraryAdapterError } from "../library/contracts";
 import {
   BOARD_STAGE_NAME_MAX_LENGTH,
+  displayBoardStageName,
   type BoardAdapter,
   type BoardProject,
   type BoardStage,
@@ -226,13 +227,16 @@ function ConnectedBoardSettings({
   const onlyStage = stages.length <= 1;
   const nameCounts = new Map<string, number>();
   for (const stage of stages) {
-    nameCounts.set(stage.name, (nameCounts.get(stage.name) ?? 0) + 1);
+    const display = displayBoardStageName(stage);
+    nameCounts.set(display, (nameCounts.get(display) ?? 0) + 1);
   }
   // Duplicate stage names stay allowed; disambiguate controls by position.
+  // Writes and keys keep raw ids; only labels use the display name.
   const stageLabel = (stage: BoardStage): string => {
-    if ((nameCounts.get(stage.name) ?? 0) <= 1) return stage.name;
+    const display = displayBoardStageName(stage);
+    if ((nameCounts.get(display) ?? 0) <= 1) return display;
     const index = stages.findIndex((candidate) => candidate.id === stage.id);
-    return `${stage.name} (stage ${index + 1})`;
+    return `${display} (stage ${index + 1})`;
   };
 
   const addStage = async (event: FormEvent<HTMLFormElement>) => {
@@ -316,7 +320,7 @@ function ConnectedBoardSettings({
       applyStages(updated);
       setActionState({
         kind: "notice",
-        message: `${stage.name} moved to position ${target + 1} of ${stages.length}.`,
+        message: `${displayBoardStageName(stage)} moved to position ${target + 1} of ${stages.length}.`,
       });
     } catch (error) {
       if (mounted.current) {
@@ -496,7 +500,7 @@ function ConnectedBoardSettings({
                   </form>
                 ) : (
                   <>
-                    <strong>{stage.name}</strong>
+                    <strong>{displayBoardStageName(stage)}</strong>
                     <div className="board-stage-meta">
                       <span className="scan-roots-item__status">
                         {count === 1
@@ -523,8 +527,8 @@ function ConnectedBoardSettings({
                   <div className="board-stage-delete">
                     <p>
                       {count > 0
-                        ? `${stage.name} has ${count === 1 ? "1 project" : `${count} projects`} on the board. Move ${count === 1 ? "it" : "them"} to another stage to delete this stage.`
-                        : `Delete ${stage.name}? This cannot be undone.`}
+                        ? `${displayBoardStageName(stage)} has ${count === 1 ? "1 project" : `${count} projects`} on the board. Move ${count === 1 ? "it" : "them"} to another stage to delete this stage.`
+                        : `Delete ${displayBoardStageName(stage)}? This cannot be undone.`}
                     </p>
                     <div className="preference-field">
                       <label htmlFor={`board-stage-replacement-${stage.id}`}>

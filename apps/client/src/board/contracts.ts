@@ -720,6 +720,16 @@ export function formatBoardTime(value: string): string {
   return `${new Date(timestamp).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
 
+/**
+ * Millisecond-precision UTC label. Used when two distinct instants print
+ * identically at second precision inside a stale row.
+ */
+export function formatBoardTimePrecise(value: string): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "unknown time";
+  return `${new Date(timestamp).toISOString().slice(0, 23).replace("T", " ")} UTC`;
+}
+
 export function parseBoardStages(value: unknown): readonly BoardStage[] {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
   const { stages } = value;
@@ -785,7 +795,7 @@ export function groupBoardProjects(
     else {
       // Unknown stage id (tampered payload) falls back to the first lane so
       // the card is never hidden, matching the native unknown-stage fallback.
-      // (A missing manual cell instead defaults natively to the idea lane.)
+      // (A missing manual cell instead defaults natively to the Idea lane.)
       const first = ordered[0];
       if (first !== undefined) groups.get(first.id)?.push(project);
     }
@@ -955,12 +965,9 @@ export function nextStageId(
 }
 
 export function formatBoardMeta(project: BoardProject): string {
-  const bpm = project.bpm === null ? "— bpm" : `${project.bpm} bpm`;
-  const time =
-    project.flTimeMs === null
-      ? "— no fl"
-      : `${formatFlTime(project.flTimeMs)} no fl`;
-  return `${bpm} · ${time}`;
+  const bpm = project.bpm === null ? "—" : `${project.bpm}`;
+  const time = project.flTimeMs === null ? "—" : formatFlTime(project.flTimeMs);
+  return `${bpm} BPM · FL ${time}`;
 }
 
 export function formatFlTime(flTimeMs: string): string {

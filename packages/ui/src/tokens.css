@@ -53,6 +53,9 @@
   --color-mixer: #8dbbff;
   --color-border: #484e60;
   --color-border-strong: #777e93;
+  --color-stage-sketch: var(--color-mixer);
+  --color-stage-finalized: var(--color-note);
+  --color-stage-custom: var(--color-border-strong);
   --color-focus: #b7c7ff;
   --color-focus-halo: #111217;
   --color-success: #8ef2c9;
