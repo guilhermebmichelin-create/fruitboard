@@ -2978,10 +2978,13 @@
 
   /* Board state panels and actions share the rectangular instrument-panel
      language: 3px radius, compact 40px controls and one projected corner joint
-     inside the padding. Error keeps its danger border, fill and joint color. */
+     at the top-right corner. Error keeps its danger border, fill and joint
+     color. The joint starts on the 1px front edge, projects 4px right and 4px
+     up, returns 12px left and ends in a 4px vertical tick. */
   .board-page,
   .state-panel[data-board-state="disabled"] {
     --joint-color: var(--color-border-strong);
+    --joint-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 6'%3E%3Cpath d='M9 5 L13 1 H1 V5' fill='none' stroke='white' stroke-width='1' stroke-linejoin='miter'/%3E%3C/svg%3E");
   }
 
   .state-panel[data-board-state="disabled"] {
@@ -3019,27 +3022,15 @@
   .board-page .inline-action::after,
   .state-panel[data-board-state="disabled"] .inline-action::after {
     position: absolute;
-    inset-block-start: 0.1875rem;
-    inset-inline-end: 0;
-    inline-size: 0.75rem;
-    block-size: 0.25rem;
-    border-block-start: var(--border-width-standard) solid var(--joint-color);
-    border-inline-end: var(--border-width-standard) solid var(--joint-color);
-    content: "";
-    pointer-events: none;
-  }
-
-  .board-state-panel::before,
-  .state-panel[data-board-state="disabled"]::before,
-  .board-page .library-button::before,
-  .board-page .inline-action::before,
-  .state-panel[data-board-state="disabled"] .inline-action::before {
-    position: absolute;
-    inset-block-start: 0.1875rem;
-    inset-inline-end: 0.75rem;
-    inline-size: var(--border-width-standard);
-    block-size: 0.25rem;
-    background: var(--joint-color);
+    inset-block-start: -0.375rem;
+    inset-inline-end: -0.375rem;
+    inline-size: 0.875rem;
+    block-size: 0.375rem;
+    background-color: var(--joint-color);
+    -webkit-mask-image: var(--joint-corner);
+    -webkit-mask-repeat: no-repeat;
+    mask-image: var(--joint-corner);
+    mask-repeat: no-repeat;
     content: "";
     pointer-events: none;
   }
@@ -3416,15 +3407,6 @@
     .board-page .library-button::after,
     .board-page .inline-action::after,
     .state-panel[data-board-state="disabled"] .inline-action::after {
-      border-block-start-color: CanvasText;
-      border-inline-end-color: CanvasText;
-    }
-
-    .board-state-panel::before,
-    .state-panel[data-board-state="disabled"]::before,
-    .board-page .library-button::before,
-    .board-page .inline-action::before,
-    .state-panel[data-board-state="disabled"] .inline-action::before {
       background: CanvasText;
     }
 

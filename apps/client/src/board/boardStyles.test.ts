@@ -158,44 +158,36 @@ describe("Board state panel and action styles", () => {
       expect(relative.selectors).toContain(selector);
     }
 
-    const after = findRule(
+    const corner = findRule(
       boardStyles,
       ".board-state-panel::after",
-      "border-block-start: var(--border-width-standard) solid var(--joint-color)",
+      "mask-image: var(--joint-corner)",
     );
     for (const selector of statePanelSelectors) {
-      expect(after.selectors).toContain(`${selector}::after`);
+      expect(corner.selectors).toContain(`${selector}::after`);
     }
-    expect(after.body).toContain("position: absolute");
-    expect(after.body).toContain("inset-block-start: 0.1875rem");
-    expect(after.body).toContain("inset-inline-end: 0");
-    expect(after.body).toContain("inline-size: 0.75rem");
-    expect(after.body).toContain("block-size: 0.25rem");
-    expect(after.body).toContain(
-      "border-block-start: var(--border-width-standard) solid var(--joint-color)",
-    );
-    expect(after.body).toContain(
-      "border-inline-end: var(--border-width-standard) solid var(--joint-color)",
-    );
-    expect(after.body).toContain('content: ""');
-    expect(after.body).toContain("pointer-events: none");
+    expect(corner.body).toContain("position: absolute");
+    expect(corner.body).toContain("inset-block-start: -0.375rem");
+    expect(corner.body).toContain("inset-inline-end: -0.375rem");
+    expect(corner.body).toContain("inline-size: 0.875rem");
+    expect(corner.body).toContain("block-size: 0.375rem");
+    expect(corner.body).toContain("background-color: var(--joint-color)");
+    expect(corner.body).toContain("mask-image: var(--joint-corner)");
+    expect(corner.body).toContain("mask-repeat: no-repeat");
+    expect(corner.body).toContain('content: ""');
+    expect(corner.body).toContain("pointer-events: none");
+    expect(corner.body).not.toContain("border-inline-end");
 
-    const before = findRule(
-      boardStyles,
-      ".board-state-panel::before",
-      "background: var(--joint-color)",
+    // The approved joint is a diagonal, not the old flat bracket: a 1px front
+    // edge, 4px right and 4px up, a 12px return left, and a 4px vertical tick.
+    const diagonal = findRule(boardStyles, ".board-page,", "M9 5 L13 1 H1 V5");
+    expect(diagonal.selectors).toContain(".board-page");
+    expect(diagonal.selectors).toContain(
+      '.state-panel[data-board-state="disabled"]',
     );
-    for (const selector of statePanelSelectors) {
-      expect(before.selectors).toContain(`${selector}::before`);
-    }
-    expect(before.body).toContain("position: absolute");
-    expect(before.body).toContain("inset-block-start: 0.1875rem");
-    expect(before.body).toContain("inset-inline-end: 0.75rem");
-    expect(before.body).toContain("inline-size: var(--border-width-standard)");
-    expect(before.body).toContain("block-size: 0.25rem");
-    expect(before.body).toContain("background: var(--joint-color)");
-    expect(before.body).toContain('content: ""');
-    expect(before.body).toContain("pointer-events: none");
+    expect(diagonal.body).toContain("--joint-corner: url(");
+    expect(diagonal.body).toContain("viewBox='0 0 14 6'");
+    expect(diagonal.body).toContain("M9 5 L13 1 H1 V5");
   });
 
   it("covers the Refresh board button and disabled panel markup", () => {
@@ -242,22 +234,12 @@ describe("Board state panel and action styles", () => {
     const after = findRule(
       forcedColors,
       ".board-state-panel::after",
-      "border-block-start-color: CanvasText",
+      "background: CanvasText",
     );
     for (const selector of statePanelSelectors) {
       expect(after.selectors).toContain(`${selector}::after`);
     }
-    expect(after.body).toContain("border-inline-end-color: CanvasText");
-
-    const before = findRule(
-      forcedColors,
-      ".board-state-panel::before",
-      "background: CanvasText",
-    );
-    for (const selector of statePanelSelectors) {
-      expect(before.selectors).toContain(`${selector}::before`);
-    }
-    expect(before.body).toContain("background: CanvasText");
+    expect(after.body).toContain("background: CanvasText");
 
     const disabledButton = findRule(
       forcedColors,
