@@ -261,7 +261,7 @@ The first application packages use these exact Phase 1 foundation versions:
 | Tauri JavaScript / CLI    | 2.13.0 / 2.12.4 | Typed invoke adapter and desktop commands      |
 | Tauri shell plugin        | 2.6.0           | Rust-only inert sidecar packaging smoke        |
 | Tauri dialog plugin       | 2.8.4           | Native folder picker for scan roots            |
-| UUID / regex              | 1.29.2 / 1.13.1 | Opaque native IDs and diagnostic redaction     |
+| UUID / regex              | 1.29.2 / 1.13.2 | Opaque native IDs and diagnostic redaction     |
 | rusqlite / libsqlite3-sys | 0.44.0 / 0.41.0 | Bundled native SQLite and backup API           |
 | React / React DOM         | 19.3.1          | Shared client rendering                        |
 | Vite / React plugin       | 8.4.2 / 6.3.0   | Local development and production client bundle |
