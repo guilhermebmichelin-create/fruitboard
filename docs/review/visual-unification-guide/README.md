@@ -1,0 +1,414 @@
+# Proposal 4 · One visual system and complete accessibility
+
+A producer should recognize the same file in Library, Project Detail and
+Board, follow its saved readings, and get back to exactly where they left
+off. The same buttons, type, focus and feedback must work in Plugins, Home,
+Preferences and recovery screens. Use one design throughout.
+
+## 1. Start from main after #502
+
+This is an implementation guide. No interface change or rendered test result
+ships here. Use the five steps below in order, in small revertible changes.
+Run each step's checks on its actual head. Complete the accessibility work
+as each component changes, then close the audit across the assembled app in
+step 5.
+
+**Source key.** Unmarked line numbers refer to
+[main at 81c6316f](https://github.com/guilhermebmichelin-create/fruitboard/tree/81c6316fab907aaaf2dc7434a38bd4d0395a81f8),
+including #488, #496 and #501. **P** marks lines in the inspected
+[#502 tree at b0881c07](https://github.com/guilhermebmichelin-create/fruitboard/tree/b0881c07c1ba7e5d5114edae9f6cf8bb7720615e),
+already based on that main. Treat P as a preview. Fetch main after
+[#502](https://github.com/guilhermebmichelin-create/fruitboard/pull/502)
+lands, record the integration SHA, compare the eight changed client files
+against P and relocate references by component name. Branch from that main.
+A squash can change the SHA. Verify the resulting files and tests.
+
+Paths start at [apps/client/src](../../../apps/client/src/) unless rooted
+at the repository. Below, **Library** means `library/LibraryPage.tsx`,
+**Detail** means `project-detail/ProjectDetailPage.tsx`, **Board** means
+`board/BoardPage.tsx` and **CSS** means `styles.css`. Other bare Library
+component filenames are in `library/`.
+
+| Boundary | Implementation consequence |
+| --- | --- |
+| Independent of #502 | Shell, routes and return state, shared tokens, type, control primitives, icon inventory, Home, Preferences, Library, Explorer, Board lane layout and their local audit fixes can be prepared independently. Use the integrated base for delivery. |
+| Already on main | Preserve #501's file and location binding, one Library link for a populated ID, same-file refresh handling, Board alias counts and rereads. See Library:1872-1926, Detail:132-245,292-371,469-549 and Board:350-499,526-607. Test these again after changing navigation. |
+| Requires the landed #502 code | Style and test real note, dependency, sample-check, task and merged history states on Detail. Migrate both consumers of the extracted checklist and paged reader together. Recheck Board disclosure IDs, icons, focus and announcements on the new components. Discard the literal empties at Detail:1323-1339 and the old inline checklist at Board:2489-2978 as edit targets. |
+| Requires integration proof | Shared strip parity, cross-screen Back, delayed operations, two locations, final axe, keyboard, screen-reader and populated Luna evidence all use post-#502 main plus the implementation changes. Neither PR's earlier green checks prove these. |
+
+**How to resolve differences between references.** Use the
+[#495 specification](../../design/fruitboard-design-system-reference.md)
+for materials, dimensions, type, controls and pictograms. Compare the
+[HTML sheet](../../design/fruitboard-visual-reference.html) at 657–815,
+1088–1145, 1865–2089 and 2695–2841 for appearance and motion. Its sample
+records, simulated scans and concept captions are illustrations. Use the
+[#478 Board design](../board-visual-proposal/README.md) and
+[#484 guidance](../../399-board-implementation-guidance.md) for operational
+behavior, the [Detail design](../project-detail-design/README.md) for the
+workspace, and [#489](../responsive-states/README.md) for state coverage.
+The specific choices below reconcile older graphite, icon, navigation and
+layout instructions. Keep [#490 artwork](../project-artwork-design/README.md)
+separate. The [roadmap](../../../ROADMAP.md#phase-gates) governs scope.
+
+## 2. Step 1 · Shell, navigation and surfaces
+
+Start in [tokens.css](../../../packages/ui/src/tokens.css) and
+[FruitboardApp](../../../apps/client/src/app/FruitboardApp.tsx). Change the
+shared palette and all foreground/background pairs together. A pale frame
+with the former light lettering is a failed intermediate state.
+
+| Current source and gap | Target treatment |
+| --- | --- |
+| `packages/ui/src/tokens.css:2-19,33-96`, CSS:46-108,169-328,348-375. Dark scheme, graphite plane, mint accent, soft navigation shadow, 12rem sidebar. | Set a light scheme. Enclosure `#e7e7e2`, seam `#d0d0c8`, surface `#f6f6f2`, recessed fields `#ecece6`, ink `#151513`, secondary `#55554f`, action `#ff4d00`, focus `#2e62d6`. Map the remaining role triplets from §3 in shared tokens. Black `#0d0d0c` belongs inside data figures. Reserve reverse fill for selected keys. Remove blur, gloss and gradients. |
+| CSS:94-145,175-318,1415-1524,4816-4859. Header sits outside main, narrow navigation follows the content visually and precedes it in the DOM. | Use the 4px grid, 26px enclosure, 14px bezel, 7px screen, 13px joined modules, 2px outlines, 1.5px divisions and 1px guides. Put the wordmark and orange `fb-01` suffix by real connection text and version. Use a 2px screen-head rule, left title, secondary metadata and trailing status. Keep one scrolling content area, 72rem cap and 44rem prose limit. |
+| `app/navigation.ts:13-70`, `app/router.tsx:29-62`, `app/FruitboardApp.tsx:119-164`. Home, Library, Board and Preferences only. Project borrows Board identity. | Use rectangular index tabs in order **library** (01 · collection, blue), **project** (02 · detail, green `#1d9e63`), **board** (03 · production, orange), **plugins** (04 · explorer, grey `#9a9a94`). Keep Home reachable by a named brand link and Preferences by a setup key. Preserve startup choices and hash routing. Keep one set of focusable destinations. |
+| Library:1133-1155,1474-1486, `PluginExplorerPanel.tsx:13-69`. Explorer is a collapsed, root-scoped panel. Detail requires an ID. | Recommended mapping for the existing routes: Plugins opens the same Explorer expanded in a Library subview (e.g. `#/library?view=plugins`), focusing its heading. Reuse the selected root and snapshot, preserve the Library return entry, offer root selection or setup when absent. The Library jump uses this same path. Mark only Plugins current there. Project reopens the selected file and location. Until selection, show a disabled tab with “choose a project in library or board”. Never guess the first file. |
+| `app/FruitboardApp.tsx:18-80,110-164`, Detail:622-635, Library:244-269,438-521,831-855. Two headings on Detail, local list state disappears on departure. | Put one focusable `h1` inside `main`, name main with it, update document title and focus the heading on forward navigation. On ready Detail use the selected filename. Keep the skip link first. Provide a shallow Back key in Detail and Preferences. Preserve originating history entry, root, view, query, filters, sort, cursor stack, snapshot, location, scroll and focus in session memory, including Board lane/card context. |
+| `app/pages.tsx:18-59,77-97`, CSS:382-517. Separate Home cards and generic error panel. `app/StartupRouter.tsx:119-169`, `app/AppErrorBoundary.tsx:11-27`, CSS:519-587. | Join Home's folder setup and inspection guidance on one ruled plane with one primary Library action and secondary manage-folders key. Replace foundation wording with a plain unknown-page explanation and Home link. Startup loading, connection unavailable, startup retry/Home and fatal restart instructions use static frames with a projected corner, heading, text and the actual available recovery actions. |
+
+**Navigation geometry.** At ≥48rem use the four full rectangular tabs
+across the screen head. Keep the 158px rail for Home, setup and root
+status, with 44px shallow keys, reverse current state and last scan when
+known. Wrap the tabs before squeezing labels. This splits the sheet's two
+navigation examples so no destination has duplicate tab stops. Below 48rem use the
+bottom navigation after main in both visual and DOM order, including safe
+area padding. At ≤680px use a 20px enclosure, two tabs per row, compact
+faces with 48px hit areas and no rail footer. Allow growth and wrapping at
+200%. Use link semantics and `aria-current="page"` for routes. Reserve
+`aria-pressed` for true toggles. No knobs or rotary navigation.
+
+**Return rule.** On Back, restore the matching committed page before
+scrolling and focusing the original link by location. Avoid an intervening
+route focus jump. If the snapshot changed, restart pagination, keep valid
+filters, announce why and focus the results or empty heading if the
+original row is absent. Fall back to Library for a direct Detail entry
+without an in-app origin. Never persist paths, drafts or searches in URLs.
+
+**Pass.** Compare populated shell captures at both Luna widths in section 7.
+Tab from Skip through each layout, resize through 767/768/769px and test
+each route, startup choice, unknown URL, direct Detail, no selection, no
+root and both connection outcomes. Back from the second location restores
+the correct row and query. One current destination and one primary heading
+are announced, with no focus loss on resize.
+
+## 3. Step 2 · Lighter typography and English copy
+
+Replace the Segoe/Cascadia stacks and 600/720 defaults at
+`packages/ui/src/tokens.css:4-19`. Remove competing weights and uppercase
+rules at CSS:70-91,197-208,251-260,309-328,1144-1171,2252-2266,3209-3223,
+3284-3301,3432-3466,3875-3890,3945-3966,4064-4072. Use rem equivalents
+at a 16px root. Define sizes by role, including native form controls.
+
+| Role | Family and size/weight in CSS pixels |
+| --- | --- |
+| Screen, panel, lane, project, Board card | Archivo 34–52/500, 19/500, 16/500, 17/550, 14.5/550 |
+| Body, input, action, chip, tab | Archivo 14/400, 14.5/500, 13.5/550, 12.5/550, 15/550 |
+| Fact, wordmark, figure title | Archivo 23/500, 22/600, 21/450 |
+| Tempo, row readings, paths/counts, seals/units | IBM Plex Mono 76/400, 15/500, 12.5/400–500, 10–11/500 with tabular figures |
+
+Follow §5 tracking and line heights (0.95 large titles, 1.5 body). Use
+Archivo 300–600 with Helvetica Neue, Helvetica, Arial, sans-serif fallback
+and IBM Plex Mono 400/500 with ui-monospace, Menlo, monospace fallback.
+Confirm licensing and bundling with the owner before distributing fonts.
+Use local fallbacks meanwhile, no remote requests or synthetic bold.
+Record the actual faces rendered. Fallback captures leave font fidelity open.
+
+Use lowercase English for app-authored headings and controls. Keep proper
+names, FL Studio, technical abbreviations and the five stage spellings.
+Include placeholders, titles, tooltips, validation, accessible names and
+live messages. Preserve user-entered text, saved plugin names and filenames
+verbatim in wrapping `bdi`. No app-authored Portuguese or emoji.
+
+Consolidate `board/contracts.ts:24-57,209-244` into one stage display helper
+and one optional Detail declaration. Keep exact legacy seed matching and
+custom names. Replace the divergent Sketch fallback at
+`packages/ui/src/library-projects-tokens.css:5-10` and raw aliases at
+CSS:3174-3188,4694-4718 with the Board roles at CSS:2076-2094. Use
+`builtInKey`, never rank or display name. Preserve **Idea #f2b705,
+Sketch #8dbbff, Arrangement #ff4d00, Mix #35d07f, Finalized #b7aaff**.
+Custom stages use a neutral marker. Pair every color with ink text and an
+outlined shape. Disambiguate repeated names by position as in
+`board/BoardSettings.tsx:228-239` across Board:1021-1026,1164-1175,
+1749-1755,1790-1793 and P Detail:645-651,723-732.
+
+**Pass.** Compare the same populated screens at 100% and 200% after
+fonts settle and with fallback forced. Check computed weights, aligned
+digits, whole units, duplicate and renamed stages, long bidirectional
+names and extensions. Review visible and spoken copy, including errors.
+No clipping, text shrinking, missing seals or page-width scrolling.
+
+## 4. Step 3 · Shared controls and screen inventory
+
+### Build the controls once
+
+Replace the flat variants together at CSS:329-346,588-676,727-757,
+1275-1328,1672-1689,1764-1776,2599-2625,2704-2806,2843-2863,2930-2948,
+3038-3119,3602-3627,3656-3783. Remove superseded overrides, including
+pseudo-elements at CSS:3467-3557 that would draw a second corner.
+
+Each element combines Teenage Engineering restraint, a blueprint rule
+with a short end tick and wireframe 3D depth in **one contour**. No
+alternative finishes, modes, layers or perspective. Recess fields and
+give interactive faces a 4px cut corner, narrow up-left top, solid
+down-right wall, dashed hidden edge clipped to the wall and hard shadow.
+Use §4.3 triplets including neutral `#fbfbf8/#c8c8bf/#ffffff` and action
+`#ff4d00/#d63e00/#ff6a2b`. Only the painted face moves.
+
+| Part | Target and states |
+| --- | --- |
+| Index tab | Neutral, 58px minimum, 8 × 16px padding, 1.5px outline, hatched 5px left fin projecting 3/4/1px at rest/hover/press and 5px selected. Tick the 9px target ring and fill its 4px center when current. Compact fin 4px, resting projection 2px. |
+| Action, pager, check | 40px minimum, 16px side padding, 2px ink edge, 8px gap. One orange primary task per screen, neutral supporting keys. Full keys and full tabs travel 0/−1/2px with 3/4/1px wall. Brighten the primary top on hover. |
+| Compact tab, advance, shallow keys | Compact and advance travel 0/−1/1px, wall 2/3/1px. Advance spans the card and reverses on hover. Back, rail, row, chip, section jump and choice travel 0/0/1px, wall 1/1/0px. Selected choices stay sunk and reversed. Maintain 40px Board controls and 48px narrow/coarse targets. |
+| Fields, choices, tags | Label above recessed 42px search/select fields with 9px corners and 2px secondary borders turning ink on hover. Use native inputs, selects and textareas. Give chips 38px faces, joined segments 36px faces, distinct names and exposed selection. Only passive 24px outlined tags, LEDs and sliding switches are fully round. |
+| Busy, disabled, focus | Use a 9px LED plus words. Orange working blinks at 1s steps(2) only while active, steady green for confirmed presence, red with broken tick for missing. A disabled face flattens to 40%, without hover or activation. Keep its reason and progress outside at full contrast. Reserve 5px around the stationary target for a 3px focus ring at 2px offset. Include summaries and textareas. |
+| Size and motion | Reserve the widest complete idle/busy label (16px icon action = 60px plus label). Wrap groups first, then words and grow height. Use §4.5 press 140ms, tab 200ms, switch 180ms and entry 220ms. Stop decorative motion during drag. Reduced motion goes straight to the final state. |
+
+### Share the project strip before styling the screens
+
+Library:1872-1918 shows size/date, P Detail:632-684 shows file and stage,
+and Board:1540-1587 shows BPM and FL time. Use one ordered presentation
+model and one component with row, expanded and folded layouts. Read
+**filtered list index (Library only) → filename and location → base tempo
+→ channels → patterns → mixer inserts → presence**. Keep extension, root
+or folder for duplicates, and whole value/unit/seal groups. Wrap groups
+under the name on narrow surfaces. Presence is a separate file observation.
+
+- `library/contracts.ts:164-217` has no compact musical facts.
+  `board/contracts.ts:59-78` has BPM and time in FL Studio only. Use
+  `library/projectDetails.ts:29-114,541-594` and
+  `ProjectDetailsSections.tsx:68-148` for field meanings. An insert count
+  says nothing about routing. Time in FL Studio is separate from duration.
+- For parity, isolate a bounded read-only projection of **already saved**
+  values plus field evidence into the existing page/Board reads. Review
+  `apps/desktop/src-tauri/src/foundation/scan_console.rs:182-195,945-961`
+  and `apps/desktop/src-tauri/src/foundation/board.rs:156-175,241-260`,
+  then validate optional fields in `library/native.ts:499-555` and
+  `board/contracts.ts:353-400`. Keep snapshot, root, location and
+  fingerprint checks, cursor bounds and per-lane limits. Test old and
+  malformed payloads, stale facts, two aliases, and bounded query counts.
+  No per-row Detail fetches, fresh parsing or new persistence. An absent
+  projection is an explicit parity gap until tested with populated data.
+- Show direct saved values with a solid `extracted` seal, calculations
+  with dashed `inferred`, missing evidence with open-ended `unverified`
+  and no invented value. Preserve partial, unsupported, unverified-build
+  and manual labels. Never upgrade an unknown to zero or give manual data
+  an extracted edge. Use 10px mono seals with 1.5px edges, 4px radius and
+  4px side padding. Keep accessible long names for units.
+
+### Library and inline inspection
+
+| Source and gap | Target treatment and behavior to preserve |
+| --- | --- |
+| Library:1121-1238,1474-1514,1552-1648,1686-1846, CSS:3577-3689,4244-4364. Scan information follows results and Explorer. | Head with root, page count and presence legend. Bring the selected root's scan summary and action into a 2px inset bar before search. Keep a jump to all root statuses. Preserve queued/running/cancel/retry, observed counters, publication and last outcome. Use 18 segments, 14px high, 3px gaps only for known progress. Unknown total stays indeterminate with real counters. Never infer completion from elapsed time. |
+| Library:1162-1238,1403-1472,1849-1926, CSS:3824-3983,4550-4564,4816-5057. Selects, separate identity and sparse fact cells. | Keep root, search, all/present/missing chips and five existing sorts. Use 4/2/1 tracks through 66/36rem, stacking earlier when the narrow shell needs it. Align 58px minimum strips on shared 1.5px rules, 13px index, 11.5px path/size/date, right-aligned readings and explicit presence. Give the strip exactly one `open project` link when the ID exists. Keep inline Details as a sibling control outside the link. Page/range, root, cursor explanation and previous/next stay visible. |
+| `ProjectDetailsPanel.tsx:103-196`, `ProjectOpenActions.tsx:21-72`, `ProjectDetailsSections.tsx:68-168,206-260`, CSS:3983-4243. Local badges and disclosures differ from Detail. | Keep refresh, safe open, analysis and saved detail groups until routed parity. Use the shared fact frame, seals, ruled disclosures and verification keys. Preserve saved dates, channels, patterns/notes, automation, inserts and references with coverage and paging. No future-section placeholder copy. |
+| Library:184-235,1041-1056,1241-1401,1565-1628, CSS:4370-4606. Several independent state panels. | Use one static ruled state pattern with 19px title, 15px explanation and next action. Distinguish no adapter/disabled build, loading, no roots, no committed rows, unavailable root, filtered miss, read failure, stale list, disconnected updates and stopped worker. Keep committed rows during refresh failure, retain filters and expose clear/retry/setup as applicable. |
+
+### Routed Project Detail after #502
+
+| Source and gap | Target treatment and behavior to preserve |
+| --- | --- |
+| P Detail:142-179,262-310,365-405,452-551,632-805, CSS:3153-3306. Small separate panels, generic title and no return key. | Back, selected filename and permitted root-relative path, strip, position/stage, presence per location, manual progress, open actions, freshness, wrapping shortcuts. Keep the eligibility reason beside both open keys. Show stale Board/scan UTC times, partial coverage and retry. Keep loading, disconnected, missing ID, failed read and retained same-file refresh distinct. No guessed paths or prior file actions. |
+| P Detail:409-450,810-950,960-1156, CSS:3307-3310. No linked count destinations. The manual note uses an extracted badge class. | Keep Metadata, Versions, Dependencies, Tasks, Timeline in order. Use 16 × 20px section padding, figure labels cut through rules, 40px rows. Inside Metadata build **02a** orange tempo with 76px mono digits, ink outline, 13px corners and hard 4px shadow beside a shared fact frame. Give manual stage, progress and note their own treatment and retry independent of analysis. |
+| P Detail:1061-1089,1241-1454 and `ProjectDetailsSections.tsx:99-168`. Saved groups are richer inline. | Reuse saved channels **02b**, patterns/notes **02c**, samples **02d** and plugins plus inserts **02e** under their relevant sections. Add shallow count links to 02b/02c/02e. Open the group, scroll and focus its heading without changing the route. Highlight both figure numbers on hover/focus, joining them by a 1px guide only where clear. Use black figures for genuine data with light linework, yellow figure numbers, dashed construction and a text equivalent. No fabricated pattern, chart or waveform. |
+| P Detail:1177-1238,1241-1454, CSS:3311-3343. “Versions” lists file locations and claims no pending suggestions. | Show the current location, full distinguishing relative path, presence and temporary selection explicitly. Remove unsupported suggestion claims. Separate unavailable, verified empty and populated dependencies. Show saved reference counts, provenance, basename and reference form, with explicit sample check/cancel/retry. Keep directories out of sample labels. |
+| P Detail:1456-1646, P `board/ProjectTaskChecklist.tsx:60-90,297-569`, P `board/usePagedTimeline.ts:28-103`, CSS:2626-2695,2843-2892,3344-3360. Shared controls inherit card styling. | Give checklist and history shared section rows. Pair only at ≥60.75rem of available Detail width when both fit. Stack tasks first otherwise. Preserve add/edit, reorder, completion, due date, delete confirmation, failed drafts and real summary. Keep newest-first journal/activity merge, edited marks, older-page retry and truncation. Show counts only after successful reads. |
+| `ProjectsView.tsx:114-163,300-481`, CSS:4608-4815. Separate review workspace. | Transfer useful missing/changed-file reasons, retained authorized facts and retry behavior to the routed view. Keep one production destination. Do not route the harness or treat its screenshots as Detail evidence. |
+
+### Board
+
+| Source and gap | Target treatment and behavior to preserve |
+| --- | --- |
+| Board:969-1182,1320-1426, CSS:2448-2558,2894-2956. Page-specific toolbar, shortcuts and retry. | Keep labeled search/status at 2:1 when wide, then stage, tags, sort, direction and favorite controls. Wrap all fields. Put counts, clear, listed-only limit and freshness directly below. Preserve filtered miss, UTC precision, partial coverage, failed refresh and retry. Keep the delivered Board free of concept labels. |
+| Board:1180-1255, CSS:2069-2184,2252-2266. Separate thin lane boxes. | Join ranked inset lanes with one 2px frame and 1.5px dashed internal rules. Keep the projected 12px colored header return, two-digit position, ink name, mono exact total or listed/total. Use a 300px minimum for populated runs, 80px empty body for a drop target. Retain #488's 1/2/3/5 tracks at container widths below 24, then ≥24/36.25/60.75rem. This preserves the tested width budget over the sheet's generic viewport example. |
+| Board:1539-1763,1840-1935, CSS:2252-2369,2599-2788. Flat cards, six-pixel cells and local editors. | Use 10px radius, 2px ink outline, hard 3px shadow, folded strip and 11px mono FL time. Use ten 8px progress cells with 2px gaps, no peak hold. Null gets a rule and “not set”, zero ten open cells, 43% four filled, 100% ten filled. Keep exact accessible percent, keyboard stage selector, progress validation, rating, priority, disposition, favorite and tags. |
+| P Board:1753-1830,1940-2074,2096-2460,2490-2521, P `board/TimelineSection.tsx:29-117`, CSS:2376-2447,2559-2598. Terminal cards expose two destinations. | Terminal or no successor gets one full-width `open project` with the initiating location and existing focus hook. Otherwise keep `advance to {actual next stage}` and a secondary project link. Preserve note, journal, revisions, tasks and history disclosures with shared shallow keys. Keep full-column drops, stationary counts, dashed source, outlined destination with release text, rollback and bounded reread. |
+
+### Plugins and Preferences
+
+| Source and gap | Target treatment and behavior to preserve |
+| --- | --- |
+| `PluginExplorerPanel.tsx:28-69,102-135,148-226,229-274,294-360`, CSS:1665-1729. Text-only groups inside Library. | Use **04a · usage** from the selected root's saved groups. Keep search, refresh and coverage visible. For each group use a 150px name column, 18px track with 2px outline and 12.5px mono matching-entry count. Scale by the same root's current saved entry count, label the denominator, omit bars with no denominator. Cycle Library, action, presence and warning fills with ink boundaries. Stack name, bar and number on narrow screens. |
+| Same Explorer and `ProjectPlugins.tsx:41-101`. Matching entries and reference totals differ. | Retain separate reference counts, saved class/vendor, unnamed references, coverage gaps, disclosure, inline inspection and incremental lists. Show distinct loading, disabled, empty, no matches, refresh failure and over-budget states. Never show partial totals on a limited response. No Phase 9 histogram. |
+| `app/pages.tsx:61-74`, `app/ScanRootsManager.tsx:241-308,316-485,490-534`, CSS:677-770. Independent root cards and bare checkbox. | Show Preferences inside the bezel with Back. Give each root one inset row with 2px outline, folder pictogram, name, 11.5px mono path/mode/status and a count only if known. Use a named 54 × 30px switch, 22px thumb, a single toggle per activation. Preserve rename, remove/keep, onboarding, local add and experimental virtual-drive explanation. Include §8.11's local-file safety note. |
+| `app/StartupViewPreference.tsx:14-19,111-208`, `board/BoardSettings.tsx:182-209,427-493,526-573,580-724`, CSS:588-676,2807-2841. Plain select and ad hoc stage forms. | Use a single-choice startup field with the existing four values and explicit save. Use joined stage rows with rank, name, terminal status, reorder, rename, add, guarded delete and replacement. Retain loading, disconnected, retry, validation and confirmation states, with visible reasons and distinct labels. |
+
+**Pass.** Compare populated, expanded, busy, disabled, focused and failed
+states at both widths. Cover the filename and compare the remaining strip
+readings and seals for the same file in all three places. Verify Back,
+all count jumps, inline inspection, both native open eligibility states,
+keyboard moves and drag cancellation, save/retry, Explorer totals and root
+switch rollback. Fail on lost capabilities, false zeros, hidden labels or
+a per-card network/native read.
+
+## 5. Step 4 · Custom icons
+
+Use one set of original SVGs following §6 of the system reference. Draw on
+`0 0 24 24` with `currentColor`, normally 2px strokes with round caps and
+joins. The newer shared grid supersedes the earlier 16-unit Board grid.
+Keep the projected corner as part of the control outline. No emoji,
+Unicode substitute glyphs, icon fonts, stock icons or borrowed logos.
+
+| Inventory | Replacement |
+| --- | --- |
+| `app/AppIcon.tsx:1-26`, CSS:1391-1406, `app/navigation.ts:1-41,53-60` | Remove Lucide typing and the forced 1.8 stroke. Let the drawing own stroke weight. Use house, three spines, paired notes, unequal columns, two-prong plug and sliders for Home, Library, Project, Board, Plugins and setup. |
+| `app/FruitboardApp.tsx:1-4,33-60,125-145`, `app/pages.tsx:1-6,27-50,85` | Use a fruit/leaf line mark for the wordmark, LED for connecting, warning triangle, folder and forward chevron. Leave installed app packaging assets alone. |
+| Board:1,1579,1638,1704, `board/BoardSettings.tsx:1,593,613,700`, P `board/TimelineSection.tsx:2,41,63` | Draw outline/filled rating star, up/down arrows, add cross and history clock. Keep text for favorite, rating value, direction, add and history. Document new shapes in the pictogram inventory before use. |
+| `board/icons.tsx:18-98`, `library/icons.tsx:15-344`, `project-detail/icons.tsx:30-88` | Normalize existing custom paths. Deduplicate search, folder, scan, disclosure, missing tick, freshness, refresh, advance, back and paging. Keep distinct domain symbols for channels, patterns, mixer, dependencies, tasks and timeline. |
+
+Use 21px on tabs, 19px rail, 17px compact/search, 16px actions, 14px
+advance and 22px root rows. Label controls visibly. Decorative SVGs use
+`aria-hidden="true"` and `focusable="false"`. Give any unavoidable icon-only
+action a specific English accessible name. Remove the unused dependency
+at `apps/client/package.json:17` and update the lockfile when the last
+consumer is gone.
+
+**Pass.** Search production imports and rendered strings for stock glyphs
+and emoji. Review icons at native size, enlarged and in forced colors on
+both Luna widths. No stray SVG focus stops, clipped strokes, duplicate
+announcements or meaning conveyed by fill alone.
+
+## 6. Step 5 · Close all 19 accessibility findings
+
+Recheck [audit #486](../a11y-audit-20261214.md) against the integrated
+tree. These are source assessments, pending rendered proof. For each ID
+record the test, Luna observation and remaining defect or verified fix.
+Do not close the audit on a count of passing component tests.
+
+| Finding and status | Current source | Required fix and passing observation |
+| --- | --- | --- |
+| A11Y-01 · high, partial | `ProjectAnalysisAction.tsx:99-116`, `ProjectDetailsPanel.tsx:127-146`, `SamplePresenceControls.tsx:20-25,81-105`, `app/StartupViewPreference.tsx:161-188`, `app/ScanRootsManager.tsx:381-390`, Board:532-595,1757-1763,1854-1863 | Keep Board's stable progress editor and guarded restoration. Apply `app/useFocusAfterCommit.ts:21-78` to analysis, refresh, open, check/cancel, save and toggle. Prepare before awaiting, restore the enabled initiator or a named status/heading if unavailable. Test success, failure, delayed completion and tabbing away. No focus on body or theft after new input. |
+| A11Y-02 · open | `app/FruitboardApp.tsx:68-78,154-164`, P Detail:642-644 | Apply step 1. Skip reaches named main. Navigation announces the right heading once. Check forward, Back, loading to ready and changed location. |
+| A11Y-03 · open, includes #502 | `board/BoardSettings.tsx:709-724`, `app/ScanRootsManager.tsx:522-534`, `app/StartupViewPreference.tsx:196-208`, Library:1578-1596, `ProjectOpenActions.tsx:59-72`, `ProjectAnalysisAction.tsx:116`, P `board/ProjectTaskChecklist.tsx:332-336` | Keep empty atomic polite status and separate urgent alert mounted before updates. Cover Board note/journal saves (Board:2060-2064,2262-2266), Detail and Explorer refresh too. One committed change yields one announcement, including repeated saves. No double task summary. |
+| A11Y-04 · open | `SamplePresenceControls.tsx:109-117`, P Detail:1428-1448 | Replace the changing role with stable status and alert nodes. Update only one per outcome. Check start, cancel, failure and retry on both screens. |
+| A11Y-05 · open | Library:1552-1628,1730-1782 | Announce root and transitions once from a persistent region outside the counters. Verify queued, running, completed, cancelled, failed and interrupted. No counter chatter, silent removal or duplicate page announcements. |
+| A11Y-06 · open | CSS:1415-1428, `app/FruitboardApp.tsx:119-164` | Match visual and DOM order at both widths. Test forward and reverse Tab across 48rem, including the exact boundary. No positive tabindex or hidden duplicate nav. |
+| A11Y-07 · open | `SavedNoteSequence.tsx:99-115` | Derive the accessible name from the visible “show next N notes” or “show fewer notes”, then pattern context. Verify first, final short batch and collapse in `test/labelInName.test.tsx`. |
+| A11Y-08 · partial | Library:1351-1390,1784-1843, `board/BoardSettings.tsx:646-675`, `SamplePresenceControls.tsx:81-108` | Reuse the unavailable-root hint association on scan/retry, only-stage delete, sample checks and disabled open actions. Connect a visible, specific reason by unique `aria-describedby`. Check missing, no data, unsupported, stopped and disabled. |
+| A11Y-09 · open | Board:972-974,1085-1114,1131-1158 | Add a persistent polite filter summary separate from write feedback. Announce settled matches, zero, listed-only scope and clearing without moving focus while typing. Clear returns to search. |
+| A11Y-10 · open | `ProjectChannels.tsx:17-21`, `ProjectSamples.tsx:22-23`, `ProjectPlugins.tsx:49-50`, `SavedPatterns.tsx:31-40`, `SavedMixerInserts.tsx:14-22`, `SavedAutomationCounts.tsx:17-18`, `SavedNoteSequence.tsx:57-60` | Replace repeated named subsections with groups, lists and contextual headings. Expand two records together. Landmark navigation stays short and heading navigation still reaches the right file and group. |
+| A11Y-11 · open | `app/AppErrorBoundary.tsx:11-27`, `app/StartupRouter.tsx:119-155` | Focus the error heading with `tabIndex={-1}` on entry. Hear one safe explanation. Startup Tab reaches retry then Home. Fatal state clearly directs restart. |
+| A11Y-12 · open | `ProjectPlugins.tsx:89-101` | Replace the unmatched `button button--secondary` classes with the shared secondary key. Check both next-batch and fewer states, focus, size and forced colors. |
+| A11Y-13 · partial | CSS:1679-1689,1764-1772,3602-3613 | Explorer search still has the weak border. Library jumps already gain the strong override. Consolidate both on the shared field/key edge, measure ≥3:1 against adjacent surfaces in every applicable state. |
+| A11Y-14 · coverage open | CSS:1653-1662,270-273,1242-1245 | Keep the global reduction and test `matchMedia` plus real reduced motion. Disable JS motion, blinking, spin, sweep and travel. Icons and readings appear complete, real progress and status still update. |
+| A11Y-15 · open, also Board | `ProjectDetailsPanel.tsx:103-124`, `PluginExplorerPanel.tsx:37-54,311-321`, P Board:1799-1829,2490-2511, P `board/TimelineSection.tsx:27-55` | Keep an empty hidden target mounted or omit `aria-controls` while absent. Keep triggers stable and `aria-expanded` accurate. Scope DOM IDs by instance/location, including history for two aliases of one file. Exercise collapse, reopen and two simultaneous expansions without eager reads. |
+| A11Y-16 · coverage open | `app/accessibility.test.tsx:44-52`, `LibraryPage.accessibility.test.tsx:53-72`, `board/BoardPage.test.tsx:1178-1190`, `tests/workspace-policy.test.mjs:118-185` | Extend axe across all routed states and token tests across new pairs, resolving aliases. Verify rendered contrast separately under §7. Classify every incomplete result. Old graphite ratios cannot certify pale surfaces. |
+| A11Y-17 · open | `board/BoardSettings.tsx:356-367,526-573` | Give the deletion warning an ID, announce stage, affected count and replacement requirement before confirmation. Describe the select and confirm action with it. Verify nonempty, empty, cancel, failure, successful migration and focus return. |
+| A11Y-18 · open | `app/ScanRootsManager.tsx:490-534` | Keep both add buttons' names stable. Put the actual working action in the persistent status. Rename, remove, toggle and virtual add must never rename local add. |
+| A11Y-19 · open | Library:831-841,1305-1343,1403-1416 | Resolve pagination focus on populated, empty, no-match or error heading/retry after commit. Consume stale intent. Test an empty next page, snapshot reset and a later unrelated refresh. |
+
+**Pass.** All 19 IDs have regression evidence plus the applicable installed
+observations. Verify new #502 interactions too. In both checklist hosts
+test edit, complete, reorder, failed save, retry and delete-last focus.
+Page older history to exhaustion and through failure. Switch locations
+during a check, then navigate to a slow or missing second project. A late
+result cannot relabel, announce or focus the wrong record.
+
+## 7. Luna evidence and delivery gates
+
+**Use populated records for every visual sign-off.** On Luna capture
+before and after at **1280 × 800 and 400 × 844 CSS pixels** for each
+affected screen at each step. Repeat the final matrix on the integrated
+head. Use the same approved synthetic data and viewport, wait for fonts
+and settled reads, and capture pending states deliberately. Compare
+side by side against the [sheet](../../design/fruitboard-visual-reference.html)
+and the screen targets above. Record differences and disposition. Existing
+[responsive evidence](../library-projects-responsive-states/README.md)
+includes the unrouted harness and cannot sign off the routed journey.
+
+| Capture set | Show and exercise at both widths |
+| --- | --- |
+| Shell and recovery | Home, selected tabs/rail, visible skip/focus, connected and unavailable, startup preference, retry, fatal and unknown route. |
+| Library | Populated second page, expanded facts, search and sort, running and completed scan, no matches, stale retained rows, failed read/retry, missing root and stopped worker. |
+| Detail | Same file at two locations, full strip and linked figures, manual note without metadata, partial facts, missing file, unavailable versus empty dependencies, explicit check, nonempty checklist and paged journal/activity, pending and failed retry. |
+| Board | Five stages, custom/duplicate names, empty destination, 100/132 with hidden alias, null/0/43/100, filtered miss, stale refresh, expanded editor, terminal move, rollback and cancelled drag. |
+| Plugins and Preferences | Real saved groups, matches, gaps, search miss and limited root. Populated roots, virtual-drive warning, switch, startup choice, stage replacement and cancellation. |
+
+1. Run Library → Detail → Back, Board → Detail → Back and Library →
+   Plugins → Library by keyboard and pointer. Test Tab/Shift+Tab, Enter,
+   Space, arrow keys on native choices, disabled guards, section shortcuts
+   and drag alternatives. Record focus targets and NVDA speech for the
+   audit in installed Windows WebView2. Distinguish installed runs from
+   browser fixtures. A missing host or unavailable state remains unverified.
+2. Also check 1100 × 800, 540px, 390 × 844 and 320px, 200% text,
+   long and bidirectional data, coarse pointers, forced colors and reduced
+   motion. Check below, at and above 36/48/66rem viewport widths and
+   384/580/972px **Board container** widths at 16px root. Record measured
+   widths. Keep system borders, filled/open cells and Highlight focus/drop
+   cues. Fail on clipped labels, obstructed focus or horizontal page scroll.
+3. Run axe with contrast enabled on rendered screens, plus manual readings
+   for text ≥4.5:1 and meaningful graphics, boundaries and focus ≥3:1.
+   Check ink on orange, tags, badges, stages, LED outlines, empty cells,
+   ring against each adjacent surface and black figures. Preserve exact
+   stage fills and add contrasting ink boundaries where needed. Require
+   zero unresolved violations and review incomplete checks.
+4. Record exact source and base SHAs, build command, feature flags, binary
+   hash, OS/WebView2 and NVDA versions, fixture identity, zoom, fonts,
+   viewport, step, state, screenshot and expected/actual outcome. Separate
+   the default disabled shell from scan-enabled and opt-in `analysis-jobs`
+   evidence. Never use personal project data or commit private paths.
+
+On the implementation head, compare the baseline and updated states in
+`app/accessibility.test.tsx:73-135`, `library/PluginExplorerPanel.test.tsx:38-40`,
+`board/BoardSettings.test.tsx:346-360` and the routed Detail suite (main
+`project-detail/ProjectDetailPage.test.tsx:353`, updated by #502). Add
+regressions alongside each affected component. Use the whole routed DOM
+for duplicate IDs, heading order and focus assertions.
+
+Run these from the implementation checkout with the pinned toolchain.
+Include the shell, focus, Label in Name, Library, Explorer, Board, settings,
+Detail and shared component tests. The last command is the integrated
+Windows gate. Schedule it under the build rules below.
+
+```powershell
+pnpm.cmd --filter @fruitboard/client lint
+pnpm.cmd --filter @fruitboard/client typecheck
+pnpm.cmd --filter @fruitboard/client test
+pnpm.cmd --filter @fruitboard/client build
+pnpm.cmd privacy:check
+pnpm.cmd lint:docs
+node --test "tests/*.test.mjs"
+pnpm.cmd check
+```
+
+If the scan-console projection changes, also run the feature-enabled
+desktop tests and Clippy from [Pull-request CI](../../../DEVELOPMENT.md#pull-request-ci).
+Keep all required checks on every updated head. Prior CI applies only to
+unchanged source. It cannot establish rendered or installed results.
+
+**Build handoff.** This guide requires no local build or writable cache.
+For implementation, record the owned checkout and file scope, integration
+and tested SHAs, existing primary and reusable validation cache paths,
+single named writer for each, and exclusive build/installed-test window.
+Set `CARGO_TARGET_DIR` explicitly to the absolute validation path. Before
+building or generating fixtures, run the
+[storage preflight](../../../DEVELOPMENT.md#read-only-storage-preflight)
+with actual source, build, cache and separate evidence directories and
+estimated additional GiB. Include temp and fixture volumes. Maintain
+≥30 GiB free on each after output. Serialize heavyweight builds and
+installed tests, honor host locks and run qualification alone. No hardlink
+copies. Retain independent hashed binaries, logs, reports and captures
+outside disposable caches. Hand off capacity, evidence paths, reusable
+outputs and obsolete intermediates. Clean only verified, authorized
+intermediates and report reclaimed space and rebuild cost.
+
+## 8. Scope limits and owner decisions
+
+- **Phase 7 media** stays separate, including discovery, matching, exports,
+  grants, streaming, playback and player controls. Saved sample checks
+  remain explicit metadata observations.
+- **Phase 8** release membership, ordering, covers and completion rules are
+  outside this pass. So are grouping, merge/split, inferred suggestions,
+  Phase 9 analytics, tracking, sync and PWA work.
+- **Parser work** includes new decoding, fields, compatibility claims and
+  cross-build qualification. None belongs here. Use existing saved facts.
+  No FLP writes, pattern editing, simulated playback or invented data.
+- **Artwork** waits for decisions on ownership, formats, decode limits,
+  storage, cache, removal and backup. Preserve #490's future 2.5rem square
+  and maximum 20rem 5:4 header design in planning only. Add no empty slot,
+  picker, decoder or migration here.
+- **Owner review** covers font distribution and the proposed mapping of
+  Project and Plugins onto current routes. Keep optional chassis keys,
+  screws, grille and exploded inspector in the reference sheet pending
+  a decision. The unified design, English-only copy, rectangular navigation
+  and Mix/Finalized colors are settled.
