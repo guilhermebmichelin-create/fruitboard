@@ -17,10 +17,15 @@ import type {
   ProjectDetailData,
 } from "../board/contracts";
 import { LibraryAdapterError } from "../library/contracts";
-import type { PublishedFileLocation, ScanStatus } from "../library/contracts";
+import type {
+  LibraryScanAdapter,
+  PublishedFileLocation,
+  ScanStatus,
+} from "../library/contracts";
 import { createFakeLibraryScanAdapter } from "../library/fake";
 import type { ProjectDetails } from "../library/projectDetails";
 import { savedDetails } from "../library/projectDetails.fixture";
+import type { SampleCheckRequest } from "../library/samplePresence";
 import { ProjectDetailPage } from "./ProjectDetailPage";
 
 type Deferred<T> = {
@@ -109,6 +114,8 @@ function createLibraryAdapter({
   details,
   detailsFor,
   scanStatuses,
+  checkSavedSamples,
+  cancelSampleCheck,
 }: {
   readonly details?:
     Partial<ReturnType<typeof savedDetails>> | null | undefined;
@@ -121,6 +128,8 @@ function createLibraryAdapter({
       ) => Promise<ProjectDetails>)
     | undefined;
   readonly scanStatuses?: (() => Promise<readonly ScanStatus[]>) | undefined;
+  readonly checkSavedSamples?: LibraryScanAdapter["checkSavedSamples"];
+  readonly cancelSampleCheck?: LibraryScanAdapter["cancelSampleCheck"];
 } = {}) {
   return {
     ...createFakeLibraryScanAdapter(),
@@ -144,6 +153,8 @@ function createLibraryAdapter({
     listScanStatuses: vi.fn(() =>
       scanStatuses ? scanStatuses() : Promise.resolve([makeStatus("root-1")]),
     ),
+    ...(checkSavedSamples === undefined ? {} : { checkSavedSamples }),
+    ...(cancelSampleCheck === undefined ? {} : { cancelSampleCheck }),
   };
 }
 
@@ -153,6 +164,8 @@ function renderDetail({
   details,
   detailsFor,
   scanStatuses,
+  checkSavedSamples,
+  cancelSampleCheck,
   projectId = "song-1",
   initialEntry,
   locationId,
@@ -169,6 +182,8 @@ function renderDetail({
       ) => Promise<ProjectDetails>)
     | undefined;
   readonly scanStatuses?: (() => Promise<readonly ScanStatus[]>) | undefined;
+  readonly checkSavedSamples?: LibraryScanAdapter["checkSavedSamples"];
+  readonly cancelSampleCheck?: LibraryScanAdapter["cancelSampleCheck"];
   readonly projectId?: string;
   readonly initialEntry?: string;
   readonly locationId?: string;
@@ -195,6 +210,8 @@ function renderDetail({
     details,
     detailsFor,
     scanStatuses,
+    checkSavedSamples,
+    cancelSampleCheck,
   });
   let navigateFn: ReturnType<typeof useNavigate> | null = null;
   function NavigationProbe() {
@@ -243,6 +260,13 @@ function renderDetail({
   };
 }
 
+function sectionFor(name: string): HTMLElement {
+  const heading = screen.getByRole("heading", { name: new RegExp(name) });
+  const section = heading.closest("section");
+  if (section === null) throw new Error(`missing section ${name}`);
+  return section;
+}
+
 describe("ProjectDetailPage", () => {
   it("renders the five sections with safe open actions and English stage names", async () => {
     const user = userEvent.setup();
@@ -275,7 +299,7 @@ describe("ProjectDetailPage", () => {
       await screen.findByRole("heading", { name: "Glass take 7.flp" }),
     ).toBeTruthy();
     expect(screen.getByText("03")).toBeTruthy();
-    expect(screen.getByText(/Arrangement/)).toBeTruthy();
+    expect(screen.getAllByText(/Arrangement/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Current file:/)).toBeTruthy();
     const openButton = screen.getByRole("button", {
       name: "Open in FL Studio Glass take 7.flp",
@@ -308,8 +332,10 @@ describe("ProjectDetailPage", () => {
     expect(
       screen.getByText(/Fruitboard has not checked plugin installation/),
     ).toBeTruthy();
-    expect(screen.getByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText(/Nothing recorded yet|File modified/)).toBeTruthy();
+    expect(await screen.findByText("No tasks yet")).toBeTruthy();
+    expect(await screen.findByText("Nothing recorded yet")).toBeTruthy();
+    expect(screen.getByText("Bridge lift")).toBeTruthy();
+    expect(screen.getByText("Try minor lift")).toBeTruthy();
     // Progress meter vocabulary matches the Board.
     expect(
       screen.getByRole("img", { name: "Progress 43 percent" }),
@@ -798,5 +824,332 @@ describe("ProjectDetailPage", () => {
         .querySelector(".project-detail-freshness")
         ?.getAttribute("data-freshness"),
     ).toBe("current");
+  });
+
+  it("shows saved tasks, updates the completion summary, and announces once", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-1",
+          fileName: "Glass take 7.flp",
+          relativePath: "Glass take 7.flp",
+        }),
+      ],
+      tasks: {
+        "song-1": [
+          { title: "Bounce a reference mix" },
+          { title: "Re-record the bridge", completedAtMs: 1_700_000_000_000 },
+        ],
+      },
+    });
+    renderDetail({ boardAdapter: adapter });
+    await screen.findByText("Bounce a reference mix");
+    const tasks = sectionFor("Tasks");
+    expect(await within(tasks).findByText("1 of 2 done")).toBeTruthy();
+    expect(within(tasks).getByText("Done")).toBeTruthy();
+
+    const checkbox = within(tasks).getByRole<HTMLInputElement>("checkbox", {
+      name: "Bounce a reference mix",
+    });
+    await user.click(checkbox);
+    expect(
+      await screen.findByText('"Bounce a reference mix" done, 2 of 2 done.'),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText('"Bounce a reference mix" done, 2 of 2 done.'),
+    ).toHaveLength(1);
+    expect(within(tasks).getByText("2 of 2 done")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      within(tasks).getByRole("checkbox", { name: "Re-record the bridge" }),
+    );
+  });
+
+  it("shows task load errors without a false count, retries, and keeps failed add drafts", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+    });
+    const originalList = base.listProjectTasks.bind(base);
+    let listAttempts = 0;
+    const boardAdapter: BoardAdapter = {
+      ...base,
+      async listProjectTasks(projectFileId) {
+        listAttempts += 1;
+        if (listAttempts === 1) throw new Error("load failed");
+        return originalList(projectFileId);
+      },
+      async addProjectTask() {
+        await Promise.resolve();
+        throw new Error("save failed");
+      },
+    };
+    renderDetail({ boardAdapter });
+    expect(await screen.findByText("Tasks could not be read.")).toBeTruthy();
+    const tasks = sectionFor("Tasks");
+    expect(within(tasks).queryByText("0 of 0 done")).toBeNull();
+    expect(
+      within(tasks).getByLabelText<HTMLInputElement>("New task title").disabled,
+    ).toBe(true);
+    await user.click(within(tasks).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No tasks yet")).toBeTruthy();
+    expect(screen.getByText("Add the first task")).toBeTruthy();
+    expect(within(tasks).getByText("0 of 0 done")).toBeTruthy();
+
+    await user.type(
+      within(tasks).getByLabelText("New task title"),
+      "Kept draft",
+    );
+    await user.click(within(tasks).getByRole("button", { name: "Add task" }));
+    expect(
+      await screen.findByText("The task could not be added. Try again."),
+    ).toBeTruthy();
+    expect(
+      within(tasks).getByLabelText<HTMLInputElement>("New task title").value,
+    ).toBe("Kept draft");
+  });
+
+  it("merges journal entries with paged activity history newest first", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+      timelinePageSize: 1,
+      timelines: {
+        "song-1": [
+          {
+            id: "event-2",
+            projectFileId: "song-1",
+            eventType: "progress_changed",
+            occurredAt: "2026-01-03T00:00:00Z",
+            actor: "local_user",
+            detail: {
+              kind: "progress_changed",
+              fromProgress: null,
+              toProgress: 40,
+            },
+            sourceId: null,
+          },
+          {
+            id: "event-1",
+            projectFileId: "song-1",
+            eventType: "stage_changed",
+            occurredAt: "2026-01-01T00:00:00Z",
+            actor: "local_user",
+            detail: {
+              kind: "stage_changed",
+              fromStageId: "ws_idea",
+              toStageId: "ws_mix",
+            },
+            sourceId: null,
+          },
+        ],
+      },
+    });
+    const occurredAtMs = Date.parse("2026-01-02T00:00:00Z");
+    await adapter.createJournalEntry("song-1", occurredAtMs, "Bridge idea");
+    const journal = await adapter.getJournal("song-1");
+    const entry = journal.entries[0]!;
+    await adapter.updateJournalEntry(
+      entry.id,
+      entry.occurredAtMs,
+      "Bridge idea, try minor lift",
+    );
+    renderDetail({ boardAdapter: adapter });
+
+    expect(await screen.findByText("Progress set to 40%")).toBeTruthy();
+    const timeline = sectionFor("Timeline");
+    const initialItems = within(timeline).getAllByRole("listitem");
+    expect(initialItems).toHaveLength(2);
+    expect(initialItems[0]?.textContent).toContain("Progress set to 40%");
+    expect(initialItems[1]?.textContent).toContain("Journal");
+    expect(initialItems[1]?.textContent).toContain(
+      "Bridge idea, try minor lift",
+    );
+    expect(initialItems[1]?.textContent).toContain("2026-01-02");
+    expect(initialItems[1]?.textContent).toContain("Edited");
+
+    await user.click(
+      within(timeline).getByRole("button", { name: "Show older entries" }),
+    );
+    expect(await screen.findByText("Moved from Idea to Mix")).toBeTruthy();
+    const mergedItems = within(timeline).getAllByRole("listitem");
+    expect(mergedItems).toHaveLength(3);
+    expect(mergedItems[0]?.textContent).toContain("Progress set to 40%");
+    expect(mergedItems[1]?.textContent).toContain("Journal");
+    expect(mergedItems[2]?.textContent).toContain("Moved from Idea to Mix");
+    expect(adapter.calls.getTimeline).toBe(2);
+  });
+
+  it("shows timeline load errors with retry instead of an empty claim", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+    });
+    const originalTimeline = base.getTimeline.bind(base);
+    let attempts = 0;
+    const boardAdapter: BoardAdapter = {
+      ...base,
+      async getTimeline(projectFileId, cursor) {
+        attempts += 1;
+        if (attempts === 1) throw new Error("timeline failed");
+        return originalTimeline(projectFileId, cursor);
+      },
+    };
+    renderDetail({ boardAdapter });
+    expect(await screen.findByText("Timeline could not be read.")).toBeTruthy();
+    const timeline = sectionFor("Timeline");
+    expect(within(timeline).queryByText("Nothing recorded yet")).toBeNull();
+    await user.click(
+      within(timeline).getByRole("button", { name: "Try again" }),
+    );
+    expect(await screen.findByText("Nothing recorded yet")).toBeTruthy();
+  });
+
+  it("shows the manual note even when metadata cannot be read, with retry", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+      notes: { "song-1": { title: "Bridge lift", body: "Try minor lift" } },
+    });
+    const originalNote = base.getProjectNote.bind(base);
+    let noteAttempts = 0;
+    const boardAdapter: BoardAdapter = {
+      ...base,
+      async getProjectNote(projectFileId) {
+        noteAttempts += 1;
+        if (noteAttempts === 1) throw new Error("note failed");
+        return originalNote(projectFileId);
+      },
+    };
+    renderDetail({
+      boardAdapter,
+      detailsFor: () => Promise.reject(new Error("metadata failed")),
+    });
+    expect(
+      await screen.findByText("Metadata could not be read safely."),
+    ).toBeTruthy();
+    expect(await screen.findByText("Note could not be read.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retry note" }));
+    expect(await screen.findByText("Bridge lift")).toBeTruthy();
+    expect(screen.getByText("Try minor lift")).toBeTruthy();
+    expect(screen.getByText("Manual")).toBeTruthy();
+  });
+
+  it("distinguishes unavailable dependency groups from verified empty ones", async () => {
+    renderDetail({
+      details: {
+        pluginReferences: undefined,
+        sampleReferences: undefined,
+      } as never,
+    });
+    await screen.findByRole("heading", { name: /Dependencies/ });
+    const dependencies = sectionFor("Dependencies");
+    expect(
+      await within(dependencies).findByText(
+        /did not report plugin references for this result/,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(dependencies).getByText(
+        /did not report sample references for this result/,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(dependencies).queryByText("No saved dependencies"),
+    ).toBeNull();
+    expect(dependencies.querySelector("h2")?.textContent).not.toContain(
+      "0 plugin references",
+    );
+  });
+
+  it("shows verified empty dependencies only when both groups were reported empty", async () => {
+    renderDetail({
+      details: {
+        pluginReferences: {
+          coverage: "top-level-saved-references",
+          items: [],
+        },
+        sampleReferences: [],
+      } as never,
+    });
+    await screen.findByRole("heading", { name: /Dependencies/ });
+    const dependencies = sectionFor("Dependencies");
+    expect(
+      await within(dependencies).findByText("No saved dependencies"),
+    ).toBeTruthy();
+    expect(dependencies.querySelector("h2")?.textContent).toContain(
+      "0 plugin references, 0 sample references",
+    );
+  });
+
+  it("shows safe sample labels, provenance, and explicit check results without paths", async () => {
+    const user = userEvent.setup();
+    const checkSavedSamples = vi.fn((_request: SampleCheckRequest) => {
+      void _request;
+      return Promise.resolve({
+        state: "complete" as const,
+        report: {
+          checkedAt: Date.parse("2026-01-02T00:00:00Z"),
+          channels: [
+            { position: 1, status: "present" as const },
+            { position: 2, status: "not_found" as const },
+            { position: 3, status: "no_saved_reference" as const },
+          ],
+        },
+      });
+    });
+    const cancelSampleCheck = vi.fn((_request: SampleCheckRequest) => {
+      void _request;
+      return Promise.resolve({ state: "cancelled" as const });
+    });
+    renderDetail({
+      details: {
+        sampleReferences: [
+          {
+            position: 1,
+            status: "extracted",
+            value: "C:\\Synthetic\\Music\\Samples\\Kick.wav",
+            provenance: "partial",
+          },
+          {
+            position: 2,
+            status: "extracted",
+            value: "..\\Samples\\Vocal Chop.wav",
+          },
+          { position: 3, status: "unavailable", value: null },
+        ],
+      } as never,
+      checkSavedSamples,
+      cancelSampleCheck,
+    });
+    await screen.findByRole("heading", { name: /Dependencies/ });
+    const dependencies = sectionFor("Dependencies");
+    expect(
+      (await within(dependencies).findAllByText("Kick.wav")).length,
+    ).toBeGreaterThan(0);
+    expect(within(dependencies).getAllByText("Vocal Chop.wav").length).toBe(1);
+    expect(dependencies.textContent).toContain("absolute reference");
+    expect(dependencies.textContent).toContain("relative reference");
+    expect(dependencies.textContent).toContain("Partial");
+    expect(dependencies.textContent).not.toContain("Synthetic");
+    expect(dependencies.textContent).not.toContain("C:\\");
+
+    await user.click(
+      within(dependencies).getByRole("button", {
+        name: "Check saved samples",
+      }),
+    );
+    expect(
+      await within(dependencies).findByText("Checked in Projects: found"),
+    ).toBeTruthy();
+    expect(
+      within(dependencies).getByText("Checked in Projects: not found"),
+    ).toBeTruthy();
+    expect(checkSavedSamples).toHaveBeenCalledTimes(1);
+    const request = checkSavedSamples.mock.calls[0]?.[0];
+    expect(request?.rootId).toBe("root-1");
+    expect(request?.locationId).toBe("location-song-1");
+    expect(request?.snapshotId).toBe(savedDetails().snapshotId);
+    expect(JSON.stringify(request)).not.toContain("Synthetic");
   });
 });

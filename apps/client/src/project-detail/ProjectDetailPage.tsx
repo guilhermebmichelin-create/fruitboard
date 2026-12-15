@@ -1,18 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { ProjectTaskChecklist } from "../board/ProjectTaskChecklist";
 import {
   boardStageDisplayName,
   formatBoardTime,
   formatBoardTimePrecise,
+  formatTaskSummary,
   isBoardStale,
   mergeSharedBoardFields,
   nextStageId,
   progressSegments,
   type BoardAdapter,
   type BoardProject,
+  type JournalEntry,
   type ProjectDetailData,
   type ProjectNote,
 } from "../board/contracts";
+import { describeTimelineEvent } from "../board/timeline";
+import { usePagedTimeline } from "../board/usePagedTimeline";
 import {
   LibraryAdapterError,
   type LibraryErrorCode,
@@ -27,15 +32,20 @@ import {
   formatProjectFact,
   type ProjectDetails,
 } from "../library/projectDetails";
+import { SamplePresenceControls } from "../library/SamplePresenceControls";
+import { useSamplePresence } from "../library/useSamplePresence";
 import { ProjectDetailCorner, ProjectDetailGlyph } from "./icons";
 import {
   aggregatePlugins,
   aggregateSamples,
   formatVersionSize,
+  journalExcerpt,
   locationFingerprint,
+  mergeTimelineFeed,
   orderedVersions,
   presenceSummary,
   referenceCountLabel,
+  sampleFormLabel,
   stagePosition,
 } from "./projectDetail";
 
@@ -815,6 +825,7 @@ function ProjectDetailSections({
   });
   const [sectionAttempt, setSectionAttempt] = useState(0);
   const [noteState, setNoteState] = useState<NoteState>({ kind: "loading" });
+  const [noteAttempt, setNoteAttempt] = useState(0);
   const record = openRecordFor(currentEntry);
 
   useEffect(() => {
@@ -897,12 +908,16 @@ function ProjectDetailSections({
     return () => {
       active = false;
     };
-  }, [boardAdapter, data.project.projectFileId]);
+  }, [boardAdapter, noteAttempt, data.project.projectFileId]);
 
   const details = sectionState.kind === "ready" ? sectionState.details : null;
   const retrySections = () => {
     setSectionState({ kind: "loading" });
     setSectionAttempt((count) => count + 1);
+  };
+  const retryNote = () => {
+    setNoteState({ kind: "loading" });
+    setNoteAttempt((count) => count + 1);
   };
 
   return (
@@ -916,6 +931,7 @@ function ProjectDetailSections({
         sectionState={sectionState}
         onQueued={retrySections}
         onRefresh={retrySections}
+        onRetryNote={retryNote}
       />
       <VersionsSection
         currentEntry={currentEntry}
@@ -923,13 +939,19 @@ function ProjectDetailSections({
         onSelectCurrent={onSelectCurrent}
       />
       <DependenciesSection
+        currentEntry={currentEntry}
         details={details}
+        libraryAdapter={libraryAdapter}
         sectionState={sectionState}
         onRetry={retrySections}
       />
       <div className="project-detail-lower">
-        <TasksSection />
-        <TimelineSection />
+        <TasksSection boardAdapter={boardAdapter} project={data.project} />
+        <ProjectTimelineSection
+          boardAdapter={boardAdapter}
+          project={data.project}
+          stages={data.stages}
+        />
       </div>
     </>
   );
@@ -944,6 +966,7 @@ function MetadataSection({
   sectionState,
   onQueued,
   onRefresh,
+  onRetryNote,
 }: {
   readonly currentEntry: BoardProject;
   readonly data: ProjectDetailData;
@@ -953,6 +976,7 @@ function MetadataSection({
   readonly sectionState: SectionState;
   readonly onQueued: () => void;
   readonly onRefresh: () => void;
+  readonly onRetryNote: () => void;
 }) {
   const note =
     noteState.kind === "ready" && noteState.note.updatedAtMs !== null
@@ -1032,89 +1056,103 @@ function MetadataSection({
               trusted facts.
             </p>
           )}
-          <dl className="project-detail-facts">
-            <ManualFact label="Display name" value={data.project.fileName} />
-            {details.facts.map((fact) => (
-              <div key={fact.key}>
-                <dt>{FACT_LABELS[fact.key]}</dt>
-                <dd>
-                  <span className="project-detail-fact-value">
-                    <strong>{formatProjectFact(fact)}</strong>
-                    <span
-                      className={`project-details__badge project-details__badge--${fact.status}`}
-                    >
-                      {fact.status[0]?.toUpperCase()}
-                      {fact.status.slice(1)}
-                    </span>
-                    {fact.provenance !== undefined && (
-                      <span
-                        className={`project-details__badge project-details__badge--provenance-${fact.provenance}`}
-                      >
-                        {fact.provenance === "partial"
-                          ? "Partial"
-                          : "Unverified"}
-                      </span>
-                    )}
-                  </span>
-                  {fact.explanation !== null &&
-                    fact.explanation !== undefined && <p>{fact.explanation}</p>}
-                </dd>
-              </div>
-            ))}
-            <ManualFact
-              label="Stage"
-              value={
-                stage === undefined
-                  ? "Unknown stage"
-                  : boardStageDisplayName(stage)
-              }
-            />
-            <ManualFact
-              label="Progress"
-              value={
-                data.project.progressPercent === null
-                  ? "Not set"
-                  : `${data.project.progressPercent}%`
-              }
-            />
-            <div>
-              <dt>Project note</dt>
-              <dd>
-                {noteState.kind === "ready" ? (
-                  note === null ? (
-                    "Not set"
-                  ) : (
-                    <>
-                      <bdi>{note.title}</bdi>{" "}
-                      <span className="project-details__badge project-details__badge--extracted">
-                        Manual
-                      </span>
-                    </>
-                  )
-                ) : noteState.kind === "loading" ? (
-                  "Loading note…"
-                ) : (
-                  "Note could not be read"
-                )}
-              </dd>
-            </div>
-            <ManualFact label="Current file" value={currentEntry.fileName} />
-          </dl>
-          {libraryAdapter !== undefined && (
-            <ProjectAnalysisAction
-              adapter={libraryAdapter}
-              failed={
-                details.analysis?.state === "failed" ||
-                details.analysis?.state === "cancelled"
-              }
-              hasFacts
-              onQueued={onQueued}
-              record={libraryRecordFor(currentEntry)}
-              request={details.analysisRequest}
-            />
-          )}
         </>
       )}
+      <dl className="project-detail-facts">
+        <ManualFact label="Display name" value={data.project.fileName} />
+        {details !== null &&
+          details.state === "available" &&
+          details.facts.map((fact) => (
+            <div key={fact.key}>
+              <dt>{FACT_LABELS[fact.key]}</dt>
+              <dd>
+                <span className="project-detail-fact-value">
+                  <strong>{formatProjectFact(fact)}</strong>
+                  <span
+                    className={`project-details__badge project-details__badge--${fact.status}`}
+                  >
+                    {fact.status[0]?.toUpperCase()}
+                    {fact.status.slice(1)}
+                  </span>
+                  {fact.provenance !== undefined && (
+                    <span
+                      className={`project-details__badge project-details__badge--provenance-${fact.provenance}`}
+                    >
+                      {fact.provenance === "partial" ? "Partial" : "Unverified"}
+                    </span>
+                  )}
+                </span>
+                {fact.explanation !== null &&
+                  fact.explanation !== undefined && <p>{fact.explanation}</p>}
+              </dd>
+            </div>
+          ))}
+        <ManualFact
+          label="Stage"
+          value={
+            stage === undefined ? "Unknown stage" : boardStageDisplayName(stage)
+          }
+        />
+        <ManualFact
+          label="Progress"
+          value={
+            data.project.progressPercent === null
+              ? "Not set"
+              : `${data.project.progressPercent}%`
+          }
+        />
+        <div>
+          <dt>Project note</dt>
+          <dd>
+            {noteState.kind === "loading" ? (
+              <span role="status">Loading note…</span>
+            ) : noteState.kind === "error" ? (
+              <>
+                Note could not be read.{" "}
+                <button
+                  className="library-button library-button--secondary"
+                  onClick={onRetryNote}
+                  type="button"
+                >
+                  Retry note
+                </button>
+              </>
+            ) : note === null ? (
+              "Not set"
+            ) : (
+              <>
+                <bdi>
+                  {note.title.trim() === "" ? "Untitled note" : note.title}
+                </bdi>{" "}
+                <span className="project-details__badge project-details__badge--extracted">
+                  Manual
+                </span>
+                {note.body.trim() !== "" && (
+                  <p className="project-detail-note">
+                    <bdi>{note.body}</bdi>
+                  </p>
+                )}
+              </>
+            )}
+          </dd>
+        </div>
+        <ManualFact label="Current file" value={currentEntry.fileName} />
+      </dl>
+      {details !== null &&
+        details.state === "available" &&
+        libraryAdapter !== undefined && (
+          <ProjectAnalysisAction
+            adapter={libraryAdapter}
+            failed={
+              details.analysis?.state === "failed" ||
+              details.analysis?.state === "cancelled"
+            }
+            hasFacts
+            onQueued={onQueued}
+            record={libraryRecordFor(currentEntry)}
+            request={details.analysisRequest}
+          />
+        )}
     </SectionFrame>
   );
 }
@@ -1201,36 +1239,99 @@ function VersionsSection({
 }
 
 function DependenciesSection({
+  currentEntry,
   details,
+  libraryAdapter,
   sectionState,
   onRetry,
 }: {
+  readonly currentEntry: BoardProject;
   readonly details: ProjectDetails | null;
+  readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly sectionState: SectionState;
   readonly onRetry: () => void;
 }) {
+  const available = details !== null && details.state === "available";
   const plugins =
-    details !== null && details.state === "available"
+    available && details !== null
       ? aggregatePlugins(details.pluginReferences)
       : [];
-  const samples =
-    details !== null && details.state === "available"
+  const sampleGroups =
+    available && details !== null
       ? aggregateSamples(details.sampleReferences)
       : [];
   const pluginReferences =
-    details !== null && details.state === "available"
-      ? (details.pluginReferences?.items.length ?? 0)
-      : 0;
+    available && details !== null && details.pluginReferences !== undefined
+      ? details.pluginReferences.items.length
+      : null;
   const sampleReferences =
-    details !== null && details.state === "available"
-      ? (details.sampleReferences?.filter(
+    available && details !== null && details.sampleReferences !== undefined
+      ? details.sampleReferences.filter(
           (sample) => sample.status === "extracted",
-        ).length ?? 0)
-      : 0;
-  const count =
-    details !== null && details.state === "available"
-      ? `${pluginReferences} plugin ${pluginReferences === 1 ? "reference" : "references"}, ${sampleReferences} sample ${sampleReferences === 1 ? "reference" : "references"}`
+        ).length
+      : null;
+  const countParts: string[] = [];
+  if (pluginReferences !== null) {
+    countParts.push(
+      `${pluginReferences} plugin ${pluginReferences === 1 ? "reference" : "references"}`,
+    );
+  }
+  if (sampleReferences !== null) {
+    countParts.push(
+      `${sampleReferences} sample ${sampleReferences === 1 ? "reference" : "references"}`,
+    );
+  }
+  const count = countParts.length === 0 ? undefined : countParts.join(", ");
+  const verifiedEmpty =
+    available && pluginReferences === 0 && sampleReferences === 0;
+
+  const sampleCheckView =
+    available &&
+    details !== null &&
+    details.state === "available" &&
+    libraryAdapter !== undefined
+      ? {
+          adapter: libraryAdapter,
+          record: libraryRecordFor(currentEntry),
+          snapshotId: details.snapshotId,
+        }
       : undefined;
+  const samplesForCheck =
+    available && details !== null && details.state === "available"
+      ? details.sampleReferences
+      : undefined;
+  const check = useSamplePresence(sampleCheckView, samplesForCheck);
+
+  const checkLabelFor = (positions: readonly number[]): string | null => {
+    const currentCheck = check.state;
+    if (currentCheck.state !== "complete") return null;
+    const outcomes = positions.map(
+      (position) => currentCheck.report.channels[position - 1],
+    );
+    const present = outcomes.filter(
+      (outcome) => outcome?.status === "present",
+    ).length;
+    const notFound = outcomes.filter(
+      (outcome) => outcome?.status === "not_found",
+    ).length;
+    const notChecked = outcomes.filter(
+      (outcome) => outcome?.status === "not_checked",
+    ).length;
+    const parts: string[] = [];
+    if (present > 0) parts.push(`${present} found`);
+    if (notFound > 0) parts.push(`${notFound} not found`);
+    if (notChecked > 0) parts.push(`${notChecked} not checked`);
+    if (parts.length === 0) {
+      return `Checked in ${currentEntry.rootDisplayName}: no result`;
+    }
+    if (present > 0 && notFound === 0 && notChecked === 0) {
+      return `Checked in ${currentEntry.rootDisplayName}: found`;
+    }
+    if (notFound > 0 && present === 0 && notChecked === 0) {
+      return `Checked in ${currentEntry.rootDisplayName}: not found`;
+    }
+    return `Checked in ${currentEntry.rootDisplayName}: ${parts.join(", ")}`;
+  };
 
   return (
     <SectionFrame
@@ -1254,7 +1355,10 @@ function DependenciesSection({
           </button>
         </>
       )}
-      {details !== null && details.state !== "available" && (
+      {details !== null && details.state === "disabled" && (
+        <p>Saved dependencies are unavailable in this version of Fruitboard.</p>
+      )}
+      {details !== null && details.state === "no_current" && (
         <p>
           Not analyzed yet. Saved dependencies appear here after analysis; see
           Metadata above.
@@ -1262,7 +1366,7 @@ function DependenciesSection({
       )}
       {details !== null && details.state === "available" && (
         <>
-          {plugins.length === 0 && samples.length === 0 ? (
+          {verifiedEmpty ? (
             <p>No saved dependencies</p>
           ) : (
             <>
@@ -1281,8 +1385,8 @@ function DependenciesSection({
                 </p>
               ) : (
                 <ul>
-                  {plugins.map((group) => (
-                    <li key={`${group.label}`}>
+                  {plugins.map((group, index) => (
+                    <li key={`${group.label}-${index}`}>
                       <bdi>{group.label}</bdi> (
                       {referenceCountLabel(group.references)})
                     </li>
@@ -1298,20 +1402,49 @@ function DependenciesSection({
                   This version of the app did not report sample references for
                   this result.
                 </p>
-              ) : samples.length === 0 ? (
+              ) : sampleGroups.length === 0 ? (
                 <p>
                   No saved sample references were reported for this snapshot.
                 </p>
               ) : (
                 <ul>
-                  {samples.map((group) => (
-                    <li key={group.label}>
-                      <bdi>{group.label}</bdi> (
-                      {referenceCountLabel(group.references)})
-                    </li>
-                  ))}
+                  {sampleGroups.map((group) => {
+                    const checkLabel = checkLabelFor(group.positions);
+                    return (
+                      <li key={`${group.label}-${group.form}`}>
+                        <bdi>{group.label}</bdi> ({sampleFormLabel(group.form)},{" "}
+                        {referenceCountLabel(group.references)})
+                        {group.provenance.map((provenance) => (
+                          <span
+                            className={`project-details__badge project-details__badge--provenance-${provenance}`}
+                            key={provenance}
+                          >
+                            {provenance === "partial"
+                              ? "Partial"
+                              : "Unverified"}
+                          </span>
+                        ))}
+                        {checkLabel !== null && (
+                          <p role="status">{checkLabel}</p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
+              {details.sampleReferences !== undefined &&
+                sampleCheckView !== undefined && (
+                  <SamplePresenceControls
+                    state={check.state}
+                    canCheck={check.canCheck}
+                    available={check.available}
+                    folder={currentEntry.rootDisplayName}
+                    onCheck={() => {
+                      void check.check();
+                    }}
+                    onCancel={check.cancel}
+                  />
+                )}
             </>
           )}
         </>
@@ -1320,23 +1453,198 @@ function DependenciesSection({
   );
 }
 
-function TasksSection() {
+function TasksSection({
+  boardAdapter,
+  project,
+}: {
+  readonly boardAdapter: BoardAdapter;
+  readonly project: BoardProject;
+}) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const handleSummary = useCallback(
+    (total: number, completed: number, ready: boolean) => {
+      setSummary(ready ? formatTaskSummary(total, completed) : null);
+    },
+    [],
+  );
   return (
-    <SectionFrame count="0 of 0 done" glyph="tasks" id="tasks" title="Tasks">
-      <p>No tasks yet</p>
-      <p>Tasks for this project will appear here as they are added.</p>
+    <SectionFrame
+      count={summary ?? undefined}
+      glyph="tasks"
+      id="tasks"
+      title="Tasks"
+    >
+      <ProjectTaskChecklist
+        adapter={boardAdapter}
+        announceSummary
+        idPrefix="project-detail"
+        project={project}
+        variant="detail"
+        onSummaryChange={handleSummary}
+      />
     </SectionFrame>
   );
 }
 
-function TimelineSection() {
+type JournalState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "error" }
+  | {
+      readonly kind: "ready";
+      readonly entries: readonly JournalEntry[];
+      readonly totalEntries: number;
+      readonly truncated: boolean;
+    };
+
+function ProjectTimelineSection({
+  boardAdapter,
+  project,
+  stages,
+}: {
+  readonly boardAdapter: BoardAdapter;
+  readonly project: BoardProject;
+  readonly stages: ProjectDetailData["stages"];
+}) {
+  const timeline = usePagedTimeline(boardAdapter, project.projectFileId, true);
+  const [journalState, setJournalState] = useState<JournalState>({
+    kind: "loading",
+  });
+  const [journalAttempt, setJournalAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void boardAdapter.getJournal(project.projectFileId).then(
+      (list) => {
+        if (!active) return;
+        setJournalState({
+          kind: "ready",
+          entries: list.entries,
+          totalEntries: list.totalEntries,
+          truncated: list.truncated,
+        });
+      },
+      () => {
+        if (active) setJournalState({ kind: "error" });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [boardAdapter, journalAttempt, project.projectFileId]);
+
+  const stageNameOf = useCallback(
+    (stageId: string) => {
+      const stage = stages.find((entry) => entry.id === stageId);
+      return stage === undefined ? stageId : boardStageDisplayName(stage);
+    },
+    [stages],
+  );
+
+  const loading =
+    timeline.state.kind === "loading" ||
+    timeline.state.kind === "idle" ||
+    journalState.kind === "loading";
+  const error =
+    timeline.state.kind === "error" || journalState.kind === "error";
+  const ready =
+    timeline.state.kind === "ready" && journalState.kind === "ready";
+
+  const retry = () => {
+    timeline.retry();
+    setJournalState({ kind: "loading" });
+    setJournalAttempt((count) => count + 1);
+  };
+
+  const timelineState = timeline.state;
+  const journalReady = journalState.kind === "ready" ? journalState : null;
+  const feed =
+    timelineState.kind === "ready" && journalReady !== null
+      ? mergeTimelineFeed(journalReady.entries, timelineState.events)
+      : [];
+
   return (
     <SectionFrame glyph="timeline" id="timeline" title="Timeline">
-      <p>Nothing recorded yet</p>
-      <p>
-        Journal entries, tracked sessions, and observed versions will appear
-        here as they happen.
-      </p>
+      {loading && <p role="status">Loading timeline…</p>}
+      {!loading && error && (
+        <>
+          <p role="alert">Timeline could not be read.</p>
+          <button
+            className="library-button library-button--secondary"
+            onClick={retry}
+            type="button"
+          >
+            Try again
+          </button>
+        </>
+      )}
+      {!loading && !error && ready && timelineState.kind === "ready" && (
+        <>
+          {feed.length === 0 ? (
+            <>
+              <p>Nothing recorded yet</p>
+              <p>
+                Journal entries and project history will appear here as they
+                happen.
+              </p>
+            </>
+          ) : (
+            <ol className="board-timeline__list">
+              {feed.map((entry) =>
+                entry.kind === "journal" ? (
+                  <li
+                    className="board-timeline__item"
+                    key={`journal-${entry.id}`}
+                  >
+                    <p className="board-timeline__sentence">
+                      <strong>Journal</strong>{" "}
+                      <bdi>{journalExcerpt(entry.body)}</bdi>
+                    </p>
+                    <p className="board-timeline__time">
+                      <time dateTime={entry.occurredAt}>
+                        {entry.occurredAt.slice(0, 10)}
+                      </time>
+                      {entry.edited && <> · Edited</>}
+                    </p>
+                  </li>
+                ) : (
+                  <li
+                    className="board-timeline__item"
+                    key={`activity-${entry.id}`}
+                  >
+                    <p className="board-timeline__sentence">
+                      {describeTimelineEvent(entry.event, stageNameOf)}
+                    </p>
+                    <p className="board-timeline__time">
+                      <time dateTime={entry.occurredAt}>
+                        {formatBoardTime(entry.occurredAt)}
+                      </time>
+                    </p>
+                  </li>
+                ),
+              )}
+            </ol>
+          )}
+          {journalReady !== null && journalReady.truncated && (
+            <p>
+              Showing {journalReady.entries.length} of{" "}
+              {journalReady.totalEntries} journal entries.
+            </p>
+          )}
+          {timelineState.refreshError && (
+            <p role="alert">Older history could not be loaded.</p>
+          )}
+          {timelineState.hasMore && (
+            <button
+              className="library-button library-button--secondary"
+              disabled={timelineState.loadingMore}
+              onClick={timeline.loadMore}
+              type="button"
+            >
+              {timelineState.loadingMore ? "Loading…" : "Show older entries"}
+            </button>
+          )}
+        </>
+      )}
     </SectionFrame>
   );
 }
