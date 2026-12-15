@@ -32,7 +32,7 @@ product code changed.**
 
 ### Main changes absorbed during this refresh (#513, #518)
 
-- **#513 (`e769116`) — Board filter and interaction scope.** `ROADMAP.md`
+- **#513 (`e769116`) - Board filter and interaction scope.** `ROADMAP.md`
   expands Phase 5 item 4 to "Tags and combined filter/query model for the
   Board, including the Board filter requirement below"
   (`ROADMAP.md:312-313`) and records the owner direction from 15 December 2026
@@ -71,7 +71,7 @@ product code changed.**
   recorded as an open Phase 5/6 gap below. The later-phase outlines also now
   call out Board filter review in Phase 6 and the G1 release spine, per-project
   album/genre flags, and Board filters in Phase 8 (`ROADMAP.md:405-421`).
-- **#518 (`6c9e418`) — Streaming album-cover standards.** Adds
+- **#518 (`6c9e418`) - Streaming album-cover standards.** Adds
   `docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`
   to define the streaming-standard release cover required by P8-D12: release
   cover and notes are release-scoped and separate from project artwork; the
