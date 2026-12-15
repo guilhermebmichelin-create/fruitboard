@@ -25,12 +25,14 @@ here. No new user-facing UI or player is added.
 >   PR head `f48a618a6c4b2c8987574e328be7595eee978610` has the same tree. The
 >   "no Phase 7 acceptance claim" caveat remains.
 > - **`[OPEN — #505]`:** Issue #505 (confirmation and manual override) remains
->   open with no PR as of 2026-12-15. Migration 021 already allows
->   `confirmed`/`rejected` rows with `manual_override_at_ms`, but no
->   confirm/reject command or UI exists on main; tests seed such rows via direct
->   SQL (`set_manual`), and `list_export_association_decision_projection` only
->   reads them. The #505 contract is not delivered or decided here. Issues
->   #506 (safe local media protocol/media-read grant), #507 (player), and #508
+>   open, with the implementation under review in PR
+>   [#522](https://github.com/guilhermebmichelin-create/fruitboard/pull/522),
+>   not yet merged into main as of 2026-12-15. On main, migration 021 already
+>   allows `confirmed`/`rejected` rows with `manual_override_at_ms`, but no
+>   confirm/reject command or UI exists; tests seed such rows via direct SQL
+>   (`set_manual`), and `list_export_association_decision_projection` only reads
+>   them. The #505 contract is not delivered or decided here. Issues #506 (safe
+>   local media protocol/media-read grant), #507 (player), and #508
 >   (unavailable-file recovery) also remain unimplemented follow-ups on main.
 
 ## Owner summary
@@ -133,9 +135,10 @@ still makes the final association decision in the next slice.
 >   bounded per component at 1024 bytes / 255 UTF-16 and overall at 64
 >   components / 32 KiB.
 > - **Migration 021 bullet — `[HISTORICAL NUMBERING NOTE]`:** The 021 rationale
->   matches the migration header; on live main #511/#512/#514 have since merged
->   without migrations and #513 remains open, with 021 still last
->   (`crates/storage-sqlite/src/migrations.rs` lines 106-112).
+>   matches the migration header; on live main #511/#512/#513/#514 have since
+>   merged without migrations (#513 was docs-only), with 021 still last on the
+>   cited reconciliation base `fdc44fd` (`crates/storage-sqlite/src/migrations.rs`
+>   lines 106-112). This does not change migration 021's position on that base.
 > - **`associations.rs` bullet — `[IMPRECISE — ROLLBACK SCOPE]`:** The
 >   rollback-on-failure test is specifically migration-021 rollback
 >   (`association_migration_rolls_back_and_backup_recovery_preserves_decisions`,
@@ -204,8 +207,9 @@ still makes the final association decision in the next slice.
 > - **Manual-state preservation and rejection memory row — `[OPEN — #505; TEST
 >   SCOPE CORRECTION]`:** Manual decisions are schema-supported and preservation
 >   behavior is implemented, but tests seed confirmed/rejected rows via direct
->   SQL (`set_manual`) because #505 has no manual-decision writer/UI yet (open,
->   no PR as of 2026-12-15). Existing tests cover seeded rejected+confirmed rows
+>   SQL (`set_manual`) because #505 has no manual-decision writer/UI on main yet
+>   (#505 under review in PR #522, not yet merged into main as of
+>   2026-12-15). Existing tests cover seeded rejected+confirmed rows
 >   across rescan, missing-file rescan, and a v2 matcher run (derived-struct
 >   equality), plus rejected-row preservation through backup/`recover_to`; the
 >   reopen/restart test covers suggested rows only. There is no direct test of
@@ -247,7 +251,8 @@ still makes the final association decision in the next slice.
 > - **Stem/sample-like boundary row — `[STILL CURRENT; #505 OPEN]`:** The
 >   classification/clause codes and `kick.wav`, `mixer_2.wav`, and
 >   `My Song Loop.wav` tests match main; the reviewed confirmation workflow
->   remains pending in #505 (open, no PR as of 2026-12-15).
+>   remains pending in #505 (under review in PR #522, not yet merged into main
+>   as of 2026-12-15).
 > - **Manual decisions and algorithm versions row — `[OPEN — #505;
 >   CLARIFICATION]`:** Current production matcher remains `export-match-v1`;
 >   `export-match-v2` is test-injected via
@@ -334,7 +339,8 @@ qualification are claimed.
 
 > **Reconciliation annotation — `[#505/#506/#507/#508 OPEN]`:** Manual
 > confirmation/rejection commands and UI are still absent on main; issue #505 is
-> open with no PR as of 2026-12-15 (manual rows in tests are direct-SQL seeded).
+> open, with the implementation under review in PR #522, not yet merged into
+> main as of 2026-12-15 (manual rows in tests are direct-SQL seeded).
 > #506 (safe local media protocol/media-read grant), #507 (player), and #508
 > (unavailable-file recovery) remain unimplemented. The metadata-only,
 > missing-row-preservation, Windows-authoritative, and no-installed-playback

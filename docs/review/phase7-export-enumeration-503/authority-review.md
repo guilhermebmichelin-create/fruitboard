@@ -34,10 +34,12 @@ are not implemented here.
 >   `021_export_associations.sql` (`export_association`, schema version 21).
 >   Migration 020 and its enumeration boundary are unchanged by #515.
 > - **`[OPEN — #505]`:** Issue #505 (confirmation and manual override) remains
->   open with no PR as of 2026-12-15; the confirmation/override and manual-write
->   contract is not delivered or decided here. Issues #506 (safe local media
->   protocol/media-read grant), #507 (player), and #508 (unavailable-file
->   recovery) remain unimplemented follow-ups on main.
+>   open, with the implementation under review in PR
+>   [#522](https://github.com/guilhermebmichelin-create/fruitboard/pull/522),
+>   not yet merged into main as of 2026-12-15; the confirmation/override and
+>   manual-write contract is not delivered or decided here. Issues #506 (safe
+>   local media protocol/media-read grant), #507 (player), and #508
+>   (unavailable-file recovery) remain unimplemented follow-ups on main.
 
 ## Owner summary
 
@@ -185,7 +187,8 @@ explicit grant belongs to the later media protocol slice.
 >   suggestion-only matcher and `export_association` storage (`suggested` rows
 >   only, evidence/score/rule version `export-match-v1`; never auto-confirms or
 >   plays), while confirmation/override UI and manual writes remain
->   **open/pending** in issue #505 (no PR as of 2026-12-15). Attribution
+>   **open/pending** in issue #505 (under review in PR #522, not yet merged into
+>   main as of 2026-12-15). Attribution
 >   correction: the portable fake-port test registers a `project.flp` filename
 >   (no file content); the synthetic planted `.flp` saved-string fixture is in
 >   the Windows NTFS test, which also proves outside sentinel bytes are
@@ -207,8 +210,8 @@ explicit grant belongs to the later media protocol slice.
 >   `exports.rs`); PR #515's `export_association` references
 >   `exported_audio`/`project_file` and root removal does not delete it, but no
 >   dedicated association root-removal test exists. Manual decision writes and
->   history remain **open/pending** in issue #505 (no PR as of 2026-12-15); no
->   #505 contract is decided here.
+>   history remain **open/pending** in issue #505 (under review in PR #522, not
+>   yet merged into main as of 2026-12-15); no #505 contract is decided here.
 > - **T-10/A8 rows — `[EVIDENCE / SCOPE NOTES]`:** Fake-port media tests cover
 >   denied/offline/cancelled/changed non-authoritative outcomes; host tests
 >   cover root-missing and disabled roots; storage tests cover
@@ -264,7 +267,7 @@ auto-confirm, and still require the explicit association workflow.
 > heuristic classification, and `requiresExplicitConfirmation: true`; they never
 > auto-confirm or play. No matching UI, explicit confirmation/override UI, or
 > manual-decision writer exists yet; that remains **open/pending** in issue #505
-> (no PR as of 2026-12-15).
+> (under review in PR #522, not yet merged into main as of 2026-12-15).
 
 ## Limits and measurement evidence (separate)
 
@@ -355,7 +358,8 @@ written to logs or sync; no personal audio or FLP was opened or added.
 > suggestion-only matcher, `export_association`, and
 > `recompute_export_associations`/`list_export_associations`. Still absent on
 > main: confirmation/override UI and manual-decision writes (#505,
-> **open/pending**, no PR as of 2026-12-15), media-read grant/protocol (#506),
+> **open/pending**, under review in PR #522, not yet merged into main as of
+> 2026-12-15), media-read grant/protocol (#506),
 > player (#507), and unavailable-file recovery UI (#508). The other
 > metadata-only, platform, offline/permission-denied, in-place-edit, and
 > no-UI-playback limitations above remain current.
