@@ -67,6 +67,7 @@ impl Entry {
             }),
             reparse_point: false,
             recall_or_offline: false,
+            hardlink_count: None,
         }
     }
 }

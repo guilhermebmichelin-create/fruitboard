@@ -905,6 +905,7 @@ dependencies = [
  "fruitboard-filesystem-enumeration",
  "fruitboard-filesystem-watcher",
  "fruitboard-flp-parser",
+ "fruitboard-media-enumeration",
  "fruitboard-sample-presence",
  "fruitboard-scan-execution",
  "fruitboard-storage",
@@ -949,6 +950,13 @@ name = "fruitboard-foundation-sidecar-smoke"
 version = "0.1.0"
 
 [[package]]
+name = "fruitboard-media-enumeration"
+version = "0.1.0"
+dependencies = [
+ "fruitboard-filesystem-enumeration",
+]
+
+[[package]]
 name = "fruitboard-reconciliation"
 version = "0.1.0"
 
@@ -977,6 +985,7 @@ name = "fruitboard-storage"
 version = "0.1.0"
 dependencies = [
  "fruitboard-flp-parser",
+ "fruitboard-media-enumeration",
  "rusqlite",
  "serde",
  "serde_json",

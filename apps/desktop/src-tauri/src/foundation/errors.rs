@@ -108,6 +108,21 @@ pub(crate) enum DiagnosticCode {
     BoardStageConflict,
     /// A journal entry reference does not exist.
     UnknownJournalEntry,
+    /// Export enumeration commands are compiled out in default builds.
+    #[cfg_attr(feature = "media-enumeration", allow(dead_code))]
+    MediaEnumerationDisabled,
+    /// Another bounded export enumeration is already running.
+    #[cfg_attr(not(feature = "media-enumeration"), allow(dead_code))]
+    MediaEnumerationBusy,
+    /// The root is missing, disabled, or not a qualified local NTFS root.
+    #[cfg_attr(not(feature = "media-enumeration"), allow(dead_code))]
+    MediaRootNotAuthorized,
+    /// An export candidate page cursor is malformed or wrong-root.
+    #[cfg_attr(not(feature = "media-enumeration"), allow(dead_code))]
+    MediaInvalidCursor,
+    /// Export enumeration state changed or an observation conflicted.
+    #[cfg_attr(not(feature = "media-enumeration"), allow(dead_code))]
+    MediaEnumerationConflict,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -145,6 +160,11 @@ impl DiagnosticCode {
             Self::BoardStageConflict => "board_stage_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
+            Self::MediaEnumerationDisabled => "media_enumeration_disabled",
+            Self::MediaEnumerationBusy => "media_enumeration_busy",
+            Self::MediaRootNotAuthorized => "media_root_not_authorized",
+            Self::MediaInvalidCursor => "media_invalid_cursor",
+            Self::MediaEnumerationConflict => "media_enumeration_conflict",
             Self::UnexpectedFailure => "unexpected_failure",
         }
     }

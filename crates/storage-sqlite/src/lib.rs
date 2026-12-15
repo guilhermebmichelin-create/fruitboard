@@ -9,6 +9,7 @@ pub use analysis::{
     AnalysisRequestOutcome, AnalysisSource, AnalysisState, AnalysisStatus, MAX_ANALYSIS_BATCH,
 };
 mod execution;
+mod exports;
 mod files;
 #[cfg(feature = "parser-metadata")]
 mod metadata;
@@ -53,6 +54,11 @@ pub use execution::{
     MAX_TERMINAL_RUNS_PER_ROOT, RetentionOutcome, ScanJob, ScanJobState, ScanKind,
     ScanRetryCandidatePage, ScanRetryCursor, ScanRootExecution, ScanRootStatus, ScanRun,
     ScanRunFinalization, ScanRunOutcome, ScanRunState, ScanSession, TERMINAL_HISTORY_MAX_AGE_MS,
+};
+pub use exports::{
+    ExportApplySummary, ExportCandidatePage, ExportCandidateSummary, ExportContentReadPolicy,
+    ExportFormat, ExportObservation, ExportPresence, MAX_EXPORT_OBSERVATIONS_PER_APPLY,
+    MAX_EXPORT_PAGE_SIZE,
 };
 use files::{Location, check_path, private_directory, private_file};
 use migrations::{MIGRATIONS, Migration};
