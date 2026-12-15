@@ -309,24 +309,116 @@ records the qualification order and remaining checkpoint decisions.
 1. Workflow-stage configuration with safe migration on delete.
 2. Accessible Kanban drag/drop plus keyboard alternative.
 3. Rating, priority, favorite, disposition, and progress.
-4. Tags and combined filter/query model.
+4. Tags and combined filter/query model for the Board, including the Board
+   filter requirement below.
 5. Persistent structured project note.
 6. Timestamped journal and revision behavior.
 7. Ordered tasks/checklists and completion summary.
 8. Semantic activity-event production and timeline.
 9. Backup/recovery and end-to-end workflow checkpoint.
 
+### Board filter requirement (owner direction, 15 December 2026)
+
+A Board with hundreds of projects (for example 600) becomes visually
+polluted. The Kanban Board must provide filters for album/release, musical
+genre, and tags so it stays organized. Album allocation and genre allocation
+follow the same user-facing logic: a tag/flag on the project. A project is
+allocated to an album via a flag saying that project belongs to that album;
+setting the album flag adds the project to the album at the END of the track
+list (next rank/track number), and the user reorders afterwards; clearing the
+flag removes the membership. A project MAY belong to several albums/releases
+(M:N model, no primary album). Genre comes from the `.flp` Genre field (event
+`0xCE` / 206) when present, never guessed from filename or BPM; when the file
+has no genre, the user sets it manually via dropdown, and one or more genres
+may be allocated to a project as flags/tags. The technical implementation
+follows the Phase 8 prep document's owner-decided G1 minimal logical project
+spine, but the user-facing logic is this tag/flag model, not a heavyweight
+grouping ceremony. Album, genre, and tag filters are all filters over
+per-project flags/tags.
+
+On `main` today, Board filtering is client-side only over the bounded snapshot
+(at most 100 cards per lane): search by name or folder, file status, stage,
+favorites, and tags, with exact unfiltered lane totals. There is no
+album/release filter or storage and no genre field/filter; tags exist per file
+(`project_file_tag`). See
+[phase8-grouping-release-rules/README.md:247-312](docs/review/phase8-grouping-release-rules/README.md).
+
+The requirement applies in each phase that touches the Board:
+
+- **Phase 5 (Kanban and combined filter model):** extend the Board filter
+  model so album/release, genre, tags, and existing Board filters compose with
+  AND semantics across categories; define combined-filter behavior and
+  filtered lane counts now, with album/release and genre data arriving in
+  Phase 8. Filtered counts must cover matching projects beyond the bounded
+  card snapshot once the new filters ship.
+- **Phase 6 (workspace and polish):** review Board filter controls in the
+  responsive, keyboard, and accessibility states alongside the existing Board
+  toolbar and visual review; keep English-only copy and no-match/empty/bounded
+  states distinct.
+- **Phase 8 (releases views):** ship album/release and genre filters over
+  per-project flags/tags alongside the existing tag filter, including combined
+  filters and filtered lane counts, in the releases views and Board. Album
+  flags create/maintain release membership; one or more genre flags/tags
+  allocate genres to the project; neither requires a separate grouping
+  ceremony.
+
+Filter behavior and copy (English only):
+
+- **Album/release filter:** show only projects flagged to the selected
+  album/release; default option "All albums".
+- **Genre filter:** show only projects carrying the selected genre; genre
+  comes from the `.flp` Genre field (event `0xCE` / 206) when present, never
+  guessed from filename or BPM, or from the manual dropdown when the file has
+  no genre; default option "All genres".
+- **Tag filter:** show only projects carrying the selected tag(s), extending
+  the current tag filter.
+- **Combined filters:** album/release, genre, tags, and existing filters
+  (search, file status, stage, favorites) all compose with AND across
+  categories; multi-value semantics within a category (album, genre, tags) is
+  user-selectable AND (all of these) vs OR (any of these), default AND.
+- **Filter persistence:** Board filters persist across in-app navigation
+  within a session and reset on app close/restart.
+- **Lane counts with a filter active:** each lane count and the results
+  summary count only matching projects (for example "3 matches"); the
+  unfiltered total stays distinct (for example "3 matches" and "148 projects
+  on the board" separated by a middle dot, `U+00B7`, not an ASCII hyphen); a
+  lane with no matches says "No matches here"; the overall empty state says
+  "No matching projects" with "Clear filters"; clearing filters restores
+  unfiltered lane totals. The bounded-read scope warning stays explicit
+  wherever a filtered count covers only listed cards.
+
+Owner decisions P8-D1 through P8-D17 and the release completion sub-items,
+including cover storage/copy rules, genre source, M:N album membership, album
+flag ordering, filter persistence, user-selectable AND/OR semantics, one
+Archived status, and one-click Board editing, are recorded in the
+[Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md).
+
+### Board interaction requirement (owner decision, 15 December 2026)
+
+Editing a project on the Board must take ONE click, not two: there is no
+expand-then-edit flow, and the edit action is directly accessible on the card.
+The Phase 5 and Phase 6 Board, visual, and accessibility work must preserve
+this one-click edit action. The full rule is recorded in the
+[Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md)
+section 5.4.
+
 ## Later phase issue outlines
 
 Keep these as outlines until the preceding design is informed by real usage.
 
 - **Phase 6:** project-detail information hierarchy/wireframes; responsive
-  states; artwork; metadata/versions/dependencies/tasks/timeline sections; safe
+  states, including responsive/accessibility review of the Board filter
+  controls (Phase 5 Board filter requirement); artwork;
+  metadata/versions/dependencies/tasks/timeline sections; safe
   open-in-FL/open-folder commands; accessibility/visual review.
 - **Phase 7:** export enumeration; matcher; confirmation/override; safe local
   media protocol; player controls/accessibility; unavailable-file recovery.
-- **Phase 8:** release model; ordered track editing; artwork/notes; completion
-  semantics; releases views.
+- **Phase 8:** release model on the G1 logical project spine with per-project
+  tag/flag album and genre allocation; ordered track editing; artwork/notes;
+  completion semantics; releases views, including Board album/release, genre,
+  and tag filters over per-project flags/tags, combined filters, and filtered
+  lane counts (see the Phase 5 Board filter requirement and the
+  [Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md)).
 - **Phase 9:** metric definitions first; lifecycle/activity/plugin/work-time
   queries; dashboard/analytics views; large-library performance validation.
 - **Phase 10:** Windows FL process/window signal spike; session state machine;

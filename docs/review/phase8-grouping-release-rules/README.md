@@ -1,23 +1,31 @@
 # Phase 8 prep: project grouping and release completion rules
 
-Status: **Decision prep only - owner decisions required; no code, schema, or
-migration changes.**
+Status: **Decision prep only - owner decisions P8-D1 through P8-D17 are
+recorded on 15 December 2026; no code, schema, or migration changes.**
 
-Date: 15 December 2026. Source baseline: `origin/main` at `cf9457d8` (the
-mentor review reviewed `8db0a1c`; `1f732a4` bumped `uuid`, and the `regex` bump
-`#445` merged as `cf9457d8` before this document was authored). This document
-prepares the two product rules required before Phase 8 implementation, following
-proposal 6 of the 15 December 2026 mentor review, the
+Date: 15 December 2026. Updated 15 December 2026 with the owner's voice-call
+decisions on Kanban Board filters, per-project album/genre flags, and cover and
+notes rules. Source baseline: `origin/main` at `e9138e3f` (PR #510 export
+enumeration and PR #512 owner decisions are merged; the mentor review reviewed
+`8db0a1c`; `1f732a4` bumped `uuid`, and the `regex` bump `#445` merged before
+this document was authored). This document prepares the two product rules
+required before Phase 8 implementation, following proposal 6 of the 15 December
+2026 mentor review, the
 [Phase 8 roadmap outline](../../../ROADMAP.md#later-phase-issue-outlines), and
 the existing repository design documents. The owner decides the rules; this
-document does not decide them.
+document records the decisions and does not invent new ones.
 
 Scope of this document:
 
-1. record what project grouping and release completion do on `main` today;
+1. record what project grouping, release completion, and Board filtering do
+   on `main` today;
 2. present the decision options and trade-offs for each rule;
 3. give a recommended rule set with reasoning;
-4. list the open product questions for the owner.
+4. record the owner's 15 December 2026 decisions on album allocation, genre
+   allocation, Board filters, Board editing, release completion sub-items, and
+   cover/notes rules;
+5. record P8-D1 through P8-D17 and their decided sub-items with the remaining
+   implementation details called out explicitly.
 
 Explicit non-goals: application code, SQL migrations, UI copy, Phase 4
 suggestion scoring, release artwork implementation, and sync/PWA behavior. All
@@ -29,7 +37,7 @@ document.
 [ROADMAP.md](../../../ROADMAP.md#phase-gates) defines the Phase 8 outcome as
 "Albums/EPs/collections", with "Project workflow stable" as the entry gate and
 "Ordered M:N releases and completion summary" as exit evidence. The later
-outline ([ROADMAP.md:326-329](../../../ROADMAP.md#later-phase-issue-outlines))
+outline ([ROADMAP.md:405-432](../../../ROADMAP.md#later-phase-issue-outlines))
 lists: release model; ordered track editing; artwork/notes; completion
 semantics; releases views.
 
@@ -42,7 +50,7 @@ address:
   decisions when grouping or splitting files.
 - **Membership shape:** ordered many-to-many membership with a stable rank and
   one live membership per project per release
-  ([DATA_MODEL.md:658-680](../../../DATA_MODEL.md#releases-and-artwork)).
+  ([DATA_MODEL.md:666-688](../../../DATA_MODEL.md#releases-and-artwork)).
 - **Completion inputs:** define how terminal stages, missing files, archived
   tracks, and zero tracks affect completion.
 - **Distinct concepts:** keep readiness distinct from "has audio" and "100%
@@ -57,39 +65,42 @@ The following existing documents constrain the answers:
 
 - [ADR-004](../../adr/004-project-identity.md) separates `Project`,
   `ProjectFile`, and `FileLocation`; only explicit confirmation or manual merge
-  changes grouping, and reject/split remain possible.
+  changes grouping, and reject/unmerge remain possible.
 - [ARCHITECTURE.md:390-417](../../../ARCHITECTURE.md#project-and-version-identity)
   says discovery initially creates an ungrouped logical project for each file
   and that automatic evidence never permanently merges.
-- [DATA_MODEL.md:658-680](../../../DATA_MODEL.md#releases-and-artwork) reserves
+- [DATA_MODEL.md:666-688](../../../DATA_MODEL.md#releases-and-artwork) reserves
   logical `release`, `release_track`, `artwork`, and `asset_location` tables,
   with unique live `(release_id, project_id)` membership and optional track
   numbers.
-- [DATA_MODEL.md:682-702](../../../DATA_MODEL.md#exports-and-playback) and
+- [DATA_MODEL.md:690-742](../../../DATA_MODEL.md#exports-and-playback) and
   [ARCHITECTURE.md:443-460](../../../ARCHITECTURE.md#audio-export-discovery)
   define suggested versus confirmed export associations keyed by
   `project_file_id`.
 - [Project Detail design](../project-detail-design/README.md) expects the
   logical project route and versions after Phase 4/8, and [project artwork
-  design](../project-artwork-design/README.md) leaves release-level artwork
-  ownership open for Phase 8.
+  design](../project-artwork-design/README.md) left release-level artwork
+  ownership for Phase 8 (now owner-decided in P8-D12).
 
 ## 2. Current behavior on `main`
 
 ### 2.1 Storage and identity
 
-The migration registry contains exactly 001 through 019
-([migrations.rs:5-99](../../../crates/storage-sqlite/src/migrations.rs)). The
+The migration registry contains exactly 001 through 020
+([migrations.rs:5-106](../../../crates/storage-sqlite/src/migrations.rs)). The
 only committed product tables are the settings, scan execution/publication,
-parser snapshot, analysis queue, Board workflow, note, journal, task, tag, and
-activity tables listed in [DATA_MODEL.md:51-73](../../../DATA_MODEL.md#implemented-local-foundation).
-There is no logical `project` table, no `file_relationship` or
+parser snapshot, analysis queue, Board workflow, note, journal, task, tag,
+activity, and metadata-only export-enumeration tables listed in
+[DATA_MODEL.md:59-81](../../../DATA_MODEL.md#implemented-local-foundation);
+migration 020 adds `exported_audio` and `export_location` for Phase 7 export
+enumeration. There is no logical `project` table, no `file_relationship` or
 `version_suggestion` table, no Phase 4 merge/split/reject history, and no
-`release`, `release_track`, `artwork`, `asset_location`, `exported_audio`,
-`export_location`, or `export_association` table. Repository searches across
-`crates`, `apps`, `packages`, and `tests` find no release, album, collection,
-artwork-ownership, export, or media implementation code. Those entities exist
-only as logical proposals in `DATA_MODEL.md` and design documents.
+`release`, `release_track`, `artwork`, `asset_location`, or `export_association`
+table. Repository searches across `crates`, `apps`, `packages`, and `tests`
+find no release, album, collection, artwork-ownership, export-matching or
+confirmation, or player implementation code. Those entities and the remaining
+logical release/artwork/association tables exist only as logical proposals in
+`DATA_MODEL.md` and design documents.
 
 The shipped identity is `project_file` plus `file_location`
 ([004_scan_publication.sql:15-46](../../../crates/storage-sqlite/migrations/004_scan_publication.sql)).
@@ -108,14 +119,14 @@ All existing manual/product state is keyed by `project_file_id`:
   [017_board_quick_fields.sql:3-8,34-52](../../../crates/storage-sqlite/migrations/017_board_quick_fields.sql));
 - `project_note`, `journal_entry`/`journal_entry_revision`, `project_task`,
   `tag`/`project_file_tag`, and `activity_event` are also file-scoped
-  ([DATA_MODEL.md:66-73](../../../DATA_MODEL.md#implemented-local-foundation),
-  [DATA_MODEL.md:95-145](../../../DATA_MODEL.md#implemented-ordered-project-tasks));
+  ([DATA_MODEL.md:72-79](../../../DATA_MODEL.md#implemented-local-foundation),
+  [DATA_MODEL.md:103-153](../../../DATA_MODEL.md#implemented-ordered-project-tasks));
 - the schema comments state these move to the logical project when grouping
   lands, and `DATA_MODEL.md` says the logical `project` entity remains deferred
-  ([DATA_MODEL.md:214-217](../../../DATA_MODEL.md#implemented-local-foundation)).
+  ([DATA_MODEL.md:222-225](../../../DATA_MODEL.md#implemented-local-foundation)).
 
 No `project.current_file_id`, `project.archived_at_ms`, or `project.release_intent`
-field exists in the shipped schema even though `DATA_MODEL.md:456-469` proposes
+field exists in the shipped schema even though `DATA_MODEL.md:464-477` proposes
 them.
 
 ### 2.2 How the application uses "project"
@@ -131,21 +142,21 @@ them.
   appear as two cards but share one stage/progress/quick-field/tags/note/tasks/
   journal cell. Mutations and routes use `projectFileId`
   ([contracts.ts:59-78](../../../apps/client/src/board/contracts.ts),
-  [BoardPage.tsx:1744-1750](../../../apps/client/src/board/BoardPage.tsx)).
+  [BoardPage.tsx:385-389,1792-1798](../../../apps/client/src/board/BoardPage.tsx)).
 - **Project Detail:** the route parameter is named `projectId`
   ([router.tsx:46-53](../../../apps/client/src/app/router.tsx)) but is passed as
   `projectFileId`
-  ([ProjectDetailPage.tsx:122-123,175-184](../../../apps/client/src/project-detail/ProjectDetailPage.tsx)).
+  ([ProjectDetailPage.tsx:149-150,174-180,204-221](../../../apps/client/src/project-detail/ProjectDetailPage.tsx)).
   Native `get_project_detail` returns one chosen location plus every committed
   location of that same `project_file_id` as "versions"
-  ([board.rs:413-435](../../../apps/desktop/src-tauri/src/foundation/board.rs),
+  ([foundation/board.rs:413-435](../../../apps/desktop/src-tauri/src/foundation/board.rs),
   [board.rs:1059-1128](../../../crates/storage-sqlite/src/board.rs)). The
   "Make current" control changes React state only; no durable current-file
   pointer exists.
 - **No grouping across files:** distinct `project_file` rows are never grouped
   by filename similarity, metadata, or manual merge. The text "No pending
   suggestions." is static copy because no suggestion engine exists
-  ([ProjectDetailPage.tsx:1105-1107](../../../apps/client/src/project-detail/ProjectDetailPage.tsx)).
+  ([ProjectDetailPage.tsx:1236](../../../apps/client/src/project-detail/ProjectDetailPage.tsx)).
 
 The mentor review's finding 2 records the resulting ambiguity: a route named
 `projectId` receives a file identity, and the selected location can differ from
@@ -171,27 +182,27 @@ the first location row. This design prep does not fix that bug; it records that
   stage. The terminal flag changes presentation only: Board cards in a terminal
   stage show "Open Library" instead of "Advance to ...", and the client keeps
   `isTerminal` authoritative even when the terminal lane is reordered mid-row
-  ([BoardPage.tsx:1719-1743](../../../apps/client/src/board/BoardPage.tsx),
+  ([BoardPage.tsx:1767-1791](../../../apps/client/src/board/BoardPage.tsx),
   [BoardPage.test.tsx:1774-1811](../../../apps/client/src/board/BoardPage.test.tsx)).
   Board settings shows a non-interactive "Terminal" label
   ([BoardSettings.tsx:503-520](../../../apps/client/src/board/BoardSettings.tsx)).
   `is_archived_stage` stays in storage but is deliberately not exposed on the
   Board response because archived-stage behavior does not exist
   ([foundation/board.rs:139-145](../../../apps/desktop/src-tauri/src/foundation/board.rs),
-  [DATA_MODEL.md:477-479](../../../DATA_MODEL.md#identity-and-workflow)).
+  [DATA_MODEL.md:485-487](../../../DATA_MODEL.md#identity-and-workflow)).
 - **Progress:** `progress_percent` is nullable manual input from 0 through 100
   ([012_board_workflow.sql:25-27](../../../crates/storage-sqlite/migrations/012_board_workflow.sql)).
   It is never inferred from parser facts, advancing a stage preserves it
   ([board.rs:484-525](../../../crates/storage-sqlite/src/board.rs)), and its
   "Not set" display is distinct from zero
-  ([BoardPage.tsx:1535-1543](../../../apps/client/src/board/BoardPage.tsx)).
+  ([BoardPage.tsx:1482-1485,1584-1592](../../../apps/client/src/board/BoardPage.tsx)).
   Reaching 100 has no completion side effect.
 - **Disposition and archive:** quick fields support only `normal`, `abandoned`,
   and `deprecated`; `"done"` is rejected
   ([017_board_quick_fields.sql:50-52](../../../crates/storage-sqlite/migrations/017_board_quick_fields.sql),
   [board.rs:179-181](../../../crates/storage-sqlite/src/board.rs)). Archived is
   distinct from abandoned and deleted in the logical model
-  ([DATA_MODEL.md:381](../../../DATA_MODEL.md#modeling-principles)), but no
+  ([DATA_MODEL.md:389](../../../DATA_MODEL.md#modeling-principles)), but no
   archive column or command is shipped.
 - **File presence:** `file_location.presence` is only `present` or `missing`
   ([004_scan_publication.sql:36-37](../../../crates/storage-sqlite/migrations/004_scan_publication.sql));
@@ -212,21 +223,93 @@ the first location row. This design prep does not fix that bug; it records that
 
 No release model exists on `main`, so there is no current release completion
 behavior to preserve. The logical `release` and `release_track` fields in
-[DATA_MODEL.md:658-680](../../../DATA_MODEL.md#releases-and-artwork) are
+[DATA_MODEL.md:666-688](../../../DATA_MODEL.md#releases-and-artwork) are
 proposals only.
 
-Phase 7 audio exports are also not implemented on `main`: no export table,
-matcher, confirmation command, media protocol, or player exists. The
+Phase 7 audio exports are only partially implemented on `main`: migration 020
+and PR #510 ship metadata-only export enumeration (`exported_audio` and
+`export_location` tables plus enumeration storage/commands), with no
+`export_association` table, matcher, confirmation command, media protocol, or
+player yet ([DATA_MODEL.md:690-742](../../../DATA_MODEL.md#exports-and-playback)).
+The
 [accepted Phase 7 media threat model](https://github.com/guilhermebmichelin-create/fruitboard/pull/498)
-records the owner's 15 December 2026 acceptance (amended A1-A8) but its
-implementation is separate from this baseline. Therefore "has audio" cannot be
-computed from stored data on `main`. The only related logical definition is
-[DATA_MODEL.md:695-699](../../../DATA_MODEL.md#exports-and-playback):
+records the owner's 15 December 2026 acceptance (amended A1-A8); enumeration
+does not read audio content or establish an export association. Therefore
+"has audio" cannot be computed from stored data on `main`. The only related
+logical definition is
+[DATA_MODEL.md:733-739](../../../DATA_MODEL.md#exports-and-playback):
 `export_association` is file-scoped with states `suggested`, `confirmed`, and
 `rejected`; only an explicit manual confirmation is authoritative, and the
 accepted Phase 7 model separates association decisions from export presence and
 requires renewed confirmation when a file identity changes. FLP sample
 references are not exports and do not establish audio availability.
+
+### 2.5 Board filtering, tags, and genre on `main` today
+
+**What exists:** Board filtering is client-side over the bounded Board
+snapshot. `BoardFilters` carries `search`, `presence`, `stageId`,
+`favoritesOnly`, and `tags`
+([contracts.ts:162-168](../../../apps/client/src/board/contracts.ts)); it has
+no album/release, genre, or native filter field. `BoardPage` builds those
+filters from React-local state
+([BoardPage.tsx:192-196](../../../apps/client/src/board/BoardPage.tsx)), runs
+`applyBoardFilters` and `sortBoardProjects` over the loaded `data.projects`,
+then groups the result
+([BoardPage.tsx:272-310](../../../apps/client/src/board/BoardPage.tsx)).
+Filter state is not persisted: it lives in component-local state, and
+`clearFilters` resets all drafts/selects while `clearFiltersAndFocusSearch`
+also returns focus to search
+([BoardPage.tsx:192-196,823-834](../../../apps/client/src/board/BoardPage.tsx)).
+
+**Existing controls (English copy):** "Find a project" search ("Name or
+folder..."), "File status" (All/Present/Missing), "Stage", "Filter tags" with
+a datalist of loaded tags, "Sort by", "Direction", and "Favorites only", plus
+"Clear filters" ([BoardPage.tsx:980-1110](../../../apps/client/src/board/BoardPage.tsx)).
+Search is case-insensitive over filename and relative path
+([contracts.ts:871,889-893](../../../apps/client/src/board/contracts.ts)).
+Tags are split on commas, normalized to lowercase, and require every wanted
+tag (AND semantics) ([BoardPage.tsx:183-188](../../../apps/client/src/board/BoardPage.tsx),
+[contracts.ts:872-888](../../../apps/client/src/board/contracts.ts)); tag
+options come from the loaded cards
+([contracts.ts:897-910](../../../apps/client/src/board/contracts.ts)).
+Combined filters already compose with AND across categories
+([BoardPage.test.tsx:145-183](../../../apps/client/src/board/BoardPage.test.tsx)).
+
+**What exists in storage:** tags are per physical file, not per logical
+project: `tag` and `project_file_tag` keyed by `project_file_id` in migration
+017 ([017_board_quick_fields.sql:18-32](../../../crates/storage-sqlite/migrations/017_board_quick_fields.sql)).
+`read_board` returns at most `BOARD_CARDS_PER_COLUMN_LIMIT = 100` locations per
+effective lane, loads tags with a second lookup per listed card, and returns
+exact unfiltered per-lane totals
+([board.rs:36,875-986](../../../crates/storage-sqlite/src/board.rs)); the
+desktop response exposes `cardLimit: 100`
+([foundation/board.rs:633](../../../apps/desktop/src-tauri/src/foundation/board.rs)).
+The Board cards expose `tags` but no genre or release field
+([contracts.ts:59-78](../../../apps/client/src/board/contracts.ts)).
+
+**What does not exist:** there is no `release`, `release_track`, `album`, or
+genre table/column/command/UI in the shipped code or migrations 001-020
+([migrations.rs:5-106](../../../crates/storage-sqlite/src/migrations.rs));
+migration 020 adds only metadata-only export enumeration
+(`exported_audio`/`export_location`). Genre appears only as a logical proposal
+in
+[DATA_MODEL.md:432-438,475,563](../../../DATA_MODEL.md#provenance-and-effective-values)
+(`project.genre`/`subgenre` manual fields and extracted metadata) and as an
+unimplemented parser expectation in
+[FLP_PARSER.md:452](../../../FLP_PARSER.md). No genre filter, album/release
+filter, or genre field can be assumed to exist on `main`.
+
+**Lane counts and filter scope today:** when any filter is active, each lane
+header shows `${cards.length} matches in {lane}` and the summary shows
+`N matches` and `M projects on the board` separated by a middle dot
+(`U+00B7`) with spaces on both sides, not an ASCII hyphen; unfiltered counts
+are the native lane totals (`total` or `listed/total` when bounded)
+([BoardPage.tsx:1081-1100,1178-1223](../../../apps/client/src/board/BoardPage.tsx)).
+Because filters run only on cards returned in the bounded snapshot, a lane
+with more than 100 projects hides the rest from every filter; the UI warns
+"Filters search listed cards only" or "No matches in listed cards"
+([BoardPage.tsx:960-964,1135-1148](../../../apps/client/src/board/BoardPage.tsx)).
+That limit is directly relevant to the owner's 600-project scenario.
 
 ## 3. Decision 1 - Project grouping rules
 
@@ -246,13 +329,14 @@ references are not exports and do not establish audio availability.
 
 | Option | Rule | Trade-offs |
 | --- | --- | --- |
-| **G1 - Minimal logical project spine before release rows (recommended)** | Add the logical `project` entity with a stable UUIDv7; backfill one ungrouped project per existing `project_file`; `project_file` belongs to one project; release tracks reference `project_id`. Support explicit manual merge/split with reversible history. Automatic suggestions, scoring, and evidence UI remain optional/separate Phase 4 work and never auto-merge. | Matches ADR-004, ARCHITECTURE, and DATA_MODEL; release membership survives future grouping; one live membership constraint is enforceable from the first schema. Cost: a prerequisite model/migration slice touching existing file-keyed reads/writes, plus explicit merge/split history and upgrade/regroup tests before release rows can land. |
-| **G2 - File-scoped templates first (`release_track.project_file_id`)** | Ship releases against `project_file_id` now and migrate tracks to logical projects later. | Fastest visible release feature and no prerequisite grouping slice. But contradicts `DATA_MODEL.md:665-668` and ADR-004's project/file separation; a track is tied to one FLP version; when grouping lands, multiple memberships may collide or need deduplication; readiness, exports, and notes stay file-scoped and require a second migration and UI rework. Not recommended. |
+| **G1 - Minimal logical project spine before release rows (recommended; owner-decided 15 December 2026 with tag/flag user-facing logic)** | Add the logical `project` entity with a stable UUIDv7; backfill one ungrouped project per existing `project_file`; `project_file` belongs to one project; release tracks reference `project_id`. Support explicit manual duplicate/branch and merge/unmerge with reversible history. Automatic suggestions, scoring, and evidence UI remain optional/separate Phase 4 work and never auto-merge. User-facing album/genre allocation is a per-project flag/tag, not a grouping ceremony. | Matches ADR-004, ARCHITECTURE, and DATA_MODEL; release membership survives future grouping; one live membership constraint is enforceable from the first schema. Cost: a prerequisite model/migration slice touching existing file-keyed reads/writes, plus explicit merge/unmerge history and upgrade/regroup tests before release rows can land. |
+| **G2 - File-scoped templates first (`release_track.project_file_id`)** | Ship releases against `project_file_id` now and migrate tracks to logical projects later. | Fastest visible release feature and no prerequisite grouping slice. But contradicts `DATA_MODEL.md:673-676` and ADR-004's project/file separation; a track is tied to one FLP version; when grouping lands, multiple memberships may collide or need deduplication; readiness, exports, and notes stay file-scoped and require a second migration and UI rework. Not recommended. |
 | **G3 - Wait for full Phase 4 identity and versions** | Complete all Phase 4 items (filename normalization, suggestions, evidence scoring, confirm/reject, merge/split, version history UI) before adding release rows. | Strict roadmap ordering and richest grouping. Defers Phase 8 behind the matching/evidence engine and UI; release membership itself needs only ownership plus explicit merge/split, not automatic matching. Recommend only if the owner wants Phase 4 fully accepted first. |
 
-### 3.3 Recommended grouping rule set (pending owner decision)
+### 3.3 Grouping rule set (G1 owner-decided 15 December 2026)
 
-If the owner chooses G1:
+G1 is owner-decided; the rule set below remains the implementation baseline with
+the owner decisions noted inline:
 
 - **G-R1 - Unit of membership.** Releases contain ordered memberships to
   logical projects (`release_track.project_id`), never to paths or locations.
@@ -262,9 +346,9 @@ If the owner chooses G1:
 - **G-R2 - Default grouping.** Discovery starts each file as its own ungrouped
   logical project. No automatic signal moves a file, merges projects, or adds
   release membership; ADR-004 and ARCHITECTURE allow suggestions only as
-  explicit review input. Manual merge and split are explicit operations with
-  reversible history. If suggestions are not yet built, releases still work on
-  the one-project-per-file default.
+  explicit review input. Manual merge, duplicate/branch, and unmerge are
+  explicit operations with reversible history. If suggestions are not yet
+  built, releases still work on the one-project-per-file default.
 - **G-R3 - Merge.** A merge chooses a surviving project (its stable ID stays);
   moved files are reassigned to it. No file is left in two projects. Preserve
   all existing user data: Board cells, notes, journal entries and revisions,
@@ -272,33 +356,42 @@ If the owner chooses G1:
   project-level values (stage, progress, rating, priority, favorite,
   disposition, release settings) require an explicit owner-defined rule or
   confirmation, with the previous values kept in merge history for undo.
-  Release memberships move with their project subject to the duplicate rule in
-  G-R5.
-- **G-R4 - Split.** A split creates a new logical project with a new stable ID
-  for the moved file(s); the original project keeps its ID. Release membership
-  stays with the original project; the split-off project starts unassigned and
-  can be added to any release explicitly. Existing data for the split-off file
-  is preserved according to the owner's split rule (copy current project state
-  versus start from unset defaults while retaining per-file history), and undo
-  restores the exact pre-split grouping and state.
+  Owner-decided P8-D3: the merged project keeps the Board state of the most
+  current version (for example V2), and merging keeps the previous Board state
+  values in reversible history so the merge can be undone and the old state
+  restored. Release memberships move with their project subject to G-R5.
+- **G-R4 - Duplicate/branch and unmerge.** Owner-decided P8-D4: the forward
+  operation is duplicate/branch, copying the current state (Board state, notes,
+  tasks, tags) so the copy diverges independently; a generalized "split" does
+  not exist. Unmerge/undo of a unification restores each project's exact
+  pre-merge state (stage, progress, rating, priority, favorite, disposition,
+  notes, journal, tasks, tags, activity). The earlier split recommendation is
+  superseded.
 - **G-R5 - Release membership and ordering.** `release_track` rows carry
   `release_id`, `project_id`, a stable `rank_key` (plus optional display track
   number); a live unique constraint enforces one live membership per
   `(release_id, project_id)` while allowing one project in many releases.
   Removal deletes/retires only the membership, never the project, file, or
   export association; undo restores membership and rank. Reorder is a single
-  atomic operation whose order survives restart, backup, and restore. If two
-  projects being merged are both live on the same release, the merge must not
-  silently drop a rank or membership: block with a clear conflict message or
-  require an explicit choice of surviving membership/position, and record the
-  prior membership for undo.
+  atomic operation whose order survives restart, backup, and restore. Owner
+  decided P8-D14: a project MAY belong to several albums/releases (M:N model,
+  no primary album). Owner decided P8-D15: setting the album flag adds the
+  project to the album at the END of the track list (next rank/track number),
+  and the user reorders afterwards; clearing the flag removes the membership.
+  Owner decided P8-D5: when two versions of the same song in one album merge
+  into one track, the merged track keeps the rank/position of the album version
+  (the user-picked version); the album shows the song once and lists its
+  versions.
 - **G-R6 - File-specific export decisions.** Once Phase 7 exists,
   `export_association` stays keyed to `project_file_id` as designed; grouping
   and splitting never rewrite, copy, or delete confirmed/rejected decisions or
   their provenance. Export decisions travel with their file when the file moves
-  between projects. Project- or release-level audio summaries, if later added,
-  aggregate from the files currently assigned to the logical project; export
-  presence and association state remain separate facts.
+  between projects. Owner decided P8-D7: linking exported audio to a project is
+  OPTIONAL, never mandatory and never a gate for release readiness; confirmed
+  audio is a bonus, never a requirement anywhere in the app. Project- or
+  release-level audio summaries, if later added, aggregate from the files
+  currently assigned to the logical project; export presence and association
+  state remain separate facts.
 
 ### 3.4 Reasoning for the recommendation
 
@@ -308,8 +401,11 @@ keys `release_track` by `project_id`. Building releases on `project_file_id`
 would make every later grouping change a data migration and would make
 "one project in two releases" ambiguous. G1 limits the prerequisite to the
 minimum needed for correct ownership and explicit reversible grouping; G3 is
-safe but ties Phase 8 to Phase 4's matching and evidence scope. The owner may
-choose G2 or G3, but the choice changes the schema and migration plan.
+safe but ties Phase 8 to Phase 4's matching and evidence scope. On 15 December
+2026 the owner chose G1 technically while directing that user-facing album and
+genre allocation stays a per-project flag/tag rather than a heavyweight
+grouping ceremony, as recorded in section 5. G2 and G3 are no longer the
+implementation baseline.
 
 ## 4. Decision 2 - Release completion rules
 
@@ -318,8 +414,11 @@ choose G2 or G3, but the choice changes the schema and migration plan.
 Recommended vocabulary (all English UI copy):
 
 - **Active track:** a live `release_track` membership that is not archived.
-- **Archived track:** a live membership explicitly marked archived. It remains
-  visible and ordered but is excluded from active readiness counting.
+- **Archived member / archived track:** a project in the single Archived status
+  (Cancelled and Archived are one status, Archived) or an album track archived
+  with the project. It stays in its albums as an archived member, remains
+  visible and ordered, never counts as ready, and is removed from an album
+  manually by the user if they want it out.
 - **Track ready:** an active track whose project satisfies the readiness rule.
 - **Release empty:** zero active tracks, whether the release has no tracks at
   all or all its tracks are archived.
@@ -342,11 +441,10 @@ Options:
 
 - **T1 - Use `workflow_stage.is_terminal` (recommended).** A project satisfies
   the stage condition when its current workflow stage has `is_terminal = true`.
-  This survives renaming and reordering and works if custom terminal stages are
-  later supported. Consequence today: only the seeded Finalized stage is
-  terminal; custom stages are created non-terminal, so a project in a custom
-  stage is not ready unless the owner later adds a terminal toggle for custom
-  stages.
+  This survives renaming and reordering. Consequence today: only the seeded
+  Finalized stage is terminal; custom stages are created non-terminal. Owner
+  decision P8-D11: only Finalized counts as ready; custom workflow stages
+  cannot become terminal for release readiness (no custom terminal toggle).
 - **T2 - Hard-code the seeded Finalized stage or built-in key.** Fragile if the
   built-in stage is renamed, reordered, or deleted/replaced.
 - **T3 - Use the last lane by rank.** Wrong when a terminal lane is moved
@@ -359,7 +457,9 @@ Options:
 Recommendation: T1. Terminal is a workflow configuration fact, not a stage
 name or position. Stage deletion with replacement already moves referencing
 rows and emits `stage_changed`; readiness must read the resulting stage flag
-rather than cached names.
+rather than cached names. Owner decision P8-D11: only Finalized counts as
+ready; custom workflow stages cannot become terminal for release readiness (no
+custom terminal toggle).
 
 #### Missing files and source availability
 
@@ -378,7 +478,7 @@ is removed. Options:
   alias blocks release readiness; noisy and can block on superseded versions.
 - **M3 - Only a durable selected/current file counts.** Precise if the project
   has a user-chosen `current_file_id` (proposed at
-  [DATA_MODEL.md:469](../../../DATA_MODEL.md#identity-and-workflow), not
+  [DATA_MODEL.md:477](../../../DATA_MODEL.md#identity-and-workflow), not
   shipped); requires adding durable current-file selection before readiness can
   use it.
 - **M4 - Missing is an informational warning only.** A release could claim
@@ -393,7 +493,7 @@ Missing files never remove the track, change its rank, or count as ready.
 "Archived" is not currently implemented for either project files or release
 tracks; `project.archived_at_ms` is proposed and `is_archived_stage` is stored
 but not exposed. `disposition` (`abandoned`/`deprecated`) is shipped per file
-and is distinct from archived ([DATA_MODEL.md:381,465-466](../../../DATA_MODEL.md#identity-and-workflow)).
+and is distinct from archived ([DATA_MODEL.md:389,473-474](../../../DATA_MODEL.md#identity-and-workflow)).
 Options:
 
 - **A1 - Explicit release-track archived state, excluded from readiness
@@ -409,9 +509,12 @@ Options:
   distinction between a withdrawn track and a removed project. If chosen,
   require explicit confirmation and show the project's disposition separately.
 
-Recommendation: A1. If project-level archive is added later, show it as its
-own warning/label on the track; do not automatically mutate release membership
-unless the owner explicitly chooses A3.
+Recommendation: A1. Owner decisions P8-D6 and P8-D11 settle the archive
+model: there is one Archived status (Cancelled and Archived are one status,
+Archived); an archived project stays in its albums as an archived member and
+never counts as ready, and the user removes it from an album manually if they
+want it out. Project archive and album archive are separate; archiving an album
+does NOT cascade to its projects, and tracks stay active on the Board.
 
 #### Zero tracks
 
@@ -428,7 +531,9 @@ Options:
   workflows; releases should be creatable empty and show guidance to add a
   track.
 
-Recommendation: Z1.
+Recommendation: Z1. Owner decision P8-D9: an album with zero tracks is not
+ready and an album whose tracks are all archived is NOT ready; archived
+membership never counts as ready.
 
 #### Readiness versus "has audio" and "100% progress"
 
@@ -437,14 +542,12 @@ Recommendation: Z1.
   unset or 43% can still be ready. Show progress as a separate per-track fact
   if useful; do not present an aggregate percentage as completion.
 - **Audio:** show "Has audio" as a separate facet/count once Phase 7 exists.
-  Recommended v1 readiness rule: terminal stage plus available source; audio is
-  not required for Track ready, so readiness is not conflated with "has audio"
-  and remains implementable before or independently of Phase 7. If the owner
-  prefers audio as a requirement, the alternative rule is: track ready
-  additionally requires at least one confirmed, currently available export
-  association on a current project file; a missing/changed export is shown as
-  its own blocker/needs-recheck state, and that rule can only activate after
-  Phase 7 storage exists.
+  Readiness is terminal stage plus available source; audio is not required for
+  Track ready, so readiness is not conflated with "has audio" and remains
+  implementable before or independently of Phase 7. Owner decision P8-D7:
+  linking exported audio to a project is OPTIONAL, never mandatory and never a
+  gate for release readiness; confirmed audio is a bonus, never a requirement
+  anywhere in the app.
 
 #### Derived versus stored completion
 
@@ -458,26 +561,33 @@ Recommendation: Z1.
   sync questions. Could be added later as an explicit owner decision; not
   recommended for the first slice.
 
-### 4.3 Recommended completion rule set (pending owner decision)
+### 4.3 Completion rule set (owner-decided 15 December 2026)
 
-For every active track, evaluate independently:
+For every track, evaluate independently:
 
 1. **Terminal:** the project's current workflow stage has `is_terminal = true`.
+   Only Finalized counts as ready; custom workflow stages cannot become terminal
+   for release readiness (no custom terminal toggle).
 2. **Source available:** at least one active file location of the project has
    `presence = present` (or owner-selected current-file variant once shipped).
-3. **Not archived:** archived memberships are excluded from active readiness
-   and counted separately.
-4. **Track ready** iff terminal AND source available AND not archived.
+3. **Archived:** there is one Archived status (Cancelled and Archived are one
+   status, Archived); an archived project stays in its albums as an archived
+   member and never counts as ready; the user removes it from an album manually
+   if they want it out.
+4. **Track ready** iff terminal AND source available AND not archived. Linking
+   exported audio to a project is OPTIONAL, never mandatory and never a gate for
+   release readiness; confirmed audio is a bonus, never a requirement anywhere
+   in the app.
 5. **Blocking reasons shown per active track** when not ready: "Stage not
    terminal" and/or "Source missing/unavailable"; a track can show both.
-   Archived tracks are labeled "Archived" and never blockers.
-6. **Release summary:** `empty` when active count is 0; `ready` when active > 0
-   and ready count equals active count; `not ready` otherwise, with counts and
-   actionable reasons. Show active ready count, active total, archived count,
-   and missing/freshness note; never claim completion from progress or from
-   audio presence alone. When Phase 7 data exists, show a separate "Has audio"
-   count and any missing/changed export warning without folding it into
-   readiness unless the owner chooses the audio-required alternative.
+   Archived members are labeled "Archived" and never count as ready.
+6. **Release summary:** completion is derived on read from the tracks. An album
+   with zero tracks is not ready; an album whose tracks are all archived is NOT
+   ready; archived membership never counts as ready. Show active ready count,
+   active total, archived count, and missing/freshness note; never claim
+   completion from progress or from confirmed audio. When Phase 7 data exists,
+   show a separate "Has audio" count and any missing/changed export warning as a
+   bonus fact, never as a requirement.
 
 ### 4.4 Worked examples (English copy only)
 
@@ -491,36 +601,161 @@ For every active track, evaluate independently:
 | All archived | 0 | 2 | n/a | n/a | Empty: "No active tracks"; not ready |
 | Progress 100 only | 1 in Mix with progress 100 | 0 | 100% | none | Not ready: "Stage not terminal"; progress shown separately, not completion |
 
-## 5. Recommended rule set in brief
+## 5. Board filters, Board interaction, and per-project album/genre flags (owner decisions, 15 December 2026)
+
+The owner's 15 December 2026 voice-call direction addresses a Board with
+hundreds of projects (for example 600), where a Kanban without filters becomes
+visually polluted. The Board needs filters for album/release, musical genre,
+and tags. This belongs primarily in Phase 8 releases views and also applies
+wherever the Board exists in the plan: Phase 5 (Kanban and combined
+filter/query model), Phase 6 (responsive/accessibility polish), and Phase 8
+(release views). [ROADMAP.md](../../../ROADMAP.md) records the requirement in
+each of those phases. The same call decided a one-click Board edit interaction
+(section 5.4).
+
+### 5.1 Owner-decided allocation model
+
+- **P8-D1 is owner-decided (15 December 2026): G1 technical spine plus
+  tag/flag user-facing logic.** Implementation follows the recommended G1
+  minimal logical project spine (logical `project`, release tracks reference
+  `project_id`, explicit reversible grouping). User-facing allocation must
+  use a tag/flag model, not a heavyweight grouping ceremony.
+- **Album allocation:** a project is allocated to an album/release by a flag
+  saying that the project belongs to that album. P8-D14: a project MAY belong
+  to several albums/releases (M:N model, no primary album). P8-D15: setting the
+  album flag adds the project to the album at the END of the track list (next
+  rank/track number), and the user reorders afterwards; clearing the flag
+  removes the membership.
+- **Genre allocation:** one or more genres are allocated to a project the same
+  way, as flags/tags on the project. P8-D13: genre comes from the `.flp` Genre
+  field (event `0xCE` / 206) when present, never guessed from filename or BPM;
+  when the file has no genre, the user sets it manually via dropdown.
+- **Tags:** existing user tags follow the same per-project flag/tag shape once
+  the logical project spine lands; they are file-scoped on `main` today.
+- **Archived status:** P8-D11: Cancelled and Archived are one status, Archived;
+  there is no separate Cancelled stage. One Archived status applies; an
+  archived project stays in its albums as an archived member, never counts as
+  ready, and the user removes it from an album manually if they want it out.
+- **Consequence for filters:** album, genre, and tag filters are all filters
+  over per-project flags/tags. None of them introduces a separate grouping
+  workflow.
+
+### 5.2 Required Board filters
+
+All proposed application copy is English only.
+
+| Filter | Required behavior | Current availability / dependency |
+| --- | --- | --- |
+| Album/release | Show only projects flagged to the selected album/release. | No release model or album flag on `main`; arrives with Phase 8 G1 storage and release views. A project MAY belong to several albums/releases (M:N model, no primary album; P8-D14). |
+| Genre | Show only projects carrying the selected genre. | No genre filter on `main`; genre comes from the `.flp` Genre field (event `0xCE` / 206) when present, never guessed from filename or BPM, with a manual dropdown when the file has no genre (P8-D13). |
+| Tags | Show only projects carrying the selected tag(s). | Per-file `project_file_tag` exists today; extend the existing Board tag filter to logical projects and the new filter bar. |
+| Combined | Album/release, genre, tags, and existing search/file-status/stage/favorites filters compose with AND semantics across categories. Within a category (album, genre, tags), multi-value semantics is user-selectable AND (all of these) vs OR (any of these), default AND (P8-D17). | Extend `BoardFilters` and any native filter query; today only client-side search/presence/stage/favorites/tags exist. |
+
+Proposed application copy (English only): filter labels "Album", "Genre",
+"Tags"; default options "All albums", "All genres"; results summary
+"3 matches" and "148 projects on the board" separated by a middle dot
+(`U+00B7`) with spaces on both sides, not an ASCII hyphen, when filtered;
+per-lane filtered count "3 matches"; empty lane "No matches here"; empty board
+"No matching projects" with "Clear filters". Existing copy such as "Find a
+project", "File status", "Stage", "Filter tags", and "Clear filters" remains.
+
+### 5.3 Lane counts when a filter is active
+
+- Every lane count and the results summary count only projects matching the
+  active filters (for example "3 matches"), matching today's filtered
+  behavior in [BoardPage.tsx:1081-1100,1178-1223](../../../apps/client/src/board/BoardPage.tsx).
+- Unfiltered totals remain visible separately (for example "3 matches" and
+  "148 projects on the board" separated by a middle dot, `U+00B7`);
+  clearing filters restores the unfiltered lane totals.
+- P8-D16: Board filters persist across in-app navigation within a session and
+  reset on app close/restart. Today they are React-local state and reset on
+  unmount, so session-scoped persistence is implementation work.
+- Filtered lane counts must include matching projects beyond the bounded
+  snapshot once album/release and genre filters ship. Today's 100-cards-per-
+  lane ceiling means client-only filtering would miss cards in a 600-project
+  lane; filtered reads/counts need to come from the native store (or a read
+  contract that filters before the bound). The exact query/pagination
+  contract is implementation work, not decided here.
+- A lane with zero matching cards shows "No matches here" while a filter is
+  active; this is distinct from "No projects here" when no filter is active.
+  A bounded card list without matches shows the existing "No matches in
+  listed cards" / "Filters search listed cards only" scope warning until the
+  native filter read replaces it.
+
+### 5.4 Board edit interaction: one-click editing (owner-decided 15 December 2026)
+
+Editing a project on the Board must take ONE click, not two. There is no
+expand-then-edit flow; the edit action is directly accessible on the card.
+
+### 5.5 Owner decisions P8-D13 to P8-D17 (15 December 2026)
+
+- **P8-D13 - Genre source:** genre comes from the `.flp` Genre field (event
+  `0xCE` / 206) when present, never guessed from filename or BPM; when the file
+  has no genre, the user sets it manually via dropdown.
+- **P8-D14 - Multiple albums:** a project MAY belong to several
+  albums/releases (M:N model, no primary album).
+- **P8-D15 - Album flag membership and ordering:** setting the album flag adds
+  the project to the album at the END of the track list (next rank/track
+  number), and the user reorders afterwards; clearing the flag removes the
+  membership.
+- **P8-D16 - Filter persistence:** Board filters persist across in-app
+  navigation within a session and reset on app close/restart.
+- **P8-D17 - Multi-value filter semantics:** within a category (album, genre,
+  tags), multi-value semantics is USER-SELECTABLE - AND (all of these) vs OR
+  (any of these), default AND; AND across categories.
+
+The separate storage-shape details from the earlier open question (whether
+album flags, genre flags, and user tags share one table, plus normalization,
+case, tag deletion, and orphan cleanup) remain implementation work, not
+product decisions recorded on the call.
+
+### 5.6 Recommended rule set in brief
 
 - **Grouping:** logical `project` owns release membership; one file belongs to
   one project; default is one project per discovered file; explicit manual
-  merge/split with reversible history, never automatic merging; preserve Board
-  state and file-scoped export decisions; release tracks are ordered many-to-
-  many with one live membership per project per release, stable rank, and
-  reversible removal/undo; regroup collisions on a release require explicit
-  resolution, never silent loss.
+  merge/duplicate-branch/unmerge with reversible history, never automatic
+  merging; preserve Board state, previous Board state values, and file-scoped
+  export decisions; release tracks are ordered many-to-many with one live
+  membership per project per release, stable rank, and reversible
+  removal/undo; album flags add at the end of the track list and clearing the
+  flag removes membership; merged tracks keep the rank of the user-picked album
+  version; one project may belong to several albums (M:N, no primary album).
 - **Completion:** derived on read; Track ready iff workflow stage is terminal
-  AND source is available AND membership is not archived. Archived tracks are
-  visible, ordered, and excluded from active readiness. Zero active tracks is a
-  distinct Empty state, never ready/complete. Readiness is independent of
-  manual progress and separate from "Has audio"; has-audio is shown as its own
-  confirmed/available fact once Phase 7 exists. Missing files block readiness
-  but never delete tracks or alter order.
+  (only Finalized counts as ready; custom stages cannot become terminal) AND
+  source is available AND not archived. There is one Archived status (Cancelled
+  and Archived are one status, Archived); archived projects stay as archived
+  members of their albums, never count as ready, and are removed manually by
+  the user. Zero-track and all-archived albums are not ready. Readiness is
+  independent of manual progress and of exported audio; linking exported audio
+  to a project is optional, never a gate, and confirmed audio is a bonus, never
+  a requirement anywhere in the app. Missing files block readiness but never
+  delete tracks or alter order.
+- **Board filters (owner decisions):** album/release, genre, and tag filters
+  are filters over per-project flags/tags. Album allocation and one-or-more
+  genre allocation use the same flag/tag model on top of the G1 logical
+  project spine; genre comes from the `.flp` Genre field (event `0xCE` / 206)
+  when present or the manual dropdown otherwise; filters compose with AND
+  across categories; within a category the user selects AND or OR with default
+  AND; filtered lane counts count only matching projects; filter state persists
+  across in-app navigation within a session and resets on app close/restart.
+- **Board interaction:** editing a project on the Board takes one click, with
+  the edit action directly accessible on the card and no expand-then-edit flow.
 
 ## 6. Dependencies
 
 - **Phase 7 checkpoint and implementation:** the mentor review says prepare
   Phase 8 on paper, then implement after the Phase 7 checkpoint. The accepted
   media threat model record is in PR #498; Phase 7 storage and player controls
-  are not on `main` at this baseline. If the owner chooses audio-required
-  readiness, completion depends on Phase 7 `export_association` and export
-  presence implementation.
-- **Logical project entity / grouping slice:** G1 requires a prerequisite
-  project spine (backfill one project per `project_file`, explicit merge/split
-  with reversible history, migration of file-scoped state per the chosen
-  preservation rule). G3 requires full Phase 4 first. G2 avoids it initially at
-  the cost of a later remapping migration.
+  are not on `main` at this baseline. Export association is optional and never a
+  gate for release readiness (P8-D7), so release readiness does not depend on
+  Phase 7; Phase 7 `export_association` and export presence supply the separate
+  "Has audio" bonus fact only.
+- **Logical project entity / grouping slice:** G1 is owner-decided and requires
+  a prerequisite project spine (backfill one project per `project_file`,
+  duplicate/branch, explicit unmerge with reversible history restoring previous
+  Board state values and exact pre-merge project state, migration of
+  file-scoped state per the preservation rules). G2 and G3 are no longer the
+  implementation baseline.
 - **Existing Board and Phase 5 state:** stages, quick fields, tags, notes,
   journal revisions, tasks, and activity currently key by `project_file_id`;
   any project spine must migrate or project them without losing current rows,
@@ -529,48 +764,69 @@ For every active track, evaluate independently:
   `project_file_id`-keyed by design and must survive grouping/splitting and
   root removal per the accepted Phase 7 rules. Release readiness must not
   rewrite those decisions.
-- **Release cover ownership and artwork:** `DATA_MODEL.md:658-680` reserves
-  `release.artwork_id` plus `artwork`/`asset_location`; the project artwork
-  design reserves release-level artwork as a separate Phase 8 ownership
-  decision. Cover implementation depends on the owner's artwork storage/decode/
-  backup/removal decision and `SECURITY.md:199-208`.
+- **Release cover ownership and artwork:** `DATA_MODEL.md:666-688` reserves
+  `release.artwork_id` plus `artwork`/`asset_location`. Owner decided P8-D12:
+  release cover and notes are release-scoped and separate from project artwork;
+  the picked cover image is COPIED into Fruitboard's own storage (not a pointer
+  to the original file), must match the streaming services' standard cover
+  format exactly (numeric spec from a separate research PR, not recorded here),
+  is removed with a remove button, is replaced by picking a new image over the
+  old one, and is included in backup/restore. Cover implementation depends on
+  that research PR's exact numbers and `SECURITY.md:241-254`.
 - **Migration and backup rules:** data-changing implementation needs forward
   migrations numbered against `main` plus all open migration-claiming PRs,
   backup-before-upgrade, rollback-on-failure, restore validation, and
   `DATA_MODEL.md` / sync classification updates before merge.
+- **Board filter read contract:** filtered album/release, genre, and tag
+  counts must cover all matching projects, not only the 100 cards per lane
+  returned by the current bounded `read_board`; the filter UI and native read
+  contract must be designed together.
 
-## 7. Owner decisions required
+## 7. Owner decisions (15 December 2026)
 
-The owner decides the following; recommendations are not approvals. Status
-updated 2026-12-15: all twelve decisions were owner-decided on a voice call.
-The original recommendations remain visible below; where the owner decision
-differs, the recommendation is marked superseded beside the decision. Full
-decisions, model rules, and open sub-items are recorded in
+The owner decided P8-D1 through P8-D17 on the 15 December 2026 voice calls;
+recommendations are not approvals. The original recommendations remain visible
+below and in sections 3-5; where an owner decision differs, the recommendation
+is marked superseded beside the decision. Full decisions, model rules, and
+resolved sub-items are recorded in
 [section 10](#10-owner-decisions-2026-12-15).
 
 | ID | Product question | Options | Recommended | Status (2026-12-15) | Owner decision (Owner decision, voice call 2026-12-15) | Why it matters |
 | --- | --- | --- | --- | --- | --- | --- |
 | **P8-D1** | What owns release membership before release rows are added? | G1 minimal logical project spine; G2 file-scoped tracks now; G3 full Phase 4 first | G1 (technical spine confirmed; refined by owner decision 2026-12-15 with tag/flag user-facing logic) | Decided 2026-12-15 | Album allocation is a tag/flag on the project; genre allocation works the same way, one or multiple genres per project. Technical implementation follows recommended G1 (minimal logical project spine); user-facing logic MUST be the tag/flag model (lightweight flags, not a heavyweight grouping ceremony). (Owner decision, voice call 2026-12-15) | Determines schema, prerequisite ordering, and whether regrouping needs a remap migration |
 | **P8-D2** | If G1, is the prerequisite limited to explicit merge/split with reversible history, with automatic suggestions deferred? | minimal explicit spine vs include suggestion engine first | Minimal explicit spine (confirmed by owner decision 2026-12-15) | Decided 2026-12-15 | Manual only for now; the suggestion engine is deferred. (Owner decision, voice call 2026-12-15) | Separates release ownership from Phase 4 matching scope; changes schedule |
-| **P8-D3** | When merging projects with different Board state (stage, progress, rating, priority, favorite, disposition), how are conflicts resolved? | survive-target state with history/undo (recommended); require explicit field choice; keep separate until chosen | Explicit preservation rule with previous values in reversible history; owner confirms conflict UX. **Superseded in part by owner decision 2026-12-15:** merged project keeps the Board state of the most current version (for example V2); undo/history was not explicitly confirmed (recommended only). | Decided 2026-12-15; Open (undo/history) | On merge of versions of the same song, the merged project keeps the Board state of the MOST CURRENT version (e.g. V2), because it is the most up-to-date file and the one that counts. This differs from the recommended survive-target wording; record the owner rule as newest-version-wins. Undo/history remains recommended, not decided. (Owner decision, voice call 2026-12-15) | Required by proposal 6 "preserve existing Board state"; affects merge UI and history schema |
-| **P8-D4** | On split, what Board/user state does the split-off project receive, and how are notes/journal/tasks/tags/activity preserved for both? | copy current project state; start unset/default while preserving history; explicit choice | Copy or explicit state with exact undo; decide after state-ownership mapping. **Superseded by owner decision 2026-12-15:** forward operation is duplicate/branch (copy of current state); split exists only as unmerge/undo of a unification (restore pre-merge state; confirm at implementation). | Decided 2026-12-15; Open (confirm restore semantics at implementation) | "Split" as a general operation does not make sense. Forward operation is DUPLICATE / BRANCH: a song goes in two directions and the user tries two versions; branched copy starts as a duplicate inheriting a copy of current state (Board state, notes, tasks, tags) and diverges independently. "Split" exists ONLY as undo of a previous unification: app auto-grouped two projects as the same song, user disagrees and separates them (rejects the unification suggestion); on unmerge each project keeps its own pre-merge state (restore, not copy; confirm at implementation). (Owner decision, voice call 2026-12-15) | Avoids silent loss of file-scoped history and defines reversible split |
-| **P8-D5** | When merge/split collides with release membership (both projects in one release, or splitting a track), what happens? | block with conflict; explicit choice of surviving membership/rank; deterministic keep-original | Block or explicit choice; never silently drop rank/membership; split keeps membership with original project. **Superseded by owner decision 2026-12-15:** two versions of the same song in one album merge into one track; a branch of an album track enters the album as a version of the same song; album shows the song once and lists versions, user switches the album version; merged-track rank is an implementation detail (natural default: surviving/newest version's slot). | Decided 2026-12-15; Open (merged-track rank implementation detail) | (1) Two versions of the same song in the same album merge into one track. (2) A branch of an album track DOES enter the album as a version of the same song (same project cluster). The album shows the song once, listing its versions (V1, V2, V3...); one version is designated as the album's version, and the user can switch which version is the album version. Rank of the merged track is an implementation detail (natural default: surviving/newest version's slot). (Owner decision, voice call 2026-12-15) | Enforces one live membership per project per release and stable order |
-| **P8-D6** | Does "archived track" mean an explicit release-membership archive state, project disposition/archive, or both? | membership archive (recommended); project disposition auto-applies; archived blocks | Explicit membership archive excluded from active readiness, shown separately, restorable. **Superseded in part by owner decision 2026-12-15:** archiving a project archives the whole project (not just membership in one album) and reflects as archived on the album track; archive album and archive projects are separate functions; whether album archive cascades to projects is open. | Decided 2026-12-15 (project side); Open (album cascade) | Project side DECIDED: archiving a project archives the WHOLE project (not just its membership in one album), and that archive reflects in the album too (the track shows as archived there). Archive is two distinct functionalities: archive an album, and archive projects separately. Album cascade OPEN: whether archiving an album cascades to its projects is undecided ("maybe, maybe not"); do not assume a cascade. (Owner decision, voice call 2026-12-15) | Changes completion counts, UI order, and whether Board disposition affects releases |
-| **P8-D7** | Is confirmed audio required for Track ready? | workflow + source only with separate "Has audio" (recommended); audio-required from Phase 7 | Keep readiness independent of audio for v1; show Has audio separately; revisit after Phase 7 usage. **Refined and partly superseded by owner decision 2026-12-15:** user decides whether confirmed audio is required; readiness independent of audio by default; Has audio separate; scope of the choice is open. | Decided 2026-12-15; Open (scope per release vs global) | Whether a track needs confirmed audio is the USER's decision, not a hard rule; sometimes the user wants no exported audio required. Readiness is independent of audio by default; "Has audio" is shown separately. Scope of that choice (per release vs global) is an implementation detail to settle later. (Owner decision, voice call 2026-12-15) | Avoids coupling readiness to unshipped Phase 7 and keeps concepts distinct per mentor review |
+| **P8-D3** | When merging projects with different Board state (stage, progress, rating, priority, favorite, disposition), how are conflicts resolved? | survive-target state with history/undo (recommended); require explicit field choice; keep separate until chosen | Explicit preservation rule with previous values in reversible history; merged project keeps the Board state of the most current version (owner-decided 2026-12-15). | Decided 2026-12-15 | On merge of versions of the same song, the merged project keeps the Board state of the MOST CURRENT version (e.g. V2), because it is the most up-to-date file and the one that counts. Merging keeps the previous Board state values in reversible history (merge can be undone, old state restored). (Owner decision, voice call 2026-12-15) | Required by proposal 6 "preserve existing Board state"; affects merge UI and history schema |
+| **P8-D4** | On split, what Board/user state does the split-off project receive, and how are notes/journal/tasks/tags/activity preserved for both? | copy current project state; start unset/default while preserving history; explicit choice | Copy or explicit state with exact undo; forward operation is duplicate/branch, split only as unmerge/undo restoring pre-merge state (owner-decided 2026-12-15). | Decided 2026-12-15 | "Split" as a general operation does not make sense. Forward operation is DUPLICATE / BRANCH: a song goes in two directions and the user tries two versions; branched copy starts as a duplicate inheriting a copy of current state (Board state, notes, tasks, tags) and diverges independently. "Split" exists ONLY as undo of a previous unification: unmerging restores each project's exact pre-merge state (stage, progress, rating, priority, favorite, disposition, notes, journal, tasks, tags, activity). (Owner decision, voice call 2026-12-15) | Avoids silent loss of file-scoped history and defines reversible split |
+| **P8-D5** | When merge/split collides with release membership (both projects in one release, or splitting a track), what happens? | block with conflict; explicit choice of surviving membership/rank; deterministic keep-original | Two versions of the same song in one album merge into one track; a branch of an album track enters the album as a version of the same song; album shows the song once and lists versions, user switches the album version; merged track keeps the rank/position of the album version (user-picked version) (owner-decided 2026-12-15). | Decided 2026-12-15 | (1) Two versions of the same song in the same album merge into one track. (2) A branch of an album track DOES enter the album as a version of the same song (same project cluster). The album shows the song once, listing its versions (V1, V2, V3...); one version is designated as the album's version, and the user can switch which version is the album version. (3) When two versions of the same song in one album merge into one track, the merged track keeps the rank/position of the album version (the user-picked version). (Owner decision, voice call 2026-12-15) | Enforces one live membership per project per release and stable order |
+| **P8-D6** | Does "archived track" mean an explicit release-membership archive state, project disposition/archive, or both? | membership archive (recommended); project disposition auto-applies; archived blocks | Project archive archives the whole project and reflects as archived on the album track; archive album and archive projects are separate functions; archiving an album does NOT cascade to its projects and tracks stay active on the Board (owner-decided 2026-12-15). | Decided 2026-12-15 | Project side: archiving a project archives the WHOLE project (not just its membership in one album), and that archive reflects in the album too (the track shows as archived there). Archive is two distinct functionalities: archive an album, and archive projects separately. Archiving an album does NOT cascade to its projects; tracks stay active on the Board. (Owner decision, voice call 2026-12-15) | Changes completion counts, UI order, and whether Board disposition affects releases |
+| **P8-D7** | Is confirmed audio required for Track ready? | workflow + source only with separate "Has audio" (recommended); audio-required from Phase 7 | Readiness independent of audio; Has audio shown separately; confirmed audio is a bonus, never a requirement anywhere in the app (owner-decided 2026-12-15). | Decided 2026-12-15 | Linking exported audio to a project is OPTIONAL, never mandatory and never a gate for release readiness; confirmed audio is a bonus, never a requirement anywhere in the app. Readiness is independent of audio; "Has audio" is shown separately. (Owner decision, voice call 2026-12-15) | Avoids coupling readiness to unshipped Phase 7 and keeps concepts distinct per mentor review |
 | **P8-D8** | Which presence rule defines an available source for a multi-file project, and how do unavailable roots/offline states affect ready? | any present location (recommended v1); durable current file only; all files present; warning-only | Any present location v1; show unverified/partial explicitly; refine to current file later. **Superseded/reframed by owner decision 2026-12-15:** availability lists all versions found (exported audio versions with dates, newest first as suggestion); app never assumes final for audio or project; user picks master/current and final; Phase 7 matcher may order by recency as suggestion only. | Decided 2026-12-15 | Availability means listing ALL versions found: like the search for the project file (.flp), the app lists every exported audio version of that song/project (MP3, WAV, FLAC) with dates, newest first as a SUGGESTION. The app NEVER assumes which version is final, for audio or for the project itself; the USER picks the master/current version and the final version. Implication for the Phase 7 matcher: it may suggest ordered by recency, but the master/final pick stays with the user. (Owner decision, voice call 2026-12-15) | Determines "missing files" handling and whether readiness can claim certainty |
-| **P8-D9** | Should zero-track and all-archived releases be Empty/not ready or allowed to appear ready? | Empty/not ready (recommended); vacuous ready; reject empty release | Empty/not ready with distinct "No tracks yet" / "No active tracks" copy. **Partially superseded by owner decision 2026-12-15:** zero-track album is not ready (decided); all-archived album readiness is open (recommended not ready, not ruled). | Decided 2026-12-15 (zero-track); Open (all-archived) | Zero-track half DECIDED: an album with NO tracks is NOT ready. All-archived half OPEN: an album whose tracks are all archived is presumably not ready under the same logic, but this was not explicitly ruled; record as open and do not assume. (Owner decision, voice call 2026-12-15) | Prevents misleading completion claims |
+| **P8-D9** | Should zero-track and all-archived releases be Empty/not ready or allowed to appear ready? | Empty/not ready (recommended); vacuous ready; reject empty release | Empty/not ready with distinct "No tracks yet" / "No active tracks" copy; all-archived album is NOT ready and archived membership never counts as ready (owner-decided 2026-12-15). | Decided 2026-12-15 | An album with NO tracks is NOT ready. An album whose tracks are all archived is NOT ready; archived membership never counts as ready. (Owner decision, voice call 2026-12-15) | Prevents misleading completion claims |
 | **P8-D10** | Is completion derived on read or stored as a manual release flag/override? | derived (recommended); stored manual flag; derived plus override later | Derived on read v1 (confirmed by owner decision 2026-12-15) | Decided 2026-12-15 | Release completion is DERIVED on read from the tracks: when all tracks are marked complete, the album is complete. (Owner decision, voice call 2026-12-15) | Affects schema, drift, sync, and whether blockers can be overridden |
-| **P8-D11** | Must custom workflow stages be able to become terminal for release readiness? | keep seeded-only terminal flag for now; add terminal toggle to stage settings | Keep `is_terminal` authoritative; decide separately whether to add custom terminal toggle. **Superseded in part by owner decision 2026-12-15:** only Finalized counts as ready; custom stages cannot become terminal for release readiness (no custom terminal toggle). A "Cancelled" stage (terminal, not ready, distinct from Finalized) is an owner idea with open details. | Decided 2026-12-15; Open (Cancelled stage details) | Only Finalized counts as ready; custom workflow stages cannot become terminal for release readiness (no custom terminal toggle). Additional owner idea: a "Cancelled" stage may exist, terminal (the project ends there) but NOT ready, distinct from Finalized. Whether Cancelled is built-in or a custom-stage option, and how a cancelled track affects derived completion, are OPEN. (Owner decision, voice call 2026-12-15) | Custom stages are currently always non-terminal, so readiness sees them as not ready |
-| **P8-D12** | Release notes and cover ownership: is release cover release-scoped artwork (`release.artwork_id`) separate from project artwork, with local-only storage and removal/backup rules? | separate release-scoped artwork (per DATA_MODEL); reuse project artwork model; defer covers | Separate release-scoped ownership; settle storage/decode/limits before cover slice (confirmed and extended by owner decision 2026-12-15) | Decided 2026-12-15 | Album cover and notes are release-scoped, SEPARATE from project artwork. Cross-link: in the PROJECT's info (Project Detail), show the album info the project is associated with. (Owner decision, voice call 2026-12-15) | Downstream per proposal 6 delivery order; not needed for model/reorder but blocks cover implementation |
+| **P8-D11** | Must custom workflow stages be able to become terminal for release readiness? | keep seeded-only terminal flag for now; add terminal toggle to stage settings | Only Finalized counts as ready; custom stages cannot become terminal for release readiness (no custom terminal toggle); Cancelled and Archived are one status, Archived; archived project stays in its albums as archived member and never counts as ready (owner-decided 2026-12-15). | Decided 2026-12-15 | Only Finalized counts as ready; custom workflow stages cannot become terminal for release readiness (no custom terminal toggle). There is NO separate Cancelled stage: Cancelled and Archived are one status, Archived. An archived project stays in its albums as an archived member and never counts as ready; the user removes it from an album manually if they want it out. (Owner decision, voice call 2026-12-15) | Custom stages are currently always non-terminal, so readiness sees them as not ready |
+| **P8-D12** | Release notes and cover ownership: is release cover release-scoped artwork (`release.artwork_id`) separate from project artwork, with local-only storage and removal/backup rules? | separate release-scoped artwork (per DATA_MODEL); reuse project artwork model; defer covers | Release-scoped cover and notes separate from project artwork; Project Detail album cross-link; cover copied into Fruitboard storage, streaming-service standard cover format, remove/replace, included in backup/restore (owner-decided 2026-12-15). | Decided 2026-12-15 | Album cover and notes are release-scoped, SEPARATE from project artwork. Cross-link: in the PROJECT's info (Project Detail), show the album info the project is associated with. The album cover image is COPIED into Fruitboard's own storage when the user picks it (not a pointer to the original file). The cover must match the streaming services' standard cover format exactly (Spotify/Apple Music/Tidal spec; exact numbers come from a separate research PR; record the rule, not the numbers). The user removes a cover with a remove button; replacing means picking a new image over the old one. The cover IS included in backup/restore. (Owner decision, voice call 2026-12-15) | Downstream per proposal 6 delivery order; not needed for model/reorder but blocks cover implementation |
+| **P8-D13** | Where does musical genre come from for projects and genre filters? | FLP Genre field; guess from filename or BPM; manual dropdown only; FLP field with manual fallback | Genre comes from the .flp Genre field (event 0xCE / 206) when present, never guessed from filename or BPM; when the file has no genre, the user sets it manually via dropdown (owner-decided 2026-12-15). | Decided 2026-12-15 | Genre comes from the .flp Genre field (event 0xCE / 206) when present, never guessed from filename or BPM; when the file has no genre, the user sets it manually via dropdown. (Owner decision, voice call 2026-12-15) | Needed before a genre filter can read real data; no genre field/filter exists on `main` today |
+| **P8-D14** | Can a project belong to several albums/releases, and if so is one album primary? | single album only; several albums with one primary; M:N with no primary album | M:N multiple album/release membership, no primary album (owner-decided 2026-12-15). | Decided 2026-12-15 | A project MAY belong to several albums/releases (M:N model, no primary album). (Owner decision, voice call 2026-12-15) | Determines membership schema, album views, and filter behavior |
+| **P8-D15** | How does setting or clearing the album flag map to release_track membership, rank, and order? | append at end then user reorders; insert at chosen position; block on duplicate | Setting the album flag adds the project to the album at the END of the track list (next rank/track number), user reorders afterwards; clearing the flag removes the membership (owner-decided 2026-12-15). | Decided 2026-12-15 | Setting the album flag adds the project to the album at the END of the track list (next rank/track number), user reorders afterwards; clearing the flag removes the membership. (Owner decision, voice call 2026-12-15) | Keeps user-facing allocation simple without losing ordering correctness |
+| **P8-D16** | Should Board filters persist across navigation/restart or reset on reload? | React-local reset (today); session persistence across in-app navigation and reset on app close/restart; persisted across restarts | Board filters persist across in-app navigation within a session and reset on app close/restart (owner-decided 2026-12-15). | Decided 2026-12-15 | Board filters persist across in-app navigation within a session and reset on app close/restart. (Owner decision, voice call 2026-12-15) | Changes UI state storage and user expectations on a large board |
+| **P8-D17** | Within album, genre, or tags, does selecting several values use AND or OR? | AND only; OR only; user-selectable AND/OR with default AND | User-selectable AND (all of these) vs OR (any of these), default AND; AND across categories (owner-decided 2026-12-15). | Decided 2026-12-15 | Multi-value filter semantics within a category (album, genre, tags) is USER-SELECTABLE: AND (all of these) vs OR (any of these), default AND; AND across categories. (Owner decision, voice call 2026-12-15) | Determines filter copy and matching semantics |
 
 ## 8. Acceptance criteria
 
 ### For this prep document
 
-- Current grouping and release-completion behavior on `main` is recorded with
-  source and document references; proposed scope is not presented as shipped.
-- Both rules have decision options with trade-offs, a clearly labeled
-  recommendation, and open questions left for the owner.
+- Current grouping, release-completion, and Board-filtering behavior on `main`
+  is recorded with source and document references; proposed scope is not
+  presented as shipped.
+- Both rules and the Board plan have decision options with trade-offs, a
+  clearly labeled recommendation, and every P8-D1 through P8-D17 decision
+  recorded with its sub-items resolved.
+- The owner's 15 December 2026 decisions are recorded: P8-D1 through P8-D17,
+  including genre source, M:N album membership, album flag append/remove
+  behavior, filter persistence, user-selectable AND/OR default AND, release
+  cover copy/format/remove/backup rules, one Archived status with manual album
+  removal and no archive cascade, release completion sub-items, and one-click
+  Board editing.
 - No application code, schema, migration, fixture, or local build is included;
   this is a documentation-only change.
 - App copy examples are English only and no non-English copy appears in the
@@ -584,41 +840,70 @@ decisions, model rules, and open sub-items are recorded in
 - **Model and upgrades:** forward schema and backup/restore tests cover every
   supported prior schema; existing rows and file-scoped state survive; release
   tracks enforce one live membership per `(release_id, project_id)` and stable
-  rank; one project can appear in two releases; grouping/splitting preserves
-  Board state and confirmed/rejected export decisions.
+  rank; one project may belong to several releases (M:N, no primary album);
+  setting the album flag appends at the end of the track list and clearing the
+  flag removes membership; merging keeps the previous Board state values in
+  reversible history and undo restores them; unmerging restores each project's
+  exact pre-merge state; a merged track keeps the rank/position of the
+  user-picked album version; grouping preserves confirmed/rejected export
+  decisions; album archive does not cascade and cover storage is included in
+  backup/restore.
 - **Ordering and editing:** keyboard reorder, remove, and undo work with
   visible focus, accessible names/announcements, English-only copy, and order
   persists after restart; remove affects only membership; undo restores prior
-  rank/membership.
+  rank/membership; new album-flag additions append at the end before the user
+  reorders.
+- **Board interaction:** editing a project on the Board takes one click, with
+  the edit action directly accessible on the card and no expand-then-edit
+  flow.
 - **Notes and cover ownership:** release notes and release-scoped cover
-  ownership follow the owner's artwork decision and security limits, with
-  backup/removal and error states defined before implementation.
-- **Summary and views:** empty, zero-active, archived, missing-source,
-  non-terminal, stage-terminal, and multi-release cases render accurately;
-  readiness remains distinct from progress and has-audio; missing data is never
-  shown as ready.
+  ownership follow the owner's P8-D12 decision: the cover image is copied into
+  Fruitboard's own storage (not a pointer), must match the streaming services'
+  standard cover format exactly (numbers from the separate research PR), is
+  removed with a remove button, is replaced by picking a new image over the old
+  one, and is included in backup/restore; the Project Detail album-info
+  cross-link is shown.
+- **Summary and views:** zero-track, all-archived, archived-member,
+  missing-source, non-terminal, stage-terminal, and multi-release cases render
+  accurately; only Finalized counts as ready and custom stages cannot become
+  terminal; there is one Archived status (Cancelled and Archived unified as
+  Archived), archived projects stay as archived album members and never count
+  as ready, and users remove them from albums manually; readiness remains
+  distinct from progress and has-audio; linking exported audio is optional and
+  confirmed audio is never a requirement; missing data is never shown as ready.
+- **Board filters (owner decisions):** Board provides album/release, genre,
+  and tag filters over per-project flags/tags; genre comes from the `.flp`
+  Genre field (event `0xCE` / 206) when present or the manual dropdown
+  otherwise, never guessed from filename or BPM; combined filters compose with
+  AND across categories; multi-value within a category is user-selectable
+  AND/OR with default AND; filtered lane counts and summary count only matching
+  projects across the full store (not only the bounded card snapshot);
+  unfiltered totals stay distinct; clearing filters restores unfiltered
+  totals; filter state persists across in-app navigation within a session and
+  resets on app close/restart; English-only labels, empty, no-match, and
+  bounded-read states are verified with keyboard/accessibility tests.
 - **Evidence required by proposal 6:** tests for one project in two releases,
-  reorder after restart, regrouping, and backup/restore, plus final-head CI and
-  review evidence before merge.
+  reorder after restart, regrouping, merge/unmerge reversibility, backup and
+  restore, and final-head CI and review evidence before merge.
 
 ## 9. File and document references
 
 - Roadmap and identity decisions:
   [ROADMAP.md:23-27](../../../ROADMAP.md#phase-gates),
   [ROADMAP.md:293-303](../../../ROADMAP.md#phase-4-proposed-issues-and-prs),
-  [ROADMAP.md:326-329](../../../ROADMAP.md#later-phase-issue-outlines),
+  [ROADMAP.md:405-432](../../../ROADMAP.md#later-phase-issue-outlines),
   [ADR-004](../../adr/004-project-identity.md),
   [ARCHITECTURE.md:390-417](../../../ARCHITECTURE.md#project-and-version-identity),
   [ARCHITECTURE.md:443-460](../../../ARCHITECTURE.md#audio-export-discovery).
 - Data model:
-  [DATA_MODEL.md:51-73](../../../DATA_MODEL.md#implemented-local-foundation),
-  [DATA_MODEL.md:214-217](../../../DATA_MODEL.md#implemented-local-foundation),
-  [DATA_MODEL.md:372-388](../../../DATA_MODEL.md#modeling-principles),
-  [DATA_MODEL.md:448-544](../../../DATA_MODEL.md#core-tables),
-  [DATA_MODEL.md:658-702](../../../DATA_MODEL.md#releases-and-artwork),
-  [DATA_MODEL.md:829-897](../../../DATA_MODEL.md#sync-classification).
+  [DATA_MODEL.md:59-81](../../../DATA_MODEL.md#implemented-local-foundation),
+  [DATA_MODEL.md:222-225](../../../DATA_MODEL.md#implemented-local-foundation),
+  [DATA_MODEL.md:380-396](../../../DATA_MODEL.md#modeling-principles),
+  [DATA_MODEL.md:456-552](../../../DATA_MODEL.md#core-tables),
+  [DATA_MODEL.md:666-742](../../../DATA_MODEL.md#releases-and-artwork),
+  [DATA_MODEL.md:869-888](../../../DATA_MODEL.md#sync-classification).
 - Shipped schema and storage behavior:
-  [migrations.rs:5-99](../../../crates/storage-sqlite/src/migrations.rs),
+  [migrations.rs:5-106](../../../crates/storage-sqlite/src/migrations.rs),
   [004_scan_publication.sql](../../../crates/storage-sqlite/migrations/004_scan_publication.sql),
   [012_board_workflow.sql](../../../crates/storage-sqlite/migrations/012_board_workflow.sql),
   [013_board_stage_configuration.sql](../../../crates/storage-sqlite/migrations/013_board_stage_configuration.sql),
@@ -639,12 +924,12 @@ decisions, model rules, and open sub-items are recorded in
 - Related design and security docs:
   [project detail design](../project-detail-design/README.md),
   [project artwork design](../project-artwork-design/README.md),
-  [SECURITY.md:199-208](../../../SECURITY.md#audio-and-artwork-decoding),
+  [SECURITY.md:241-254](../../../SECURITY.md#audio-and-artwork-decoding),
   accepted [Phase 7 media threat model record](https://github.com/guilhermebmichelin-create/fruitboard/pull/498).
 
 ## 10. Owner decisions 2026-12-15
 
-On 15 December 2026 the owner decided P8-D1 through P8-D12 on a voice call.
+On 15 December 2026 the owner decided P8-D1 through P8-D17 on the voice call.
 Source for every decision in this section: Owner decision, voice call
 2026-12-15. This section records each decision in full and keeps the earlier
 recommendations visible; where a decision differs from a recommendation in
@@ -666,6 +951,15 @@ documentation-only record: no code, schema, or migration changes.
   never merged.
 - **Kanban filters:** filters by album/release, genre, and tags are filters
   over per-project flags/tags (P8-D1 logic).
+- **Album membership (P8-D14):** a project MAY belong to several
+  albums/releases (M:N model, no primary album).
+- **Archived status (P8-D11):** Cancelled and Archived are one status,
+  Archived; there is no separate Cancelled stage. An archived project stays in
+  its albums as an archived member and never counts as ready; the user removes
+  it from an album manually if they want it out.
+- **Board card editing:** editing a project on the Board must take ONE click,
+  not two; there is no expand-then-edit flow, and the edit action is directly
+  accessible on the card.
 - **Future ideal (deferred per P8-D2; future direction, not v1 scope):** the
   app itself identifies different versions of the same project at parse time:
   if two projects are identical or very similar, it recognizes them as the same
@@ -696,21 +990,22 @@ Source: Owner decision, voice call 2026-12-15.
 - Recommendation status: confirms the minimal explicit spine recommendation;
   automatic suggestions stay deferred.
 
-### P8-D3 - Merge keeps the most current version's Board state (Decided 2026-12-15; undo/history open)
+### P8-D3 - Merge keeps the most current version's Board state with reversible history (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
 - On merge of versions of the same song, the merged project keeps the Board
   state of the MOST CURRENT version (for example V2).
 - Rationale: it is the most up-to-date file, the one that counts.
+- Merging keeps the previous Board state values in reversible history (merge
+  can be undone, old state restored).
 - Recommendation status: supersedes the recommended survive-target tie-break
   wording (target versus newest). The owner rule is recorded as stated: the
-  most-current/newest version wins. The original recommendation remains visible
-  in section 7 marked superseded in part.
-- Undo/history per the recommendation was not explicitly confirmed by the owner
-  and remains recommended, not decided; see Open sub-items.
+  most-current/newest version wins, and merge history/undo is decided. The
+  original recommendation remains visible in section 7 marked superseded in
+  part.
 
-### P8-D4 - Duplicate/branch forward; split only as unmerge (Decided 2026-12-15; restore semantics to confirm)
+### P8-D4 - Duplicate/branch forward; split only as unmerge with exact restore (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
@@ -722,14 +1017,15 @@ Source: Owner decision, voice call 2026-12-15.
 - "Split" exists ONLY as undo of a previous unification: the app auto-grouped
   two projects as the same song, the user disagrees, and separates them
   (rejects the unification suggestion).
-- On unmerge, each project keeps its own pre-merge state (restore, not copy;
-  confirm at implementation).
+- Unmerging restores each project's exact pre-merge state: stage, progress,
+  rating, priority, favorite, disposition, notes, journal, tasks, tags, and
+  activity.
 - Recommendation status: supersedes the earlier split framing and G-R4 (copy
   current project state or start from unset defaults for the split-off
   project). The original recommendation remains visible in sections 3.3 and 7
   marked superseded.
 
-### P8-D5 - Versions in an album and album version selection (Decided 2026-12-15; rank default open)
+### P8-D5 - Versions in an album, album version selection, and merged rank (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
@@ -739,16 +1035,16 @@ Source: Owner decision, voice call 2026-12-15.
 - The album shows the song once, listing its versions (V1, V2, V3...).
 - One version is designated as the album's version, and the user can switch
   which version is the album version.
-- Rank of the merged track is an implementation detail; natural default: the
-  surviving/newest version's slot.
+- When two versions of the same song in one album merge into one track, the
+  merged track keeps the rank/position of the album version (the user-picked
+  version).
 - Recommendation status: supersedes the recommended block-or-explicit-choice
   rule in section 7/G-R5 for two versions of the same song in one release: the
   versions merge into one track, and a branch of an album track enters the
   album as a version. The original recommendation remains visible in sections
-  3.3 and 7 marked superseded. Rank resolution remains an open implementation
-  sub-item.
+  3.3 and 7 marked superseded.
 
-### P8-D6 - Project archive and album archive (Decided 2026-12-15 project side; album cascade open)
+### P8-D6 - Project archive and album archive (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
@@ -757,27 +1053,23 @@ Source: Owner decision, voice call 2026-12-15.
   archived there).
 - Archive consists of two distinct functionalities: archive an album, and
   archive projects separately.
-- Whether archiving an album cascades to its projects is UNDECIDED (owner:
-  "maybe, maybe not"); record as open and do not assume a cascade.
+- Archiving an album does NOT cascade to its projects; tracks stay active on
+  the Board.
 - Recommendation status: supersedes the recommended explicit
-  release-membership-only archive framing (A1) for project archive behavior;
-  album-to-project cascade is open. The original A1 recommendation remains
-  visible in sections 4.2 and 7 marked superseded in part.
+  release-membership-only archive framing (A1) for project archive behavior.
+  The original A1 recommendation remains visible in sections 4.2 and 7 marked
+  superseded in part.
 
-### P8-D7 - User decides whether confirmed audio is required (Decided 2026-12-15; scope open)
+### P8-D7 - Linking exported audio is optional, never a release gate (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
-- Whether a track needs confirmed audio is the USER's decision, not a hard
-  rule; sometimes the user wants no exported audio required.
-- Readiness is independent of audio by default; "Has audio" is shown
-  separately.
-- The scope of that choice (per release versus global) is an implementation
-  detail to settle later.
-- Recommendation status: refines and partly supersedes the fixed "audio not
-  required for v1" recommendation; the separate "Has audio" fact remains
-  confirmed. The original recommendation remains visible in sections 4.2 and 7
-  marked refined and partly superseded. Choice scope remains open.
+- Linking exported audio to a project is OPTIONAL, never mandatory and never a
+  gate for release readiness.
+- Confirmed audio is a bonus, never a requirement anywhere in the app.
+- Readiness is independent of audio; "Has audio" is shown separately.
+- Recommendation status: supersedes the earlier audio-requirement question and
+  open scope. The separate "Has audio" fact remains visible as a bonus fact.
 
 ### P8-D8 - Availability lists all versions; user picks master/current and final (Decided 2026-12-15)
 
@@ -796,19 +1088,17 @@ Source: Owner decision, voice call 2026-12-15.
   determines the current/final version. The original recommendation remains
   visible in sections 4.2 and 7 marked superseded/reframed.
 
-### P8-D9 - Zero-track and all-archived albums (Decided zero-track 2026-12-15; all-archived open)
+### P8-D9 - Zero-track and all-archived albums are not ready (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
-- Zero-track half DECIDED: an album with NO tracks is NOT ready.
-- All-archived half OPEN: an album whose tracks are all archived is presumably
-  "not ready" under the same logic, but this was not explicitly ruled; record
-  as open and do not assume.
+- An album with NO tracks is NOT ready.
+- An album whose tracks are all archived is NOT ready; archived membership
+  never counts as ready.
 - Recommendation status: Z1 recommended Empty/not ready for both zero-track and
-  all-archived albums. The zero-track half matches the owner decision; the
-  all-archived half remains recommended, not decided. The original Z1
-  recommendation remains visible in sections 4.2 and 7 marked partially
-  superseded.
+  all-archived albums; both halves are now owner-decided. The original Z1
+  recommendation remains visible in sections 4.2 and 7 marked superseded in
+  part.
 
 ### P8-D10 - Completion derived on read (Decided 2026-12-15)
 
@@ -818,59 +1108,144 @@ Source: Owner decision, voice call 2026-12-15.
   marked complete, the album is complete.
 - Recommendation status: confirms the S1 derived-on-read recommendation; no
   stored manual completion flag or override was decided. The all-archived edge
-  remains open under P8-D9.
+  is decided under P8-D9.
 
-### P8-D11 - Finalized only counts as ready; Cancelled idea open (Decided 2026-12-15; Cancelled open)
+### P8-D11 - Finalized only counts as ready; one Archived status (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
 - Only Finalized counts as ready.
 - Custom workflow stages cannot become terminal for release readiness (no
   custom terminal toggle).
-- Additional owner idea: a "Cancelled" stage may exist: terminal (the project
-  ends there) but NOT ready, distinct from Finalized.
-- Open: whether Cancelled is built-in or a custom-stage option, and how a
-  cancelled track affects derived completion, are open; see Open sub-items.
+- There is no separate Cancelled stage: Cancelled and Archived are one status,
+  Archived.
+- An archived project stays in its albums as an archived member and never
+  counts as ready; the user removes it from an album manually if they want it
+  out.
 - Recommendation status: supersedes the T1 recommendation's allowance for
-  custom terminal stages later. The original T1 recommendation remains visible
-  in sections 4.2 and 7 marked superseded in part.
+  custom terminal stages later and the earlier Cancelled-stage idea. The
+  original T1 recommendation remains visible in sections 4.2 and 7 marked
+  superseded in part.
 
-### P8-D12 - Release-scoped cover and notes; Project Detail album cross-link (Decided 2026-12-15)
+### P8-D12 - Release-scoped cover and notes, local cover storage, and Project Detail cross-link (Decided 2026-12-15)
 
 Source: Owner decision, voice call 2026-12-15.
 
 - Album cover and notes are release-scoped, SEPARATE from project artwork.
 - Cross-link: in the PROJECT's info (Project Detail), show the album info the
   project is associated with.
+- The album cover image is COPIED into Fruitboard's own storage when the user
+  picks it (not a pointer to the original file).
+- The cover must match the streaming services' standard cover format exactly
+  (Spotify/Apple Music/Tidal spec - the exact numbers come from a separate
+  research PR; record the rule, not the numbers).
+- The user removes a cover with a remove button; replacing means picking a new
+  image over the old one.
+- The cover IS included in backup/restore.
 - Recommendation status: confirms separate release-scoped ownership and adds
-  the Project Detail album-info cross-link requirement. The existing
-  recommendation to settle cover storage/decode/limits before the cover slice
-  is unchanged and was not re-decided on the call.
+  the Project Detail album-info cross-link and the local copy, format, removal,
+  replacement, and backup/restore rules.
 
-### Open sub-items
+### P8-D13 - Genre source (Decided 2026-12-15)
 
-Open sub-items from the 2026-12-15 voice call (not decided; do not assume a
-default where marked undecided):
+Source: Owner decision, voice call 2026-12-15.
 
-- **P8-D3 - Merge undo/history:** reversible undo/history and previous-value
-  retention were recommended in section 7/G-R3 but were not explicitly
-  confirmed by the owner; treat them as recommended, not decided.
-- **P8-D4 - Unmerge restore semantics:** confirm at implementation that unmerge
-  restores each project's own pre-merge state (restore, not copy).
-- **P8-D5 - Merged track rank:** rank of the merged track is an implementation
-  detail; natural default is the surviving/newest version's slot.
-- **P8-D6 - Album archive cascade:** whether archiving an album cascades to its
-  projects is undecided ("maybe, maybe not"); do not assume a cascade.
-- **P8-D7 - Scope of audio requirement choice:** whether the user's choice to
-  require confirmed audio is per release or global is an implementation detail
-  to settle later.
-- **P8-D9 - All-archived album readiness:** whether an album whose tracks are
-  all archived is not ready is open (same "not ready" logic presumed, not
-  explicitly ruled); do not assume it matches the zero-track rule until
-  decided.
-- **P8-D11 - Cancelled stage:** whether Cancelled is built-in or a custom-stage
-  option, and how a cancelled track affects derived completion, are open;
-  Cancelled is terminal but NOT ready, distinct from Finalized.
-- **P8-D12 - Cover/notes implementation details:** storage, decode, limits,
-  removal, and backup rules from the existing recommendation were not
-  re-decided on the call; settle them before the cover slice.
+- Genre comes from the `.flp` Genre field (event `0xCE` / 206) when present,
+  never guessed from filename or BPM.
+- When the file has no genre, the user sets it manually via dropdown.
+- Recommendation status: supersedes the open genre-source question and the
+  earlier extracted-suggestion option; the exact parser/storage representation
+  is implementation work.
+
+### P8-D14 - Multiple album membership (Decided 2026-12-15)
+
+Source: Owner decision, voice call 2026-12-15.
+
+- A project MAY belong to several albums/releases (M:N model, no primary
+  album).
+- Recommendation status: supersedes the earlier single-album/primary-album open
+  question. Whether album flags, genre flags, and user tags share one table,
+  plus normalization, case, deletion, and orphan cleanup, remain
+  implementation work rather than product decisions recorded on the call.
+
+### P8-D15 - Album flag membership and ordering (Decided 2026-12-15)
+
+Source: Owner decision, voice call 2026-12-15.
+
+- Setting the album flag adds the project to the album at the END of the track
+  list (next rank/track number), and the user reorders afterwards.
+- Clearing the flag removes the membership.
+- Recommendation status: supersedes the open mapping question for the
+  lightweight flag/toggle flow; membership and ordering use the G-R5 rules.
+
+### P8-D16 - Board filter persistence (Decided 2026-12-15)
+
+Source: Owner decision, voice call 2026-12-15.
+
+- Board filters persist across in-app navigation within a session and reset on
+  app close/restart.
+- Recommendation status: supersedes today's React-local reset on unmount; the
+  session-state mechanism is implementation work.
+
+### P8-D17 - Multi-value filter semantics (Decided 2026-12-15)
+
+Source: Owner decision, voice call 2026-12-15.
+
+- Multi-value filter semantics within a category (album, genre, tags) is
+  USER-SELECTABLE: AND (all of these) vs OR (any of these), default AND.
+- AND applies across categories.
+- Recommendation status: supersedes the earlier "keep AND unless usage says
+  otherwise" recommendation and the open OR question.
+
+### Board edit interaction (Decided 2026-12-15)
+
+Source: Owner decision, voice call 2026-12-15.
+
+- Editing a project on the Board must take ONE click, not two.
+- There is no expand-then-edit flow; the edit action is directly accessible on
+  the card.
+
+### Resolved sub-items from the 2026-12-15 voice call
+
+The sub-items left open by the landed P8-D1 through P8-D12 record are resolved
+as follows:
+
+- **P8-D3 - Merge undo/history:** merging keeps the previous Board state values
+  in reversible history (merge can be undone, old state restored).
+- **P8-D4 - Unmerge restore semantics:** unmerging restores each project's
+  exact pre-merge state (stage, progress, rating, priority, favorite,
+  disposition, notes, journal, tasks, tags, activity).
+- **P8-D5 - Merged track rank:** when two versions of the same song in one
+  album merge into one track, the merged track keeps the rank/position of the
+  album version (the user-picked version).
+- **P8-D6 - Album archive cascade:** archiving an album does NOT cascade to its
+  projects; tracks stay active on the Board.
+- **P8-D7 - Confirmed audio:** linking exported audio to a project is OPTIONAL,
+  never mandatory and never a gate for release readiness; confirmed audio is a
+  bonus, never a requirement anywhere in the app.
+- **P8-D9 - All-archived album readiness:** an album whose tracks are all
+  archived is NOT ready; archived membership never counts as ready.
+- **P8-D11 - Cancelled/Archived:** there is no separate Cancelled stage;
+  Cancelled and Archived are one status, Archived. An archived project stays in
+  its albums as an archived member and never counts as ready; the user removes
+  it from an album manually if they want it out.
+- **P8-D12 - Cover/notes rules:** cover image is copied into Fruitboard's own
+  storage (not a pointer), must match the streaming services' standard cover
+  format exactly (numbers from a separate research PR), is removed with a
+  remove button, is replaced by picking a new image over the old one, and is
+  included in backup/restore; release notes and cover remain release-scoped and
+  separate from project artwork.
+- **Board edit interaction:** editing a project on the Board must take ONE
+  click, not two; no expand-then-edit flow; the edit action is directly
+  accessible on the card.
+
+### Remaining implementation details (not product decisions)
+
+- Exact streaming-service cover format numbers come from a separate research
+  PR; the rule is recorded here without inventing the numbers.
+- Flag/tag table shape (shared versus separate typed tables), normalization,
+  case, deletion, and orphan cleanup are implementation work.
+- The native query/pagination contract that filters album/release, genre, and
+  tag counts before the bounded card snapshot is implementation work.
+- The session-state mechanism for Board filter persistence (P8-D16) is
+  implementation work.
