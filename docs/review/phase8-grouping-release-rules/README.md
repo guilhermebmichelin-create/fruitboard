@@ -779,7 +779,9 @@ product decisions recorded on the call.
   format exactly (numeric spec from a separate research PR, not recorded here),
   is removed with a remove button, is replaced by picking a new image over the
   old one, and is included in backup/restore. Cover implementation depends on
-  that research PR's exact numbers and `SECURITY.md:241-254`.
+  that research PR's exact numbers, now recorded in
+  [streaming album-cover standards](streaming-album-cover-standards.md), and
+  `SECURITY.md:241-254`.
 - **Migration and backup rules:** data-changing implementation needs forward
   migrations numbered against `main` plus all open migration-claiming PRs,
   backup-before-upgrade, rollback-on-failure, restore validation, and
@@ -866,9 +868,10 @@ resolved sub-items are recorded in
 - **Notes and cover ownership:** release notes and release-scoped cover
   ownership follow the owner's P8-D12 decision: the cover image is copied into
   Fruitboard's own storage (not a pointer), must match the streaming services'
-  standard cover format exactly (numbers from the separate research PR), is
-  removed with a remove button, is replaced by picking a new image over the old
-  one, and is included in backup/restore; the Project Detail album-info
+  standard cover format exactly (numbers from the separate research PR,
+  recorded in [streaming album-cover standards](streaming-album-cover-standards.md)),
+  is removed with a remove button, is replaced by picking a new image over the
+  old one, and is included in backup/restore; the Project Detail album-info
   cross-link is shown.
 - **Summary and views:** zero-track, all-archived, archived-member,
   missing-source, non-terminal, stage-terminal, and multi-release cases render
@@ -1152,6 +1155,9 @@ Source: Owner decision, voice call 2026-12-15.
 - The cover must match the streaming services' standard cover format exactly
   (Spotify/Apple Music/Tidal spec - the exact numbers come from a separate
   research PR; record the rule, not the numbers).
+- Cover format research record: [streaming album-cover standards](streaming-album-cover-standards.md)
+  records the per-service and distributor requirements and a recommended
+  Fruitboard validation profile, extending this decision without changing it.
 - The user removes a cover with a remove button; replacing means picking a new
   image over the old one.
 - The cover IS included in backup/restore.
@@ -1241,10 +1247,11 @@ as follows, except the P8-D7 scope choice recorded under Open sub-items:
   it from an album manually if they want it out.
 - **P8-D12 - Cover/notes rules:** cover image is copied into Fruitboard's own
   storage (not a pointer), must match the streaming services' standard cover
-  format exactly (numbers from a separate research PR), is removed with a
-  remove button, is replaced by picking a new image over the old one, and is
-  included in backup/restore; release notes and cover remain release-scoped and
-  separate from project artwork.
+  format exactly (numbers from a separate research PR, recorded in
+  [streaming album-cover standards](streaming-album-cover-standards.md)), is
+  removed with a remove button, is replaced by picking a new image over the old
+  one, and is included in backup/restore; release notes and cover remain
+  release-scoped and separate from project artwork.
 - **Board edit interaction:** editing a project on the Board must take ONE
   click, not two; no expand-then-edit flow; the edit action is directly
   accessible on the card.
@@ -1260,8 +1267,9 @@ default where marked undecided):
 
 ### Remaining implementation details (not product decisions)
 
-- Exact streaming-service cover format numbers come from a separate research
-  PR; the rule is recorded here without inventing the numbers.
+- Exact streaming-service cover format numbers come from the separate
+  research record in [streaming album-cover standards](streaming-album-cover-standards.md);
+  the rule is recorded here without inventing the numbers.
 - Flag/tag table shape (shared versus separate typed tables), normalization,
   case, deletion, and orphan cleanup are implementation work.
 - The native query/pagination contract that filters album/release, genre, and
