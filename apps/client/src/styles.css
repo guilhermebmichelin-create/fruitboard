@@ -52,8 +52,8 @@
   }
 
   body {
-    /* A larger text setting must not increase the minimum viewport width. */
-    min-inline-size: 320px;
+    /* Never force a fixed minimum width: a vertical scrollbar can leave less
+       than 320 CSS px at narrow Windows scaling settings. */
     background: var(--color-canvas);
     font-size: var(--font-size-body);
     line-height: var(--line-height-body);
@@ -2152,6 +2152,7 @@
   }
 
   .board-column__header {
+    --joint-color: var(--stage-color, var(--color-stage-custom));
     position: relative;
     display: flex;
     align-items: baseline;
@@ -2161,29 +2162,21 @@
     border-block-end: var(--border-width-standard) solid var(--color-border);
   }
 
-  /* Instrument-panel joint: the header rule ends in a 12px projected
-     return drawn in the stage color, finished with a 4px vertical tick. */
+  /* Instrument-panel joint: the header rule ends in one masked diagonal
+     corner inside the lane padding, colored with the stage return. */
   .board-column__header::after {
     content: "";
     position: absolute;
     inset-inline-end: 0;
-    inset-block-end: 0.25rem;
-    inline-size: var(--space-3);
-    block-size: 0.25rem;
-    border-block-start: var(--border-width-standard) solid
-      var(--stage-color, var(--color-stage-custom));
-    border-inline-end: var(--border-width-standard) solid
-      var(--stage-color, var(--color-stage-custom));
-  }
-
-  .board-column__header::before {
-    content: "";
-    position: absolute;
-    inset-inline-end: var(--space-3);
-    inset-block-end: 0.25rem;
-    inline-size: var(--border-width-standard);
-    block-size: 0.25rem;
-    background: var(--stage-color, var(--color-stage-custom));
+    inset-block-end: 0.125rem;
+    inline-size: 0.875rem;
+    block-size: 0.375rem;
+    background-color: var(--joint-color);
+    -webkit-mask-image: var(--joint-corner);
+    -webkit-mask-repeat: no-repeat;
+    mask-image: var(--joint-corner);
+    mask-repeat: no-repeat;
+    pointer-events: none;
   }
 
   .board-column__header h3 {
@@ -2446,6 +2439,7 @@
   }
 
   .board-freshness {
+    --joint-color: var(--color-border-strong);
     position: relative;
     display: flex;
     flex-wrap: wrap;
@@ -2455,36 +2449,25 @@
     border-block-start: var(--border-width-standard) solid var(--color-border);
   }
 
-  .board-freshness::before {
-    content: "";
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block-start: 0.25rem;
-    inline-size: var(--space-3);
-    block-size: 0.25rem;
-    border-block-start: var(--border-width-standard) solid
-      var(--color-border-strong);
-    border-inline-start: var(--border-width-standard) solid
-      var(--color-border-strong);
-  }
-
+  /* The freshness rule uses the same masked diagonal corner as the header,
+     placed at its leading end inside the top padding. */
   .board-freshness::after {
     content: "";
     position: absolute;
-    inset-inline-start: var(--space-3);
-    inset-block-start: 0.25rem;
-    inline-size: var(--border-width-standard);
-    block-size: 0.25rem;
-    background: var(--color-border-strong);
+    inset-inline-start: 0;
+    inset-block-start: 0.125rem;
+    inline-size: 0.875rem;
+    block-size: 0.375rem;
+    background-color: var(--joint-color);
+    -webkit-mask-image: var(--joint-corner);
+    -webkit-mask-repeat: no-repeat;
+    mask-image: var(--joint-corner);
+    mask-repeat: no-repeat;
+    pointer-events: none;
   }
 
-  .board-freshness[data-board-freshness="stale"]::before {
-    border-block-start-color: var(--color-warning);
-    border-inline-start-color: var(--color-warning);
-  }
-
-  .board-freshness[data-board-freshness="stale"]::after {
-    background: var(--color-warning);
+  .board-freshness[data-board-freshness="stale"] {
+    --joint-color: var(--color-warning);
   }
 
   .board-freshness__mark {
@@ -3379,12 +3362,8 @@
       background: CanvasText;
     }
 
-    .board-column__header::after {
-      border-block-start-color: CanvasText;
-      border-inline-end-color: CanvasText;
-    }
-
-    .board-column__header::before {
+    .board-column__header::after,
+    .board-freshness::after {
       background: CanvasText;
     }
 
