@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { useShellSession } from "../app/shellSession";
 import { ProjectTaskChecklist } from "../board/ProjectTaskChecklist";
 import {
   boardStageDisplayName,
@@ -189,6 +190,10 @@ function ConnectedProjectDetailPage({
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly projectId: string;
 }) {
+  const shell = useShellSession();
+  const setPageMeta = shell?.setPageMeta ?? null;
+  const setSelectedProject = shell?.setSelectedProject ?? null;
+  const setShellStatusCallback = shell?.setShellStatus ?? null;
   const [detailState, setDetailState] = useState<DetailState>({
     kind: "loading",
   });
@@ -196,6 +201,58 @@ function ConnectedProjectDetailPage({
   const [announcement, setAnnouncement] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedLocationId = searchParams.get("location");
+  const readyFileName =
+    detailState.kind === "ready" ? detailState.data.project.fileName : null;
+
+  useEffect(() => {
+    if (setPageMeta === null) return;
+    if (readyFileName === null) {
+      setPageMeta(null);
+      return;
+    }
+    setPageMeta({ title: readyFileName });
+    return () => setPageMeta(null);
+  }, [readyFileName, setPageMeta]);
+
+  useEffect(() => {
+    if (setSelectedProject === null || detailState.kind !== "ready") return;
+    const { data } = detailState;
+    const selectedLocationId =
+      requestedLocationId !== null &&
+      data.versions.some((entry) => entry.locationId === requestedLocationId)
+        ? requestedLocationId
+        : data.project.locationId;
+    const entry =
+      data.versions.find(
+        (candidate) => candidate.locationId === selectedLocationId,
+      ) ?? data.project;
+    setSelectedProject({
+      projectId: data.project.projectFileId,
+      locationId: entry.locationId,
+    });
+  }, [detailState, requestedLocationId, setSelectedProject]);
+
+  useEffect(() => {
+    if (setShellStatusCallback === null || detailState.kind !== "ready") {
+      return;
+    }
+    const { data } = detailState;
+    const selectedLocationId =
+      requestedLocationId !== null &&
+      data.versions.some((entry) => entry.locationId === requestedLocationId)
+        ? requestedLocationId
+        : data.project.locationId;
+    const entry =
+      data.versions.find(
+        (candidate) => candidate.locationId === selectedLocationId,
+      ) ?? data.project;
+    setShellStatusCallback({
+      rootLabel: entry.rootDisplayName,
+      rootDetail: entry.relativePath,
+      lastScanAt: data.freshness.lastSuccessfulScanAt,
+      state: "ready",
+    });
+  }, [detailState, requestedLocationId, setShellStatusCallback]);
 
   useEffect(() => {
     let active = true;
@@ -468,6 +525,7 @@ function ProjectDetailHeader({
   readonly onAdvance: (project: BoardProject) => void;
   readonly onRefresh: () => void;
 }) {
+  const shell = useShellSession();
   const { project, stages, freshness } = data;
   const stage = stages.find((entry) => entry.id === project.stageId);
   const stageName =
@@ -629,7 +687,10 @@ function ProjectDetailHeader({
 
   return (
     <section
-      aria-labelledby="project-detail-title"
+      aria-label={
+        shell === null ? undefined : `Project summary for ${project.fileName}`
+      }
+      aria-labelledby={shell === null ? "project-detail-title" : undefined}
       className="project-detail-header"
       data-stage={stage?.builtInKey ?? undefined}
     >
@@ -639,9 +700,11 @@ function ProjectDetailHeader({
       <p className="eyebrow">
         <ProjectDetailGlyph kind="header" /> Project
       </p>
-      <h1 id="project-detail-title">
-        <bdi>{project.fileName}</bdi>
-      </h1>
+      {shell === null && (
+        <h1 id="project-detail-title">
+          <bdi>{project.fileName}</bdi>
+        </h1>
+      )}
       <p className="project-detail-header__stage">
         {position !== null && (
           <span className="project-detail-header__position">{position}</span>
