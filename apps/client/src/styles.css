@@ -1,4 +1,4 @@
-﻿@import "@fruitboard/ui/tokens.css";
+@import "@fruitboard/ui/tokens.css";
 @import "@fruitboard/ui/library-projects-tokens.css";
 
 @layer reset, base, layout, components;
@@ -408,14 +408,6 @@
 
   .foundation-card.workspace-module > p {
     margin-block-start: 0;
-  }
-
-  .foundation-card.workspace-module--details {
-    border-block-start-color: var(--color-note);
-  }
-
-  .foundation-card.workspace-module--details .app-icon {
-    color: var(--color-note);
   }
 
   .workspace-module__link {
@@ -3804,7 +3796,7 @@
   :where(.library-page, .projects-view)
     .library-record-item:has(.project-details__body) {
     background: var(--color-canvas);
-    box-shadow: inset 2px 0 var(--color-note);
+    box-shadow: inset 2px 0 var(--color-border-strong);
   }
 
   :where(.library-page, .projects-view) .library-record-item article {
@@ -5529,9 +5521,8 @@
     flex: 1 1 auto;
     align-items: center;
     min-inline-size: 0;
-    min-block-size: 3.625rem;
     gap: 0.75rem;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 0.75rem;
     border: var(--border-width-division) solid var(--ink);
     border-block-start: 0.25rem solid var(--tab-color);
     border-radius: 0;

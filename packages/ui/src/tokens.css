@@ -84,7 +84,7 @@
   --color-stage-finalized: #b7aaff;
   --color-stage-custom: #55554f;
   --color-automation: #a33d6f;
-  --color-mixer: #8dbbff;
+  --color-mixer: #2e62d6;
   --color-border: #d0d0c8;
   --color-border-strong: #55554f;
   --color-focus: #2e62d6;
@@ -121,7 +121,7 @@
   --duration-spin: 1.2s;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --focus-outline-width: 0.1875rem;
-  --focus-outline-offset: 0.125rem;
+  --focus-outline-offset: 0.1875rem;
 
   /* Icons, controls, and shell geometry */
   --icon-size-small: 1rem;

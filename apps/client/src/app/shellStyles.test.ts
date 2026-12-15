@@ -135,7 +135,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
   });
 
   it("keeps the wide rail, wrapping tabs and compact bottom navigation geometry", () => {
-    expect(styles).toContain("min-block-size: 3.625rem");
+    expect(styles).not.toContain("min-block-size: 3.625rem");
     expect(styles).toContain("@media (max-width: 47.999rem)");
     expect(styles).toContain("@media (max-width: 42.5rem)");
     expect(styles).toContain("repeat(2, minmax(0, 1fr))");
@@ -143,5 +143,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain(".primary-navigation--bottom");
     expect(styles).toContain("flex-wrap: wrap");
     expect(styles).toContain("overflow-wrap: anywhere");
+    expect(tokens).toMatch(/--focus-outline-offset:\s*0\.1875rem;/);
+    expect(tokens).not.toMatch(/--color-mixer:\s*#8dbbff/i);
   });
 });
