@@ -186,7 +186,7 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
     ["color-text-on-dark-muted", "color-sidebar"],
     ["color-accent-strong", "color-accent-soft"],
     ["color-text-on-accent", "color-accent"],
-    ["color-text-on-accent", "action-top"],
+    ["color-text-on-accent", "color-surface-strong"],
     ["color-danger", "color-danger-soft"],
     // Pairs actually used by the CSS: preference and library error text,
     // the narrow-layout connection error, the desktop sidebar connection

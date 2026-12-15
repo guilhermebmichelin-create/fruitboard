@@ -117,51 +117,9 @@ export interface ShellSession {
   setProjectSelection(selection: ProjectSelection | null): void;
   setShellStatus(status: ShellStatusInfo | null): void;
   hasSavedFocusFor(pathname: string, search: string): boolean;
-  storageKey: string;
-}
-
-const STORAGE_KEY = "fruitboard.step1.shellSession.v1";
-
-function readStorage(): Record<string, unknown> {
-  try {
-    if (typeof window === "undefined" || !window.sessionStorage) return {};
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (raw === null) return {};
-    const parsed: unknown = JSON.parse(raw);
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeStorage(session: ShellSession): void {
-  try {
-    if (typeof window === "undefined" || !window.sessionStorage) return;
-    window.sessionStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        library: session.library,
-        board: session.board,
-        projectSelection: session.projectSelection,
-        shellStatus: session.shellStatus,
-      }),
-    );
-  } catch {
-    // Session memory is best-effort; in-memory state still drives Back.
-  }
 }
 
 export function createShellSession(): ShellSession {
-  try {
-    if (typeof window !== "undefined" && window.sessionStorage) {
-      window.sessionStorage.removeItem(STORAGE_KEY);
-    }
-  } catch {
-    // Ignore unavailable storage (private mode or test environment).
-  }
-
   const entries = new Map<string, LocationEntry>();
   let current: LocationSnapshot = {
     key: "initial",
@@ -172,22 +130,11 @@ export function createShellSession(): ShellSession {
   };
   let seenLocation = false;
 
-  const initialStored = readStorage();
-
   const session: ShellSession = {
-    storageKey: STORAGE_KEY,
-    library: isValidLibraryState(initialStored["library"])
-      ? initialStored["library"]
-      : null,
-    board: isValidBoardState(initialStored["board"])
-      ? initialStored["board"]
-      : null,
-    projectSelection: isValidProjectSelection(initialStored["projectSelection"])
-      ? initialStored["projectSelection"]
-      : null,
-    shellStatus: isValidShellStatus(initialStored["shellStatus"])
-      ? initialStored["shellStatus"]
-      : null,
+    library: null,
+    board: null,
+    projectSelection: null,
+    shellStatus: null,
     observeLocation(location, navigationType) {
       if (!seenLocation) {
         seenLocation = true;
@@ -255,26 +202,19 @@ export function createShellSession(): ShellSession {
     },
     setLibrary(state) {
       session.library = state;
-      writeStorage(session);
     },
     setBoard(state) {
       session.board = state;
-      writeStorage(session);
     },
     setProjectSelection(selection) {
       session.projectSelection = selection;
-      writeStorage(session);
     },
     setShellStatus(status) {
       session.shellStatus = status;
-      writeStorage(session);
     },
     hasSavedFocusFor(pathname, search) {
       if (pathname === "/library" && !isPluginsPath(pathname, search)) {
         return session.library?.focus !== null && session.library !== null;
-      }
-      if (pathname === "/library" && isPluginsPath(pathname, search)) {
-        return true;
       }
       if (pathname === "/board") {
         return session.board?.focus !== null && session.board !== null;
@@ -291,41 +231,6 @@ function isPluginsPath(pathname: string, search: string): boolean {
     pathname.toLowerCase().replace(/\/+$/, "") === "/library" &&
     new URLSearchParams(search).get("view")?.toLowerCase() === "plugins"
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isValidLibraryState(value: unknown): value is LibrarySessionState {
-  if (!isRecord(value)) return false;
-  return (
-    (value["rootId"] === null || typeof value["rootId"] === "string") &&
-    typeof value["view"] === "object" &&
-    value["view"] !== null &&
-    typeof value["snapshotId"] === "string"
-  );
-}
-
-function isValidBoardState(value: unknown): value is BoardSessionState {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value["searchDraft"] === "string" &&
-    typeof value["sortKey"] === "string" &&
-    typeof value["sortDirection"] === "string"
-  );
-}
-
-function isValidProjectSelection(value: unknown): value is ProjectSelection {
-  return (
-    isRecord(value) &&
-    typeof value["projectId"] === "string" &&
-    (value["locationId"] === null || typeof value["locationId"] === "string")
-  );
-}
-
-function isValidShellStatus(value: unknown): value is ShellStatusInfo {
-  return isRecord(value) && typeof value["state"] === "string";
 }
 
 export function captureScrollSnapshot(): ScrollSnapshot {

@@ -508,4 +508,244 @@ describe("shell return state and navigation mapping", () => {
       screen.getByRole("heading", { level: 1, name: "Plugins" }),
     ).toBeTruthy();
   });
+
+  it("focuses the Library heading after Back from a direct Detail entry", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne],
+    });
+    const boardAdapter = makeBoardAdapter();
+    renderApp({
+      entry: "/project/file-1",
+      libraryAdapter,
+      boardAdapter,
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    const libraryHeading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Library",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(libraryHeading));
+  });
+
+  it("restores Plugins heading focus and scroll on browser Back", async () => {
+    const user = userEvent.setup();
+    const fixture = explorerFixture(rootAlpha.id);
+    const readExplorer = vi.fn((): Promise<PluginExplorerResult> =>
+      Promise.resolve(fixture),
+    );
+    const base = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne],
+    });
+    const libraryAdapter: LibraryScanAdapter = {
+      ...base,
+      getPluginExplorer: readExplorer,
+    };
+    const { router } = renderApp({
+      libraryAdapter,
+      boardAdapter: makeBoardAdapter(),
+    });
+
+    await screen.findByRole("heading", { name: "Alpha one.flp" });
+    await user.click(screen.getByRole("link", { name: "Plugins" }));
+    const heading = await screen.findByRole("heading", {
+      name: "Plugin Explorer",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    await screen.findByRole("button", { name: "Close Plugin Explorer" });
+    const main = document.querySelector<HTMLElement>(".main-content");
+    expect(main).not.toBeNull();
+    if (main !== null) {
+      main.scrollTop = 140;
+      main.dispatchEvent(new Event("scroll"));
+    }
+
+    await user.click(screen.getByRole("link", { name: "preferences" }));
+    await screen.findByRole("heading", { level: 1, name: "Preferences" });
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    const restoredHeading = await screen.findByRole("heading", {
+      name: "Plugin Explorer",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(restoredHeading));
+    expect(
+      document.querySelector<HTMLElement>(".main-content")?.scrollTop,
+    ).toBe(140);
+  });
+
+  it("focuses the Library error heading when the return read fails", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne],
+    });
+    renderApp({ libraryAdapter, boardAdapter: makeBoardAdapter() });
+
+    await screen.findByRole("heading", { name: "Alpha one.flp" });
+    await user.click(
+      screen.getByRole("link", { name: "Open project Alpha one.flp" }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
+    libraryAdapter.setPageError("internal");
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    const errorHeading = await screen.findByRole("heading", {
+      name: "Library results unavailable",
+    });
+    expect(errorHeading.getAttribute("tabindex")).toBe("-1");
+    await waitFor(() => expect(document.activeElement).toBe(errorHeading));
+  });
+
+  it("focuses the no-matches heading when the returned row is filtered out", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne, alphaTwo],
+    });
+    renderApp({ libraryAdapter, boardAdapter: makeBoardAdapter() });
+
+    await screen.findByRole("heading", { name: "Alpha one.flp" });
+    await user.type(screen.getByLabelText("Find a project"), "Alpha");
+    await waitFor(() =>
+      expect(
+        libraryAdapter.calls.pageRequests.some(
+          (request) => request.view?.search === "Alpha",
+        ),
+      ).toBe(true),
+    );
+    await user.click(
+      screen.getByRole("link", { name: "Open project Alpha one.flp" }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
+
+    libraryAdapter.completeScan(rootAlpha.id, [
+      {
+        ...alphaOne,
+        locationId: "loc-other",
+        projectFileId: "file-other",
+        fileName: "Other.flp",
+        relativePath: "Other.flp",
+      },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    const emptyHeading = await screen.findByRole("heading", {
+      name: "No matching projects",
+    });
+    expect(emptyHeading.getAttribute("tabindex")).toBe("-1");
+    await waitFor(() => expect(document.activeElement).toBe(emptyHeading));
+  });
+
+  it("focuses the Board error heading when the return read fails", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne],
+    });
+    const baseBoard = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "file-1",
+          locationId: "loc-a1",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+      notes: {},
+    });
+    let failRead = false;
+    const boardAdapter = {
+      ...baseBoard,
+      getBoard: () =>
+        failRead
+          ? Promise.reject(new Error("board read failed"))
+          : baseBoard.getBoard(),
+    };
+    renderApp({
+      entry: "/board",
+      libraryAdapter,
+      boardAdapter,
+    });
+
+    await screen.findByRole("heading", { name: "Song A.flp" });
+    await user.click(screen.getByRole("link", { name: "Open project" }));
+    await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
+    failRead = true;
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    const errorHeading = await screen.findByRole("heading", {
+      name: "Board unavailable",
+    });
+    expect(errorHeading.getAttribute("tabindex")).toBe("-1");
+    await waitFor(() => expect(document.activeElement).toBe(errorHeading));
+  });
+
+  it("closes Plugins without pushing a second Library history entry", async () => {
+    const user = userEvent.setup();
+    const fixture = explorerFixture(rootAlpha.id);
+    const base = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne],
+    });
+    const libraryAdapter: LibraryScanAdapter = {
+      ...base,
+      getPluginExplorer: vi.fn((): Promise<PluginExplorerResult> =>
+        Promise.resolve(fixture),
+      ),
+    };
+    const { router } = renderApp({
+      entry: "/",
+      libraryAdapter,
+      boardAdapter: makeBoardAdapter(),
+    });
+    await screen.findByRole("heading", { level: 1, name: "Home" });
+
+    await user.click(screen.getByRole("link", { name: /^plugins / }));
+    await screen.findByRole("heading", { name: "Plugin Explorer" });
+    await user.click(
+      await screen.findByRole("button", { name: "Close Plugin Explorer" }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/library");
+      expect(router.state.location.search).toBe("");
+    });
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("reads Explorer once on a direct Plugins entry after the committed snapshot loads", async () => {
+    const fixture = explorerFixture(rootAlpha.id);
+    const readExplorer = vi.fn((): Promise<PluginExplorerResult> =>
+      Promise.resolve(fixture),
+    );
+    const base = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne],
+    });
+    const libraryAdapter: LibraryScanAdapter = {
+      ...base,
+      getPluginExplorer: readExplorer,
+    };
+    renderApp({
+      entry: "/library?view=plugins",
+      libraryAdapter,
+      boardAdapter: makeBoardAdapter(),
+    });
+
+    await screen.findByRole("heading", { name: "Plugin Explorer" });
+    await screen.findByText(/exact saved plugin groups across/);
+    expect(readExplorer).toHaveBeenCalledTimes(1);
+    expect(readExplorer).toHaveBeenCalledWith(rootAlpha.id);
+  });
 });

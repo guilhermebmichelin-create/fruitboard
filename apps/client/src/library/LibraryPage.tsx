@@ -207,7 +207,7 @@ function LibraryIntegrationDisabled({
       <p className="eyebrow">
         {featureDisabled ? "Build capability" : "Desktop adapter"}
       </p>
-      <h2 id="library-disabled-title">
+      <h2 id="library-disabled-title" tabIndex={-1}>
         {featureDisabled
           ? "Library scanning is not enabled in this build"
           : "Library scanning is not enabled"}
@@ -1155,11 +1155,15 @@ function ConnectedLibraryPage({
     if (shell === null || navigation === null) return;
     if (previousNavigationKey.current === navigation.key) return;
     previousNavigationKey.current = navigation.key;
-    if (navigation.navigationType === "POP" && !pluginsView) {
+    if (navigation.navigationType === "POP") {
       const saved = shell.session.library;
-      if (saved?.focus) {
+      if (!pluginsView && saved?.focus) {
         returnFocusPending.current = saved.focus;
         returnScrollRef.current = saved.scroll;
+        restoredScrollApplied.current = false;
+      } else if (pluginsView) {
+        returnFocusPending.current = null;
+        returnScrollRef.current = saved?.scroll ?? null;
         restoredScrollApplied.current = false;
       }
     }
@@ -1183,8 +1187,9 @@ function ConnectedLibraryPage({
 
     let element: HTMLElement | null;
     if (target.kind === "record-open") {
-      if (pageState.kind !== "ready") return;
-      element = findRecordLink(target.locationId);
+      if (pageState.kind === "loading" && consoleState !== "disabled") return;
+      element =
+        pageState.kind === "ready" ? findRecordLink(target.locationId) : null;
     } else if (target.kind === "plugins-jump") {
       if (statusState.kind !== "ready" || resolvedRootId === null) return;
       element = document.getElementById("library-plugins-jump");
@@ -1200,29 +1205,48 @@ function ConnectedLibraryPage({
       return;
     }
 
-    if (target.kind === "record-open" && pageState.kind === "ready") {
+    if (
+      target.kind === "record-open" &&
+      (pageState.kind !== "loading" || consoleState === "disabled")
+    ) {
       const heading =
         document.getElementById("library-list-title") ??
         document.getElementById("library-no-matches") ??
         document.getElementById("library-empty-title") ??
-        document.getElementById("library-error-title");
+        document.getElementById("library-error-title") ??
+        document.getElementById("library-disabled-title");
       if (heading !== null) {
         heading.focus({ preventScroll: true });
         returnFocusPending.current = null;
       }
     }
-  }, [navigation, pageState, pluginsView, resolvedRootId, shell, statusState]);
+  }, [
+    consoleState,
+    navigation,
+    pageState,
+    pluginsView,
+    resolvedRootId,
+    shell,
+    statusState,
+  ]);
 
   useEffect(() => {
     if (shell === null || !pluginsView || statusState.kind === "loading") {
       return;
     }
     const entry = shell.navigation;
-    if (!(entry.navigationType === "PUSH" || entry.initial)) return;
-    if (lastPluginFocusKey.current === entry.key) return;
+    if (!(
+      entry.navigationType === "PUSH" ||
+      entry.navigationType === "POP" ||
+      entry.initial
+    )) {
+      return;
+    }
+    const focusKey = `${entry.key}:${entry.navigationType}`;
+    if (lastPluginFocusKey.current === focusKey) return;
     const heading = document.getElementById("plugin-explorer-title");
     if (heading === null) return;
-    lastPluginFocusKey.current = entry.key;
+    lastPluginFocusKey.current = focusKey;
     heading.focus({ preventScroll: true });
   }, [pageState, pluginsView, resolvedRootId, shell, statusState]);
 
@@ -1311,7 +1335,9 @@ function ConnectedLibraryPage({
       >
         <p className="eyebrow">Committed file locations</p>
         <div aria-hidden="true" className="library-loading-frame" />
-        <h2 id="library-loading-title">Loading your library</h2>
+        <h2 id="library-loading-title" tabIndex={-1}>
+          Loading your library
+        </h2>
         <p aria-live="polite" className="library-loading-copy" role="status">
           Reading committed results and scan status…
         </p>
@@ -1511,7 +1537,9 @@ function ConnectedLibraryPage({
         >
           <AlertFrameIcon className="library-state-panel__icon" />
           <div role="alert">
-            <h2 id="library-error-title">Library results unavailable</h2>
+            <h2 id="library-error-title" tabIndex={-1}>
+              Library results unavailable
+            </h2>
             <p>
               The committed list could not be read. No files were marked
               missing.
@@ -1577,7 +1605,9 @@ function ConnectedLibraryPage({
             aria-labelledby="library-no-matches"
           >
             <SearchFrameIcon className="library-state-panel__icon" />
-            <h2 id="library-no-matches">No matching projects</h2>
+            <h2 id="library-no-matches" tabIndex={-1}>
+              No matching projects
+            </h2>
             <p>Try another name, folder or file status.</p>
             <button
               className="library-button library-button--secondary"
@@ -1601,7 +1631,7 @@ function ConnectedLibraryPage({
             ) : (
               <FolderSearchIcon className="library-state-panel__icon" />
             )}
-            <h2 id="library-empty-title">
+            <h2 id="library-empty-title" tabIndex={-1}>
               {rootUnavailable
                 ? "A scan root is unavailable"
                 : "No committed files yet"}
@@ -1746,9 +1776,29 @@ function ConnectedLibraryPage({
         <PluginExplorerPanel
           key={`${resolvedRootId}:${selectedStatus.root.enabled}:${selectedStatus.root.mode}`}
           adapter={adapter}
-          expanded={pluginsView}
+          expanded={
+            pluginsView &&
+            ((explorerSnapshot?.rootId === resolvedRootId &&
+              explorerSnapshot.snapshotId !== "no-page") ||
+              pageState.kind === "error")
+          }
           onExpandedChange={(next) => {
-            void navigate(next ? "/library?view=plugins" : "/library");
+            if (next) {
+              void navigate("/library?view=plugins");
+              return;
+            }
+            const origin = shell?.session.originForCurrent() ?? null;
+            const originIsLibraryList =
+              origin !== null &&
+              origin.pathname.toLowerCase().replace(/\/+$/, "") ===
+                "/library" &&
+              new URLSearchParams(origin.search).get("view")?.toLowerCase() !==
+                "plugins";
+            if (originIsLibraryList) {
+              void navigate(-1);
+              return;
+            }
+            void navigate("/library", { replace: true });
           }}
           rootId={resolvedRootId}
           rootLabel={selectedStatus.root.displayName}

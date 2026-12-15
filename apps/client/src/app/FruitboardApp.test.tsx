@@ -219,6 +219,20 @@ describe("FruitboardApp", () => {
     });
   });
 
+  it("focuses the Home heading after the direct Preferences Back fallback", async () => {
+    const user = userEvent.setup();
+    renderApp("/preferences");
+    await screen.findByRole("heading", { level: 1, name: "Preferences" });
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    const homeHeading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Home",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(homeHeading));
+  });
+
   it("moves the primary tabs to the bottom navigation after main in compact layout", async () => {
     const media = installCompactQuery(true);
     try {

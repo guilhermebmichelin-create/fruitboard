@@ -972,7 +972,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       restoredScrollApplied.current = true;
     }
     const target = returnFocusPending.current;
-    if (target === null || boardState.kind !== "ready") return;
+    if (target === null || boardState.kind === "loading") return;
 
     let element: HTMLElement | null = null;
     if (target.kind === "open-project") {

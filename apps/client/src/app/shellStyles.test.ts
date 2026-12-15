@@ -11,7 +11,8 @@ const tokens = readFileSync(
   "utf8",
 );
 const appSource = readFileSync(resolve(here, "FruitboardApp.tsx"), "utf8");
-const shellIcons = readFileSync(resolve(here, "ShellIcons.tsx"), "utf8");
+const navigationSource = readFileSync(resolve(here, "navigation.ts"), "utf8");
+const pagesSource = readFileSync(resolve(here, "pages.tsx"), "utf8");
 
 describe("step 1 shell geometry and navigation vocabulary", () => {
   it("defines the pale enclosure geometry and light scheme tokens", () => {
@@ -25,6 +26,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       ["action", "#ff4d00"],
       ["focus", "#2e62d6"],
       ["radius-enclosure", "1.625rem"],
+      ["radius-enclosure-compact", "1.25rem"],
       ["radius-bezel", "0.875rem"],
       ["radius-screen", "0.4375rem"],
       ["radius-module", "0.8125rem"],
@@ -39,6 +41,27 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     }
     expect(tokens).toMatch(/color-scheme:\s*light/);
     expect(styles).not.toMatch(/gradient|blur\(|backdrop-filter/i);
+    for (const deferredToken of [
+      "--face:",
+      "--wall:",
+      "--top:",
+      "--action-wall:",
+      "--action-top:",
+      "--action-hover-top:",
+      "--reverse-wall:",
+      "--drawing:",
+      "--duration-press:",
+      "--duration-tab:",
+      "--duration-entry:",
+      "--easing-tab:",
+      "--radius-card:",
+      "--radius-input:",
+      "--radius-track:",
+      "--radius-seal:",
+      "--radius-segment:",
+    ]) {
+      expect(tokens).not.toContain(deferredToken);
+    }
   });
 
   it("faces the shared nine-step spacing grid and shell radii", () => {
@@ -57,7 +80,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
         id: item.id,
         label: item.label,
         subtitle: item.subtitle,
-        fin: item.finToken,
+        color: item.colorToken,
         path: item.path,
       })),
     ).toEqual([
@@ -65,28 +88,28 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
         id: "library",
         label: "library",
         subtitle: "01 · collection",
-        fin: "--nav-library",
+        color: "--nav-library",
         path: "/library",
       },
       {
         id: "project",
         label: "project",
         subtitle: "02 · detail",
-        fin: "--nav-project",
+        color: "--nav-project",
         path: "/project",
       },
       {
         id: "board",
         label: "board",
         subtitle: "03 · production",
-        fin: "--nav-board",
+        color: "--nav-board",
         path: "/board",
       },
       {
         id: "plugins",
         label: "plugins",
         subtitle: "04 · explorer",
-        fin: "--nav-plugins",
+        color: "--nav-plugins",
         path: "/library?view=plugins",
       },
     ]);
@@ -104,9 +127,11 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(appSource).toContain('aria-current={current ? "page" : undefined}');
     expect(appSource).not.toContain("aria-pressed");
     expect(appSource).toContain("choose a project in library or board");
-    expect(shellIcons).toContain('viewBox="0 0 24 24"');
-    expect(shellIcons).toContain('aria-hidden="true"');
-    expect(shellIcons).not.toMatch(/lucide|emoji/i);
+    expect(appSource).toContain("fruitboardMark");
+    expect(navigationSource).toMatch(/from "lucide-react"/);
+    expect(pagesSource).toMatch(/from "lucide-react"/);
+    expect(styles).not.toContain("index-tab__target");
+    expect(styles).not.toContain("index-tab::before");
   });
 
   it("keeps the wide rail, wrapping tabs and compact bottom navigation geometry", () => {

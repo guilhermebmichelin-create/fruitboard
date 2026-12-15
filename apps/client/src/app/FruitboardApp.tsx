@@ -8,20 +8,22 @@ import {
   type MouseEvent,
 } from "react";
 import {
+  ChevronLeft,
+  CircleAlert,
+  LoaderCircle,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
   Link,
   Outlet,
   useLocation,
   useNavigate,
   useNavigationType,
 } from "react-router";
+import fruitboardMark from "../../../desktop/src-tauri/icons/app-icon.svg";
 import type { AppHealth, PlatformPort } from "../platform/contracts";
-import {
-  AlertTriangleIcon,
-  BackChevronIcon,
-  FruitMarkIcon,
-  ProjectedCorner,
-  SetupIcon,
-} from "./ShellIcons";
+import { ProjectDetailCorner } from "../project-detail/icons";
+import { AppIcon } from "./AppIcon";
 import {
   getNavigationItem,
   isNavigationItemCurrent,
@@ -63,7 +65,7 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
           data-shell-state="loading"
           role="status"
         >
-          <span aria-hidden="true" className="connection-status__led" />
+          <AppIcon icon={LoaderCircle} size="small" />
           <span>Connecting…</span>
         </div>
       )}
@@ -94,7 +96,7 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
           data-shell-state="error"
           role="status"
         >
-          <AlertTriangleIcon className="connection-status__icon" />
+          <AppIcon icon={CircleAlert} size="small" />
           <span>Offline</span>
         </div>
       )}
@@ -103,7 +105,7 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
 }
 
 function tabStyle(item: NavigationItem): CSSProperties {
-  return { "--tab-fin": `var(${item.finToken})` } as CSSProperties;
+  return { "--tab-color": `var(${item.colorToken})` } as CSSProperties;
 }
 
 function projectPath(selection: ProjectSelection): string {
@@ -154,7 +156,6 @@ function PrimaryNavigation({
                       choose a project in library or board
                     </span>
                   </span>
-                  <span aria-hidden="true" className="index-tab__target" />
                 </span>
               </li>
             );
@@ -185,7 +186,6 @@ function PrimaryNavigation({
                   <span className="index-tab__name">{item.label}</span>{" "}
                   <span className="index-tab__subtitle">{item.subtitle}</span>
                 </span>
-                <span aria-hidden="true" className="index-tab__target" />
               </Link>
             </li>
           );
@@ -298,6 +298,7 @@ export function FruitboardApp({
     readonly meta: PageMeta;
   } | null>(null);
   const previousKeyRef = useRef<string | null>(null);
+  const fallbackNavigationRef = useRef(false);
   const previousCompactRef = useRef(compact);
   const lastFocusedTabRef = useRef<string | null>(null);
 
@@ -381,13 +382,7 @@ export function FruitboardApp({
     if (previousKeyRef.current === key) return;
     previousKeyRef.current = key;
 
-    if (navigation.navigationType === "PUSH") {
-      const main = document.querySelector<HTMLElement>(".main-content");
-      if (main !== null) main.scrollTop = 0;
-      if (document.documentElement != null) {
-        document.documentElement.scrollTop = 0;
-      }
-      if (document.body != null) document.body.scrollTop = 0;
+    const focusRouteHeading = () => {
       const pluginsView =
         route.id === "plugins" &&
         isPluginsView(navigation.pathname, navigation.search);
@@ -396,6 +391,16 @@ export function FruitboardApp({
           document.getElementById("page-title"))
         : document.getElementById("page-title");
       target?.focus({ preventScroll: true });
+    };
+
+    if (navigation.navigationType === "PUSH") {
+      const main = document.querySelector<HTMLElement>(".main-content");
+      if (main !== null) main.scrollTop = 0;
+      if (document.documentElement != null) {
+        document.documentElement.scrollTop = 0;
+      }
+      if (document.body != null) document.body.scrollTop = 0;
+      focusRouteHeading();
       return;
     }
 
@@ -403,7 +408,21 @@ export function FruitboardApp({
       if (session.hasSavedFocusFor(navigation.pathname, navigation.search)) {
         return;
       }
-      document.getElementById("page-title")?.focus({ preventScroll: true });
+      focusRouteHeading();
+      return;
+    }
+
+    if (navigation.navigationType === "REPLACE") {
+      const isFallback = fallbackNavigationRef.current;
+      fallbackNavigationRef.current = false;
+      if (!isFallback) return;
+      const main = document.querySelector<HTMLElement>(".main-content");
+      if (main !== null) main.scrollTop = 0;
+      if (document.documentElement != null) {
+        document.documentElement.scrollTop = 0;
+      }
+      if (document.body != null) document.body.scrollTop = 0;
+      focusRouteHeading();
     }
   }, [navigation, route.id, session]);
 
@@ -428,9 +447,11 @@ export function FruitboardApp({
       return;
     }
     if (normalizePathname(location.pathname).startsWith("/project")) {
+      fallbackNavigationRef.current = true;
       void navigate("/library", { replace: true });
       return;
     }
+    fallbackNavigationRef.current = true;
     void navigate("/", { replace: true });
   }, [location.pathname, navigate, session]);
 
@@ -503,7 +524,11 @@ export function FruitboardApp({
                   className={`rail-home-link${homeCurrent ? " rail-key--current" : ""}`}
                   to="/"
                 >
-                  <FruitMarkIcon className="rail-fruit-icon" />
+                  <img
+                    alt=""
+                    className="rail-fruit-icon brand-mark"
+                    src={fruitboardMark}
+                  />{" "}
                   <span className="rail-wordmark">fruitboard</span>{" "}
                   <span className="rail-model">fb-01</span>
                 </Link>
@@ -518,7 +543,7 @@ export function FruitboardApp({
                       className={`rail-key${preferencesCurrent ? " rail-key--current" : ""}`}
                       to="/preferences"
                     >
-                      <SetupIcon className="rail-key__icon" />
+                      <AppIcon icon={SlidersHorizontal} size="small" />
                       <span>preferences</span>
                     </Link>
                   </li>
@@ -551,7 +576,7 @@ export function FruitboardApp({
                           onClick={goBack}
                           type="button"
                         >
-                          <BackChevronIcon className="shallow-key__icon" />
+                          <AppIcon icon={ChevronLeft} size="small" />
                           <span>{activePageMeta?.backLabel ?? "Back"}</span>
                         </button>
                       )}
@@ -581,7 +606,7 @@ export function FruitboardApp({
                         className="shell-state-frame connection-frame__panel projected-frame"
                         role="alert"
                       >
-                        <ProjectedCorner className="projected-frame__corner" />
+                        <ProjectDetailCorner className="projected-frame__corner" />
                         <h2 id="connection-error-title">
                           Connection unavailable
                         </h2>

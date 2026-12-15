@@ -1,5 +1,5 @@
 import { Component, useEffect, type ReactNode } from "react";
-import { ProjectedCorner } from "./ShellIcons";
+import { ProjectDetailCorner } from "../project-detail/icons";
 
 interface AppErrorBoundaryProps {
   readonly children: ReactNode;
@@ -21,7 +21,7 @@ export function SafeApplicationError() {
         className="fatal-error__panel shell-state-frame projected-frame"
         role="alert"
       >
-        <ProjectedCorner className="projected-frame__corner" />
+        <ProjectDetailCorner className="projected-frame__corner" />
         <p className="eyebrow">Application error</p>
         <h1 id="fatal-error-title" tabIndex={-1}>
           Fruitboard needs to restart

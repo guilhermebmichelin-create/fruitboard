@@ -1,15 +1,12 @@
+import { CircleAlert, FolderOpen, LibraryBig } from "lucide-react";
 import { Link } from "react-router";
+import { AppIcon } from "./AppIcon";
 import { ScanRootsManager } from "./ScanRootsManager";
 import { StartupViewPreference } from "./StartupViewPreference";
 import type { PlatformPort } from "../platform/contracts";
 import type { BoardAdapter } from "../board/contracts";
 import { BoardSettings } from "../board/BoardSettings";
-import {
-  AlertTriangleIcon,
-  FolderIcon,
-  InspectIcon,
-  ProjectedCorner,
-} from "./ShellIcons";
+import { ProjectDetailCorner } from "../project-detail/icons";
 export { LibraryPage } from "../library/LibraryPage";
 export { BoardPage } from "../board/BoardPage";
 export { ProjectDetailPage } from "../project-detail/ProjectDetailPage";
@@ -22,7 +19,7 @@ export function HomePage() {
         className="home-plane projected-frame"
         data-shell-state="initial"
       >
-        <ProjectedCorner className="projected-frame__corner" />
+        <ProjectDetailCorner className="projected-frame__corner" />
         <p className="eyebrow">Local workspace</p>
         <h2 id="home-state-title">Folder setup and project inspection</h2>
         <p className="home-plane__lead">
@@ -32,14 +29,14 @@ export function HomePage() {
         </p>
         <div className="home-plane__grid">
           <div className="home-plane__row">
-            <FolderIcon className="home-plane__icon" />
+            <AppIcon icon={FolderOpen} />
             <div>
               <h3>Project folders</h3>
               <p>Add or manage the local folders shown in your Library.</p>
             </div>
           </div>
           <div className="home-plane__row">
-            <InspectIcon className="home-plane__icon" />
+            <AppIcon icon={LibraryBig} />
             <div>
               <h3>Saved project details</h3>
               <p>
@@ -85,9 +82,9 @@ export function NotFoundPage() {
       className="state-panel state-panel--error shell-state-frame projected-frame"
       data-shell-state="error"
     >
-      <ProjectedCorner className="projected-frame__corner" />
+      <ProjectDetailCorner className="projected-frame__corner" />
       <div className="state-panel__icon">
-        <AlertTriangleIcon className="app-icon app-icon--large" />
+        <AppIcon icon={CircleAlert} size="large" />
       </div>
       <p className="eyebrow">Unknown page</p>
       <h2 id="error-state-title">That page is not available</h2>

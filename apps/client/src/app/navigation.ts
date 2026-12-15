@@ -1,10 +1,6 @@
-import type { ComponentType } from "react";
-import {
-  BoardTabIcon,
-  LibraryTabIcon,
-  PluginsTabIcon,
-  ProjectTabIcon,
-} from "./ShellIcons";
+import { LibraryBig, ListMusic, Plug } from "lucide-react";
+import { BoardFramesIcon } from "../board/icons";
+import type { AppIconValue } from "./AppIcon";
 
 export type PrimaryTabId = "library" | "project" | "board" | "plugins";
 
@@ -16,8 +12,8 @@ export interface NavigationItem {
   readonly subtitle: string;
   readonly title: string;
   readonly description: string;
-  readonly finToken: `--nav-${string}`;
-  readonly icon: ComponentType<{ readonly className?: string }>;
+  readonly colorToken: `--nav-${string}`;
+  readonly icon: AppIconValue;
 }
 
 export const PLUGINS_VIEW_PATH = "/library?view=plugins";
@@ -31,8 +27,8 @@ export const navigationItems: readonly NavigationItem[] = [
     subtitle: "01 · collection",
     title: "Library",
     description: "Browse your FL Studio projects and inspect saved details.",
-    finToken: "--nav-library",
-    icon: LibraryTabIcon,
+    colorToken: "--nav-library",
+    icon: LibraryBig,
   },
   {
     id: "project",
@@ -43,8 +39,8 @@ export const navigationItems: readonly NavigationItem[] = [
     title: "Project",
     description:
       "Inspect one project, its versions, dependencies, tasks, and timeline.",
-    finToken: "--nav-project",
-    icon: ProjectTabIcon,
+    colorToken: "--nav-project",
+    icon: ListMusic,
   },
   {
     id: "board",
@@ -54,8 +50,8 @@ export const navigationItems: readonly NavigationItem[] = [
     subtitle: "03 · production",
     title: "Board",
     description: "Move projects through production stages.",
-    finToken: "--nav-board",
-    icon: BoardTabIcon,
+    colorToken: "--nav-board",
+    icon: BoardFramesIcon,
   },
   {
     id: "plugins",
@@ -65,8 +61,8 @@ export const navigationItems: readonly NavigationItem[] = [
     subtitle: "04 · explorer",
     title: "Plugins",
     description: "Search saved plugin groups across Library entries.",
-    finToken: "--nav-plugins",
-    icon: PluginsTabIcon,
+    colorToken: "--nav-plugins",
+    icon: Plug,
   },
 ];
 

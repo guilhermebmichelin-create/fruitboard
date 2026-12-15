@@ -7,7 +7,7 @@ import type {
 } from "../library/contracts";
 import type { BoardAdapter } from "../board/contracts";
 import { createFruitboardHashRouter } from "./router";
-import { ProjectedCorner } from "./ShellIcons";
+import { ProjectDetailCorner } from "../project-detail/icons";
 
 const startupPaths: Readonly<Record<StartupView, string>> = {
   home: "/",
@@ -124,7 +124,7 @@ export function StartupRouter({
           aria-labelledby="startup-error-title"
           className="startup-gate__panel startup-gate__panel--error shell-state-frame projected-frame"
         >
-          <ProjectedCorner className="projected-frame__corner" />
+          <ProjectDetailCorner className="projected-frame__corner" />
           <div role="alert">
             <p className="eyebrow">Startup preference</p>
             <h1 id="startup-error-title" tabIndex={-1}>
@@ -169,7 +169,7 @@ export function StartupRouter({
         aria-labelledby="startup-loading-title"
         className="startup-gate__panel shell-state-frame projected-frame"
       >
-        <ProjectedCorner className="projected-frame__corner" />
+        <ProjectDetailCorner className="projected-frame__corner" />
         <p className="eyebrow">Local preference</p>
         <h1 id="startup-loading-title" tabIndex={-1}>
           Opening Fruitboard
