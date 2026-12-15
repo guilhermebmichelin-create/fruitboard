@@ -190,6 +190,91 @@ describe("Board state panel and action styles", () => {
     expect(diagonal.body).toContain("M9 5 L13 1 H1 V5");
   });
 
+  it("draws one masked diagonal joint on the stage header rule", () => {
+    const header = findRule(
+      boardStyles,
+      ".board-column__header",
+      "--joint-color: var(--stage-color, var(--color-stage-custom))",
+    );
+    expect(header.body).toContain(
+      "--joint-color: var(--stage-color, var(--color-stage-custom))",
+    );
+
+    const joint = findRule(
+      boardStyles,
+      ".board-column__header::after",
+      "mask-image: var(--joint-corner)",
+    );
+    expect(joint.selectors).toContain(".board-column__header::after");
+    expect(joint.body).toContain("position: absolute");
+    expect(joint.body).toContain("inset-inline-end: 0");
+    expect(joint.body).toContain("inset-block-end: 0.125rem");
+    expect(joint.body).toContain("inline-size: 0.875rem");
+    expect(joint.body).toContain("block-size: 0.375rem");
+    expect(joint.body).toContain("background-color: var(--joint-color)");
+    expect(joint.body).toContain("mask-image: var(--joint-corner)");
+    expect(joint.body).toContain("mask-repeat: no-repeat");
+    expect(joint.body).not.toContain("border-block-start");
+    expect(joint.body).not.toContain("border-inline-end");
+    expect(boardStyles).not.toMatch(/\.board-column__header::before\s*\{/);
+
+    const diagonal = findRule(boardStyles, ".board-page,", "M9 5 L13 1 H1 V5");
+    expect(diagonal.body).toContain("--joint-corner: url(");
+    expect(diagonal.body).toContain("viewBox='0 0 14 6'");
+    expect(diagonal.body).toContain("M9 5 L13 1 H1 V5");
+  });
+
+  it("draws the same masked joint on the freshness rule", () => {
+    const freshness = findRule(
+      boardStyles,
+      ".board-freshness",
+      "--joint-color: var(--color-border-strong)",
+    );
+    expect(freshness.body).toContain(
+      "--joint-color: var(--color-border-strong)",
+    );
+
+    const stale = findRule(
+      boardStyles,
+      '.board-freshness[data-board-freshness="stale"]',
+      "--joint-color: var(--color-warning)",
+    );
+    expect(stale.selectors).toContain(
+      '.board-freshness[data-board-freshness="stale"]',
+    );
+
+    const joint = findRule(
+      boardStyles,
+      ".board-freshness::after",
+      "mask-image: var(--joint-corner)",
+    );
+    expect(joint.body).toContain("inline-size: 0.875rem");
+    expect(joint.body).toContain("block-size: 0.375rem");
+    expect(joint.body).toContain("background-color: var(--joint-color)");
+    expect(joint.body).not.toContain("border-block-start");
+    expect(joint.body).not.toContain("border-inline-start");
+    expect(boardStyles).not.toMatch(/\.board-freshness::before\s*\{/);
+    expect(boardStyles).not.toMatch(
+      /\.board-freshness\[data-board-freshness="stale"\]::(?:before|after)\s*\{/,
+    );
+  });
+
+  it("does not force a fixed 320px minimum width on the page body", () => {
+    const body = findRule(
+      boardStyles,
+      "body",
+      "background: var(--color-canvas)",
+    );
+    expect(body.selectors).toContain("body");
+    expect(body.body).not.toMatch(/min-inline-size:\s*320px/);
+    expect(body.body).not.toMatch(/min-width:\s*320px/);
+    expect(body.body).not.toMatch(/min-inline-size:\s*20rem/);
+    const minimum = body.body.match(/min-inline-size:\s*([^;]+);/)?.[1];
+    if (minimum !== undefined) {
+      expect(minimum.trim()).toBe("0");
+    }
+  });
+
   it("covers the Refresh board button and disabled panel markup", () => {
     expect(boardPage).toMatch(
       /className="board-page board-page--empty board-state-panel"[\s\S]*?className="library-button library-button--secondary"[\s\S]*?>\s*Refresh board\s*<\/button>/,
@@ -240,6 +325,16 @@ describe("Board state panel and action styles", () => {
       expect(after.selectors).toContain(`${selector}::after`);
     }
     expect(after.body).toContain("background: CanvasText");
+
+    const headerJoint = findRule(
+      forcedColors,
+      ".board-column__header::after",
+      "background: CanvasText",
+    );
+    expect(headerJoint.selectors).toContain(".board-column__header::after");
+    expect(headerJoint.selectors).toContain(".board-freshness::after");
+    expect(forcedColors).not.toContain(".board-column__header::before");
+    expect(forcedColors).not.toContain(".board-freshness::before");
 
     const disabledButton = findRule(
       forcedColors,
