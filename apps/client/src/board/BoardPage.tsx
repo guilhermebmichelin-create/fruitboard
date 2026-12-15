@@ -12,6 +12,14 @@ import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import {
+  captureScrollSnapshot,
+  restoreScrollSnapshot,
+  useShellSession,
+  type BoardFocusTarget,
+  type BoardSessionState,
+  type ScrollSnapshot,
+} from "../app/shellSession";
+import {
   AdvanceShaftIcon,
   FreshnessTicksIcon,
   MissingTickIcon,
@@ -188,14 +196,48 @@ function parseTagDraft(draft: string): readonly string[] {
 }
 
 function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
+  const shell = useShellSession();
+  const shellSession = shell?.session ?? null;
+  const navigation = shell?.navigation ?? null;
+  const setShellStatusCallback = shell?.setShellStatus ?? null;
+  const savedBoard = shellSession?.board ?? null;
+  const restoringOnMount =
+    shell !== null && shell.navigation.navigationType === "POP";
   const [boardState, setBoardState] = useState<BoardState>({ kind: "loading" });
-  const [searchDraft, setSearchDraft] = useState("");
-  const [presence, setPresence] = useState<BoardPresence | null>(null);
-  const [stageFilter, setStageFilter] = useState<string | null>(null);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [tagDraft, setTagDraft] = useState("");
-  const [sortKey, setSortKey] = useState<BoardSortKey>("name");
-  const [sortDirection, setSortDirection] = useState<BoardSortDirection>("asc");
+  const [searchDraft, setSearchDraft] = useState(savedBoard?.searchDraft ?? "");
+  const [presence, setPresence] = useState<BoardPresence | null>(
+    savedBoard?.presence ?? null,
+  );
+  const [stageFilter, setStageFilter] = useState<string | null>(
+    savedBoard?.stageFilter ?? null,
+  );
+  const [favoritesOnly, setFavoritesOnly] = useState(
+    savedBoard?.favoritesOnly ?? false,
+  );
+  const [tagDraft, setTagDraft] = useState(savedBoard?.tagDraft ?? "");
+  const [sortKey, setSortKey] = useState<BoardSortKey>(
+    savedBoard?.sortKey ?? "name",
+  );
+  const [sortDirection, setSortDirection] = useState<BoardSortDirection>(
+    savedBoard?.sortDirection ?? "asc",
+  );
+  const focusTargetRef = useRef<BoardFocusTarget | null>(
+    savedBoard?.focus ?? null,
+  );
+  const activeStageRef = useRef<string | null>(
+    savedBoard?.activeStageId ?? null,
+  );
+  const latestScrollRef = useRef<ScrollSnapshot>(
+    savedBoard?.scroll ?? { mainScrollTop: 0, windowY: 0 },
+  );
+  const returnFocusPending = useRef<BoardFocusTarget | null>(
+    restoringOnMount ? (savedBoard?.focus ?? null) : null,
+  );
+  const returnScrollRef = useRef<ScrollSnapshot | null>(
+    restoringOnMount ? (savedBoard?.scroll ?? null) : null,
+  );
+  const restoredScrollApplied = useRef(false);
+  const latestBoardState = useRef<BoardSessionState | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -856,6 +898,156 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     heading.focus({ preventScroll: true });
   };
 
+  useEffect(() => {
+    latestBoardState.current = {
+      searchDraft,
+      presence,
+      stageFilter,
+      favoritesOnly,
+      tagDraft,
+      sortKey,
+      sortDirection,
+      scroll: latestScrollRef.current,
+      focus: focusTargetRef.current,
+      activeStageId: activeStageRef.current,
+    };
+    if (shellSession === null || latestBoardState.current === null) return;
+    shellSession.setBoard({
+      ...latestBoardState.current,
+      scroll: latestScrollRef.current,
+      focus: focusTargetRef.current,
+      activeStageId: activeStageRef.current,
+    });
+  }, [
+    favoritesOnly,
+    presence,
+    searchDraft,
+    shellSession,
+    sortDirection,
+    sortKey,
+    stageFilter,
+    tagDraft,
+  ]);
+
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>(".main-content");
+    const onScroll = () => {
+      latestScrollRef.current = captureScrollSnapshot();
+      if (shellSession !== null && latestBoardState.current !== null) {
+        shellSession.setBoard({
+          ...latestBoardState.current,
+          scroll: latestScrollRef.current,
+          focus: focusTargetRef.current,
+          activeStageId: activeStageRef.current,
+        });
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    main?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      main?.removeEventListener("scroll", onScroll);
+      if (shellSession !== null && latestBoardState.current !== null) {
+        latestScrollRef.current = captureScrollSnapshot();
+        shellSession.setBoard({
+          ...latestBoardState.current,
+          scroll: latestScrollRef.current,
+          focus: focusTargetRef.current,
+          activeStageId: activeStageRef.current,
+        });
+      }
+    };
+  }, [shellSession]);
+
+  useEffect(() => {
+    if (shell === null) return;
+    const snapshot = returnScrollRef.current;
+    if (
+      !restoredScrollApplied.current &&
+      snapshot !== null &&
+      navigation?.navigationType === "POP" &&
+      boardState.kind === "ready"
+    ) {
+      restoreScrollSnapshot(snapshot);
+      restoredScrollApplied.current = true;
+    }
+    const target = returnFocusPending.current;
+    if (target === null || boardState.kind === "loading") return;
+
+    let element: HTMLElement | null = null;
+    if (target.kind === "open-project") {
+      const links = document.querySelectorAll<HTMLElement>(
+        "[data-board-open-location]",
+      );
+      for (const link of links) {
+        if (link.dataset["boardOpenLocation"] === target.locationId) {
+          element = link;
+          break;
+        }
+      }
+      if (element === null) {
+        const stageId = activeStageRef.current;
+        element =
+          document.getElementById(`board-card-${target.locationId}`) ??
+          (stageId === null
+            ? null
+            : document.getElementById(`board-column-${stageId}`));
+      }
+    } else if (target.kind === "board-action") {
+      const actions = document.querySelectorAll<HTMLElement>(
+        "[data-board-action]",
+      );
+      for (const action of actions) {
+        if (action.dataset["boardAction"] === target.locationId) {
+          element = action;
+          break;
+        }
+      }
+    } else if (target.kind === "card") {
+      element = document.getElementById(`board-card-${target.locationId}`);
+    } else {
+      element = document.getElementById(`board-column-${target.stageId}`);
+    }
+
+    if (element === null) {
+      element =
+        document.getElementById("board-title") ??
+        document.getElementById("board-empty-title") ??
+        document.getElementById("board-error-title");
+    }
+    if (element === null) return;
+    if (snapshot !== null) restoreScrollSnapshot(snapshot);
+    element.focus({ preventScroll: true });
+    if (snapshot !== null) restoreScrollSnapshot(snapshot);
+    returnFocusPending.current = null;
+  }, [boardState, navigation, shell]);
+
+  useEffect(() => {
+    if (setShellStatusCallback === null || boardState.kind !== "ready") {
+      return;
+    }
+    const existing = shellSession?.shellStatus ?? null;
+    setShellStatusCallback({
+      rootLabel: existing?.rootLabel ?? "Board snapshot",
+      rootDetail: existing?.rootDetail ?? "committed board data",
+      lastScanAt: boardState.data.freshness.lastSuccessfulScanAt,
+      state: "ready",
+    });
+  }, [boardState, setShellStatusCallback, shellSession]);
+
+  const persistBoardMemory = (focus?: BoardFocusTarget) => {
+    if (focus !== undefined) focusTargetRef.current = focus;
+    latestScrollRef.current = captureScrollSnapshot();
+    if (shellSession !== null && latestBoardState.current !== null) {
+      shellSession.setBoard({
+        ...latestBoardState.current,
+        scroll: latestScrollRef.current,
+        focus: focusTargetRef.current,
+        activeStageId: activeStageRef.current,
+      });
+    }
+  };
+
   if (boardState.kind === "loading") {
     return (
       <section
@@ -880,7 +1072,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         data-board-state="error"
       >
         <h2 className="library-visually-hidden">Production board</h2>
-        <h2 id="board-error-title">Board unavailable</h2>
+        <h2 id="board-error-title" tabIndex={-1}>
+          Board unavailable
+        </h2>
         <p role="alert">The board could not be read. No projects were moved.</p>
         <button
           className="library-button library-button--primary"
@@ -909,7 +1103,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         data-board-state="empty"
       >
         <h2 className="library-visually-hidden">Production board</h2>
-        <h2 id="board-empty-title">No projects on the board yet</h2>
+        <h2 id="board-empty-title" tabIndex={-1}>
+          No projects on the board yet
+        </h2>
         <p>
           Add and scan a folder.
           {ideaStage !== undefined
@@ -973,7 +1169,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         aria-labelledby="board-title"
       >
         <header className="library-index-heading">
-          <h2 id="board-title" className="library-visually-hidden">
+          <h2
+            id="board-title"
+            className="library-visually-hidden"
+            tabIndex={-1}
+          >
             Production board
           </h2>
         </header>
@@ -1265,6 +1465,20 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                           onAdvance={(initiator) =>
                             advance(project, stage.id, initiator)
                           }
+                          onOpenLibrary={() => {
+                            activeStageRef.current = stage.id;
+                            persistBoardMemory({
+                              kind: "board-action",
+                              locationId: project.locationId,
+                            });
+                          }}
+                          onOpenProject={() => {
+                            activeStageRef.current = stage.id;
+                            persistBoardMemory({
+                              kind: "open-project",
+                              locationId: project.locationId,
+                            });
+                          }}
                           onDragStart={handleDragStart(project)}
                           onDragEnd={handleDragEnd}
                           onMove={(targetStageId, initiator) =>
@@ -1441,6 +1655,8 @@ function BoardCard({
   showLocation,
   adapter,
   onAdvance,
+  onOpenLibrary,
+  onOpenProject,
   onDragStart,
   onDragEnd,
   onMove,
@@ -1461,6 +1677,8 @@ function BoardCard({
   readonly showLocation: boolean;
   readonly adapter: BoardAdapter;
   readonly onAdvance: (initiator: HTMLElement | null) => void;
+  readonly onOpenLibrary: () => void;
+  readonly onOpenProject: () => void;
   readonly onDragStart: (event: DragEvent) => void;
   readonly onDragEnd: () => void;
   readonly onMove: (
@@ -1769,6 +1987,7 @@ function BoardCard({
             className="library-button library-button--secondary board-card__action"
             to="/library"
             data-board-action={project.locationId}
+            onClick={onOpenLibrary}
             aria-describedby={`board-card-${project.locationId}`}
           >
             Open Library
@@ -1791,6 +2010,8 @@ function BoardCard({
         )}
         <Link
           className="library-button library-button--secondary board-card__action"
+          data-board-open-location={project.locationId}
+          onClick={onOpenProject}
           to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
           aria-describedby={`board-card-${project.locationId}`}
         >

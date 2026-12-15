@@ -15,13 +15,25 @@ export function PluginExplorerPanel({
   rootId,
   rootLabel,
   sourceSnapshotId,
+  expanded,
+  onExpandedChange,
 }: {
   readonly adapter: LibraryScanAdapter;
   readonly rootId: string;
   readonly rootLabel: string;
   readonly sourceSnapshotId: string;
+  readonly expanded?: boolean | undefined;
+  readonly onExpandedChange?: ((next: boolean) => void) | undefined;
 }) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = expanded ?? localOpen;
+  const setOpen = (next: boolean) => {
+    if (onExpandedChange !== undefined) {
+      onExpandedChange(next);
+      return;
+    }
+    setLocalOpen(next);
+  };
   const [refresh, setRefresh] = useState(0);
   return (
     <section

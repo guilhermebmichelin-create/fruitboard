@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
+import {
+  captureScrollSnapshot,
+  restoreScrollSnapshot,
+  useShellSession,
+  type LibraryFocusTarget,
+  type LibrarySessionState,
+  type ScrollSnapshot,
+} from "../app/shellSession";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
 import {
@@ -199,7 +207,7 @@ function LibraryIntegrationDisabled({
       <p className="eyebrow">
         {featureDisabled ? "Build capability" : "Desktop adapter"}
       </p>
-      <h2 id="library-disabled-title">
+      <h2 id="library-disabled-title" tabIndex={-1}>
         {featureDisabled
           ? "Library scanning is not enabled in this build"
           : "Library scanning is not enabled"}
@@ -241,17 +249,63 @@ function ConnectedLibraryPage({
   readonly adapter: LibraryScanAdapter;
   readonly renderContext: LibraryRenderContext;
 }) {
-  const [selectedRootId, setSelectedRootId] = useState<string | null>(null);
-  const [pagePosition, setPagePosition] = useState<PagePosition>({
-    cursor: null,
-    snapshotId: null,
-  });
-  const [view, setView] = useState(DEFAULT_LIBRARY_VIEW);
-  const [searchDraft, setSearchDraft] = useState("");
+  const shell = useShellSession();
+  const shellSession = shell?.session ?? null;
+  const navigation = shell?.navigation ?? null;
+  const setShellStatusCallback = shell?.setShellStatus ?? null;
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const pluginsView = searchParams.get("view")?.toLowerCase() === "plugins";
+  const savedLibrary = shellSession?.library ?? null;
+  const restoringOnMount =
+    shell !== null && shell.navigation.navigationType === "POP";
+  const [selectedRootId, setSelectedRootId] = useState<string | null>(
+    savedLibrary?.rootId ?? null,
+  );
+  const [pagePosition, setPagePosition] = useState<PagePosition>(
+    savedLibrary?.pagePosition ?? {
+      cursor: null,
+      snapshotId: null,
+    },
+  );
+  const [view, setView] = useState<LibraryView>(
+    savedLibrary?.view ?? DEFAULT_LIBRARY_VIEW,
+  );
+  const [searchDraft, setSearchDraft] = useState(
+    savedLibrary?.searchDraft ?? "",
+  );
+  const [loadedSnapshotId, setLoadedSnapshotId] = useState<string | null>(
+    savedLibrary?.snapshotId ?? null,
+  );
   const searchInput = useRef<HTMLInputElement>(null);
   const [cursorHistory, setCursorHistory] = useState<readonly PagePosition[]>(
-    [],
+    savedLibrary?.cursorHistory ?? [],
   );
+  const focusTargetRef = useRef<LibraryFocusTarget | null>(
+    savedLibrary?.focus ?? null,
+  );
+  const latestScrollRef = useRef<ScrollSnapshot>(
+    savedLibrary?.scroll ?? { mainScrollTop: 0, windowY: 0 },
+  );
+  const returnFocusPending = useRef<LibraryFocusTarget | null>(
+    restoringOnMount ? (savedLibrary?.focus ?? null) : null,
+  );
+  const returnScrollRef = useRef<ScrollSnapshot | null>(
+    restoringOnMount ? (savedLibrary?.scroll ?? null) : null,
+  );
+  const restoredSnapshotRef = useRef<string | null>(
+    restoringOnMount
+      ? (savedLibrary?.snapshotId ??
+          savedLibrary?.pagePosition.snapshotId ??
+          null)
+      : null,
+  );
+  const restoredScrollApplied = useRef(false);
+  const lastPluginFocusKey = useRef<string | null>(null);
+  const previousNavigationKey = useRef<string | null>(
+    shell?.navigation.key ?? null,
+  );
+  const latestLibraryState = useRef<LibrarySessionState | null>(null);
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
   // Project filtering and paging can temporarily clear the current page.
   const [explorerSnapshot, setExplorerSnapshot] = useState<Pick<
@@ -599,6 +653,16 @@ function ConnectedLibraryPage({
             return;
           }
           setPageState({ kind: "ready", page, refreshError: false });
+          setLoadedSnapshotId(page.snapshotId);
+          const expectedSnapshot = restoredSnapshotRef.current;
+          if (expectedSnapshot !== null) {
+            restoredSnapshotRef.current = null;
+            if (page.snapshotId !== expectedSnapshot) {
+              setPaginationNotice(
+                "The committed Library snapshot changed. Pagination restarted at page 1.",
+              );
+            }
+          }
           setExplorerSnapshot({
             rootId: page.rootId,
             snapshotId: page.snapshotId,
@@ -1032,6 +1096,231 @@ function ConnectedLibraryPage({
     setPagePosition(previousPosition);
   };
 
+  useEffect(() => {
+    latestLibraryState.current = {
+      rootId: selectedRootId,
+      view,
+      searchDraft,
+      cursorHistory,
+      pagePosition,
+      snapshotId: loadedSnapshotId,
+      scroll: latestScrollRef.current,
+      focus: focusTargetRef.current,
+    };
+    if (shellSession === null || latestLibraryState.current === null) return;
+    shellSession.setLibrary({
+      ...latestLibraryState.current,
+      scroll: latestScrollRef.current,
+      focus: focusTargetRef.current,
+    });
+  }, [
+    cursorHistory,
+    loadedSnapshotId,
+    pagePosition,
+    searchDraft,
+    selectedRootId,
+    shellSession,
+    view,
+  ]);
+
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>(".main-content");
+    const onScroll = () => {
+      latestScrollRef.current = captureScrollSnapshot();
+      if (shellSession !== null && latestLibraryState.current !== null) {
+        shellSession.setLibrary({
+          ...latestLibraryState.current,
+          scroll: latestScrollRef.current,
+          focus: focusTargetRef.current,
+        });
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    main?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      main?.removeEventListener("scroll", onScroll);
+      if (shellSession !== null && latestLibraryState.current !== null) {
+        latestScrollRef.current = captureScrollSnapshot();
+        shellSession.setLibrary({
+          ...latestLibraryState.current,
+          scroll: latestScrollRef.current,
+          focus: focusTargetRef.current,
+        });
+      }
+    };
+  }, [shellSession]);
+
+  useEffect(() => {
+    if (shell === null || navigation === null) return;
+    if (previousNavigationKey.current === navigation.key) return;
+    previousNavigationKey.current = navigation.key;
+    if (navigation.navigationType === "POP") {
+      const saved = shell.session.library;
+      if (!pluginsView && saved?.focus) {
+        returnFocusPending.current = saved.focus;
+        returnScrollRef.current = saved.scroll;
+        restoredScrollApplied.current = false;
+      } else if (pluginsView) {
+        returnFocusPending.current = null;
+        returnScrollRef.current = saved?.scroll ?? null;
+        restoredScrollApplied.current = false;
+      }
+    }
+  }, [navigation, pluginsView, shell]);
+
+  useEffect(() => {
+    if (shell === null) return;
+    const snapshot = returnScrollRef.current;
+    if (
+      !restoredScrollApplied.current &&
+      snapshot !== null &&
+      navigation?.navigationType === "POP" &&
+      pageState.kind === "ready"
+    ) {
+      restoreScrollSnapshot(snapshot);
+      restoredScrollApplied.current = true;
+    }
+
+    const target = returnFocusPending.current;
+    if (target === null) return;
+
+    let element: HTMLElement | null;
+    if (target.kind === "record-open") {
+      if (pageState.kind === "loading" && consoleState !== "disabled") return;
+      element =
+        pageState.kind === "ready" ? findRecordLink(target.locationId) : null;
+    } else if (target.kind === "plugins-jump") {
+      if (statusState.kind !== "ready" || resolvedRootId === null) return;
+      element = document.getElementById("library-plugins-jump");
+    } else {
+      element = document.getElementById(target.elementId);
+    }
+
+    if (element !== null) {
+      if (snapshot !== null) restoreScrollSnapshot(snapshot);
+      element.focus({ preventScroll: true });
+      if (snapshot !== null) restoreScrollSnapshot(snapshot);
+      returnFocusPending.current = null;
+      return;
+    }
+
+    if (
+      target.kind === "record-open" &&
+      (pageState.kind !== "loading" || consoleState === "disabled")
+    ) {
+      const heading =
+        document.getElementById("library-list-title") ??
+        document.getElementById("library-no-matches") ??
+        document.getElementById("library-empty-title") ??
+        document.getElementById("library-error-title") ??
+        document.getElementById("library-disabled-title");
+      if (heading !== null) {
+        heading.focus({ preventScroll: true });
+        returnFocusPending.current = null;
+      }
+    }
+  }, [
+    consoleState,
+    navigation,
+    pageState,
+    pluginsView,
+    resolvedRootId,
+    shell,
+    statusState,
+  ]);
+
+  useEffect(() => {
+    if (shell === null || !pluginsView || statusState.kind === "loading") {
+      return;
+    }
+    const entry = shell.navigation;
+    if (!(
+      entry.navigationType === "PUSH" ||
+      entry.navigationType === "POP" ||
+      entry.initial
+    )) {
+      return;
+    }
+    const focusKey = `${entry.key}:${entry.navigationType}`;
+    if (lastPluginFocusKey.current === focusKey) return;
+    const heading = document.getElementById("plugin-explorer-title");
+    if (heading === null) return;
+    lastPluginFocusKey.current = focusKey;
+    heading.focus({ preventScroll: true });
+  }, [pageState, pluginsView, resolvedRootId, shell, statusState]);
+
+  useEffect(() => {
+    if (setShellStatusCallback === null) return;
+    if (statusState.kind === "loading") {
+      setShellStatusCallback({
+        rootLabel: null,
+        rootDetail: null,
+        lastScanAt: null,
+        state: "loading",
+      });
+      return;
+    }
+    if (statusState.kind === "error") {
+      setShellStatusCallback({
+        rootLabel: null,
+        rootDetail: null,
+        lastScanAt: null,
+        state: "unavailable",
+      });
+      return;
+    }
+    const currentStatuses = statusState.statuses;
+    if (currentStatuses.length === 0 || resolvedRootId === null) {
+      setShellStatusCallback({
+        rootLabel: "No scan roots",
+        rootDetail: "Add a folder in Preferences",
+        lastScanAt: null,
+        state: "idle",
+      });
+      return;
+    }
+    const status = currentStatuses.find(
+      (candidate) => candidate.root.id === resolvedRootId,
+    );
+    if (status === undefined) return;
+    const duplicateName =
+      currentStatuses.filter(
+        (candidate) => candidate.root.displayName === status.root.displayName,
+      ).length > 1;
+    setShellStatusCallback({
+      rootLabel: duplicateName
+        ? `${status.root.displayName} (${status.root.canonicalPath})`
+        : status.root.displayName,
+      rootDetail: `${status.root.enabled ? "enabled" : "disabled"} · ${
+        status.root.mode === "driveVirtual" ? "virtual drive" : "local folder"
+      } · ${formatAvailability(status.root.availability)}`,
+      lastScanAt: status.lastSuccessfulScanAt,
+      state:
+        status.root.availability === "unavailable"
+          ? "unavailable"
+          : status.state === "queued" || status.state === "running"
+            ? "working"
+            : "ready",
+    });
+  }, [resolvedRootId, setShellStatusCallback, statusState]);
+
+  const persistLibraryMemory = (focus?: LibraryFocusTarget) => {
+    if (focus !== undefined) focusTargetRef.current = focus;
+    latestScrollRef.current = captureScrollSnapshot();
+    if (shellSession !== null && latestLibraryState.current !== null) {
+      shellSession.setLibrary({
+        ...latestLibraryState.current,
+        scroll: latestScrollRef.current,
+        focus: focusTargetRef.current,
+      });
+    }
+  };
+
+  const rememberPluginsJump = () => {
+    persistLibraryMemory({ kind: "plugins-jump" });
+  };
+
   if (consoleState === "disabled") {
     return <LibraryIntegrationDisabled variant="feature-disabled" />;
   }
@@ -1046,7 +1335,9 @@ function ConnectedLibraryPage({
       >
         <p className="eyebrow">Committed file locations</p>
         <div aria-hidden="true" className="library-loading-frame" />
-        <h2 id="library-loading-title">Loading your library</h2>
+        <h2 id="library-loading-title" tabIndex={-1}>
+          Loading your library
+        </h2>
         <p aria-live="polite" className="library-loading-copy" role="status">
           Reading committed results and scan status…
         </p>
@@ -1132,15 +1423,15 @@ function ConnectedLibraryPage({
           </h2>
           <div className="library-jumps">
             {selectedStatus && (
-              <button
-                type="button"
-                onClick={() =>
-                  document.getElementById("plugin-explorer-title")?.focus()
-                }
+              <Link
+                className="library-jumps__link"
+                id="library-plugins-jump"
+                onClick={rememberPluginsJump}
+                to="/library?view=plugins"
               >
                 <PluginSignalIcon className="app-icon app-icon--small" />
                 Plugins
-              </button>
+              </Link>
             )}
             <button
               type="button"
@@ -1246,7 +1537,9 @@ function ConnectedLibraryPage({
         >
           <AlertFrameIcon className="library-state-panel__icon" />
           <div role="alert">
-            <h2 id="library-error-title">Library results unavailable</h2>
+            <h2 id="library-error-title" tabIndex={-1}>
+              Library results unavailable
+            </h2>
             <p>
               The committed list could not be read. No files were marked
               missing.
@@ -1312,7 +1605,9 @@ function ConnectedLibraryPage({
             aria-labelledby="library-no-matches"
           >
             <SearchFrameIcon className="library-state-panel__icon" />
-            <h2 id="library-no-matches">No matching projects</h2>
+            <h2 id="library-no-matches" tabIndex={-1}>
+              No matching projects
+            </h2>
             <p>Try another name, folder or file status.</p>
             <button
               className="library-button library-button--secondary"
@@ -1336,7 +1631,7 @@ function ConnectedLibraryPage({
             ) : (
               <FolderSearchIcon className="library-state-panel__icon" />
             )}
-            <h2 id="library-empty-title">
+            <h2 id="library-empty-title" tabIndex={-1}>
               {rootUnavailable
                 ? "A scan root is unavailable"
                 : "No committed files yet"}
@@ -1439,6 +1734,12 @@ function ConnectedLibraryPage({
                 )}
                 duplicateDisplayNames={duplicateDisplayNames}
                 key={record.locationId}
+                onOpenProject={() =>
+                  persistLibraryMemory({
+                    kind: "record-open",
+                    locationId: record.locationId,
+                  })
+                }
                 record={record}
               />
             ))}
@@ -1475,6 +1776,30 @@ function ConnectedLibraryPage({
         <PluginExplorerPanel
           key={`${resolvedRootId}:${selectedStatus.root.enabled}:${selectedStatus.root.mode}`}
           adapter={adapter}
+          expanded={
+            pluginsView &&
+            ((explorerSnapshot?.rootId === resolvedRootId &&
+              explorerSnapshot.snapshotId !== "no-page") ||
+              pageState.kind === "error")
+          }
+          onExpandedChange={(next) => {
+            if (next) {
+              void navigate("/library?view=plugins");
+              return;
+            }
+            const origin = shell?.session.originForCurrent() ?? null;
+            const originIsLibraryList =
+              origin !== null &&
+              origin.pathname.toLowerCase().replace(/\/+$/, "") ===
+                "/library" &&
+              new URLSearchParams(origin.search).get("view")?.toLowerCase() !==
+                "plugins";
+            if (originIsLibraryList) {
+              void navigate(-1);
+              return;
+            }
+            void navigate("/library", { replace: true });
+          }}
           rootId={resolvedRootId}
           rootLabel={selectedStatus.root.displayName}
           sourceSnapshotId={
@@ -1483,6 +1808,51 @@ function ConnectedLibraryPage({
               : "no-page"
           }
         />
+      )}
+      {pluginsView && (selectedStatus === null || resolvedRootId === null) && (
+        <section
+          aria-labelledby="plugin-explorer-title"
+          className="library-results plugin-explorer"
+          data-plugin-view="unavailable-root"
+        >
+          <div className="library-results__heading">
+            <div>
+              <h2 id="plugin-explorer-title" tabIndex={-1}>
+                Plugin Explorer
+              </h2>
+            </div>
+          </div>
+          {statusState.kind === "loading" && (
+            <p aria-busy="true" role="status">
+              Loading scan roots…
+            </p>
+          )}
+          {statusState.kind === "error" && (
+            <p role="alert">
+              Scan roots could not be read. Open Preferences to review your
+              folders.
+            </p>
+          )}
+          {statusState.kind === "ready" && (
+            <>
+              <p>
+                No scan root is selected. Add a folder in Preferences, then scan
+                it in Library to inspect saved plugin references.
+              </p>
+              <p className="library-state-panel__actions">
+                <Link className="inline-action" to="/preferences">
+                  Open Preferences
+                </Link>{" "}
+                <Link
+                  className="library-button library-button--secondary"
+                  to="/library"
+                >
+                  Open Library
+                </Link>
+              </p>
+            </>
+          )}
+        </section>
       )}
 
       <ScanStatusPanel
@@ -1846,17 +2216,29 @@ function ScanStatusCard({
   );
 }
 
+function findRecordLink(locationId: string): HTMLElement | null {
+  const links = document.querySelectorAll<HTMLElement>(
+    "[data-return-location]",
+  );
+  for (const link of links) {
+    if (link.dataset["returnLocation"] === locationId) return link;
+  }
+  return null;
+}
+
 function LibraryRecord({
   adapter,
   sourceSnapshotId,
   sourceEligible,
   duplicateDisplayNames,
+  onOpenProject,
   record,
 }: {
   readonly adapter: LibraryScanAdapter;
   readonly sourceSnapshotId: string;
   readonly sourceEligible: boolean;
   readonly duplicateDisplayNames: ReadonlySet<string>;
+  readonly onOpenProject: () => void;
   readonly record: PublishedFileLocation;
 }) {
   const rootLabel = duplicateDisplayNames.has(record.rootDisplayName)
@@ -1910,6 +2292,8 @@ function LibraryRecord({
           <Link
             aria-label={`Open project ${record.fileName}`}
             className="library-button library-button--secondary"
+            data-return-location={record.locationId}
+            onClick={onOpenProject}
             to={`/project/${encodeURIComponent(record.projectFileId)}?location=${encodeURIComponent(record.locationId)}`}
           >
             Open project

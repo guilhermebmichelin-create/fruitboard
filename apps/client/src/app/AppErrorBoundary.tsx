@@ -1,4 +1,5 @@
 import { Component, useEffect, type ReactNode } from "react";
+import { ProjectDetailCorner } from "../project-detail/icons";
 
 interface AppErrorBoundaryProps {
   readonly children: ReactNode;
@@ -14,14 +15,17 @@ export function SafeApplicationError() {
   }, []);
 
   return (
-    <main className="fatal-error">
+    <main aria-labelledby="fatal-error-title" className="fatal-error">
       <section
         aria-labelledby="fatal-error-title"
-        className="fatal-error__panel"
+        className="fatal-error__panel shell-state-frame projected-frame"
         role="alert"
       >
+        <ProjectDetailCorner className="projected-frame__corner" />
         <p className="eyebrow">Application error</p>
-        <h1 id="fatal-error-title">Fruitboard needs to restart</h1>
+        <h1 id="fatal-error-title" tabIndex={-1}>
+          Fruitboard needs to restart
+        </h1>
         <p>The current view stopped safely. Restart Fruitboard to continue.</p>
       </section>
     </main>
