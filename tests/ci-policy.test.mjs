@@ -56,7 +56,7 @@ test("workflow permissions and third-party execution fail closed", () => {
   const approvedActionReferences = new Set([
     "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-    "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+    "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
     "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
   ]);
   assert.ok(actionReferences.length > 0);
@@ -86,7 +86,7 @@ test("workflow permissions and third-party execution fail closed", () => {
 test("security workflows stay pinned, read-only, and informational", () => {
   const approvedSecurityActionReferences = new Set([
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-    "actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294",
+    "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec",
     "github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
     "github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
   ]);
