@@ -698,6 +698,70 @@ under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 
+## PP-3 slice 3 preregistration: mixer effects, routing and nested plugins
+
+Status: **Design preregistration only (2026-12-16); no new FLP, no changed
+bytes, no fixture approval.** Parent design:
+`docs/review/mixer-effects-routing-nested-plugins/README.md` with the fixture
+gate in `docs/review/mixer-effects-routing-nested-plugins/fixture-plan.md`.
+PP-3 slice order follows the owner decision recorded in
+`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
+voice call): slice 3 is mixer effects/routing/nested plugins. This section
+only records the candidacy of already-approved files for that slice.
+
+No existing corpus file carries GUI-registered effect, routing, send or
+nesting expectations, so no existing file qualifies a positive or an
+extracted-zero slice-3 assertion. The preregistered files below are
+complete-section framing inputs, binding-precedent inputs,
+refusal-behavior inputs and cross-field distinction controls only (exact
+bytes and hashes recorded in their sections above, unchanged by this PR):
+
+- F18 `FIX-FL2026-MIXER-DEFAULT.flp`: untouched-mixer empty-slot baseline
+  and complete eighteen-record framing; populated-slot grammar refused.
+- F19 `FIX-FL2026-MIXER-NAMES.flp`: names bind by section ordinal only;
+  name presence never qualifies occupancy, identity, routing or nesting.
+- F20 `FIX-FL2026-MIXER-DUPLICATE.flp`: duplicate labels stay separate
+  records; label reuse never becomes effect identity.
+- F21 `FIX-FL2026-MIXER-SPECIAL.flp`: Master/Current names and records never
+  enter ordinary slot/effect/routing/send summaries.
+- F11 `FIX-FL2026-MIN.flp`: default-mixer framing input; absent populated
+  slots stay `unavailable`, never extracted zero.
+- F13 `FIX-FL2026-PATTERNS.flp`: Playlist reuse never multiplies tallies.
+- `FB5530-Mixer.flp`: the GUI routing fact ("Sampler routed to Insert 1")
+  stays GUI-only; no byte binding is inferred.
+- `FB5530-Plugin.flp`: the channel `3x Osc` generator is never a slot
+  effect or a nested plugin.
+- F12/F14/F15/F22 generator fixtures: channel labels/classes never supply
+  slot effect identity; mixer slots never supply instrument names.
+- F16/F24-F38 note series and F23/F39-F48 automation series: note and clip
+  bytes are never effect/routing/send sources; event-213 state stays opaque.
+- F07-F10 robustness derivatives: typed failure/partial discipline that
+  slot/routing/nesting length handling must follow.
+- FB supplements (`FB4922-*`, remaining `FB5530-*`): era-framing context for
+  25.1.3.4922 and 26.1.0.5530 with five-field GUI observations only; no
+  slice-3 assertions.
+
+Independent GUI expectations (frozen, hash-pinned, unchanged by this PR)
+that bound the distinction controls: `mixer-insert-expectations.json` and
+`cross-build-399-expectations.json`.
+
+Limits of these candidates: no loaded effect, no routing edit, no send
+assignment, no nested container, no populated slot-selector value, no
+channel-binding byte, no other builds/eras/PPQs, and no extracted-zero
+semantics. They supply framing/distinction/refusal controls, not the
+slice-3 grammar.
+
+Still needed (pending the separate FL20-23 owner-inventory thread; do not
+re-search the PC for `.flp` files): per era that supports mixer inserts (at
+minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second 26.x
+representative the inventory surfaces), one mixer-varied genuine save plus
+one untouched-mixer control. No era
+fixture is claimed, hashed or approved by this PR. Each future fixture needs
+its own preregistered recipe, matching-build GUI oracle, sanitation/digest
+review and exact owner approval under
+[the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
+corpus addition.
+
 ## Corpus boundary
 
 F02 and F03 are explicitly owner-recorded `not covered`; no absent-tempo or zero-channel behavior has been tested for those versions. F12 contains one explicit path to the generated silent sample; the other genuine saves have no sample reference. The merged parser spike PR #169 parsed the original nine fixtures read-only. After fixture PR #170 merged, the [F12 follow-up](../../docs/research/parser-spike-138-f12-result-20260928.md) parsed all ten with SHA-256 checked before and after every run. PR #185 added F13; PR #201 added F14; PR #268 added F15; PR291 added F16/F17; PR299 added F18-F21. Issue #322 adds F23's GUI-observed automation case with conservative current-parser refusal. The supervised corpus is configured to exercise forty-six files, including F24-F30, F31-F38, F39-F42, F43-F45 and F46-F48; updated-head CI must verify these inputs. PR320 integrates the approved F22 three-Sampler fixture while retaining F23. Recheck each SHA-256 before and after future parser runs, keep the original bytes read-only, and name the coverage gaps in the result. Tests must never enumerate the owner's real project roots.
