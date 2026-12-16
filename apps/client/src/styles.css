@@ -8038,3 +8038,62 @@ button.library-status-chip {
 .board-stages-list .scan-roots-item + .scan-roots-item {
   border-block-start: var(--border-width-guide) solid var(--seam);
 }
+
+/* Board lanes join into one 2px frame with dashed internal divisions;
+   cards carry a 10px radius, 2px ink outline and hard 3px shadow. */
+.board-columns {
+  gap: 0;
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: var(--radius-module);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.board-column {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.board-column + .board-column {
+  border-inline-start: var(--border-width-division) dashed var(--secondary);
+}
+
+.board-card {
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 0.1875rem 0 var(--ink);
+}
+
+/* Library strips keep a 58px minimum on shared rules; Detail fact rows
+   keep 40px rows. */
+.library-record-item {
+  min-block-size: 3.625rem;
+}
+
+.project-detail-facts > div {
+  min-block-size: var(--control-size-compact);
+}
+
+/* Remaining bare fields share the recessed field edge, including the
+   plugin explorer search and Board tag/rename inputs. */
+.plugin-explorer__search input,
+.board-field input,
+.scan-roots-rename input,
+.board-stage-add input,
+.board-stage-rename input {
+  min-block-size: 2.625rem;
+  border: var(--border-width-outline) solid var(--secondary);
+  border-radius: var(--radius-input);
+  background: var(--inset);
+  color: var(--ink);
+}
+
+.plugin-explorer__search input:hover,
+.board-field input:hover,
+.scan-roots-rename input:hover,
+.board-stage-add input:hover,
+.board-stage-rename input:hover {
+  border-color: var(--ink);
+}
