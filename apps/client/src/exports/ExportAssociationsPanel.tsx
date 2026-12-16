@@ -8,6 +8,11 @@ import {
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { channelLabel } from "../library/projectDetails";
 import {
+  ExportPlaybackPlayer,
+  type ExportPlayerStatus,
+  type ExportPlayerTerminalKind,
+} from "./ExportPlaybackPlayer";
+import {
   ExportAssociationsError,
   type ExportAssociationPage,
   type ExportAssociationSummary,
@@ -185,6 +190,58 @@ function actionErrorCopy(action: RowAction, error: unknown): string {
   }
 }
 
+type PlaybackNoticeKind = ExportPlayerTerminalKind | "unavailable";
+
+interface PlaybackNotice {
+  readonly associationId: string;
+  readonly kind: PlaybackNoticeKind;
+}
+
+/**
+ * Fixed terminal copy (#507): no error text, path, token, or media metadata
+ * may alter these strings. Announcements reuse the same closed copy with the
+ * bounded display label prefixed.
+ */
+const PLAYBACK_NOTICE_COPY: Readonly<Record<PlaybackNoticeKind, string>> = {
+  finished: "Playback finished.",
+  changed:
+    "This export changed or became unavailable, so playback stopped. Review the latest state and re-confirm the changed file before playing again. Nothing was modified.",
+  unavailable:
+    "Playback is unavailable right now. Nothing was changed. Try again later.",
+  error:
+    "Playback could not start or continue. The export may have changed or become unavailable. Nothing was modified.",
+  expired:
+    "The playback session expired, so playback stopped. Press Play to start a fresh session.",
+};
+
+function playbackAnnouncement(kind: PlaybackNoticeKind, label: string): string {
+  switch (kind) {
+    case "finished":
+      return `${label} playback finished.`;
+    case "changed":
+      return `${label} playback stopped because the export changed or became unavailable. Review the latest state and re-confirm before playing again.`;
+    case "unavailable":
+      return `${label} playback is unavailable right now. Nothing was changed.`;
+    case "expired":
+      return `${label} playback session expired. Press Play to start a fresh session.`;
+    case "error":
+      return `${label} playback could not start or continue.`;
+  }
+}
+
+function mintFailureNoticeKind(error: unknown): PlaybackNoticeKind {
+  const code = errorCode(error);
+  if (code === "conflict") return "changed";
+  if (
+    code === "unavailable" ||
+    code === "not_found" ||
+    code === "access_denied"
+  ) {
+    return "unavailable";
+  }
+  return "error";
+}
+
 function gateCopy(item: ExportAssociationSummary): string {
   if (item.state === "suggested") return "Likely match - not confirmed";
   if (item.state === "rejected") return "Rejected - not suggested again";
@@ -307,11 +364,17 @@ export function ExportAssociationsPanel({
   const [playback, setPlayback] = useState<{
     readonly associationId: string;
     readonly session: PlaybackSession;
+    readonly expectedFingerprint: string;
+    readonly target: ExportAssociationSummary;
+    readonly projectFileId: string;
+    readonly rootId: string;
   } | null>(null);
   const [playbackWorkingId, setPlaybackWorkingId] = useState<string | null>(
     null,
   );
-  const [playbackErrorId, setPlaybackErrorId] = useState<string | null>(null);
+  const [playbackNotice, setPlaybackNotice] = useState<PlaybackNotice | null>(
+    null,
+  );
   const mounted = useRef(true);
   const requestSequence = useRef(0);
   const actionSequence = useRef(0);
@@ -343,6 +406,24 @@ export function ExportAssociationsPanel({
         void adapter.stopPlaybackSession(sessionId).catch(() => undefined);
       }
     };
+  }, [adapter]);
+
+  // Window destruction / renderer teardown (A8): revoke best-effort on
+  // pagehide and fence any late response. The native session expiry is the
+  // backstop when this cannot run.
+  useEffect(() => {
+    const onPageHide = () => {
+      playbackSequence.current += 1;
+      const sessionId = activeSessionId.current;
+      activeSessionId.current = null;
+      setPlayback(null);
+      setPlaybackWorkingId(null);
+      if (sessionId !== null && adapter !== undefined) {
+        void adapter.stopPlaybackSession(sessionId).catch(() => undefined);
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
   }, [adapter]);
 
   const focusHeading = useCallback((): HTMLElement | null => {
@@ -440,13 +521,184 @@ export function ExportAssociationsPanel({
     }
   };
 
+  const stopPlayback = useCallback(
+    async (sessionId: string, notice: PlaybackNotice | null = null) => {
+      playbackSequence.current += 1;
+      if (activeSessionId.current === sessionId) {
+        activeSessionId.current = null;
+      }
+      // Only clear the mounted player when it is still this session; a
+      // newer explicit activation must never be overwritten by a late stop.
+      setPlayback((current) =>
+        current?.session.sessionId === sessionId ? null : current,
+      );
+      setPlaybackWorkingId(null);
+      setPlaybackNotice(notice);
+      if (adapter !== undefined) {
+        try {
+          await adapter.stopPlaybackSession(sessionId);
+        } catch {
+          // The native session also expires on its own; clearing the
+          // player above is the user-visible outcome either way.
+        }
+      }
+    },
+    [adapter],
+  );
+
+  /**
+   * Focus is restored to the card's Play button only when it was inside the
+   * ending player (or already lost to the document body). State updates
+   * triggered from elsewhere never move focus (see the #507 UI definition).
+   */
+  const focusWasInPlayer = useCallback((associationId: string): boolean => {
+    const active = document.activeElement;
+    if (
+      active === null ||
+      active === document.body ||
+      active === document.documentElement
+    ) {
+      return true;
+    }
+    const region = document.getElementById(`export-player-${associationId}`);
+    return region !== null && region.contains(active);
+  }, []);
+
+  const endPlaybackSession = useCallback(
+    (
+      sessionId: string,
+      associationId: string,
+      notice: PlaybackNotice | null,
+      announcementText: string | null,
+    ) => {
+      const restoreFocus = focusWasInPlayer(associationId);
+      const request = restoreFocus ? prepareFocus() : null;
+      if (announcementText !== null) setAnnouncement(announcementText);
+      void stopPlayback(sessionId, notice).then(() => {
+        request?.(
+          () =>
+            buttonRefs.current.get(`${associationId}:play`) ?? focusHeading(),
+          () => mounted.current,
+        );
+      });
+    },
+    [focusHeading, focusWasInPlayer, prepareFocus, stopPlayback],
+  );
+
+  const handlePlayerStop = useCallback(
+    (sessionId: string) => {
+      if (
+        playback?.session.sessionId !== sessionId ||
+        activeSessionId.current !== sessionId
+      ) {
+        void stopPlayback(sessionId);
+        return;
+      }
+      endPlaybackSession(
+        sessionId,
+        playback.associationId,
+        null,
+        "Playback stopped.",
+      );
+    },
+    [endPlaybackSession, playback, stopPlayback],
+  );
+
+  const handlePlayerTerminal = useCallback(
+    (sessionId: string, kind: ExportPlayerTerminalKind) => {
+      if (
+        playback?.session.sessionId !== sessionId ||
+        activeSessionId.current !== sessionId
+      ) {
+        return;
+      }
+      const label = channelLabel(playback.target.exportDisplayFilename);
+      endPlaybackSession(
+        sessionId,
+        playback.associationId,
+        { associationId: playback.associationId, kind },
+        playbackAnnouncement(kind, label),
+      );
+    },
+    [endPlaybackSession, playback],
+  );
+
+  const handlePlayerStatus = useCallback(
+    (status: Exclude<ExportPlayerStatus, "starting">) => {
+      if (playback === null) return;
+      const label = channelLabel(playback.target.exportDisplayFilename);
+      setAnnouncement(
+        status === "playing"
+          ? `${label} is playing.`
+          : status === "paused"
+            ? `${label} paused.`
+            : `${label} is ready to play.`,
+      );
+    },
+    [playback],
+  );
+
+  // Changed/unavailable fence (A3/A8): a refresh, removal, or project/root
+  // prop change that invalidates the playing target stops playback with
+  // fixed changed copy. This effect only ever stops; it never mints,
+  // confirms, or plays.
+  useEffect(() => {
+    if (playback === null) return;
+    let invalid =
+      playback.projectFileId !== projectFileId || playback.rootId !== rootId;
+    if (!invalid && state.kind === "ready") {
+      const current = state.page.items.find(
+        (item) => item.id === playback.associationId,
+      );
+      invalid =
+        current === undefined ||
+        current.fingerprint !== playback.expectedFingerprint ||
+        current.state !== "confirmed" ||
+        current.playbackGate !== "confirmed_current" ||
+        current.presence !== "present" ||
+        current.replacement !== null;
+    } else if (!invalid) {
+      invalid = true;
+    }
+    if (!invalid) return;
+    // Deferred one tick: the fence reacts to a committed render, and the
+    // session guard in the terminal handler rejects stale firings.
+    const timer = window.setTimeout(() => {
+      handlePlayerTerminal(playback.session.sessionId, "changed");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [handlePlayerTerminal, playback, projectFileId, rootId, state]);
+
   // Explicit playback activation only (A8): no session exists and no
   // media source is attached before this click handler runs.
   const playExport = async (item: ExportAssociationSummary) => {
     if (adapter === undefined) return;
+    const label = channelLabel(item.exportDisplayFilename);
+    // Reserve click order before the first await (Dots 7758244589): a
+    // newer Play click that lands while this click's teardown of the
+    // previous session is still pending gets a newer sequence, and this
+    // older click is fenced out when its teardown resolves instead of
+    // replacing the newer player by response order.
     const sequence = ++playbackSequence.current;
+    // Replacement: explicitly end any previous player's session first.
+    const previousSessionId = activeSessionId.current;
+    if (previousSessionId !== null) {
+      activeSessionId.current = null;
+      setPlayback(null);
+      try {
+        await adapter.stopPlaybackSession(previousSessionId);
+      } catch {
+        // The native side also revokes the superseded session on mint.
+      }
+      if (!mounted.current || sequence !== playbackSequence.current) {
+        return;
+      }
+    }
+    const request = prepareFocus();
+    setPlaybackNotice((current) =>
+      current?.associationId === item.id ? null : current,
+    );
     setPlaybackWorkingId(item.id);
-    setPlaybackErrorId(null);
     try {
       const session = await adapter.createPlaybackSession(
         item.id,
@@ -465,35 +717,31 @@ export function ExportAssociationsPanel({
         return;
       }
       activeSessionId.current = session.sessionId;
-      setPlayback({ associationId: item.id, session });
+      setPlayback({
+        associationId: item.id,
+        session,
+        expectedFingerprint: item.fingerprint,
+        target: item,
+        projectFileId,
+        rootId,
+      });
       setPlaybackWorkingId(null);
-      setAnnouncement(
-        `${channelLabel(item.exportDisplayFilename)} is ready to play.`,
+      request(
+        () => document.getElementById(`export-player-toggle-${item.id}`),
+        () => mounted.current && sequence === playbackSequence.current,
       );
-    } catch {
+    } catch (error) {
       if (!mounted.current || sequence !== playbackSequence.current) return;
       setPlaybackWorkingId(null);
-      setPlaybackErrorId(item.id);
+      const kind = mintFailureNoticeKind(error);
+      setPlaybackNotice({ associationId: item.id, kind });
+      setAnnouncement(playbackAnnouncement(kind, label));
+      request(
+        () => buttonRefs.current.get(`${item.id}:play`) ?? focusHeading(),
+        () => mounted.current && sequence === playbackSequence.current,
+      );
     }
   };
-
-  const stopPlayback = useCallback(
-    async (sessionId: string) => {
-      playbackSequence.current += 1;
-      activeSessionId.current = null;
-      setPlayback(null);
-      setPlaybackWorkingId(null);
-      if (adapter !== undefined) {
-        try {
-          await adapter.stopPlaybackSession(sessionId);
-        } catch {
-          // The native session also expires on its own; clearing the
-          // player above is the user-visible outcome either way.
-        }
-      }
-    },
-    [adapter],
-  );
 
   const loadCandidates = useCallback(
     async (cursor: string | null, append: boolean): Promise<void> => {
@@ -624,6 +872,12 @@ export function ExportAssociationsPanel({
       message: workingMessage,
     });
     try {
+      // Removing the playing association ends its session first (A8); the
+      // refresh fence below covers every other invalidation path.
+      if (action === "remove" && playback?.associationId === item.id) {
+        await stopPlayback(playback.session.sessionId);
+        if (!mounted.current || actionSequence.current !== sequence) return;
+      }
       if (action === "confirm") {
         await adapter.confirmAssociation(item.id, item.fingerprint);
       } else if (action === "reject") {
@@ -864,6 +1118,12 @@ export function ExportAssociationsPanel({
               {actionError}
             </p>
           )}
+          {/* Changed/unavailable notices also render here when the target
+              card left the Confirmed group (re-confirmation, history). */}
+          {playbackNotice !== null &&
+            !confirmed.some(
+              (item) => item.id === playbackNotice.associationId,
+            ) && <PlaybackNoticeText notice={playbackNotice} />}
 
           {items.length === 0 && (
             <div
@@ -958,50 +1218,47 @@ export function ExportAssociationsPanel({
                     </p>
                     {item.playbackGate === "confirmed_current" &&
                       (playback?.associationId === item.id ? (
+                        <ExportPlaybackPlayer
+                          onPlayerStatus={handlePlayerStatus}
+                          onStopPlayback={handlePlayerStop}
+                          onTerminalPlayback={handlePlayerTerminal}
+                          session={playback.session}
+                          target={playback.target}
+                        />
+                      ) : (
                         <>
-                          <audio
-                            aria-label={`Playback for ${channelLabel(item.exportDisplayFilename)}`}
-                            controls
-                            onEnded={() =>
-                              void stopPlayback(playback.session.sessionId)
-                            }
-                            onError={() => {
-                              setPlaybackErrorId(item.id);
-                              void stopPlayback(playback.session.sessionId);
-                            }}
-                            preload="none"
-                            src={playback.session.mediaSrc}
-                          />
+                          <p className="export-associations__meta">
+                            Player target:{" "}
+                            <bdi>
+                              {channelLabel(item.exportDisplayFilename)}
+                            </bdi>{" "}
+                            for project{" "}
+                            <bdi>
+                              {channelLabel(item.projectDisplayFilename)}
+                            </bdi>{" "}
+                            | Confirmed
+                          </p>
                           <button
-                            aria-label={`Stop playback of ${channelLabel(item.exportDisplayFilename)}`}
+                            aria-label={`Play export ${channelLabel(item.exportDisplayFilename)}`}
                             className="library-button library-button--secondary"
-                            onClick={() =>
-                              void stopPlayback(playback.session.sessionId)
-                            }
+                            disabled={disabled || playbackWorkingId !== null}
+                            onClick={() => void playExport(item)}
+                            ref={(button) => {
+                              const key = `${item.id}:play`;
+                              if (button === null)
+                                buttonRefs.current.delete(key);
+                              else buttonRefs.current.set(key, button);
+                            }}
                             type="button"
                           >
-                            Stop playback
+                            {playbackWorkingId === item.id
+                              ? "Preparing playback..."
+                              : "Play export"}
                           </button>
                         </>
-                      ) : (
-                        <button
-                          aria-label={`Play export ${channelLabel(item.exportDisplayFilename)}`}
-                          className="library-button library-button--secondary"
-                          disabled={disabled || playbackWorkingId !== null}
-                          onClick={() => void playExport(item)}
-                          type="button"
-                        >
-                          {playbackWorkingId === item.id
-                            ? "Preparing playback..."
-                            : "Play export"}
-                        </button>
                       ))}
-                    {playbackErrorId === item.id && (
-                      <p className="library-inline-error" role="alert">
-                        Playback could not start or continue. The export may
-                        have changed or become unavailable. Nothing was
-                        modified.
-                      </p>
+                    {playbackNotice?.associationId === item.id && (
+                      <PlaybackNoticeText notice={playbackNotice} />
                     )}
                     <button
                       aria-label={`Remove association ${channelLabel(item.exportDisplayFilename)}`}
@@ -1254,6 +1511,17 @@ export function ExportAssociationsPanel({
         </>
       )}
     </div>
+  );
+}
+
+function PlaybackNoticeText({ notice }: { readonly notice: PlaybackNotice }) {
+  if (notice.kind === "finished") {
+    return <p role="status">{PLAYBACK_NOTICE_COPY[notice.kind]}</p>;
+  }
+  return (
+    <p className="library-inline-error" role="alert">
+      {PLAYBACK_NOTICE_COPY[notice.kind]}
+    </p>
   );
 }
 

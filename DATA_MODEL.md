@@ -866,6 +866,14 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   ephemeral native memory, never persisted in any table. Applied
   forward-only with pre-migration backup and rollback on SQL failure
   (covered by the migration 023 rollback/backup-recovery test).
+- **Player slice (issue #507, no migration):** playback remains ephemeral by
+  design. The accessible desktop player consumes the #506 session commands
+  and stores no playback position, token, volume, or status in any table,
+  log, sync projection, or durable renderer storage; a restart renders the
+  idle confirmed card with no session, so nothing resumes. Changed or
+  unavailable targets are read from the existing association gate, presence,
+  fingerprint, and replacement fields; no schema field is added or altered
+  and migration 024 is not used by this slice.
 
 Mobile preview is a different asset/derivative, not a flag that uploads the
 desktop master.

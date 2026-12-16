@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -1084,7 +1091,16 @@ describe("ExportAssociationsPanel", () => {
   });
 
   it("mints no playback capability or audio source before explicit Play, then stops cleanly", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() =>
+      Promise.resolve(),
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+      () => undefined,
+    );
     const base = createFakeExportAssociationsAdapter({
+      // The fake session expiry uses the adapter clock; playback tests use
+      // the real wall clock the native session would report.
+      nowMs: () => Date.now(),
       associations: [
         makeAssociation({
           id: "assoc-play",
@@ -1112,6 +1128,13 @@ describe("ExportAssociationsPanel", () => {
     // No capability minted and no media element attached before activation.
     expect(adapter.createPlaybackSession).not.toHaveBeenCalled();
     expect(container.querySelector("audio")).toBeNull();
+    // The player target is displayed before playing.
+    expect(screen.getByText(/Player target:/).textContent).toContain(
+      "Song.wav",
+    );
+    expect(screen.getByText(/Player target:/).textContent).toContain(
+      "Song.flp",
+    );
     // Suggestions get no Play affordance.
     expect(
       screen.queryByRole("button", { name: "Play export Other.wav" }),
@@ -1132,6 +1155,12 @@ describe("ExportAssociationsPanel", () => {
     expect(audio.getAttribute("src")).toMatch(
       /fruitboard-media\.localhost\/play\?token=[0-9a-f]{64}$/,
     );
+    // The token appears only in the media element source, never as text.
+    expect(container.textContent).not.toMatch(/[0-9a-f]{64}/);
+    const pause = await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    expect(pause).toBeTruthy();
     await expectNoAxeViolations(container);
 
     await user.click(
@@ -1142,6 +1171,11 @@ describe("ExportAssociationsPanel", () => {
     });
     expect(adapter.stopPlaybackSession).toHaveBeenCalledTimes(1);
     expect(base.stoppedSessions()).toHaveLength(1);
+    // Focus returns to the card's Play button after Stop.
+    const playAgain = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(playAgain));
   });
 
   it("ends a pending activation that resolves after unmount without mounting the player", async () => {
@@ -1198,5 +1232,449 @@ describe("ExportAssociationsPanel", () => {
       expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late"),
     );
     expect(container.querySelector("audio")).toBeNull();
+  });
+
+  function stubMediaPlayback() {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() =>
+      Promise.resolve(),
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+      () => undefined,
+    );
+  }
+
+  function confirmedAssociation(overrides: {
+    readonly id: string;
+    readonly exportedAudioId: string;
+    readonly exportDisplayFilename: string;
+    readonly fingerprint?: string;
+  }) {
+    return makeAssociation({
+      id: overrides.id,
+      projectFileId: projectId,
+      exportedAudioId: overrides.exportedAudioId,
+      state: "confirmed",
+      exportDisplayFilename: overrides.exportDisplayFilename,
+      ...(overrides.fingerprint === undefined
+        ? {}
+        : { fingerprint: overrides.fingerprint }),
+    });
+  }
+
+  it("stops and revokes playback when a refresh changes the playing fingerprint", async () => {
+    stubMediaPlayback();
+    const original = confirmedAssociation({
+      id: "assoc-play",
+      exportedAudioId: "audio-play",
+      exportDisplayFilename: "Song.wav",
+    });
+    const changed = {
+      ...original,
+      fingerprint: TEST_FINGERPRINT_B,
+      updatedAtMs: 1_700_000_002_000,
+    };
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [original],
+    });
+    const adapter = spyAdapter(base);
+    let listCalls = 0;
+    adapter.listProjectAssociations.mockImplementation((id, cursor) => {
+      listCalls += 1;
+      return Promise.resolve(
+        makeAssociationPage(listCalls === 1 ? [original] : [changed]),
+      ).then((page) => {
+        void id;
+        void cursor;
+        return page;
+      });
+    });
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+
+    const recomputeButton = screen.getByRole("button", {
+      name: "Find likely matches",
+    });
+    await user.click(recomputeButton);
+
+    await waitFor(() => {
+      expect(container.querySelector("audio")).toBeNull();
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(
+      screen.getByText(/This export changed or became unavailable/),
+    ).toBeTruthy();
+    // No automatic remint or replay, and focus was not yanked from the
+    // recompute control that triggered the refresh.
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(recomputeButton);
+  });
+
+  it("stops playback before removing the playing association", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Remove association Song.wav" }),
+    );
+    await screen.findByText(
+      "Association for Song.wav removed. The audio file was not changed.",
+    );
+    await waitFor(() => {
+      expect(container.querySelector("audio")).toBeNull();
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(
+      screen.queryByRole("button", { name: "Play export Song.wav" }),
+    ).toBeNull();
+  });
+
+  it("revokes the session on pagehide and clears the player", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    await waitFor(() => {
+      expect(container.querySelector("audio")).toBeNull();
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(base.stoppedSessions()).toContain("session-1");
+  });
+
+  it("shows fixed unavailable copy and does not retry when minting fails", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    adapter.createPlaybackSession.mockRejectedValueOnce(
+      new ExportAssociationsError("unavailable"),
+    );
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    expect(
+      await screen.findByText(/Playback is unavailable right now/),
+    ).toBeTruthy();
+    expect(container.querySelector("audio")).toBeNull();
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    const playAgain = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    expect(playAgain).toHaveProperty("disabled", false);
+    await waitFor(() => expect(document.activeElement).toBe(playAgain));
+  });
+
+  it("ends cleanly on media ended and restores focus to Play", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    const audio = await waitFor(() => {
+      const element = container.querySelector("audio");
+      expect(element).not.toBeNull();
+      return element as HTMLAudioElement;
+    });
+    const pause = await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    pause.focus();
+
+    fireEvent.ended(audio);
+    expect(await screen.findByText("Playback finished.")).toBeTruthy();
+    await waitFor(() => {
+      expect(container.querySelector("audio")).toBeNull();
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    const playAgain = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(playAgain));
+  });
+
+  it("shows fixed error copy on a media error and keeps the panel usable", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    const audio = await waitFor(() => {
+      const element = container.querySelector("audio");
+      expect(element).not.toBeNull();
+      return element as HTMLAudioElement;
+    });
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+
+    fireEvent.error(audio);
+    expect(
+      await screen.findByText(/Playback could not start or continue/),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(container.querySelector("audio")).toBeNull();
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(
+      screen.getByRole("button", { name: "Remove association Song.wav" }),
+    ).toBeTruthy();
+  });
+
+  it("explicitly revokes the previous session when another export is played", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-song",
+          exportedAudioId: "audio-song",
+          exportDisplayFilename: "Song.wav",
+        }),
+        confirmedAssociation({
+          id: "assoc-mix",
+          exportedAudioId: "audio-mix",
+          exportDisplayFilename: "Mix.flac",
+          fingerprint: TEST_FINGERPRINT_B,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Play export Mix.flac" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Mix.flac",
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByRole("button", { name: "Play export Song.wav" }),
+    ).toBeTruthy();
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    expect(audio.getAttribute("src")).toMatch(/token=0+2$/);
+  });
+
+  it("does not let an older Play click replace a newer one while the previous teardown is pending", async () => {
+    stubMediaPlayback();
+    const fingerprintC = "c".repeat(64);
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-song",
+          exportedAudioId: "audio-song",
+          exportDisplayFilename: "Song.wav",
+        }),
+        confirmedAssociation({
+          id: "assoc-mix",
+          exportedAudioId: "audio-mix",
+          exportDisplayFilename: "Mix.flac",
+          fingerprint: TEST_FINGERPRINT_B,
+        }),
+        confirmedAssociation({
+          id: "assoc-beat",
+          exportedAudioId: "audio-beat",
+          exportDisplayFilename: "Beat.mp3",
+          fingerprint: fingerprintC,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+
+    // Dots 7758244589 race: B is clicked while A plays, but A's teardown
+    // stays pending. A click on C in that interval is the newer click and
+    // must win by click order, not by which async response resolves last.
+    let resolveTeardown!: () => void;
+    adapter.stopPlaybackSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveTeardown = () =>
+            resolve({ sessionId: "session-1", revoked: true });
+        }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Play export Mix.flac" }),
+    );
+    // B has claimed the previous session but cannot mint until teardown
+    // resolves; nothing is playing in that interval.
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "Play export Beat.mp3" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Beat.mp3",
+    });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(adapter.createPlaybackSession).toHaveBeenLastCalledWith(
+      "assoc-beat",
+      fingerprintC,
+    );
+
+    // Now the older B activation resumes. It must be fenced out by the
+    // sequence reserved at its click time: no mint for B, no replacement
+    // of C, and no clearing of C's working/player state.
+    await act(async () => {
+      resolveTeardown();
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(adapter.createPlaybackSession).not.toHaveBeenCalledWith(
+      "assoc-mix",
+      expect.anything(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Pause playback of Beat.mp3" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Play export Mix.flac" }),
+    ).toBeTruthy();
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    expect(audio.getAttribute("src")).toMatch(/token=0+2$/);
+    expect(document.getElementById("export-player-toggle-assoc-beat")).toBe(
+      document.activeElement,
+    );
+  });
+
+  it("does not restore playback after unmount and remount", async () => {
+    stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const first = renderPanel(adapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    first.unmount();
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+
+    const second = renderPanel(adapter);
+    await screen.findByRole("button", { name: "Play export Song.wav" });
+    expect(second.container.querySelector("audio")).toBeNull();
+    // Still exactly one mint: remount alone never resumes playback.
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
   });
 });

@@ -10,6 +10,7 @@ describe("export association UI safety and theme policy", () => {
   it("renders metadata as text without HTML, URLs, or Tauri imports in shared components", () => {
     const shared = [
       read("./ExportAssociationsPanel.tsx"),
+      read("./ExportPlaybackPlayer.tsx"),
       read("./contracts.ts"),
       read("./fake.ts"),
     ].join("\n");
@@ -20,17 +21,18 @@ describe("export association UI safety and theme policy", () => {
     expect(shared).not.toMatch(/https?:\/\//);
     expect(shared).not.toMatch(/createElement\(["'](?:a|img|script)/);
     expect(shared).not.toMatch(/window\.open|location\.href/);
-    // The one deliberate exception (issue #506): a single <audio> element in
-    // the panel, attached only after explicit Play activation. It must
-    // carry preload="none", never autoPlay, and take its source solely
-    // from the native-minted session. No other file may construct media.
+    // The one deliberate exception (issues #506/#507): a single <audio>
+    // element in the dedicated player, mounted only with the session the
+    // explicit Play click minted. It must carry preload="none", never
+    // autoPlay, and take its source solely from that session. No other
+    // file may construct media.
     const audioTags = shared.match(/<audio\b/gi) ?? [];
     expect(audioTags).toHaveLength(1);
     const audioStart = shared.indexOf("<audio");
     const audioTag = shared.slice(audioStart, shared.indexOf("/>", audioStart));
     expect(audioTag).toMatch(/preload="none"/);
     expect(audioTag).not.toMatch(/autoPlay/i);
-    expect(shared).toMatch(/src=\{playback\.session\.mediaSrc\}/);
+    expect(shared).toMatch(/src=\{session\.mediaSrc\}/);
     expect(shared).not.toMatch(/new Audio\(/);
     expect(shared).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     expect(shared).not.toMatch(/document\.cookie/);
@@ -39,8 +41,12 @@ describe("export association UI safety and theme policy", () => {
   it("uses semantic theme tokens and narrow/large-text safe wrapping", () => {
     const css = read("../styles.css");
     const start = css.indexOf("/* Phase 7 export association");
+    const playerStart = css.indexOf("/* Phase 7 accessible export player");
     expect(start).toBeGreaterThanOrEqual(0);
-    const block = css.slice(start).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(playerStart).toBeGreaterThan(start);
+    const block = css
+      .slice(start, playerStart)
+      .replace(/\/\*[\s\S]*?\*\//g, "");
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(block).not.toMatch(/\brgba?\(/);
     expect(block).not.toMatch(/\bhsla?\(/);
@@ -70,5 +76,39 @@ describe("export association UI safety and theme policy", () => {
     // session during cleanup, never mint one.
     expect(panel).not.toMatch(/useEffect\([\s\S]{0,400}createPlaybackSession/);
     expect(panel).not.toMatch(/\.play\(\)/);
+  });
+
+  it("keeps player activation guarded, ephemeral, and motion-free", () => {
+    const player = read("./ExportPlaybackPlayer.tsx");
+    // The player only consumes a session the panel minted on explicit Play;
+    // it never mints, stores, or navigates.
+    expect(player).not.toMatch(/createPlaybackSession|stopPlaybackSession/);
+    expect(player).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+    expect(player).not.toMatch(/autoPlay|autoplay/i);
+    expect(player).not.toMatch(/dangerouslySetInnerHTML/);
+    // Exactly two play call sites: the per-session activation continuation
+    // and the explicit Resume/Play toggle. Both are generation-fenced.
+    expect(player.match(/\.play\(\)/g) ?? []).toHaveLength(2);
+    expect(player).toMatch(/terminatedRef/);
+    expect(player).toMatch(/preload="none"/);
+
+    const css = read("../styles.css");
+    const start = css.indexOf("/* Phase 7 accessible export player");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const block = css.slice(start).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(block).not.toMatch(/\brgba?\(/);
+    expect(block).not.toMatch(/\bhsla?\(/);
+    expect(block).toMatch(/var\(--color-text\)/);
+    expect(block).toMatch(/var\(--color-surface/);
+    expect(block).toMatch(/var\(--space-/);
+    expect(block).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(block).toMatch(/@media \(max-width: 48rem\)/);
+    expect(block).toMatch(/min-block-size:\s*var\(--control-size-touch\)/);
+    // Reduced motion: the player introduces no motion at all.
+    expect(block).not.toMatch(/animation:|transition:/);
+    expect(block).not.toMatch(
+      /(?:^|[;{\s])(?:block-size|inline-size|height|width):\s*\d+(?:\.\d+)?(?:px|rem)/m,
+    );
   });
 });

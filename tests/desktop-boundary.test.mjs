@@ -505,6 +505,7 @@ test("media playback capability stays scoped to the dedicated token protocol wit
   );
   const clientExports = [
     readRootFile("apps/client/src/exports/ExportAssociationsPanel.tsx"),
+    readRootFile("apps/client/src/exports/ExportPlaybackPlayer.tsx"),
     readRootFile("apps/client/src/exports/contracts.ts"),
     readRootFile("apps/client/src/exports/fake.ts"),
   ].join("\n");
