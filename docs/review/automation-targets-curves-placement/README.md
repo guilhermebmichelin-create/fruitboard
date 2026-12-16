@@ -1,10 +1,12 @@
 # PP-3 slice 1 design: automation targets, curves and placement
 
 Status: **Spec for review; no parser implementation and no new fixture
-approval.** This is PP-3 slice 1 of the owner-ordered list recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): 1. automation targets/curves/placement, 2. MIDI summaries,
-3. mixer effects/routing/nested plugins, 4. richer arrangements/duration,
+approval.** This is PP-3 slice 1 of the owner-ordered list recorded in open
+PR #545 (commit `8947cc38`), `docs/review/owner-decisions-20261216.md` PP-3
+and its annotated `docs/review/owner-open-questions-20261215.md` PP-3 at
+line 1151 (2026-12-16 11:47 BRT voice call): 1. automation
+targets/curves/placement, 2. MIDI summaries, 3. mixer
+effects/routing/nested plugins, 4. richer arrangements/duration,
 5. generator names for other eras. One field-backed slice at a time with
 preregistered genuine fixtures (RM-2). Planning source: `04d6a4c6`.
 Related issue: [#324](https://github.com/guilhermebmichelin-create/fruitboard/issues/324).
@@ -230,7 +232,10 @@ non-failed summary carries the literal coverage
       "clipIndex": 0,
       "target": { "status": "extracted", "value": "Sampler - Channel volume" },
       "curve": { "status": "extracted", "value": { "pointCount": 3 } },
-      "placements": { "status": "extracted", "value": { "occurrenceCount": 1 } }
+      "placements": {
+        "status": "unbound",
+        "value": { "scope": "file", "occurrenceCount": 1 }
+      }
     }
   ]
 }
@@ -238,7 +243,9 @@ non-failed summary carries the literal coverage
 
 Per-occurrence tick/track bindings, decoded point coordinates/values, LFO
 state, and parameter-identity parsing are explicitly **absent** from this
-shape until their own gate qualifies them. The fixed-reason table (final
+shape until their own gate qualifies them. The F23 placements entry is
+deliberately `unbound`: its count is per-file occurrence evidence only and is
+not a qualified binding to `clipIndex` 0. The fixed-reason table (final
 codes at implementation review) must at least distinguish: unverified
 build/era, unverified layout/signature, unverified target binding, target
 not stored, unverified curve layout, unverified placement grammar, unverified
@@ -307,7 +314,7 @@ scoped to that save; it is not a persistent cross-save identity.
 The existing corpus already holds the slice-1 candidate matrix for the single
 qualified target type (Sampler channel volume) in exact build 26.1.0.5530 at
 130 BPM / 96 PPQ. Details, byte counts and hashes are recorded in the
-[manifest](../../../fixtures/parser-corpus/manifest.md#pp-3-slice-1-preregistration-automation-targets-curves-placement):
+[manifest](../../../fixtures/parser-corpus/manifest.md#pp-3-slice-1-preregistration-automation-targets-curves-and-placement):
 
 - F11 empty-Sampler no-clip control; F48 controlled empty native clip set.
 - F23 baseline (1 object / 1 placement / 3 points).
