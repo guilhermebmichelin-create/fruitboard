@@ -539,6 +539,82 @@ All four derive **independently** from F01 SHA-256 `d3caba4e6e1a2cd47074b7b6e0f1
 
 Each robustness operation remains the one the owner approved, now applied to corrected F01. The new hashes were computed after regeneration and checked against the candidate bytes. During fixture preparation, none was run through a parser, loaded as a project, or written back to F01. The separate spike PR #169 later parsed these approved bytes read-only.
 
+## PP-3 slice 4 preregistration: richer arrangements and duration
+
+Status: **Design preregistration only (2026-12-16); no new FLP, no changed
+bytes, no fixture approval.** Parent design:
+`docs/review/richer-arrangements-duration/README.md` with the fixture
+gate in `docs/review/richer-arrangements-duration/fixture-plan.md`.
+PP-3 slice order follows the owner decision recorded in
+`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
+voice call): slice 4 is richer arrangements and duration. This section
+only records the candidacy of already-approved files for that slice.
+No multi-arrangement, audio-clip, tempo-change, or alternate-meter
+expectation exists in the corpus, so no existing file qualifies a richer
+arrangement or rendered-duration assertion.
+
+Candidate framing, distinction, and refusal controls (all hashes
+recomputed from the committed bytes and unchanged by this PR):
+
+| Slot / exact committed file | Slice-4 role | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| F13 `FIX-FL2026-PATTERNS.flp` | Single-arrangement span framing: four 88-byte records, endpoint 1536 | 47449 | `227b44e0a409e067f59d0e21da7c187537e242e45c48ad015e9396aadc005c2a` |
+| F11 `FIX-FL2026-MIN.flp` | Empty-arrangement input: no endpoint, no bars or seconds | 46589 | `e0471d55032b7dfaa8bbcd496c487147149b9ce18e0b250882cc6f67f47480ee` |
+| F12 `FIX-FL2026-SAMPLE.flp` | Empty-arrangement input with sample reference | 46703 | `dc11a613e34f2ec4918addf1ec2562d6a2c75ebc8c322f56bcb42d280e607b39` |
+| F16 `FIX-FL2026-NOTES.flp` | Content-vs-span distinction: IDs 1, 1, 2 and 3 with 3, 2 and 4 records | 48431 | `be58afee914e10ab95f73f55405d8ea72f607430016a4264ecd1d5a488ef041f` |
+| F17 `FIX-FL2026-NAMED-EMPTY.flp` | Absence precedent: named pattern survives, payload absent | 46697 | `32cee5af3969d61c54f6bb6703fc1f3406be509d33a81e57b571d1c83cf7f78b` |
+| F23 `FIX-FL2026-AUTOMATION.flp` | Non-source control: automation bytes never become pattern endpoints | 47788 | `23b764e4220fc5e48ffbd4a99c602bda092c032ef35b9b2d5b785250b622cf7f` |
+| F18 `FIX-FL2026-MIXER-DEFAULT.flp` | Non-source control: mixer bytes never become arrangement bindings | 46571 | `d66225e0b36a39ed27e2473d7ad51b410e1f2f6b5ec21009ebf8a011b86126c3` |
+| F24 `FIX-FL2026-NOTE-BASELINE.flp` | Content-vs-span distinction: one note never proves an endpoint | 46600 | `92e718add58c185804f16131cc904717d0ec799f59152d82de341093275e81f7` |
+| F01 `FIX-BASE-MIN.flp` | Cross-era framing input: 24.1.0.4225 minimal save, no span assertion | 111315 | `d3caba4e6e1a2cd47074b7b6e0f115d9d896e6da2e95705baff0777ef06b30ae` |
+| F04 `FIX-FL2024-A.flp` | Cross-era framing input: 24.1.0.4225 at 140 BPM, tempo alone never qualifies math | 111342 | `02ed4f6fc4e3f471a7f0619ac31e64049eb34d9eaccc4b6bded15300b5644b72` |
+| F06 `FIX-FL2025-MIN.flp` | Cross-era framing input: 25.1.3.4922 minimal save, no span assertion | 46460 | `745f3cbb7ec095b8e03ab010ad6463c90e2c3616d4d671b868ef6fdbc9fe5fc5` |
+| F07 `FIX-RB-TRUNC.flp` | Length discipline: truncation keeps typed failure | 111314 | `38837f28cf0723434b9a089decc617af8e0069e19b12bd8d6d4cee612e59a9cd` |
+| F08 `FIX-RB-UNKNOWN.flp` | Length discipline: unknown event keeps typed partial | 111317 | `06c5b2c4cc6c2f2b647cb40bb745d2c2f5d92293aa36daab6e05b62d0ab0e9f6` |
+| F09 `FIX-RB-MALFORM.flp` | Length discipline: malformed length keeps typed failure | 111317 | `561fd951e783bcb111980f33ee287a5da928ea2f3770d97fced01823deedbb45` |
+| F10 `FIX-RB-LIMIT.flp` | Length discipline: channel-count limit keeps typed failure | 111315 | `950fb8dbd33b090d5f78c9b3c635a4cc316a3aa36d4fd1d44913674addefa743` |
+| FB `FB4922-B.flp` | Era-framing context: 25.1.3.4922 five-field observations only | 46363 | `45b7961b67ee00af762816ba649d5a6b96895f69c492edfd6b6d83a38372a7ff` |
+| FB `FB4922-T.flp` | Era-framing context: 25.1.3.4922 at 131 BPM, tempo pair never alone qualifies math | 46363 | `b57601444a8826694256b4f2b23b1e7047dbd7189ca9878c225b7913ccbb1e9e` |
+| FB `FB5530-B.flp` | Era-framing context: 26.1.0.5530 five-field observations only | 46474 | `b67a7df28d3e88f075204bc99793f3d0c6e70b1620ef14f0495950eaafc7cad8` |
+| FB `FB5530-T.flp` | Era-framing context: 26.1.0.5530 at 131 BPM, tempo pair never alone qualifies math | 46474 | `7c074d0ba669484c7a8e2c60d7a8ba3569ac5203454c958c255d264c636f6a54` |
+| FB `FB5530-Notes.flp` | Era-framing context: three piano roll notes with no registered per-note facts | 46551 | `494927a99b95c2bc9aad5e80a14b0d600731f64b83ecfceeac568f39d477f2db` |
+| FB `FB5530-Mixer.flp` | Era-framing context: GUI routing fact stays GUI-only, no byte binding | 46596 | `cb0902bb8575320c19dcc90ac6c0f7832f8214dc975f2ae395dee447c7ee2d88` |
+
+Independent GUI expectations (frozen, hash-pinned, unchanged by this PR):
+
+- `pattern-note-expectations.json` (2,934 bytes,
+  `6a7b161bc9d2d6240887a1ae04d5e0978bb4f9fcf072aa41e803a46b6f9a6295`).
+- `fl2026-automation-expectations.json` (5,942 bytes,
+  `f59bee2a0f2860cb5fc1739b7381113c2eb0db6d6aec5dc4b3356c1f972b64a9`).
+- `cross-build-399-expectations.json` (4,063 bytes,
+  `34f062c9dab1f45238b3e633c78ba2d5a4f7832c133c63c78bcd0c9dd19386c0`).
+
+Limits of these candidates: one single-arrangement layout; one build and
+PPQ; one meter and one constant tempo per file; no audio clip; no tempo or
+meter change; no second arrangement payload; no current-arrangement byte;
+no track-token normalization; no tail, marker, or mute rule; no
+extracted-zero semantics. They supply framing, distinction, and refusal
+controls, not the slice-4 grammar.
+
+Still needed (pending the separate FL20 through FL23 owner-inventory
+thread; do not re-search the PC for `.flp` files): per era that supports
+Playlist arrangements (at minimum FL20, FL21 through FL23 and FL2024
+through FL2025 representatives, plus any second 26.x representative the
+inventory surfaces), one arrangement-varied genuine save (two pattern
+arrangements with distinct placements, one audio-clip placement where the
+GUI can demonstrate it, one tempo change, one alternate meter) plus one
+untouched-arrangement control, each under the same genuine-fixture rules.
+The inventory reported 2,938 owner files with FL20 632, FL21 853, FL2024
+675, FL2025 455, FL2026 289 and FL12 34, and no FL22 or FL23 saves because
+Image-Line skipped those numbers. Era representatives inherit era framing
+for event 172, text, and playlist stride but gain no field support until
+their own per-field gate passes. No era fixture is claimed, hashed, or
+approved by this PR. Each future fixture needs its own preregistered
+recipe, matching-build GUI oracle, sanitation and digest review, and exact
+owner approval under
+[the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
+corpus addition.
+
 ## Corpus boundary
 
 F02 and F03 are explicitly owner-recorded `not covered`; no absent-tempo or zero-channel behavior has been tested for those versions. F12 contains one explicit path to the generated silent sample; the other genuine saves have no sample reference. The merged parser spike PR #169 parsed the original nine fixtures read-only. After fixture PR #170 merged, the [F12 follow-up](../../docs/research/parser-spike-138-f12-result-20260928.md) parsed all ten with SHA-256 checked before and after every run. PR #185 added F13; PR #201 added F14; PR #268 added F15; PR291 added F16/F17; PR299 added F18-F21. Issue #322 adds F23's GUI-observed automation case with conservative current-parser refusal. The supervised corpus is configured to exercise forty-six files, including F24-F30, F31-F38, F39-F42, F43-F45 and F46-F48; updated-head CI must verify these inputs. PR320 integrates the approved F22 three-Sampler fixture while retaining F23. Recheck each SHA-256 before and after future parser runs, keep the original bytes read-only, and name the coverage gaps in the result. Tests must never enumerate the owner's real project roots.
