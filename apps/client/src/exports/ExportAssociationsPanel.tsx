@@ -674,6 +674,12 @@ export function ExportAssociationsPanel({
   const playExport = async (item: ExportAssociationSummary) => {
     if (adapter === undefined) return;
     const label = channelLabel(item.exportDisplayFilename);
+    // Reserve click order before the first await (Dots 7758244589): a
+    // newer Play click that lands while this click's teardown of the
+    // previous session is still pending gets a newer sequence, and this
+    // older click is fenced out when its teardown resolves instead of
+    // replacing the newer player by response order.
+    const sequence = ++playbackSequence.current;
     // Replacement: explicitly end any previous player's session first.
     const previousSessionId = activeSessionId.current;
     if (previousSessionId !== null) {
@@ -684,9 +690,10 @@ export function ExportAssociationsPanel({
       } catch {
         // The native side also revokes the superseded session on mint.
       }
-      if (!mounted.current) return;
+      if (!mounted.current || sequence !== playbackSequence.current) {
+        return;
+      }
     }
-    const sequence = ++playbackSequence.current;
     const request = prepareFocus();
     setPlaybackNotice((current) =>
       current?.associationId === item.id ? null : current,

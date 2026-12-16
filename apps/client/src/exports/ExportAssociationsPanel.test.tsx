@@ -1549,6 +1549,104 @@ describe("ExportAssociationsPanel", () => {
     expect(audio.getAttribute("src")).toMatch(/token=0+2$/);
   });
 
+  it("does not let an older Play click replace a newer one while the previous teardown is pending", async () => {
+    stubMediaPlayback();
+    const fingerprintC = "c".repeat(64);
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-song",
+          exportedAudioId: "audio-song",
+          exportDisplayFilename: "Song.wav",
+        }),
+        confirmedAssociation({
+          id: "assoc-mix",
+          exportedAudioId: "audio-mix",
+          exportDisplayFilename: "Mix.flac",
+          fingerprint: TEST_FINGERPRINT_B,
+        }),
+        confirmedAssociation({
+          id: "assoc-beat",
+          exportedAudioId: "audio-beat",
+          exportDisplayFilename: "Beat.mp3",
+          fingerprint: fingerprintC,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+
+    // Dots 7758244589 race: B is clicked while A plays, but A's teardown
+    // stays pending. A click on C in that interval is the newer click and
+    // must win by click order, not by which async response resolves last.
+    let resolveTeardown!: () => void;
+    adapter.stopPlaybackSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveTeardown = () =>
+            resolve({ sessionId: "session-1", revoked: true });
+        }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Play export Mix.flac" }),
+    );
+    // B has claimed the previous session but cannot mint until teardown
+    // resolves; nothing is playing in that interval.
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "Play export Beat.mp3" }),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Beat.mp3",
+    });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(adapter.createPlaybackSession).toHaveBeenLastCalledWith(
+      "assoc-beat",
+      fingerprintC,
+    );
+
+    // Now the older B activation resumes. It must be fenced out by the
+    // sequence reserved at its click time: no mint for B, no replacement
+    // of C, and no clearing of C's working/player state.
+    await act(async () => {
+      resolveTeardown();
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(adapter.createPlaybackSession).not.toHaveBeenCalledWith(
+      "assoc-mix",
+      expect.anything(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Pause playback of Beat.mp3" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Play export Mix.flac" }),
+    ).toBeTruthy();
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    expect(audio.getAttribute("src")).toMatch(/token=0+2$/);
+    expect(document.getElementById("export-player-toggle-assoc-beat")).toBe(
+      document.activeElement,
+    );
+  });
+
   it("does not restore playback after unmount and remount", async () => {
     stubMediaPlayback();
     const base = createFakeExportAssociationsAdapter({
