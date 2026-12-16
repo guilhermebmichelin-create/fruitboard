@@ -395,6 +395,30 @@ Play and stores no token persistently. See the
 [media protocol design and evidence](docs/review/phase7-media-protocol-506/README.md)
 and its native authority review.
 
+Phase 7 accessible desktop player (issue #507, no migration, no Rust,
+capability, or CSP change) consumes the #506 protocol unchanged. One
+dedicated player component owns the single media element: it mounts only
+with a session minted by an explicit Play click (render, navigation,
+selection, match, focus, refresh, and restart mint nothing and attach no
+source; `preload="none"` is a hint, never the guarantee), shows the target
+export and project display labels before playing, and offers keyboard-operable
+Play/Pause/Resume, Stop, seek, and volume controls with accessible names,
+spoken slider values, live-region announcements, and focus restoration that
+only moves focus when it was inside the ending player. Tokens appear only as
+that element's `src` (A6 sole transport), never as rendered text, in storage,
+logs, or announcements; labels render as bounded text in `<bdi>` with
+control/bidi escaping and fixed error/changed/unavailable/expired copy. The
+panel fences the session on stop, replacement by explicit revocation,
+removal, any refresh that changes fingerprint/gate/presence or adds a
+replacement, project/root changes, `pagehide`, expiry, ended/media errors,
+unmount, and late adapter or media events by session generation; a detected
+change stops playback and points at the #505 re-confirmation card without
+ever auto-confirming (A3/A8). Playback state, position, and volume are
+component memory only and never persist. See the
+[player UI definition](docs/review/phase7-player-507/README.md) and its
+authority review; complete installed end-to-end playback evidence with the
+custom controls remains a Phase 7 exit-gate item (A8).
+
 Malformed command input is rejected before use-case work and is never copied to
 logs. Native operations run inside the command panic boundary, while unknown
 failures become the fixed `internal` response. The renderer accepts only the six
