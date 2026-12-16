@@ -236,10 +236,12 @@ parser implementation as incidental scanner work.
    because it agrees with the other.
 6. Record the production selection in ADR-002 and FLP_PARSER.md. Select on
    reliability, packaging, and maintenance, rather than avoiding GPL alone.
-   Public open-source release is the owner's intent; the exact license remains
-   undecided. PyFLP production adoption still requires compatible licensing and
-   the technical gates; an independent Rust parser also needs compatibility,
-   packaging, and provenance review.
+   Fruitboard's selected license is PolyForm Noncommercial 1.0.0, a
+   source-available, noncommercial license. The P0-C legal review remains
+   pending before any public binary or installer is distributed; see
+   [LICENSE_INTENT.md](LICENSE_INTENT.md). PyFLP production adoption still
+   requires compatible licensing and the technical gates; an independent Rust
+   parser also needs compatibility, packaging, and provenance review.
 
 ## Phase 3 proposed issues and PRs
 
