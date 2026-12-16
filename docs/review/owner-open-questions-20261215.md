@@ -1,11 +1,16 @@
 # Open questions needing owner decisions
 
-Date: 2026-12-15. Baseline: `origin/main` at `fdc44fd`. Open PR line citations
-were checked against PR #513 head `465af22a` and PR #518 head `f93fe4c2` (the
-cover-record file blob is identical at branch head `107e949f`). Scope: review
+Date: 2026-12-15. Baseline: `origin/main` at `fdc44fd`. PR line citations
+were checked against PR #513 head `465af22a`; PR #518 is merged (merge SHA
+`6c9e4186`) and its record lives at
+[streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md).
+Scope: review
 of the Fruitboard application, docs, schema, and merged review packets through
 2026-12-15, including the Phase 8 decisions, the Kanban filter plan in open
-PR #513, the streaming album-cover research record in open PR #518, the
+PR #513, the streaming album-cover research record in merged PR #518 (merge
+SHA `6c9e4186`,
+[streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md)),
+the
 merged visual unification guide (#511), the accepted Phase 7 media threat
 model, and the current design, accessibility, parser, and qualification
 documents.
@@ -64,8 +69,8 @@ The following are treated as settled context and are not re-asked here:
   `project_file_id`; grouping and splitting never rewrite, copy, or delete
   confirmed/rejected decisions or their provenance, and decisions travel with
   their file when it moves between projects.
-- **Streaming release-cover research record (open PR #518 head `f93fe4c2`,
-  `docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`):**
+- **Streaming release-cover research record (merged PR #518 merge SHA `6c9e4186`,
+  [streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md)):**
   the normative release-cover validation profile in section 6.1 (`:125-141`)
   requires exactly 3000 x 3000 pixels, JPEG with `.jpg` extension, RGB/sRGB
   8-bit (24 bits per pixel, no alpha), no embedded ICC profile or orientation
@@ -516,19 +521,33 @@ separate bounded parser spike and make no current-scope promise.
 thumbnail/cache behavior, removal confirmation, and Library-row artwork
 shortcut do you want for project artwork?
 
-**Context:** The artwork design specifies frames, placeholders, loading and
-error states, accessibility labels, and no-upscaling, but leaves open
-accepted formats, size caps, dimension limits, decode policy for animated
-or exotic files, thumbnail caching/invalidation, exact management UX
-placement, remove confirmation wording, and whether Library rows get a
-shortcut. `SECURITY.md` allows JPEG/PNG/WebP only after content sniffing and
-requires pixel/decompression limits and no SVG/HTML display.
+**Context:** The release-cover standards research is DONE via merged PR #518
+(merge SHA `6c9e4186`,
+[streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md)).
+The FC profile requires exactly 3000x3000 pixels, 1:1 square, JPEG with
+`.jpg` extension only, RGB/sRGB 24bpp with no alpha, no embedded ICC or
+orientation metadata, fewer than 10,000,000 bytes, 300 DPI SHOULD; if DPI
+metadata is present it MUST be at least 72, no upscaling, and a human
+content checklist, with
+non-conforming images rejected non-destructively. The artwork design
+specifies frames, placeholders, loading and error states, accessibility
+labels, and no-upscaling. `SECURITY.md` allows JPEG/PNG/WebP only after
+content sniffing and requires pixel/decompression limits and no SVG/HTML
+display; the shared FC profile is stricter than that baseline for stored
+artwork.
 
-**Recommendation (not a decision):** Apply one shared image-asset policy to
-project artwork and release covers (the release-cover validation profile is
-recorded in open PR #518 head `f93fe4c2`; see RL-9a and RL-9b for optional
-follow-ups), reject unsupported content with clear copy, and give Library
-rows display-only artwork unless a quick assign action is proven useful.
+**Owner decision (2026-12-16):** Project artwork follows the SAME policy as
+the release cover (one shared image-asset policy for project artwork and
+release covers, the FC-1..FC-9 profile from merged PR #518). Library rows
+show project artwork DISPLAY-ONLY, with no quick-assign shortcut unless a
+quick assign action is proven useful later. Thumbnail/cache behavior and
+removal confirmation wording were not separately decided and remain
+design-doc follow-ups; no values are invented here.
+
+**Recommendation (not a decision):** None beyond the decided policy and
+display-only Library rows above; resolve thumbnail/cache behavior and
+removal confirmation wording in the design doc. See RL-9a and RL-9b for
+optional release-cover follow-ups.
 
 ### LP-9. Are the timeline and journal read bounds accepted as v1 limits?
 
@@ -718,8 +737,8 @@ and a genre name cannot be confused, even if storage is shared.
 Apple-first 4000 x 4000 export from the same validated cover, in addition
 to storing the 3000 x 3000 cover?
 
-**Context:** Open PR #518 (head `f93fe4c2`,
-`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`)
+**Context:** Merged PR #518 (merge SHA `6c9e4186`,
+[streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md))
 defines the normative release-cover validation profile in section 6.1
 (`:125-141`): exactly 3000 x 3000 pixels, JPEG `.jpg`, RGB/sRGB 8-bit
 (24 bits per pixel, no alpha), no embedded ICC profile or orientation
@@ -744,8 +763,8 @@ that TuneCore rejects 4000 if it is added.
 you want a future opt-in fix flow (explicit crop rectangle, no upscaling, a
 new derived copy, original kept separately) or reject-with-guidance only?
 
-**Context:** Open PR #518 (head `f93fe4c2`,
-`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`,
+**Context:** Merged PR #518 (merge SHA `6c9e4186`,
+[streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md),
 section 7 `:192-240`) recommends rejecting non-conforming images
 non-destructively by default, with no automatic resize, crop, or upscale. It
 says an explicit fix option is acceptable only as a separate user action
@@ -756,7 +775,8 @@ is a product follow-up; no conversion UI or storage is implemented now.
 
 **Recommendation (not a decision):** Keep reject-with-guidance as the
 default v1 behavior; if usage shows a real need, add an opt-in fix flow
-under PR #518's constraints and never silently convert.
+under the constraints of merged PR #518 (merge SHA `6c9e4186`) and never
+silently convert.
 
 ## 5. Audio exports, playback and media
 
