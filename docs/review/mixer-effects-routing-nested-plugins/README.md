@@ -135,8 +135,11 @@ effect, routing, send or nesting meaning.
 - **Slot selectors.** The ten event-98 two-byte values 0 through 9 per
   record are observed only in the empty state: all four saves were made
   with no effects loaded and no routing edits. A populated selector value
-  is unqualified. A selector value must never be read as an effect
-  identity, a bypass flag, or a slot count.
+  is unqualified. The empty-state shape is slot content, not the common
+  section frame: it can support only a separately qualified empty-slot rule
+  (not claimed here), and a populated variant needs its own occupancy gate.
+  A selector value must never be read as an effect identity, a bypass flag,
+  or a slot count.
 - **Record body bytes.** Every non-name byte of each record is identical
   across all four saves. The event-236 body is `000000004c00000000000000`
   for ordinary records and `000000000c00000000000000` for both special
@@ -219,6 +222,9 @@ effect, routing, send or nesting meaning.
 - Populated slot-selector values, record-body bytes, control-event bytes,
   routing bytes, send levels, nested interiors, and stable cross-edit IDs:
   all `unsupported` with fixed reasons until their own gate qualifies them.
+  A populated selector refuses `slots` only; it never rejects the common
+  section frame or lends a reason to another independently qualified
+  subfield.
 - Sparse or expanded mixer layouts (anything other than the complete
   eighteen-record section), other saved builds/eras, explicit-zero effect
   encodings, and explicit-empty slot encodings: unqualified, never
@@ -260,14 +266,24 @@ sources disagree on are detected from the file, never stated as fact.
 
 ## Extraction rules (for the later implementation slice, not this PR)
 
-1. Require the qualified profile before any slot/effect/routing/send/nesting
-   value: exact build `26.1.0.5530`, complete eighteen-record mixer section
-   with entry/boundary/termination rules, exact ordinary ID set 1-16 with
-   Master/Current excluded at 0/17, unique section positions, and the
-   demonstrated empty-state slot-selector shape for every record. Any
-   deviation yields `unsupported` with a fixed reason; basic metadata and
-   existing `mixerInserts` stay readable. Other builds/eras yield
-   `MIXER_DETAILS_UNVERIFIED_BUILD` without guessing.
+1. Require the common qualified section frame before any
+   slot/effect/routing/send/nesting value: exact build `26.1.0.5530`,
+   complete eighteen-record mixer section with entry/boundary/termination
+   rules, exact ordinary ID set 1-16 with Master/Current excluded at 0/17,
+   and unique section positions. Any deviation from this common frame yields
+   `unsupported` with a fixed reason; basic metadata and existing
+   `mixerInserts` stay readable. Other builds/eras yield
+   `MIXER_DETAILS_UNVERIFIED_BUILD` without guessing. Selector values and
+   other record-body content are subfield content, not part of this common
+   frame: the demonstrated empty-state selector shape is only the basis for
+   a future explicit-empty zero rule (its own gate, not claimed here), while
+   populated selector variants are qualified for slot occupancy by their own
+   genuine empty-vs-populated differential in target build `26.1.0.5530`,
+   never by another era or by the common frame. Until such a gate passes, a
+   populated selector value refuses `slots` with a fixed unverified-grammar
+   reason, never a guessed count, zero, or authority over another subfield,
+   and does not reject the common frame or poison independently qualified
+   subfields.
 2. Summaries report presence and bounded counts per insert and slot only.
    Interiors (preset values, parameter bytes, send levels, nested state
    bytes) stay opaque and are never allocated as decoded objects. Opaque
@@ -281,7 +297,8 @@ sources disagree on are detected from the file, never stated as fact.
    its own object-binding control pass.
 4. Zero requires a complete recognized empty-slot rule in a qualified
    layout (its own gate, not claimed here), never an absent record, an
-   untouched default mixer alone, ambiguity or bounds exhaustion. Every
+   untouched default mixer alone, ambiguity or bounds exhaustion. The
+   demonstrated empty-state selector shape alone is not that rule. Every
    other zero-like case stays `unavailable`/`unsupported`, never extracted
    zero.
 5. Fail soft throughout: unknown events skipped by checked length; one
@@ -298,17 +315,32 @@ sources disagree on are detected from the file, never stated as fact.
 Additive summary field alongside the unchanged `mixerInserts` summary,
 under protocol 1 / schema 2 with an adapter-version bump at implementation.
 An unadvertised field is `unsupported`, never an empty summary. Every
-non-failed summary carries an explicit coverage string. Example shape only
-(constructed, not observed; counts illustrative):
+non-failed summary carries an explicit coverage string. The aggregate is
+`extracted` with `value` only when every published subfield entry has a
+qualified extracted state; otherwise it carries `items` instead of `value`,
+preserving each subfield's independent state, as `unsupported` with that
+fixed reason if any entry is unsupported or as `unavailable` with a fixed
+incomplete reason when only unavailable entries remain. No unqualified,
+unavailable or inferred data is placed in an extracted aggregate or given a
+numeric `occupiedCount`.
+
+No populated slot-selector shape, loaded effect identity, routing, send or
+nesting grammar, or extracted-zero rule is qualified by this design PR. A
+populated slot value therefore refuses `slots` with a fixed
+unverified-grammar reason; a future occupied count is published only after
+the target-build empty-vs-populated differential qualifies that slot
+variant, and even then only for `slots`. Example shape only (constructed,
+not observed; refusal state, not a fixture result):
 
 ```json
 {
-  "status": "extracted",
+  "status": "unsupported",
+  "reason": "MIXER_SLOTS_UNVERIFIED_GRAMMAR",
   "coverage": "stored-mixer-slot-effect-routing-records",
-  "value": [
+  "items": [
     {
       "savedInsertId": 2,
-      "slots": { "status": "extracted", "value": { "occupiedCount": 1 } },
+      "slots": { "status": "unsupported", "reason": "MIXER_SLOTS_UNVERIFIED_GRAMMAR" },
       "effects": { "status": "unavailable", "reason": "MIXER_EFFECT_NOT_STORED" },
       "routing": { "status": "unsupported", "reason": "MIXER_ROUTING_UNVERIFIED_LAYOUT" },
       "sends": { "status": "unsupported", "reason": "MIXER_SENDS_UNVERIFIED_LAYOUT" },
@@ -431,9 +463,13 @@ binding byte, no other builds/eras/PPQs, and no extracted-zero semantics.
 They supply framing/distinction/refusal controls, not the slice-3 grammar.
 
 Still needed (pending the separate FL20-23 owner-inventory thread; do not
-re-search the PC for `.flp` files): per era that supports mixer inserts
-(at minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second
-26.x representative the inventory surfaces), one mixer-varied genuine save
+re-search the PC for `.flp` files): first, in target build `26.1.0.5530`,
+the first empty-vs-populated slot-selector differential (one loaded stock
+built-in effect at a known GUI slot position plus its paired
+untouched-mixer control) to qualify a populated slot variant for occupancy
+only; then, per other era that supports mixer inserts (at minimum FL20,
+FL21-23 and FL2024-2025 representatives, plus any second 26.x
+representative the inventory surfaces), one mixer-varied genuine save
 (named insert, one loaded stock built-in effect, one routing/send
 assignment, one stock container effect holding a nested effect where the
 build's GUI can demonstrate it) plus one untouched-mixer control, each

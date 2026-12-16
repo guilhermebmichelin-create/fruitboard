@@ -752,10 +752,12 @@ semantics. They supply framing/distinction/refusal controls, not the
 slice-3 grammar.
 
 Still needed (pending the separate FL20-23 owner-inventory thread; do not
-re-search the PC for `.flp` files): per era that supports mixer inserts (at
-minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second 26.x
-representative the inventory surfaces), one mixer-varied genuine save plus
-one untouched-mixer control. No era
+re-search the PC for `.flp` files): first the target-build `26.1.0.5530`
+empty-vs-populated slot-selector differential (loaded effect at a known GUI
+slot plus paired untouched-mixer control), then per other era that supports
+mixer inserts (at minimum FL20, FL21-23 and FL2024-2025 representatives,
+plus any second 26.x representative the inventory surfaces), one
+mixer-varied genuine save plus one untouched-mixer control. No era
 fixture is claimed, hashed or approved by this PR. Each future fixture needs
 its own preregistered recipe, matching-build GUI oracle, sanitation/digest
 review and exact owner approval under

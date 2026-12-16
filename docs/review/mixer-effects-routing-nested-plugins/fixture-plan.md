@@ -39,7 +39,7 @@ that bound the distinction controls:
 - `fixtures/parser-corpus/mixer-insert-expectations.json` (19,969 bytes,
   `cb89b238d9c7b836a6a5ddebaf044ae3f95559b0943364b4faa098fac1cb9d8e`).
 - `fixtures/parser-corpus/cross-build-399-expectations.json` (4,063 bytes,
-  `34f062c9d1f45238b3e633c78ba2d5a4f7832c133c63c78bcd0c9dd19386c0`).
+  `34f062c9dab1f45238a4f81543e633c78ba8022d9aaf300197ddda93512386c0`).
 
 These candidates cover: the complete eighteen-record framing with sixteen
 ordinary positions; positional identity with duplicate-label and
@@ -58,7 +58,17 @@ PC for `.flp` files. Once it reports, preregister in a later packet (never
 in this design PR), each under the genuine-fixture rules in the parent
 design:
 
-- Per era that supports mixer inserts (at minimum FL20, FL21-23 and
+- First, in the target build `26.1.0.5530`, register the first
+  empty-vs-populated slot-selector differential: one mixer-varied genuine
+  save with a loaded stock built-in effect at a known GUI slot position plus
+  its paired untouched-mixer control. That pair qualifies any populated
+  slot-selector variant for the occupancy field only; the common qualified
+  section frame does not require empty-state selectors, so the populated
+  record reaches the occupancy gate instead of being refused early, and no
+  other build or era is needed to establish that first differential. Until
+  its own gate passes, a populated selector value stays `unsupported` for
+  `slots` only and never becomes an extracted count or extracted zero.
+- Per other era that supports mixer inserts (at minimum FL20, FL21-23 and
   FL2024-2025 representatives, plus any second 26.x representative the
   inventory surfaces): one mixer-varied genuine save (named insert, one
   loaded stock built-in effect with its GUI slot position, one routing/send
