@@ -6,12 +6,16 @@ recurring re-verification is wired into the general watch. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`35ce6c058c1155187477f2a8d841b54c3cac2a99` (PR #539,
-`docs(phase-5): draft notes and journal improvement plan`).
-Earlier baselines: `43e1f840` (#541) and `04d6a4c6` (#536). PR #539 is
-docs-only (adds `docs/review/phase-5-notes-improvement-plan.md`); a merge alone
-is never owner acceptance, and Phase 5 acceptance still waits on the notes
-implementation landing.
+`9740d7da9587a3385b6a3c0c79bea37fa5bb24e6` (PR #535,
+`docs(f3): fix index budget, land 100k baseline, ascii-only revision`).
+Earlier baselines: `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #535 is docs-only (adds
+`docs/review/phase-2-integration/f3-large-scale-design-20261216.md`); the F3
+design is approved and merged, closing F3, with no code, quota, budget, plan,
+or acceptance change. A merge alone is never owner acceptance: Phase 2
+acceptance stands as recorded (accepted with known gaps 2026-09-14), and Phase
+5 acceptance still waits on the notes implementation landing after PR #539's
+docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -70,7 +74,7 @@ with the decided future number in parentheses.
 | -------------------------------------------- | ------ | ----------------------------------------------- | --------- | ------------------ | --------------- |
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
-| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision); F3 measurement recorded non-qualifying, design approval pending; #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); F3 in progress (100k run ended ResourceLimit, 264.6 MiB > 128 MiB target; design PR #535 open); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
+| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493 | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided | Phase 3 backlog slices open; RM-6 license file/LICENSE_INTENT update in flight and P0-C legal review pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
@@ -89,15 +93,15 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `35ce6c058c1155187477f2a8d841b54c3cac2a99` (PR #539 merged, docs-only:
-  adds `docs/review/phase-5-notes-improvement-plan.md`, "Draft plan for owner
-  review and decisions"; no product code, migration, or dependency change;
-  Phase 5 acceptance still waits on the notes implementation landing, not just
-  the plan - a merge alone is not owner acceptance). Earlier baselines during
-  the day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534),
-  `b066849f` (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107 annotation),
-  `43e1f840` (#541 stale #518 refs + LP-8 decisions). PR #539, #541, #536, and
-  #537 are docs-only.
+  `9740d7da9587a3385b6a3c0c79bea37fa5bb24e6` (PR #535 merged, docs-only:
+  adds `docs/review/phase-2-integration/f3-large-scale-design-20261216.md`;
+  the F3 design is approved and merged, closing F3; no product code, quota,
+  budget, plan, or acceptance change; a merge alone is not owner acceptance
+  and Phase 2 acceptance stands as recorded). Earlier baselines during the
+  day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534), `b066849f`
+  (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840`
+  (#541 stale #518 refs + LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5
+  plan). PR #535, #539, #541, #536, and #537 are docs-only.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; recurring
   re-verification is wired into the general watch. The watch-job body edit for
@@ -116,7 +120,8 @@ with the decided future number in parentheses.
   Cargo cache, or installed test unless a claim depends on runtime behavior.
 - **Evidence scope:** this check read `ROADMAP.md`, `DEVELOPMENT.md`,
   `docs/PHASE_0_REVIEW.md`, `docs/PHASE_1_REVIEW.md`, the Phase 2 acceptance
-  and qualification records, Phase 3 checkpoint/readiness/budget records, the
+  and qualification records, the F3 design record, Phase 3
+  checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
   records, the Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
   migrations 001-024, and relevant client/native/parser source for the
@@ -200,7 +205,9 @@ with the decided future number in parentheses.
   `1454fb3ddc64e5ac5b2703a68619314ab65af3f3`, #143
   `12b0a39bfe080dfd2b1089c80e2828dc1314468f`; later P2-08 retry/interrupted
   regression #466 `2964b4dff906c7c076b078f036dfb91352d46dc2`; RM-4
-  #107-closure annotation #536 `04d6a4c635d5620c72f66703970baeb95d8d6cd5`.
+  #107-closure annotation #536 `04d6a4c635d5620c72f66703970baeb95d8d6cd5`;
+  F3 design #535 `9740d7da9587a3385b6a3c0c79bea37fa5bb24e6`; F3 measurement
+  #537 `b066849f06ae0713c0b1bd97fc31a643a27f1d5c`.
 - **Accepted:** [acceptance-2026-09-14.md](phase-2-integration/acceptance-2026-09-14.md)
   "Accepted by the owner with known gaps on 2026-09-14". P2-01-P2-07 and
   P2-09-P2-12 accepted (P2-11 carried performance non-qualification);
@@ -227,10 +234,11 @@ with the decided future number in parentheses.
     including hardlink aliases, ending `ResourceLimit`, never authoritative) is
     a recorded **known limitation**, not fixed now. Updating the plan wording
     to point at `custom-9995` is follow-up work.
-  - **F3 - IN PROGRESS, not closed.** The owner decided to measure the
-    100,000-entry qualification and draft a large-scale design for 100k+
-    entries; two parallel docs-only efforts were launched 2026-12-16.
-    **Measurement recorded 2026-12-16 via merged PR #537**
+  - **F3 - CLOSED (design approved and merged 2026-12-16, 13:22 BRT; no
+    longer in progress).** The owner decided to measure the 100,000-entry
+    qualification and draft a large-scale design for 100k+ entries; two
+    parallel docs-only efforts were launched 2026-12-16. **Measurement
+    recorded 2026-12-16 via merged PR #537**
     `b066849f06ae0713c0b1bd97fc31a643a27f1d5c`
     (`docs/review/phase-2-integration/f3-100k-measurement-20261216.md`):
     measured on source `e77b7040`; the result is **non-qualifying** - all
@@ -238,12 +246,17 @@ with the decided future number in parentheses.
     observations (no 100,000-entry authoritative scan published), and the
     provisional `<=128 MiB` working-memory target **did not hold** (peak
     incremental working set 264.6 MiB, about 2.07x the target). **Design PR
-    #535** (`docs(f3): large-scale scanner design for 100k+ entries (design
-    only, needs owner go)`) is open, not merged/approved. **Closure
-    condition:** F3 closes only once the measurement is recorded AND the
-    large-scale design is approved. The measurement is now recorded but
-    non-qualifying and the design is not approved, so F3 stays IN PROGRESS;
-    owner disposition of the measured miss remains open.
+    #535** (`docs(f3): fix index budget, land 100k baseline, ascii-only
+    revision`) is approved and merged as
+    `9740d7da9587a3385b6a3c0c79bea37fa5bb24e6` on 2026-12-16 (13:22 BRT),
+    adding `docs/review/phase-2-integration/f3-large-scale-design-20261216.md`
+    (design only; no code, quota, budget, plan, or acceptance change).
+    **Closure condition:** F3 closes once the measurement is recorded AND
+    the large-scale design is approved. Both are now met, so **F3 is closed**
+    (measurement recorded non-qualifying as the pre-design baseline; design
+    approved and merged). A merge alone is never owner acceptance: Phase 2
+    remains `accepted` with known gaps as recorded 2026-09-14, and P2-08 and
+    the other gaps are unchanged.
 - **P2-08 finding (verified in code, 2026-12-16):** the remaining gap is
   mostly installed evidence and owner disposition, not missing scanner
   implementation.
@@ -305,9 +318,10 @@ with the decided future number in parentheses.
   RM-4 wording still describe #47/#48 as open markers; those statements
   predate the closure and are stale.
 - **Missing/blocking:** P2-08 Partial and RM-4 disposition pending
-  (`[OWNER DECISION PENDING]`); F3 in progress; #47/#48 CLOSED as NOT_PLANNED
-  out of scope 2026-12-16; #40 open with owner comment 2026-09-15 "Keep open
-  for the narrowed P2-08 Library/list residual"; epic #33 closed 2026-09-15.
+  (`[OWNER DECISION PENDING]`); #47/#48 CLOSED as NOT_PLANNED out of scope
+  2026-12-16; #40 open with owner comment 2026-09-15 "Keep open for the
+  narrowed P2-08 Library/list residual"; epic #33 closed 2026-09-15. F3 is
+  closed (design approved/merged via #535); Phase 2 acceptance is unchanged.
 - **Next checkpoint:** none for Phase 2; remaining dispositions are RM-4 and
   the owner's next-milestone choice (RM-1).
 
@@ -795,9 +809,10 @@ with the decided future number in parentheses.
     (2026-12-16):** `docs/review/owner-open-questions-20261215.md` was
     updated - pre-#541 stale "open PR #518" references (lines 8, 67, 529, 721,
     747) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
-    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`), #518
-    appears at lines 4, 10, 72, 524, 541, 740, 766, 778; FC profile summary
-    recorded in LP-8, and LP-8 narrowed to the owner decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
+    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05` and
+    `9740d7da`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778;
+    FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
+    decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
     shared image-asset policy (FC-1..FC-9 profile from merged PR #518) for
     project artwork and release covers; and **Library rows show display-only
@@ -1087,7 +1102,7 @@ an exploration item, with no phase number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
 acceptance and all implementation; SP-1..SP-5 are decided (the source
 `owner-open-questions-20261215.md` section 8 still has unannotated questions
-at baseline `35ce6c05` - stale source, not open decisions); exploration-item
+at baseline `9740d7da` - stale source, not open decisions); exploration-item
 placement pending. **Next checkpoint:** none.
 
 ### Phase 12 - PWA (`not started`; renumbers to 13)
@@ -1187,7 +1202,7 @@ proposal only; every candidate target and proposed home is
 | Startup with populated database | Installed launch with populated 2,000-project DB including DB open/migrations/backup check, beyond the existing 1,500 ms profile endpoint. Real data adds migration/backup/seed work. | Warm p95 <= 2,000 ms; cold <= 4,000 ms | New performance phase (leading) |
 | Memory with multiple surfaces open | Whole-app steady/analysis memory already has 512/384 MiB and 768/512 MiB targets; add a case with Library/Board/Project Detail open over real populated data to catch regressions outside the single review profile. | Steady <= 512 MiB working set / 384 MiB private commit; analysis <= 768/512 MiB on the multi-surface profile | New performance phase (leading) |
 | Export enumeration | Phase 7 metadata-only enumeration over a large authorized root (e.g. 10,000 audio candidates) plus result render. Large roots must not stall the UI. | Enumerate 10,000 synthetic candidates <= 5,000 ms warm p95; result render <= 500 ms; bounded memory to be specified | New performance phase, or old Phase 7 surface owner (new Phase 8) |
-| Large-root scan | Scanner warm unchanged reconciliation at 10,000 observations (already revised to the 11,000 ms upper bound only; any warm p95 below 9,000 ms is ok) and the F3 100,000-entry set. Production scanner activation needs scale evidence. | Keep the 11,000 ms upper bound only for 10k baseline (2026-12-16 decision: any warm p95 below 9,000 ms is ok); 100k candidate e.g. <= 60,000 ms warm p95 and <= 128 MiB private memory, pending F3 measurement/design | New performance phase (leading) or Phase 3 backlog / Phase 2 historical scanner owner |
+| Large-root scan | Scanner warm unchanged reconciliation at 10,000 observations (already revised to the 11,000 ms upper bound only; any warm p95 below 9,000 ms is ok) and the F3 100,000-entry set. Production scanner activation needs scale evidence. | Keep the 11,000 ms upper bound only for 10k baseline (2026-12-16 decision: any warm p95 below 9,000 ms is ok); 100k candidate e.g. <= 60,000 ms warm p95 and <= 128 MiB private memory remains a proposal pending owner approval (F3 measurement #537 non-qualifying; F3 design #535 approved/merged) | New performance phase (leading) or Phase 3 backlog / Phase 2 historical scanner owner |
 | Parser/scanner timing and analysis memory | Parse time, worker time, and memory during analysis. These are the existing Phase 3 engine targets; any new parser throughput/memory items stay with the parser/scanner budget owner. | Existing accepted targets; any new parser/scanner target proposals pending | Phase 3 (leading; keeps parser/scanner budgets if new phase owns app-wide items) |
 
 <!-- markdownlint-enable MD060 -->
@@ -1357,8 +1372,10 @@ predate the closure and are stale. **#40 is OPEN** with owner comment 2026-09-15
 narrowed P2-08 Library/list residual..." and the acceptance record says the
 epic remains open at publication boundary. F1/F2/F3 have the 2026-12-16
 decisions recorded above (F2 closed as met under the 11,000 ms
-upper-bound-only decision; F1 standard fixture; F3 in progress); P2-08
-remains Partial with the code finding above. Disposition remains
+upper-bound-only decision; F1 standard fixture; F3 closed after #535 design
+approval/merge and #537 non-qualifying measurement); P2-08 remains Partial
+with the code finding above. PR #535's merge alone is not owner acceptance;
+Phase 2 acceptance stands as recorded. Disposition remains
 `[OWNER DECISION PENDING]` for the remaining P2-08/#40 drift (RM-4).
 
 ### C5. Historical baseline statements (stale, not live acceptance conflicts)
@@ -1385,7 +1402,8 @@ remains Partial with the code finding above. Disposition remains
   **Resolved by merged PR #541 `43e1f840`**, which corrected the pre-#541
   stale references (lines 8, 67, 529, 721, 747), recorded the FC profile
   summary, and recorded LP-8's decisions. At baseline `43e1f840` (unchanged
-  at `35ce6c05`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778.
+  at `35ce6c05` and `9740d7da`), #518 appears at lines 4, 10, 72, 524, 541,
+  740, 766, 778.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
@@ -1418,8 +1436,11 @@ not yet updated):**
    standard baseline fixture; 10,000-file fixture's 10,005-observation/
    `ResourceLimit` quirk is recorded known limitation, not fixed now.
 7. F3: measure 100,000-entry qualification now AND draft large-scale design for
-   100k+ entries via two parallel docs-only efforts; F3 stays **in progress**
-   until measurement recorded AND design approved.
+   100k+ entries via two parallel docs-only efforts. Measurement recorded via
+   #537 (`b066849f`) and design approved and merged via #535 (`9740d7da`,
+   2026-12-16 13:22 BRT); both closure conditions are met, so **F3 is closed**
+   (no longer in progress). The merge alone is not Phase 2 acceptance; Phase 2
+   remains accepted with known gaps as recorded 2026-09-14.
 8. RM-5 first-run guided setup: on first open the app does not open ready to
    use; it presents an introductory step-by-step guide where the user
    configures folders, paths, and the scanner, with those settings saved and
@@ -1606,8 +1627,9 @@ not yet updated):**
     `43e1f840` (2026-12-16).** `docs/review/owner-open-questions-20261215.md`
     was updated: pre-#541 stale "open PR #518" references (lines 8, 67, 529,
     721, 747) corrected to merged PR #518 (`6c9e4186`) with a link to the
-    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`), #518
-    appears at lines 4, 10, 72, 524, 541, 740, 766, 778; FC profile summary
+    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05` and
+    `9740d7da`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778;
+    FC profile summary
     recorded in LP-8, and LP-8 narrowed to the owner decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
     (2026-12-16).** (1) Project artwork follows the **same policy** as the
@@ -1945,10 +1967,11 @@ yet; owner merge go not yet answered). PR #539 docs-only Phase 5 notes/journal
 improvement plan is merged (`35ce6c05`); it is a plan only and implements no
 code (Phase 5 acceptance remains held pending implementation). LP-8 docs
 corrections/decisions were merged via PR #541 `43e1f840`. F3 measurement
-PR #537 is merged (`b066849f`) and its design PR #535 remains open awaiting
-owner go. RM-9 branch-protection implementation is DONE (item 17). **P0-C legal
-review remains pending** before any public binary or installer is distributed
-(`[OWNER DECISION PENDING]`).
+PR #537 is merged (`b066849f`) and the F3 design PR #535 is approved and merged
+(`9740d7da`, 2026-12-16 13:22 BRT), closing F3; no code, quota, budget, plan,
+or acceptance change. RM-9 branch-protection implementation is DONE (item 17).
+**P0-C legal review remains pending** before any public binary or installer is
+distributed (`[OWNER DECISION PENDING]`).
 
 **Still `[OWNER DECISION PENDING]`:**
 
@@ -1960,10 +1983,12 @@ review remains pending** before any public binary or installer is distributed
 3. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
    #40/epic #33 (RM-4); #107 is recorded closed by owner decision 2026-09-15
    and RM-4 is annotated via #536; #47/#48 are CLOSED as NOT_PLANNED out of
-   scope 2026-12-16 (not qualified; local-NTFS scope decision); F3 measurement
-   is recorded non-qualifying via #537 (264.6 MiB > 128 MiB target, all runs
-   ResourceLimit) and design PR #535 is open - F3 stays IN PROGRESS until
-   design approval and owner disposition of the miss.
+   scope 2026-12-16 (not qualified; local-NTFS scope decision). F3 is CLOSED:
+   measurement recorded non-qualifying via #537 (264.6 MiB > 128 MiB target,
+   all runs ResourceLimit) and design approved and merged via #535
+   (`9740d7da`, 2026-12-16 13:22 BRT); F3 is no longer in progress. PR #535 is
+   docs-only and a merge alone is never owner acceptance; Phase 2 acceptance
+   stands as recorded 2026-09-14.
 4. Phase 3: RM-6 P0-C legal review before any public binary/installer (license
    PolyForm Noncommercial 1.0.0 decided; PR #538 LICENSE/LICENSE_INTENT docs
    update is open and owner merge go has not been answered yet), RM-5
