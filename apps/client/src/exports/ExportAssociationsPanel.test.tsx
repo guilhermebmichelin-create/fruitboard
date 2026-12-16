@@ -2016,8 +2016,13 @@ describe("ExportAssociationsPanel", () => {
     ).toBeTruthy();
     expect(base.enumerateCalls()).toBe(1);
     expect(base.associations()[50]?.presence).toBe("present");
-    // The card the user just checked is still in the list.
-    expect(screen.getByText("Late.wav")).toBeTruthy();
+    // The card the user just checked is still in the list. Match the card
+    // name specifically: the #507 player also renders its target label.
+    expect(
+      screen.getByText("Late.wav", {
+        selector: ".export-associations__name",
+      }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole("button", {
         name: "Check again for Late.wav in this folder",
