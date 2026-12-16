@@ -131,6 +131,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const mediaAssociationsPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/media-associations.toml",
   );
+  const mediaPlaybackPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/media-playback.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -164,6 +167,10 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-associate-export-manually",
     "allow-reconfirm-replaced-export",
     "allow-remove-export-association",
+    "allow-record-media-read-grant",
+    "allow-remove-media-read-grant",
+    "allow-mint-media-session",
+    "allow-stop-media-session",
     "allow-get-scan-console-state",
     "allow-get-board",
     "allow-get-project-detail",
@@ -238,7 +245,7 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     );
   }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}\n${mediaAssociationsPermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}\n${mediaAssociationsPermission}\n${mediaPlaybackPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
@@ -272,6 +279,21 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   }
   assert.doesNotMatch(
     mediaAssociationsPermission,
+    /(?:dialog|fs|shell|sql|process|opener):/,
+  );
+  for (const command of [
+    "grant_scan_root_media_read",
+    "revoke_scan_root_media_read",
+    "create_export_playback_session",
+    "stop_export_playback_session",
+  ]) {
+    assert.match(
+      mediaPlaybackPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+  }
+  assert.doesNotMatch(
+    mediaPlaybackPermission,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
 
@@ -360,8 +382,16 @@ test("desktop shell loads only local build and development content", () => {
   assert.equal(config.app.security.csp["frame-ancestors"], "'none'");
   assert.equal(config.app.security.csp["object-src"], "'none'");
   assert.doesNotMatch(
-    JSON.stringify(config.app.security.csp).replace("http://ipc.localhost", ""),
+    JSON.stringify(config.app.security.csp)
+      .replace("http://ipc.localhost", "")
+      .replace("http://fruitboard-media.localhost", ""),
     /https?:\/\//,
+  );
+  // Issue #506 deliberate addition: exactly the dedicated media protocol
+  // origin, nothing else widened.
+  assert.equal(
+    config.app.security.csp["media-src"],
+    "http://fruitboard-media.localhost",
   );
   assert.equal(config.bundle.active, false);
   assert.deepEqual(config.bundle.icon, ["icons/icon.ico"]);
@@ -415,7 +445,7 @@ test("export matcher recomputation runs off the command path", () => {
   );
 });
 
-test("export association capability adds no media protocol, playback, or audio write authority", () => {
+test("media playback capability stays scoped to the dedicated token protocol with no audio write authority", () => {
   const capability = JSON.parse(
     readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
   );
@@ -443,11 +473,35 @@ test("export association capability adds no media protocol, playback, or audio w
       `capability should include only the specific ${command} permission`,
     );
   }
+  // No Tauri path-glob asset protocol and no file:// authority: playback
+  // is delivered only by the dedicated Rust URI-scheme handler, whose
+  // exact origin is the sole media-src addition.
   assert.equal(config.app.security.assetProtocol, undefined);
-  assert.equal(config.app.security.csp["media-src"], undefined);
+  assert.equal(
+    config.app.security.csp["media-src"],
+    "http://fruitboard-media.localhost",
+  );
   assert.doesNotMatch(
     mediaAssociationsPermission,
     /media-src|assetProtocol|file:\/\/|convertFileSrc|dangerouslySetInnerHTML|play_export|playback_session/,
+  );
+  const mediaPlaybackPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/media-playback.toml",
+  );
+  assert.doesNotMatch(
+    mediaPlaybackPermission,
+    /assetProtocol|file:\/\/|convertFileSrc/,
+  );
+  assert.doesNotMatch(
+    mediaPlaybackPermission,
+    /commands\.allow = \["(?:write|move|copy|delete|rename|transcode)/,
+  );
+  const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  assert.match(nativeHost, /register_uri_scheme_protocol\(/);
+  assert.match(nativeHost, /async fn create_export_playback_session\(/);
+  assert.match(
+    nativeHost,
+    /spawn_blocking\(move \|\| service\.create_session\(request, now_ms\)/,
   );
   const clientExports = [
     readRootFile("apps/client/src/exports/ExportAssociationsPanel.tsx"),

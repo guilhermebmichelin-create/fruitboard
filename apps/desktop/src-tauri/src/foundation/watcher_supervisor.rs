@@ -809,6 +809,8 @@ mod tests {
             mode: ScanRootMode::LocalNtfs,
             availability: ScanRootAvailability::Available,
             last_error_code: None,
+            media_read_granted: false,
+            media_read_granted_at_ms: None,
         }
     }
 

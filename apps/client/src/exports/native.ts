@@ -7,6 +7,8 @@ import {
   parseExportAssociationResponse,
   parseListAssociationsResponse,
   parseListCandidatesResponse,
+  parsePlaybackSessionResponse,
+  parsePlaybackSessionStopResponse,
   parseRemovedExportAssociationResponse,
   unwrapExportEnvelope,
   type ExportAssociationApplySummary,
@@ -14,6 +16,8 @@ import {
   type ExportAssociationSummary,
   type ExportAssociationsAdapter,
   type ExportCandidatePage,
+  type PlaybackSession,
+  type PlaybackSessionStop,
 } from "./contracts";
 
 export const LIST_EXPORT_ASSOCIATIONS_COMMAND = "list_export_associations";
@@ -25,6 +29,10 @@ export const REJECT_EXPORT_ASSOCIATION_COMMAND = "reject_export_association";
 export const ASSOCIATE_EXPORT_MANUALLY_COMMAND = "associate_export_manually";
 export const RECONFIRM_REPLACED_EXPORT_COMMAND = "reconfirm_replaced_export";
 export const REMOVE_EXPORT_ASSOCIATION_COMMAND = "remove_export_association";
+export const CREATE_EXPORT_PLAYBACK_SESSION_COMMAND =
+  "create_export_playback_session";
+export const STOP_EXPORT_PLAYBACK_SESSION_COMMAND =
+  "stop_export_playback_session";
 
 export type ExportInvoke = (
   command: string,
@@ -124,6 +132,14 @@ export const createReconfirmReplacedExportArguments = (
       expectedReplacementFingerprint: requireFingerprint(
         expectedReplacementFingerprint,
       ),
+    }),
+  });
+
+export const createStopExportPlaybackSessionArguments = (sessionId: string) =>
+  Object.freeze({
+    request: Object.freeze({
+      schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+      sessionId: requireOpaqueId(sessionId),
     }),
   });
 
@@ -240,6 +256,26 @@ export function createNativeExportAssociationsAdapter(
           expectedFingerprint,
         ),
         (data) => parseRemovedExportAssociationResponse(associationId, data),
+      );
+    },
+    async createPlaybackSession(
+      associationId,
+      expectedFingerprint,
+    ): Promise<PlaybackSession> {
+      return execute(
+        CREATE_EXPORT_PLAYBACK_SESSION_COMMAND,
+        createExportAssociationDecisionArguments(
+          associationId,
+          expectedFingerprint,
+        ),
+        parsePlaybackSessionResponse,
+      );
+    },
+    async stopPlaybackSession(sessionId: string): Promise<PlaybackSessionStop> {
+      return execute(
+        STOP_EXPORT_PLAYBACK_SESSION_COMMAND,
+        createStopExportPlaybackSessionArguments(sessionId),
+        (data) => parsePlaybackSessionStopResponse(sessionId, data),
       );
     },
   };

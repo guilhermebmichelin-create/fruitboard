@@ -527,6 +527,8 @@ describe("ProjectsView", () => {
       enabled: true,
       availability: "available",
       lastErrorCode: null,
+      mediaReadGranted: false,
+      mediaReadGrantedAtMs: null,
     };
     const adapter = createFakeLibraryScanAdapter({
       roots: [root],

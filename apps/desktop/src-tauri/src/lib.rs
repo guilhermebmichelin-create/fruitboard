@@ -29,6 +29,11 @@ use foundation::media_associations::{
 use foundation::media_exports::{
     EnumerateExportsResponse, ListExportsResponse, handle_list_export_candidates,
 };
+use foundation::media_playback::{
+    CreateSessionResponse, MediaGrantResponse, StopSessionResponse,
+    handle_grant_scan_root_media_read, handle_revoke_scan_root_media_read,
+    handle_stop_export_playback_session,
+};
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
@@ -269,6 +274,7 @@ struct NativeFoundation {
     sample_checks: foundation::sample_check::Service,
     media_exports: Arc<foundation::media_exports::Service>,
     media_associations: Arc<foundation::media_associations::Service>,
+    media_playback: Arc<foundation::media_playback::Service>,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
     #[cfg(feature = "analysis-jobs")]
@@ -307,6 +313,7 @@ impl NativeFoundation {
             media_associations: Arc::new(foundation::media_associations::Service::new(
                 database.clone(),
             )),
+            media_playback: Arc::new(foundation::media_playback::Service::new(database.clone())),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
             #[cfg(feature = "analysis-jobs")]
@@ -315,6 +322,9 @@ impl NativeFoundation {
     }
 
     fn shutdown(&self) {
+        // Playback sessions are ephemeral native state; shutdown revokes
+        // them in every composition (A8 lifecycle).
+        self.media_playback.revoke_all_sessions();
         #[cfg(feature = "packaging-smoke")]
         foundation::shutdown_diagnostics::run_shutdown(
             self.shutdown_diagnostics.as_ref(),
@@ -909,6 +919,57 @@ fn remove_export_association(
 }
 
 #[tauri::command]
+fn grant_scan_root_media_read(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<MediaGrantResponse> {
+    let now_ms = state.commands.now_millis();
+    handle_grant_scan_root_media_read(&state.commands, &state.media_playback, request, now_ms)
+}
+
+#[tauri::command]
+fn revoke_scan_root_media_read(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<MediaGrantResponse> {
+    handle_revoke_scan_root_media_read(&state.commands, &state.media_playback, request)
+}
+
+#[tauri::command]
+async fn create_export_playback_session(
+    request: Option<Value>,
+    app: tauri::AppHandle,
+) -> CommandEnvelope<CreateSessionResponse> {
+    let (now_ms, service, decoded) = {
+        let state = app.state::<NativeFoundation>();
+        (
+            state.commands.now_millis(),
+            state.media_playback.clone(),
+            foundation::media_playback::decode_create_session_request(request),
+        )
+    };
+    let result = match decoded {
+        Err(error) => Err(error),
+        Ok(request) => {
+            tauri::async_runtime::spawn_blocking(move || service.create_session(request, now_ms))
+                .await
+                .unwrap_or_else(|_| Err(AppError::command_panicked()))
+        }
+    };
+    app.state::<NativeFoundation>()
+        .commands
+        .execute("create_export_playback_session", || result)
+}
+
+#[tauri::command]
+fn stop_export_playback_session(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<StopSessionResponse> {
+    handle_stop_export_playback_session(&state.commands, &state.media_playback, request)
+}
+
+#[tauri::command]
 fn get_project_timeline(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1144,6 +1205,25 @@ pub fn run() -> tauri::Result<()> {
     #[cfg(feature = "packaging-smoke")]
     let builder = builder.plugin(tauri_plugin_shell::init());
     let builder = builder.plugin(tauri_plugin_dialog::init());
+    // Dedicated media protocol (issue #506): opaque per-session tokens
+    // only, never paths. Requests bypass the command permission list, so
+    // the handler carries its own session/origin authorization.
+    let builder = builder.register_uri_scheme_protocol(
+        foundation::media_playback::MEDIA_SCHEME,
+        |context, request| {
+            let app = context.app_handle();
+            let (service, now_ms) = {
+                let state = app.state::<NativeFoundation>();
+                (state.media_playback.clone(), state.commands.now_millis())
+            };
+            foundation::media_playback::respond_to_protocol_request(
+                &service,
+                &request,
+                now_ms,
+                context.webview_label(),
+            )
+        },
+    );
 
     let app = builder
         .setup(|app| {
@@ -1246,6 +1326,10 @@ pub fn run() -> tauri::Result<()> {
             associate_export_manually,
             reconfirm_replaced_export,
             remove_export_association,
+            grant_scan_root_media_read,
+            revoke_scan_root_media_read,
+            create_export_playback_session,
+            stop_export_playback_session,
             get_scan_console_state,
             get_board,
             get_project_detail,

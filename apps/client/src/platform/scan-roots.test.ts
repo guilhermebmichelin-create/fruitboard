@@ -24,6 +24,8 @@ const scanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 describe("scan-root platform commands", () => {

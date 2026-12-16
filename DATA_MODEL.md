@@ -59,13 +59,18 @@ the slice was prepared on 2026-12-15. Migration 022 extends manual-decision
 storage with deterministic provenance, immutable decision history, and
 replacement lineage below; it is file-numbered 022 because live
 `origin/main` held 001-021 after #515 and open PRs #516-#521 claimed no
-migration when the slice was prepared on 2026-12-15.
+migration when the slice was prepared on 2026-12-15. Migration 023 adds the
+device-local `scan_root_media_grant` table below (explicit media-read
+authority, issue #506); it is file-numbered 023 because live `origin/main`
+held 001-022 after #522 and no open PR claimed a migration when the slice
+was prepared.
 
 | Table                         | Fields and constraints                                                                                                                                                                                                                                                                                                                                                           | Classification                                                                   |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `schema_migration`            | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                                                                                                                                                                   | Device-local migration ledger                                                    |
 | `app_settings`                | Singleton primary key fixed to 1; `startup_view` constrained to `home`, `library`, `board`, or `preferences`                                                                                                                                                                                                                                                                     | Device-local preference                                                          |
 | `scan_root`                   | Stable root ID, display name, canonical path, local NTFS or Drive virtual mode, enabled flag, availability and safe error; execution configuration revision and generation                                                                                                                                                                                                       | Device-local root configuration                                                  |
+| `scan_root_media_grant`       | One row per explicitly media-read-granted root: root ID primary key (cascades on root removal), grant timestamp; absence means no audio-content permission (A1, migration 023)                                                                                                                                                                                                   | Device-local media-read authority (never synced)                                 |
 | `scan_session`                | Process session ID and start/end timestamps                                                                                                                                                                                                                                                                                                                                      | Device-local execution fence                                                     |
 | `scan_job`                    | One active queued/running job per root, retry chain/attempt budget, due time, follow-up and cancellation flags                                                                                                                                                                                                                                                                   | Device-local durable queue                                                       |
 | `scan_run`                    | Run ID, root generation/revision, session ID, lease token/deadline, terminal outcome                                                                                                                                                                                                                                                                                             | Device-local leased attempt                                                      |
@@ -843,6 +848,24 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   rows, paths, labels, audio, tokens, fingerprints, provenance, and raw
   evidence) as the bounded input for future Phase 11 sync design. Manual
   decisions remain authoritative.
+
+- **Delivered in migration 023 (issue #506, safe local media protocol):**
+  `scan_root_media_grant (scan_root_id PRIMARY KEY REFERENCES scan_root(id)
+  ON DELETE CASCADE, granted_at_ms INTEGER > 0)`. Absence of a row means
+  scanner configuration exists but audio content must not be read; roots
+  predating the migration are the existing-root upgrade case and behave
+  identically until an explicit grant. `Database::grant_scan_root_media_read`
+  is idempotent and preserves the first grant timestamp;
+  `Database::revoke_scan_root_media_read` deletes only the grant row;
+  `Database::scan_root_media_grant` reads the effective timestamp. Scan-root
+  read models carry `mediaReadGranted`/`mediaReadGrantedAtMs` derived from
+  the join. `Database::load_export_playback_subject` returns the native-only
+  subject (association/export/root IDs, gate, fingerprint, format, active
+  locator, identity/size/mtime, ambiguity/presence/retirement, and grant
+  timestamp) with no `Debug`/`Serialize`; playback sessions and tokens are
+  ephemeral native memory, never persisted in any table. Applied
+  forward-only with pre-migration backup and rollback on SQL failure
+  (covered by the migration 023 rollback/backup-recovery test).
 
 Mobile preview is a different asset/derivative, not a flag that uploads the
 desktop master.

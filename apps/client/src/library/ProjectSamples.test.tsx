@@ -159,6 +159,8 @@ describe("saved sample reference view", () => {
         enabled: true,
         availability: "available",
         lastErrorCode: null,
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
       } as const;
       const fake = createFakeLibraryScanAdapter({
         roots: [root],

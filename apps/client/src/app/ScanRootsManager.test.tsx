@@ -630,7 +630,41 @@ describe("ScanRootsManager", () => {
     );
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
+      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
+    );
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(
       screen.getByRole("checkbox", { name: "Projects enabled" }),
     );
+  });
+
+  it("grants and revokes media-read authority explicitly by root", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    render(<ScanRootsManager platform={platform} />);
+
+    const toggle = await screen.findByRole("checkbox", {
+      name: "Projects audio playback allowed",
+    });
+    expect(toggle).toHaveProperty("checked", false);
+    expect(
+      screen.queryByText("audio playback allowed for this folder"),
+    ).toBeNull();
+
+    await user.click(toggle);
+    expect(
+      await screen.findByText("audio playback allowed for this folder"),
+    ).toBeTruthy();
+    const roots = await platform.listScanRoots();
+    expect(roots[0]?.mediaReadGranted).toBe(true);
+    expect(roots[0]?.mediaReadGrantedAtMs).toBeGreaterThan(0);
+
+    await user.click(toggle);
+    expect(await platform.listScanRoots()).toHaveLength(1);
+    expect((await platform.listScanRoots())[0]?.mediaReadGranted).toBe(false);
+    expect(
+      (await platform.listScanRoots())[0]?.mediaReadGrantedAtMs,
+    ).toBeNull();
   });
 });

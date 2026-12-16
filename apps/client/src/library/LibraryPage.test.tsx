@@ -41,6 +41,8 @@ const rootA: ScanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const rootB: ScanRoot = {
@@ -51,6 +53,8 @@ const rootB: ScanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const makeRecord = (

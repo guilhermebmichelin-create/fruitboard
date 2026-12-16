@@ -210,6 +210,7 @@ export function createFakeExportAssociationsAdapter(
 ): ExportAssociationsAdapter & {
   readonly associations: () => readonly ExportAssociationSummary[];
   readonly recomputeCalls: () => number;
+  readonly stoppedSessions: () => readonly string[];
 } {
   let associations: ExportAssociationSummary[] = (
     options.associations ?? []
@@ -219,6 +220,8 @@ export function createFakeExportAssociationsAdapter(
   );
   let sequence = 0;
   let recomputeCalls = 0;
+  let activeSessionId: string | null = null;
+  const stoppedSessionIds: string[] = [];
   const now = options.nowMs ?? (() => 1_700_000_500_000);
   const projectFilename = options.projectDisplayFilename ?? "Song.flp";
 
@@ -316,6 +319,7 @@ export function createFakeExportAssociationsAdapter(
   return {
     associations: () => associations,
     recomputeCalls: () => recomputeCalls,
+    stoppedSessions: () => [...stoppedSessionIds],
     listProjectAssociations(projectFileId, cursor) {
       const filtered = associations.filter(
         (entry) => entry.projectFileId === projectFileId,
@@ -543,6 +547,45 @@ export function createFakeExportAssociationsAdapter(
           (entry) => entry.id !== associationId,
         );
         return associationId;
+      });
+    },
+    createPlaybackSession(associationId, expectedFingerprint) {
+      return Promise.resolve().then(() => {
+        const current = findById(associationId);
+        if (current.fingerprint !== expectedFingerprint) {
+          throw new ExportAssociationsError("conflict");
+        }
+        if (current.playbackGate !== "confirmed_current") {
+          throw new ExportAssociationsError("access_denied");
+        }
+        const sessionId = nextId("session");
+        activeSessionId = sessionId;
+        const token = String(sequence).padStart(64, "0");
+        const prefix = ["http", "fruitboard-media.localhost/play?token="].join(
+          "://",
+        );
+        const lowerName = current.exportDisplayFilename.toLowerCase();
+        const format = lowerName.endsWith(".mp3")
+          ? ("mp3" as const)
+          : lowerName.endsWith(".flac")
+            ? ("flac" as const)
+            : ("wav" as const);
+        return {
+          sessionId,
+          mediaSrc: `${prefix}${token}`,
+          expiresAtMs: now() + 600_000,
+          format,
+        };
+      });
+    },
+    stopPlaybackSession(sessionId) {
+      return Promise.resolve().then(() => {
+        const revoked = activeSessionId === sessionId;
+        if (revoked) {
+          activeSessionId = null;
+          stoppedSessionIds.push(sessionId);
+        }
+        return { sessionId, revoked };
       });
     },
   };

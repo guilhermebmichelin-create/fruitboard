@@ -39,6 +39,18 @@ export interface ScanRoot {
   readonly enabled: boolean;
   readonly availability: ScanRootAvailability;
   readonly lastErrorCode: string | null;
+  /**
+   * A1 (issue #506): explicit media-read authority is separate from scan
+   * configuration. Existing roots report `false` until the owner grants.
+   */
+  readonly mediaReadGranted: boolean;
+  readonly mediaReadGrantedAtMs: number | null;
+}
+
+export interface MediaReadGrant {
+  readonly scanRootId: string;
+  readonly mediaReadGranted: boolean;
+  readonly mediaReadGrantedAtMs: number | null;
 }
 
 export interface PlatformPort {
@@ -55,6 +67,8 @@ export interface PlatformPort {
   removeScanRoot(id: string): Promise<string>;
   updateScanRootDisplayName(id: string, displayName: string): Promise<ScanRoot>;
   setScanRootEnabled(id: string, enabled: boolean): Promise<ScanRoot>;
+  grantScanRootMediaRead(id: string): Promise<MediaReadGrant>;
+  revokeScanRootMediaRead(id: string): Promise<MediaReadGrant>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -203,7 +217,16 @@ export function parseScanRoot(value: unknown): ScanRoot {
       value["availability"] as ScanRootAvailability,
     ) ||
     (value["lastErrorCode"] !== null &&
-      typeof value["lastErrorCode"] !== "string")
+      typeof value["lastErrorCode"] !== "string") ||
+    typeof value["mediaReadGranted"] !== "boolean" ||
+    (value["mediaReadGrantedAtMs"] !== null &&
+      (typeof value["mediaReadGrantedAtMs"] !== "number" ||
+        !Number.isSafeInteger(value["mediaReadGrantedAtMs"]) ||
+        value["mediaReadGrantedAtMs"] <= 0)) ||
+    (value["mediaReadGranted"] === false &&
+      value["mediaReadGrantedAtMs"] !== null) ||
+    (value["mediaReadGranted"] === true &&
+      value["mediaReadGrantedAtMs"] === null)
   ) {
     throw new Error("The platform returned an invalid scan root.");
   }
@@ -216,6 +239,35 @@ export function parseScanRoot(value: unknown): ScanRoot {
     enabled: value["enabled"],
     availability: value["availability"] as ScanRootAvailability,
     lastErrorCode: value["lastErrorCode"],
+    mediaReadGranted: value["mediaReadGranted"],
+    mediaReadGrantedAtMs: value["mediaReadGrantedAtMs"],
+  };
+}
+
+const opaqueIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
+
+export function parseMediaReadGrant(
+  scanRootId: string,
+  value: unknown,
+): MediaReadGrant {
+  if (
+    !isRecord(value) ||
+    value["scanRootId"] !== scanRootId ||
+    !opaqueIdPattern.test(scanRootId) ||
+    typeof value["mediaReadGranted"] !== "boolean" ||
+    (value["mediaReadGranted"] === false &&
+      value["mediaReadGrantedAtMs"] !== null) ||
+    (value["mediaReadGranted"] === true &&
+      (typeof value["mediaReadGrantedAtMs"] !== "number" ||
+        !Number.isSafeInteger(value["mediaReadGrantedAtMs"]) ||
+        value["mediaReadGrantedAtMs"] <= 0))
+  ) {
+    throw new Error("The platform returned an invalid media-read grant.");
+  }
+  return {
+    scanRootId,
+    mediaReadGranted: value["mediaReadGranted"],
+    mediaReadGrantedAtMs: value["mediaReadGrantedAtMs"] as number | null,
   };
 }
 

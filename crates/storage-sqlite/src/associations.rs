@@ -319,6 +319,35 @@ pub struct ExportAssociationSummary {
     pub updated_at_ms: i64,
 }
 
+/// Native-only playback subject for the safe local media protocol (#506).
+/// Carries the stored root path and boundary-owned relative locator, so it
+/// deliberately derives neither `Debug` nor `Serialize`: only the native
+/// media authority may consume it, and the renderer never receives it.
+/// `playback_gate` and `media_read_granted_at_ms` are reported separately
+/// so the caller can refuse with distinct fixed codes; neither a
+/// `confirmed_current` gate nor a grant alone authorizes a content read.
+#[derive(Clone, Eq, PartialEq)]
+pub struct ExportPlaybackSubject {
+    pub association_id: String,
+    pub project_file_id: String,
+    pub exported_audio_id: String,
+    pub playback_gate: ExportAssociationPlaybackGate,
+    pub fingerprint: String,
+    pub format: ExportFormat,
+    pub scan_root_id: Option<String>,
+    pub root_canonical_path: Option<String>,
+    pub location_id: Option<String>,
+    pub locator: Option<String>,
+    pub byte_size: u64,
+    pub modified_at_ns: i64,
+    pub identity_volume_serial: String,
+    pub identity_file_id: String,
+    pub ambiguous_hardlink: bool,
+    pub presence: ExportPresence,
+    pub retired: bool,
+    pub media_read_granted_at_ms: Option<i64>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportAssociationPage {
@@ -2043,6 +2072,98 @@ impl Database {
             items,
             next_cursor,
             has_more,
+        })
+    }
+
+    /// Native-only playback subject for one association (#506). Resolves the
+    /// current gate, fingerprint, active location, root, and media-read
+    /// grant from stored rows; missing association is `NotFound`. The
+    /// caller (native media authority) decides refusals from the reported
+    /// gate/grant/fingerprint fields. Never returns renderer input.
+    pub fn load_export_playback_subject(
+        &self,
+        association_id: &str,
+    ) -> Result<ExportPlaybackSubject> {
+        if !valid_opaque_id(association_id) {
+            return Err(StorageError::InvalidSchema);
+        }
+        let row = load_association_by_id(&self.connection, association_id)?
+            .ok_or(StorageError::NotFound)?;
+        let summary = build_summary(&self.connection, &row)?;
+        let format_text: String = self.connection.query_row(
+            "SELECT format FROM exported_audio WHERE id = ?1",
+            [&row.exported_audio_id],
+            |row| row.get(0),
+        )?;
+        let format = ExportFormat::parse(&format_text)?;
+        let active = self
+            .connection
+            .query_row(
+                "SELECT el.id, el.scan_root_id, sr.canonical_path, el.locator,
+                        el.byte_size, el.modified_at_ns,
+                        el.identity_volume_serial, el.identity_file_id,
+                        g.granted_at_ms
+                 FROM export_location AS el
+                 LEFT JOIN scan_root AS sr ON sr.id = el.scan_root_id
+                 LEFT JOIN scan_root_media_grant AS g
+                         ON g.scan_root_id = el.scan_root_id
+                 WHERE el.exported_audio_id = ?1 AND el.retired_at_ms IS NULL
+                 ORDER BY el.id COLLATE BINARY
+                 LIMIT 1",
+                [&row.exported_audio_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, i64>(4)?,
+                        row.get::<_, i64>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, Option<i64>>(8)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let (
+            location_id_text,
+            scan_root_id,
+            root_canonical_path,
+            locator,
+            byte_size,
+            modified_at_ns,
+            identity_volume_serial,
+            identity_file_id,
+            media_read_granted_at_ms,
+        ) = active.unwrap_or_default();
+        let location_id = if location_id_text.is_empty() {
+            None
+        } else {
+            Some(location_id_text)
+        };
+        if byte_size < 0 {
+            return Err(StorageError::InvalidSchema);
+        }
+        Ok(ExportPlaybackSubject {
+            association_id: row.id,
+            project_file_id: row.project_file_id,
+            exported_audio_id: row.exported_audio_id,
+            playback_gate: summary.playback_gate,
+            fingerprint: summary.fingerprint,
+            format,
+            scan_root_id,
+            root_canonical_path,
+            location_id,
+            locator,
+            byte_size: u64::try_from(byte_size).map_err(|_| StorageError::InvalidSchema)?,
+            modified_at_ns,
+            identity_volume_serial,
+            identity_file_id,
+            ambiguous_hardlink: summary.ambiguous_hardlink,
+            presence: summary.presence,
+            retired: summary.retired,
+            media_read_granted_at_ms,
         })
     }
 
@@ -4073,5 +4194,82 @@ mod tests {
             database.list_project_export_associations("bad/project", 10, None),
             Err(StorageError::InvalidSchema)
         );
+    }
+
+    #[test]
+    fn playback_subject_reports_gate_grant_and_active_locator() {
+        let (_directory, mut database, root) = setup();
+        database
+            .apply_export_enumeration(
+                &root.id,
+                &[observation(r"Albums\Song.wav", "61", 2_000_000)],
+                1_000,
+            )
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let seeded = database
+            .list_project_export_associations("project-a", 10, None)
+            .unwrap()
+            .items
+            .remove(0);
+
+        // Suggested: gate refuses, and no grant exists by default (A1).
+        let subject = database.load_export_playback_subject(&seeded.id).unwrap();
+        assert_eq!(
+            subject.playback_gate,
+            ExportAssociationPlaybackGate::NotConfirmed
+        );
+        assert_eq!(subject.media_read_granted_at_ms, None);
+        assert_eq!(subject.locator.as_deref(), Some(r"Albums\Song.wav"));
+
+        let confirmed = database
+            .confirm_export_association(&seeded.id, &seeded.fingerprint, 3_000)
+            .unwrap();
+        assert_eq!(
+            confirmed.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+
+        let subject = database.load_export_playback_subject(&seeded.id).unwrap();
+        assert_eq!(
+            subject.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+        assert_eq!(subject.fingerprint, seeded.fingerprint);
+        assert_eq!(subject.format, ExportFormat::Wav);
+        assert_eq!(subject.scan_root_id.as_deref(), Some(root.id.as_str()));
+        assert_eq!(
+            subject.root_canonical_path.as_deref(),
+            Some(r"C:\Music\Projects")
+        );
+        assert_eq!(subject.locator.as_deref(), Some(r"Albums\Song.wav"));
+        assert!(subject.location_id.is_some());
+        assert_eq!(subject.byte_size, 2_000_000);
+        assert_eq!(subject.identity_volume_serial, "7");
+        assert_eq!(subject.identity_file_id, "61");
+        assert!(!subject.ambiguous_hardlink);
+        assert_eq!(subject.presence, ExportPresence::Present);
+        assert!(!subject.retired);
+        // Confirmation alone is not a media-read grant.
+        assert_eq!(subject.media_read_granted_at_ms, None);
+
+        database
+            .grant_scan_root_media_read(&root.id, 4_000)
+            .unwrap();
+        let subject = database.load_export_playback_subject(&seeded.id).unwrap();
+        assert_eq!(subject.media_read_granted_at_ms, Some(4_000));
+
+        database.revoke_scan_root_media_read(&root.id).unwrap();
+        let subject = database.load_export_playback_subject(&seeded.id).unwrap();
+        assert_eq!(subject.media_read_granted_at_ms, None);
+
+        assert!(matches!(
+            database.load_export_playback_subject("missing-association"),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.load_export_playback_subject(""),
+            Err(StorageError::InvalidSchema)
+        ));
     }
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -67,6 +67,12 @@ function spyAdapter(base: ExportAssociationsAdapter) {
     ),
     removeAssociation: vi.fn((id: string, fp: string) =>
       base.removeAssociation(id, fp),
+    ),
+    createPlaybackSession: vi.fn((id: string, fp: string) =>
+      base.createPlaybackSession(id, fp),
+    ),
+    stopPlaybackSession: vi.fn((sessionId: string) =>
+      base.stopPlaybackSession(sessionId),
     ),
   };
 }
@@ -1075,5 +1081,122 @@ describe("ExportAssociationsPanel", () => {
     );
     await screen.findByLabelText("Export candidate");
     await expectNoAxeViolations(container);
+  });
+
+  it("mints no playback capability or audio source before explicit Play, then stops cleanly", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-play",
+          projectFileId: projectId,
+          exportedAudioId: "audio-play",
+          state: "confirmed",
+          exportDisplayFilename: "Song.wav",
+        }),
+        makeAssociation({
+          id: "assoc-suggested",
+          projectFileId: projectId,
+          exportedAudioId: "audio-suggested",
+          state: "suggested",
+          exportDisplayFilename: "Other.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    const play = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    // No capability minted and no media element attached before activation.
+    expect(adapter.createPlaybackSession).not.toHaveBeenCalled();
+    expect(container.querySelector("audio")).toBeNull();
+    // Suggestions get no Play affordance.
+    expect(
+      screen.queryByRole("button", { name: "Play export Other.wav" }),
+    ).toBeNull();
+
+    await user.click(play);
+    const audio = await waitFor(() => {
+      const element = container.querySelector("audio");
+      expect(element).not.toBeNull();
+      return element as HTMLAudioElement;
+    });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(adapter.createPlaybackSession).toHaveBeenCalledWith(
+      "assoc-play",
+      expect.stringMatching(/^[0-9a-f]{64}$/),
+    );
+    expect(audio.preload).toBe("none");
+    expect(audio.getAttribute("src")).toMatch(
+      /fruitboard-media\.localhost\/play\?token=[0-9a-f]{64}$/,
+    );
+    await expectNoAxeViolations(container);
+
+    await user.click(
+      screen.getByRole("button", { name: "Stop playback of Song.wav" }),
+    );
+    await waitFor(() => {
+      expect(container.querySelector("audio")).toBeNull();
+    });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(base.stoppedSessions()).toHaveLength(1);
+  });
+
+  it("ends a pending activation that resolves after unmount without mounting the player", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-play",
+          projectFileId: projectId,
+          exportedAudioId: "audio-play",
+          state: "confirmed",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    let resolveCreate!: (session: {
+      readonly sessionId: string;
+      readonly mediaSrc: string;
+      readonly expiresAtMs: number;
+      readonly format: "wav";
+    }) => void;
+    adapter.createPlaybackSession.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    const { container, unmount } = renderPanel(adapter);
+
+    const play = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    await user.click(play);
+    // Activation is still pending: no player mounted yet.
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")).toBeNull();
+
+    unmount();
+    const prefix = ["http", "fruitboard-media.localhost/play?token="].join(
+      "://",
+    );
+    act(() => {
+      resolveCreate({
+        sessionId: "session-late",
+        mediaSrc: `${prefix}${"a".repeat(64)}`,
+        expiresAtMs: 1_700_001_000_000,
+        format: "wav",
+      });
+    });
+
+    // The late-returned session is ended by ID; nothing mounts afterwards.
+    await waitFor(() =>
+      expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late"),
+    );
+    expect(container.querySelector("audio")).toBeNull();
   });
 });

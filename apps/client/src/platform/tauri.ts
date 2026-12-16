@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   NATIVE_COMMAND_SCHEMA_VERSION,
   parseAppHealth,
+  parseMediaReadGrant,
   parseScanRoot,
   parseScanRootList,
   parseStartupViewPreference,
@@ -41,6 +42,9 @@ export const ADD_SCAN_ROOT_COMMAND = "add_scan_root";
 export const REMOVE_SCAN_ROOT_COMMAND = "remove_scan_root";
 export const SET_SCAN_ROOT_DISPLAY_NAME_COMMAND = "set_scan_root_display_name";
 export const SET_SCAN_ROOT_ENABLED_COMMAND = "set_scan_root_enabled";
+export const GRANT_SCAN_ROOT_MEDIA_READ_COMMAND = "grant_scan_root_media_read";
+export const REVOKE_SCAN_ROOT_MEDIA_READ_COMMAND =
+  "revoke_scan_root_media_read";
 
 const PICK_SCAN_ROOT_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
@@ -93,6 +97,14 @@ export const createSetScanRootEnabledArguments = (
       schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
       id,
       enabled,
+    }),
+  });
+
+export const createScanRootMediaGrantArguments = (scanRootId: string) =>
+  Object.freeze({
+    request: Object.freeze({
+      schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+      scanRootId,
     }),
   });
 
@@ -325,6 +337,34 @@ export function createTauriPlatform(
         throw new PlatformError("internal");
       }
       return root;
+    },
+    async grantScanRootMediaRead(id) {
+      if (id === "") {
+        throw new PlatformError("invalid_request");
+      }
+      const grant = await execute(
+        GRANT_SCAN_ROOT_MEDIA_READ_COMMAND,
+        createScanRootMediaGrantArguments(id),
+        (data) => parseMediaReadGrant(id, data),
+      );
+      if (!grant.mediaReadGranted) {
+        throw new PlatformError("internal");
+      }
+      return grant;
+    },
+    async revokeScanRootMediaRead(id) {
+      if (id === "") {
+        throw new PlatformError("invalid_request");
+      }
+      const grant = await execute(
+        REVOKE_SCAN_ROOT_MEDIA_READ_COMMAND,
+        createScanRootMediaGrantArguments(id),
+        (data) => parseMediaReadGrant(id, data),
+      );
+      if (grant.mediaReadGranted) {
+        throw new PlatformError("internal");
+      }
+      return grant;
     },
   };
 }

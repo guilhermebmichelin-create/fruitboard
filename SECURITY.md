@@ -8,11 +8,11 @@ execute, or upload those files.
 
 The implemented desktop boundary below includes the opt-in native analysis and
 sample-presence workflow and the opt-in Phase 7 metadata-only export
-enumeration, suggestion-only export matcher, and explicit export-association
-confirmation/manual-override commands. OAuth, sync, audio content
-reading/playback/protocol, PWA and signed-release controls remain requirements
-for their future phases; this document does not claim those surfaces or a
-complete parser sandbox are delivered.
+enumeration, suggestion-only export matcher, explicit export-association
+confirmation/manual-override commands, and the safe local media protocol for
+playing one confirmed export. OAuth, sync, PWA and signed-release controls
+remain requirements for their future phases; this document does not claim
+those surfaces or a complete parser/decoder sandbox are delivered.
 
 ## Assets to protect
 
@@ -343,6 +343,58 @@ token-bearing values never enter logs, error envelopes, or the Phase 11
 decision projection (exactly `decisionId`, `state`, `decidedAtMs`). See the
 [export confirmation authority review](docs/review/phase7-export-confirmation-505/authority-review.md).
 
+Phase 7 safe local media protocol (issue #506, migration 023, opt-in
+`media-playback` desktop feature; default builds return fixed
+`unavailable`/`media_playback_disabled` envelopes and the registered protocol
+handler stays inert) makes three authorities distinct (A1): scan-root
+configuration (metadata only), a `confirmed_current` export association
+(eligibility to ask), and an explicit per-root media-read grant recorded by
+`grant_scan_root_media_read`/`revoke_scan_root_media_read` (migration 023
+`scan_root_media_grant`, device-local, cascades on root removal). Roots
+created before this slice carry no grant: enumeration, matching, and
+confirmation are unchanged and only content reads refuse with
+`media_read_grant_required` until the owner grants; disabling a root suspends
+the grant's effect. Media commands accept strict schema-version-1 opaque
+IDs/fingerprints only and add no path authority.
+`create_export_playback_session` revalidates gate, fingerprint, grant, and a
+bounded 64 KiB container probe (WAV PCM / MP3 / FLAC signatures must match
+the stored format; non-PCM WAV and unsupported variants refuse) before
+minting an opaque 64-hex token bound natively to one association, root,
+fingerprint, window, and revocation generation. The token's sole approved
+transport is the returned `mediaSrc` URL query
+(`http://fruitboard-media.localhost/play?token=…`, never the URL path;
+A6) — an explicit exception to the general response exclusion, absent from
+logs, diagnostics, error bodies, durable renderer storage, and sync. The
+dedicated Rust `fruitboard-media` protocol (no Tauri `assetProtocol`, no
+`convertFileSrc`, no `file://`) accepts only exact scheme/host, `/play`,
+one token parameter, `GET`/`HEAD`, and allowlisted app origins (packaged
+`http://tauri.localhost`, development `http://127.0.0.1:1420`); responses
+echo only an allowlisted `Origin`, omit `Cross-Origin-Resource-Policy`
+(same-origin cannot span the distinct media origin, T-04), and carry strict
+audio `Content-Type`, `nosniff`, and `no-store` with fixed error bodies and
+no redirects. CSP gains exactly
+`media-src http://fruitboard-media.localhost`. Enforceable native bounds
+(A5): 4 GiB maximum supported file, 16 MiB per single-range response, one
+active session globally, four concurrent requests, ten-minute session
+lifetime, and no automatic retries; no-range requests on larger files
+return a bounded `206` prefix and ordinary RFC 9110 single-range/seek
+requests continue from there, while invalid/multi-range requests return a
+fixed `416`. A dedicated read-sharing authority (not `authorize_source`,
+whose deny-write handles would block FL Studio for the whole song, T-12)
+revalidates held ancestors, reparse/offline/recall attributes, NTFS volume,
+file identity, size/mtime fingerprint, and single-link state (A4,
+multi-link refused) at activation and before every read, holding handles
+only for that synchronous read; detected change revokes the session.
+Playback is bounded freshness, not an immutable snapshot (A3): same-identity
+in-place edits between checks and already-buffered decoder audio are
+documented residual risks, and a different-identity replacement still needs
+the #505 re-confirmation gate. Sessions are revoked on stop, replacement,
+navigation/unmount, window destruction, grant/root changes, expiry, source
+change, errors, and shutdown; the client attaches no source before explicit
+Play and stores no token persistently. See the
+[media protocol design and evidence](docs/review/phase7-media-protocol-506/README.md)
+and its native authority review.
+
 Malformed command input is rejected before use-case work and is never copied to
 logs. Native operations run inside the command panic boundary, while unknown
 failures become the fixed `internal` response. The renderer accepts only the six
@@ -360,13 +412,18 @@ print only fixed safe text.
 - Delivered export enumeration, suggestion-only matching, and association
   confirmation/manual override are metadata-only and perform no content
   sniffing, header probe, or hashing; matching and confirmation also perform no
-  audio-body read; content sniffing/format verification and optional hashing
-  stay at explicit playback/duplicate workflows in later reviewed slices (see
+  audio-body read. The delivered media protocol (#506) adds content sniffing
+  only at explicit playback activation, inside its read-sharing authority and
+  bounded probe; optional full-file hashing stays reserved for an explicit
+  duplicate workflow in a later reviewed slice (see
   the [Phase 7 threat model](docs/review/phase7-media-threat-model/README.md)).
 - Apply file-size, pixel-count, duration/metadata, and decompression limits.
 - Do not display arbitrary SVG/HTML as artwork; convert or reject it.
-- Use a scoped Tauri asset/stream protocol tied to known database asset IDs,
-  never a general `file://` path from UI input.
+- Use a scoped protocol tied to known database asset IDs, never a general
+  `file://` path from UI input. Delivered form (#506): the dedicated Rust
+  `fruitboard-media` URI-scheme protocol with opaque per-session tokens
+  tied to confirmed database associations — not Tauri's path-glob
+  `assetProtocol` and not `convertFileSrc`.
 - Browser/OS decoders are still attack surfaces; keep runtimes patched and
   include malformed media in security tests.
 

@@ -142,6 +142,27 @@ pub(crate) enum DiagnosticCode {
     /// identity/fingerprint, or an ineligible replacement.
     #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
     ExportAssociationConflict,
+    /// Media playback commands are compiled out in default builds.
+    #[cfg_attr(feature = "media-playback", allow(dead_code))]
+    MediaPlaybackDisabled,
+    /// The root has no explicit media-read grant (A1).
+    #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
+    MediaReadGrantRequired,
+    /// The association gate does not permit playback right now.
+    #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
+    MediaNotConfirmed,
+    /// The displayed fingerprint no longer matches the stored source.
+    #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
+    MediaSourceChanged,
+    /// The file content does not match the supported WAV/MP3/FLAC matrix.
+    #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
+    MediaFormatUnsupported,
+    /// The export exceeds the supported playback size bound.
+    #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
+    MediaFileTooLarge,
+    /// The native media authority refused the resolved file.
+    #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
+    MediaAuthorityRefused,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -190,6 +211,13 @@ impl DiagnosticCode {
             Self::ExportMatcherInvalidCursor => "export_matcher_invalid_cursor",
             Self::ExportAssociationNotFound => "export_association_not_found",
             Self::ExportAssociationConflict => "export_association_conflict",
+            Self::MediaPlaybackDisabled => "media_playback_disabled",
+            Self::MediaReadGrantRequired => "media_read_grant_required",
+            Self::MediaNotConfirmed => "media_not_confirmed",
+            Self::MediaSourceChanged => "media_source_changed",
+            Self::MediaFormatUnsupported => "media_format_unsupported",
+            Self::MediaFileTooLarge => "media_file_too_large",
+            Self::MediaAuthorityRefused => "media_authority_refused",
             Self::UnexpectedFailure => "unexpected_failure",
         }
     }

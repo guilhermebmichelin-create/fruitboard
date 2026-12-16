@@ -18,6 +18,7 @@ import {
   type ExportMatchEvidence,
   type ExportMatchEvidenceCode,
   type ManualDecisionProvenance,
+  type PlaybackSession,
 } from "./contracts";
 
 type PanelState =
@@ -303,10 +304,20 @@ export function ExportAssociationsPanel({
     kind: "closed",
   });
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
+  const [playback, setPlayback] = useState<{
+    readonly associationId: string;
+    readonly session: PlaybackSession;
+  } | null>(null);
+  const [playbackWorkingId, setPlaybackWorkingId] = useState<string | null>(
+    null,
+  );
+  const [playbackErrorId, setPlaybackErrorId] = useState<string | null>(null);
   const mounted = useRef(true);
   const requestSequence = useRef(0);
   const actionSequence = useRef(0);
   const pickerSequence = useRef(0);
+  const playbackSequence = useRef(0);
+  const activeSessionId = useRef<string | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
   const selectRef = useRef<HTMLSelectElement | null>(null);
   const { prepareFocus, cancelPendingFocus } = useFocusAfterCommit();
@@ -318,9 +329,21 @@ export function ExportAssociationsPanel({
       requestSequence.current += 1;
       actionSequence.current += 1;
       pickerSequence.current += 1;
+      playbackSequence.current += 1;
       cancelPendingFocus();
     };
   }, [cancelPendingFocus]);
+
+  // Revoke the ephemeral playback capability when this panel goes away
+  // (navigation, unmount) so no token outlives its player (A8 lifecycle).
+  useEffect(() => {
+    return () => {
+      const sessionId = activeSessionId.current;
+      if (sessionId !== null && adapter !== undefined) {
+        void adapter.stopPlaybackSession(sessionId).catch(() => undefined);
+      }
+    };
+  }, [adapter]);
 
   const focusHeading = useCallback((): HTMLElement | null => {
     return document.getElementById(headingId);
@@ -416,6 +439,61 @@ export function ExportAssociationsPanel({
       );
     }
   };
+
+  // Explicit playback activation only (A8): no session exists and no
+  // media source is attached before this click handler runs.
+  const playExport = async (item: ExportAssociationSummary) => {
+    if (adapter === undefined) return;
+    const sequence = ++playbackSequence.current;
+    setPlaybackWorkingId(item.id);
+    setPlaybackErrorId(null);
+    try {
+      const session = await adapter.createPlaybackSession(
+        item.id,
+        item.fingerprint,
+      );
+      if (!mounted.current || sequence !== playbackSequence.current) {
+        // Activation finished after unmount/stop/replacement: the backend
+        // already minted this session, so end it by its returned ID
+        // instead of dropping the response (a superseded ID is a safe
+        // no-op natively). Without this, no player exists to clean up.
+        try {
+          await adapter.stopPlaybackSession(session.sessionId);
+        } catch {
+          // The native session also expires on its own.
+        }
+        return;
+      }
+      activeSessionId.current = session.sessionId;
+      setPlayback({ associationId: item.id, session });
+      setPlaybackWorkingId(null);
+      setAnnouncement(
+        `${channelLabel(item.exportDisplayFilename)} is ready to play.`,
+      );
+    } catch {
+      if (!mounted.current || sequence !== playbackSequence.current) return;
+      setPlaybackWorkingId(null);
+      setPlaybackErrorId(item.id);
+    }
+  };
+
+  const stopPlayback = useCallback(
+    async (sessionId: string) => {
+      playbackSequence.current += 1;
+      activeSessionId.current = null;
+      setPlayback(null);
+      setPlaybackWorkingId(null);
+      if (adapter !== undefined) {
+        try {
+          await adapter.stopPlaybackSession(sessionId);
+        } catch {
+          // The native session also expires on its own; clearing the
+          // player above is the user-visible outcome either way.
+        }
+      }
+    },
+    [adapter],
+  );
 
   const loadCandidates = useCallback(
     async (cursor: string | null, append: boolean): Promise<void> => {
@@ -708,10 +786,11 @@ export function ExportAssociationsPanel({
       </p>
       <p className="export-associations__intro">
         Association records are saved locally for{" "}
-        <bdi>{channelLabel(projectDisplayFilename)}</bdi>. Fruitboard does not
-        play, modify, move, rename, copy, or delete audio files here.
-        Suggestions are likely matches only; every decision requires your
-        explicit action.
+        <bdi>{channelLabel(projectDisplayFilename)}</bdi>. Fruitboard never
+        modifies, moves, renames, copies, or deletes audio files. Confirmed
+        exports can be played here only when you press Play; nothing plays
+        automatically. Suggestions are likely matches only; every decision
+        requires your explicit action.
       </p>
 
       {state.kind === "loading" && (
@@ -877,6 +956,53 @@ export function ExportAssociationsPanel({
                       Removing this association deletes only the association
                       record. The audio file is not changed or deleted.
                     </p>
+                    {item.playbackGate === "confirmed_current" &&
+                      (playback?.associationId === item.id ? (
+                        <>
+                          <audio
+                            aria-label={`Playback for ${channelLabel(item.exportDisplayFilename)}`}
+                            controls
+                            onEnded={() =>
+                              void stopPlayback(playback.session.sessionId)
+                            }
+                            onError={() => {
+                              setPlaybackErrorId(item.id);
+                              void stopPlayback(playback.session.sessionId);
+                            }}
+                            preload="none"
+                            src={playback.session.mediaSrc}
+                          />
+                          <button
+                            aria-label={`Stop playback of ${channelLabel(item.exportDisplayFilename)}`}
+                            className="library-button library-button--secondary"
+                            onClick={() =>
+                              void stopPlayback(playback.session.sessionId)
+                            }
+                            type="button"
+                          >
+                            Stop playback
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          aria-label={`Play export ${channelLabel(item.exportDisplayFilename)}`}
+                          className="library-button library-button--secondary"
+                          disabled={disabled || playbackWorkingId !== null}
+                          onClick={() => void playExport(item)}
+                          type="button"
+                        >
+                          {playbackWorkingId === item.id
+                            ? "Preparing playback..."
+                            : "Play export"}
+                        </button>
+                      ))}
+                    {playbackErrorId === item.id && (
+                      <p className="library-inline-error" role="alert">
+                        Playback could not start or continue. The export may
+                        have changed or become unavailable. Nothing was
+                        modified.
+                      </p>
+                    )}
                     <button
                       aria-label={`Remove association ${channelLabel(item.exportDisplayFilename)}`}
                       className="library-button library-button--secondary"

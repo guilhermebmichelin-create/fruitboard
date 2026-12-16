@@ -49,6 +49,8 @@ export function createFakePlatform(
         enabled: true,
         availability: "available",
         lastErrorCode: null,
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
       };
       scanRoots = [...scanRoots, root];
       return Promise.resolve(root);
@@ -77,6 +79,43 @@ export function createFakePlatform(
       }
       return Promise.resolve(updated);
     },
+    grantScanRootMediaRead(id) {
+      const existing = scanRoots.find((root) => root.id === id);
+      if (existing === undefined) {
+        return Promise.reject(new PlatformError("not_found"));
+      }
+      const grantedAtMs = existing.mediaReadGrantedAtMs ?? 1_700_000_000_000;
+      scanRoots = scanRoots.map((root) =>
+        root.id === id
+          ? {
+              ...root,
+              mediaReadGranted: true,
+              mediaReadGrantedAtMs: grantedAtMs,
+            }
+          : root,
+      );
+      return Promise.resolve({
+        scanRootId: id,
+        mediaReadGranted: true,
+        mediaReadGrantedAtMs: grantedAtMs,
+      });
+    },
+    revokeScanRootMediaRead(id) {
+      const existing = scanRoots.find((root) => root.id === id);
+      if (existing === undefined) {
+        return Promise.reject(new PlatformError("not_found"));
+      }
+      scanRoots = scanRoots.map((root) =>
+        root.id === id
+          ? { ...root, mediaReadGranted: false, mediaReadGrantedAtMs: null }
+          : root,
+      );
+      return Promise.resolve({
+        scanRootId: id,
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
+      });
+    },
   };
 }
 
@@ -99,6 +138,8 @@ type ScanRootMethods = Pick<
   | "removeScanRoot"
   | "updateScanRootDisplayName"
   | "setScanRootEnabled"
+  | "grantScanRootMediaRead"
+  | "revokeScanRootMediaRead"
 >;
 
 // Shared stubs for test platforms that only exercise other slices. The
@@ -111,6 +152,8 @@ export const pendingScanRootMethods: ScanRootMethods = {
   removeScanRoot: () => new Promise<string>(() => undefined),
   updateScanRootDisplayName: () => new Promise<ScanRoot>(() => undefined),
   setScanRootEnabled: () => new Promise<ScanRoot>(() => undefined),
+  grantScanRootMediaRead: () => new Promise<never>(() => undefined),
+  revokeScanRootMediaRead: () => new Promise<never>(() => undefined),
 };
 
 export const failingScanRootMethods = (error: Error): ScanRootMethods => ({
@@ -120,6 +163,8 @@ export const failingScanRootMethods = (error: Error): ScanRootMethods => ({
   removeScanRoot: () => Promise.reject(error),
   updateScanRootDisplayName: () => Promise.reject(error),
   setScanRootEnabled: () => Promise.reject(error),
+  grantScanRootMediaRead: () => Promise.reject(error),
+  revokeScanRootMediaRead: () => Promise.reject(error),
 });
 
 export function createFailingPlatform(
@@ -151,6 +196,12 @@ export function createFailingPlatform(
       return Promise.reject(new PlatformError(code));
     },
     setScanRootEnabled() {
+      return Promise.reject(new PlatformError(code));
+    },
+    grantScanRootMediaRead() {
+      return Promise.reject(new PlatformError(code));
+    },
+    revokeScanRootMediaRead() {
       return Promise.reject(new PlatformError(code));
     },
   };
