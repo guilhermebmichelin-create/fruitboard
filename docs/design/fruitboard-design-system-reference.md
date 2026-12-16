@@ -263,8 +263,8 @@ from screenshots before merge or entry into the shared inventory. This also
 covers the app icon and lockup. A set approval inferred from one example is
 insufficient. Record each filename, screenshot and Gui's decision on the PR.
 Recheck changed drawings. Gui approved the 32 controls, six tabs, wordmark
-text and dark theme in the `65247134` prints. The new fruit in the app icon
-and beside the wordmark awaits
+typography and dark theme in the `65247134` prints. The new fruit and
+the revised wordmark color await
 [visual sign-off](../review/visual-unification-guide/README.md#5-step-4--custom-icons).
 
 **DS-7a / Astra, 2026-12-16.** The [review sheet](fruitboard-visual-reference.html#review)
@@ -506,9 +506,10 @@ scaling. This handoff leaves the packaged Split Fruit icon unchanged.
 **DS-8c / 2026-12-16.** The [live-text lockup](fruitboard-visual-reference.html#review)
 and the sheet header use the [DS-8b fruit](identity/fruitboard-small.svg).
 Align the 32px mark, lowercase `fruitboard` in Archivo 22/450 at -0.04em and `fb-01` in
-Plex Mono 12/500 on center, with 8px gaps and 8px clear space. On the original
-`#0d0d0c` ground use drawing ink for `fruit`, Finalized violet (`#b7aaff`) for `board` and Mix green (`#35d07f`)
-for the model suffix. Keep the name together as a single word.
+Plex Mono 12/500 on center, with 8px gaps and 8px clear space. On the
+`#0d0d0c` ground use drawing ink for `fruit` and the 32px fruit's blue
+outline color (`--wordmark-blue`, `#62a9ed`) for `board`. Keep the model
+suffix in Mix green (`#35d07f`). Keep the name together as a single word.
 Keep actual version and connection text separate. On narrow layouts wrap
 the suffix first, then the name as a unit. No ellipsis or duplicate Home
 link. Hide decorative imagery from speech and read the name once.
