@@ -20,6 +20,7 @@ import {
   GET_BOARD_COMMAND,
   GET_PROJECT_NOTE_COMMAND,
   SET_BOARD_FIELDS_COMMAND,
+  SET_BOARD_PROGRESS_COMMAND,
   SET_BOARD_TAGS_COMMAND,
   SET_PROJECT_NOTE_COMMAND,
   GET_PROJECT_TIMELINE_COMMAND,
@@ -708,6 +709,30 @@ describe("createNativeBoardAdapter", () => {
     await expect(adapter.listProjectTasks("file-1")).rejects.toBeInstanceOf(
       LibraryAdapterError,
     );
+  });
+
+  it("sends an explicit null progressPercent to clear progress", async () => {
+    const cleared = { ...boardData.projects[0], progressPercent: null };
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: cleared,
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.setProgress("file-1", null)).resolves.toEqual(cleared);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(SET_BOARD_PROGRESS_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        projectFileId: "file-1",
+        progressPercent: null,
+      },
+    });
+    // Out-of-range numbers still never reach the transport.
+    await expect(adapter.setProgress("file-1", 101)).rejects.toMatchObject({
+      code: "internal",
+    });
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 
   it("writes quick fields and tags with the typed commands", async () => {

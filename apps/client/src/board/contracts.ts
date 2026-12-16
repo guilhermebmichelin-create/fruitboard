@@ -254,7 +254,7 @@ export interface BoardAdapter {
   setStage(projectFileId: string, stageId: string): Promise<BoardProject>;
   setProgress(
     projectFileId: string,
-    progressPercent: number,
+    progressPercent: number | null,
   ): Promise<BoardProject>;
   getProjectNote(projectFileId: string): Promise<ProjectNote>;
   setProjectNote(
