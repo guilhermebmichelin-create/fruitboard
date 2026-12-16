@@ -326,6 +326,12 @@ The visual review and agreed desktop/narrow viewport evidence live in
 `docs/review/issue-13/`. Dark mode remains a deliberate future theme, and the
 off-Windows/PWA browser target is not selected until the later PWA entry exists.
 
+Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
+light-only; no dark mode is scheduled. The earlier "deliberate future theme"
+wording is kept as historical record. The off-Windows/PWA browser target is
+not selected until the later PWA entry (Phase 13, formerly Phase 12) exists.
+Full record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
+
 Issue #14 wraps native command results in schema version 1 with a native
 correlation ID and either data or one of six stable user-safe errors. The client
 must reject missing, future, or malformed envelopes instead of guessing. Local
@@ -546,8 +552,11 @@ smallest regression test that would have caught it.
 
 `.github/workflows/foundation.yml` runs ten stable, always-present jobs for
 pull requests to `main`, pushes to `main`, and manual dispatch. The separate
-`windows-packaging-smoke` workflow supplies the tenth context designated by the
-working agreement and enforced by the restored branch protection.
+`windows-packaging-smoke` workflow supplies the eleventh context designated by
+the working agreement and enforced by the restored branch protection. Owner
+decision 2026-12-16 (RM-9): `flp-parser-portable` is a required check on
+`main`, so eleven required contexts apply (the earlier wording called
+`windows-packaging-smoke` the tenth context).
 Jobs do not use path filters or job-level conditions, so a skipped check cannot
 look like a successful quality signal.
 

@@ -9,6 +9,36 @@ migration, and no sync: artwork files stay local, and there is no
 upload behavior. Storage and backup consequences are flagged only so a
 later implementation issue can pick them up.
 
+## Owner decisions 2026-12-16 (annotation; original proposal below unchanged)
+
+Source: [owner-decisions-20261216](../owner-decisions-20261216.md). This section
+annotates the proposal; it does not rewrite the original prose below.
+
+- Phase renumber (RM-3): references below to "Phase 8" now mean Phase 9
+  (formerly Phase 8); "Phase 11/12" sync/PWA now mean Phase 12/13 (formerly
+  Phase 11/12); "Phase 12" PWA now means Phase 13 (formerly Phase 12).
+  Directory names are unchanged.
+- LP-7a: Project artwork is COPIED into the app as an owned copy, not kept as
+  a local-file reference. The proposal's "references it" wording and the
+  open reference-vs-copy question below are superseded.
+- LP-7b: Embedded FLP artwork stays behind a separate bounded parser spike,
+  with no current-scope promise; artwork remains user-assigned local images
+  for now.
+- LP-8: One shared image-asset policy covers project artwork AND release
+  covers. The release-cover profile FC-1..FC-9 (see the streaming album-cover
+  standards record, merged #518) is: exactly 3000x3000, 1:1 square, JPEG
+  `.jpg` only (not `.jpeg`), RGB/sRGB 24bpp with no alpha, no embedded
+  ICC/orientation metadata, under 10,000,000 bytes, 300 DPI SHOULD and at
+  least 72 DPI MUST if DPI metadata is present, no upscaling, human content
+  checklist. Library rows show display-only artwork; no quick-assign shortcut
+  unless proven useful later. Thumbnail/cache behavior and
+  removal-confirmation wording are NOT decided; they stay open follow-ups and
+  no values are invented here. RL-9a: cover validation is advisory guidance,
+  not an upload block; the app recommends 3000x3000 as the streaming standard,
+  guides/orients the user, must NOT reject other resolutions, and must NOT
+  block adding album art (artwork may not be finalized). This record
+  annotates beside #518 rather than rewriting it.
+
 ## Source mapping
 
 The task brief named `docs/board-design-proposal.md` (PR #478) and
@@ -28,8 +58,9 @@ in this checkout, so this proposal grounds itself in the actual artifacts:
   in-flight branch changes a cited behavior, this proposal follows the
   approved #478 document, not either implementation.
 - `DATA_MODEL.md` ("Releases and artwork") already reserves the logical
-  `artwork` and `asset_location` tables as Phase 8 proposals. Nothing in
-  this proposal creates, alters, or migrates those tables.
+  `artwork` and `asset_location` tables as Phase 9 (formerly Phase 8)
+  proposals. Nothing in this proposal creates, alters, or migrates those
+  tables.
 
 ## How projects are displayed today (verified)
 
@@ -104,6 +135,12 @@ artwork stays behind a future parser spike; metadata-sourced artwork waits
 on prior parser/contract work. The display rules below are source-agnostic
 on purpose, so a later verified source can reuse them without redesign.
 
+Owner decisions 2026-12-16 (LP-7a/LP-7b) annotation: the assigned image is
+COPIED into the app as an owned copy, not referenced in place; embedded FLP
+artwork stays behind a separate bounded parser spike with no current-scope
+promise, and user-assigned local images remain the only current source. The
+earlier reference wording above is kept as historical record.
+
 ## Display sizes and aspect ratios per view
 
 All sizes assume the 16 px root and the rem/token conventions from the #478
@@ -175,6 +212,12 @@ alternative finishes, modes, or layers. The placeholder is therefore:
   management surface only ("Artwork file unavailable. Reassign or remove."),
   reusing the #478 unavailable-state wording pattern. The project itself is
   unaffected; presence still reflects the FLP, never the artwork.
+  Owner decision 2026-12-16 (LP-7a) annotation: because artwork is copied
+  into the app's owned asset store (BR-3), moving or removing the original
+  source file does not by itself make the owned copy unavailable; a missing
+  owned asset shows a placeholder plus clear warning without blocking
+  database restore. The original source-file wording above is kept as
+  historical record.
 - **Assignment actions.** Assign, replace, and remove are plain native
   buttons in the Project Detail management area. While an assignment write
   is pending, disable the three buttons and announce progress politely;
@@ -234,6 +277,12 @@ following is recorded so the later implementation issue scopes correctly:
   Backup/recovery would then need to cover the artwork directory together
   with the database, and restore would need to define stale-reference
   behavior; none of that is specified here.
+  Owner decision 2026-12-16 (LP-7a/LP-8/BR-3) annotation: artwork bytes are
+  an owned copy in the app-data asset store with content hashes; the asset
+  manifest is part of backup/restore validation, restore goes to a fresh
+  location, and missing assets show a placeholder plus clear warning without
+  blocking database restore. The original reference/hash sketch above is
+  kept as historical wording.
 - The next free migration number must be verified live against `main`
   plus **all** open migration-claiming PRs at implementation time — this
   proposal claims no number, reserves nothing, and ships no SQL. No
@@ -252,9 +301,9 @@ following is recorded so the later implementation issue scopes correctly:
   fixtures; any implementation test fixture showing artwork must follow the
   same explicit force-add, manifest, and privacy-review path as parser
   fixtures. No artwork bytes in diagnostics, logs, or sync payloads — and
-  there is no sync payload for artwork at all, since Phase 11/12 sync and
-  the `asset_location` Drive-blob sketch remain proposals this document
-  does not activate.
+  there is no sync payload for artwork at all, since Phase 12/13 (formerly
+  Phase 11/12) sync and the `asset_location` Drive-blob sketch remain
+  proposals this document does not activate.
 
 ## What this proposal decides
 
@@ -291,7 +340,23 @@ following is recorded so the later implementation issue scopes correctly:
   upgrade/backup tests.
 - The embedded-image parser spike (fixtures, era coverage, validation-only
   decoding) and whether its result ever becomes a second source.
-- Release-level artwork (Phase 8 `release.artwork_id`), which may share the
-  placeholder language and frames but has different ownership semantics.
-- PWA/offline artwork policy (Phase 12), which inherits the local-only
-  constraint until sync exists.
+- Release-level artwork (Phase 9, formerly Phase 8, `release.artwork_id`),
+  which may share the placeholder language and frames but has different
+  ownership semantics.
+- PWA/offline artwork policy (Phase 13, formerly Phase 12), which inherits the
+  local-only constraint until sync exists.
+
+Owner decisions 2026-12-16 (LP-7a/LP-7b/LP-8/RL-9a) annotation: the open
+items above are narrowed as follows. Project artwork uses the owned-copy
+model (not reference-vs-copy open). One shared image-asset policy covers
+project artwork and release covers: FC-1..FC-9 profile (3000x3000, 1:1,
+JPEG `.jpg` only, RGB/sRGB 24bpp no alpha, no embedded ICC/orientation
+metadata, under 10,000,000 bytes, 300 DPI SHOULD and at least 72 DPI MUST if
+DPI metadata is present, no upscaling, human content checklist), with cover
+validation as advisory guidance and not an upload block; the app must NOT
+reject other resolutions and must NOT block adding album art. Library rows
+show display-only artwork; no quick-assign shortcut unless proven useful
+later. Embedded FLP artwork stays behind a separate bounded parser spike.
+Thumbnail/cache behavior and removal-confirmation wording remain open
+follow-ups; no values are invented here. Exact decode policy for exotic
+files and the SQL storage design remain for the implementation issue.

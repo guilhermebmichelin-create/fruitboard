@@ -38,7 +38,7 @@ iOS background sync.
 ## Consequences
 
 - Sync schema/protocol, compaction, tombstones, conflicts, and recovery require
-  substantial testing before Phase 11 ships.
+  substantial testing before Phase 12 (formerly Phase 11) ships.
 - Main notes and ambiguous delete/edit races preserve conflict copies.
 - Simple scalar fields may use deterministic per-field ordering with history.
 - PWA users may occasionally need to reauthorize after token expiry.

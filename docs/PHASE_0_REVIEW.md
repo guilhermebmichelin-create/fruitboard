@@ -148,7 +148,7 @@ version before enabling multi-connection WAL use.
 | P0-E file identity | Are Windows volume serial + file ID stable on NTFS and Drive mirrored/streamed roots? | Matrix and fallback policy | Before automatic move detection |
 | P0-F duration | Which arrangement and tempo-automation events support a defensible estimate? | Fixture expectations and uncertainty rules | Before showing duration |
 | P0-G Tauri package | Does Tauri + sidecar install/sign/update correctly and play target audio formats? | Disposable spike and size/startup metrics | Before foundation is called releasable |
-| P0-H browser sync | Can an iPhone PWA authorize `drive.appdata`, recover after token expiry, and drain an IndexedDB outbox? | Device test notes | Before Phase 11/12 implementation |
+| P0-H browser sync | Can an iPhone PWA authorize `drive.appdata`, recover after token expiry, and drain an IndexedDB outbox? | Device test notes | Before Phase 12/13 (formerly Phase 11/12) implementation |
 
 PoCs must use generated, upstream-public, or explicitly approved sanitized FLPs.
 Personal projects are never automatic fixtures.

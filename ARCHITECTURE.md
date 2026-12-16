@@ -204,8 +204,13 @@ evidence is in `docs/review/issue-18/`.
 | Forms/schema                | React Hook Form + Zod at UI/IPC boundaries           | Explicit validation; domain invariants still live in domain/application code    |
 | Icons                       | Lucide with a wrapped icon primitive                 | Consistent sizing and accessible labeling; replaceable                          |
 | Large lists                 | Add TanStack Virtual only after measured need        | Avoid early complexity; design list APIs to permit it                           |
-| PWA                         | Vite PWA/Workbox integration, introduced in Phase 12 | Versioned shell caching and explicit update UX                                  |
-| Browser store               | IndexedDB through a repository adapter; likely Dexie | Transactional offline records and outbox; verify library at Phase 11/12         |
+| PWA                         | Vite PWA/Workbox integration, introduced in Phase 13 | Versioned shell caching and explicit update UX                                  |
+| Browser store               | IndexedDB through a repository adapter; likely Dexie | Transactional offline records and outbox; verify library at Phase 12/13         |
+
+Phase renumber (RM-3, owner decision 2026-12-16) annotation: the PWA entry
+above is now Phase 13 (formerly Phase 12), and the browser store verification
+is now Phase 12/13 (formerly Phase 11/12). Directory names are unchanged. Full
+record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 Pin exact versions and commit lockfiles in Phase 1. Use Node 24 LTS rather than
 the currently installed Node 26 Current release. Avoid Redux unless observed
@@ -220,6 +225,12 @@ a comprehensive design-system project. Dark mode is deferred, not rejected;
 its later evaluation must preserve contrast, scalable text, focus visibility,
 and other accessibility requirements rather than being treated as a cosmetic
 theme swap.
+
+Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
+light-only; no dark mode is scheduled. The earlier "Dark mode is deferred, not
+rejected" wording above is kept as historical record; the existing light-theme
+accessibility requirements still apply. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ## Desktop application services
 

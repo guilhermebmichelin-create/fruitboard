@@ -9,11 +9,12 @@ Full record:
 annotates; it does not rewrite the schema below.
 
 - Phase renumber (RM-3): a new performance phase 7 is inserted after Phase
-  6. Former Phases 7-13 are now Phases 8-14. In-file "Phase 7" export
-  references below mean the audio-exports phase (now Phase 8), and
-  "Phase 11" sync references below mean the sync phase (now Phase 12).
-  Display numbers will be renamed in a follow-up; no table or migration
-  changes here.
+  6. Former Phases 7-13 are now Phases 8-14. In-file old-numbered references
+  below are updated to the new numbers: "Phase 7" now reads "Phase 8"
+  (audio exports) and "Phase 11" now reads "Phase 12" (sync); non-table body
+  references also show the former number in parentheses. The earlier note
+  that display numbers would be renamed in a follow-up is applied in this
+  same docs-only change; no table or migration changes here.
 - Archive (BW-1a/BW-1b/RL-4): archived projects disappear from default
   active Board lanes and Library results, with a separate Archive view and
   counts kept separate from active totals. Archive is a reversible flag,
@@ -85,7 +86,7 @@ per-project timeline (`activity_event` below); it is file-numbered
 version 18.
 
 Migration 019 renames only legacy built-in Board stage seeds to their English
-defaults. Migration 020 adds the Phase 7 metadata-only export enumeration
+defaults. Migration 020 adds the Phase 8 (formerly Phase 7) metadata-only export enumeration
 schema (`exported_audio`, `export_location` below); it is file-numbered 020
 because live `origin/main` held 001-019 and no open PR claimed a migration when
 the slice was prepared. Migration 021 adds `export_association` suggestion and
@@ -118,13 +119,13 @@ was prepared.
 | `analysis_job`                | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                                                                                        | Device-local private analysis queue                                              |
 | `workflow_stage`              | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                                                                                    | Device-local workflow configuration                                              |
 | `project_board_state`         | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts                                                                    | Device-local manual project state                                                |
-| `project_note`                | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 11)    |
-| `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                                                                                                                                                                | Device-local user-authored journal (sync classification is deferred to Phase 11) |
+| `project_note`                | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 12)    |
+| `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                                                                                                                                                                | Device-local user-authored journal (sync classification is deferred to Phase 12) |
 | `journal_entry_revision`      | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry                                                                                                                                                                                                                                                           | Device-local journal revision history                                            |
 | `project_task`                | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                                                                                | Device-local manual project state                                                |
 | `tag`                         | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`            | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                                                                                       | Device-local manual join                                                         |
-| `activity_event`              | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                                                                                    | Device-local user history (sync classification deferred to Phase 11)             |
+| `activity_event`              | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                                                                                    | Device-local user history (sync classification deferred to Phase 12)             |
 | `exported_audio`              | Metadata-only enumerated export asset: bounded display filename, closed WAV/MP3/FLAC format, size/mtime, nullable duration/sample-rate/channels/content-hash metadata; no path field                                                                                                                                                                                             | Device-local export asset (no syncable path)                                     |
 | `export_location`             | Device-local root-scoped location: root ID or detached-root history, boundary-owned relative locator/key, canonical decimal source identity, hardlink count/ambiguous flag, reversible presence, last-seen, retirements; no audio content                                                                                                                                        | Device-local private location (never logs, IPC locators, or sync)                |
 | `export_association`          | One state per project/export pair (`suggested`/`confirmed`/`rejected`), origin (`suggestion`/`manual_association`/`replacement_reconfirmation`), `0..=100` score, bounded rule version, bounded text evidence JSON, manual timestamp, bounded deterministic provenance JSON, optional replacement link; manual decisions authoritative; no path field                            | Device-local suggestion/decision (sync projection metadata only)                 |
@@ -201,7 +202,7 @@ publication emits. The timeline read is bounded to 50 entries per page
 `(occurred_at_ms, id)` keyset cursor. Event payloads are concise versioned JSON
 and never contain paths, filenames, or extracted facts. Journal entries and
 tasks/checklists are separate Phase 5 items with their own tables and are not
-stored here; sync/outbox rows for activity events are deferred to Phase 11.
+stored here; sync/outbox rows for activity events are deferred to Phase 12 (formerly Phase 11).
 
 All shipped tables are STRICT. The preference defaults to Home. The execution
 tables use partial and due-time indexes for one active job per root and bounded
@@ -901,7 +902,7 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   `list_export_association_decision_projection` returns only decision
   identity/state/decision time for confirmed/rejected rows (excluding suggested
   rows, paths, labels, audio, tokens, fingerprints, provenance, and raw
-  evidence) as the bounded input for future Phase 11 sync design. Manual
+  evidence) as the bounded input for future Phase 12 (formerly Phase 11) sync design. Manual
   decisions remain authoritative.
 
 - **Delivered in migration 023 (issue #506, safe local media protocol):**
@@ -1075,7 +1076,7 @@ Phase 0 confirms that work sessions and meaningful activity events are
 syncable after the user explicitly enables Google Drive sync; they do not
 require a second, category-specific opt-in by default. This supports consistent
 PWA history and analytics. Raw process/window observations and low-level
-tracking evidence remain device-local. The Phase 11 encryption/security ADR
+tracking evidence remain device-local. The Phase 12 (formerly Phase 11) encryption/security ADR
 must re-evaluate this sensitivity, disclose the category in the pre-sync
 preview, and decide whether a granular opt-out is warranted before shipping.
 

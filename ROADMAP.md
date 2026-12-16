@@ -5,7 +5,10 @@ Status: **Accepted; create only the next accepted milestone's issues**
 The product roadmap remains broadly sound. The principal changes are:
 
 1. add explicit parser compatibility, packaging, and GPL licensing gates before
-   PyFLP becomes a shipped dependency;
+   PyFLP becomes a shipped dependency; (Superseded by owner decision
+   2026-12-16 RM-6: PyFLP and pyflp-community are test-time oracles only and
+   never ship in installers; the product license is PolyForm Noncommercial
+   1.0.0, source-available not OSI open source; P0-C legal review is pending.)
 2. treat DriveFS placeholder/watcher behavior and Windows file identity as
    scanner spikes, not assumptions;
 3. define the sync operation/conflict protocol before implementing Google OAuth;
@@ -23,7 +26,7 @@ The product roadmap remains broadly sound. The principal changes are:
 | 4 Project Identity & Versions | Reversible logical grouping                             | Stable file/snapshot model                           | Suggestions/merge/split/reject with evidence tests                                     |
 | 5 Project Management          | Core creative workflow                                  | Project identity stable                              | Kanban, fields, notes, journal, tasks, timeline                                        |
 | 6 Project Workspace & Polish  | Coherent deep workspace and OS actions                  | Management model stable                              | Responsive/a11y states; open FL/folder safety tests                                    |
-| 7 Performance                 | Validated latency/memory budgets                        | Phase 6 accepted                                     | Quiet-host measurements against accepted targets; characterization only                |
+| 7 Performance                 | Validated latency/memory budgets                        | Pending owner decision                               | Quiet-host measurements against accepted targets; characterization only                |
 | 8 Audio Exports               | Confirmable exports and desktop playback                | Media threat model accepted                          | Matching tests; safe streaming/player flows                                            |
 | 9 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
 | 10 Analytics                  | Actionable local insights                               | Reliable source data                                 | Metric definitions, query tests, restrained dashboard                                  |
@@ -35,6 +38,13 @@ The product roadmap remains broadly sound. The principal changes are:
 Each phase ends with an explicit review issue/discussion and stops. “Exit
 evidence” means merged, tested behavior and updated documentation—not a demo
 branch.
+
+Owner decision 2026-12-16 (RM-3) inserts the new dedicated performance Phase 7
+after Phase 6 and before the audio-exports phase (now Phase 8). It does not
+approve an entry gate for Phase 7 or phase acceptance for Phases 5-8; the
+earlier "Phase 6 accepted" entry-gate wording was not an owner decision and has
+been removed. The Phase 7 entry gate remains pending owner decision. Full
+record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ### Phase status vocabulary and owner decisions (2026-12-16)
 
@@ -246,6 +256,15 @@ Phase 2 root management, reconciliation, or its filesystem-only checkpoint.
 Schedule the spike as part of the next accepted milestone; do not create a full
 parser implementation as incidental scanner work.
 
+Owner decision 2026-12-16 (RM-6) annotation: PyFLP and pyflp-community are
+test-time oracles only and never ship in installers; they are not production
+candidates. The parser stays generic per RM-2 (event walker plus era detection,
+fail soft). The product license is PolyForm Noncommercial 1.0.0:
+source-available, not OSI open source; nobody may monetize Fruitboard or its
+code. P0-C legal review is pending before any public binary or installer. The
+earlier candidate/licensing wording above is kept as historical record. Full
+record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
+
 1. Define the initial field and supported-version matrix before coding. Start
    with saved FL Studio version and base tempo, then channel names and sample
    references. Use approved synthetic projects with known values, including
@@ -273,6 +292,18 @@ parser implementation as incidental scanner work.
    [LICENSE_INTENT.md](LICENSE_INTENT.md). PyFLP production adoption still
    requires compatible licensing and the technical gates; an independent Rust
    parser also needs compatibility, packaging, and provenance review.
+
+Owner decision 2026-12-16 (RM-6) annotation: the product license is PolyForm
+Noncommercial 1.0.0: nobody may monetize Fruitboard or its code;
+source-available, not OSI open source. PyFLP and pyflp-community are test-time
+oracles ONLY and never ship in installers; there is no PyFLP production
+adoption path. P0-C legal review is pending before any public binary or
+installer. The LICENSE file itself is delivered by PR #538 (open at time of
+writing); `FLP_PARSER.md` and ADR-002 "license not selected" wording is left
+untouched until #538 merges. The earlier open-source-intent, exact-license,
+GPL-avoidance, and PyFLP production-adoption wording above is kept as
+historical record. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ## Phase 3 proposed issues and PRs
 
@@ -509,6 +540,11 @@ Keep these as outlines until the preceding design is informed by real usage.
 - [x] ADR statuses are accepted or amended.
 - [x] Product/distribution license direction is recorded; PyFLP remains blocked
       until GPL compatibility is resolved.
+      (Owner decision 2026-12-16 RM-6 supersedes the GPL-compatibility
+      framing: PyFLP and pyflp-community are test-time oracles only and never
+      ship in installers; the product license is PolyForm Noncommercial 1.0.0,
+      source-available not OSI open source; P0-C legal review is pending
+      before any public binary or installer.)
 - [x] Phase 1 issue list is approved.
 - [x] Phase 1 epic #10 and issues #11–#18 were created after final acceptance.
 - [x] The owner accepts the documented GitHub Free manual-governance exception

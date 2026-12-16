@@ -9,7 +9,8 @@ Full record:
 section annotates; it does not change the architecture below.
 
 - Phase renumber (RM-3): "Phase 11" below means the sync phase (now Phase
-  12) and PWA work below means the PWA phase (now Phase 13).
+  12) and PWA work below means the PWA phase (now Phase 13). Body references
+  below now use the new number with the former number in parentheses.
 - Baseline (SP-1): provider encryption baseline for v1 (Drive app-data,
   minimized payloads); paths, audio, FLPs, tokens, and logs never sync.
   Client-side E2E encryption is a later option, not foreclosed.
@@ -52,7 +53,7 @@ The product owner has confirmed both path exclusion and foreground-only PWA
 sync as Phase 0 decisions. Work sessions and meaningful activity events are
 included after the user enables Drive sync so history and analytics agree
 across replicas; raw process/window observations and low-level tracking
-evidence stay device-local. Phase 11 must show this category in the pre-sync
+evidence stay device-local. Phase 12 (formerly Phase 11) must show this category in the pre-sync
 preview and revisit encryption and a possible granular opt-out before release.
 
 Google documents `appDataFolder` as a hidden per-application area, accessible
@@ -167,7 +168,7 @@ delete/edit races never silently choose one body.
 The merge engine is a shared, deterministic TypeScript package with the same
 conformance vectors used by desktop and PWA. Desktop Rust validates operations
 and owns persistence; it may call an equivalent Rust implementation generated
-from the same fixtures or use a narrowly packaged merge library after Phase 11
+from the same fixtures or use a narrowly packaged merge library after Phase 12 (formerly Phase 11)
 design review. Cross-runtime golden tests are mandatory.
 
 ## Desktop authorization
@@ -280,7 +281,7 @@ Optional end-to-end encryption would protect app-data content from the storage
 provider but introduces passphrase recovery, multi-device key bootstrap,
 search/index limitations, and irrecoverable-loss risks.
 
-Phase 11 must make a product decision:
+Phase 12 (formerly Phase 11) must make a product decision:
 
 - baseline: provider encryption + narrow scope + minimized payloads; or
 - optional client-side envelope encryption using a user-held recovery secret,

@@ -5,6 +5,17 @@ the exact saved-build and field limits in the
 [field reliability matrix](../flp-intelligence-readiness/field-reliability.md).
 Phase 3 exit remains pending.
 
+Owner decisions 2026-12-16 (RM-2/RM-3) annotation: Phase 3 exit scope is
+defined by RM-2 as the generic parser path (event walker plus era detection,
+fail soft); the three exact builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530
+are verified test fixtures only, not the exit scope, and era support, sample
+resolution, arrangements/duration, MIDI, automation, and mixer-effects are
+backlog slices, one field at a time with preregistered fixtures. Performance
+budgets are targets for future validation, not certification; current
+measurements are characterization only. The original pending wording above
+and in the owner-decisions bullet below is kept as historical record. Full
+record: [owner-decisions-20261216](../owner-decisions-20261216.md).
+
 ## Installed startup
 
 The runner reused the hash-verified unsigned analysis-enabled installer
@@ -85,6 +96,16 @@ their separate criteria.
   signing and distribution as separate decisions. Phase 4 grouping and
   version history follow explicit exit acceptance.
 
+  Owner decision 2026-12-16 (RM-2/RM-3) annotation: the pending review/accept
+  framing in this bullet is superseded. RM-2 defines the Phase 3 exit scope
+  as the generic parser path (three exact builds are verified test fixtures
+  only; the listed field areas are backlog slices one field at a time with
+  preregistered fixtures); RM-3 makes budgets targets for future validation,
+  not certification; current measurements are characterization only.
+  Production activation, licensing, signing and distribution remain separate
+  decisions. Phase 4 grouping and version history remain later-phase work.
+  Full record: [owner-decisions-20261216](../owner-decisions-20261216.md).
+
 ---
 
 ## Annotations — 2026-12-12: generic .flp parser direction (docs-only)
@@ -124,6 +145,11 @@ their separate criteria.
 - Note to add beside it: the scope statement does not change until the
   generic walker is implemented and qualified per era; the direction change affects the **deferral** (annotation 2), not the proposed
   exit scope.
+  Owner decision 2026-12-16 (RM-2) supersedes the "proposed exit scope still
+  names them" note: builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are
+  verified test fixtures only, not the Phase 3 exit scope; the parser stays
+  generic (event walker plus era detection, fail soft) with the listed field
+  areas as backlog slices, one field at a time with preregistered fixtures.
 
 ---
 

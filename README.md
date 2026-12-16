@@ -12,6 +12,17 @@ and P2-08 remains Partial. Phase 3 FLP Intelligence is active. The proposed
 resource budgets, Phase 3 exit, production activation and public distribution
 still require separate decisions.
 
+Owner decisions 2026-12-16 (RM-2/RM-3) annotation: Phase 3 exit scope is
+defined by RM-2 as the generic parser path (event walker plus era detection,
+fail soft); the three exact builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530
+are verified test fixtures only, and era support, sample resolution,
+arrangements/duration, MIDI, automation, and mixer-effects are backlog slices,
+one field at a time with preregistered fixtures. Performance budgets are
+targets for future validation, not certification; current measurements are
+characterization only. Production activation and public distribution still
+require separate decisions; P0-C legal review is pending under RM-6. Full
+record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
+
 - **Windows development workflow:** the explicit analysis-jobs build supports
   local NTFS discovery, read-only FLP analysis and Library inspection.
   The default desktop leaves scanning and FLP analysis disabled. The
@@ -42,11 +53,21 @@ still require separate decisions.
   job. Startup and whole-app resource qualification remain open.
   Separately, the scanner's historical warm p95 remains 10,173 ms against
   its 10,000 ms target.
+  Owner decision 2026-12-16 (RM-4): F2 acceptance range is 9,000-11,000 ms;
+  the 10,173 ms measurement sits inside it and the gap is closed as met. F1
+  `custom-9995` is the documented standard baseline (its 10,005-observation
+  ResourceLimit quirk is a known limitation, not fixed now); F3 100k was
+  measured in merged #537 (failed ResourceLimit, peak 264.6 MiB vs 128 MiB
+  limit) and design PR #535 is open. Per RM-3, the resource budgets are
+  targets for future validation, not certification; current measurements are
+  characterization only.
   [PR #430](https://github.com/guilhermebmichelin-create/fruitboard/pull/430) ·
   [Phase 3 resource plan](docs/review/phase3-qualification-306/budget-proposal.md)
-- **Repository:** GitHub requires pull requests and the ten configured checks
-  on up-to-date branches. Secret scanning, push protection and Dependabot are
-  enabled. CodeQL and dependency review are informational.
+- **Repository:** GitHub requires pull requests and the eleven configured
+  checks on up-to-date branches (Owner decision 2026-12-16 RM-9:
+  `flp-parser-portable` is now required on `main`; the earlier wording counted
+  ten). Secret scanning, push protection and Dependabot are enabled. CodeQL and
+  dependency review are informational.
   [Development workflow](DEVELOPMENT.md#github-governance) ·
   [Security reporting](SECURITY.md#vulnerability-handling)
 
@@ -65,8 +86,10 @@ pinned tools, `pnpm check` is the single local verification entry point and
 `pnpm dev` launches the Windows desktop shell.
 
 CI mirrors that gate through stable per-area jobs. The working agreement
-requires ten checks before an owner merge, now enforced by GitHub on `main`;
-see [the live governance verification and historical policy](DEVELOPMENT.md#github-governance).
+requires eleven checks before an owner merge, now enforced by GitHub on `main`
+(Owner decision 2026-12-16 RM-9: `flp-parser-portable` is now required; the
+earlier wording counted ten); see [the live governance verification and
+historical policy](DEVELOPMENT.md#github-governance).
 
 The current shell's information hierarchy, responsive evidence, accessibility
 coverage, and intentional limitations are recorded in the
@@ -79,6 +102,13 @@ The opt-in virtual Google Drive scan-root experiment is described in
 [its safety and validation note](docs/research/drive-virtual-experimental.md).
 It is manual-scan-only, does not infer missing files, and has not passed a
 DriveFS host run. Production scanning remains inactive by default.
+
+Owner decision 2026-12-16 (RM-8): Google Drive folders are a later-phase
+exploration item, not a current feature. The experimental Preferences add
+action is not supported, and no phase number is assigned. The linked
+experimental note records historical research only; it is not a currently
+supported opt-in path. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 Start with [the Phase 1 review brief](docs/PHASE_1_REVIEW.md); Phase 0 remains
 available in its [accepted review brief](docs/PHASE_0_REVIEW.md).

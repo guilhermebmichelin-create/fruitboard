@@ -60,9 +60,15 @@ the stable command/error envelope belongs to Issue #14.
 - Dark mode is deferred, not rejected.
 - The narrow layout has no service worker, installation prompt, offline cache,
   browser storage, scanner action, or separate PWA entry.
-- The temporary non-Windows Vite fallback remains unchanged. Phase 12 chooses
-  and tests the explicit PWA browser target before that entry ships.
+- The temporary non-Windows Vite fallback remains unchanged. Phase 13 (formerly
+  Phase 12) chooses and tests the explicit PWA browser target before that entry
+  ships.
 - Native error envelopes and logging begin in Issue #14; SQLite begins in Issue
   #15; installer evidence remains Issue #18.
 - Automated accessibility checks supplement rather than replace keyboard,
   screen-reader, zoom, contrast, and forced-colors manual review.
+
+Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
+light-only; no dark mode is scheduled. The earlier "Dark mode is deferred, not
+rejected" bullet above is kept as historical record. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
