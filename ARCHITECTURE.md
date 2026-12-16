@@ -227,8 +227,8 @@ and other accessibility requirements rather than being treated as a cosmetic
 theme swap.
 
 Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
-light-only; no dark mode is scheduled. The earlier "Dark mode is deferred, not
-rejected" wording above is kept as historical record; the existing light-theme
+dark-only; no light mode is scheduled. The earlier "Dark mode is deferred, not
+rejected" wording above is kept as historical record; the existing
 accessibility requirements still apply. Full record:
 [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 

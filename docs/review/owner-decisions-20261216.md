@@ -69,11 +69,10 @@ where a path still carries it.
   installers. License: PolyForm Noncommercial 1.0.0. Nobody may monetize
   Fruitboard or its code; source-available, not OSI open source. P0-C legal
   review is pending before any public binary or installer. Note: the
-  `LICENSE` file itself is PR #538 (not merged at time of writing), so this
+  `LICENSE` file itself was delivered by PR #538 (merged), so this
   record does not create it. `FLP_PARSER.md` and
   `docs/adr/002-flp-parser-process.md` "license not selected" wording is
-  updated only if #538 has merged; #538 is still open, so that wording is
-  left untouched here.
+  left untouched in this PR.
 - RM-7: First public release is Windows-only. No Mac or Linux promises; do
   not put macOS/Linux on the roadmap as a phase. Supported Windows 10 and
   11 only. Signed installer and SBOM are deferred ("leave for later").
@@ -300,7 +299,7 @@ the Astra batch thread.
 - DS-6b: ONE window only for v1. Multi-window is a separate reviewed
   expansion only on real need.
 - DS-7b: The owner approves each new icon personally via screenshots.
-- DS-9: ONE theme only for the foreseeable future, light-only. No dark
+- DS-9: ONE theme only for the foreseeable future, dark-only. No light
   mode is scheduled.
 - DS-10: The 19 accessibility findings plus rendered checks (axe,
   keyboard, screen-reader/NVDA, forced-colors, reduced-motion, installed
@@ -340,4 +339,4 @@ the Astra batch thread.
 - NQ-1..NQ-13 (notes follow-ups in plan PR #539): owner decisions, not
   decided here.
 - FLP_PARSER.md lines 62-64 and ADR-002 lines 73-75 wording: left
-  untouched because PR #538 is still open at time of writing.
+  untouched in this PR; PR #538 is merged.

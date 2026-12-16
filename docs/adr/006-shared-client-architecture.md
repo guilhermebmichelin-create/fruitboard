@@ -65,7 +65,7 @@ The Phase 13 (formerly Phase 12) PWA entry will reuse `createRoutes` with a
 browser platform adapter rather than create a second route tree.
 
 Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
-light-only; no dark mode is scheduled. The earlier wording above that dark mode
+dark-only; no light mode is scheduled. The earlier wording above that dark mode
 remains deferred is kept as historical record; the explicit PWA browser target
 remains a later entry (Phase 13, formerly Phase 12). Full record:
 [owner-decisions-20261216](../../docs/review/owner-decisions-20261216.md).

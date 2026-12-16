@@ -22,7 +22,7 @@ duration remain outside the initial implementation slice.
 Full record:
 [owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
 section annotates; the "license not selected" wording elsewhere in this
-file is left untouched because PR #538 is still open (RM-6).
+file is left untouched here. PR #538 is merged (RM-6).
 
 - Scope (RM-2): builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are
   verified test fixtures only, not the Phase 3 exit scope. The parser

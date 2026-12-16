@@ -298,9 +298,9 @@ Noncommercial 1.0.0: nobody may monetize Fruitboard or its code;
 source-available, not OSI open source. PyFLP and pyflp-community are test-time
 oracles ONLY and never ship in installers; there is no PyFLP production
 adoption path. P0-C legal review is pending before any public binary or
-installer. The LICENSE file itself is delivered by PR #538 (open at time of
-writing); `FLP_PARSER.md` and ADR-002 "license not selected" wording is left
-untouched until #538 merges. The earlier open-source-intent, exact-license,
+installer. The LICENSE file itself is delivered by PR #538 (merged);
+`FLP_PARSER.md` and ADR-002 "license not selected" wording is left
+untouched here. The earlier open-source-intent, exact-license,
 GPL-avoidance, and PyFLP production-adoption wording above is kept as
 historical record. Full record:
 [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).

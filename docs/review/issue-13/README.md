@@ -69,6 +69,6 @@ the stable command/error envelope belongs to Issue #14.
   screen-reader, zoom, contrast, and forced-colors manual review.
 
 Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
-light-only; no dark mode is scheduled. The earlier "Dark mode is deferred, not
+dark-only; no light mode is scheduled. The earlier "Dark mode is deferred, not
 rejected" bullet above is kept as historical record. Full record:
 [owner-decisions-20261216](../owner-decisions-20261216.md).

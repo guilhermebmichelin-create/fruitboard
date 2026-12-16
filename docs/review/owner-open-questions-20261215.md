@@ -239,7 +239,7 @@ reports the scanner and analysis as disabled.
 
 ### RM-6. What is the exact product license and PyFLP/GPL distribution path?
 
-**Owner decision 2026-12-16: DECIDED.** PyFLP/pyflp-community are test-time oracles only, never in installers; license is PolyForm Noncommercial 1.0.0 (source-available, not OSI open source; no monetization); P0-C legal review pending before any public binary/installer; LICENSE file itself is PR #538 (open at time of writing). See [owner-decisions-20261216](owner-decisions-20261216.md).
+**Owner decision 2026-12-16: DECIDED.** PyFLP/pyflp-community are test-time oracles only, never in installers; license is PolyForm Noncommercial 1.0.0 (source-available, not OSI open source; no monetization); P0-C legal review pending before any public binary/installer; LICENSE file itself is PR #538 (merged). See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Which license do you want for Fruitboard, and do you confirm
 that PyFLP and pyflp-community remain test-time oracles only and never ship
@@ -1607,7 +1607,7 @@ no separate logo unless a concrete need appears.
 
 ### DS-9. Is dark mode still wanted, and when?
 
-**Owner decision 2026-12-16: DECIDED.** ONE theme only for the foreseeable future, light-only; no dark mode scheduled. See [owner-decisions-20261216](owner-decisions-20261216.md).
+**Owner decision 2026-12-16: DECIDED.** ONE theme only for the foreseeable future, dark-only; no light mode scheduled. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should dark mode remain a deliberate future theme to schedule,
 or should Fruitboard stay light-only for the foreseeable product?
