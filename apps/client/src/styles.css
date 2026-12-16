@@ -7482,8 +7482,8 @@ button.library-status-chip {
 }
 
 /* Shared project strip: one ordered readings row for Library, Detail and
-   Board. Four aligned reading columns become four aligned rows in compact
-   shells, and each value stays beside its seal. */
+   Board. Expanded Detail readings use four aligned columns that become four
+   aligned rows in compact shells; each value stays beside its seal. */
 .project-strip {
   display: flex;
   align-items: center;
@@ -7504,11 +7504,9 @@ button.library-status-chip {
 }
 
 .project-strip__readings {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem 1rem;
-  min-inline-size: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -7523,7 +7521,14 @@ button.library-status-chip {
   overflow-wrap: anywhere;
 }
 
-.project-strip__readings .project-strip__reading {
+.project-strip--expanded .project-strip__readings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.project-strip--expanded .project-strip__readings .project-strip__reading {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, auto) auto;
   align-items: baseline;
@@ -7617,7 +7622,7 @@ button.library-status-chip {
 }
 
 @media (max-width: 47.999rem) {
-  .project-strip__readings {
+  .project-strip--expanded .project-strip__readings {
     grid-template-columns: minmax(0, 1fr);
   }
 }
