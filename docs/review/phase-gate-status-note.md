@@ -6,16 +6,17 @@ recurring re-verification is wired into the general watch. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`9740d7da9587a3385b6a3c0c79bea37fa5bb24e6` (PR #535,
-`docs(f3): fix index budget, land 100k baseline, ascii-only revision`).
-Earlier baselines: `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
-PR #535 is docs-only (adds
-`docs/review/phase-2-integration/f3-large-scale-design-20261216.md`); the F3
-design is approved and merged, closing F3, with no code, quota, budget, plan,
-or acceptance change. A merge alone is never owner acceptance: Phase 2
-acceptance stands as recorded (accepted with known gaps 2026-09-14), and Phase
-5 acceptance still waits on the notes implementation landing after PR #539's
-docs-only plan.
+`54df8bda621a23b57eed5524f7cf9a7283de436d` (PR #538,
+`docs: record PolyForm Noncommercial 1.0.0 license`).
+Earlier baselines: `9740d7da` (#535, F3 design approved/merged, closing F3),
+`35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #538 is docs-only: it adds the canonical PolyForm Noncommercial 1.0.0
+`LICENSE`, updates `LICENSE_INTENT.md`, and aligns `ROADMAP.md` Phase 3
+license wording. The RM-6 license decision is now on `main`; no code changed,
+and P0-C legal review remains pending before any public binary or installer is
+distributed. A merge alone is never owner acceptance: Phase 3 acceptance
+stands as recorded (accepted with Phase 3 backlog), and Phase 5 acceptance
+still waits on the notes implementation landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -75,7 +76,7 @@ with the decided future number in parentheses.
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
-| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493 | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided | Phase 3 backlog slices open; RM-6 license file/LICENSE_INTENT update in flight and P0-C legal review pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
@@ -93,15 +94,18 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `9740d7da9587a3385b6a3c0c79bea37fa5bb24e6` (PR #535 merged, docs-only:
-  adds `docs/review/phase-2-integration/f3-large-scale-design-20261216.md`;
-  the F3 design is approved and merged, closing F3; no product code, quota,
-  budget, plan, or acceptance change; a merge alone is not owner acceptance
-  and Phase 2 acceptance stands as recorded). Earlier baselines during the
-  day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534), `b066849f`
-  (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840`
-  (#541 stale #518 refs + LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5
-  plan). PR #535, #539, #541, #536, and #537 are docs-only.
+  `54df8bda621a23b57eed5524f7cf9a7283de436d` (PR #538 merged, docs-only: adds
+  the canonical PolyForm Noncommercial 1.0.0 `LICENSE`, updates
+  `LICENSE_INTENT.md`, and aligns `ROADMAP.md` Phase 3 license wording; the
+  RM-6 license decision is recorded on `main`, with no code or product
+  behavior change; P0-C legal review remains pending before any public binary
+  or installer; a merge alone is not owner acceptance and Phase 3 acceptance
+  stands as recorded). Earlier baselines during the day: `3895d94c` (#531),
+  `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
+  `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs +
+  LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535
+  F3 design approved/merged, closing F3). PR #538, #535, #539, #541, #536, and
+  #537 are docs-only.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; recurring
   re-verification is wired into the general watch. The watch-job body edit for
@@ -120,8 +124,8 @@ with the decided future number in parentheses.
   Cargo cache, or installed test unless a claim depends on runtime behavior.
 - **Evidence scope:** this check read `ROADMAP.md`, `DEVELOPMENT.md`,
   `docs/PHASE_0_REVIEW.md`, `docs/PHASE_1_REVIEW.md`, the Phase 2 acceptance
-  and qualification records, the F3 design record, Phase 3
-  checkpoint/readiness/budget records, the
+  and qualification records, the F3 design record, `LICENSE_INTENT.md`,
+  Phase 3 checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
   records, the Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
   migrations 001-024, and relevant client/native/parser source for the
@@ -148,8 +152,9 @@ with the decided future number in parentheses.
 - **Accepted:** [PHASE_0_REVIEW.md](../PHASE_0_REVIEW.md) status
   "Accepted - GitHub Free manual-governance exception approved" dated
   2026-09-04; license direction is recorded in RM-6 (PolyForm Noncommercial
-  1.0.0 decided 2026-12-16; PyFLP oracle-only decided; P0-C legal review
-  pending before any public binary), not a Phase 0 gate gap.
+  1.0.0 decided 2026-12-16 and recorded on main via PR #538 `54df8bda`; PyFLP
+  oracle-only decided; P0-C legal review pending before any public binary),
+  not a Phase 0 gate gap.
 - **Missing/blocking:** none.
 - **Next checkpoint:** closed; Phase 1 acceptance followed 2026-09-06.
 
@@ -388,6 +393,11 @@ with the decided future number in parentheses.
     `0a095de1ccc98d7e521e7b626cfd79ef08d12ade`, #491
     `5b0f6971f442b32cecb8ff5922cfdf17bf3c33e6` (fuzz seeds/target), #493
     `8c4bab673baabc001a0497d226ab1c23a1ae4049` (11 genuine FL Studio saves).
+  - RM-6 license record: #538 `54df8bda621a23b57eed5524f7cf9a7283de436d`
+    (`docs: record PolyForm Noncommercial 1.0.0 license`) adds the canonical
+    `LICENSE`, updates `LICENSE_INTENT.md`, and aligns `ROADMAP.md` Phase 3
+    license wording; docs-only, no code change, P0-C legal review still
+    pending.
 - **Accepted (2026-12-16 owner decisions, recorded here):**
   - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
     framing (generic event walker + era detection, fail soft on unknown
@@ -424,7 +434,7 @@ with the decided future number in parentheses.
   and the scanner, and those settings persist across later opens. This is a
   recorded product decision; implementation is future work, and the default
   desktop build remains feature-disabled pending implementation/activation.
-- **RM-6 decision (2026-12-16; completed by license choice):**
+- **RM-6 decision (2026-12-16; license recorded on main via PR #538):**
   - **License - DECIDED: PolyForm Noncommercial 1.0.0.** The owner approved
     this suggestion. Public code; nobody may monetize it (no selling, no use
     in a paid application). Note honestly: with this restriction the project
@@ -433,12 +443,16 @@ with the decided future number in parentheses.
     because GPL allows selling.
   - **PyFLP - DECIDED:** PyFLP and `pyflp-community` remain test-time oracles
     only and never ship in installers.
-  - **Implementation in flight (not in this note):** a DeepSeek agent is
-    adding the canonical `LICENSE` file (verbatim from the PolyForm Project's
-    official source) and updating `LICENSE_INTENT.md` via PR #538
-    (`docs: record PolyForm Noncommercial 1.0.0 license`, open); no merge yet.
-    The owner's merge go for #538 is a separate open question and has not been
-    answered yet. Not done in this local-only thread.
+  - **License record merged (2026-12-16, 13:53 BRT):** PR #538
+    `54df8bda621a23b57eed5524f7cf9a7283de436d`
+    (`docs: record PolyForm Noncommercial 1.0.0 license`) merged docs-only. It
+    adds the canonical `LICENSE` file verbatim from the PolyForm Project's
+    official source, updates `LICENSE_INTENT.md` (permitted/forbidden use,
+    PyFLP test-time-oracle-only, pending P0-C review), and aligns `ROADMAP.md`
+    Phase 3 license wording. The RM-6 license decision is now on `main`; no
+    code, quota, budget, plan, or acceptance wording changed. A merge alone is
+    not owner acceptance: Phase 3 acceptance stands as recorded (accepted with
+    backlog).
   - **P0-C legal review remains pending** (`[OWNER DECISION PENDING]`) before
     any public binary or installer is distributed.
   - **PP-1 - DECIDED (2026-12-16):** follow Gabumon's opinion (same as the doc
@@ -483,12 +497,13 @@ with the decided future number in parentheses.
     a value is shown; keep manual data visually distinct from extracted and
     **never put an extracted seal on an inference**. Block 7 (Parser) is now
     complete.
-- **Missing/blocking:** Phase 3 backlog slices open; RM-6 implementation
-  (LICENSE/LICENSE_INTENT docs PR, in flight) and P0-C legal review pending
-  before any public binary/installer; RM-5 first-run guided setup
-  implementation pending; quiet-host resource evidence remains
-  characterization (#259/#306 open); #399, #324, #366 open; source docs still
-  carry stale wording and old targets (follow-up doc updates, not code).
+- **Missing/blocking:** Phase 3 backlog slices open; RM-6 license is recorded
+  on main via merged PR #538 `54df8bda` (LICENSE/LICENSE_INTENT/ROADMAP docs),
+  and P0-C legal review remains pending before any public binary/installer;
+  RM-5 first-run guided setup implementation pending; quiet-host resource
+  evidence remains characterization (#259/#306 open); #399, #324, #366 open;
+  source docs still carry stale wording and old targets (follow-up doc
+  updates, not code).
 - **Next checkpoint:** Phase 3 exit accepted with backlog; the new dedicated
   performance phase is decided after Phase 6/before current Phase 7; the next
   accepted milestone choice remains with RM-1 (`[OWNER DECISION PENDING]`).
@@ -809,10 +824,10 @@ with the decided future number in parentheses.
     (2026-12-16):** `docs/review/owner-open-questions-20261215.md` was
     updated - pre-#541 stale "open PR #518" references (lines 8, 67, 529, 721,
     747) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
-    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05` and
-    `9740d7da`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778;
-    FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
-    decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
+    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
+    `9740d7da`, and `54df8bda`), #518 appears at lines 4, 10, 72, 524, 541,
+    740, 766, 778; FC profile summary recorded in LP-8, and LP-8 narrowed to
+    the owner decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
     shared image-asset policy (FC-1..FC-9 profile from merged PR #518) for
     project artwork and release covers; and **Library rows show display-only
@@ -1064,7 +1079,7 @@ with the decided future number in parentheses.
 ### Phase 9 - Analytics (`not started`; renumbers to 10)
 
 No issues, PRs, or design docs; only the ROADMAP outline
-(`ROADMAP.md:23-32,422-423`). Entry gate "Reliable source data" is not met;
+(`ROADMAP.md:23-32,424-425`). Entry gate "Reliable source data" is not met;
 no checkpoint. **Accepted:** none. **Missing/blocking:** roadmap outline only;
 earlier gates unresolved. **Next checkpoint:** none; RM-1 next-milestone
 pending.
@@ -1072,7 +1087,7 @@ pending.
 ### Phase 10 - Work-Time Tracking (`not started`; renumbers to 11)
 
 No issues, PRs, or design docs; the ROADMAP outline calls for a Windows FL
-process/window signal spike (`ROADMAP.md:424-425`). Entry gate "Signals
+process/window signal spike (`ROADMAP.md:426-427`). Entry gate "Signals
 validated on Windows" is not met; no checkpoint. **Accepted:** none.
 **Missing/blocking:** no signal spike or session state machine.
 **Next checkpoint:** none.
@@ -1102,7 +1117,7 @@ an exploration item, with no phase number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
 acceptance and all implementation; SP-1..SP-5 are decided (the source
 `owner-open-questions-20261215.md` section 8 still has unannotated questions
-at baseline `9740d7da` - stale source, not open decisions); exploration-item
+at baseline `54df8bda` - stale source, not open decisions); exploration-item
 placement pending. **Next checkpoint:** none.
 
 ### Phase 12 - PWA (`not started`; renumbers to 13)
@@ -1125,7 +1140,7 @@ remain. **Next checkpoint:** none.
 
 No issues, PRs, or design docs; entry gate "Usage evidence" is not met; safe
 rename requires its own filesystem/reference research and threat review
-(`ROADMAP.md:431-432`). Deferred Phase 3 parser fields are explicitly **not**
+(`ROADMAP.md:433-434`). Deferred Phase 3 parser fields are explicitly **not**
 moved here (owner decision 2026-12-16); Phase 13 remains only the roadmap's
 catch-all outline for evaluated optional features; no checkpoint.
 **Accepted:** none. **Missing/blocking:** no usage evidence or accepted
@@ -1295,7 +1310,7 @@ baseline was `e9138e3f`).
 > | 5 Project Management          | Core creative workflow                                  | Project identity stable                              | Kanban, fields, notes, journal, tasks, timeline                                        |
 > | 8 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
 
-`ROADMAP.md:250-251`:
+`ROADMAP.md:252-253`:
 
 > Resource budgets and the full Phase 3 exit remain unaccepted; no roadmap item is silently
 > removed and no later-phase entry is authorized by merging that packet.
@@ -1402,15 +1417,15 @@ Phase 2 acceptance stands as recorded. Disposition remains
   **Resolved by merged PR #541 `43e1f840`**, which corrected the pre-#541
   stale references (lines 8, 67, 529, 721, 747), recorded the FC profile
   summary, and recorded LP-8's decisions. At baseline `43e1f840` (unchanged
-  at `35ce6c05` and `9740d7da`), #518 appears at lines 4, 10, 72, 524, 541,
-  740, 766, 778.
+  at `35ce6c05`, `9740d7da`, and `54df8bda`), #518 appears at lines 4, 10,
+  72, 524, 541, 740, 766, 778.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
 ## 9. Owner decisions status and remaining pending list
 
 **Recorded DECIDED on 2026-12-16 call (this note is the record; source docs
-not yet updated):**
+not yet updated except where an item notes a merged PR):**
 
 1. RM-2 scope accepted with corrected generic-parser framing (generic walker +
    era detection, fail soft on unknown builds; three builds are verified
@@ -1449,6 +1464,10 @@ not yet updated):**
    (public code; nobody may monetize it - no selling, no use in a paid
    application). The project is source-available rather than open source in
    the strict OSI sense because OSI open source allows commercial use.
+   Recorded on main via merged PR #538 `54df8bda` (2026-12-16 13:53 BRT):
+   canonical `LICENSE`, `LICENSE_INTENT.md`, and `ROADMAP.md` Phase 3 license
+   wording; P0-C legal review remains pending before any public
+   binary/installer.
 10. RM-6 PyFLP confirmation: PyFLP and `pyflp-community` remain test-time
     oracles only and never ship in installers.
 11. RM-7 platforms: the first release is **Windows-only, for now**. No
@@ -1627,10 +1646,10 @@ not yet updated):**
     `43e1f840` (2026-12-16).** `docs/review/owner-open-questions-20261215.md`
     was updated: pre-#541 stale "open PR #518" references (lines 8, 67, 529,
     721, 747) corrected to merged PR #518 (`6c9e4186`) with a link to the
-    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05` and
-    `9740d7da`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778;
-    FC profile summary
-    recorded in LP-8, and LP-8 narrowed to the owner decision.
+    standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
+    `9740d7da`, and `54df8bda`), #518 appears at lines 4, 10, 72, 524, 541,
+    740, 766, 778; FC profile summary recorded in LP-8, and LP-8 narrowed to
+    the owner decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
     (2026-12-16).** (1) Project artwork follows the **same policy** as the
     release cover - one shared image-asset policy (FC-1..FC-9 profile from
@@ -1960,18 +1979,19 @@ not yet updated):**
     watch-job body edit will be shown to Gui for exact-wording confirmation
     before it is applied.
 
-**Implementation in flight (not done in this note):** a DeepSeek agent is
-adding the canonical `LICENSE` file (verbatim from the PolyForm Project's
-official source) and updating `LICENSE_INTENT.md` via PR #538 (open; no merge
-yet; owner merge go not yet answered). PR #539 docs-only Phase 5 notes/journal
-improvement plan is merged (`35ce6c05`); it is a plan only and implements no
-code (Phase 5 acceptance remains held pending implementation). LP-8 docs
-corrections/decisions were merged via PR #541 `43e1f840`. F3 measurement
-PR #537 is merged (`b066849f`) and the F3 design PR #535 is approved and merged
-(`9740d7da`, 2026-12-16 13:22 BRT), closing F3; no code, quota, budget, plan,
-or acceptance change. RM-9 branch-protection implementation is DONE (item 17).
-**P0-C legal review remains pending** before any public binary or installer is
-distributed (`[OWNER DECISION PENDING]`).
+**Implementation status (not done in this note):** PR #538 is merged
+(`54df8bda`, 2026-12-16 13:53 BRT), docs-only: it adds the canonical
+`LICENSE` file (verbatim from the PolyForm Project's official source), updates
+`LICENSE_INTENT.md`, and aligns `ROADMAP.md` Phase 3 license wording; no code
+changed and P0-C legal review remains pending. PR #539 docs-only Phase 5
+notes/journal improvement plan is merged (`35ce6c05`); it is a plan only and
+implements no code (Phase 5 acceptance remains held pending implementation).
+LP-8 docs corrections/decisions were merged via PR #541 `43e1f840`. F3
+measurement PR #537 is merged (`b066849f`) and the F3 design PR #535 is
+approved and merged (`9740d7da`, 2026-12-16 13:22 BRT), closing F3; no code,
+quota, budget, plan, or acceptance change. RM-9 branch-protection
+implementation is DONE (item 17). **P0-C legal review remains pending** before
+any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
 
 **Still `[OWNER DECISION PENDING]`:**
 
@@ -1990,8 +2010,8 @@ distributed (`[OWNER DECISION PENDING]`).
    docs-only and a merge alone is never owner acceptance; Phase 2 acceptance
    stands as recorded 2026-09-14.
 4. Phase 3: RM-6 P0-C legal review before any public binary/installer (license
-   PolyForm Noncommercial 1.0.0 decided; PR #538 LICENSE/LICENSE_INTENT docs
-   update is open and owner merge go has not been answered yet), RM-5
+   PolyForm Noncommercial 1.0.0 decided and recorded on main via merged PR #538
+   `54df8bda`; P0-C legal review remains pending), RM-5
    first-run guided setup implementation details/activation timing, PP-1
    decided (keep unverified-era flag off until genuine era saves + GUI
    expectations exist, then explicit versioned capability + written per-era
@@ -2152,6 +2172,6 @@ distributed (`[OWNER DECISION PENDING]`).
   `[OWNER DECISION PENDING]`.
 - It does not resolve contradictions; it quotes them verbatim and records the
   owner decisions stated on the 2026-12-16 call. It records the PolyForm
-  Noncommercial 1.0.0 license decision but does not implement the LICENSE or
-  LICENSE_INTENT file changes, which are in flight elsewhere as a docs PR, and
-  it does not complete P0-C legal review.
+  Noncommercial 1.0.0 license decision; the canonical LICENSE,
+  LICENSE_INTENT.md, and ROADMAP.md license record landed via merged PR #538
+  `54df8bda`, and this note does not complete P0-C legal review.
