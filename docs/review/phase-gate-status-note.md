@@ -6,8 +6,10 @@ recurring re-verification is wired into the general watch. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`04d6a4c635d5620c72f66703970baeb95d8d6cd5`
-(`docs: annotate RM-4 with issue 107 closure (2026-09-15 owner decision) (#536)`).
+`43e1f84063e7170ebfb078cbc22a9088cd7d9090`
+(`docs(review): correct stale open PR 518 refs, record LP-8 decisions (#541)`).
+Earlier baseline `04d6a4c6` (#536) was superseded by #541 (docs-only) while
+recording the 11:44-11:47 BRT PP-2/PP-3 decisions.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -69,8 +71,8 @@ with the decided future number in parentheses.
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps); F1/F2 decided; F3 measurement recorded non-qualifying, design approval pending; #107 closed by owner 2026-09-15 (#536 annotated RM-4) | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); F3 in progress (100k run ended ResourceLimit, 264.6 MiB > 128 MiB target; design PR #535 open); #47/#48 resolution in progress; #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493 | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided | Phase 3 backlog slices open; RM-6 license file/LICENSE_INTENT update in flight and P0-C legal review pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
-| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529 | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan open, owner merge go given 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto `04d6a4c6` first); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held; PR #539 plan merge in flight (owner merge go given 11:18 BRT) |
-| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
+| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529 | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan open, owner merge go given 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto current main first); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held; PR #539 plan merge in flight (owner merge go given 11:18 BRT) |
+| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase (decided after Phase 6 / before current Phase 7) | `not started` | Decision recorded 2026-12-16; no `ROADMAP.md` renumbering yet | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending; renumbering follow-up | New phase checkpoint; renumber current 7-13 to 8-14 |
 | 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024 | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await synthetic master measurements per AU-3; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) — candidate next checkpoint; RM-1 pending |
 | 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
@@ -85,12 +87,12 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `04d6a4c635d5620c72f66703970baeb95d8d6cd5` (PR #536 merged, docs-only
-  annotation recording #107 closure in RM-4). Earlier baselines during the
-  day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534),
-  `b066849f` (#537 F3 measurement). PR #536 and PR #537 are docs-only;
-  #536 annotates the stale RM-4/#107 wording, #537 records the F3
-  100,000-entry measurement as non-qualifying.
+  `43e1f84063e7170ebfb078cbc22a9088cd7d9090` (PR #541 merged, docs-only:
+  corrects stale `owner-open-questions` #518 references and records LP-8
+  decisions). Earlier baselines during the day: `3895d94c` (#531),
+  `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
+  `04d6a4c6` (#536 RM-4 #107 annotation). PR #541, #536, and #537 are
+  docs-only.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; recurring
   re-verification is wired into the general watch. The watch-job body edit for
@@ -415,18 +417,25 @@ with the decided future number in parentheses.
     and GUI expectations exist, then make promotion an **explicit versioned
     capability with a written per-era checklist** rather than an environment
     variable.
-  - **PP-2 — DECIDED (2026-12-16):** follow the doc recommendation — do not
-    guess pre-11.5 encoding; **collect the two era representatives
-    (25.2.4.5242, 26.1.1.5547) before promoting their eras**. Note: the
-    recommendation also asks Gui to state explicitly whether older FL versions
-    matter to his real projects — he has not stated that yet; treat it as
-    still open for him to state.
-  - **PP-3 — DECIDED (2026-12-16):** follow the doc recommendation — tie to
-    the Phase 3 exit decision (already taken in RM-2: deferrals stay as Phase
-    3 backlog slices) and **pick one field-backed slice at a time with
-    preregistered genuine fixtures** rather than bundling several unqualified
-    layouts. Note: no specific field was picked as the first slice — the
-    slice order is still to be chosen when the next slice starts.
+  - **PP-2 — DECIDED (2026-12-16; older-FL scope decided 11:44-11:46 BRT
+    voice call):** follow the doc recommendation — do not guess pre-11.5
+    encoding; **collect the two era representatives (25.2.4.5242,
+    26.1.1.5547) before promoting their eras**. **Older FL versions matter:**
+    Gui's real projects use **FL20, FL21, FL22 and FL23**, so era coverage
+    investment for FL20-23 is approved; his old `.flp` files can serve as
+    fixtures; parser tests need only the file, no old FL install; he will
+    **NOT** install old FL versions; inventory thread `mcp:2ecbebc9` is
+    cataloguing his FL20-23 files.
+  - **PP-3 — DECIDED (2026-12-16; slice order decided 11:47 BRT voice
+    call):** follow the doc recommendation — tie to the Phase 3 exit decision
+    (already taken in RM-2: deferrals stay as Phase 3 backlog slices) and
+    **pick one field-backed slice at a time with preregistered genuine
+    fixtures** rather than bundling several unqualified layouts. **Slice order
+    is the order listed in the PP-3 question:** (1) automation
+    targets/curves/placement, (2) MIDI summaries, (3) mixer
+    effects/routing/nested plugins, (4) richer arrangements/duration, (5)
+    generator names for other eras; the order does not matter to him; slice-1
+    (automation) spec+fixtures thread `mcp:20742d77` is running.
   - **PP-4 — DECIDED (2026-12-16):** the owner wants **installed-plugin
     discovery**. This **overrides** the doc recommendation to keep exact
     saved-reference groups. Constraints that still stand: `SECURITY.md`
@@ -504,7 +513,7 @@ with the decided future number in parentheses.
   revision-history storage, journal-delete behavior) as PR #539 (docs-only,
   open), with owner questions flagged. **Owner merge go WAS given at 11:18
   BRT ("Dou meu ok")** — the earlier "unanswered" claim is stale; merge is in
-  flight via the owning thread (rebase onto `04d6a4c6` first) and is not
+  flight via the owning thread (rebase onto current main first) and is not
   merged in this thread. Not implemented in this thread.
 - **Owner decision LP-5 (2026-12-16) — DECIDED (journal delete):** journal
   entries **can be deleted**. A revision history is kept for the user, but the
@@ -542,8 +551,8 @@ with the decided future number in parentheses.
 - **Missing/blocking (current main):**
   - Phase 5 acceptance held pending the pulled-in notes improvements; PR #539
     docs-only improvement plan open — owner merge go WAS given 11:18 BRT
-    ("Dou meu ok"), merge in flight via owning thread (rebase onto `04d6a4c6`
-    first); plan owner questions flagged remain for implementation.
+    ("Dou meu ok"), merge in flight via owning thread (rebase onto current
+    main first); plan owner questions flagged remain for implementation.
   - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16,
     A11Y-17 remain open/partial; no installed-app/interactive GUI verification
     in the checkpoint refresh.
@@ -586,7 +595,9 @@ with the decided future number in parentheses.
   `f99509cce0a2b8287f496191ab9dd53b62fe533d`, #533
   `e77b7040510198b35c8afd6c90ab9ae8feb60f49`, #534
   `d62ef5aa0316c79c2dbe03bc6ddb2a78586a0130` (Project Detail identity/controls
-  and rail/readings polish).
+  and rail/readings polish), #541
+  `43e1f84063e7170ebfb078cbc22a9088cd7d9090` (docs: stale #518 refs + LP-8
+  decisions).
 - **Accepted:** none recorded; no Phase 6 checkpoint document was found.
 - **Owner decision LP-1 (2026-12-16) — DECIDED:** follow the document
   recommendation — the route addresses the stable logical project; the
@@ -697,7 +708,7 @@ with the decided future number in parentheses.
   Windows WebView2/NVDA and rendered contrast evidence separately from
   component tests. Note: the #539 merge go (asked earlier) WAS given by Gui
   at 11:18 BRT ("Dou meu ok"); DS-10's answer was to the recommendation, and
-  the #539 merge is in flight via the owning thread (rebase onto `04d6a4c6`
+  the #539 merge is in flight via the owning thread (rebase onto current main
   first), not merged in this thread.
 - **DS-12a — DECIDED (2026-12-16):** follow the recommendation — adopt the
   **state matrices** already specified by the Board, Library, Detail, and
@@ -727,8 +738,8 @@ with the decided future number in parentheses.
   closed vocabulary, and maintenance rule; (2) recurring re-verification
   wired into the general watch (watch-job body edit to be shown to Gui for
   exact-wording confirmation before applied). **Walkthrough status:** all 79
-  questions are decided/deferred (RM-1 approved). Only remaining loose ends:
-  **PP-2 older-FL statement**, **PP-3 first slice choice**.
+  questions are decided/deferred (RM-1 approved; PP-2 and PP-3 later decided
+  2026-12-16 11:44-11:47 BRT). No walkthrough loose ends remain.
 - **Missing/blocking:**
   - No Phase 6 checkpoint/acceptance; Phase 5 checkpoint says no Phase 6 work
     should start before its owner acceptance (`phase5-checkpoint-refresh-20261215.md:668-669`),
@@ -758,19 +769,18 @@ with the decided future number in parentheses.
     standards, but **never rejects or blocks other resolutions**; unfinished
     art must be uploadable because the correct resolution may not exist yet.
     No Apple-first 4000x4000 export mention in v1. **LP-8 research part:
-    CLOSED by the ordered
-    docs update (2026-12-16):** a Spark docs thread was launched to update
-    `docs/review/owner-open-questions-20261215.md` — correct every stale
-    "open PR #518" reference (lines 4, 8, 67, 515, 707, 733, 745) to merged
-    PR #518 (SHA `6c9e4186`) with a link to the standards doc, record the FC
-    profile summary in LP-8, and narrow LP-8's remaining open item to the
-    owner decision. **LP-8 shared image-asset policy — DECIDED 2026-12-16:**
+    CLOSED by the ordered docs update, merged via PR #541 `43e1f840`
+    (2026-12-16):** `docs/review/owner-open-questions-20261215.md` was
+    updated — every stale "open PR #518" reference (lines 4, 8, 67, 515, 707,
+    733, 745) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
+    standards doc, FC profile summary recorded in LP-8, and LP-8 narrowed to
+    the owner decision. **LP-8 shared image-asset policy — DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover — one
     shared image-asset policy (FC-1..FC-9 profile from merged PR #518) for
     project artwork and release covers; and **Library rows show display-only
-    artwork, no quick-assign shortcut unless proven useful later**. The LP-8
-    docs thread (`mcp:923eb9c1`) was steered to record both decisions in the
-    open-questions doc. Thumbnail/cache behavior and removal-confirmation
+    artwork, no quick-assign shortcut unless proven useful later**. Both
+    decisions were recorded in `owner-open-questions-20261215.md` via merged
+    PR #541 `43e1f840`. Thumbnail/cache behavior and removal-confirmation
     wording were not separately decided — recorded as design-doc follow-ups,
     not owner decisions. LP-8 is fully decided. LP-9 is decided (50 timeline
     entries/page and 500-row journal read bound accepted as v1 limits); LP-7a
@@ -1339,15 +1349,13 @@ remains Partial with the code finding above. Disposition remains
   open pull-request wave merges"; RM-9 decided to promote it on 2026-12-16
   and branch-protection implementation is DONE (11 contexts, `strict: true`,
   verified by read-back). Updating `DEVELOPMENT.md` is follow-up docs work.
-- `owner-open-questions-20261215.md` still calls #518 an "open PR" with head
-  `f93fe4c2`; live GitHub shows #518 merged `6c9e4186` (checked 2026-12-16).
-  The album-cover standards research is on `main`
+- `owner-open-questions-20261215.md` had called #518 an "open PR" with head
+  `f93fe4c2`; live GitHub showed #518 merged `6c9e4186` (checked 2026-12-16).
+  **Resolved by merged PR #541 `43e1f840`**, which corrected every stale
+  reference (lines 4, 8, 67, 515, 707, 733, 745), recorded the FC profile
+  summary, and recorded LP-8's decisions. The album-cover standards research
+  is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
-  A Spark docs thread was launched 2026-12-16 to correct every stale reference
-  (lines 4, 8, 67, 515, 707, 733, 745), record the FC profile summary, and
-  narrow LP-8 to the owner decision; on this branch the source doc is not yet
-  updated, but LP-8's research part is CLOSED by that ordered update and only
-  the policy/UX decision remains open for Gui.
 
 ## 9. Owner decisions status and remaining pending list
 
@@ -1556,20 +1564,19 @@ not yet updated):**
     recommendation). Embedded FLP artwork stays behind a separate bounded
     parser spike; no current-scope promise. Project artwork stays limited to
     user-assigned local images for now.
-32. LP-8 research part: **CLOSED by ordered docs update (2026-12-16).** A
-    Spark docs thread was launched to update
-    `docs/review/owner-open-questions-20261215.md`: correct stale "open PR
-    #518" references (lines 4, 8, 67, 515, 707, 733, 745) to merged PR #518
-    (`6c9e4186`) with a link to the standards doc, record the FC profile
-    summary in LP-8, and narrow LP-8's remaining open item to the owner
-    decision.
+32. LP-8 research part: **CLOSED by ordered docs update, merged via PR #541
+    `43e1f840` (2026-12-16).** `docs/review/owner-open-questions-20261215.md`
+    was updated: stale "open PR #518" references (lines 4, 8, 67, 515, 707,
+    733, 745) corrected to merged PR #518 (`6c9e4186`) with a link to the
+    standards doc, FC profile summary recorded in LP-8, and LP-8 narrowed to
+    the owner decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
     (2026-12-16).** (1) Project artwork follows the **same policy** as the
     release cover — one shared image-asset policy (FC-1..FC-9 profile from
     merged PR #518) for project artwork and release covers. (2) Library rows
     show **display-only artwork**, with no quick-assign shortcut unless proven
-    useful later. The LP-8 docs thread (`mcp:923eb9c1`) was steered to record
-    both decisions in the open-questions doc. Thumbnail/cache behavior and
+    useful later. Both decisions were recorded in the open-questions doc via
+    merged PR #541 `43e1f840`. Thumbnail/cache behavior and
     removal-confirmation wording were not separately decided — recorded as
     design-doc follow-ups, not owner decisions.
 34. LP-9 read bounds: **DECIDED (2026-12-16).** Keep 50 timeline entries per
@@ -1720,19 +1727,25 @@ not yet updated):**
     off until genuine era representative saves and GUI expectations exist;
     then make promotion an **explicit versioned capability with a written
     per-era checklist** rather than an environment variable.
-59. PP-2 era coverage and older-FL scope: **DECIDED (2026-12-16).** Follow the
-    doc recommendation — do not guess pre-11.5 encoding; collect the two era
-    representatives (25.2.4.5242, 26.1.1.5547) before promoting their eras.
-    The recommendation also asks Gui to state explicitly whether older FL
-    versions matter to his real projects — he has not stated that yet; treat
-    it as still open for him to state.
-60. PP-3 remaining FLP field prioritization: **DECIDED (2026-12-16).** Follow
-    the doc recommendation — tie to the Phase 3 exit decision (already taken
-    in RM-2: deferrals stay as Phase 3 backlog slices) and pick one
-    field-backed slice at a time with preregistered genuine fixtures rather
-    than bundling several unqualified layouts. Note: no specific field was
-    picked as the first slice — the slice order is still to be chosen when the
-    next slice starts.
+59. PP-2 era coverage and older-FL scope: **DECIDED (2026-12-16; older-FL
+    scope 11:44-11:46 BRT voice call).** Follow the doc recommendation — do
+    not guess pre-11.5 encoding; collect the two era representatives
+    (25.2.4.5242, 26.1.1.5547) before promoting their eras. **Older FL
+    versions matter:** Gui's real projects use FL20, FL21, FL22 and FL23, so
+    era coverage investment for FL20-23 is approved; his old `.flp` files can
+    serve as fixtures; parser tests need only the file, no old FL install; he
+    will NOT install old FL versions; inventory thread `mcp:2ecbebc9` is
+    cataloguing his FL20-23 files.
+60. PP-3 remaining FLP field prioritization: **DECIDED (2026-12-16; slice
+    order 11:47 BRT voice call).** Follow the doc recommendation — tie to the
+    Phase 3 exit decision (already taken in RM-2: deferrals stay as Phase 3
+    backlog slices) and pick one field-backed slice at a time with
+    preregistered genuine fixtures rather than bundling several unqualified
+    layouts. Slice order is the order listed in the PP-3 question:
+    (1) automation targets/curves/placement, (2) MIDI summaries, (3) mixer
+    effects/routing/nested plugins, (4) richer arrangements/duration, (5)
+    generator names for other eras; the order does not matter to him;
+    slice-1 (automation) spec+fixtures thread `mcp:20742d77` is running.
 61. PP-4 plugin identity: **DECIDED (2026-12-16).** The owner wants
     **installed-plugin discovery**, overriding the doc recommendation to keep
     exact saved-reference groups. Constraints that still stand: `SECURITY.md`
@@ -1846,7 +1859,7 @@ not yet updated):**
     evidence separately from component tests. Note: the #539 merge go (asked
     earlier) WAS given by Gui at 11:18 BRT ("Dou meu ok"); DS-10's answer was
     to the recommendation, and the #539 merge is in flight via the owning
-    thread (rebase onto `04d6a4c6` first), not merged in this thread. Next:
+    thread (rebase onto current main first), not merged in this thread. Next:
     DS-12a.
 84. DS-12a state matrices: **DECIDED (2026-12-16).** Follow the
     recommendation — adopt the state matrices already specified by the Board,
@@ -1869,8 +1882,8 @@ not yet updated):**
     if support diagnostics are requested later, limit to explicit local,
     previewed export of already-redacted logs with no automatic upload.
     **Walkthrough status:** all 79 questions are decided/deferred; RM-1
-    approved 2026-12-16 (item 90). Only remaining loose ends: PP-2 older-FL
-    statement, PP-3 first slice choice.
+    approved 2026-12-16 (item 90; PP-2 and PP-3 later decided same day
+    11:44-11:47 BRT). No walkthrough loose ends remain.
 88. LP-7a project artwork storage: **DECIDED (2026-12-16).** Project artwork
     is **COPIED INTO the app (owned copy)**, not a local-file reference;
     matches the document recommendation.
@@ -1889,14 +1902,11 @@ not yet updated):**
 **Implementation in flight (not done in this note):** a DeepSeek agent is
 adding the canonical `LICENSE` file (verbatim from the PolyForm Project's
 official source) and updating `LICENSE_INTENT.md` via PR #538 (open; no merge
-yet; owner merge go not yet answered). A Spark docs thread (`mcp:923eb9c1`) is
-updating `owner-open-questions-20261215.md` for LP-8 (stale #518 references,
-FC profile summary, and steering to record the decided shared image-asset
-policy; open, not merged here). F3 measurement PR #537 is merged
-(`b066849f`) and its design PR #535 remains open awaiting owner go. RM-9
-branch-protection implementation is DONE (item 17). **P0-C legal review
-remains pending** before any public binary or installer is distributed
-(`[OWNER DECISION PENDING]`).
+yet; owner merge go not yet answered). LP-8 docs corrections/decisions were
+merged via PR #541 `43e1f840`. F3 measurement PR #537 is merged (`b066849f`)
+and its design PR #535 remains open awaiting owner go. RM-9 branch-protection
+implementation is DONE (item 17). **P0-C legal review remains pending** before
+any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
 
 **Still `[OWNER DECISION PENDING]`:**
 
@@ -1920,10 +1930,14 @@ remains pending** before any public binary or installer is distributed
    expectations exist, then explicit versioned capability + written per-era
    checklist, not env var; PP-2 decided do not guess pre-11.5 encoding,
    collect 25.2.4.5242 and 26.1.1.5547 era representatives before promoting
-   those eras — whether older FL versions matter to Gui's real projects is
-   still unstated/open; PP-3 decided tie fields to Phase 3 backlog, one
-   field-backed slice at a time with preregistered genuine fixtures, no first
-   field/order chosen yet; PP-4 decided wants installed-plugin discovery,
+   those eras — older FL versions matter (FL20-23 approved; old .flp files may
+   serve as fixtures; no old FL install; inventory thread `mcp:2ecbebc9`
+   running); PP-3 decided field slice order (1 automation
+   targets/curves/placement, 2 MIDI summaries, 3 mixer
+   effects/routing/nested plugins, 4 richer arrangements/duration, 5
+   generator names for other eras; order does not matter; slice-1 automation
+   spec+fixtures thread `mcp:20742d77` running); PP-4 decided wants
+   installed-plugin discovery,
    inventory-based without loading VST/native DLLs, separate reviewed
    normalization/inventory design; alias merging NOT decided; PP-5 decided
    sample reports stay ephemeral/non-authoritative, separate explicit grant +
@@ -1942,13 +1956,14 @@ remains pending** before any public binary or installer is distributed
    SP-5 decided keep everything desktop-local for now, PWA is only a reference
    to Drive-stored info, artwork/audio previews stay desktop-local in v1, PWA
    content scope = Drive-synced subset refining SP-4; block 8 complete; next
-   block 9 DS-1), and Phase 3 backlog slice order/priorities; RM-3 additional
+   block 9 DS-1), and Phase 3 backlog execution (slice-1 automation
+   spec+fixtures in flight; FL20-23 inventory in flight); RM-3 additional
    budget items and proposed split/homes.
 5. Phase 5 acceptance held pending the notes improvements pulled into scope by
    RM-10 (rich formatting, FTS inside notes, note revision history, journal
    delete); PR #539 docs-only improvement plan open — owner merge go WAS given
    at 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto
-   `04d6a4c6` first), owner questions it flags, and which remaining checkpoint
+   current main first), owner questions it flags, and which remaining checkpoint
    gaps #3-#7 are accepted deferrals vs
    blocking follow-ups; Phase 6 checkpoint/acceptance; Phase 7 exit acceptance
    and A5 numeric/codec limits (AU-2 decided format-only allowlist WAV
@@ -2020,9 +2035,13 @@ remains pending** before any public binary or installer is distributed
    (item 89). Walkthrough: all 79 questions decided/deferred; RM-1 approved
    2026-12-16 (item 90: per-phase table, closed vocabulary, maintenance rule
    accepted; recurring re-verification wired into general watch; watch-job
-   body edit wording shown to Gui before applied). Only remaining loose ends:
-   PP-2 older-FL statement and PP-3 first slice choice. RL-1 decided a
-   Releases tab (item 36); RL-2a decided first
+   body edit wording shown to Gui before applied); PP-2 older-FL scope
+   decided (FL20-23 approved, old .flp fixtures allowed, no old FL install,
+   inventory thread running; item 59); PP-3 slice order decided (automation,
+   MIDI, mixer effects/routing/nested plugins, arrangements/duration,
+   generator names for other eras; slice-1 automation spec+fixtures running;
+   item 60). No walkthrough loose ends remain. RL-1 decided a Releases tab
+   (item 36); RL-2a decided first
    slice title + kind only (item 37); RL-2b decided plain-text release notes
    with a length bound for v1, rich text deferred (item 38); RL-2c decided
    automatic 1..N display from stable rank order (item 39); RL-4 decided
