@@ -452,7 +452,18 @@ export function ExportAssociationsPanel({
         item.id,
         item.fingerprint,
       );
-      if (!mounted.current || sequence !== playbackSequence.current) return;
+      if (!mounted.current || sequence !== playbackSequence.current) {
+        // Activation finished after unmount/stop/replacement: the backend
+        // already minted this session, so end it by its returned ID
+        // instead of dropping the response (a superseded ID is a safe
+        // no-op natively). Without this, no player exists to clean up.
+        try {
+          await adapter.stopPlaybackSession(session.sessionId);
+        } catch {
+          // The native session also expires on its own.
+        }
+        return;
+      }
       activeSessionId.current = session.sessionId;
       setPlayback({ associationId: item.id, session });
       setPlaybackWorkingId(null);
@@ -976,9 +987,7 @@ export function ExportAssociationsPanel({
                         <button
                           aria-label={`Play export ${channelLabel(item.exportDisplayFilename)}`}
                           className="library-button library-button--secondary"
-                          disabled={
-                            disabled || playbackWorkingId !== null
-                          }
+                          disabled={disabled || playbackWorkingId !== null}
                           onClick={() => void playExport(item)}
                           type="button"
                         >

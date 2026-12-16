@@ -648,7 +648,9 @@ describe("ScanRootsManager", () => {
       name: "Projects audio playback allowed",
     });
     expect(toggle).toHaveProperty("checked", false);
-    expect(screen.queryByText("audio playback allowed for this folder")).toBeNull();
+    expect(
+      screen.queryByText("audio playback allowed for this folder"),
+    ).toBeNull();
 
     await user.click(toggle);
     expect(
@@ -661,6 +663,8 @@ describe("ScanRootsManager", () => {
     await user.click(toggle);
     expect(await platform.listScanRoots()).toHaveLength(1);
     expect((await platform.listScanRoots())[0]?.mediaReadGranted).toBe(false);
-    expect((await platform.listScanRoots())[0]?.mediaReadGrantedAtMs).toBeNull();
+    expect(
+      (await platform.listScanRoots())[0]?.mediaReadGrantedAtMs,
+    ).toBeNull();
   });
 });

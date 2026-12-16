@@ -43,7 +43,8 @@ export const REMOVE_SCAN_ROOT_COMMAND = "remove_scan_root";
 export const SET_SCAN_ROOT_DISPLAY_NAME_COMMAND = "set_scan_root_display_name";
 export const SET_SCAN_ROOT_ENABLED_COMMAND = "set_scan_root_enabled";
 export const GRANT_SCAN_ROOT_MEDIA_READ_COMMAND = "grant_scan_root_media_read";
-export const REVOKE_SCAN_ROOT_MEDIA_READ_COMMAND = "revoke_scan_root_media_read";
+export const REVOKE_SCAN_ROOT_MEDIA_READ_COMMAND =
+  "revoke_scan_root_media_read";
 
 const PICK_SCAN_ROOT_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),

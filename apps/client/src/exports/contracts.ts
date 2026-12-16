@@ -784,12 +784,13 @@ export function parseRemovedExportAssociationResponse(
 // The one approved media URL shape (A6): the protocol origin below with
 // path exactly /play and the token only in the query. Assembled from
 // parts so shared sources never contain a navigable URL literal.
-const MEDIA_SRC_PREFIX = ["http", "fruitboard-media.localhost/play?token="].join("://");
+const MEDIA_SRC_PREFIX = [
+  "http",
+  "fruitboard-media.localhost/play?token=",
+].join("://");
 const MEDIA_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 
-export function parsePlaybackSessionResponse(
-  value: unknown,
-): PlaybackSession {
+export function parsePlaybackSessionResponse(value: unknown): PlaybackSession {
   const record = asRecord(value);
   exactKeys(record, ["sessionId", "mediaSrc", "expiresAtMs", "format"]);
   const sessionId = asOpaqueId(record["sessionId"]);

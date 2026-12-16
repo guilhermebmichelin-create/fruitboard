@@ -87,7 +87,11 @@ export function createFakePlatform(
       const grantedAtMs = existing.mediaReadGrantedAtMs ?? 1_700_000_000_000;
       scanRoots = scanRoots.map((root) =>
         root.id === id
-          ? { ...root, mediaReadGranted: true, mediaReadGrantedAtMs: grantedAtMs }
+          ? {
+              ...root,
+              mediaReadGranted: true,
+              mediaReadGrantedAtMs: grantedAtMs,
+            }
           : root,
       );
       return Promise.resolve({

@@ -225,7 +225,8 @@ export function parseScanRoot(value: unknown): ScanRoot {
         value["mediaReadGrantedAtMs"] <= 0)) ||
     (value["mediaReadGranted"] === false &&
       value["mediaReadGrantedAtMs"] !== null) ||
-    (value["mediaReadGranted"] === true && value["mediaReadGrantedAtMs"] === null)
+    (value["mediaReadGranted"] === true &&
+      value["mediaReadGrantedAtMs"] === null)
   ) {
     throw new Error("The platform returned an invalid scan root.");
   }

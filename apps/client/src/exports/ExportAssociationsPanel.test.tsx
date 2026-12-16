@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -1142,5 +1142,61 @@ describe("ExportAssociationsPanel", () => {
     });
     expect(adapter.stopPlaybackSession).toHaveBeenCalledTimes(1);
     expect(base.stoppedSessions()).toHaveLength(1);
+  });
+
+  it("ends a pending activation that resolves after unmount without mounting the player", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-play",
+          projectFileId: projectId,
+          exportedAudioId: "audio-play",
+          state: "confirmed",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    let resolveCreate!: (session: {
+      readonly sessionId: string;
+      readonly mediaSrc: string;
+      readonly expiresAtMs: number;
+      readonly format: "wav";
+    }) => void;
+    adapter.createPlaybackSession.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    const { container, unmount } = renderPanel(adapter);
+
+    const play = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    await user.click(play);
+    // Activation is still pending: no player mounted yet.
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")).toBeNull();
+
+    unmount();
+    const prefix = ["http", "fruitboard-media.localhost/play?token="].join(
+      "://",
+    );
+    act(() => {
+      resolveCreate({
+        sessionId: "session-late",
+        mediaSrc: `${prefix}${"a".repeat(64)}`,
+        expiresAtMs: 1_700_001_000_000,
+        format: "wav",
+      });
+    });
+
+    // The late-returned session is ended by ID; nothing mounts afterwards.
+    await waitFor(() =>
+      expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late"),
+    );
+    expect(container.querySelector("audio")).toBeNull();
   });
 });
