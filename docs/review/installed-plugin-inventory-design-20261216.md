@@ -109,6 +109,7 @@ registration. Sources:
 | User | `%LOCALAPPDATA%\Programs\Common\VST3` (`FOLDERID_UserProgramFilesCommon\VST3`) | Primarily development/per-user installs; scan first by spec priority |
 | Global 64-bit | `%ProgramFiles%\Common Files\VST3` (`FOLDERID_ProgramFilesCommon\VST3`) | Standard system folder |
 | Global 32-bit | `%ProgramFiles(x86)%\Common Files\VST3` | Only present/useful for 32-bit plugins on 64-bit Windows |
+| Application (spec priority 3) | `$APPFOLDER\VST3` | Host-application-local plug-ins; intentionally out of scope for Fruitboard v1 (section 9) because Fruitboard is not an audio host with its own `$APPFOLDER` plug-in tree |
 | FL Studio-documented | `%ProgramFiles%\VST3`, `%ProgramFiles(x86)%\VST3` | FL Studio documents these alongside Common Files; include only when present |
 
 The implementation must confirm exact folder ordering and scan behavior for
@@ -145,14 +146,16 @@ complete VST2 inventory.
 
 ### 3.3 CLAP locations
 
-CLAP's `entry.h` defines the standard Windows search paths and requires a host
-to consult `CLAP_PATH`:
+CLAP's `entry.h` lists two standard Windows search paths
+(`%COMMONPROGRAMFILES%\CLAP` and `%LOCALAPPDATA%\Programs\Common\CLAP`) and
+requires a host to consult `CLAP_PATH`. The 32-bit Common Files folder below is
+a Fruitboard extension, not a CLAP specification path:
 
 | Source | Path or value | Notes |
 | --- | --- | --- |
-| Common Files | `%ProgramFiles%\Common Files\CLAP` (`%CommonFilesFolder%\CLAP`) | Native/system location |
-| Common Files 32-bit | `%ProgramFiles(x86)%\Common Files\CLAP` | Include when present for 32-bit plugins |
-| User | `%LOCALAPPDATA%\Programs\Common\CLAP` | Per-user location |
+| Common Files | `%COMMONPROGRAMFILES%\CLAP` | Standard Windows location from `entry.h` |
+| Common Files 32-bit | `%ProgramFiles(x86)%\Common Files\CLAP` | Fruitboard extension, not a CLAP spec path; include when present for 32-bit plugins |
+| User | `%LOCALAPPDATA%\Programs\Common\CLAP` | Standard Windows location from `entry.h` |
 | Environment | `CLAP_PATH` | Semicolon-separated directory list; validate each entry as an absolute local path and bound entry count/length |
 
 There is no standard CLAP registry key. Do not invent one, and do not scan
@@ -336,12 +339,12 @@ Outcomes follow the repository's existing fail-closed pattern:
 
 The design keeps three distinct records so identity claims stay honest:
 
-1. **Root record** — source kind, device-local path, opened directory file
+1. **Root record** - source kind, device-local path, opened directory file
    identity, enabled state.
-2. **Artifact record** — one observed file or bundle at one location, with
+2. **Artifact record** - one observed file or bundle at one location, with
    format, display label, local file identity/fingerprint
    (volume/file ID, size, mtime), metadata status, and presence.
-3. **Declared class record** — only for VST3 classes explicitly declared in a
+3. **Declared class record** - only for VST3 classes explicitly declared in a
    valid `moduleinfo.json`, identified by its canonical class ID.
 
 ### 6.1 Normalization
@@ -456,6 +459,10 @@ saved FLP plugin references.
 - Native FL Studio built-in/Fruity plugins, FL Studio installation integrity,
   hosts/DAWs themselves, standalone applications, presets, sample libraries,
   licenses/activation, accounts, updates, or plugin-store metadata.
+- Application-level VST3 folders (`$APPFOLDER\VST3`, VST3 spec priority 3):
+  Fruitboard is not an audio host, so it has no application-local VST3 folder;
+  other host applications' private plug-in trees are intentionally out of scope
+  in v1.
 - Full-disk search, scanning arbitrary project/sample roots, following `.lnk`
   shortcuts, scanning `PATH`, or reading content outside allowlisted metadata.
 - macOS/Linux discovery paths and formats (AU, LV2, etc.); separate design
