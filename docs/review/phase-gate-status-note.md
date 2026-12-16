@@ -8,26 +8,26 @@ Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`5b8a141335223c69cf1e9ed406f014076a4a26e6` (PR #549,
-`docs: record Phase 7 audio streaming measurement (AU-3)`).
-Earlier baselines: `d3bcd4ca` (#547), `4b4df4bc` (#550), `656bdbb5` (#548),
-`3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538), `9740d7da` (#535, F3
-design approved/merged, closing F3), `35ce6c05` (#539), `43e1f840` (#541), and
-`04d6a4c6` (#536).
-PR #549 is measurement-only: it adds the Phase 7 audio streaming measurement
-record for AU-3 (`docs/review/phase7-audio-streaming-measurement-20261216/README.md`)
-and measurement scripts (`scripts/lib/synthetic-audio-masters.mjs`,
-`scripts/generate-synthetic-audio-masters.mjs`,
-`scripts/measure-phase7-audio-streaming.mjs`); no application source,
-acceptance wording, or numeric budget changed. Final A5/AU-3 numeric limits
-remain an owner decision, and Phase 7 remains `working-ahead` (entry gate
-accepted 2026-12-15; no exit acceptance). It changes no phase status; a merge
-alone is never owner acceptance. Earlier records remain on `main` (#547 slice-1
-spec, #550 slice-3 spec, #548 slice-2 spec, #551 slice-4 spec, #544 PP-4
-inventory design, #538 RM-6 license record with P0-C legal review pending
-before any public binary or installer). Phase 3 acceptance stands as recorded
-(accepted with Phase 3 backlog), and Phase 5 acceptance still waits on the
-notes implementation landing after PR #539's docs-only plan.
+`2bd67e6178395bbd056591bc86b49b488de347eb` (PR #543,
+`docs(adr): record dedicated Rust-protocol audio transport (ADR-009)`).
+Earlier baselines: `5b8a1413` (#549), `d3bcd4ca` (#547), `4b4df4bc` (#550),
+`656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538),
+`9740d7da` (#535, F3 design approved/merged, closing F3), `35ce6c05` (#539),
+`43e1f840` (#541), and `04d6a4c6` (#536).
+PR #543 is docs-only: it records the AU-5 decision as ADR-009 in
+`docs/adr/009-dedicated-rust-audio-transport.md` and adds its
+`docs/adr/README.md` index row (dedicated Rust URI-scheme protocol with
+opaque-query transport; packaged and development origin tests plus installed
+WebView2 evidence still required; generic asset protocol rejected). No
+application source or behavior changed, and Phase 7 remains `working-ahead`
+(entry gate accepted 2026-12-15; no exit acceptance). It changes no phase
+status; a merge alone is never owner acceptance. Earlier records remain on
+`main` (#549 AU-3 measurement-only record, #547 slice-1 spec, #550 slice-3
+spec, #548 slice-2 spec, #551 slice-4 spec, #544 PP-4 inventory design, #538
+RM-6 license record with P0-C legal review pending before any public binary or
+installer). Phase 3 acceptance stands as recorded (accepted with Phase 3
+backlog), and Phase 5 acceptance still waits on the notes implementation
+landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -92,7 +92,7 @@ with the decided future number in parentheses.
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase (decided after Phase 6 / before current Phase 7) | `not started` | Decision recorded 2026-12-16; no `ROADMAP.md` renumbering yet | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending; renumbering follow-up | New phase checkpoint; renumber current 7-13 to 8-14 |
-| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
+| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
 | 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
 | 9 Analytics -> 10 | `not started` | None; no issues/PRs/design | None | Roadmap outline only; entry gate "Reliable source data" not met; earlier gates unresolved | No checkpoint; RM-1 next-milestone pending |
 | 10 Work-Time Tracking -> 11 | `not started` | None; no issues/PRs/design | None | Needs Windows FL process/window signal spike; entry gate "Signals validated on Windows" not met | No checkpoint |
@@ -105,24 +105,27 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `5b8a141335223c69cf1e9ed406f014076a4a26e6` (PR #549 merged,
-  measurement-only: adds the Phase 7 audio streaming measurement record and
-  scripts, no application source, acceptance wording, or numeric budget
-  change; final A5/AU-3 numeric limits remain an owner decision; no phase
-  status change; a merge alone is not owner acceptance and Phase 7 remains
-  `working-ahead` as recorded). Earlier baselines during the day: `3895d94c`
-  (#531), `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3
-  measurement), `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale
-  #518 refs + LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan),
-  `9740d7da` (#535 F3 design approved/merged, closing F3), `54df8bda` (#538
-  docs-only RM-6 license record), `51f29858` (#544 docs-only PP-4 inventory
-  design record), `3ba27e03` (#551 docs-only PP-3 slice-4 spec/fixture
-  preregistration), `656bdbb5` (#548 docs-only PP-3 slice-2 spec/fixture
-  preregistration), `4b4df4bc` (#550 docs-only PP-3 slice-3 spec/fixture
-  preregistration), `d3bcd4ca` (#547 docs-only PP-3 slice-1 spec/fixture
-  preregistration). PR #547, #550, #548, #551, #544, #538, #535, #539, #541,
-  #536, and #537 are docs-only; PR #549 is measurement tooling plus record
-  with no application source or acceptance change.
+  `2bd67e6178395bbd056591bc86b49b488de347eb` (PR #543 merged, docs-only: adds
+  `docs/adr/009-dedicated-rust-audio-transport.md` and its `docs/adr/README.md`
+  index row recording AU-5's dedicated Rust URI-scheme protocol with
+  opaque-query transport, packaged/development origin rules, installed
+  WebView2 evidence requirement, and rejected generic asset protocol; no
+  application source or behavior change; no phase status change; a merge
+  alone is not owner acceptance and Phase 7 remains `working-ahead` as
+  recorded). Earlier baselines during the day: `3895d94c` (#531), `e77b7040`
+  (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement), `04d6a4c6`
+  (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs + LP-8
+  decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535 F3
+  design approved/merged, closing F3), `54df8bda` (#538 docs-only RM-6
+  license record), `51f29858` (#544 docs-only PP-4 inventory design record),
+  `3ba27e03` (#551 docs-only PP-3 slice-4 spec/fixture preregistration),
+  `656bdbb5` (#548 docs-only PP-3 slice-2 spec/fixture preregistration),
+  `4b4df4bc` (#550 docs-only PP-3 slice-3 spec/fixture preregistration),
+  `d3bcd4ca` (#547 docs-only PP-3 slice-1 spec/fixture preregistration),
+  `5b8a1413` (#549 measurement-only AU-3 audio streaming record and scripts).
+  PR #543, #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and
+  #537 are docs-only; PR #549 is measurement tooling plus record with no
+  application source or acceptance change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -150,7 +153,8 @@ with the decided future number in parentheses.
   targets/curves/placement spec and fixture preregistration, Phase 3
   checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
-  records, the Phase 7 audio streaming measurement record (PR #549), the
+  records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
+  dedicated Rust-protocol audio transport, the
   Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
   migrations 001-024, and relevant client/native/parser source for the
   P2-08 finding. Live `gh` state was checked for the merged PR list, all
@@ -920,8 +924,8 @@ with the decided future number in parentheses.
     747) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
-    `d3bcd4ca`, and `5b8a1413`), #518 appears at lines 4, 10, 72, 524, 541,
-    740, 766, 778;
+    `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appears at lines 4, 10, 72,
+    524, 541, 740, 766, 778;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
@@ -970,6 +974,15 @@ with the decided future number in parentheses.
     47-variant decoder-limit matrix; no application source, acceptance
     wording, or numeric budget change; final A5/AU-3 numeric limits remain an
     owner decision.
+  - AU-5 ADR-009 record: #543 `2bd67e6178395bbd056591bc86b49b488de347eb`
+    (`docs(adr): record dedicated Rust-protocol audio transport (ADR-009)`)
+    adds `docs/adr/009-dedicated-rust-audio-transport.md` and its
+    `docs/adr/README.md` index row; records the dedicated Rust URI-scheme
+    protocol (`fruitboard-media`) with opaque session token in the request URL
+    query, packaged/development origin rules, installed WebView2 evidence
+    requirements, and rejected generic asset protocol; docs-only, no
+    application source or behavior change; the ADR records the AU-5 decision
+    only and implementation/evidence remain pending.
 - **Accepted:** entry gate only (2026-12-15). No Phase 7 exit checkpoint or
   exit acceptance was found (`[OWNER DECISION PENDING]`).
 - **Missing/blocking:**
@@ -1022,7 +1035,12 @@ with the decided future number in parentheses.
   - **AU-5 - DECIDED (2026-12-16):** follow the doc recommendation - approve
     the **dedicated Rust-protocol ADR** and the **opaque-query transport**;
     require packaged and development origin tests plus installed WebView2
-    evidence; keep the generic asset protocol rejected.
+    evidence; keep the generic asset protocol rejected. **ADR-009 record
+    merged 2026-12-16 (17:34 BRT) via PR #543**
+    `2bd67e6178395bbd056591bc86b49b488de347eb` (`docs-only`; records the
+    dedicated Rust URI-scheme protocol and opaque-query transport;
+    implementation and required packaged/development origin and installed
+    WebView2 evidence remain pending).
   - **AU-6 - DECIDED (2026-12-16):** follow the doc recommendation - show all
     candidates with an explicit **"unreviewed"** state and recency-ordered
     suggestions; let users confirm/reject/ignore; never hide or classify by
@@ -1233,7 +1251,7 @@ an exploration item, with no phase number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
 acceptance and all implementation; SP-1..SP-5 are decided (the source
 `owner-open-questions-20261215.md` section 8 still has unannotated questions
-at baseline `5b8a1413` - stale source, not open decisions); exploration-item
+at baseline `2bd67e61` - stale source, not open decisions); exploration-item
 placement pending. **Next checkpoint:** none.
 
 ### Phase 12 - PWA (`not started`; renumbers to 13)
@@ -1534,8 +1552,8 @@ Phase 2 acceptance stands as recorded. Disposition remains
   stale references (lines 8, 67, 529, 721, 747), recorded the FC profile
   summary, and recorded LP-8's decisions. At baseline `43e1f840` (unchanged
   at `35ce6c05`, `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`,
-  `4b4df4bc`, `d3bcd4ca`, and `5b8a1413`), #518 appears at lines 4, 10, 72,
-  524, 541, 740, 766, 778.
+  `4b4df4bc`, `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appears at lines 4,
+  10, 72, 524, 541, 740, 766, 778.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
@@ -1765,8 +1783,8 @@ not yet updated except where an item notes a merged PR):**
     721, 747) corrected to merged PR #518 (`6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
-    `d3bcd4ca`, and `5b8a1413`), #518 appears at lines 4, 10, 72, 524, 541,
-    740, 766, 778;
+    `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appears at lines 4, 10, 72,
+    524, 541, 740, 766, 778;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
@@ -1882,7 +1900,11 @@ not yet updated except where an item notes a merged PR):**
     the doc recommendation - approve the **dedicated Rust-protocol ADR** and
     the **opaque-query transport**; require packaged and development origin
     tests plus installed WebView2 evidence; keep the generic asset protocol
-    rejected.
+    rejected. **ADR-009 recorded via merged PR #543**
+    `2bd67e6178395bbd056591bc86b49b488de347eb` (docs-only;
+    `docs/adr/009-dedicated-rust-audio-transport.md` and ADR index row;
+    implementation and required evidence remain pending; no phase status
+    change).
 50. AU-6 stems/sample-like candidate presentation: **DECIDED (2026-12-16).**
     Follow the doc recommendation - show all candidates with an explicit
     **"unreviewed"** state and recency-ordered suggestions; let users
@@ -2223,7 +2245,8 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    existing roots, one-time first-use prompt, revoke stops playback but keeps
    rows/history; AU-5 decided dedicated Rust-protocol ADR + opaque-query
    transport, packaged/dev origin tests + installed WebView2 evidence, generic
-   asset protocol rejected; AU-6 decided show all candidates with explicit
+   asset protocol rejected; ADR-009 recorded via PR #543 `2bd67e61` (docs-only;
+   implementation/evidence still pending); AU-6 decided show all candidates with explicit
    unreviewed state, recency-ordered suggestions, confirm/reject/ignore, never
    hide/classify by name alone; AU-7 decided discovery metadata-only, bounded
    fixed-prefix header only at explicit confirm/play or reviewed metadata
