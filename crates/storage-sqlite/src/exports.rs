@@ -11,6 +11,7 @@ use fruitboard_media_enumeration::{
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize, Serializer};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 fn serialize_i64_string<S>(value: &i64, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -18,6 +19,32 @@ where
     S: Serializer,
 {
     serializer.serialize_str(&value.to_string())
+}
+
+/// Opaque, path-free source fingerprint used by association confirmation and
+/// replacement re-confirmation. It binds the stored Windows source identity,
+/// byte size, and nanosecond modification time without exposing any of them.
+pub(crate) fn source_fingerprint(
+    identity_volume_serial: &str,
+    identity_file_id: &str,
+    byte_size: i64,
+    modified_at_ns: i64,
+) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(b"fruitboard-export-source-fingerprint-v1\n");
+    hasher.update(identity_volume_serial.as_bytes());
+    hasher.update(b"\n");
+    hasher.update(identity_file_id.as_bytes());
+    hasher.update(b"\n");
+    hasher.update(byte_size.to_string().as_bytes());
+    hasher.update(b"\n");
+    hasher.update(modified_at_ns.to_string().as_bytes());
+    let digest = hasher.finalize();
+    let mut output = String::with_capacity(64);
+    for byte in digest {
+        output.push_str(&format!("{byte:02x}"));
+    }
+    output
 }
 
 pub const MAX_EXPORT_PAGE_SIZE: usize = 100;
@@ -35,7 +62,7 @@ pub enum ExportFormat {
 }
 
 impl ExportFormat {
-    fn parse(value: &str) -> Result<Self> {
+    pub(crate) fn parse(value: &str) -> Result<Self> {
         match value {
             "wav" => Ok(Self::Wav),
             "mp3" => Ok(Self::Mp3),
@@ -63,7 +90,7 @@ pub enum ExportPresence {
 }
 
 impl ExportPresence {
-    fn parse(value: &str) -> Result<Self> {
+    pub(crate) fn parse(value: &str) -> Result<Self> {
         match value {
             "present" => Ok(Self::Present),
             "missing" => Ok(Self::Missing),
@@ -153,6 +180,9 @@ pub struct ExportCandidateSummary {
     pub ambiguous_hardlink: bool,
     pub content_read_policy: ExportContentReadPolicy,
     pub last_seen_at_ms: Option<i64>,
+    /// Opaque path-free identity/size/mtime fingerprint for explicit manual
+    /// association and replacement re-confirmation requests.
+    pub fingerprint: String,
 }
 
 /// One bounded page of export candidates for a root. The cursor is opaque and
@@ -292,6 +322,40 @@ fn insert_export_location(
             if observation.ambiguous_hardlink { 1 } else { 0 },
             enumeration_id,
             now_ms,
+        ],
+    )?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn insert_export_replacement(
+    transaction: &Transaction<'_>,
+    previous_exported_audio_id: &str,
+    replacement_exported_audio_id: &str,
+    previous_location_id: &str,
+    replacement_location_id: &str,
+    previous_fingerprint: &str,
+    replacement_fingerprint: &str,
+    identity_changed: bool,
+    detected_at_ms: i64,
+) -> Result<()> {
+    transaction.execute(
+        "INSERT INTO export_replacement
+         (id, previous_exported_audio_id, replacement_exported_audio_id,
+          previous_location_id, replacement_location_id,
+          previous_fingerprint, replacement_fingerprint,
+          identity_changed, detected_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![
+            uuid::Uuid::now_v7().to_string(),
+            previous_exported_audio_id,
+            replacement_exported_audio_id,
+            previous_location_id,
+            replacement_location_id,
+            previous_fingerprint,
+            replacement_fingerprint,
+            if identity_changed { 1 } else { 0 },
+            detected_at_ms,
         ],
     )?;
     Ok(())
@@ -459,6 +523,20 @@ impl Database {
                                 summary.restored += 1;
                             }
                         } else {
+                            let previous_fingerprint = source_fingerprint(
+                                &old_volume,
+                                &old_file_id,
+                                old_size,
+                                old_modified,
+                            );
+                            let replacement_fingerprint = source_fingerprint(
+                                &observation.identity_volume_serial,
+                                &observation.identity_file_id,
+                                observation.byte_size_i64()?,
+                                observation.modified_at_ns,
+                            );
+                            let identity_changed = old_volume != observation.identity_volume_serial
+                                || old_file_id != observation.identity_file_id;
                             transaction.execute(
                                 "UPDATE export_location
                                  SET retired_at_ms = ?1, updated_at_ms = ?1
@@ -475,6 +553,17 @@ impl Database {
                                 root_id,
                                 observation,
                                 &enumeration_id,
+                                now_ms,
+                            )?;
+                            insert_export_replacement(
+                                transaction,
+                                &exported_audio_id,
+                                &audio_id,
+                                &location_id,
+                                &new_location_id,
+                                &previous_fingerprint,
+                                &replacement_fingerprint,
+                                identity_changed,
                                 now_ms,
                             )?;
                             summary.replaced += 1;
@@ -588,12 +677,27 @@ impl Database {
                 return Err(StorageError::InvalidSchema);
             }
             let ambiguous_hardlink = ambiguous == 1;
+            let byte_size = u64::try_from(byte_size).map_err(|_| StorageError::InvalidSchema)?;
+            let fingerprint = {
+                let (volume, file_id): (String, String) = self.connection.query_row(
+                    "SELECT identity_volume_serial, identity_file_id
+                     FROM export_location WHERE id = ?1",
+                    [&location_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )?;
+                source_fingerprint(
+                    &volume,
+                    &file_id,
+                    i64::try_from(byte_size).map_err(|_| StorageError::InvalidSchema)?,
+                    modified_at_ns,
+                )
+            };
             items.push(ExportCandidateSummary {
                 location_id,
                 exported_audio_id,
                 display_filename,
                 format,
-                byte_size: u64::try_from(byte_size).map_err(|_| StorageError::InvalidSchema)?,
+                byte_size,
                 modified_at_ns,
                 presence,
                 ambiguous_hardlink,
@@ -602,6 +706,7 @@ impl Database {
                     ambiguous_hardlink,
                 ),
                 last_seen_at_ms,
+                fingerprint,
             });
         }
         let next_cursor = has_more.then(|| format!("v1:{root_id}:{}", offset + items.len()));

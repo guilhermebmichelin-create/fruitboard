@@ -1,0 +1,1345 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from "react";
+import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
+import { channelLabel } from "../library/projectDetails";
+import {
+  ExportAssociationsError,
+  type ExportAssociationPage,
+  type ExportAssociationSummary,
+  type ExportAssociationsAdapter,
+  type ExportAssociationsErrorCode,
+  type ExportCandidatePage,
+  type ExportCandidateSummary,
+  type ExportMatchEvidence,
+  type ExportMatchEvidenceCode,
+  type ManualDecisionProvenance,
+} from "./contracts";
+
+type PanelState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "offline" }
+  | { readonly kind: "error" }
+  | {
+      readonly kind: "ready";
+      readonly page: ExportAssociationPage;
+      readonly refreshing: boolean;
+      readonly refreshError: boolean;
+    };
+
+type PickerState =
+  | { readonly kind: "closed" }
+  | { readonly kind: "loading" }
+  | { readonly kind: "offline" }
+  | { readonly kind: "error" }
+  | {
+      readonly kind: "ready";
+      readonly page: ExportCandidatePage;
+      readonly loadingMore: boolean;
+      readonly loadMoreError: boolean;
+    };
+
+type RowAction =
+  "confirm" | "reject" | "remove" | "reconfirm" | "manual" | "recompute";
+
+type ActionState =
+  | { readonly kind: "idle" }
+  | {
+      readonly kind: "working";
+      readonly associationId: string | null;
+      readonly action: RowAction;
+      readonly message: string;
+    };
+
+const EVIDENCE_LABELS: Readonly<Record<ExportMatchEvidenceCode, string>> = {
+  normalized_stem_exact: "Normalized filename stem exactly matches",
+  normalized_stem_exact_with_export_suffix:
+    "Normalized stem matches after an export suffix",
+  normalized_stem_token_overlap: "Filename tokens overlap",
+  export_version_suffix: "Export version suffix differs",
+  same_folder: "Same folder",
+  nested_export_folder: "Nested export folder",
+  nearby_folder: "Nearby folder",
+  distant_folder: "Distant folder",
+  different_root: "Different project folder",
+  modified_after_project: "Exported after the project was modified",
+  modified_before_project: "Exported before the project was modified",
+  tiny_file: "File is unusually small",
+  stem_or_sample_like_name_unreviewed:
+    "Name looks like a stem or sample (unreviewed heuristic)",
+  ambiguous_hardlink_unreviewed: "Multiple hard links flagged (unreviewed)",
+  ambiguous_candidate_for_project:
+    "Several candidate exports match this project",
+  ambiguous_project_for_candidate: "This export matches several projects",
+};
+
+function formatUtc(timestampMs: number): string {
+  const date = new Date(timestampMs);
+  if (Number.isNaN(date.valueOf())) return "Unavailable";
+  return `${new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(date)} UTC`;
+}
+
+function formatBytes(bytes: number): string {
+  return `${bytes.toLocaleString("en-US")} bytes`;
+}
+
+function originLabel(origin: ExportAssociationSummary["origin"]): string {
+  switch (origin) {
+    case "suggestion":
+      return "Suggested";
+    case "manual_association":
+      return "Manual association";
+    case "replacement_reconfirmation":
+      return "Replacement re-confirmation";
+  }
+}
+
+function actionLabel(action: ManualDecisionProvenance["action"]): string {
+  switch (action) {
+    case "confirm":
+      return "Manual confirm";
+    case "reject":
+      return "Manual reject";
+    case "manual_associate":
+      return "Manual association";
+    case "replacement_reconfirm":
+      return "Replacement re-confirmation";
+  }
+}
+
+function presenceLabel(presence: ExportAssociationSummary["presence"]): string {
+  switch (presence) {
+    case "present":
+      return "Present";
+    case "missing":
+      return "Missing";
+    case "offline":
+      return "Offline";
+    case "permission_denied":
+      return "Access denied";
+  }
+}
+
+function formatLabel(format: ExportCandidateSummary["format"]): string {
+  return format.toUpperCase();
+}
+
+function evidenceSummary(evidence: ExportMatchEvidence): string {
+  return evidence.clauses
+    .map(
+      (clause) =>
+        `${EVIDENCE_LABELS[clause.code]} (${clause.weight > 0 ? "+" : ""}${clause.weight})`,
+    )
+    .join("; ");
+}
+
+function isOfflineError(error: unknown): boolean {
+  return (
+    error instanceof ExportAssociationsError && error.code === "unavailable"
+  );
+}
+
+function errorCode(error: unknown): ExportAssociationsErrorCode {
+  return error instanceof ExportAssociationsError ? error.code : "internal";
+}
+
+function actionErrorCopy(action: RowAction, error: unknown): string {
+  const code = errorCode(error);
+  if (code === "unavailable") {
+    return "Export associations are offline or unavailable. Saved decisions were not changed.";
+  }
+  if (code === "conflict") {
+    return "The association or file changed. Refresh the section and review the latest state before trying again.";
+  }
+  if (code === "not_found") {
+    return "That association is no longer available. Refresh the section to see the latest decisions.";
+  }
+  if (code === "access_denied") {
+    return "This project folder is not enabled for export associations.";
+  }
+  if (code === "invalid_request") {
+    return "The request was not valid. No association was changed.";
+  }
+  switch (action) {
+    case "confirm":
+      return "The association could not be confirmed. Try again.";
+    case "reject":
+      return "The association could not be rejected. Try again.";
+    case "remove":
+      return "The association could not be removed. Try again.";
+    case "reconfirm":
+      return "The replacement could not be re-confirmed. Try again.";
+    case "manual":
+      return "The export could not be associated. Try again.";
+    case "recompute":
+      return "Likely matches could not be checked. Try again.";
+  }
+}
+
+function gateCopy(item: ExportAssociationSummary): string {
+  if (item.state === "suggested") return "Likely match - not confirmed";
+  if (item.state === "rejected") return "Rejected - not suggested again";
+  switch (item.playbackGate) {
+    case "confirmed_current":
+      return "Confirmed";
+    case "replacement_reconfirmation_required":
+      return "Confirmed - replacement requires re-confirmation before replay";
+    case "subject_unavailable":
+      return "Confirmed - file unavailable";
+    case "refused_ambiguous_hardlink":
+      return "Confirmed - multiple hard links flagged for playback review";
+    case "not_confirmed":
+      return "Not confirmed";
+  }
+}
+
+function provenanceText(item: ExportAssociationSummary): string | null {
+  const provenance = item.manualProvenance;
+  if (provenance === null || item.manualOverrideAtMs === null) return null;
+  return `${actionLabel(provenance.action)} at ${formatUtc(item.manualOverrideAtMs)}`;
+}
+
+export function ExportAssociationsPanel({
+  adapter,
+  projectFileId,
+  projectDisplayFilename,
+  rootId,
+  headingId = "project-detail-exports-title",
+}: {
+  readonly adapter: ExportAssociationsAdapter | undefined;
+  readonly projectFileId: string;
+  readonly projectDisplayFilename: string;
+  readonly rootId: string;
+  readonly headingId?: string;
+}) {
+  const [state, setState] = useState<PanelState>({ kind: "loading" });
+  const [announcement, setAnnouncement] = useState("");
+  const [actionState, setActionState] = useState<ActionState>({
+    kind: "idle",
+  });
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerState, setPickerState] = useState<PickerState>({
+    kind: "closed",
+  });
+  const [selectedCandidateId, setSelectedCandidateId] = useState("");
+  const mounted = useRef(true);
+  const requestSequence = useRef(0);
+  const actionSequence = useRef(0);
+  const pickerSequence = useRef(0);
+  const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const selectRef = useRef<HTMLSelectElement | null>(null);
+  const { prepareFocus, cancelPendingFocus } = useFocusAfterCommit();
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      requestSequence.current += 1;
+      actionSequence.current += 1;
+      pickerSequence.current += 1;
+      cancelPendingFocus();
+    };
+  }, [cancelPendingFocus]);
+
+  const focusHeading = useCallback((): HTMLElement | null => {
+    return document.getElementById(headingId);
+  }, [headingId]);
+
+  const loadAssociations = useCallback(
+    async (preserve: boolean): Promise<boolean> => {
+      if (adapter === undefined) {
+        setState({ kind: "offline" });
+        return false;
+      }
+      const sequence = ++requestSequence.current;
+      if (!preserve) {
+        setState({ kind: "loading" });
+      } else {
+        setState((current) =>
+          current.kind === "ready"
+            ? { ...current, refreshing: true, refreshError: false }
+            : current,
+        );
+      }
+      try {
+        const page = await adapter.listProjectAssociations(projectFileId, null);
+        if (!mounted.current || sequence !== requestSequence.current) {
+          return false;
+        }
+        setState({
+          kind: "ready",
+          page,
+          refreshing: false,
+          refreshError: false,
+        });
+        return true;
+      } catch (error) {
+        if (!mounted.current || sequence !== requestSequence.current) {
+          return false;
+        }
+        const offline = isOfflineError(error);
+        setState((current) =>
+          preserve && current.kind === "ready"
+            ? { ...current, refreshing: false, refreshError: true }
+            : offline
+              ? { kind: "offline" }
+              : { kind: "error" },
+        );
+        return false;
+      }
+    },
+    [adapter, projectFileId],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadAssociations(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadAssociations]);
+
+  const loadMoreAssociations = async () => {
+    if (
+      adapter === undefined ||
+      state.kind !== "ready" ||
+      state.page.nextCursor === null
+    ) {
+      return;
+    }
+    const cursor = state.page.nextCursor;
+    const sequence = ++requestSequence.current;
+    setState({ ...state, refreshing: true, refreshError: false });
+    try {
+      const next = await adapter.listProjectAssociations(projectFileId, cursor);
+      if (!mounted.current || sequence !== requestSequence.current) return;
+      setState((current) =>
+        current.kind === "ready"
+          ? {
+              kind: "ready",
+              page: {
+                items: [...current.page.items, ...next.items],
+                nextCursor: next.nextCursor,
+                hasMore: next.hasMore,
+              },
+              refreshing: false,
+              refreshError: false,
+            }
+          : current,
+      );
+    } catch {
+      if (!mounted.current || sequence !== requestSequence.current) return;
+      setState((current) =>
+        current.kind === "ready"
+          ? { ...current, refreshing: false, refreshError: true }
+          : { kind: "error" },
+      );
+    }
+  };
+
+  const loadCandidates = useCallback(
+    async (cursor: string | null, append: boolean): Promise<void> => {
+      if (adapter === undefined) {
+        setPickerState({ kind: "offline" });
+        return;
+      }
+      const sequence = ++pickerSequence.current;
+      if (append) {
+        setPickerState((current) =>
+          current.kind === "ready"
+            ? { ...current, loadingMore: true, loadMoreError: false }
+            : current,
+        );
+      } else {
+        setPickerState({ kind: "loading" });
+      }
+      try {
+        const page = await adapter.listCandidates(rootId, cursor);
+        if (!mounted.current || sequence !== pickerSequence.current) return;
+        setPickerState((current) =>
+          append && current.kind === "ready"
+            ? {
+                kind: "ready",
+                page: {
+                  items: [...current.page.items, ...page.items],
+                  nextCursor: page.nextCursor,
+                  hasMore: page.hasMore,
+                },
+                loadingMore: false,
+                loadMoreError: false,
+              }
+            : {
+                kind: "ready",
+                page,
+                loadingMore: false,
+                loadMoreError: false,
+              },
+        );
+      } catch (error) {
+        if (!mounted.current || sequence !== pickerSequence.current) return;
+        if (append && pickerState.kind === "ready") {
+          setPickerState({
+            ...pickerState,
+            loadingMore: false,
+            loadMoreError: true,
+          });
+        } else {
+          setPickerState(
+            isOfflineError(error) ? { kind: "offline" } : { kind: "error" },
+          );
+        }
+      }
+    },
+    [adapter, pickerState, rootId],
+  );
+
+  const refreshAfterAction = useCallback(async (): Promise<boolean> => {
+    return loadAssociations(true);
+  }, [loadAssociations]);
+
+  const recompute = async () => {
+    if (adapter === undefined || actionState.kind === "working") return;
+    const sequence = ++actionSequence.current;
+    const request = prepareFocus();
+    setActionError(null);
+    setActionState({
+      kind: "working",
+      associationId: null,
+      action: "recompute",
+      message: "Checking likely matches...",
+    });
+    try {
+      const summary = await adapter.recomputeAssociations();
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      const refreshed = await refreshAfterAction();
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      if (summary.outcome !== "complete" || !summary.authoritative) {
+        setAnnouncement(
+          "Likely matches could not complete safely. No association was confirmed automatically.",
+        );
+      } else if (refreshed) {
+        setAnnouncement(
+          `Likely matches updated: ${summary.created} new suggestion${summary.created === 1 ? "" : "s"}. Nothing was confirmed automatically.`,
+        );
+      } else {
+        setAnnouncement(
+          "Likely matches were checked, but the list could not be refreshed. Reopen the section to review.",
+        );
+      }
+      request(
+        () => buttonRefs.current.get("recompute") ?? focusHeading(),
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    } catch (error) {
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      setActionError(actionErrorCopy("recompute", error));
+      request(
+        () => buttonRefs.current.get("recompute") ?? focusHeading(),
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    }
+  };
+
+  const runAssociationAction = async (
+    item: ExportAssociationSummary,
+    action: RowAction,
+  ) => {
+    if (adapter === undefined || actionState.kind === "working") return;
+    const sequence = ++actionSequence.current;
+    const request = prepareFocus();
+    const filename = channelLabel(item.exportDisplayFilename);
+    setActionError(null);
+    const workingMessage =
+      action === "confirm"
+        ? `Confirming ${filename}...`
+        : action === "reject"
+          ? `Rejecting ${filename}...`
+          : action === "remove"
+            ? `Removing association for ${filename}...`
+            : `Re-confirming replacement ${filename}...`;
+    setActionState({
+      kind: "working",
+      associationId: item.id,
+      action,
+      message: workingMessage,
+    });
+    try {
+      if (action === "confirm") {
+        await adapter.confirmAssociation(item.id, item.fingerprint);
+      } else if (action === "reject") {
+        await adapter.rejectAssociation(item.id, item.fingerprint);
+      } else if (action === "remove") {
+        await adapter.removeAssociation(item.id, item.fingerprint);
+      } else if (action === "reconfirm") {
+        if (item.replacement === null) {
+          throw new ExportAssociationsError("conflict");
+        }
+        await adapter.reconfirmReplacedExport(
+          item.id,
+          item.fingerprint,
+          item.replacement.replacementExportedAudioId,
+          item.replacement.replacementFingerprint,
+        );
+      }
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      const refreshed = await refreshAfterAction();
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      if (!refreshed) {
+        setAnnouncement(
+          "The decision may have been saved, but the list could not be refreshed. Reopen the section to confirm.",
+        );
+      } else if (action === "confirm") {
+        setAnnouncement(`${filename} confirmed.`);
+      } else if (action === "reject") {
+        setAnnouncement(
+          `${filename} rejected. It will not be suggested again.`,
+        );
+      } else if (action === "remove") {
+        setAnnouncement(
+          `Association for ${filename} removed. The audio file was not changed.`,
+        );
+      } else {
+        setAnnouncement(`Replacement for ${filename} re-confirmed.`);
+      }
+      const fallbackKey =
+        action === "confirm" || action === "reject" ? `${item.id}:remove` : "";
+      request(
+        () =>
+          (fallbackKey === "" ? null : buttonRefs.current.get(fallbackKey)) ??
+          focusHeading(),
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    } catch (error) {
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      setActionError(actionErrorCopy(action, error));
+      request(
+        () => buttonRefs.current.get(`${item.id}:${action}`) ?? focusHeading(),
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    }
+  };
+
+  const openPicker = () => {
+    if (pickerOpen) {
+      setPickerOpen(false);
+      setPickerState({ kind: "closed" });
+      setSelectedCandidateId("");
+      return;
+    }
+    setPickerOpen(true);
+    setSelectedCandidateId("");
+    setActionError(null);
+    void loadCandidates(null, false);
+  };
+
+  const associateSelected = async (candidate: ExportCandidateSummary) => {
+    if (adapter === undefined || actionState.kind === "working") return;
+    const sequence = ++actionSequence.current;
+    const request = prepareFocus();
+    setActionError(null);
+    setActionState({
+      kind: "working",
+      associationId: null,
+      action: "manual",
+      message: `Associating ${channelLabel(candidate.displayFilename)}...`,
+    });
+    try {
+      await adapter.associateManually(
+        projectFileId,
+        candidate.exportedAudioId,
+        candidate.fingerprint,
+      );
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setPickerOpen(false);
+      setPickerState({ kind: "closed" });
+      setSelectedCandidateId("");
+      const refreshed = await refreshAfterAction();
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      const filename = channelLabel(candidate.displayFilename);
+      setAnnouncement(
+        refreshed
+          ? `${filename} associated manually. This did not play or change the audio file.`
+          : "The manual association may have been saved, but the list could not be refreshed. Reopen the section to confirm.",
+      );
+      request(
+        focusHeading,
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    } catch (error) {
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      setActionError(actionErrorCopy("manual", error));
+      request(
+        () => buttonRefs.current.get("manual-associate") ?? focusHeading(),
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    }
+  };
+
+  const retry = () => {
+    setActionError(null);
+    void loadAssociations(false);
+  };
+
+  const disabled = actionState.kind === "working";
+  const items = state.kind === "ready" ? state.page.items : [];
+  const needsReconfirmation = items.filter(
+    (item) =>
+      item.state === "confirmed" &&
+      item.replacement !== null &&
+      item.replacement.reconfirmedByAssociationId === null,
+  );
+  const confirmed = items.filter(
+    (item) => item.state === "confirmed" && item.replacement === null,
+  );
+  const suggestions = items.filter(
+    (item) => item.state === "suggested" && item.replacement === null,
+  );
+  const historical = items.filter(
+    (item) =>
+      item.state === "rejected" ||
+      (item.replacement !== null &&
+        !(
+          item.state === "confirmed" &&
+          item.replacement.reconfirmedByAssociationId === null
+        )),
+  );
+  const selectedCandidate =
+    pickerState.kind === "ready"
+      ? (pickerState.page.items.find(
+          (candidate) => candidate.exportedAudioId === selectedCandidateId,
+        ) ?? undefined)
+      : undefined;
+  const selectedCandidateEligible =
+    selectedCandidate !== undefined &&
+    selectedCandidate.presence === "present" &&
+    !disabled;
+
+  return (
+    <div
+      aria-busy={state.kind === "loading"}
+      className="export-associations"
+      data-association-state={state.kind === "ready" ? "populated" : state.kind}
+    >
+      <p aria-live="polite" className="library-visually-hidden" role="status">
+        {announcement}
+      </p>
+      <p className="export-associations__intro">
+        Association records are saved locally for{" "}
+        <bdi>{channelLabel(projectDisplayFilename)}</bdi>. Fruitboard does not
+        play, modify, move, rename, copy, or delete audio files here.
+        Suggestions are likely matches only; every decision requires your
+        explicit action.
+      </p>
+
+      {state.kind === "loading" && (
+        <p role="status">Loading export associations...</p>
+      )}
+
+      {state.kind === "offline" && (
+        <div className="export-associations__state">
+          <p role="status">
+            Export associations are offline or unavailable in this build. Saved
+            decisions were not changed.
+          </p>
+          <button
+            className="library-button library-button--secondary"
+            onClick={retry}
+            type="button"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {state.kind === "error" && (
+        <div className="export-associations__state">
+          <p role="alert">Export associations could not be read. Try again.</p>
+          <button
+            className="library-button library-button--secondary"
+            onClick={retry}
+            type="button"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {state.kind === "ready" && (
+        <>
+          {state.refreshError && (
+            <p className="library-inline-error" role="alert">
+              The latest export association list could not be refreshed.
+              Previously loaded decisions remain visible.
+            </p>
+          )}
+          <div className="export-associations__toolbar">
+            <button
+              aria-label="Find likely matches"
+              className="library-button library-button--secondary"
+              disabled={disabled}
+              onClick={() => void recompute()}
+              ref={(button) => {
+                if (button === null) buttonRefs.current.delete("recompute");
+                else buttonRefs.current.set("recompute", button);
+              }}
+              type="button"
+            >
+              Find likely matches
+            </button>
+            <span className="export-associations__count">
+              {items.length}{" "}
+              {items.length === 1 ? "association" : "associations"} loaded
+            </span>
+          </div>
+
+          {actionState.kind === "working" && (
+            <p aria-live="polite" role="status">
+              {actionState.message}
+            </p>
+          )}
+          {actionError !== null && (
+            <p className="library-inline-error" role="alert">
+              {actionError}
+            </p>
+          )}
+
+          {items.length === 0 && (
+            <div
+              className="export-associations__state"
+              data-association-state="empty"
+            >
+              <p>No export associations yet</p>
+              <p>
+                Use Find likely matches to review suggestions, or associate an
+                already-enumerated export manually.
+              </p>
+            </div>
+          )}
+
+          {needsReconfirmation.length > 0 && (
+            <section
+              aria-labelledby="export-reconfirmation-title"
+              className="export-associations__group export-associations__group--warning"
+            >
+              <h3 id="export-reconfirmation-title">
+                Replacement re-confirmation required
+              </h3>
+              <ul className="export-associations__list">
+                {needsReconfirmation.map((item) => (
+                  <ReconfirmationCard
+                    buttonReferences={buttonRefs}
+                    disabled={disabled}
+                    item={item}
+                    key={item.id}
+                    onReconfirm={(entry) =>
+                      void runAssociationAction(entry, "reconfirm")
+                    }
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {suggestions.length > 0 && (
+            <section
+              aria-labelledby="export-suggestions-title"
+              className="export-associations__group"
+            >
+              <h3 id="export-suggestions-title">
+                Likely matches ({suggestions.length})
+              </h3>
+              <ul className="export-associations__list">
+                {suggestions.map((item) => (
+                  <SuggestionCard
+                    buttonReferences={buttonRefs}
+                    disabled={disabled}
+                    item={item}
+                    key={item.id}
+                    onConfirm={(entry) =>
+                      void runAssociationAction(entry, "confirm")
+                    }
+                    onReject={(entry) =>
+                      void runAssociationAction(entry, "reject")
+                    }
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {confirmed.length > 0 && (
+            <section
+              aria-labelledby="export-confirmed-title"
+              className="export-associations__group"
+            >
+              <h3 id="export-confirmed-title">
+                Confirmed ({confirmed.length})
+              </h3>
+              <ul className="export-associations__list">
+                {confirmed.map((item) => (
+                  <li className="export-associations__card" key={item.id}>
+                    <div className="export-associations__card-heading">
+                      <bdi className="export-associations__name">
+                        {channelLabel(item.exportDisplayFilename)}
+                      </bdi>
+                      <span className="export-associations__badge export-associations__badge--confirmed">
+                        {gateCopy(item)}
+                      </span>
+                    </div>
+                    <p className="export-associations__meta">
+                      {provenanceText(item) ?? "Confirmed"} | Origin:{" "}
+                      {originLabel(item.origin)}
+                    </p>
+                    <p className="export-associations__note">
+                      Removing this association deletes only the association
+                      record. The audio file is not changed or deleted.
+                    </p>
+                    <button
+                      aria-label={`Remove association ${channelLabel(item.exportDisplayFilename)}`}
+                      className="library-button library-button--secondary"
+                      disabled={disabled}
+                      onClick={() => void runAssociationAction(item, "remove")}
+                      ref={(button) => {
+                        const key = `${item.id}:remove`;
+                        if (button === null) buttonRefs.current.delete(key);
+                        else buttonRefs.current.set(key, button);
+                      }}
+                      type="button"
+                    >
+                      Remove association
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section
+            aria-labelledby="export-manual-title"
+            className="export-associations__group"
+          >
+            <h3 id="export-manual-title">Manual association</h3>
+            <p className="export-associations__note">
+              Associate an already-enumerated export candidate inside this
+              project folder. There is no path entry, folder browser, directory
+              search, or external-folder selection here.
+            </p>
+            <button
+              aria-controls="export-manual-picker"
+              aria-expanded={pickerOpen}
+              aria-label={
+                pickerOpen
+                  ? "Close manual association"
+                  : "Associate an export manually"
+              }
+              className="library-button library-button--secondary"
+              disabled={disabled}
+              onClick={openPicker}
+              type="button"
+            >
+              {pickerOpen
+                ? "Close manual association"
+                : "Associate an export manually"}
+            </button>
+            {pickerOpen && (
+              <div
+                className="export-associations__picker"
+                data-candidate-state={pickerState.kind}
+                id="export-manual-picker"
+              >
+                {pickerState.kind === "loading" && (
+                  <p role="status">Loading export candidates...</p>
+                )}
+                {pickerState.kind === "offline" && (
+                  <div>
+                    <p role="status">
+                      Export candidates are offline or unavailable in this
+                      build. Saved decisions were not changed.
+                    </p>
+                    <button
+                      className="library-button library-button--secondary"
+                      onClick={() => void loadCandidates(null, false)}
+                      type="button"
+                    >
+                      Try again loading export candidates
+                    </button>
+                  </div>
+                )}
+                {pickerState.kind === "error" && (
+                  <div>
+                    <p role="alert">
+                      Export candidates could not be read. Try again.
+                    </p>
+                    <button
+                      className="library-button library-button--secondary"
+                      onClick={() => void loadCandidates(null, false)}
+                      type="button"
+                    >
+                      Try again loading export candidates
+                    </button>
+                  </div>
+                )}
+                {pickerState.kind === "ready" &&
+                  pickerState.page.items.length === 0 && (
+                    <p>
+                      No export candidates were found in this project folder.
+                      Scan the folder to discover WAV, MP3, or FLAC exports
+                      before associating one.
+                    </p>
+                  )}
+                {pickerState.kind === "ready" &&
+                  pickerState.page.items.length > 0 && (
+                    <>
+                      <label
+                        className="export-associations__field"
+                        htmlFor="export-candidate-select"
+                      >
+                        <span>Export candidate</span>
+                        <select
+                          id="export-candidate-select"
+                          onChange={(event) =>
+                            setSelectedCandidateId(event.target.value)
+                          }
+                          ref={selectRef}
+                          value={selectedCandidateId}
+                        >
+                          <option value="">Choose an export...</option>
+                          {pickerState.page.items.map((candidate) => (
+                            <option
+                              disabled={candidate.presence !== "present"}
+                              key={candidate.exportedAudioId}
+                              value={candidate.exportedAudioId}
+                            >
+                              {channelLabel(candidate.displayFilename)} |{" "}
+                              {formatLabel(candidate.format)} |{" "}
+                              {presenceLabel(candidate.presence)}
+                              {candidate.ambiguousHardlink
+                                ? " | multiple hard links flagged"
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {selectedCandidate !== undefined && (
+                        <p className="export-associations__meta">
+                          {formatLabel(selectedCandidate.format)} |{" "}
+                          {formatBytes(selectedCandidate.byteSize)} |{" "}
+                          {presenceLabel(selectedCandidate.presence)}
+                          {selectedCandidate.ambiguousHardlink
+                            ? " | Multiple hard links flagged; playback needs separate review."
+                            : ""}
+                        </p>
+                      )}
+                      <div className="export-associations__actions">
+                        <button
+                          aria-label="Associate selected export"
+                          className="library-button library-button--primary"
+                          disabled={!selectedCandidateEligible}
+                          onClick={() => {
+                            if (selectedCandidate !== undefined) {
+                              void associateSelected(selectedCandidate);
+                            }
+                          }}
+                          ref={(button) => {
+                            if (button === null)
+                              buttonRefs.current.delete("manual-associate");
+                            else
+                              buttonRefs.current.set(
+                                "manual-associate",
+                                button,
+                              );
+                          }}
+                          type="button"
+                        >
+                          Associate selected export
+                        </button>
+                        <button
+                          aria-label="Cancel manual association"
+                          className="library-button library-button--secondary"
+                          onClick={() => {
+                            setPickerOpen(false);
+                            setPickerState({ kind: "closed" });
+                            setSelectedCandidateId("");
+                          }}
+                          type="button"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      {selectedCandidate !== undefined &&
+                        selectedCandidate.presence !== "present" && (
+                          <p className="export-associations__note">
+                            Only present exports can be associated manually.
+                          </p>
+                        )}
+                      {pickerState.loadMoreError && (
+                        <p className="library-inline-error" role="alert">
+                          More export candidates could not be loaded. Try again.
+                        </p>
+                      )}
+                      {pickerState.page.hasMore && (
+                        <button
+                          className="library-button library-button--secondary"
+                          disabled={pickerState.loadingMore || disabled}
+                          onClick={() =>
+                            void loadCandidates(
+                              pickerState.page.nextCursor,
+                              true,
+                            )
+                          }
+                          type="button"
+                        >
+                          {pickerState.loadingMore
+                            ? "Loading more candidates..."
+                            : "Load more candidates"}
+                        </button>
+                      )}
+                      <p className="export-associations__note">
+                        Selecting and associating records your explicit manual
+                        decision only. It does not play, move, rename, copy, or
+                        delete the audio file. Names cannot reliably identify
+                        stems or samples; review the file before associating.
+                      </p>
+                    </>
+                  )}
+              </div>
+            )}
+          </section>
+
+          {historical.length > 0 && (
+            <section
+              aria-labelledby="export-history-title"
+              className="export-associations__group export-associations__group--muted"
+            >
+              <h3 id="export-history-title">
+                Rejected and historical associations ({historical.length})
+              </h3>
+              <ul className="export-associations__list">
+                {historical.map((item) => (
+                  <HistoricalCard
+                    buttonReferences={buttonRefs}
+                    disabled={disabled}
+                    item={item}
+                    key={item.id}
+                    onRemove={(entry) =>
+                      void runAssociationAction(entry, "remove")
+                    }
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {state.page.hasMore && (
+            <button
+              className="library-button library-button--secondary"
+              disabled={state.refreshing || disabled}
+              onClick={() => void loadMoreAssociations()}
+              type="button"
+            >
+              {state.refreshing
+                ? "Loading more associations..."
+                : "Load more associations"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function EvidenceBlock({ item }: { readonly item: ExportAssociationSummary }) {
+  const suggestion = item.suggestion;
+  if (suggestion === null) return null;
+  const evidence = suggestion.evidence;
+  const clauses = evidence.clauses.map((clause) => (
+    <li key={`${clause.code}:${clause.weight}`}>
+      {EVIDENCE_LABELS[clause.code]} ({clause.weight > 0 ? "+" : ""}
+      {clause.weight})
+    </li>
+  ));
+  return (
+    <div className="export-associations__evidence">
+      <p className="export-associations__meta">
+        Rule version: <bdi>{channelLabel(evidence.ruleVersion)}</bdi> |{" "}
+        {gateCopy(item)}
+      </p>
+      <ul aria-label="Suggestion evidence">{clauses}</ul>
+      {evidence.nameClassification ===
+        "stem_or_sample_like_name_heuristic_unreviewed" && (
+        <p className="export-associations__note">
+          Name heuristic: looks like a stem or sample, but names cannot reliably
+          classify files. Review before confirming.
+        </p>
+      )}
+      {evidence.ambiguity !== "unique" && (
+        <p className="export-associations__note">
+          Ambiguous match: several candidates or projects share similar
+          evidence.
+        </p>
+      )}
+      <p className="export-associations__meta">
+        Evidence summary: {evidenceSummary(evidence)}
+      </p>
+    </div>
+  );
+}
+
+function SuggestionCard({
+  item,
+  disabled,
+  onConfirm,
+  onReject,
+  buttonReferences,
+}: {
+  readonly item: ExportAssociationSummary;
+  readonly disabled: boolean;
+  readonly onConfirm: (item: ExportAssociationSummary) => void;
+  readonly onReject: (item: ExportAssociationSummary) => void;
+  readonly buttonReferences: MutableRefObject<Map<string, HTMLButtonElement>>;
+}) {
+  const filename = channelLabel(item.exportDisplayFilename);
+  return (
+    <li className="export-associations__card">
+      <div className="export-associations__card-heading">
+        <bdi className="export-associations__name">{filename}</bdi>
+        <span className="export-associations__badge export-associations__badge--likely">
+          Likely match
+        </span>
+      </div>
+      <p className="export-associations__meta">
+        Project: <bdi>{channelLabel(item.projectDisplayFilename)}</bdi> |{" "}
+        {presenceLabel(item.presence)}
+        {item.retired ? " | historical file" : ""}
+      </p>
+      <EvidenceBlock item={item} />
+      <div className="export-associations__actions">
+        <button
+          aria-label={`Confirm association ${filename}`}
+          className="library-button library-button--primary"
+          disabled={disabled || item.retired || item.presence !== "present"}
+          onClick={() => onConfirm(item)}
+          ref={(button) => {
+            const key = `${item.id}:confirm`;
+            if (button === null) buttonReferences.current.delete(key);
+            else buttonReferences.current.set(key, button);
+          }}
+          type="button"
+        >
+          Confirm association
+        </button>
+        <button
+          aria-label={`Reject association ${filename}`}
+          className="library-button library-button--secondary"
+          disabled={disabled}
+          onClick={() => onReject(item)}
+          ref={(button) => {
+            const key = `${item.id}:reject`;
+            if (button === null) buttonReferences.current.delete(key);
+            else buttonReferences.current.set(key, button);
+          }}
+          type="button"
+        >
+          Reject association
+        </button>
+      </div>
+      {(item.retired || item.presence !== "present") && (
+        <p className="export-associations__note">
+          This suggested file is no longer present. It stays in history and
+          cannot be confirmed until it is available again.
+        </p>
+      )}
+    </li>
+  );
+}
+
+function ReplacementDetails({
+  item,
+}: {
+  readonly item: ExportAssociationSummary;
+}) {
+  const replacement = item.replacement;
+  if (replacement === null) return null;
+  return (
+    <div className="export-associations__replacement">
+      <p className="export-associations__meta">
+        {replacement.identityChanged
+          ? "File identity changed"
+          : "File fingerprint changed (same file identity)"}{" "}
+        at {formatUtc(replacement.detectedAtMs)}.
+      </p>
+      <dl className="export-associations__fingerprints">
+        <div>
+          <dt>Previous fingerprint</dt>
+          <dd>
+            <code>{replacement.previousFingerprint}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Replacement fingerprint</dt>
+          <dd>
+            <code>{replacement.replacementFingerprint}</code>
+          </dd>
+        </div>
+      </dl>
+      <p className="export-associations__meta">
+        Replacement file:{" "}
+        <bdi>{channelLabel(replacement.replacementDisplayFilename)}</bdi> |{" "}
+        {formatLabel(replacement.replacementFormat)} |{" "}
+        {presenceLabel(replacement.replacementPresence)}
+        {replacement.replacementRetired ? " | later replaced again" : ""}
+        {replacement.replacementAmbiguousHardlink
+          ? " | multiple hard links flagged"
+          : ""}
+      </p>
+    </div>
+  );
+}
+
+function ReconfirmationCard({
+  item,
+  disabled,
+  onReconfirm,
+  buttonReferences,
+}: {
+  readonly item: ExportAssociationSummary;
+  readonly disabled: boolean;
+  readonly onReconfirm: (item: ExportAssociationSummary) => void;
+  readonly buttonReferences: MutableRefObject<Map<string, HTMLButtonElement>>;
+}) {
+  const replacement = item.replacement;
+  if (replacement === null) return null;
+  const filename = channelLabel(item.exportDisplayFilename);
+  const canReconfirm =
+    !disabled &&
+    replacement.replacementPresence === "present" &&
+    !replacement.replacementRetired &&
+    replacement.reconfirmedByAssociationId === null;
+  return (
+    <li className="export-associations__card export-associations__card--warning">
+      <div className="export-associations__card-heading">
+        <bdi className="export-associations__name">{filename}</bdi>
+        <span className="export-associations__badge export-associations__badge--warning">
+          Re-confirmation required
+        </span>
+      </div>
+      <p className="export-associations__meta">
+        {provenanceText(item) ?? "Confirmed historical association"} | Origin:{" "}
+        {originLabel(item.origin)}
+      </p>
+      <ReplacementDetails item={item} />
+      <p className="export-associations__note">
+        The old association and manual decision stay in history. Replay is not
+        authorized for the replacement until you explicitly re-confirm its
+        changed identity/fingerprint.
+      </p>
+      {replacement.reconfirmedByAssociationId === null ? (
+        <button
+          aria-label={`Re-confirm replacement ${filename}`}
+          className="library-button library-button--primary"
+          disabled={!canReconfirm}
+          onClick={() => onReconfirm(item)}
+          ref={(button) => {
+            const key = `${item.id}:reconfirm`;
+            if (button === null) buttonReferences.current.delete(key);
+            else buttonReferences.current.set(key, button);
+          }}
+          type="button"
+        >
+          Re-confirm replacement
+        </button>
+      ) : (
+        <p className="export-associations__note">
+          Replacement was already re-confirmed in a newer association. This
+          historical decision is kept.
+        </p>
+      )}
+      {!canReconfirm && replacement.reconfirmedByAssociationId === null && (
+        <p className="export-associations__note">
+          The replacement file is unavailable, so it cannot be re-confirmed
+          right now.
+        </p>
+      )}
+    </li>
+  );
+}
+
+function HistoricalCard({
+  item,
+  disabled,
+  onRemove,
+  buttonReferences,
+}: {
+  readonly item: ExportAssociationSummary;
+  readonly disabled: boolean;
+  readonly onRemove: (item: ExportAssociationSummary) => void;
+  readonly buttonReferences: MutableRefObject<Map<string, HTMLButtonElement>>;
+}) {
+  const filename = channelLabel(item.exportDisplayFilename);
+  const replacement = item.replacement;
+  return (
+    <li className="export-associations__card export-associations__card--muted">
+      <div className="export-associations__card-heading">
+        <bdi className="export-associations__name">{filename}</bdi>
+        <span className="export-associations__badge">
+          {item.state === "rejected"
+            ? "Rejected - not suggested again"
+            : item.state === "confirmed"
+              ? "Historical confirmed association"
+              : "Historical suggested association"}
+        </span>
+      </div>
+      <p className="export-associations__meta">
+        {provenanceText(item) ?? "No manual decision"} | Origin:{" "}
+        {originLabel(item.origin)}
+        {item.replacesAssociationId === null
+          ? ""
+          : ` | Replaces association ${item.replacesAssociationId}`}
+      </p>
+      {replacement !== null && (
+        <>
+          <ReplacementDetails item={item} />
+          {replacement.reconfirmedByAssociationId !== null && (
+            <p className="export-associations__note">
+              Replacement re-confirmed in association{" "}
+              {replacement.reconfirmedByAssociationId}. Historical rows are
+              kept.
+            </p>
+          )}
+        </>
+      )}
+      <p className="export-associations__note">
+        Removing this row deletes only the association record. The audio file is
+        not changed or deleted.
+      </p>
+      <button
+        aria-label={`Remove association ${filename}`}
+        className="library-button library-button--secondary"
+        disabled={disabled}
+        onClick={() => onRemove(item)}
+        ref={(button) => {
+          const key = `${item.id}:remove`;
+          if (button === null) buttonReferences.current.delete(key);
+          else buttonReferences.current.set(key, button);
+        }}
+        type="button"
+      >
+        Remove association
+      </button>
+    </li>
+  );
+}

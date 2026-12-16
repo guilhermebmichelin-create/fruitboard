@@ -135,6 +135,13 @@ pub(crate) enum DiagnosticCode {
     /// An association page cursor is malformed or invalid.
     #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
     ExportMatcherInvalidCursor,
+    /// An explicit association decision references an unknown association.
+    #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
+    ExportAssociationNotFound,
+    /// An explicit association decision conflicted with changed state,
+    /// identity/fingerprint, or an ineligible replacement.
+    #[cfg_attr(not(feature = "export-matcher"), allow(dead_code))]
+    ExportAssociationConflict,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -181,6 +188,8 @@ impl DiagnosticCode {
             Self::ExportMatcherBusy => "export_matcher_busy",
             Self::ExportMatcherConflict => "export_matcher_conflict",
             Self::ExportMatcherInvalidCursor => "export_matcher_invalid_cursor",
+            Self::ExportAssociationNotFound => "export_association_not_found",
+            Self::ExportAssociationConflict => "export_association_conflict",
             Self::UnexpectedFailure => "unexpected_failure",
         }
     }

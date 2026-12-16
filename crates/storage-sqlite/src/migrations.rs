@@ -110,6 +110,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "021_export_associations",
         sql: include_str!("../migrations/021_export_associations.sql"),
     },
+    // Numbered 022: origin/main held 001-021 after #515 and no open PR claimed
+    // a migration when this was added; see the header of
+    // 022_export_association_confirmation.sql. It stays last positionally
+    // after 021.
+    Migration {
+        name: "022_export_association_confirmation",
+        sql: include_str!("../migrations/022_export_association_confirmation.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

@@ -321,6 +321,7 @@ describe("ProjectDetailPage", () => {
       "metadata",
       "versions",
       "dependencies",
+      "exports",
       "tasks",
       "timeline",
     ]) {

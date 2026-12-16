@@ -20,6 +20,11 @@ import {
 import type { LibraryScanAdapter } from "../library/contracts";
 import { createNativeBoardAdapter, type BoardTransport } from "../board/native";
 import type { BoardAdapter } from "../board/contracts";
+import {
+  createNativeExportAssociationsAdapter,
+  type ExportInvoke,
+} from "../exports/native";
+import type { ExportAssociationsAdapter } from "../exports/contracts";
 
 export const GET_APP_HEALTH_COMMAND = "get_app_health";
 export const GET_APP_HEALTH_ARGUMENTS = Object.freeze({
@@ -142,6 +147,13 @@ export function createTauriBoardAdapter(
   transport: BoardTransport = createTauriBoardTransport(),
 ): BoardAdapter {
   return createNativeBoardAdapter(transport);
+}
+
+export function createTauriExportAssociationsAdapter(
+  invokeCommand: ExportInvoke = (command, arguments_) =>
+    invoke(command, arguments_),
+): ExportAssociationsAdapter {
+  return createNativeExportAssociationsAdapter(invokeCommand);
 }
 
 export { SCAN_STATUS_CHANGED_EVENT };

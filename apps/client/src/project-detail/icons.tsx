@@ -5,7 +5,13 @@
  * meaning.
  */
 export type ProjectDetailIconKind =
-  "header" | "metadata" | "versions" | "dependencies" | "tasks" | "timeline";
+  | "header"
+  | "metadata"
+  | "versions"
+  | "dependencies"
+  | "exports"
+  | "tasks"
+  | "timeline";
 
 const PATHS: Readonly<Record<ProjectDetailIconKind, readonly string[]>> = {
   // Three parallel open frames, the header family from the Board design.
@@ -20,6 +26,15 @@ const PATHS: Readonly<Record<ProjectDetailIconKind, readonly string[]>> = {
     "M10 2 H14 V6 H10 Z",
     "M10 10 H14 V14 H10 Z",
     "M6 7 H10 M6 12 H10",
+  ],
+  // Three measured export bars with a baseline tick.
+  exports: [
+    "M2 4 V12",
+    "M5 2 V12",
+    "M8 6 V12",
+    "M11 3 V12",
+    "M14 7 V12",
+    "M1 13 H15",
   ],
   // Square cell with a check shaft meeting the next vertical tick.
   tasks: ["M2 3 H10 V13 H2 Z", "M4 8 L6.5 10.5 L10 5", "M13 3 V13"],

@@ -159,6 +159,11 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-list-export-candidates",
     "allow-recompute-export-associations",
     "allow-list-export-associations",
+    "allow-confirm-export-association",
+    "allow-reject-export-association",
+    "allow-associate-export-manually",
+    "allow-reconfirm-replaced-export",
+    "allow-remove-export-association",
     "allow-get-scan-console-state",
     "allow-get-board",
     "allow-get-project-detail",
@@ -254,6 +259,11 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   for (const command of [
     "recompute_export_associations",
     "list_export_associations",
+    "confirm_export_association",
+    "reject_export_association",
+    "associate_export_manually",
+    "reconfirm_replaced_export",
+    "remove_export_association",
   ]) {
     assert.match(
       mediaAssociationsPermission,
@@ -405,28 +415,47 @@ test("export matcher recomputation runs off the command path", () => {
   );
 });
 
-test("export matcher capability adds no media protocol or path authority", () => {
+test("export association capability adds no media protocol, playback, or audio write authority", () => {
   const capability = JSON.parse(
     readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
   );
   const config = JSON.parse(
     readRootFile("apps/desktop/src-tauri/tauri.conf.json"),
   );
-  const matcherPermission = readRootFile(
+  const mediaAssociationsPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/media-associations.toml",
   );
   for (const permission of capability.permissions) {
     assert.doesNotMatch(
       permission,
-      /allow-(?:confirm|reject|play(?:back)?[-_]|media|asset|opener)|(?:dialog|fs|shell|sql|process|opener):/i,
+      /allow-(?:play(?:back)?[-_]|stream|asset|opener|write[-_]?audio|rename[-_]?(?:audio|export)|move[-_]?(?:audio|export)|copy[-_]?(?:audio|export)|delete[-_]audio|transcode|grant[-_]media)|(?:dialog|fs|shell|sql|process|opener):/i,
+    );
+  }
+  for (const command of [
+    "confirm_export_association",
+    "reject_export_association",
+    "associate_export_manually",
+    "reconfirm_replaced_export",
+    "remove_export_association",
+  ]) {
+    assert.ok(
+      capability.permissions.includes(`allow-${command.replaceAll("_", "-")}`),
+      `capability should include only the specific ${command} permission`,
     );
   }
   assert.equal(config.app.security.assetProtocol, undefined);
   assert.equal(config.app.security.csp["media-src"], undefined);
   assert.doesNotMatch(
-    matcherPermission,
-    /media-src|assetProtocol|file:\/\/|convertFileSrc|confirm_export|reject_export|play_/,
+    mediaAssociationsPermission,
+    /media-src|assetProtocol|file:\/\/|convertFileSrc|dangerouslySetInnerHTML|play_export|playback_session/,
   );
+  const clientExports = [
+    readRootFile("apps/client/src/exports/ExportAssociationsPanel.tsx"),
+    readRootFile("apps/client/src/exports/contracts.ts"),
+    readRootFile("apps/client/src/exports/fake.ts"),
+  ].join("\n");
+  assert.doesNotMatch(clientExports, /dangerouslySetInnerHTML/);
+  assert.doesNotMatch(clientExports, /innerHTML|document\.write/);
 });
 
 test("desktop version sources stay aligned", () => {

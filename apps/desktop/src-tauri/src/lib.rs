@@ -20,7 +20,12 @@ use foundation::journal::{
     handle_create_journal_entry, handle_get_journal, handle_get_journal_history,
     handle_update_journal_entry,
 };
-use foundation::media_associations::{ListAssociationsResponse, handle_list_export_associations};
+use foundation::media_associations::{
+    AssociationRemovedResponse, AssociationResponse, ListAssociationsResponse,
+    handle_associate_export_manually, handle_confirm_export_association,
+    handle_list_export_associations, handle_reconfirm_replaced_export,
+    handle_reject_export_association, handle_remove_export_association,
+};
 use foundation::media_exports::{
     EnumerateExportsResponse, ListExportsResponse, handle_list_export_candidates,
 };
@@ -860,6 +865,50 @@ fn list_export_associations(
 }
 
 #[tauri::command]
+fn confirm_export_association(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<AssociationResponse> {
+    let now_ms = state.commands.now_millis();
+    handle_confirm_export_association(&state.commands, &state.media_associations, request, now_ms)
+}
+
+#[tauri::command]
+fn reject_export_association(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<AssociationResponse> {
+    let now_ms = state.commands.now_millis();
+    handle_reject_export_association(&state.commands, &state.media_associations, request, now_ms)
+}
+
+#[tauri::command]
+fn associate_export_manually(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<AssociationResponse> {
+    let now_ms = state.commands.now_millis();
+    handle_associate_export_manually(&state.commands, &state.media_associations, request, now_ms)
+}
+
+#[tauri::command]
+fn reconfirm_replaced_export(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<AssociationResponse> {
+    let now_ms = state.commands.now_millis();
+    handle_reconfirm_replaced_export(&state.commands, &state.media_associations, request, now_ms)
+}
+
+#[tauri::command]
+fn remove_export_association(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<AssociationRemovedResponse> {
+    handle_remove_export_association(&state.commands, &state.media_associations, request)
+}
+
+#[tauri::command]
 fn get_project_timeline(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1192,6 +1241,11 @@ pub fn run() -> tauri::Result<()> {
             list_export_candidates,
             recompute_export_associations,
             list_export_associations,
+            confirm_export_association,
+            reject_export_association,
+            associate_export_manually,
+            reconfirm_replaced_export,
+            remove_export_association,
             get_scan_console_state,
             get_board,
             get_project_detail,
