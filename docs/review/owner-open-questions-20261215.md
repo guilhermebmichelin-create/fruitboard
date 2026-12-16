@@ -196,6 +196,20 @@ markers.
 **Gap:** It is unclear whether these are closed historical acceptances or
 still waiting for a disposition.
 
+**Annotation (2026-12-16 -- record correction; original RM-4 text above retained):**
+Issue #107 "Restart-contract follow-up: same-job vs successor recovery after
+hard kill (S5 PARTIAL)" is CLOSED as COMPLETED by owner decision on
+2026-09-15 (closed_at `2026-09-15T01:46:45Z`). The closing comment records
+"Owner-approved contract decision recorded 2026-09-15": successor-recovery is
+accepted as the hard-kill contract, same-job requeue after `taskkill /F` is
+explicitly not required, and S5 is closed as satisfied by successor
+convergence with no defect found. Evidence: PR #106,
+`docs/review/phase-2-integration/installed-journey/run-20260909-fixed-validation.md`
+Section 5.5 -- same job stayed `interrupted 1/4` after 120 s; successor completed
+`1/4` with rows intact. The RM-4 sentence above citing the 2026-09-14
+acceptance ("issue #107 ... stays open") is therefore stale for #107 only;
+all other RM-4 gaps are unchanged.
+
 ### RM-5. When should the default desktop activate scanning, analysis, and media features?
 
 **Question:** Should the default build remain feature-disabled until a
