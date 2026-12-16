@@ -10,6 +10,8 @@ import {
   type ScrollSnapshot,
 } from "../app/shellSession";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
+import { ProjectStrip } from "./ProjectStrip";
+import { stripQualifier, stripReadings } from "./projectStripModel";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
 import {
   AlertFrameIcon,
@@ -1449,6 +1451,23 @@ function ConnectedLibraryPage({
             review harness · fake adapter
           </span>
         )}
+        {selectedStatus !== null && (
+          <SelectedRootScanBar
+            actionState={actionState}
+            cancelButtonReferences={cancelButtonReferences}
+            duplicateDisplayNames={duplicateDisplayNames}
+            onCancel={() => {
+              void cancelScan(selectedStatus);
+            }}
+            onRun={(action) => {
+              void runScan(selectedStatus, action);
+            }}
+            retryButtonReferences={retryButtonReferences}
+            runtimeAvailable={runtimeAvailable}
+            scanButtonReferences={scanButtonReferences}
+            status={selectedStatus}
+          />
+        )}
         {statusState.kind === "ready" && statuses.length > 0 && (
           <div className="library-controls">
             <label className="index-field" htmlFor="library-root-select">
@@ -1729,9 +1748,12 @@ function ConnectedLibraryPage({
             aria-label="committed library file locations"
             className="library-record-list"
           >
-            {page.records.map((record) => (
+            {page.records.map((record, recordIndex) => (
               <LibraryRecord
                 adapter={adapter}
+                ordinal={String(
+                  cursorHistory.length * LIBRARY_PAGE_LIMIT + recordIndex + 1,
+                ).padStart(2, "0")}
                 sourceSnapshotId={page.snapshotId}
                 sourceEligible={statuses.some(
                   (status) =>
@@ -1884,8 +1906,218 @@ function ConnectedLibraryPage({
         retryButtonReferences={retryButtonReferences}
         scanButtonReferences={scanButtonReferences}
         cancelButtonReferences={cancelButtonReferences}
+        selectedRootId={resolvedRootId}
         statusState={statusState}
       />
+    </div>
+  );
+}
+
+function knownScanProgress(
+  status: ScanStatus,
+): { readonly observed: number; readonly total: number } | null {
+  const total = status.counters.totalFiles;
+  if (total === null || total <= 0) return null;
+  return {
+    observed: Math.min(status.counters.filesObserved, total),
+    total,
+  };
+}
+
+/** Eighteen segments only for a meaningfully known total; never elapsed time. */
+function ScanProgressSegments({ status }: { readonly status: ScanStatus }) {
+  const known = knownScanProgress(status);
+  if (known === null) return null;
+  const filled = Math.round((known.observed / known.total) * 18);
+  return (
+    <div
+      aria-label={`scan progress ${known.observed} of ${known.total} files`}
+      className="library-progress__segments"
+      role="img"
+    >
+      {Array.from({ length: 18 }, (_, index) => (
+        <span
+          aria-hidden="true"
+          className={
+            index < filled
+              ? "library-progress__segment library-progress__segment--filled"
+              : "library-progress__segment"
+          }
+          key={index}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The selected root's scan summary and its one scan action, in a 2px inset
+ * bar before search. The trailing panel renders every other root once, so
+ * the focus maps still resolve to a single button per root.
+ */
+function SelectedRootScanBar({
+  actionState,
+  cancelButtonReferences,
+  duplicateDisplayNames,
+  onCancel,
+  onRun,
+  retryButtonReferences,
+  runtimeAvailable,
+  scanButtonReferences,
+  status,
+}: {
+  readonly actionState: ActionState;
+  readonly cancelButtonReferences: React.MutableRefObject<
+    Map<string, HTMLButtonElement>
+  >;
+  readonly duplicateDisplayNames: ReadonlySet<string>;
+  readonly onCancel: () => void;
+  readonly onRun: (action: "retry" | "scan-now") => void;
+  readonly retryButtonReferences: React.MutableRefObject<
+    Map<string, HTMLButtonElement>
+  >;
+  readonly runtimeAvailable: boolean;
+  readonly scanButtonReferences: React.MutableRefObject<
+    Map<string, HTMLButtonElement>
+  >;
+  readonly status: ScanStatus;
+}) {
+  const name = rootControlName(status, duplicateDisplayNames);
+  const busy =
+    actionState.kind === "working" && actionState.rootId === status.root.id;
+  const isActive = status.state === "queued" || status.state === "running";
+  const showRetry = status.retryAvailable;
+  const known = knownScanProgress(status);
+  return (
+    <div className="library-scan-bar">
+      <div className="library-scan-bar__summary">
+        <strong>
+          <bdi>{status.root.displayName}</bdi>
+        </strong>
+        <span
+          className={`library-status-chip library-status-chip--${status.root.availability}`}
+        >
+          {formatAvailability(status.root.availability)}
+        </span>
+        <dl className="library-scan-bar__facts">
+          <div>
+            <dt>root availability</dt>
+            <dd>{formatAvailability(status.root.availability)}</dd>
+          </div>
+          <div>
+            <dt>execution</dt>
+            <dd>{formatExecution(status)}</dd>
+          </div>
+          <div>
+            <dt>last successful results</dt>
+            <dd>{formatDateTime(status.lastSuccessfulScanAt)}</dd>
+          </div>
+          {status.lastFinishedAttempt && (
+            <div data-last-finished-attempt={status.lastFinishedAttempt.state}>
+              <dt>last finished attempt</dt>
+              <dd>
+                {status.lastFinishedAttempt.state}
+                {" · "}
+                {formatDateTime(status.lastFinishedAttempt.finishedAt)}
+              </dd>
+            </div>
+          )}
+        </dl>
+        {isScanAvailabilityUnknown(status.root.availability) && (
+          <span className="library-scan-item__availability-note">
+            reachability has not been checked recently; scan now will verify
+            access.
+          </span>
+        )}
+        <ScanProgressSegments status={status} />
+        {known === null && (isActive || status.state === "completed") && (
+          <>
+            <span>files observed {status.counters.filesObserved}</span>
+            <span>total work unknown</span>
+          </>
+        )}
+        {known === null && isActive && (
+          <span className="library-progress__note">
+            progress is shown as counters; no percentage is estimated.
+          </span>
+        )}
+        {terminalStates.has(status.state) && (
+          <span className="library-scan-outcome">
+            {status.state === "cancelled"
+              ? scanErrorMessages.cancelled
+              : status.state === "interrupted"
+                ? "the previous run was interrupted. previous committed results were kept."
+                : scanErrorMessages[status.errorCode ?? "internal"]}
+          </span>
+        )}
+        {isActive && status.lastFinishedAttempt?.state === "interrupted" && (
+          <span className="library-scan-outcome">
+            the last finished attempt was interrupted. the next scan is{" "}
+            {status.state}. previous committed results were kept.
+          </span>
+        )}
+      </div>
+      <div className="library-scan-item__actions">
+        {isActive ? (
+          <button
+            aria-label={`cancel scan ${name}`}
+            className="library-button library-button--secondary"
+            disabled={busy || !runtimeAvailable}
+            onClick={onCancel}
+            ref={(button) => {
+              if (button === null)
+                cancelButtonReferences.current.delete(status.root.id);
+              else cancelButtonReferences.current.set(status.root.id, button);
+            }}
+            type="button"
+          >
+            <CancelFrameIcon className="library-button__icon" />
+            cancel
+          </button>
+        ) : showRetry ? (
+          <button
+            aria-label={`retry scan ${name}`}
+            className="library-button library-button--primary"
+            disabled={busy || !status.root.enabled || !runtimeAvailable}
+            onClick={() => onRun("retry")}
+            ref={(button) => {
+              if (button === null)
+                retryButtonReferences.current.delete(status.root.id);
+              else retryButtonReferences.current.set(status.root.id, button);
+            }}
+            type="button"
+          >
+            <RefreshFrameIcon className="library-button__icon" />
+            retry
+          </button>
+        ) : (
+          <button
+            aria-label={`scan now ${name}`}
+            className="library-button library-button--primary"
+            disabled={busy || !status.root.enabled || !runtimeAvailable}
+            onClick={() => onRun("scan-now")}
+            ref={(button) => {
+              if (button === null)
+                scanButtonReferences.current.delete(status.root.id);
+              else scanButtonReferences.current.set(status.root.id, button);
+            }}
+            type="button"
+          >
+            <ScanFrameIcon className="library-button__icon" />
+            scan now
+          </button>
+        )}
+        {!status.root.enabled && (
+          <span className="library-scan-item__hint">
+            enable this root in preferences.
+          </span>
+        )}
+        {!runtimeAvailable && (
+          <span className="library-scan-item__hint">
+            restart Fruitboard to resume scanning.
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -1901,6 +2133,7 @@ function ScanStatusPanel({
   retryButtonReferences,
   scanButtonReferences,
   cancelButtonReferences,
+  selectedRootId,
   statusState,
 }: {
   readonly actionState: ActionState;
@@ -1922,8 +2155,16 @@ function ScanStatusPanel({
   readonly cancelButtonReferences: React.MutableRefObject<
     Map<string, HTMLButtonElement>
   >;
+  /** The selected root's summary and action live in the bar above search. */
+  readonly selectedRootId: string | null;
   readonly statusState: StatusState;
 }) {
+  const otherStatuses =
+    statusState.kind === "ready"
+      ? statusState.statuses.filter(
+          (status) => status.root.id !== selectedRootId,
+        )
+      : [];
   return (
     <section
       aria-busy={statusState.kind === "loading"}
@@ -2001,9 +2242,14 @@ function ScanStatusPanel({
               no scan roots are configured. add one in preferences before
               starting a scan.
             </p>
+          ) : otherStatuses.length === 0 ? (
+            <p className="library-status-empty">
+              the selected root&apos;s scan status is shown above the project
+              list.
+            </p>
           ) : (
             <ul aria-label="scan root status" className="library-scan-list">
-              {statusState.statuses.map((status) => (
+              {otherStatuses.map((status) => (
                 <ScanStatusCard
                   actionState={actionState}
                   cancelButtonReferences={cancelButtonReferences}
@@ -2116,8 +2362,12 @@ function ScanStatusCard({
             <strong>
               {status.state === "completed" ? "committed" : "progress counters"}
             </strong>
-            {status.state !== "completed" && <span>total work unknown</span>}
+            {status.state !== "completed" &&
+              knownScanProgress(status) === null && (
+                <span>total work unknown</span>
+              )}
           </div>
+          <ScanProgressSegments status={status} />
           <dl className="library-progress__facts">
             <div>
               <dt>files observed</dt>
@@ -2136,11 +2386,12 @@ function ScanStatusCard({
               </dd>
             </div>
           </dl>
-          {status.state !== "completed" && (
-            <p className="library-progress__note">
-              progress is shown as counters; no percentage is estimated.
-            </p>
-          )}
+          {status.state !== "completed" &&
+            knownScanProgress(status) === null && (
+              <p className="library-progress__note">
+                progress is shown as counters; no percentage is estimated.
+              </p>
+            )}
         </div>
       )}
 
@@ -2238,6 +2489,7 @@ function findRecordLink(locationId: string): HTMLElement | null {
 
 function LibraryRecord({
   adapter,
+  ordinal,
   sourceSnapshotId,
   sourceEligible,
   duplicateDisplayNames,
@@ -2245,6 +2497,7 @@ function LibraryRecord({
   record,
 }: {
   readonly adapter: LibraryScanAdapter;
+  readonly ordinal: string;
   readonly sourceSnapshotId: string;
   readonly sourceEligible: boolean;
   readonly duplicateDisplayNames: ReadonlySet<string>;
@@ -2274,6 +2527,12 @@ function LibraryRecord({
             </p>
           </div>
         </div>
+        <ProjectStrip
+          ordinal={ordinal}
+          qualifier={stripQualifier(record.compactFacts)}
+          readings={stripReadings(record.compactFacts)}
+          variant="row"
+        />
         <span
           className={`library-presence library-presence--${record.presence}`}
         >

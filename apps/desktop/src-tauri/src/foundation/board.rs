@@ -10,6 +10,7 @@
 //! project file; note text crosses only this typed boundary and is never
 //! logged.
 
+use super::scan_console::{CompactFactsResponse, to_compact_facts_response};
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
@@ -172,6 +173,8 @@ pub(crate) struct BoardProjectResponse {
     tags: Vec<String>,
     bpm: Option<f64>,
     fl_time_ms: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compact_facts: Option<CompactFactsResponse>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -719,6 +722,7 @@ fn to_board_project(entry: &BoardEntry) -> BoardProjectResponse {
         tags: entry.tags.clone(),
         bpm: entry.bpm,
         fl_time_ms: entry.fl_time_ms.map(|value| value.to_string()),
+        compact_facts: entry.compact.as_ref().map(to_compact_facts_response),
     }
 }
 

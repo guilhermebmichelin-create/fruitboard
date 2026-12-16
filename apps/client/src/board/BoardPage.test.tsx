@@ -935,7 +935,7 @@ describe("BoardPage", () => {
     ).toBeTruthy();
   });
 
-  it("shows an open-project action on the terminal column", async () => {
+  it("shows one open-project action on the terminal column", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [
         makeBoardProject({
@@ -947,9 +947,15 @@ describe("BoardPage", () => {
       ],
     });
     renderBoard(adapter);
-    expect(
-      await screen.findByRole("link", { name: "open library" }),
-    ).toHaveProperty("textContent", expect.stringContaining("open library"));
+    const link = await screen.findByRole("link", { name: "open project" });
+    expect(link.getAttribute("href")).toBe(
+      "/project/done?location=location-done",
+    );
+    // The single destination carries the board-action focus hook so focus
+    // restored after advancing into the terminal stage still resolves.
+    expect(link.getAttribute("data-board-action")).toBe("location-done");
+    expect(link.getAttribute("data-board-open-location")).toBe("location-done");
+    expect(screen.queryByRole("link", { name: "open library" })).toBeNull();
     expect(await screen.findByLabelText("move Done.flp to stage")).toBeTruthy();
     expect(
       await screen.findByLabelText("progress for Done.flp, 0 to 100"),
@@ -1843,7 +1849,7 @@ describe("BoardPage", () => {
     expect(window.location.hash).toBe("");
   });
 
-  it("links terminal and successor-less lanes to open library", async () => {
+  it("collapses terminal and successor-less lanes to one open project link", async () => {
     const base = await createFakeBoardAdapter().getBoard();
     const stages = base.stages.map((stage) =>
       stage.id === "ws_finished"
@@ -1872,14 +1878,22 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Finalized" });
     // isTerminal stays authoritative even when the terminal lane sits
-    // mid-row, and a last nonterminal lane without a successor also links
-    // out instead of advancing to itself.
-    const links = screen.getAllByRole("link", { name: "open library" });
+    // mid-row, and a last nonterminal lane without a successor also shows
+    // the single open-project destination instead of advancing to itself.
+    const links = screen.getAllByRole("link", { name: "open project" });
     expect(links).toHaveLength(2);
+    expect(links[0]?.getAttribute("href")).toBe(
+      "/project/done?location=location-done",
+    );
+    expect(links[1]?.getAttribute("href")).toBe(
+      "/project/mixing?location=location-mixing",
+    );
     for (const link of links) {
-      expect(link.getAttribute("href")).toBe("/library");
+      expect(link.getAttribute("data-board-action")).not.toBeNull();
+      expect(link.getAttribute("data-board-open-location")).not.toBeNull();
     }
-    expect(screen.queryByRole("button", { name: /Advance to/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "open library" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /advance to/i })).toBeNull();
   });
 
   it("announces renames with the edited display name", async () => {
@@ -2173,6 +2187,66 @@ describe("BoardPage", () => {
       "location-song-a",
     );
     expect(document.activeElement?.textContent).toMatch(/advance to Sketch/);
+  });
+
+  it("restores focus to the single open project key after advancing into a terminal stage", async () => {
+    const user = userEvent.setup();
+    let resolveMove!: (value: BoardProject) => void;
+    const project = makeBoardProject({
+      projectFileId: "finale",
+      fileName: "Finale.flp",
+      relativePath: "Finale.flp",
+      stageId: "ws_mix",
+    });
+    let currentStage = "ws_mix";
+    const base = createFakeBoardAdapter({ projects: [project] });
+    const adapter = {
+      ...base,
+      getBoard: async () => {
+        const data = await base.getBoard();
+        return {
+          ...data,
+          projects: data.projects.map((item) => ({
+            ...item,
+            stageId: currentStage,
+          })),
+        };
+      },
+      setStage: () =>
+        new Promise<BoardProject>((resolve) => {
+          resolveMove = resolve;
+        }),
+    };
+    renderBoard(adapter);
+    const advance = await screen.findByRole("button", {
+      name: "advance to Finalized",
+    });
+    advance.focus();
+    await user.click(advance);
+    // The optimistic move lands the card in the terminal lane, where the
+    // advance key is already replaced by the single open project key.
+    expect(
+      await screen.findByRole("link", { name: "open project" }),
+    ).toBeTruthy();
+    act(() => {
+      currentStage = "ws_finished";
+      resolveMove({ ...project, stageId: "ws_finished" });
+    });
+    expect(
+      await screen.findByText("Finale.flp moved to Finalized."),
+    ).toBeTruthy();
+    // The advance key is gone in the terminal stage; its single full-width
+    // open project replacement carries the board-action focus hook.
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("data-board-action")).toBe(
+        "location-finale",
+      ),
+    );
+    expect(document.activeElement?.textContent).toBe("open project");
+    expect(screen.getAllByRole("link", { name: "open project" })).toHaveLength(
+      1,
+    );
+    expect(screen.queryByRole("button", { name: /advance to/i })).toBeNull();
   });
 
   it("blocks repeat writes while a move is pending", async () => {

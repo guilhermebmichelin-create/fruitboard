@@ -4274,6 +4274,172 @@ fn library_view_filters_and_sorts_before_paging() {
 }
 
 #[test]
+fn library_and_board_reads_project_saved_compact_facts_with_status_gating() {
+    let directory = TestDirectory::new();
+    let mut db = Database::open(directory.path()).unwrap();
+    let root = db.add_scan_root("Projects", "C:\\Music\\Projects").unwrap();
+    db.begin_scan_session("browse", 1).unwrap();
+    let rows = [
+        staged_observation("alpha.flp", 100, 5, None),
+        staged_observation("beta.flp", 100, 6, None),
+        staged_observation("gamma.flp", 100, 7, None),
+    ];
+    db.enqueue_scan(&root.id, ScanKind::Manual, 2).unwrap();
+    let lease = db.lease_next_scan("browse", 3, 100).unwrap().unwrap();
+    publish_observations(&mut db, &lease, 4, &rows);
+    let query = LibraryQuery {
+        scan_root_id: root.id.clone(),
+        page_size: 10,
+        cursor: None,
+        snapshot: None,
+    };
+    let page = db.browse_library(&query, &LibraryView::default()).unwrap();
+    assert_eq!(page.locations.len(), 3);
+    assert!(
+        page.locations
+            .iter()
+            .all(|location| location.compact.is_none())
+    );
+    let file_id = |name: &str| {
+        page.locations
+            .iter()
+            .find(|location| location.relative_path == name)
+            .unwrap()
+            .project_file_id
+            .clone()
+    };
+    let location_id = |name: &str| {
+        page.locations
+            .iter()
+            .find(|location| location.relative_path == name)
+            .unwrap()
+            .id
+            .clone()
+    };
+    let sha = "a".repeat(64);
+    // Alpha: complete-ish partial snapshot with extracted saved values.
+    let alpha_payload = serde_json::json!({
+        "projectionVersion": 1,
+        "baseTempoBpm": {"status": "extracted", "value": 140.0},
+        "channelCount": 12,
+        "patterns": {"status": "extracted", "count": 7, "items": []},
+        "mixerInserts": {
+            "count": {"status": "extracted", "coverage": "full", "value": 16},
+            "names": {"status": "extracted", "items": []}
+        },
+        "provenance": {
+            "state": "unverified-partial",
+            "savedEra": "FL2024_TO_2025",
+            "warning": "UNVERIFIED_SAVED_BUILD",
+            "profileBuild": "25.1.3.4922"
+        }
+    })
+    .to_string();
+    // Beta: unavailable/unsupported evidence must not surface stale values.
+    let beta_payload = serde_json::json!({
+        "projectionVersion": 1,
+        "baseTempoBpm": {"status": "unavailable", "reason": "BASE_TEMPO_ABSENT", "value": 99.0},
+        "channelCount": 999,
+        "patterns": {"status": "unavailable", "reason": "no_stored_patterns"},
+        "mixerInserts": {"status": "unsupported", "reason": "MIXER_INSERTS_NOT_ADVERTISED"}
+    })
+    .to_string();
+    for (file, name, payload) in [
+        (file_id("alpha.flp"), "alpha.flp", alpha_payload),
+        (file_id("beta.flp"), "beta.flp", beta_payload),
+    ] {
+        db.connection
+            .execute(
+                "INSERT INTO metadata_snapshot (
+                     id, project_file_id, input_root_id, input_location_id,
+                     input_root_revision, input_file_revision, input_location_revision,
+                     input_byte_size, input_modified_at_ns, input_content_sha256,
+                     adapter_id, adapter_version, protocol_version,
+                     parser_schema_version, projection_version, outcome,
+                     payload_json, parsed_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, 0, 0, 0, 100, 5, ?5,
+                         'rust-flp-parser', '1', 1, 1, 1, 'partial', ?6, 10)",
+                rusqlite::params![
+                    format!("snapshot-{name}"),
+                    file,
+                    root.id,
+                    location_id(name),
+                    sha,
+                    payload
+                ],
+            )
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE project_file SET current_metadata_snapshot_id = ?1 WHERE id = ?2",
+                rusqlite::params![format!("snapshot-{name}"), file],
+            )
+            .unwrap();
+    }
+    let page = db.browse_library(&query, &LibraryView::default()).unwrap();
+    let alpha = page
+        .locations
+        .iter()
+        .find(|location| location.relative_path == "alpha.flp")
+        .unwrap();
+    let compact = alpha.compact.as_ref().expect("alpha compact facts");
+    assert_eq!(compact.base_tempo_bpm, Some(140.0));
+    assert_eq!(compact.base_tempo_status.as_deref(), Some("extracted"));
+    assert_eq!(compact.channel_count, Some(12));
+    assert_eq!(compact.pattern_count, Some(7));
+    assert_eq!(compact.patterns_status.as_deref(), Some("extracted"));
+    assert_eq!(compact.mixer_insert_count, Some(16));
+    assert_eq!(compact.mixer_status.as_deref(), Some("extracted"));
+    assert_eq!(compact.snapshot_outcome.as_deref(), Some("partial"));
+    assert_eq!(
+        compact.provenance_state.as_deref(),
+        Some("unverified-partial")
+    );
+    let beta = page
+        .locations
+        .iter()
+        .find(|location| location.relative_path == "beta.flp")
+        .unwrap();
+    let compact = beta.compact.as_ref().expect("beta compact facts");
+    assert_eq!(compact.base_tempo_bpm, None);
+    assert_eq!(compact.base_tempo_status.as_deref(), Some("unavailable"));
+    assert_eq!(compact.channel_count, None);
+    assert_eq!(compact.pattern_count, None);
+    assert_eq!(compact.patterns_status.as_deref(), Some("unavailable"));
+    assert_eq!(compact.mixer_insert_count, None);
+    assert_eq!(compact.mixer_status.as_deref(), Some("unsupported"));
+    let gamma = page
+        .locations
+        .iter()
+        .find(|location| location.relative_path == "gamma.flp")
+        .unwrap();
+    assert!(gamma.compact.is_none());
+
+    // The same bounded projection rides the Board reads for the same file.
+    let board = db.read_board().unwrap();
+    let alpha_entry = board
+        .entries
+        .iter()
+        .find(|entry| entry.file_name == "alpha.flp")
+        .unwrap();
+    let compact = alpha_entry.compact.as_ref().expect("board compact facts");
+    assert_eq!(compact.base_tempo_bpm, Some(140.0));
+    assert_eq!(compact.channel_count, Some(12));
+    assert_eq!(compact.pattern_count, Some(7));
+    assert_eq!(compact.mixer_insert_count, Some(16));
+    let single = db.get_board_entry(&alpha_entry.project_file_id).unwrap();
+    assert_eq!(single.compact.as_ref().unwrap().pattern_count, Some(7));
+    let locations = db
+        .list_project_board_entries(&alpha_entry.project_file_id)
+        .unwrap();
+    assert_eq!(locations.len(), 1);
+    assert_eq!(
+        locations[0].compact.as_ref().unwrap().mixer_insert_count,
+        Some(16)
+    );
+}
+
+#[test]
 fn library_query_is_bounded_cursored_and_snapshot_stable() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();

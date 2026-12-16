@@ -77,6 +77,7 @@ fn explorer_output_budget_returns_no_partial_aggregate() {
                 presence: FilePresence::Present,
                 last_seen_scan_run_id: None,
                 last_seen_at_ms: None,
+                compact: None,
             },
             metadata: ExplorerMetadata::NoAnalysis,
         })

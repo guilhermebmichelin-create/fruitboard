@@ -41,7 +41,7 @@ use super::command::CommandRuntime;
 use super::errors::{AppError, DiagnosticCode, ErrorCode};
 use fruitboard_storage::{
     Database, FilePresence, LibraryCursor, LibrarySnapshot, LibraryView, PublishedLocation,
-    ScanRoot, StorageError,
+    SavedCompactFacts, ScanRoot, StorageError,
 };
 #[cfg(feature = "scan-console")]
 use fruitboard_storage::{
@@ -177,7 +177,47 @@ pub(crate) enum LibraryFilePresence {
     Missing,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// Bounded compact-facts projection carried by Library and Board reads.
+/// Absent on older payloads; clients treat absence as unverified evidence,
+/// never as zero.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CompactFactsResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base_tempo_bpm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base_tempo_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    channel_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pattern_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    patterns_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mixer_insert_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mixer_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    snapshot_outcome: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance_state: Option<String>,
+}
+
+pub(super) fn to_compact_facts_response(facts: &SavedCompactFacts) -> CompactFactsResponse {
+    CompactFactsResponse {
+        base_tempo_bpm: facts.base_tempo_bpm,
+        base_tempo_status: facts.base_tempo_status.clone(),
+        channel_count: facts.channel_count,
+        pattern_count: facts.pattern_count,
+        patterns_status: facts.patterns_status.clone(),
+        mixer_insert_count: facts.mixer_insert_count,
+        mixer_status: facts.mixer_status.clone(),
+        snapshot_outcome: facts.snapshot_outcome.clone(),
+        provenance_state: facts.provenance_state.clone(),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PublishedFileLocation {
     project_file_id: String,
@@ -193,9 +233,11 @@ pub(crate) struct PublishedFileLocation {
     /// UTC RFC 3339 with nanosecond precision retained.
     modified_at: String,
     presence: LibraryFilePresence,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compact_facts: Option<CompactFactsResponse>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LibraryPageResponse {
     root_id: String,
@@ -957,6 +999,7 @@ pub(super) fn to_published_file_location(
             FilePresence::Present => LibraryFilePresence::Present,
             FilePresence::Missing => LibraryFilePresence::Missing,
         },
+        compact_facts: location.compact.as_ref().map(to_compact_facts_response),
     }
 }
 

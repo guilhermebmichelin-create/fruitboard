@@ -1085,7 +1085,24 @@ describe("ProjectDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "retry note" }));
     expect(await screen.findByText("Bridge lift")).toBeTruthy();
     expect(screen.getByText("Try minor lift")).toBeTruthy();
-    expect(screen.getByText("manual")).toBeTruthy();
+    const manualBadge = screen.getByText("manual");
+    expect(manualBadge.className).toContain("--manual");
+    expect(manualBadge.className).not.toContain("--extracted");
+  });
+
+  it("shows the 02a tempo figure and jumps counts to their figure groups", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    expect(await screen.findByText("02a · base tempo")).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(screen.queryByText(/no pending suggestions/)).toBeNull();
+    const channelsGroup = document.getElementById("project-detail-channels");
+    expect(channelsGroup).toBeTruthy();
+    expect(channelsGroup).not.toHaveProperty("open", true);
+    await user.click(screen.getByRole("button", { name: "channels 3" }));
+    expect(channelsGroup).toHaveProperty("open", true);
+    expect(document.activeElement?.tagName).toBe("SUMMARY");
+    expect(screen.getByRole("button", { name: /mixer inserts/ })).toBeTruthy();
   });
 
   it("distinguishes unavailable dependency groups from verified empty ones", async () => {

@@ -99,6 +99,79 @@ describe("saved plugin explorer", () => {
     expect(screen.getByText(/no saved plugin groups match/)).toBeTruthy();
   });
 
+  it("scales usage by current entries, never references, and omits the bar at a zero denominator", async () => {
+    const fixture = explorerFixture();
+    const makeEntries = (metadataState: "current" | "older") =>
+      Array.from({ length: 8 }, (_, index) => ({
+        ...fixture.entries[0]!,
+        locationId: `entry-${index}`,
+        relativePath: `Song${index}.flp`,
+        fileName: `Song${index}.flp`,
+        metadataState,
+        unnamedReferenceCount: 0,
+      }));
+    const group = {
+      plugin: fixture.groups[0]!.plugin,
+      referenceCount: 7,
+      matches: [
+        { locationId: "entry-0", referenceCount: 3 },
+        { locationId: "entry-1", referenceCount: 4 },
+      ],
+    };
+    const data: PluginExplorerResult = {
+      rootId: props.rootId,
+      state: "ready",
+      entries: makeEntries("current"),
+      groups: [group],
+      referenceCount: 7,
+      unnamedReferenceCount: 0,
+    };
+    const view = render(
+      <PluginExplorerPanel
+        {...props}
+        adapter={adapterWith(() => Promise.resolve(data))}
+      />,
+    );
+    await open();
+    // Two matching entries with seven references among eight current
+    // entries occupy 25%; references stay a separate count.
+    const bar = await screen.findByRole("img", {
+      name: "3x Osc: 2 of 8 current entries",
+    });
+    const fill = bar.querySelector<HTMLElement>(".plugin-usage-bar__fill");
+    expect(fill?.style.inlineSize).toBe("25%");
+    expect(screen.getByText("2 of 8 current entries")).toBeTruthy();
+    expect(
+      screen.getByText(/7 saved references · of 8 current entries/),
+    ).toBeTruthy();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("searchbox"), "3x");
+    expect(
+      screen.getByRole("img", { name: "3x Osc: 2 of 8 current entries" }),
+    ).toBeTruthy();
+    expect(
+      bar.querySelector<HTMLElement>(".plugin-usage-bar__fill")?.style
+        .inlineSize,
+    ).toBe("25%");
+    view.unmount();
+
+    const zero = render(
+      <PluginExplorerPanel
+        {...props}
+        adapter={adapterWith(() =>
+          Promise.resolve({
+            ...data,
+            entries: makeEntries("older"),
+          } satisfies PluginExplorerResult),
+        )}
+      />,
+    );
+    await open();
+    await screen.findByRole("heading", { name: "3x Osc" });
+    expect(zero.container.querySelector(".plugin-usage-bar")).toBeNull();
+    expect(screen.queryByText("2 of 0 current entries")).toBeNull();
+  });
+
   it("keeps hostile saved text inert and escapes controls, with no links, images or plugin actions", async () => {
     const fixture = explorerFixture();
     const text =

@@ -205,7 +205,25 @@ pub struct ScanStaging {
     pub published_at_ms: Option<i64>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+/// Bounded read-only projection of already-saved compact facts from a
+/// file's current metadata snapshot payload. Values are gated on their
+/// saved field status in SQL; `None` means no current snapshot joined.
+/// This never parses a project file and never writes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedCompactFacts {
+    pub base_tempo_bpm: Option<f64>,
+    pub base_tempo_status: Option<String>,
+    pub channel_count: Option<i64>,
+    pub pattern_count: Option<i64>,
+    pub patterns_status: Option<String>,
+    pub mixer_insert_count: Option<i64>,
+    pub mixer_status: Option<String>,
+    pub snapshot_outcome: Option<String>,
+    pub provenance_state: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedLocation {
     pub id: String,
@@ -222,6 +240,8 @@ pub struct PublishedLocation {
     pub presence: FilePresence,
     pub last_seen_scan_run_id: Option<String>,
     pub last_seen_at_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compact: Option<SavedCompactFacts>,
 }
 
 /// Result of one atomic publication. IPC-facing summary of the committed
@@ -321,7 +341,7 @@ pub struct LibraryQuery {
     pub snapshot: Option<LibrarySnapshot>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryPage {
     pub scan_root_id: String,
@@ -1516,6 +1536,7 @@ pub(crate) fn publish_scan_run_tx(
     })
 }
 
+#[cfg_attr(not(feature = "parser-metadata"), allow(dead_code))]
 pub(crate) fn published_location_from_row(
     row: &rusqlite::Row<'_>,
 ) -> rusqlite::Result<PublishedLocation> {
@@ -1542,9 +1563,96 @@ pub(crate) fn published_location_from_row(
         })?,
         last_seen_scan_run_id: row.get(11)?,
         last_seen_at_ms: row.get(12)?,
+        compact: None,
     })
 }
 
+/// SQL fragment (aliased `ms` for the current metadata snapshot) extracting
+/// the bounded compact projection at consecutive columns starting at the
+/// caller's offset: outcome, tempo value/status, channel count, pattern
+/// count/status, mixer count/status, provenance state. Values are gated on
+/// `status = 'extracted'` in SQL so unavailable/unsupported payloads never
+/// surface a stale or fabricated value.
+pub(crate) const COMPACT_FACTS_COLUMNS: &str = "
+        ms.outcome,
+        CASE WHEN json_extract(ms.payload_json, '$.baseTempoBpm.status') = 'extracted'
+             THEN json_extract(ms.payload_json, '$.baseTempoBpm.value') END,
+        json_extract(ms.payload_json, '$.baseTempoBpm.status'),
+        json_extract(ms.payload_json, '$.channelCount'),
+        CASE WHEN json_extract(ms.payload_json, '$.patterns.status') = 'extracted'
+             THEN json_extract(ms.payload_json, '$.patterns.count') END,
+        json_extract(ms.payload_json, '$.patterns.status'),
+        CASE WHEN json_extract(ms.payload_json, '$.mixerInserts.count.status') = 'extracted'
+             THEN json_extract(ms.payload_json, '$.mixerInserts.count.value') END,
+        COALESCE(
+            json_extract(ms.payload_json, '$.mixerInserts.count.status'),
+            json_extract(ms.payload_json, '$.mixerInserts.status')),
+        json_extract(ms.payload_json, '$.provenance.state')";
+
+pub(crate) fn saved_compact_facts_from_row(
+    row: &rusqlite::Row<'_>,
+    offset: usize,
+) -> rusqlite::Result<Option<SavedCompactFacts>> {
+    let snapshot_outcome: Option<String> = row.get(offset)?;
+    if snapshot_outcome.is_none() {
+        return Ok(None);
+    }
+    let base_tempo_bpm = row
+        .get::<_, Option<f64>>(offset + 1)?
+        .filter(|value| value.is_finite() && *value >= 1.0 && *value <= 999.0);
+    let channel_count = row
+        .get::<_, Option<i64>>(offset + 3)?
+        .filter(|value| (0..=256).contains(value));
+    let pattern_count = row
+        .get::<_, Option<i64>>(offset + 4)?
+        .filter(|value| *value >= 0);
+    let mixer_insert_count = row
+        .get::<_, Option<i64>>(offset + 6)?
+        .filter(|value| *value >= 0);
+    Ok(Some(SavedCompactFacts {
+        base_tempo_bpm,
+        base_tempo_status: row.get(offset + 2)?,
+        channel_count,
+        pattern_count,
+        patterns_status: row.get(offset + 5)?,
+        mixer_insert_count,
+        mixer_status: row.get(offset + 7)?,
+        snapshot_outcome,
+        provenance_state: row.get(offset + 8)?,
+    }))
+}
+
+fn published_location_with_compact_from_row(
+    row: &rusqlite::Row<'_>,
+) -> rusqlite::Result<PublishedLocation> {
+    let identity = identity_from_columns(row.get(8)?, row.get(9)?)
+        .map_err(|_| sqlite_invalid_column(8, "encoded_identity"))?;
+    Ok(PublishedLocation {
+        id: row.get(0)?,
+        project_file_id: row.get(1)?,
+        scan_root_id: row.get(2)?,
+        detached_scan_root_id: row.get(3)?,
+        locator_key: row.get(4)?,
+        relative_path: row.get(5)?,
+        byte_size: map_u64(row.get(6)?).map_err(|_| {
+            rusqlite::Error::InvalidColumnType(
+                6,
+                "byte_size".into(),
+                rusqlite::types::Type::Integer,
+            )
+        })?,
+        modified_at_ns: row.get(7)?,
+        identity,
+        presence: FilePresence::parse(&row.get::<_, String>(10)?).map_err(|_| {
+            rusqlite::Error::InvalidColumnType(10, "presence".into(), rusqlite::types::Type::Text)
+        })?,
+        last_seen_scan_run_id: row.get(11)?,
+        last_seen_at_ms: row.get(12)?,
+        compact: saved_compact_facts_from_row(row, 13)?,
+    })
+}
+
+#[cfg_attr(not(feature = "parser-metadata"), allow(dead_code))]
 pub(crate) const LOCATION_COLUMNS: &str =
     "SELECT id, project_file_id, scan_root_id, detached_scan_root_id,
             locator_key, relative_path, byte_size, modified_at_ns,
@@ -1943,11 +2051,11 @@ impl Database {
         // Both SQL fragments come from closed enums. Values, including search
         // punctuation and cursor IDs, are exclusively bound parameters.
         let (key, comparison, direction) = match view.sort {
-            LibrarySort::Path => ("locator_key", ">", "ASC"),
-            LibrarySort::Name => ("fb_file_name(relative_path)", ">", "ASC"),
-            LibrarySort::Newest => ("modified_at_ns", "<", "DESC"),
-            LibrarySort::Oldest => ("modified_at_ns", ">", "ASC"),
-            LibrarySort::Largest => ("byte_size", "<", "DESC"),
+            LibrarySort::Path => ("file_location.locator_key", ">", "ASC"),
+            LibrarySort::Name => ("fb_file_name(file_location.relative_path)", ">", "ASC"),
+            LibrarySort::Newest => ("file_location.modified_at_ns", "<", "DESC"),
+            LibrarySort::Oldest => ("file_location.modified_at_ns", ">", "ASC"),
+            LibrarySort::Largest => ("file_location.byte_size", "<", "DESC"),
         };
         let presence = view.presence.map(|presence| match presence {
             FilePresence::Present => "present",
@@ -1955,19 +2063,30 @@ impl Database {
         });
         let search = view.search.trim().replace('\\', "/").to_lowercase();
         let mut statement = transaction.prepare(&format!(
-            "{LOCATION_COLUMNS}
-             WHERE scan_root_id = ?1
-               AND (?2 IS NULL OR presence = ?2)
-               AND (?3 = '' OR instr(fb_search_path(relative_path), ?3) > 0)
-               AND (?4 IS NULL OR ({key}, id) {comparison}
+            "SELECT file_location.id, file_location.project_file_id,
+                    file_location.scan_root_id, file_location.detached_scan_root_id,
+                    file_location.locator_key, file_location.relative_path,
+                    file_location.byte_size, file_location.modified_at_ns,
+                    file_location.identity_volume_serial, file_location.identity_file_id,
+                    file_location.presence, file_location.last_seen_scan_run_id,
+                    file_location.last_seen_at_ms,
+                    {COMPACT_FACTS_COLUMNS}
+             FROM file_location
+             LEFT JOIN project_file AS pf ON pf.id = file_location.project_file_id
+             LEFT JOIN metadata_snapshot AS ms
+                    ON ms.id = pf.current_metadata_snapshot_id
+             WHERE file_location.scan_root_id = ?1
+               AND (?2 IS NULL OR file_location.presence = ?2)
+               AND (?3 = '' OR instr(fb_search_path(file_location.relative_path), ?3) > 0)
+               AND (?4 IS NULL OR ({key}, file_location.id) {comparison}
                     (SELECT {key}, id FROM file_location WHERE id = ?4))
-             ORDER BY {key} {direction}, id {direction}
+             ORDER BY {key} {direction}, file_location.id {direction}
              LIMIT ?5"
         ))?;
         let mut locations = statement
             .query_map(
                 params![&query.scan_root_id, presence, search, cursor_id, limit],
-                published_location_from_row,
+                published_location_with_compact_from_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         drop(statement);

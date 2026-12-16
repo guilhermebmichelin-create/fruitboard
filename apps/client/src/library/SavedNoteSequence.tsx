@@ -100,7 +100,11 @@ export function SavedNoteSequence({
             <button
               className="library-button library-button--secondary"
               type="button"
-              aria-label={`${shown === records.length ? "show fewer notes" : "show more notes"} for pattern ${patternId}`}
+              aria-label={`${
+                shown === records.length
+                  ? "show fewer notes"
+                  : `show next ${Math.min(BATCH_SIZE, records.length - shown)} notes`
+              } for pattern ${patternId}`}
               onClick={() =>
                 setVisible(
                   shown === records.length
