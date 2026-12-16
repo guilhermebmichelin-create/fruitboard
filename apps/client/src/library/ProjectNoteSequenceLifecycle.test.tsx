@@ -91,7 +91,7 @@ describe("note sequence details lifecycle", () => {
       await screen.findByText("saved note sequence for pattern 1"),
     );
     await user.click(
-      screen.getByRole("button", { name: "show more notes for pattern 1" }),
+      screen.getByRole("button", { name: "show next 64 notes for pattern 1" }),
     );
     expect(screen.getByText("saved record 128")).toBeTruthy();
     await user.click(

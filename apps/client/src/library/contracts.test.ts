@@ -10,7 +10,7 @@ import {
   validateByteSizeDecimal,
   validateSavedCompactFacts,
 } from "./contracts";
-import { stripQualifier, stripReadings } from "./ProjectStrip";
+import { stripQualifier, stripReadings } from "./projectStripModel";
 
 describe("decimal-string byte sizes", () => {
   it("accepts canonical values up to the SQLite bound", () => {

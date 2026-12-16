@@ -10,11 +10,8 @@ import {
   type ScrollSnapshot,
 } from "../app/shellSession";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
-import {
-  ProjectStrip,
-  stripQualifier,
-  stripReadings,
-} from "./ProjectStrip";
+import { ProjectStrip } from "./ProjectStrip";
+import { stripQualifier, stripReadings } from "./projectStripModel";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
 import {
   AlertFrameIcon,

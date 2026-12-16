@@ -10,11 +10,8 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
-import {
-  ProjectStrip,
-  stripQualifier,
-  stripReadings,
-} from "../library/ProjectStrip";
+import { ProjectStrip } from "../library/ProjectStrip";
+import { stripQualifier, stripReadings } from "../library/projectStripModel";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import {
   captureScrollSnapshot,

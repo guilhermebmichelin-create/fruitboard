@@ -27,11 +27,8 @@ import {
   type PublishedFileLocation,
 } from "../library/contracts";
 import { openActionErrorMessage } from "../library/openActions";
-import {
-  ProjectStrip,
-  stripQualifier,
-  stripReadings,
-} from "../library/ProjectStrip";
+import { ProjectStrip } from "../library/ProjectStrip";
+import { stripQualifier, stripReadings } from "../library/projectStripModel";
 import { ProjectAnalysisAction } from "../library/ProjectAnalysisAction";
 import {
   FACT_LABELS,
