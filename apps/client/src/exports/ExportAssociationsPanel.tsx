@@ -178,9 +178,7 @@ function confirmedPresenceNote(
   }
 }
 
-function suggestionPresenceNote(
-  item: ExportAssociationSummary,
-): string | null {
+function suggestionPresenceNote(item: ExportAssociationSummary): string | null {
   if (item.retired || item.presence === "missing") {
     return "This suggested file is no longer present. It stays in history and cannot be confirmed until it is available again.";
   }
@@ -509,9 +507,35 @@ export function ExportAssociationsPanel({
         );
       }
       try {
-        const page = await adapter.listProjectAssociations(projectFileId, null);
+        let page = await adapter.listProjectAssociations(projectFileId, null);
         if (!mounted.current || sequence !== requestSequence.current) {
           return false;
+        }
+        // Preserve-refresh keeps every page the user already loaded:
+        // re-fetching only page one would silently drop cards loaded via
+        // Load more, and post-action announcements could no longer read
+        // their updated state. Bounded by the previously loaded count.
+        const targetCount = preserve ? latestItemsRef.current.length : 0;
+        while (
+          preserve &&
+          page.items.length < targetCount &&
+          page.hasMore &&
+          page.nextCursor !== null
+        ) {
+          const next = await adapter.listProjectAssociations(
+            projectFileId,
+            page.nextCursor,
+          );
+          if (!mounted.current || sequence !== requestSequence.current) {
+            return false;
+          }
+          const merged = [...page.items, ...next.items];
+          page = {
+            items: merged,
+            nextCursor: next.nextCursor,
+            hasMore: next.hasMore,
+          };
+          if (merged.length === 0 || next.items.length === 0) break;
         }
         latestItemsRef.current = page.items;
         setState({
@@ -958,6 +982,10 @@ export function ExportAssociationsPanel({
         setAnnouncement(
           "The folder was checked again, but the list could not be refreshed. Reopen the section to review the latest state.",
         );
+      } else if (nowItem === undefined) {
+        setAnnouncement(
+          `${filename} could not be confirmed in the refreshed list. Refresh the section to review the latest state.`,
+        );
       } else if (
         !result.authoritative &&
         result.outcome !== "denied" &&
@@ -1005,16 +1033,16 @@ export function ExportAssociationsPanel({
           setAnnouncement(`${filename} is still ${still}. ${keptCopy}`);
         }
       }
-      request(focusAfterCheck, () =>
-        mounted.current && actionSequence.current === sequence,
+      request(
+        focusAfterCheck,
+        () => mounted.current && actionSequence.current === sequence,
       );
     } catch (error) {
       if (!mounted.current || actionSequence.current !== sequence) return;
       setActionState({ kind: "idle" });
       setActionError(actionErrorCopy("check", error));
       request(
-        () =>
-          buttonRefs.current.get(`${item.id}:check`) ?? focusHeading(),
+        () => buttonRefs.current.get(`${item.id}:check`) ?? focusHeading(),
         () => mounted.current && actionSequence.current === sequence,
       );
     }

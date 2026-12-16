@@ -212,9 +212,7 @@ export interface FakeExportAssociationsOptions {
    * runs, keyed by exported audio ID. Lets tests script recovered, still
    * missing, offline, and access-denied outcomes deterministically.
    */
-  readonly presenceAfterEnumerate?: Readonly<
-    Record<string, ExportPresence>
-  >;
+  readonly presenceAfterEnumerate?: Readonly<Record<string, ExportPresence>>;
 }
 
 export function createFakeExportAssociationsAdapter(

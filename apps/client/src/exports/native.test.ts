@@ -496,10 +496,8 @@ describe("native export association adapter", () => {
         }),
       ),
     );
-    await expect(inconsistent.enumerateExports(rootId)).rejects.toMatchObject(
-      {
-        code: "internal",
-      },
-    );
+    await expect(inconsistent.enumerateExports(rootId)).rejects.toMatchObject({
+      code: "internal",
+    });
   });
 });

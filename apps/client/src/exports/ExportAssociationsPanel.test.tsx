@@ -1965,4 +1965,64 @@ describe("ExportAssociationsPanel", () => {
     expect(base.associations()[0]?.presence).toBe("missing");
     await waitFor(() => expect(document.activeElement).toBe(check));
   });
+
+  it("regression: page-2 missing export recovered by Check again announces recovery and keeps its card", async () => {
+    // Dots audit 7758400274: the post-check refresh used to re-read only
+    // page one, so a card loaded via Load more vanished and the panel
+    // announced the stale pre-check presence ("still missing") even
+    // though enumeration had restored the file to present.
+    const fillers = Array.from({ length: 50 }, (_, index) =>
+      makeAssociation({
+        id: `assoc-fill-${index + 1}`,
+        projectFileId: projectId,
+        exportedAudioId: `audio-fill-${index + 1}`,
+        exportDisplayFilename: `Filler ${index + 1}.wav`,
+        state: "confirmed",
+      }),
+    );
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        ...fillers,
+        makeAssociation({
+          id: "assoc-late",
+          projectFileId: projectId,
+          exportedAudioId: "audio-late",
+          exportDisplayFilename: "Late.wav",
+          state: "confirmed",
+          presence: "missing",
+          presenceSinceAtMs: 1_700_000_100_000,
+        }),
+      ],
+      presenceAfterEnumerate: { "audio-late": "present" },
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Load more associations" }),
+    );
+    const check = await screen.findByRole("button", {
+      name: "Check again for Late.wav in this folder",
+    });
+    expect(screen.getByText(/Missing since .*UTC/)).toBeTruthy();
+    expect(adapter.enumerateExports).not.toHaveBeenCalled();
+
+    await user.click(check);
+    expect(
+      await screen.findByText(
+        "Late.wav is present again. Your association is unchanged.",
+      ),
+    ).toBeTruthy();
+    expect(base.enumerateCalls()).toBe(1);
+    expect(base.associations()[50]?.presence).toBe("present");
+    // The card the user just checked is still in the list.
+    expect(screen.getByText("Late.wav")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: "Check again for Late.wav in this folder",
+      }),
+    ).toBeNull();
+    await expectNoAxeViolations(container);
+  });
 });

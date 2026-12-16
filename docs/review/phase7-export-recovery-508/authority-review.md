@@ -101,9 +101,9 @@ evidence).
 ## Evidence (local, this worktree at the PR head)
 
 All Rust builds ran sequentially against the warm primary development
-cache (`C:\Users\guilh\fruitboard\target`, owner: this #508 session;
-no concurrent Cargo process observed at build starts; cache reused in
-place, never hardlink-cloned). The read-only storage preflight could
+cache (the primary checkout's `target/` directory, owner: this #508
+session; no concurrent Cargo process observed at build starts; cache
+reused in place, never hardlink-cloned). The read-only storage preflight could
 not certify that cache isolated (Cargo-internal hardlinks in the
 primary target) and free space on C: fluctuated ~30.3–35.2 GiB while a
 parallel thread also built; each batch below was run only when free
@@ -137,18 +137,22 @@ the repository under the session evidence directory
 - `cargo test -p fruitboard-desktop --features scan-console --locked`
   — **154 passed** (CI windows-foundation lane surface).
 - Client: `typecheck` clean; `lint` clean (0 warnings);
-  `vitest run` — **696 passed / 53 files**, including 6 new panel
+  `vitest run` — **697 passed / 53 files**, including 7 new panel
   recovery tests (missing→recovered with focus to the surviving remove
   control, still-offline focus return to Check again,
   access-denied copy, unavailable-replacement recovery re-enabling
   explicit re-confirmation without confirming or playing, offline
-  suggestion recovery without auto-confirm, and failed-check fixed
-  copy) and the new native-adapter enumerate contract test; production
+  suggestion recovery without auto-confirm, failed-check fixed copy,
+  and the page-2 regression from Dots audit 7758400274: preserve-refresh
+  now re-fetches every previously loaded page, so a Load-more card that
+  enumeration restored announces recovery and stays in the list instead
+  of announcing its stale pre-check presence) and the new
+  native-adapter enumerate contract test; production
   `build` succeeds. No player code was changed; the existing
   exactly-one-`<audio>` and no-mint-before-click style tests stay green.
 - `node --test tests/desktop-boundary.test.mjs` — **11 passed** (no
   capability/CSP/permission change was needed).
-- `pnpm lint:docs` — clean. `pnpm privacy:check` — passed (1007 files);
+- `pnpm lint:docs` — clean. `pnpm privacy:check` — passed;
   no personal audio/FLP committed.
 
 Not run locally: full `pnpm check` (the pinned-toolchain Windows gate

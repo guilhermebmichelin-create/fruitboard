@@ -1006,10 +1006,7 @@ export function parseEnumerateExportsResult(
     restored: asSafeInteger(record["restored"], 0),
     missingMarked: asSafeInteger(record["missingMarked"], 0),
     offlineMarked: asSafeInteger(record["offlineMarked"], 0),
-    permissionDeniedMarked: asSafeInteger(
-      record["permissionDeniedMarked"],
-      0,
-    ),
+    permissionDeniedMarked: asSafeInteger(record["permissionDeniedMarked"], 0),
   };
 }
 
