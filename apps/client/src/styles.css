@@ -7824,3 +7824,70 @@ button.library-status-chip {
   line-height: var(--line-height-mono-path);
   overflow-wrap: anywhere;
 }
+
+/* Terminal Board cards collapse to one full-width open-project key. */
+.board-card__open-project {
+  inline-size: 100%;
+  justify-content: center;
+}
+
+/* Plugin usage (04a): matching current entries over all current entries
+   in the same root. The denominator is labeled; bars never appear without
+   one and search/paging leave the ratio unchanged. */
+.plugin-group__usage {
+  display: grid;
+  grid-template-columns: minmax(0, 9.375rem) minmax(8rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.plugin-group__usage-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--font-weight-card-title);
+}
+
+.plugin-usage-bar {
+  display: block;
+  block-size: 1.125rem;
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: var(--radius-track);
+  background: var(--inset);
+  overflow: hidden;
+}
+
+.plugin-usage-bar__fill {
+  display: block;
+  block-size: 100%;
+  border-inline-end: var(--border-width-outline) solid var(--ink);
+}
+
+.plugin-usage-bar__fill--0 {
+  background: var(--nav-library);
+}
+
+.plugin-usage-bar__fill--1 {
+  background: var(--action);
+}
+
+.plugin-usage-bar__fill--2 {
+  background: var(--present);
+}
+
+.plugin-usage-bar__fill--3 {
+  background: var(--warning);
+}
+
+.plugin-group__usage-count {
+  font-family: var(--font-family-mono);
+  font-size: 0.78125rem;
+  font-weight: var(--font-weight-mono-count);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 36rem) {
+  .plugin-group__usage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

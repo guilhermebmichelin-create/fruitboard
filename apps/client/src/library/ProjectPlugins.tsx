@@ -86,7 +86,7 @@ export function ProjectPlugins({
           {plugins.items.length > 20 && (
             <button
               type="button"
-              className="button button--secondary"
+              className="library-button library-button--secondary"
               onClick={() =>
                 setVisible(shown === plugins.items.length ? 20 : shown + 20)
               }

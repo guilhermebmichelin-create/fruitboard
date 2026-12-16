@@ -1475,13 +1475,6 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                           onAdvance={(initiator) =>
                             advance(project, stage.id, initiator)
                           }
-                          onOpenLibrary={() => {
-                            activeStageRef.current = stage.id;
-                            persistBoardMemory({
-                              kind: "board-action",
-                              locationId: project.locationId,
-                            });
-                          }}
                           onOpenProject={() => {
                             activeStageRef.current = stage.id;
                             persistBoardMemory({
@@ -1665,7 +1658,6 @@ function BoardCard({
   showLocation,
   adapter,
   onAdvance,
-  onOpenLibrary,
   onOpenProject,
   onDragStart,
   onDragEnd,
@@ -1687,7 +1679,6 @@ function BoardCard({
   readonly showLocation: boolean;
   readonly adapter: BoardAdapter;
   readonly onAdvance: (initiator: HTMLElement | null) => void;
-  readonly onOpenLibrary: () => void;
   readonly onOpenProject: () => void;
   readonly onDragStart: (event: DragEvent) => void;
   readonly onDragEnd: () => void;
@@ -2005,44 +1996,46 @@ function BoardCard({
         />
         {isTerminal || nextStage === null ? (
           <Link
-            className="library-button library-button--secondary board-card__action"
-            to="/library"
+            className="library-button library-button--secondary board-card__action board-card__open-project"
             data-board-action={project.locationId}
-            onClick={onOpenLibrary}
+            data-board-open-location={project.locationId}
+            onClick={onOpenProject}
+            to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
             aria-describedby={`board-card-${project.locationId}`}
           >
-            open library
-            <AppIcon icon={AdvanceShaftIcon} size="small" />
+            open project
           </Link>
         ) : (
-          <button
-            className="library-button library-button--secondary board-card__action"
-            disabled={pending}
-            type="button"
-            onClick={(event) => onAdvance(event.currentTarget)}
-            data-board-action={project.locationId}
-            aria-describedby={`board-card-${project.locationId}`}
-          >
-            {moving ? (
-              "moving…"
-            ) : (
-              <>
-                advance to{" "}
-                <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
-              </>
-            )}
-            <AppIcon icon={AdvanceShaftIcon} size="small" />
-          </button>
+          <>
+            <button
+              className="library-button library-button--secondary board-card__action board-card__advance"
+              disabled={pending}
+              type="button"
+              onClick={(event) => onAdvance(event.currentTarget)}
+              data-board-action={project.locationId}
+              aria-describedby={`board-card-${project.locationId}`}
+            >
+              {moving ? (
+                "moving…"
+              ) : (
+                <>
+                  advance to{" "}
+                  <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
+                </>
+              )}
+              <AppIcon icon={AdvanceShaftIcon} size="small" />
+            </button>
+            <Link
+              className="library-button library-button--secondary board-card__action"
+              data-board-open-location={project.locationId}
+              onClick={onOpenProject}
+              to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
+              aria-describedby={`board-card-${project.locationId}`}
+            >
+              open project
+            </Link>
+          </>
         )}
-        <Link
-          className="library-button library-button--secondary board-card__action"
-          data-board-open-location={project.locationId}
-          onClick={onOpenProject}
-          to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
-          aria-describedby={`board-card-${project.locationId}`}
-        >
-          open project
-        </Link>
         <button
           aria-controls={notePanelId}
           aria-expanded={noteOpen}

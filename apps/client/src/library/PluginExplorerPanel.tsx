@@ -221,6 +221,7 @@ function ReadyExplorer({
                 group={group}
                 entries={entries}
                 adapter={adapter}
+                current={current}
                 id={data.groups.indexOf(group)}
               />
             ))}
@@ -293,25 +294,56 @@ function PluginGroup({
   group,
   entries,
   adapter,
+  current,
   id,
 }: {
   readonly group: PluginExplorerGroup;
   readonly entries: ReadonlyMap<string, PluginExplorerEntry>;
   readonly adapter: LibraryScanAdapter;
+  /** Same-root entries with current saved metadata; the usage denominator. */
+  readonly current: number;
   readonly id: number;
 }) {
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(20);
+  const pluginName = channelLabel(group.plugin.name.value ?? "");
+  // Usage is matching entries over current entries (never references):
+  // two matching entries with seven references among eight current
+  // entries occupy 25%. Search and paging never change the denominator.
+  const usagePercent =
+    current > 0 ? Math.round((group.matches.length / current) * 100) : 0;
   return (
     <li className="library-record-item">
       <h3>
-        <bdi>{channelLabel(group.plugin.name.value ?? "")}</bdi>
+        <bdi>{pluginName}</bdi>
       </h3>
+      {current > 0 && (
+        <div className="plugin-group__usage">
+          <span className="plugin-group__usage-name">
+            <bdi>{pluginName}</bdi>
+          </span>
+          <span
+            aria-label={`${pluginName}: ${group.matches.length} of ${current} current entries`}
+            className="plugin-usage-bar"
+            role="img"
+          >
+            <span
+              aria-hidden="true"
+              className={`plugin-usage-bar__fill plugin-usage-bar__fill--${id % 4}`}
+              style={{ inlineSize: `${usagePercent}%` }}
+            />
+          </span>
+          <span className="plugin-group__usage-count">
+            {group.matches.length} of {current} current entries
+          </span>
+        </div>
+      )}
       <p>
         {group.matches.length} matching{" "}
         {group.matches.length === 1 ? "entry" : "entries"} ·{" "}
         {group.referenceCount} saved{" "}
         {group.referenceCount === 1 ? "reference" : "references"}
+        {current > 0 && <> · of {current} current entries</>}
       </p>
       <dl className="project-details__facts">
         <PluginField label="name" detail={group.plugin.name} />
