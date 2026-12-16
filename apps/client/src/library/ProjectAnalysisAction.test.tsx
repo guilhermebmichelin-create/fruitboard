@@ -286,6 +286,8 @@ describe("explicit Library analysis action", () => {
         enabled: true,
         availability: "available",
         lastErrorCode: null,
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
       } as const;
       const fake = createFakeLibraryScanAdapter({
         roots: [root],

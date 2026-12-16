@@ -28,6 +28,8 @@ const rootAlpha: ScanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const rootBeta: ScanRoot = {
@@ -38,6 +40,8 @@ const rootBeta: ScanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const alphaOne: PublishedFileLocation = {

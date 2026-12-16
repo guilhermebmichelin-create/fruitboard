@@ -16,6 +16,8 @@ const root: ScanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const sibling: ScanRoot = {
@@ -26,6 +28,8 @@ const sibling: ScanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const record: PublishedFileLocation = {

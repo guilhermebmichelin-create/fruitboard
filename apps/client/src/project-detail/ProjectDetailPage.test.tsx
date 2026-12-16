@@ -54,6 +54,8 @@ function makeStatus(rootId: string, enabled = true): ScanStatus {
       enabled,
       mode: "localNtfs",
       lastErrorCode: null,
+      mediaReadGranted: false,
+      mediaReadGrantedAtMs: null,
     },
     state: "completed",
     jobId: "job-1",

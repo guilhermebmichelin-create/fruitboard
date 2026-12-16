@@ -20,7 +20,17 @@ describe("export association UI safety and theme policy", () => {
     expect(shared).not.toMatch(/https?:\/\//);
     expect(shared).not.toMatch(/createElement\(["'](?:a|img|script)/);
     expect(shared).not.toMatch(/window\.open|location\.href/);
-    expect(shared).not.toMatch(/<audio/i);
+    // The one deliberate exception (issue #506): a single <audio> element in
+    // the panel, attached only after explicit Play activation. It must
+    // carry preload="none", never autoPlay, and take its source solely
+    // from the native-minted session. No other file may construct media.
+    const audioTags = shared.match(/<audio\b/gi) ?? [];
+    expect(audioTags).toHaveLength(1);
+    const audioStart = shared.indexOf("<audio");
+    const audioTag = shared.slice(audioStart, shared.indexOf("/>", audioStart));
+    expect(audioTag).toMatch(/preload="none"/);
+    expect(audioTag).not.toMatch(/autoPlay/i);
+    expect(shared).toMatch(/src=\{playback\.session\.mediaSrc\}/);
     expect(shared).not.toMatch(/new Audio\(/);
     expect(shared).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     expect(shared).not.toMatch(/document\.cookie/);
@@ -56,5 +66,9 @@ describe("export association UI safety and theme policy", () => {
     expect(panel).not.toMatch(
       /useEffect\([\s\S]{0,400}reconfirmReplacedExport/,
     );
+    // Playback activation is click-only too (A8): effects may only stop a
+    // session during cleanup, never mint one.
+    expect(panel).not.toMatch(/useEffect\([\s\S]{0,400}createPlaybackSession/);
+    expect(panel).not.toMatch(/\.play\(\)/);
   });
 });

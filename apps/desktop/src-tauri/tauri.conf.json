@@ -28,6 +28,7 @@
         "connect-src": "ipc: http://ipc.localhost",
         "frame-ancestors": "'none'",
         "img-src": "'self' data:",
+        "media-src": "http://fruitboard-media.localhost",
         "object-src": "'none'",
         "style-src": "'self'"
       },

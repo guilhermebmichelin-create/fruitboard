@@ -1,0 +1,25 @@
+"$schema" = "../gen/schemas/schema.json"
+
+[[permission]]
+identifier = "allow-record-media-read-grant"
+description = "Allows recording the owner's explicit media-read grant for one existing scan root by opaque ID. Scanner configuration alone never grants audio-content reads; this changes only the device-local grant row, never audio files."
+
+commands.allow = ["grant_scan_root_media_read"]
+
+[[permission]]
+identifier = "allow-remove-media-read-grant"
+description = "Allows removing the media-read grant for one existing scan root by opaque ID, which also revokes any live playback session for that root. Never deletes roots, exports, associations, or audio files."
+
+commands.allow = ["revoke_scan_root_media_read"]
+
+[[permission]]
+identifier = "allow-mint-media-session"
+description = "Allows minting one short-lived opaque playback session for a confirmed-current export association using opaque IDs and its displayed path-free fingerprint. The native host revalidates the media-read grant, root, identity, and container before streaming bounded ranges; no renderer path is accepted."
+
+commands.allow = ["create_export_playback_session"]
+
+[[permission]]
+identifier = "allow-stop-media-session"
+description = "Allows revoking one ephemeral media playback session by its opaque session ID. Never writes, moves, renames, copies, or deletes audio files."
+
+commands.allow = ["stop_export_playback_session"]

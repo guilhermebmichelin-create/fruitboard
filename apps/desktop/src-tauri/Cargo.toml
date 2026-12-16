@@ -19,6 +19,11 @@ media-enumeration = ["dep:fruitboard-media-enumeration"]
 # unavailable/export_matcher_disabled envelopes without enabling the desktop
 # matcher wiring; storage still links the pure matcher crate transitively.
 export-matcher = []
+# Phase 7 safe local media protocol (issue #506). Default builds return fixed
+# unavailable/media_playback_disabled envelopes and never mint a playback
+# session; the registered protocol handler stays inert without a session.
+# Enabling links the media-enumeration locator validator transitively.
+media-playback = ["dep:fruitboard-media-enumeration"]
 # Hidden scan-console IPC: commands are always registered, but the host wiring
 # and worker thread only exist with this feature enabled. Default builds must
 # not compile the scanner crates at all.

@@ -24,6 +24,8 @@ const root = {
   enabled: true,
   availability: "available" as const,
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 const adapterWith = (read: () => Promise<PluginExplorerResult>) => ({
   ...createFakeLibraryScanAdapter(),

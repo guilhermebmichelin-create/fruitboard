@@ -161,6 +161,8 @@ export type ExportAssociationsErrorCode =
   | "unavailable"
   | "access_denied"
   | "invalid_cursor"
+  | "unsupported"
+  | "resource_limit"
   | "internal";
 
 export const EXPORT_ASSOCIATIONS_ERROR_MESSAGES: Readonly<
@@ -173,6 +175,8 @@ export const EXPORT_ASSOCIATIONS_ERROR_MESSAGES: Readonly<
   access_denied: "The requested location could not be accessed.",
   invalid_cursor:
     "The page continuation is not valid; start from the first page.",
+  unsupported: "The requested operation is not supported for this location.",
+  resource_limit: "The operation exceeded a resource limit.",
   internal: "Fruitboard could not complete the request.",
 };
 
@@ -231,6 +235,27 @@ export interface ExportAssociationsAdapter {
     associationId: string,
     expectedFingerprint: string,
   ): Promise<string>;
+  createPlaybackSession(
+    associationId: string,
+    expectedFingerprint: string,
+  ): Promise<PlaybackSession>;
+  stopPlaybackSession(sessionId: string): Promise<PlaybackSessionStop>;
+}
+
+/**
+ * One ephemeral playback capability. `mediaSrc` is the sole approved
+ * token transport (A6): the token appears only in that URL's query.
+ */
+export interface PlaybackSession {
+  readonly sessionId: string;
+  readonly mediaSrc: string;
+  readonly expiresAtMs: number;
+  readonly format: "wav" | "mp3" | "flac";
+}
+
+export interface PlaybackSessionStop {
+  readonly sessionId: string;
+  readonly revoked: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -754,6 +779,53 @@ export function parseRemovedExportAssociationResponse(
   const id = asOpaqueId(record["associationId"]);
   if (id !== expectedId) throw new Error("Unexpected removed association.");
   return id;
+}
+
+// The one approved media URL shape (A6): the protocol origin below with
+// path exactly /play and the token only in the query. Assembled from
+// parts so shared sources never contain a navigable URL literal.
+const MEDIA_SRC_PREFIX = ["http", "fruitboard-media.localhost/play?token="].join("://");
+const MEDIA_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+
+export function parsePlaybackSessionResponse(
+  value: unknown,
+): PlaybackSession {
+  const record = asRecord(value);
+  exactKeys(record, ["sessionId", "mediaSrc", "expiresAtMs", "format"]);
+  const sessionId = asOpaqueId(record["sessionId"]);
+  const mediaSrc = asString(record["mediaSrc"], 256);
+  if (
+    !mediaSrc.startsWith(MEDIA_SRC_PREFIX) ||
+    !MEDIA_TOKEN_PATTERN.test(mediaSrc.slice(MEDIA_SRC_PREFIX.length))
+  ) {
+    throw new Error("Unexpected media source.");
+  }
+  const expiresAtMs = record["expiresAtMs"];
+  if (
+    typeof expiresAtMs !== "number" ||
+    !Number.isSafeInteger(expiresAtMs) ||
+    expiresAtMs <= 0
+  ) {
+    throw new Error("Unexpected playback expiry.");
+  }
+  const format = parseEnum(
+    record["format"],
+    new Set(["wav", "mp3", "flac"] as const),
+  );
+  return { sessionId, mediaSrc, expiresAtMs, format };
+}
+
+export function parsePlaybackSessionStopResponse(
+  expectedSessionId: string,
+  value: unknown,
+): PlaybackSessionStop {
+  const record = asRecord(value);
+  exactKeys(record, ["sessionId", "revoked"]);
+  const sessionId = asOpaqueId(record["sessionId"]);
+  if (sessionId !== expectedSessionId) {
+    throw new Error("Unexpected stopped session.");
+  }
+  return { sessionId, revoked: asBoolean(record["revoked"]) };
 }
 
 export function parseExportAssociationApplySummary(

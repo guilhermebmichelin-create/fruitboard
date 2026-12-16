@@ -237,6 +237,28 @@ export function ScanRootsManager({
     await refreshAfterMutation(null);
   };
 
+  // A1: reading audio content needs a separate explicit grant. Scanning a
+  // folder never implies it, and existing folders start without it.
+  const toggleMediaRead = async (root: ScanRoot) => {
+    setActionState({ kind: "working", action: "saving the setting…" });
+    try {
+      if (root.mediaReadGranted) {
+        await platform.revokeScanRootMediaRead(root.id);
+      } else {
+        await platform.grantScanRootMediaRead(root.id);
+      }
+    } catch {
+      if (mounted.current) {
+        setActionState({
+          kind: "error",
+          message: "Fruitboard could not save that setting. try again.",
+        });
+      }
+      return;
+    }
+    await refreshAfterMutation(null);
+  };
+
   if (loadState.kind === "loading") {
     return (
       <section
@@ -376,6 +398,11 @@ export function ScanRootsManager({
                         Google Drive virtual drive · experimental
                       </span>
                     )}
+                    {root.mediaReadGranted && (
+                      <span className="scan-roots-item__status">
+                        audio playback allowed for this folder
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -389,6 +416,16 @@ export function ScanRootsManager({
                     type="checkbox"
                   />
                   enabled
+                </label>
+                <label className="scan-roots-toggle">
+                  <input
+                    aria-label={`${controlName(root)} audio playback allowed`}
+                    checked={root.mediaReadGranted}
+                    disabled={busy}
+                    onChange={() => void toggleMediaRead(root)}
+                    type="checkbox"
+                  />
+                  allow audio playback
                 </label>
                 {renameState.kind !== "editing" && (
                   <div className="scan-roots-item__actions">

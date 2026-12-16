@@ -44,6 +44,8 @@ const scanRoot = {
   enabled: true,
   availability: "available",
   lastErrorCode: null,
+  mediaReadGranted: false,
+  mediaReadGrantedAtMs: null,
 };
 
 const baseStatus = {

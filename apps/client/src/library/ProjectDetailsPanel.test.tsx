@@ -290,6 +290,8 @@ describe("project details panel", () => {
       enabled: true,
       availability: "available",
       lastErrorCode: null,
+      mediaReadGranted: false,
+      mediaReadGrantedAtMs: null,
     };
     let generation = 1;
     let finish!: (details: ProjectDetails) => void;
@@ -359,6 +361,8 @@ describe("project details panel", () => {
       enabled: true,
       availability: "available",
       lastErrorCode: null,
+      mediaReadGranted: false,
+      mediaReadGrantedAtMs: null,
     };
     const fake = createFakeLibraryScanAdapter({
       roots: [root],
@@ -534,6 +538,8 @@ describe("project details panel", () => {
       enabled: true,
       availability: "available",
       lastErrorCode: null,
+      mediaReadGranted: false,
+      mediaReadGrantedAtMs: null,
     };
     let currentRecord = record;
     let finish!: (details: ProjectDetails) => void;
