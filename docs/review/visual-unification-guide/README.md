@@ -1,8 +1,8 @@
 # Proposal 4 · One visual system and complete accessibility
 
 **Owner decision record / 2026-12-16.** Gui settled DS-2, DS-6b, DS-7b,
-DS-9, DS-10 and DS-12a/b. The fruit shared by the DS-8b app icon and the
-DS-8c wordmark awaits Gui's visual sign-off.
+DS-9, DS-10 and DS-12a/b. The DS-8b app icon and revised DS-8c wordmark
+await Gui's visual sign-off.
 Astra defines the delegated interactions and drawings below and in the
 [system reference](../../design/fruitboard-design-system-reference.md).
 The dated annotations override conflicting text in this earlier guide.
@@ -479,15 +479,17 @@ a per-card network/native read.
 ## 5. Step 4 · Custom icons
 
 **DS-7a/b and DS-8b/c / 2026-12-16.** Gui approved the 32 controls, six
-tab faces, wordmark text and dark-only theme in the `65247134` prints.
+tab faces, wordmark typography and dark-only theme in the `65247134` prints.
 At Gui's request, the wordmark and sheet header now use the same
 [wireframe fruit](../../design/identity/fruitboard-small.svg) as the app
 icon, based on [Gui's drawing](app-icon-reference-gui-20261216.jpg).
+The `board` lettering matches the blue outline of the 32px fruit
+(`#62a9ed`), with 7.79:1 contrast against the `#0d0d0c` background.
 See the [drawing review](../../design/fruitboard-visual-reference.html#review)
 and [assignment list](../../design/fruitboard-design-system-reference.md#6-custom-pictograms).
 
 **Visual sign-off pending.** Keep the PR in draft and hold review until
-Gui approves the fruit in both places. Leave the installed app and shared
+Gui approves the app icon and wordmark. Leave the installed app and shared
 inventory unchanged until approval.
 
 **Dark prints / DS-7b, 2026-12-16.** Open the full-page
@@ -506,19 +508,18 @@ for the brighter line colors in §6. Keep the original stage fills on the
 Board. Retain labels and omit dotted details, stock icons and emoji.
 
 Headless Chromium 151.0.7922.34 captured the sheet from
-`dcb9cc278193f1731f9186fbfa86e9ee5c624103` at device scale 1 after
+`b4d55cea7edf96e6082cc8e46e9041c430035970` at device scale 1 after
 fonts and images loaded. The six layouts at 1280, 390 and 320px with
 100% and 200% root text passed image, overlap, clipping and page width
-checks. Both prints match `6e881207` pixel for pixel outside the 32px
-fruit beside the name. The lettering, suffix, seven icon samples,
-32 labels, 192 control images and six tabs are unchanged. The wordmark
-fruit and the 32px app icon render identically at the same coordinates.
+checks. Both prints match `fd7a3c0d` pixel for pixel outside the `board`
+lettering. The fruit, suffix, seven icon samples, 32 labels, 192 control
+images and six tabs are unchanged.
 Installed rendering, interaction and accessibility checks remain separate.
 
 | Full-page print | SHA-256 |
 | --- | --- |
-| 1280x1685 | `730061ef70fbd2fd1c231171097fdffdddc9e6c8032e52ca9fbebbb8f1aa6f8f` |
-| 390x3123 | `4f383dcce6b87402492245f78614b66d3a09a1addc4e151c868e92c6c0803a19` |
+| 1280x1685 | `057b4edeac0978d725f72f7e4fbb4a607b6d53d450e505b4e3e6449a28f232c5` |
+| 390x3123 | `0821e10d9238305b9720654b9c96f27566aab7e2c0800242c75e0eb2b52650f0` |
 
 | Inventory | Replacement |
 | --- | --- |
