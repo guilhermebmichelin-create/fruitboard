@@ -242,13 +242,14 @@ export function createNativeBoardAdapter(
     },
     async setProgress(
       projectFileId: string,
-      progressPercent: number,
+      progressPercent: number | null,
     ): Promise<BoardProject> {
       if (
         projectFileId === "" ||
-        !Number.isInteger(progressPercent) ||
-        progressPercent < 0 ||
-        progressPercent > 100
+        (progressPercent !== null &&
+          (!Number.isInteger(progressPercent) ||
+            progressPercent < 0 ||
+            progressPercent > 100))
       ) {
         throw new LibraryAdapterError("internal");
       }

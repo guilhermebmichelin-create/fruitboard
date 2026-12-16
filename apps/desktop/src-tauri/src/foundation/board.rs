@@ -41,7 +41,10 @@ struct SetProjectStageRequest {
 struct SetProjectProgressRequest {
     schema_version: u64,
     project_file_id: String,
-    progress_percent: i64,
+    // Explicit null clears progress; an absent field stays invalid (see
+    // `deserialize_present_nullable`), so omission never reads as a clear.
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    progress_percent: Option<Option<i64>>,
 }
 
 #[derive(Deserialize)]
@@ -317,11 +320,11 @@ impl BoardService {
     fn set_progress(
         &self,
         project_file_id: String,
-        progress_percent: i64,
+        progress_percent: Option<i64>,
     ) -> Result<BoardProjectResponse, AppError> {
         if project_file_id.is_empty()
             || project_file_id.contains('\0')
-            || !(0..=100).contains(&progress_percent)
+            || (matches!(progress_percent, Some(value) if !(0..=100).contains(&value)))
         {
             return Err(invalid_request());
         }
@@ -330,7 +333,7 @@ impl BoardService {
         database
             .set_project_progress(
                 &project_file_id,
-                Some(progress_percent),
+                progress_percent,
                 occurred_at_ms,
                 fruitboard_storage::ActivityActor::LocalUser,
             )
@@ -778,7 +781,9 @@ pub(crate) fn handle_set_board_progress(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        board.set_progress(request.project_file_id, request.progress_percent)
+        // Absent is not a clear: only an explicit null reaches the service.
+        let progress_percent = request.progress_percent.ok_or_else(invalid_request)?;
+        board.set_progress(request.project_file_id, progress_percent)
     })
 }
 
@@ -1210,6 +1215,86 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(malformed["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn board_progress_null_clears_and_reads_back_unset_not_zero() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+
+        // Set a value first so the clear has something to remove.
+        let (commands, _) = runtime();
+        let set = serde_json::to_value(handle_set_board_progress(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "progressPercent": 40,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(set["status"], "ok");
+        assert_eq!(set["data"]["progressPercent"], 40);
+
+        // An explicit null clears progress instead of erroring, and the
+        // response reads back as null (unset), not 0.
+        let (commands, _) = runtime();
+        let cleared = serde_json::to_value(handle_set_board_progress(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "progressPercent": null,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(cleared["status"], "ok");
+        assert_eq!(cleared["data"]["progressPercent"], serde_json::Value::Null);
+
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_board(
+            &commands,
+            &board,
+            Some(json!({ "schemaVersion": 1 })),
+        ))
+        .unwrap();
+        assert_eq!(listed["status"], "ok");
+        assert_eq!(
+            listed["data"]["projects"][0]["progressPercent"],
+            serde_json::Value::Null
+        );
+
+        // Omitting the field is not a clear: the request is invalid and the
+        // stored value is untouched (still unset, never silently rewritten).
+        let (commands, _) = runtime();
+        let absent = serde_json::to_value(handle_set_board_progress(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(absent["error"]["code"], "invalid_request");
+
+        // An explicit 0 stays distinct from the cleared null.
+        let (commands, _) = runtime();
+        let zeroed = serde_json::to_value(handle_set_board_progress(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "progressPercent": 0,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(zeroed["status"], "ok");
+        assert_eq!(zeroed["data"]["progressPercent"], 0);
     }
 
     #[test]

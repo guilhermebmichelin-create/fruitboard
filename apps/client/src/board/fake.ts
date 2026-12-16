@@ -488,13 +488,14 @@ export function createFakeBoardAdapter(
       );
       return { ...current, stageId };
     },
-    async setProgress(projectFileId: string, progressPercent: number) {
+    async setProgress(projectFileId: string, progressPercent: number | null) {
       await Promise.resolve();
       setProgressCalls += 1;
       if (
-        !Number.isInteger(progressPercent) ||
-        progressPercent < 0 ||
-        progressPercent > 100
+        progressPercent !== null &&
+        (!Number.isInteger(progressPercent) ||
+          progressPercent < 0 ||
+          progressPercent > 100)
       ) {
         const { LibraryAdapterError } = await import("../library/contracts");
         throw new LibraryAdapterError("internal");
