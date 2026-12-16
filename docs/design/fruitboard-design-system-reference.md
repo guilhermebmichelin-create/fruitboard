@@ -263,7 +263,8 @@ from screenshots before merge or entry into the shared inventory. This also
 covers the app icon and lockup. A set approval inferred from one example is
 insufficient. Record each filename, screenshot and Gui's decision on the PR.
 Recheck changed drawings. Gui approved the 32 controls, six tabs, wordmark
-and dark theme in the `65247134` prints. Only the DS-8b app icon awaits
+text and dark theme in the `65247134` prints. The new fruit in the app icon
+and beside the wordmark awaits
 [visual sign-off](../review/visual-unification-guide/README.md#5-step-4--custom-icons).
 
 **DS-7a / Astra, 2026-12-16.** The [review sheet](fruitboard-visual-reference.html#review)
@@ -487,7 +488,7 @@ For a control specimen, separate face, wall, shadow, construction copy and dimen
 the peel curls away on the left to reveal a lowercase orange *f*. Its
 crossbar flows into an audio wave under the thin blue ribs of the fruit.
 The [app icon](identity/fruitboard-small.svg) includes its own dark navy
-background (`#050914`). The wordmark uses a separate drawing.
+background (`#050914`). Use this same SVG beside the wordmark.
 
 Render the SVG at the intended size so its width rules select the drawing.
 
@@ -502,9 +503,8 @@ exports in ICO entries and PNGs, including 48 and 256px, and on the
 installed shortcut, Explorer, taskbar and window at native sizes and Windows
 scaling. This handoff leaves the packaged Split Fruit icon unchanged.
 
-**DS-8c / Astra, 2026-12-16.** See the
-[live-text lockup](fruitboard-visual-reference.html#review). Retain the separate
-[redo #2 wordmark fruit](identity/fruitboard.svg) with its 0.5-unit line.
+**DS-8c / 2026-12-16.** The [live-text lockup](fruitboard-visual-reference.html#review)
+and the sheet header use the [DS-8b fruit](identity/fruitboard-small.svg).
 Align the 32px mark, lowercase `fruitboard` in Archivo 22/450 at -0.04em and `fb-01` in
 Plex Mono 12/500 on center, with 8px gaps and 8px clear space. On the original
 `#0d0d0c` ground use drawing ink for `fruit`, Finalized violet (`#b7aaff`) for `board` and Mix green (`#35d07f`)

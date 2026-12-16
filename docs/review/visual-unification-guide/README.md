@@ -1,7 +1,8 @@
 # Proposal 4 · One visual system and complete accessibility
 
 **Owner decision record / 2026-12-16.** Gui settled DS-2, DS-6b, DS-7b,
-DS-9, DS-10 and DS-12a/b. The DS-8b app icon awaits Gui's visual sign-off.
+DS-9, DS-10 and DS-12a/b. The fruit shared by the DS-8b app icon and the
+DS-8c wordmark awaits Gui's visual sign-off.
 Astra defines the delegated interactions and drawings below and in the
 [system reference](../../design/fruitboard-design-system-reference.md).
 The dated annotations override conflicting text in this earlier guide.
@@ -478,15 +479,15 @@ a per-card network/native read.
 ## 5. Step 4 · Custom icons
 
 **DS-7a/b and DS-8b/c / 2026-12-16.** Gui approved the 32 controls, six
-tab faces, [wordmark](../../design/identity/fruitboard.svg) and dark-only
-theme in the `65247134` prints. He rejected the app icon with the orange
-band. The [new app icon](../../design/identity/fruitboard-small.svg) follows
-[Gui's original drawing](app-icon-reference-gui-20261216.jpg).
+tab faces, wordmark text and dark-only theme in the `65247134` prints.
+At Gui's request, the wordmark and sheet header now use the same
+[wireframe fruit](../../design/identity/fruitboard-small.svg) as the app
+icon, based on [Gui's drawing](app-icon-reference-gui-20261216.jpg).
 See the [drawing review](../../design/fruitboard-visual-reference.html#review)
 and [assignment list](../../design/fruitboard-design-system-reference.md#6-custom-pictograms).
 
-**Only DS-8b awaits visual sign-off.** Keep the PR in draft and hold review
-until Gui approves the app icon. Leave the installed app and shared
+**Visual sign-off pending.** Keep the PR in draft and hold review until
+Gui approves the fruit in both places. Leave the installed app and shared
 inventory unchanged until approval.
 
 **Dark prints / DS-7b, 2026-12-16.** Open the full-page
@@ -495,7 +496,8 @@ inventory unchanged until approval.
 At 48, 64 and 96px, check that the peel curls away on the left to reveal
 the orange lowercase *f* and that its crossbar flows into the wave.
 At 16, 20, 24 and 32px, check whether the leaf and the hook of the *f*
-still read as the grid gets simpler.
+still read as the grid gets simpler. Compare the 32px sample with the
+fruit beside `fruitboard fb-01` at the same size.
 
 The control paths and tab shapes match `93b348db`. A 1.25px non-scaling
 stroke keeps the 16px and 32px lines equally thick. Use the plain URL
@@ -520,7 +522,7 @@ Installed rendering, interaction and accessibility checks remain separate.
 | Inventory | Replacement |
 | --- | --- |
 | `app/AppIcon.tsx:1-26`, CSS:1391-1406, `app/navigation.ts:1-41,53-60` | Remove Lucide typing and the forced 1.8 stroke. Let the drawing own stroke weight. Use house, three spines, paired notes, unequal columns, two-prong plug and sliders for Home, Library, Project, Board, Plugins and setup. |
-| `app/FruitboardApp.tsx:1-4,33-60,125-145`, `app/pages.tsx:1-6,27-50,85` | Use a fruit/leaf line mark for the wordmark, LED for connecting, warning triangle, folder and forward chevron. Leave installed app packaging assets alone. |
+| `app/FruitboardApp.tsx:1-4,33-60,125-145`, `app/pages.tsx:1-6,27-50,85` | Use the shared DS-8b fruit beside the wordmark, LED for connecting, warning triangle, folder and forward chevron. Leave installed app packaging assets alone. |
 | Board:1,1579,1638,1704, `board/BoardSettings.tsx:1,593,613,700`, P `board/TimelineSection.tsx:2,41,63` | Draw outline/filled rating star, up/down arrows, add cross and history clock. Keep text for favorite, rating value, direction, add and history. Document new shapes in the pictogram inventory before use. |
 | `board/icons.tsx:18-98`, `library/icons.tsx:15-344`, `project-detail/icons.tsx:30-88` | Normalize existing custom paths. Deduplicate search, folder, scan, disclosure, missing tick, freshness, refresh, advance, back and paging. Keep distinct domain symbols for channels, patterns, mixer, dependencies, tasks and timeline. |
 
