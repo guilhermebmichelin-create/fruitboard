@@ -116,7 +116,7 @@ with the former light lettering is a failed intermediate state.
 | Current source and gap | Target treatment |
 | --- | --- |
 | `packages/ui/src/tokens.css:2-19,33-96`, CSS:46-108,169-328,348-375. Dark scheme, graphite plane, mint accent, soft navigation shadow, 12rem sidebar. | Set a light scheme. Enclosure `#e7e7e2`, seam `#d0d0c8`, surface `#f6f6f2`, recessed fields `#ecece6`, ink `#151513`, secondary `#55554f`, action `#ff4d00`, focus `#2e62d6`. Map the remaining role triplets from §3 in shared tokens. Black `#0d0d0c` belongs inside data figures. Reserve reverse fill for selected keys. Remove blur, gloss and gradients. |
-| CSS:94-145,175-318,1415-1524,4816-4859. Header sits outside main, narrow navigation follows the content visually and precedes it in the DOM. | Use the 4px grid, 26px enclosure, 14px bezel, 7px screen, 13px joined modules, 2px outlines, 1.5px divisions and 1px guides. Put the wordmark and orange `fb-01` suffix by real connection text and version. Use a 2px screen-head rule, left title, secondary metadata and trailing status. Keep one scrolling content area, 72rem cap and 44rem prose limit. |
+| CSS:94-145,175-318,1415-1524,4816-4859. Header sits outside main, narrow navigation follows the content visually and precedes it in the DOM. | Use the 4px grid, 26px enclosure, 14px bezel, 7px screen, 13px joined modules, 2px outlines, 1.5px divisions and 1px guides. Put the DS-8c wordmark and green `fb-01` suffix by real connection text and version. Use a 2px screen-head rule, left title, secondary metadata and trailing status. Keep one scrolling content area, 72rem cap and 44rem prose limit. |
 | `app/navigation.ts:13-70`, `app/router.tsx:29-62`, `app/FruitboardApp.tsx:119-164`. Home, Library, Board and Preferences only. Project borrows Board identity. | Use rectangular index tabs in order **library** (01 · collection, blue), **project** (02 · detail, green `#1d9e63`), **board** (03 · production, orange), **plugins** (04 · explorer, grey `#9a9a94`). Keep Home reachable by a named brand link and Preferences by a setup key. Preserve startup choices and hash routing. Keep one set of focusable destinations. |
 | Library:1133-1155,1474-1486, `PluginExplorerPanel.tsx:13-69`. Explorer is a collapsed, root-scoped panel. Detail requires an ID. | Recommended mapping for the existing routes: Plugins opens the same Explorer expanded in a Library subview (e.g. `#/library?view=plugins`), focusing its heading. Reuse the selected root and snapshot, preserve the Library return entry, offer root selection or setup when absent. The Library jump uses this same path. Mark only Plugins current there. Project reopens the selected file and location. Until selection, show a disabled tab with “choose a project in library or board”. Never guess the first file. |
 | `app/FruitboardApp.tsx:18-80,110-164`, Detail:622-635, Library:244-269,438-521,831-855. Two headings on Detail, local list state disappears on departure. | Put one focusable `h1` inside `main`, name main with it, update document title and focus the heading on forward navigation. On ready Detail use the selected filename. Keep the skip link first. Provide a shallow Back key in Detail and Preferences. Preserve originating history entry, root, view, query, filters, sort, cursor stack, snapshot, location, scroll and focus in session memory, including Board lane/card context. |
@@ -164,7 +164,7 @@ at a 16px root. Define sizes by role, including native form controls.
 | --- | --- |
 | Screen, panel, lane, project, Board card | Archivo 34–52/500, 19/500, 16/500, 17/550, 14.5/550 |
 | Body, input, action, chip, tab | Archivo 14/400, 14.5/500, 13.5/550, 12.5/550, 15/550 |
-| Fact, wordmark, figure title | Archivo 23/500, 22/600, 21/450 |
+| Fact, wordmark, figure title | Archivo 23/500, 22/450, 21/450 |
 | Tempo, row readings, paths/counts, seals/units | IBM Plex Mono 76/400, 15/500, 12.5/400–500, 10–11/500 with tabular figures |
 
 Follow §5 tracking and line heights (0.95 large titles, 1.5 body). Use
@@ -485,23 +485,33 @@ sizes of the installed mark and the in-app lockup before merge. Keep these
 sources out of production until approved. Integration still needs installed
 evidence. No existing screenshot proves a new drawing.
 
-**Drawing evidence / DS-7b, 2026-12-16.** Luna 6 max captured the static
-review sheet in headless Chrome 147 at device scale 1 after fonts and images
-loaded. The HTML and 34 SVGs match commit `d0c8e84c61dd65f84c25fbf4361cfa415b7f647c`
-based on `04d6a4c635d5620c72f66703970baeb95d8d6cd5`. Open the full-page
-[desktop capture](drawings-1280.png) (1280x800 viewport) and
-[phone capture](drawings-390.png) (390x844 viewport) at actual size.
-Both show all 32 labeled controls at 16 and 32px, seven app icon sizes,
-the lockup and six tab faces. No broken or clipped drawings were observed.
-The sheet also fit at 320px, including 200% text, without horizontal overflow.
-These captures support Gui's pending review of items 11, 13 and 14.
+**Drawing evidence / DS-7b, 2026-12-16.** Open the full-page
+[desktop print](drawings-1280.png) (1280x800 viewport) or
+[phone print](drawings-390.png) (390x844 viewport) at actual size.
+Each row shows the same control at 16 and 32px in ink and two DS-8a colors.
+Both prints include all 32 labels, the app icon at seven sizes, the live
+wordmark and six tab faces. The smallest colored strokes are faint against
+black. Judge those pairs at 100% before approving individual drawings.
+
+An independent capture used headless Chromium 151.0.7922.34 at device
+scale 1 after fonts and images loaded. The HTML and 34 SVGs match
+`e3cdea1a04d4a6d309d5055ef7c6a2881def9602`. All 192 control images per
+layout rendered at the indicated sizes and colors. Checks at 1280, 390
+and 320px with 100% and 200% root text found no overlap, clipping or
+horizontal overflow. Gui's decisions on items 11, 13 and 14 remain open.
 Installed rendering, interaction and accessibility checks remain separate.
 
-Use one set of original SVGs following §6 of the system reference. Draw on
-`0 0 24 24` with `currentColor`, normally 2px strokes with round caps and
-joins. The newer shared grid supersedes the earlier 16-unit Board grid.
-Keep the projected corner as part of the control outline. No emoji,
-Unicode substitute glyphs, icon fonts, stock icons or borrowed logos.
+| Full-page print | SHA-256 |
+| --- | --- |
+| 1280x1683 | `32ac3f61abfc4369b38eb0238c81b8891949febbb4446bda6372ace446f85d32` |
+| 390x3147 | `cd5965b8407b1052ecd7060ab86097b001516b3b4108028fc1f66adea7aff00a` |
+
+Follow section 6 of the system reference for these original SVGs. Use one
+solid 0.5-unit stroke on `0 0 24 24` with round caps and joins. Keep a fold
+or projection in the contour and omit dotted or dashed detail. The plain
+URL gives ink. Append `#idea`, `#sketch`, `#arrangement`, `#mix` or `#finalized`
+for the five DS-8a colors on drawing black. Keep the visible label beside
+the drawing. No emoji, icon fonts, stock icons or borrowed logos.
 
 | Inventory | Replacement |
 | --- | --- |
