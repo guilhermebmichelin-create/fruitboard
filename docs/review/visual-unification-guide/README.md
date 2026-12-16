@@ -1,5 +1,19 @@
 # Proposal 4 · One visual system and complete accessibility
 
+**Owner decision record / 2026-12-16.** Gui settled DS-2, DS-6b, DS-7b,
+the DS-8b redesign requirement, DS-9, DS-10 and DS-12a/b. Astra defines
+the delegated interactions and drawings below and in the
+[system reference](../../design/fruitboard-design-system-reference.md).
+The dated annotations override conflicting text in this earlier guide.
+The original source table and line numbers are historical. Use component
+names on the implementation head. No phase advances on design evidence.
+
+**Owner DS-9 and DS-6b / 2026-12-16.** One light theme. No theme selector.
+One app window in v1, including playback, editing and recovery. Preserve
+native system pickers. One restrained Teenage Engineering face, blueprint
+ticks and 3D wireframe depth form each element together. No style switches,
+separate layers, knobs, emoji or stock marks. English app copy only.
+
 A producer should recognize the same file in Library, Project Detail and
 Board, follow its saved readings, and get back to exactly where they left
 off. The same buttons, type, focus and feedback must work in Plugins, Home,
@@ -52,6 +66,48 @@ separate. The [roadmap](../../../ROADMAP.md#phase-gates) governs scope.
 
 ## 2. Step 1 · Shell, navigation and surfaces
 
+**Owner DS-2 and RL-1 / 2026-12-16.** The navigation rows and four-tab
+geometry below are superseded. Use six rectangular destination links in
+order, **Library, Home, Plugin, Board, Preferences, Releases/Albums**.
+Use the [fin and route mapping](../../design/fruitboard-design-system-reference.md#71-index-tabs).
+Keep the existing Plugin subview as a route target with its root context.
+Project Detail opens from its referring item with Back, never as tab seven.
+Keep the root and connection summary in the header. Retire the duplicate
+rail, Home brand link and separate setup key as global navigation.
+
+**DS-3b / Astra, 2026-12-16.** Use the viewport for navigation placement
+and the measured space inside the shell for fit.
+
+- At exactly 48rem and above, place the one navigation landmark before main,
+  full faces at least 58px high. Start with six across where the content
+  width fits (target 72rem). Otherwise use three per row, then two, then one.
+  At 768px with default text expect three by two. At 900px keep that layout.
+- Below 48rem move the same ordered links after main, in reading and visual
+  order. Use a normal-flow footer with safe-area padding, compact faces and
+  48px minimum hit areas. Use two per row or one below 22rem. Reserve no
+  fixed overlay. Keep a skip-to-navigation link before long lists.
+- Recheck the widest label with loaded fonts, icon, fin, internal spacing
+  and focus clearance. Wrap whole words before forcing a break. Drop the
+  decorative subtitle first on compact faces. Fall back to fewer columns at
+  any width if needed. Never shrink type, truncate or scroll sideways.
+  Preserve the focused destination by ID on resize. Keep one focus stop
+  per destination. Test 767/768/769px, 200% text and long labels. The Board
+  grid still follows its own container widths in step 3.
+
+**DS-6a / Astra, 2026-12-16.** Keep the 900x600 launch size. Set a desktop
+minimum of **640x480 logical client pixels** in the future host change.
+This keeps two compact controls side by side with vertical room for a
+heading, one card and its actions. Allow vertical scroll, including dialogs.
+There is no host minimum in the current build. Never set a CSS body minimum.
+The host floor does not excuse reflow failures under scaling or at phone
+widths. Test the floor, launch size, 1280x800, 390x844, 320px and 200% text
+alongside step 7. Include a 305px usable width after a scrollbar. Verify
+access to Back, focused input and save with the on-screen keyboard open.
+
+**DS-3a and DS-8a/c / Astra, 2026-12-16.** Use the new static lockup,
+contrast pairs and palette in reference sections 3 and 9. No screw, grille
+or chassis shortcut bank. Place each action beside its scope.
+
 Start in [tokens.css](../../../packages/ui/src/tokens.css) and
 [FruitboardApp](../../../apps/client/src/app/FruitboardApp.tsx). Change the
 shared palette and all foreground/background pairs together. A pale frame
@@ -92,6 +148,11 @@ the correct row and query. One current destination and one primary heading
 are announced, with no focus loss on resize.
 
 ## 3. Step 2 · Lighter typography and English copy
+
+**DS-1 / Astra, 2026-12-16.** The [font check](../../design/fruitboard-design-system-reference.md#5-typography-and-copy)
+confirms OFL 1.1 bundling permission with conditions. The earlier request
+below now applies to exact binary provenance, notices, installed rendering
+and Gui's distribution approval. Keep local fallbacks until checked.
 
 Replace the Segoe/Cascadia stacks and 600/720 defaults at
 `packages/ui/src/tokens.css:4-19`. Remove competing weights and uppercase
@@ -140,6 +201,35 @@ No clipping, text shrinking, missing seals or page-width scrolling.
 ## 4. Step 3 · Shared controls and screen inventory
 
 ### Build the controls once
+
+**DS-4 / Astra, 2026-12-16.** Prefer visible labels, native fields and
+persistent inline status. Give transient surfaces the same cut edge, short
+tick and solid return as their trigger. Keep them inside the viewport with
+5px focus clearance. Never obscure the focused control.
+
+| Surface | Open and operate | Close, announce and recover |
+| --- | --- | --- |
+| Tooltip | Use for supplementary hints only. Show on focus immediately or after 500ms hover. Connect with `aria-describedby` and `role="tooltip"`. No interactive content. Provide the same hint inline on touch. | Remain while trigger or hint is hovered or trigger focused. Escape dismisses without moving focus or reopening until re-entry. |
+| Context menu | Duplicate visible actions only. Open by right click, Menu key, Shift+F10 or the labeled actions button. Never require a long press. Anchor to the item. Use a named menu, expanded trigger, focus first enabled action, arrows, Home/End and Enter/Space. | Escape restores trigger. Tab exits in document order. Outside click honors the clicked target. On selection follow the action's focus rule. If the item vanished use the next item or section heading. Preserve native text editing menus. |
+| Confirmation | Keep ordinary delete confirmation inline with consequence and cancel. For unavoidable blocking decisions use a named in-window modal dialog, describe impact, make the rest inert, focus cancel and contain Tab/Shift+Tab. | Escape cancels, no destructive outside dismissal. Return to initiator or next surviving item. Leave errors and retry visible in context. |
+| Toast | Optional duplicate of durable, low-risk success only. One at a time in a reserved status slot, 6 seconds, pause on hover, focus or hidden window. Provide dismiss. No required action or undo on a timer. | Announce once through the persistent polite status, never steal focus. Coalesce repeats, dismiss on Escape when active. Keep failures inline with recovery and announce urgent failures once. |
+
+**DS-5 / Astra, 2026-12-16.** Put a labeled `keyboard guide` disclosure
+in Preferences with a contextual link from each workspace. Open to the
+originating section, focus its heading and restore the trigger on Back.
+Group by navigation, current surface and editing. Pair each action and
+scope with a static mono `kbd` key face per reference 7.5 and a short
+condition such as "while a stage selector is focused". Show Tab and
+Shift+Tab traversal, native activation, arrow selection and Escape where
+implemented. Wrap key groups into a single column on narrow screens.
+
+Use one typed client command inventory for implemented shortcuts, handlers,
+scope, enabled conditions, display strings and `aria-keyshortcuts`. Derive
+the guide and hints from it. Keep native control behavior with the control
+and cover its help text in keyboard tests. Reject conflicting bindings in
+the same scope. Ignore composing input, editable fields and native key use.
+The sheet's 1-4 keys are demo-only. Do not invent global number keys.
+Test every listed binding and fail on a documented command with no handler.
 
 Replace the flat variants together at CSS:329-346,588-676,727-757,
 1275-1328,1672-1689,1764-1776,2599-2625,2704-2806,2843-2863,2930-2948,
@@ -195,6 +285,34 @@ under the name on narrow surfaces. Presence is a separate file observation.
   an extracted edge. Use 10px mono seals with 1.5px edges, 4px radius and
   4px side padding. Keep accessible long names for units.
 
+### Home activity
+
+**LP-4 / Astra, 2026-12-16. Home activity.** Put a single read-only
+`activity` section under Home's setup and resume actions. Default to all
+accessible local projects across roots, with optional root and project
+filters and `all / activity / journal` choices. Show scope, matched total
+when known, clear and refresh. This does not change Library's root scope.
+Keep Board history and Detail's merged project timeline.
+
+1. Group by local date, newest first. Show time with zone, project link,
+   distinguishing root-relative location, source label and a short event
+   sentence or plain journal excerpt marked edited when applicable. Example
+   row at 10:42 UTC, `night bus.flp / demos / stage changed / Sketch to Mix`.
+   Stack those fields in order on narrow screens. Expand text in place.
+   Open the source timeline at the entry, then restore Home's query, page,
+   scroll and focus on Back. An unavailable project keeps a readable row
+   with a reason and no broken action.
+2. Page a single merged read in groups of up to 50 using timestamp, source
+   kind and stable entry ID as a tie-breaker. Deduplicate by source and ID
+   across aliases. Show the current journal revision once at its original
+   date. Keep revisions in Detail. No per-card fetches, invented events,
+   parser diagnostics or personal paths in URLs. Surface partial coverage.
+3. Offer newer and older pages. New arrivals offer `show new entries`
+   without shifting the reader. Announce results on commit. Keep stale rows
+   during refresh with retry. Distinguish initial loading, setup with no
+   roots, no activity yet, no matches with clear, disconnected and failed
+   reads. Keep edits in their existing project context.
+
 ### Library and inline inspection
 
 | Source and gap | Target treatment and behavior to preserve |
@@ -205,6 +323,19 @@ under the name on narrow surfaces. Presence is a separate file observation.
 | Library:184-235,1041-1056,1241-1401,1565-1628, CSS:4370-4606. Several independent state panels. | Use one static ruled state pattern with 19px title, 15px explanation and next action. Distinguish no adapter/disabled build, loading, no roots, no committed rows, unavailable root, filtered miss, read failure, stale list, disconnected updates and stopped worker. Keep committed rows during refresh failure, retain filters and expose clear/retry/setup as applicable. |
 
 ### Routed Project Detail after #502
+
+**Owner DS-12b / 2026-12-16.** Replace the combined not-found treatment.
+Focus the state heading on route entry, describe what happened once and
+never echo an untrusted ID. Cover both direct links and in-app navigation.
+
+| Condition | Heading and explanation | Actions |
+| --- | --- | --- |
+| Absent route segment, empty or malformed ID | `invalid project link` / `this link needs a valid project ID.` Reject before a project read. | `back` when there is an origin, plus `open library` to choose again |
+| Valid ID, authoritative lookup finds no project, including unknown or deleted | `project not found` / `this project is no longer available here.` Do not infer deletion. | `back to board`, `back to activity` or other named origin when known, plus `open library` |
+
+A known project with a missing file keeps its Detail and presence state.
+A failed or disconnected lookup retains the corresponding error and retry.
+Never display stale data from a different ID.
 
 | Source and gap | Target treatment and behavior to preserve |
 | --- | --- |
@@ -217,6 +348,70 @@ under the name on narrow surfaces. Presence is a separate file observation.
 
 ### Board
 
+**BW-4 / owner paging requirement and Astra design, 2026-12-16.** Keep
+the native limit of 100 per lane per read. Replace the listed-only ceiling
+below with independent previous and next pages. Every card must be reachable
+with filters cleared. Filtering also searches the full eligible set before
+paging. The current truncated snapshot alone cannot provide this contract.
+
+- Put a named pager directly under each lane header. Repeat navigation at
+  the end of long pages. Show `1-100 of 132`, then `101-132 of 132`.
+  With filters show `1-12 of 12 matches / 132 total`. Never derive counts
+  from the current page. Disable unavailable directions. Hide paging when
+  there is only one page. Keep empty lanes available for drops.
+- Request a stable order with a unique identity tie-breaker and opaque
+  per-lane continuation bound to scope, query, sort and snapshot. Keep
+  previous cursors in session. Replace the page, never append indefinitely.
+  Keep other lanes and filters in place. Reset on changed criteria. Restore
+  cursors, scroll and focus on Back while valid.
+- During a read retain committed cards, mark the lane busy and block repeat
+  paging. Commit only the latest matching response. Focus the lane heading
+  and announce the range on success. On failure leave the range unchanged
+  and focus inline retry. If the snapshot expires, announce the reset and
+  reread from page one. If the last page empties, return to the last valid
+  page when possible. Distinguish zero cards from no matches.
+- After a move, reread affected counts and pages. Never guess the new rank.
+  Announce when the moved card is on another page or excluded by a filter.
+  Test 0, 1, 100, 101, 132 and 201 records, tied sorts, a match only on
+  page three, backtracking, invalidation and a late failure.
+
+**BW-5 / owner input split and Astra interaction, 2026-12-16.** Move
+one card between stages. No lane drag, multi-card move or rank change.
+Desktop supports mouse/pen drag and touch drag. Below 48rem and on phones,
+drag is touch-only. Keep buttons and the selector usable by all inputs.
+
+1. Show a dedicated `move` handle with the [card drawing](../../design/icons/move.svg)
+   and a 48px square target. Name the project and current lane. Keep edit,
+   links and inputs separate. Tap or Enter/Space focuses the stage selector.
+   The card body scrolls normally. Limit gesture capture and suppression of
+   native panning to the handle. Avoid a long-press menu on that handle.
+2. Start desktop pointer drag after 6px travel. For touch, hold the handle
+   300ms within 8px, then drag with pointer capture. Show `hold to move`
+   and a filling edge during the hold. Early excess travel cancels without
+   a click. On lift show the card label above the finger, dashed source
+   outline and `moving {project}`. Keep the original slot and counts steady.
+3. Accept the entire eligible lane, including its empty body. On narrow
+   screens pin a temporary in-window list of ranked stage targets above
+   the bottom safe area, with 48px rows, scrollable within half the visible
+   height. Disambiguate identical names by position. Hit-test the finger
+   against the exposed row or lane. Scroll that list or the Board near a
+   32px edge and stop on exit. Keep the current stage and blocked stages
+   visibly unavailable. Show an ink outline and `release to move to {stage}`
+   on the active target, Highlight in forced colors.
+4. Release over a valid destination sends one existing stage command.
+   Release elsewhere, Escape, pointer cancellation, lost capture before
+   drop, a second touch or layout/route change cancels without a write.
+   Suppress the synthetic post-drag click. On failure restore the source,
+   focus and counts with retry. On success restore focus to the card when
+   visible or the destination heading otherwise. Announce start, changed
+   target, cancellation and committed result once each, never every pixel.
+5. Keep Advance and the native move-anywhere selector visible, with an
+   explicit apply action for a selected destination. Preserve terminal
+   open-project behavior. Use the same validation and rollback for all
+   paths. Reduced motion removes lifting animation and smooth scrolling.
+   Check tap, scroll, hold, edge scroll, cancellation, empty stage, off-page
+   move and keyboard equivalence on real touch and installed desktop.
+
 | Source and gap | Target treatment and behavior to preserve |
 | --- | --- |
 | Board:969-1182,1320-1426, CSS:2448-2558,2894-2956. Page-specific toolbar, shortcuts and retry. | Keep labeled search/status at 2:1 when wide, then stage, tags, sort, direction and favorite controls. Wrap all fields. Put counts, clear, listed-only limit and freshness directly below. Preserve filtered miss, UTC precision, partial coverage, failed refresh and retry. Keep the delivered Board free of concept labels. |
@@ -224,7 +419,45 @@ under the name on narrow surfaces. Presence is a separate file observation.
 | Board:1539-1763,1840-1935, CSS:2252-2369,2599-2788. Flat cards, six-pixel cells and local editors. | Use 10px radius, 2px ink outline, hard 3px shadow, folded strip and 11px mono FL time. Use ten 8px progress cells with 2px gaps, no peak hold. Null gets a rule and “not set”, zero ten open cells, 43% four filled, 100% ten filled. Keep exact accessible percent, keyboard stage selector, progress validation, rating, priority, disposition, favorite and tags. |
 | P Board:1753-1830,1940-2074,2096-2460,2490-2521, P `board/TimelineSection.tsx:29-117`, CSS:2376-2447,2559-2598. Terminal cards expose two destinations. | Terminal or no successor gets one full-width `open project` with the initiating location and existing focus hook. Otherwise keep `advance to {actual next stage}` and a secondary project link. Preserve note, journal, revisions, tasks and history disclosures with shared shallow keys. Keep full-column drops, stationary counts, dashed source, outlined destination with release text, rollback and bounded reread. |
 
+### Releases and albums
+
+**RL-1 / owner destination and Astra design, 2026-12-16.** Releases/Albums
+is tab 06. Give it a dedicated index and in-window detail. The
+[Phase 8 decisions](../phase8-grouping-release-rules/README.md#10-owner-decisions-2026-12-15)
+govern membership, ordering, archive, versions and readiness.
+
+1. **Index.** Start with active albums, search, an explicit archived view
+   and `new album`. Show a ruled row with available cover, title, track
+   count, readiness and blockers. No invented art or zero counts on failure.
+   Empty offers creation, no matches offers clear, offline explains limits,
+   failed reads offer retry. Retain marked stale results during refresh.
+2. **Create and edit.** Open a short named form with title, save and cancel.
+   Return to the new album after save. Preserve edits and field errors on
+   failure. Keep release notes and cover in the album header, with pick,
+   replace and guarded remove. Report validation next to the cover. Keep the
+   old local copy until replacement succeeds. Project artwork stays separate.
+   Use the approved metadata and image rules when those contracts land.
+3. **Sequence.** Below Back and the header, show ordered tracks with position,
+   song, chosen album version, version count, stage, `has audio` and readiness
+   reason. One row per song. Open Project Detail for version breakdown and
+   user selection. Link back from its album info. Album flags support multiple
+   memberships. Add at the end, remove membership only, reorder with move up
+   and down. Announce position and retain row focus. On narrow screens stack
+   fields in reading order. Preserve index query and focus on return.
+4. **Readiness.** Display the derived result and blockers, with no manual
+   completion toggle. Only Finalized qualifies. Zero tracks and all archived
+   are not ready. Archived members remain labeled and never count as ready.
+   Album archive never archives projects. Keep audio separate by default.
+   Do not infer current or final from date. **Owner call if unresolved in
+   P8-D7** is whether the optional audio requirement applies per album or
+   globally. Show the effective rule here and leave its scope unset until
+   confirmed. No new metadata, conversion, publishing or sync policy follows
+   from this layout.
+
 ### Plugins and Preferences
+
+The original Plugin and Preferences table follows. Its figure numbers
+identify specimens, independent of the six route indices.
 
 | Source and gap | Target treatment and behavior to preserve |
 | --- | --- |
@@ -242,6 +475,15 @@ switch rollback. Fail on lost capabilities, false zeros, hidden labels or
 a per-card network/native read.
 
 ## 5. Step 4 · Custom icons
+
+**DS-7a/b and DS-8b/c / 2026-12-16.** The original instruction to keep
+the packaged artwork is superseded as design direction. Use the
+[proposed drawings](../../design/fruitboard-visual-reference.html#review)
+and [assignment list](../../design/fruitboard-design-system-reference.md#6-custom-pictograms).
+Gui must personally sign off from screenshots on each new icon, both optical
+sizes of the installed mark and the in-app lockup before merge. Keep these
+sources out of production until approved. Integration still needs installed
+evidence. No existing screenshot proves a new drawing.
 
 Use one set of original SVGs following §6 of the system reference. Draw on
 `0 0 24 24` with `currentColor`, normally 2px strokes with round caps and
@@ -269,6 +511,21 @@ both Luna widths. No stray SVG focus stops, clipped strokes, duplicate
 announcements or meaning conveyed by fill alone.
 
 ## 6. Step 5 · Close all 19 accessibility findings
+
+**Owner DS-10 / 2026-12-16.** Land the relevant audit fixes, regression tests
+and rendered evidence with every component touched. Step 5 integrates the
+results. Close all 19 findings and the rendered program before starting
+new UI-heavy phases and again verify closure before public release.
+Require rendered axe, keyboard and focus traces, screen-reader checks with
+NVDA, forced colors, reduced motion and installed Luna evidence per step 7.
+Record exact head, state, expected and actual result per finding. Missing
+evidence stays open. Design approval alone cannot close a finding.
+
+**Owner DS-12a / 2026-12-16.** The existing state matrices for current
+[Board](../board-visual-proposal/README.md), [Library](../responsive-states/README.md),
+[Detail](../project-detail-design/README.md) and this guide are complete as
+design coverage, with DS-12b's explicit split above. Implementation and
+rendered passes remain separate. Future surfaces need their own matrices.
 
 Recheck [audit #486](../a11y-audit-20261214.md) against the integrated
 tree. These are source assessments, pending rendered proof. For each ID
@@ -393,6 +650,12 @@ outputs and obsolete intermediates. Clean only verified, authorized
 intermediates and report reclaimed space and rebuild cost.
 
 ## 8. Scope limits and owner decisions
+
+**Update / 2026-12-16.** The old scope notes below describe the original
+implementation pass. DS-2, DS-3a/b, DS-7a/b, DS-8b/c and RL-1 now define
+navigation, hardware and visual review. Phase 7/8 drawings and layout rules
+here confer no runtime scope. The older owner-review bullet is superseded.
+See DS-1 for the remaining distribution check and DS-13 for stable filenames.
 
 - **Phase 7 media** stays separate, including discovery, matching, exports,
   grants, streaming, playback and player controls. Saved sample checks

@@ -2,6 +2,35 @@
 
 Owner review · 2026-12-14 · drawing 001 · fb-01
 
+**Revision 002 / 2026-12-16.** Gui's owner decisions and the design definitions
+delegated to Astra appear beside the original proposals. Dated text takes
+precedence. It describes the target, without claiming implementation or phase
+acceptance. See the [delivery guide](../review/visual-unification-guide/README.md)
+and [drawing review](fruitboard-visual-reference.html#review).
+
+**Owner decisions DS-6b and DS-9, 2026-12-16.** One application window for v1,
+one light theme. Use a single contour in every element. Give a restrained
+Teenage Engineering instrument face a measured blueprint edge and a projected
+3D wireframe return. Never split these into layers, finishes or modes.
+Rectangular tabs only, custom drawings only, no emoji. All app-authored copy,
+including spoken messages, is English. Preserve user text. Black figures are
+local insets. System forced colors remain supported.
+
+**Scope correction, 2026-12-16 / DS-7a.** The original no-audio description
+below dates the sample sheet. See the [player scope](../review/phase7-player-507/README.md)
+for confirmed export audio. The sample clock in 8.8 is a specimen only.
+
+**Owner DS-10, DS-12a and DS-12b / 2026-12-16.** The current Board,
+Library, Detail and guide state matrices are complete as specifications.
+An invalid or empty link offers Back and Library before a read. An unknown
+or deleted project gets a distinct not-found explanation and named return
+actions after a valid lookup. See the [recovery table](../review/visual-unification-guide/README.md#routed-project-detail-after-502).
+Land the relevant fixes and evidence with each touched component. All 19
+findings plus rendered axe, keyboard, NVDA, forced colors, reduced motion
+and installed Luna checks must close before new UI-heavy phases and before
+public release. The [evidence program](../review/visual-unification-guide/README.md#7-luna-evidence-and-delivery-gates)
+remains a separate delivery gate.
+
 Fruitboard is a local desktop library for FL Studio projects. Find a project by name, recognize it by its contents and see what still needs attention. The app never writes to a `.flp`, plays audio or edits music. Removing a scan root leaves its files in place. No account or telemetry.
 
 This sheet specifies the proposed design. Feature status follows the supplied brief. All sample project data is fictional. Dimensions are in CSS pixels unless a unit says otherwise.
@@ -49,6 +78,29 @@ On detail only, print the destination figure above each count. Hover or focus `1
 Use role tokens throughout. Matte Plastic controls sit in a pale enclosure. Black is the drawing surface. Keep the work area light, including when it contains a black figure. No gradient, gloss, grain, glass, translucent control or blurred control shadow.
 
 ### 3.1 Surfaces and signals
+
+**DS-8a / Astra, 2026-12-16.** Retain the pale enclosure, ink, action triplet,
+five exact stage fills and separate black-figure inks. The four navigation
+roles below are historical. Use the six fins in 7.1. Add just one new
+destination hue, violet for Releases/Albums, to separate it from Board's orange
+and confirmed presence. Use the same roles across cards, filters and Detail.
+
+| Role | Assignment | Required second cue |
+| --- | --- | --- |
+| Release, album membership | `--nav-releases #7353a6` | Sleeve or album flag and album name |
+| Genre, ordinary tag, custom stage, artwork frame | Inset and secondary ink, custom stage marker `#9a9a94` | Labeled group, text and ink perimeter. Keep cover pixels unmodified. |
+| Note, automation, mixer on pale panels | Keep `--color-note #b7aaff`, `--color-automation #a33d6f`, `--color-mixer #2e62d6` | Labeled marks. Mixer linework on black still uses 3.3. |
+| Audio, timeline and analytics | Ink tracks, Library blue for measured position, action for the primary key | Elapsed time, date and event kind, or value with unit. No genre rainbow. |
+| Suggested, confirmed, unavailable | Warning, presence, missing for proven absence only | Words and outlined markers. Offline is neutral. Readiness and file presence stay separate. |
+| Warning and error copy | `#6b4500` and `#9f1d16` on surface | Named condition and recovery action |
+
+**Contrast check.** Using opaque sRGB relative luminance, ink on action is
+5.50:1, surface on action only 3.07:1. Keep ink on orange. Secondary on
+enclosure is 6.05:1. Plugin grey on surface is 2.61:1, so outline fins in ink.
+Focus blue against action is only 1.65:1. Keep a 2px light clearance around
+the key before the 3px blue ring (4.41:1 on enclosure). On black use a light
+ring, in forced colors use Highlight. Measure actual adjacent pairs at render
+time. Require 4.5:1 for text and 3:1 for meaningful edges and graphics.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -159,6 +211,26 @@ Allow one animated treatment per region. The status LED and meter occupy separat
 
 ## 5. Typography and copy
 
+**DS-1 / Astra license check, 2026-12-16.** The distribution copies for
+[Archivo](https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/OFL.txt)
+(Archivo Project Authors, 2020) and
+[IBM Plex Mono](https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/OFL.txt)
+(IBM, 2017) declare SIL OFL 1.1. The [official conditions](https://openfontlicense.org/open-font-license-official-text/)
+permit local bundling with software. Keep each font under OFL, include its
+copyright and full license in accessible notices with every copy, and never
+sell the fonts on their own. Respect the reserved name `Plex` for modifications.
+Do not imply endorsement. The checked Archivo notice lists no reserved name.
+
+**Bundle decision and follow-up.** Choose unmodified upstream files locally,
+Archivo variable covering 300-600 and IBM Plex Mono Regular and Medium.
+Keep the fallback stacks below, disable synthetic weights and remote loads.
+The HTML specimen embeds Latin WOFF2 with Fontsource notices (Archivo 5.3.1,
+Plex Mono 5.3.2). Those notices alone cannot verify app binaries. Before
+redistribution, pin source revisions and hashes, match each file to its own
+notice and naming terms, review any conversion or subsetting, verify offline
+installer contents, glyph fallback and rendered weights. Gui retains the
+distribution go-ahead after that check. No app fonts are added here.
+
 English only, including captions, stage names, specimen labels and accessible names. Use lowercase for controls and headings. Keep the exact §3.2 capitalization, proper names, filenames and technical abbreviations. Use uppercase layer names inside drawings only.
 
 - `--sans` is `"Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif`, variable 300–600. Build hierarchy with size and space.
@@ -186,6 +258,31 @@ Use 0.95 line height for large titles, 1.5 for body and footer, single-line rows
 
 ## 6. Custom pictograms
 
+**Owner DS-7b / 2026-12-16.** Gui personally approves every new drawing
+from screenshots before merge or entry into the shared inventory. This also
+covers the app icon and lockup. A set approval inferred from one example is
+insufficient. Record each filename, screenshot and Gui's decision on the PR.
+Recheck changed drawings. All candidates below are pending.
+
+**DS-7a / Astra, 2026-12-16.** The [review sheet](fruitboard-visual-reference.html#review)
+draws the [SVG sources](icons/) at 16 and 32px. Each name below is a file
+stem. Use the label as the action and the glyph as decoration. These projected
+transport drawings supersede the flat play and stop specimens for export audio.
+Keep play, pause and stop out of silent project facts.
+
+| Surface | Drawing assignment |
+| --- | --- |
+| Phase 7 export list and candidate review | `exports` audio file, `match` likely pair, `associate` manual link, `confirm` accept, `reject` decline, `replace` review replacement, `unlink` remove association only |
+| Phase 7 permission and recovery | `access` playback permission, `recheck` check again. Reuse folder, scan and alert for location, discovery and exceptions. Keep permission, decision and presence in separate text. |
+| Phase 7 confirmed player | `play` start or resume, `pause`, `stop`, `seek` position, `volume` level. Name the export before the controls. No autoplay. |
+| Phase 8 list and editor | `releases` sleeve for tab and album, `track` membership row, `order` sequence, `cover` release image, `notes` release notes, `archive` archived state, `ready` derived completion |
+| Phase 8 Project Detail | `versions` cluster, `current` master/current, `final` final selection, `merge` combine versions, `unmerge` restore, `branch` duplicate forward. Spell out album version separately. |
+| Phase 8 Board, Library and flags | `filter` criteria, `album-flag` membership, `genre` genre flag, `tag` ordinary tag. Keep all/any in text. `move` is the BW-5 card handle. |
+
+Use existing add, previous, next, up/down, search, back and history drawings
+for shared actions. Use words alone for save, cancel, remove cover, unarchive,
+validation, counts and time. Avoid separate glyphs for every status.
+
 Draw on `0 0 24 24` in `currentColor` with circles, rectangles, triangles and open paths. Use one stroke weight per icon, normally 2 px with round caps and joins. No emojis, stock library glyphs or brand assets. Mark icons beside labels `aria-hidden`. Supply an English `aria-label` for icon-only controls.
 
 | Set | Construction |
@@ -206,6 +303,27 @@ Display at 21 px on tabs, 19 in the rail, 22 on the black icon sheet and root ro
 Use §§4.3–4.5 for travel, hover, press, release, selection, focus, disabled behavior and sizing throughout.
 
 ### 7.1 Index tabs
+
+**Owner DS-2 / 2026-12-16.** Replace the four entries, number bindings and
+duplicate rail in the historical examples below with exactly six links in
+this order. The indices are figure labels. Show one current destination via
+`aria-current="page"`, filled target and projected fin. Do not use toggle
+semantics for routes.
+
+| Index | Destination | Subtitle and fin | Opens |
+| --- | --- | --- | --- |
+| 01 | Library | collection / `--nav-library #2e62d6` | Root-scoped browser |
+| 02 | Home | activity / `--nav-home #1d9e63` | Setup, resume links and LP-4 feed |
+| 03 | Plugin | explorer / `--nav-plugins #9a9a94` | Expanded saved Explorer using the selected Library root and existing subview |
+| 04 | Board | production / `--nav-board #ff4d00` | Workflow lanes |
+| 05 | Preferences | setup / `--nav-preferences #55554f` | In-window settings page |
+| 06 | Releases/Albums | sequence / `--nav-releases #7353a6` | RL-1 album index and ordered detail |
+
+Use lowercase display labels per section 5. Keep `releases/albums` one link,
+wrapping after the slash. Detail is contextual. Keep its origin current and
+return to that entry, or Library on direct entry. Never guess a project.
+No second navigation for Home or Preferences. The startup preference enum is
+a separate contract. No dead routes before their feature lands.
 
 | Key | Name | Mono subtitle | Fin |
 | --- | --- | --- | --- |
@@ -228,9 +346,20 @@ Use 40 px minimum height, 16 px horizontal padding, 2 px outline and 8 px icon g
 
 ### 7.4 Chassis key specimen
 
+**DS-3a / Astra, 2026-12-16.** Omit the six-key bank, all corner screws and
+the grille from the app at every width. The old examples here and in section 9
+are specimen-only. Put scan, search, missing and paging in Library, setup in
+Preferences. Keep the shallow projected contour and tick on working keys.
+Keep the exploded drawing in documentation only.
+
 Minimum height 48 px, outline 2 px, 10 px secondary mono sublabel. Map six keys to real operations. Scan opens Library and scans the current root. Previous and next move within the filtered projects. Search opens Library and focuses search. Missing toggles the missing-only filter. Setup opens Preferences. Disable unavailable actions. Shipping this row remains open.
 
 ### 7.5 Selection, switches and Fields
+
+**DS-4 and DS-5 / Astra, 2026-12-16.** Use the
+[overlay and keyboard rules](../review/visual-unification-guide/README.md#build-the-controls-once).
+The Preferences keyboard guide reflects implemented commands and native
+control behavior. Static key faces below cannot define bindings.
 
 - **Chips** use 38 px minimum height, 16 px horizontal padding, 2 px outline and `aria-pressed`. Use for all/present/missing, pattern selection and startup choice. Joined segments share a 2 px outline and dividers, 36 px minimum height, 12 px/550 type and 0.08em tracking.
 - **Root switch** uses a 54 × 30 px track, 2 px outline and 22 px ink thumb. Hover strengthens the outline from secondary to ink. Press toggles `aria-checked`. On moves the white thumb right over presence fill. Use `role="switch"` and the root name. The entire Switch Field activates once.
@@ -243,6 +372,10 @@ Minimum height 48 px, outline 2 px, 10 px secondary mono sublabel. Map six keys 
 ## 8. Components
 
 ### 8.1 Screen head
+
+**DS-12a / 2026-12-16.** Read "full path" below as the full distinguishing
+root-relative path allowed by the [guide](../review/visual-unification-guide/README.md).
+Never request an absolute device path for this heading.
 
 Use a 2 px bottom rule, lowercase screen title, 13.5 px secondary metadata with mono counts and right-aligned status tags. Under a project title, show the full path in 12.5 px mono.
 
@@ -294,6 +427,12 @@ Play and stop move only the visual cursor. Click or Space toggles a step on a **
 
 ### 8.9 Board
 
+**BW-4 and BW-5 / 2026-12-16.** The five lanes below illustrate seed stages.
+Use ranked, editable stages, per-lane pages and card-only movement in the
+[delivery guide](../review/visual-unification-guide/README.md#board).
+Advance follows the actual next stage. Keep the direct edit key available.
+The shipped Board has no concept tag.
+
 Use five joined inset lanes in §3.2 order, minimum height 300 px, 2 px shared frame, 16 px/500 headers, colored stage markers and mono counts. Each surface card has a 2 px outline, hard `0 3px 0` shadow, 14.5 px/550 name, folded project strip, 11 px mono time in FL, ten 8 px progress segments and an advance action. Progress represents workflow only.
 
 ### 8.10 Usage and distribution
@@ -316,6 +455,43 @@ For a control specimen, separate face, wall, shadow, construction copy and dimen
 
 ## 9. Screen composition
 
+**DS-8b / owner redesign mandate, 2026-12-16.** Retire the colorful Split
+Fruit direction for the installed app. Astra's new
+[master](identity/fruitboard.svg) and [small-size drawing](identity/fruitboard-small.svg)
+are one mark. A chamfered ceramic tile holds a tangerine fruit. A measured
+equator, meridian and center tick describe its curvature. The cobalt return
+makes the volume visible without shading. Use porcelain `#f6f6f2`, technical
+ink `#142e50`, tangerine `#ff672b`, cobalt `#2e62d6` and leaf `#73e0bc`.
+Keep these identity colors separate from workflow signals. The 16px grid drops
+the rear dashes and node for legibility at 16, 20 and 24px. Use the 128-unit
+master from 32px up. No lettering, shadow filter or alternate finish.
+
+After Gui's DS-7b review, use both optical sizes for the appropriate ICO
+entries and PNGs, including 48 and 256px. Check the installed shortcut,
+Explorer, taskbar and window at native sizes and Windows scaling before
+release. This drawing handoff leaves the packaged icon unchanged.
+
+**DS-8c / Astra, 2026-12-16.** See the
+[live-text lockup](fruitboard-visual-reference.html#review). Align a 32px
+master, lowercase `fruitboard` in Archivo 22/600 at -0.04em and `fb-01` in
+Plex Mono 12/500 on center, with 8px gaps and 8px clear space. The suffix
+uses burnt orange `#ae3600` (5.09:1 on enclosure). It identifies the model.
+Keep actual version and connection text separate. On narrow layouts wrap
+the suffix first, then the name as a unit. No ellipsis or duplicate Home
+link. Hide decorative imagery from speech and read the name once.
+
+**DS-2, DS-3a/b, DS-6a/b, RL-1 / 2026-12-16.** The table, hardware and
+viewport examples below are historical where they differ from 7.1 and the
+[revised layout](../review/visual-unification-guide/README.md#2-step-1--shell-navigation-and-surfaces).
+Use one in-window route for Preferences, one for Releases/Albums, and
+container-based Board tracks. No independent production windows.
+
+**DS-6a / Astra, 2026-12-16.** Launch at 900x600. Target 640x480 logical
+client pixels as the desktop host floor while preserving reflow at 320px.
+Use [Home activity](../review/visual-unification-guide/README.md#home-activity)
+for LP-4 and the [album index and sequence](../review/visual-unification-guide/README.md#releases-and-albums)
+for RL-1.
+
 Frame fixed working panels with `fruitboard fb-01`, orange model suffix, ready LED and a strip showing model, mode, root and version. In the enclosure specimen, inset 16 px screws 12 px from each corner with 2 px secondary rings, slots at 38° and 75% opacity. The grille uses 9 × 3 dots of 7 px with 6 px gaps at 28% ink. Neither responds to input.
 
 | Screen | Reading order |
@@ -336,6 +512,28 @@ Keep the interface English, quiet and read-only. Never add rotary knobs, encoder
 
 ## 11. Open questions
 
+**Historical list / owner decision batch, 2026-12-16.** The ten questions
+below are preserved for provenance. Use the December 16 IDs. The
+[December 15 questionnaire](../review/owner-open-questions-20261215.md)
+used DS-3b for the inspector, DS-4 for pattern preview and DS-5 for overlays.
+Those older labels do not authorize an inspector or pattern editing.
+
+| Original question | Current definition |
+| --- | --- |
+| 1 and 10 | DS-3a, section 7.4. Decorations and exploded controls stay in the sheet. DS-3b now governs the 48rem layout. |
+| 2 | DS-8a, section 3.1 |
+| 3 | DS-6a in guide step 1, DS-6b in revision 002 |
+| 4 and 5 | DS-4 overlays, DS-5 keyboard guide and DS-12a/b recovery in the [delivery guide](../review/visual-unification-guide/README.md) |
+| 6 and 7 | DS-7a/b in section 6, DS-8b/c in section 9 |
+| 8 | DS-1, section 5. File and distribution checks remain. |
+| 9 | DS-13 / Astra, 2026-12-16. Keep the permanent paths below. |
+
+Keep [fruitboard-design-system-reference.md](fruitboard-design-system-reference.md)
+for rules, [fruitboard-visual-reference.html](fruitboard-visual-reference.html)
+for drawings and [visual-unification-guide/README.md](../review/visual-unification-guide/README.md)
+for implementation and evidence. Revise in place to preserve inbound links.
+Keep revision dates inside the documents.
+
 Ten decisions remain for owner review.
 
 1. Which physical details ship in the app, including the six keys, screws and grille?
@@ -351,9 +549,15 @@ Ten decisions remain for owner review.
 
 ## 12. Product mapping
 
+**Superseded / owner DS-2 and RL-1, 2026-12-16.** Section 7.1 replaces
+the old product map below. The [guide](../review/visual-unification-guide/README.md)
+defines Home activity, contextual Detail and the release journey.
+
 The brief identifies four existing areas. Library maps to the browser, Project detail to the rack and mixer, Plugin Explorer to usage bars, and Preferences to Fields. The Board lane treatment and BPM analytics remain two separately tagged concepts. The proposed visual system replaces the generic dark shell, Segoe UI, Cascadia and Lucide with the enclosure, §5 type and §6 pictograms.
 
 ## 13. Sources and exclusions
+
+**DS-1 / 2026-12-16.** Section 5 updates the draft font note below.
 
 | # | Source | What was taken | What was NOT taken |
 | --- | --- | --- | --- |
