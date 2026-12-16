@@ -720,9 +720,7 @@ describe("createNativeBoardAdapter", () => {
       data: cleared,
     });
     const adapter = createNativeBoardAdapter({ invoke });
-    await expect(adapter.setProgress("file-1", null)).resolves.toEqual(
-      cleared,
-    );
+    await expect(adapter.setProgress("file-1", null)).resolves.toEqual(cleared);
     expect(invoke).toHaveBeenCalledExactlyOnceWith(SET_BOARD_PROGRESS_COMMAND, {
       request: {
         schemaVersion: 1,
