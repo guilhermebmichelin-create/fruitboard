@@ -419,6 +419,36 @@ component memory only and never persist. See the
 authority review; complete installed end-to-end playback evidence with the
 custom controls remains a Phase 7 exit-gate item (A8).
 
+Phase 7 unavailable-file recovery (issue #508, migration 024) completes the
+export presence model without adding any path authority (A1): recovery is
+re-observation through the existing enumeration service inside an enabled,
+qualified local-NTFS root — never a filesystem search, never an arbitrary
+replacement path, and no new command accepts a path, locator, or filename.
+A completed authoritative enumeration writes `present`/`missing` (unseen
+`offline`/`permission_denied` rows also become `missing`, so no location can
+be stuck unavailable after a successful check), while root-level `Denied`
+and `RootUnavailable` outcomes stamp only the reason-shaped
+`permission_denied`/`offline` presence on previously-present rows and never
+claim absence; partial, cancelled, and stale-fenced runs (root
+generation/configuration revision is captured before traversal and
+revalidated in the storage transaction) write nothing. Missing, playback
+failure, root disable/removal, and restart never delete `exported_audio`,
+`export_association`, or a manual decision (A3): root removal detaches
+locations, association removal deletes only that row, and a same-path
+replacement with a different identity still requires explicit
+re-confirmation before replay while the historical association and detached
+history stay visible. Presence and its `presence_since_at_ms` stamp are
+device-local and excluded from logs/diagnostics (fixed codes only; the
+`SafeDiagnostic` relative-audio-path regressions cover this surface) and
+from any syncable media path field. Restart preserves presence and
+decisions but restores no playback: sessions and tokens remain ephemeral
+native state (A8). The residual same-identity in-place-change and
+already-buffered-audio risks are those documented for the protocol slice
+above; detected changes still stop playback with fixed copy and require
+fresh authorization. See the
+[unavailable-file recovery design](docs/review/phase7-export-recovery-508/README.md)
+and its native authority review.
+
 Malformed command input is rejected before use-case work and is never copied to
 logs. Native operations run inside the command panic boundary, while unknown
 failures become the fixed `internal` response. The renderer accepts only the six

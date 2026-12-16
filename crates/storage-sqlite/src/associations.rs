@@ -311,6 +311,7 @@ pub struct ExportAssociationSummary {
     pub replaces_association_id: Option<String>,
     pub fingerprint: String,
     pub presence: ExportPresence,
+    pub presence_since_at_ms: i64,
     pub retired: bool,
     pub ambiguous_hardlink: bool,
     pub replacement: Option<ExportAssociationReplacement>,
@@ -415,6 +416,7 @@ struct SubjectLocation {
     identity_volume_serial: String,
     identity_file_id: String,
     presence: ExportPresence,
+    presence_since_at_ms: i64,
     retired: bool,
     ambiguous_hardlink: bool,
     root_authorized: bool,
@@ -705,7 +707,7 @@ fn load_subject_location(
             "SELECT el.id, el.byte_size, el.modified_at_ns,
                     el.identity_volume_serial, el.identity_file_id,
                     el.presence, el.retired_at_ms, el.ambiguous_hardlink,
-                    sr.enabled, sr.mode
+                    sr.enabled, sr.mode, el.presence_since_at_ms
              FROM export_location AS el
              LEFT JOIN scan_root AS sr ON sr.id = el.scan_root_id
              WHERE el.exported_audio_id = ?1
@@ -727,6 +729,7 @@ fn load_subject_location(
                     row.get::<_, i64>(7)?,
                     row.get::<_, Option<i64>>(8)?,
                     row.get::<_, Option<String>>(9)?,
+                    row.get::<_, i64>(10)?,
                 ))
             },
         )
@@ -743,6 +746,7 @@ fn load_subject_location(
         ambiguous,
         root_enabled,
         root_mode,
+        presence_since_at_ms,
     ) = row;
     if ambiguous != 0 && ambiguous != 1 {
         return Err(StorageError::InvalidSchema);
@@ -752,6 +756,7 @@ fn load_subject_location(
         identity_volume_serial: volume,
         identity_file_id: file_id,
         presence: ExportPresence::parse(&presence)?,
+        presence_since_at_ms,
         retired: retired_at_ms.is_some(),
         ambiguous_hardlink: ambiguous == 1,
         root_authorized: root_enabled == Some(1) && root_mode.as_deref() == Some("local_ntfs"),
@@ -1573,6 +1578,7 @@ fn build_summary(
         replaces_association_id: row.replaces_association_id.clone(),
         fingerprint: subject.fingerprint,
         presence: subject.presence,
+        presence_since_at_ms: subject.presence_since_at_ms,
         retired: subject.retired,
         ambiguous_hardlink: subject.ambiguous_hardlink,
         replacement,
@@ -4271,5 +4277,80 @@ mod tests {
             database.load_export_playback_subject(""),
             Err(StorageError::InvalidSchema)
         ));
+    }
+
+    #[test]
+    fn unavailable_presence_surfaces_in_summary_without_touching_decisions() {
+        // Issue #508: offline/permission_denied stamps and their timestamps
+        // surface in the association read model, while the manual decision
+        // and its provenance stay exactly as recorded.
+        let (_directory, mut database, root) = setup();
+        let exports = [observation(r"Albums\Exports\Song.wav", "11", 2_000_000)];
+        database
+            .apply_export_enumeration(&root.id, &exports, 1_000)
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let page = database
+            .list_project_export_associations("project-a", 10, None)
+            .unwrap();
+        let suggested = find_by_filename(&page, "Song.wav").clone();
+        assert_eq!(suggested.presence, ExportPresence::Present);
+        assert_eq!(suggested.presence_since_at_ms, 1_000);
+        let confirmed = database
+            .confirm_export_association(&suggested.id, &suggested.fingerprint, 3_000)
+            .unwrap();
+        assert_eq!(
+            confirmed.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+
+        let execution = database.scan_root_execution(&root.id).unwrap();
+        let fence = crate::ExportEnumerationFence {
+            generation: execution.generation,
+            configuration_revision: execution.configuration_revision,
+        };
+        let stamped = database
+            .apply_export_unavailable_outcome(
+                &root.id,
+                crate::ExportUnavailableOutcome::Offline,
+                4_000,
+                fence,
+            )
+            .unwrap();
+        assert_eq!(stamped.stamped, 1);
+
+        let page = database
+            .list_project_export_associations("project-a", 10, None)
+            .unwrap();
+        let offline = find_by_filename(&page, "Song.wav");
+        assert_eq!(offline.presence, ExportPresence::Offline);
+        assert_eq!(offline.presence_since_at_ms, 4_000);
+        assert_eq!(
+            offline.playback_gate,
+            ExportAssociationPlaybackGate::SubjectUnavailable
+        );
+        assert_eq!(offline.state, ExportAssociationState::Confirmed);
+        assert_eq!(offline.manual_override_at_ms, Some(3_000));
+        assert_eq!(
+            offline.manual_provenance.as_ref().map(|p| p.decided_at_ms),
+            Some(3_000)
+        );
+
+        // Recovery through a completed enumeration restores playback
+        // eligibility by itself; the decision row is never rewritten.
+        database
+            .apply_export_enumeration(&root.id, &exports, 5_000)
+            .unwrap();
+        let page = database
+            .list_project_export_associations("project-a", 10, None)
+            .unwrap();
+        let restored = find_by_filename(&page, "Song.wav");
+        assert_eq!(restored.presence, ExportPresence::Present);
+        assert_eq!(restored.presence_since_at_ms, 5_000);
+        assert_eq!(
+            restored.playback_gate,
+            ExportAssociationPlaybackGate::ConfirmedCurrent
+        );
+        assert_eq!(restored.manual_override_at_ms, Some(3_000));
     }
 }

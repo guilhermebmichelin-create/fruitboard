@@ -106,6 +106,7 @@ export interface ExportAssociationSummary {
   readonly replacesAssociationId: string | null;
   readonly fingerprint: string;
   readonly presence: ExportPresence;
+  readonly presenceSinceAtMs: number;
   readonly retired: boolean;
   readonly ambiguousHardlink: boolean;
   readonly replacement: ExportAssociationReplacement | null;
@@ -202,7 +203,36 @@ export class ExportAssociationsError extends Error {
   }
 }
 
+export type ExportEnumerationOutcomeCode =
+  | "complete"
+  | "partial"
+  | "denied"
+  | "root_unavailable"
+  | "cancelled"
+  | "resource_limit"
+  | "sink_failed"
+  | "invalid"
+  | "unsupported_filesystem";
+
+/**
+ * Path-free result of one authorized export re-observation inside an
+ * already enabled root (issue #508). Counts only; no locator, filename,
+ * or raw OS detail is exposed.
+ */
+export interface EnumerateExportsResult {
+  readonly outcome: ExportEnumerationOutcomeCode;
+  readonly authoritative: boolean;
+  readonly created: number;
+  readonly updated: number;
+  readonly replaced: number;
+  readonly restored: number;
+  readonly missingMarked: number;
+  readonly offlineMarked: number;
+  readonly permissionDeniedMarked: number;
+}
+
 export interface ExportAssociationsAdapter {
+  enumerateExports(rootId: string): Promise<EnumerateExportsResult>;
   listProjectAssociations(
     projectFileId: string,
     cursor: string | null,
@@ -618,6 +648,7 @@ export function parseExportAssociationSummary(
     "replacesAssociationId",
     "fingerprint",
     "presence",
+    "presenceSinceAtMs",
     "retired",
     "ambiguousHardlink",
     "replacement",
@@ -737,6 +768,7 @@ export function parseExportAssociationSummary(
     replacesAssociationId,
     fingerprint: asFingerprint(record["fingerprint"]),
     presence: parseEnum(record["presence"], presences),
+    presenceSinceAtMs: asTimestamp(record["presenceSinceAtMs"]),
     retired: asBoolean(record["retired"]),
     ambiguousHardlink: asBoolean(record["ambiguousHardlink"]),
     replacement,
@@ -928,6 +960,54 @@ export function parseListCandidatesResponse(
   exactKeys(record, ["rootId", "page"]);
   if (record["rootId"] !== expectedRootId) throw new Error("Wrong root.");
   return parseExportCandidatePage(record["page"]);
+}
+
+const enumerationOutcomes = new Set([
+  "complete",
+  "partial",
+  "denied",
+  "root_unavailable",
+  "cancelled",
+  "resource_limit",
+  "sink_failed",
+  "invalid",
+  "unsupported_filesystem",
+] as const);
+
+export function parseEnumerateExportsResult(
+  expectedRootId: string,
+  value: unknown,
+): EnumerateExportsResult {
+  const record = asRecord(value);
+  exactKeys(record, [
+    "rootId",
+    "outcome",
+    "authoritative",
+    "created",
+    "updated",
+    "replaced",
+    "restored",
+    "missingMarked",
+    "offlineMarked",
+    "permissionDeniedMarked",
+  ]);
+  if (record["rootId"] !== expectedRootId) throw new Error("Wrong root.");
+  const outcome = parseEnum(record["outcome"], enumerationOutcomes);
+  const authoritative = asBoolean(record["authoritative"]);
+  if (authoritative !== (outcome === "complete")) {
+    throw new Error("Inconsistent enumeration outcome.");
+  }
+  return {
+    outcome,
+    authoritative,
+    created: asSafeInteger(record["created"], 0),
+    updated: asSafeInteger(record["updated"], 0),
+    replaced: asSafeInteger(record["replaced"], 0),
+    restored: asSafeInteger(record["restored"], 0),
+    missingMarked: asSafeInteger(record["missingMarked"], 0),
+    offlineMarked: asSafeInteger(record["offlineMarked"], 0),
+    permissionDeniedMarked: asSafeInteger(record["permissionDeniedMarked"], 0),
+  };
 }
 
 const isNativeErrorCode = (

@@ -311,7 +311,10 @@ mod tests {
         // Real upgrade: pre-migration backup exists, legacy root survives,
         // and no grant exists until explicitly recorded.
         let mut database = Database::open(directory.path()).expect("upgraded database");
-        assert_eq!(database.schema_version().expect("schema version"), 23);
+        assert_eq!(
+            database.schema_version().expect("schema version"),
+            MIGRATIONS.len()
+        );
         let backups: Vec<_> = std::fs::read_dir(directory.path().join("storage/backups"))
             .expect("backups directory")
             .collect();
@@ -332,7 +335,10 @@ mod tests {
         let recovered_directory = TestDirectory::new("media-grant-recovered");
         let recovered =
             Database::recover_to(&backup, recovered_directory.path()).expect("recovery succeeds");
-        assert_eq!(recovered.schema_version().expect("schema version"), 23);
+        assert_eq!(
+            recovered.schema_version().expect("schema version"),
+            MIGRATIONS.len()
+        );
         assert_eq!(
             recovered
                 .scan_root_media_grant(&root_id)

@@ -505,6 +505,14 @@ mod tests {
             "bounce.WAV",
             "master.FLAC",
             "rough.MP3",
+            // Issue #508 defense in depth: presence/recovery diagnostics must
+            // never retain fragments of relative audio locators either.
+            "exports/my bounce.wav",
+            "My Exports\\Bounce Mix.FlAc",
+            "open failed for exports\\bounce.WAV (retry)",
+            r"\\server\share\bounce.mp3",
+            "C:exports\\bounce.wav",
+            "exports/bounce.wav?token=abc123",
         ] {
             assert_eq!(
                 SafeDiagnostic::new(value).as_str(),

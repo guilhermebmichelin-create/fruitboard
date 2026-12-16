@@ -50,7 +50,13 @@ type PickerState =
     };
 
 type RowAction =
-  "confirm" | "reject" | "remove" | "reconfirm" | "manual" | "recompute";
+  | "confirm"
+  | "reject"
+  | "remove"
+  | "reconfirm"
+  | "manual"
+  | "recompute"
+  | "check";
 
 type ActionState =
   | { readonly kind: "idle" }
@@ -134,6 +140,57 @@ function presenceLabel(presence: ExportAssociationSummary["presence"]): string {
   }
 }
 
+/** Presence meta line; non-present states carry when they began (issue #508). */
+function presenceMetaText(item: ExportAssociationSummary): string {
+  const label = presenceLabel(item.presence);
+  return item.presence === "present"
+    ? label
+    : `${label} since ${formatUtc(item.presenceSinceAtMs)}`;
+}
+
+function stillPresenceWord(
+  presence: ExportAssociationSummary["presence"],
+): string {
+  switch (presence) {
+    case "missing":
+      return "missing";
+    case "offline":
+      return "offline";
+    case "permission_denied":
+      return "inaccessible";
+    case "present":
+      return "present";
+  }
+}
+
+function confirmedPresenceNote(
+  presence: ExportAssociationSummary["presence"],
+): string | null {
+  switch (presence) {
+    case "present":
+      return null;
+    case "missing":
+      return "This export is missing. Your confirmed association and decision are kept. Fruitboard does not search for it elsewhere. Use Check again after the file is back in this folder.";
+    case "offline":
+      return "This export is offline or unavailable right now. Your confirmed association and decision are kept.";
+    case "permission_denied":
+      return "Access to this export was denied at the last check. Your confirmed association and decision are kept. Check the folder access in Preferences, then use Check again.";
+  }
+}
+
+function suggestionPresenceNote(item: ExportAssociationSummary): string | null {
+  if (item.retired || item.presence === "missing") {
+    return "This suggested file is no longer present. It stays in history and cannot be confirmed until it is available again.";
+  }
+  if (item.presence === "offline") {
+    return "This suggested file is offline right now. It stays in history and cannot be confirmed until it is available again.";
+  }
+  if (item.presence === "permission_denied") {
+    return "Access to this suggested file was denied at the last check. It stays in history and cannot be confirmed until it is available again.";
+  }
+  return null;
+}
+
 function formatLabel(format: ExportCandidateSummary["format"]): string {
   return format.toUpperCase();
 }
@@ -187,6 +244,8 @@ function actionErrorCopy(action: RowAction, error: unknown): string {
       return "The export could not be associated. Try again.";
     case "recompute":
       return "Likely matches could not be checked. Try again.";
+    case "check":
+      return "This folder could not be checked again. Your associations were not changed.";
   }
 }
 
@@ -382,6 +441,7 @@ export function ExportAssociationsPanel({
   const playbackSequence = useRef(0);
   const activeSessionId = useRef<string | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const latestItemsRef = useRef<readonly ExportAssociationSummary[]>([]);
   const selectRef = useRef<HTMLSelectElement | null>(null);
   const { prepareFocus, cancelPendingFocus } = useFocusAfterCommit();
 
@@ -447,10 +507,37 @@ export function ExportAssociationsPanel({
         );
       }
       try {
-        const page = await adapter.listProjectAssociations(projectFileId, null);
+        let page = await adapter.listProjectAssociations(projectFileId, null);
         if (!mounted.current || sequence !== requestSequence.current) {
           return false;
         }
+        // Preserve-refresh keeps every page the user already loaded:
+        // re-fetching only page one would silently drop cards loaded via
+        // Load more, and post-action announcements could no longer read
+        // their updated state. Bounded by the previously loaded count.
+        const targetCount = preserve ? latestItemsRef.current.length : 0;
+        while (
+          preserve &&
+          page.items.length < targetCount &&
+          page.hasMore &&
+          page.nextCursor !== null
+        ) {
+          const next = await adapter.listProjectAssociations(
+            projectFileId,
+            page.nextCursor,
+          );
+          if (!mounted.current || sequence !== requestSequence.current) {
+            return false;
+          }
+          const merged = [...page.items, ...next.items];
+          page = {
+            items: merged,
+            nextCursor: next.nextCursor,
+            hasMore: next.hasMore,
+          };
+          if (merged.length === 0 || next.items.length === 0) break;
+        }
+        latestItemsRef.current = page.items;
         setState({
           kind: "ready",
           page,
@@ -497,6 +584,7 @@ export function ExportAssociationsPanel({
     try {
       const next = await adapter.listProjectAssociations(projectFileId, cursor);
       if (!mounted.current || sequence !== requestSequence.current) return;
+      latestItemsRef.current = [...state.page.items, ...next.items];
       setState((current) =>
         current.kind === "ready"
           ? {
@@ -848,6 +936,118 @@ export function ExportAssociationsPanel({
     }
   };
 
+  // Authorized re-observation only (issue #508, A1): re-enumerate exports
+  // inside this project's already enabled root through the native service.
+  // No filesystem search, no path argument, no association rewrite; the
+  // refreshed read model alone decides recovered/still-unavailable copy.
+  const checkAgain = async (
+    item: ExportAssociationSummary,
+    kind: "subject" | "replacement",
+  ) => {
+    if (adapter === undefined || actionState.kind === "working") return;
+    const sequence = ++actionSequence.current;
+    const request = prepareFocus();
+    const filename = channelLabel(item.exportDisplayFilename);
+    const beforeById = new Map(
+      latestItemsRef.current.map((entry) => [entry.id, entry] as const),
+    );
+    setActionError(null);
+    setActionState({
+      kind: "working",
+      associationId: item.id,
+      action: "check",
+      message: `Checking this folder again for ${filename}...`,
+    });
+    setAnnouncement(
+      `Checking this folder again for ${filename}. Your associations are kept.`,
+    );
+    try {
+      const result = await adapter.enumerateExports(rootId);
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      const refreshed = await refreshAfterAction();
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      const nowItem = latestItemsRef.current.find(
+        (entry) => entry.id === item.id,
+      );
+      const focusAfterCheck = (): HTMLElement | null =>
+        buttonRefs.current.get(`${item.id}:check`) ??
+        (kind === "replacement"
+          ? buttonRefs.current.get(`${item.id}:reconfirm`)
+          : item.state === "suggested"
+            ? buttonRefs.current.get(`${item.id}:confirm`)
+            : buttonRefs.current.get(`${item.id}:remove`)) ??
+        focusHeading();
+      if (!refreshed) {
+        setAnnouncement(
+          "The folder was checked again, but the list could not be refreshed. Reopen the section to review the latest state.",
+        );
+      } else if (nowItem === undefined) {
+        setAnnouncement(
+          `${filename} could not be confirmed in the refreshed list. Refresh the section to review the latest state.`,
+        );
+      } else if (
+        !result.authoritative &&
+        result.outcome !== "denied" &&
+        result.outcome !== "root_unavailable"
+      ) {
+        setAnnouncement(
+          `The check could not complete. ${filename} is unchanged in the list. Your associations are kept.`,
+        );
+      } else if (kind === "replacement") {
+        const replacementPresence =
+          nowItem?.replacement?.replacementPresence ??
+          item.replacement?.replacementPresence ??
+          "missing";
+        setAnnouncement(
+          replacementPresence === "present"
+            ? `${filename} replacement is present again. Use Re-confirm replacement when you are ready.`
+            : `${filename} replacement is still ${stillPresenceWord(replacementPresence)}. Your associations are kept.`,
+        );
+      } else {
+        const recovered = latestItemsRef.current.filter(
+          (entry) =>
+            entry.presence === "present" &&
+            (beforeById.get(entry.id)?.presence ?? "present") !== "present",
+        );
+        const actedRecovered = nowItem?.presence === "present";
+        const still = stillPresenceWord(nowItem?.presence ?? item.presence);
+        const keptCopy =
+          item.state === "suggested"
+            ? "It stays a suggestion and nothing was confirmed automatically."
+            : "Your association and decision are kept.";
+        if (actedRecovered && recovered.length <= 1) {
+          setAnnouncement(
+            `${filename} is present again. Your association is unchanged.`,
+          );
+        } else if (actedRecovered) {
+          const others = recovered.length - 1;
+          setAnnouncement(
+            `${filename} is present again, along with ${others} other ${others === 1 ? "export" : "exports"}. Your associations are unchanged.`,
+          );
+        } else if (recovered.length > 0) {
+          setAnnouncement(
+            `${filename} is still ${still}. ${recovered.length} other ${recovered.length === 1 ? "export is" : "exports are"} present again. ${keptCopy}`,
+          );
+        } else {
+          setAnnouncement(`${filename} is still ${still}. ${keptCopy}`);
+        }
+      }
+      request(
+        focusAfterCheck,
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    } catch (error) {
+      if (!mounted.current || actionSequence.current !== sequence) return;
+      setActionState({ kind: "idle" });
+      setActionError(actionErrorCopy("check", error));
+      request(
+        () => buttonRefs.current.get(`${item.id}:check`) ?? focusHeading(),
+        () => mounted.current && actionSequence.current === sequence,
+      );
+    }
+  };
+
   const runAssociationAction = async (
     item: ExportAssociationSummary,
     action: RowAction,
@@ -1153,6 +1353,7 @@ export function ExportAssociationsPanel({
                     disabled={disabled}
                     item={item}
                     key={item.id}
+                    onCheck={(entry) => void checkAgain(entry, "replacement")}
                     onReconfirm={(entry) =>
                       void runAssociationAction(entry, "reconfirm")
                     }
@@ -1177,6 +1378,7 @@ export function ExportAssociationsPanel({
                     disabled={disabled}
                     item={item}
                     key={item.id}
+                    onCheck={(entry) => void checkAgain(entry, "subject")}
                     onConfirm={(entry) =>
                       void runAssociationAction(entry, "confirm")
                     }
@@ -1212,6 +1414,14 @@ export function ExportAssociationsPanel({
                       {provenanceText(item) ?? "Confirmed"} | Origin:{" "}
                       {originLabel(item.origin)}
                     </p>
+                    <p className="export-associations__meta">
+                      {presenceMetaText(item)}
+                    </p>
+                    {confirmedPresenceNote(item.presence) !== null && (
+                      <p className="export-associations__note">
+                        {confirmedPresenceNote(item.presence)}
+                      </p>
+                    )}
                     <p className="export-associations__note">
                       Removing this association deletes only the association
                       record. The audio file is not changed or deleted.
@@ -1259,6 +1469,22 @@ export function ExportAssociationsPanel({
                       ))}
                     {playbackNotice?.associationId === item.id && (
                       <PlaybackNoticeText notice={playbackNotice} />
+                    )}
+                    {item.presence !== "present" && (
+                      <button
+                        aria-label={`Check again for ${channelLabel(item.exportDisplayFilename)} in this folder`}
+                        className="library-button library-button--secondary"
+                        disabled={disabled}
+                        onClick={() => void checkAgain(item, "subject")}
+                        ref={(button) => {
+                          const key = `${item.id}:check`;
+                          if (button === null) buttonRefs.current.delete(key);
+                          else buttonRefs.current.set(key, button);
+                        }}
+                        type="button"
+                      >
+                        Check again
+                      </button>
                     )}
                     <button
                       aria-label={`Remove association ${channelLabel(item.exportDisplayFilename)}`}
@@ -1565,12 +1791,14 @@ function EvidenceBlock({ item }: { readonly item: ExportAssociationSummary }) {
 function SuggestionCard({
   item,
   disabled,
+  onCheck,
   onConfirm,
   onReject,
   buttonReferences,
 }: {
   readonly item: ExportAssociationSummary;
   readonly disabled: boolean;
+  readonly onCheck: (item: ExportAssociationSummary) => void;
   readonly onConfirm: (item: ExportAssociationSummary) => void;
   readonly onReject: (item: ExportAssociationSummary) => void;
   readonly buttonReferences: MutableRefObject<Map<string, HTMLButtonElement>>;
@@ -1591,6 +1819,22 @@ function SuggestionCard({
       </p>
       <EvidenceBlock item={item} />
       <div className="export-associations__actions">
+        {item.presence !== "present" && !item.retired && (
+          <button
+            aria-label={`Check again for ${filename} in this folder`}
+            className="library-button library-button--secondary"
+            disabled={disabled}
+            onClick={() => onCheck(item)}
+            ref={(button) => {
+              const key = `${item.id}:check`;
+              if (button === null) buttonReferences.current.delete(key);
+              else buttonReferences.current.set(key, button);
+            }}
+            type="button"
+          >
+            Check again
+          </button>
+        )}
         <button
           aria-label={`Confirm association ${filename}`}
           className="library-button library-button--primary"
@@ -1620,10 +1864,9 @@ function SuggestionCard({
           Reject association
         </button>
       </div>
-      {(item.retired || item.presence !== "present") && (
+      {suggestionPresenceNote(item) !== null && (
         <p className="export-associations__note">
-          This suggested file is no longer present. It stays in history and
-          cannot be confirmed until it is available again.
+          {suggestionPresenceNote(item)}
         </p>
       )}
     </li>
@@ -1676,11 +1919,13 @@ function ReplacementDetails({
 function ReconfirmationCard({
   item,
   disabled,
+  onCheck,
   onReconfirm,
   buttonReferences,
 }: {
   readonly item: ExportAssociationSummary;
   readonly disabled: boolean;
+  readonly onCheck: (item: ExportAssociationSummary) => void;
   readonly onReconfirm: (item: ExportAssociationSummary) => void;
   readonly buttonReferences: MutableRefObject<Map<string, HTMLButtonElement>>;
 }) {
@@ -1710,6 +1955,23 @@ function ReconfirmationCard({
         authorized for the replacement until you explicitly re-confirm its
         changed identity/fingerprint.
       </p>
+      {replacement.reconfirmedByAssociationId === null &&
+        replacement.replacementPresence !== "present" && (
+          <button
+            aria-label={`Check again for ${filename} in this folder`}
+            className="library-button library-button--secondary"
+            disabled={disabled}
+            onClick={() => onCheck(item)}
+            ref={(button) => {
+              const key = `${item.id}:check`;
+              if (button === null) buttonReferences.current.delete(key);
+              else buttonReferences.current.set(key, button);
+            }}
+            type="button"
+          >
+            Check again
+          </button>
+        )}
       {replacement.reconfirmedByAssociationId === null ? (
         <button
           aria-label={`Re-confirm replacement ${filename}`}

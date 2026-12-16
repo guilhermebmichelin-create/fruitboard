@@ -13,7 +13,9 @@ use crate::storage_failed;
 use crate::{decode_request, invalid_request};
 use fruitboard_storage::{Database, ExportCandidatePage};
 #[cfg(feature = "media-enumeration")]
-use fruitboard_storage::{ExportApplySummary, StorageError};
+use fruitboard_storage::{
+    ExportApplySummary, ExportEnumerationFence, ExportUnavailableOutcome, StorageError,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 #[cfg(feature = "media-enumeration")]
@@ -56,6 +58,8 @@ pub(crate) struct EnumerateExportsResponse {
     replaced: usize,
     restored: usize,
     missing_marked: usize,
+    offline_marked: usize,
+    permission_denied_marked: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -116,7 +120,7 @@ impl Service {
             ));
         }
         let _running = RunningGuard(&self.running);
-        let canonical_path = {
+        let (canonical_path, fence) = {
             let database = self.database.lock().map_err(|_| storage_failed())?;
             let root = database
                 .list_scan_roots()
@@ -132,7 +136,18 @@ impl Service {
                     DiagnosticCode::MediaRootNotAuthorized,
                 ));
             }
-            root.canonical_path
+            // Capture the freshness fence before traversal (issue #508): the
+            // storage transaction revalidates generation/configuration
+            // revision, so a run started before a root disable/removal/
+            // re-enable or configuration change writes nothing.
+            let execution = database
+                .scan_root_execution(&request.root_id)
+                .map_err(|_| storage_failed())?;
+            let fence = ExportEnumerationFence {
+                generation: execution.generation,
+                configuration_revision: execution.configuration_revision,
+            };
+            (root.canonical_path, fence)
         };
         let mut port = fruitboard_media_enumeration::WindowsFilesystemPort::new();
         let mut progress = fruitboard_media_enumeration::NoProgress;
@@ -145,6 +160,36 @@ impl Service {
         );
         let outcome = result.outcome();
         if !result.is_authoritative() {
+            // Issue #508: root-level denied/unavailable outcomes record why
+            // exports could not be checked by stamping permission_denied /
+            // offline presence. They never mark anything missing, and every
+            // other non-authoritative outcome (partial/cancelled/limit/…)
+            // writes nothing at all.
+            let unavailable = match outcome {
+                fruitboard_media_enumeration::ExportEnumerationOutcome::Denied => {
+                    Some(ExportUnavailableOutcome::PermissionDenied)
+                }
+                fruitboard_media_enumeration::ExportEnumerationOutcome::RootUnavailable => {
+                    Some(ExportUnavailableOutcome::Offline)
+                }
+                _ => None,
+            };
+            let (offline_marked, permission_denied_marked) = match unavailable {
+                Some(kind) => {
+                    let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
+                    let summary = {
+                        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+                        database
+                            .apply_export_unavailable_outcome(&request.root_id, kind, now_ms, fence)
+                            .map_err(map_storage_apply_error)?
+                    };
+                    match kind {
+                        ExportUnavailableOutcome::Offline => (summary.stamped, 0),
+                        ExportUnavailableOutcome::PermissionDenied => (0, summary.stamped),
+                    }
+                }
+                None => (0, 0),
+            };
             return Ok(EnumerateExportsResponse {
                 root_id: request.root_id,
                 outcome: outcome.as_code(),
@@ -154,6 +199,8 @@ impl Service {
                 replaced: 0,
                 restored: 0,
                 missing_marked: 0,
+                offline_marked,
+                permission_denied_marked,
             });
         }
         let observations: Vec<fruitboard_storage::ExportObservation> = result
@@ -191,7 +238,7 @@ impl Service {
         let summary = {
             let mut database = self.database.lock().map_err(|_| storage_failed())?;
             database
-                .apply_export_enumeration(&request.root_id, &observations, now_ms)
+                .apply_export_enumeration_fenced(&request.root_id, &observations, now_ms, fence)
                 .map_err(map_storage_apply_error)?
         };
         Ok(response_from_summary(
@@ -251,6 +298,8 @@ fn response_from_summary(
         replaced: summary.replaced,
         restored: summary.restored,
         missing_marked: summary.missing_marked,
+        offline_marked: 0,
+        permission_denied_marked: 0,
     }
 }
 
@@ -582,8 +631,9 @@ mod tests {
             other => panic!("expected busy envelope: {other:?}"),
         }
 
-        // A missing root path yields a fixed non-authoritative outcome and
-        // must leave committed rows untouched (never mark them missing).
+        // A missing root path yields a fixed non-authoritative outcome that
+        // stamps offline presence (issue #508) but never marks the export
+        // missing and never touches the audio bytes.
         let moved_root = directory.path().join("projects-moved");
         fs::rename(&project_root, &moved_root).unwrap();
         let (commands, _logs) = runtime();
@@ -602,18 +652,20 @@ mod tests {
                     0
                 );
                 assert_eq!(data.missing_marked, 0);
+                assert_eq!(data.offline_marked, 1);
+                assert_eq!(data.permission_denied_marked, 0);
             }
             other => panic!("unexpected non-authoritative response: {other:?}"),
         }
-        let still_present: bool = database
+        let now_offline: bool = database
             .lock()
             .unwrap()
             .list_export_candidates(&root.id, 10, None)
             .unwrap()
             .items
             .first()
-            .is_some_and(|item| item.presence == fruitboard_storage::ExportPresence::Present);
-        assert!(still_present);
+            .is_some_and(|item| item.presence == fruitboard_storage::ExportPresence::Offline);
+        assert!(now_offline);
         assert_eq!(fs::read(moved_root.join("bounce.wav")).unwrap(), bytes);
         fs::rename(&moved_root, &project_root).unwrap();
         let read_policy = database
@@ -623,10 +675,38 @@ mod tests {
             .unwrap()
             .items[0]
             .content_read_policy;
-        assert_ne!(
+        assert_eq!(
             read_policy,
-            fruitboard_storage::ExportContentReadPolicy::RefusedAmbiguousHardlink
+            fruitboard_storage::ExportContentReadPolicy::RefusedNotPresent
         );
+
+        // Checking again after the root is restored recovers the export to
+        // present through one authoritative enumeration.
+        let recovered = handle_enumerate_exports(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1, "rootId": root.id})),
+            6_000,
+        );
+        match recovered {
+            CommandEnvelope::Ok { data, .. } => {
+                assert!(data.authoritative);
+                assert_eq!(data.outcome, "complete");
+                assert_eq!(data.restored, 1);
+                assert_eq!(data.missing_marked, 0);
+            }
+            other => panic!("unexpected recovery response: {other:?}"),
+        }
+        let restored_present: bool = database
+            .lock()
+            .unwrap()
+            .list_export_candidates(&root.id, 10, None)
+            .unwrap()
+            .items
+            .first()
+            .is_some_and(|item| item.presence == fruitboard_storage::ExportPresence::Present);
+        assert!(restored_present);
+        assert_eq!(fs::read(audio).unwrap(), bytes);
 
         // Disabled roots and malformed list requests fail with fixed codes.
         {
