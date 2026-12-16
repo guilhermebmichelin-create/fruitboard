@@ -634,10 +634,12 @@ Status: **Design preregistration only (2026-12-16); no new FLP, no changed
 bytes, no fixture approval.** Parent design:
 `docs/review/midi-summaries/README.md` with the fixture
 gate in `docs/review/midi-summaries/fixture-plan.md`.
-PP-3 slice order follows the owner decision recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): slice 2 is MIDI summaries. This section
-only records the candidacy of already-approved files for that slice.
+PP-3 slice order is set by the 2026-12-16 11:47 BRT owner voice call,
+recorded in the pending owner-decision update of PR #545 (unmerged;
+`docs/review/owner-decisions-20261216.md` PP-3) and not yet in
+`docs/review/owner-open-questions-20261215.md` PP-3 on `main`: slice 2 is
+MIDI summaries. This section only records the candidacy of already-approved
+files for that slice.
 
 No existing corpus file carries GUI-registered MIDI-controller expectations,
 so no existing file qualifies a positive or an extracted-zero MIDI
@@ -677,15 +679,22 @@ controller-to-channel or controller-to-pattern binding, no other
 builds/eras/PPQs, and no extracted-zero semantics. They supply
 distinction/refusal controls, not the slice-2 grammar.
 
-Still needed (pending the separate FL20-23 owner-inventory thread; do not
-re-search the PC for `.flp` files): per controller class (CC, pitch bend,
-channel pressure, program change, SysEx presence), one positive genuine save
-plus one empty-controller control per era that supports the class (at
-minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second 26.x
-representative the inventory surfaces). No era
-fixture is claimed, hashed or approved by this PR. Each future fixture needs
-its own preregistered recipe, matching-build GUI oracle, sanitation/digest
-review and exact owner approval under
+Still needed for first qualification (none of the files above fills these
+slots, and no hash/filename/expectation is preregistered here): because
+extraction rule 1 accepts only the `26.1.0.5530` / FL2026 / format 0 / PPQ
+96 profile, create in that exact profile one positive genuine save per
+message class (CC including a bank-select MSB/LSB pair, pitch bend, channel
+pressure, program change, SysEx presence) plus one empty-controller control
+that registers the complete recognized empty controller set. Other builds,
+eras, formats and PPQs do not satisfy first qualification: they are a
+separate expansion matrix, preregistered in later packets once the separate
+FL20-23 owner-inventory thread reports (do not re-search the PC for `.flp`
+files), each row requiring its own per-class positive saves,
+empty-controller control and per-era/per-profile gate before promotion. No
+fixture here or in the expansion matrix is claimed, hashed or approved by
+this PR. Each future fixture needs its own preregistered recipe,
+matching-build GUI oracle, sanitation/digest review and exact owner approval
+under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 

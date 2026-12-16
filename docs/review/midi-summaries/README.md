@@ -1,14 +1,16 @@
 # PP-3 slice 2 design: MIDI summaries
 
 Status: **Spec for review; no parser implementation and no new fixture
-approval.** This is PP-3 slice 2 of the owner-ordered list recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): 1. automation targets/curves/placement, 2. MIDI summaries,
-3. mixer effects/routing/nested plugins, 4. richer arrangements/duration,
-5. generator names for other eras. One field-backed slice at a time with
-preregistered genuine fixtures (RM-2). Planning source: `04d6a4c6`.
-Slice 1 (automation targets/curves/placement) is specced separately and is
-not edited here.
+approval.** This is PP-3 slice 2 of the owner-ordered list set by the
+2026-12-16 11:47 BRT voice call, recorded in the pending owner-decision
+update of PR #545 (unmerged; `docs/review/owner-decisions-20261216.md`
+PP-3). That decision is not yet in
+`docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1. automation
+targets/curves/placement, 2. MIDI summaries, 3. mixer effects/routing/nested
+plugins, 4. richer arrangements/duration, 5. generator names for other eras.
+One field-backed slice at a time with preregistered genuine fixtures (RM-2).
+Planning source: `04d6a4c6`. Slice 1 (automation targets/curves/placement)
+is specced separately and is not edited here.
 Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliability.md),
 [gap ledger](../flp-intelligence-readiness/gap-ledger.md) (G6),
 [note sequence contract](../../research/note-sequence-contract-366.md),
@@ -158,7 +160,8 @@ sources disagree on are detected from the file, never stated as fact.
    saved IDs, and the demonstrated initial content ordering for the studied
    layout. Any deviation yields `unsupported` with a fixed reason; basic
    metadata stays readable. Other builds/eras yield
-   `MIDI_DETAILS_UNVERIFIED_BUILD` without guessing.
+   `MIDI_DETAILS_UNVERIFIED_BUILD` without guessing; they are a separate
+   expansion matrix and never satisfy first qualification.
 2. Summaries report presence and bounded counts per message class only.
    Message interiors (controller numbers, bend/pressure/program values,
    SysEx bytes) stay opaque and are never allocated as decoded objects.
@@ -188,19 +191,24 @@ sources disagree on are detected from the file, never stated as fact.
 Additive summary field alongside the unchanged note and automation fields,
 under protocol 1 / schema 2 with an adapter-version bump at implementation.
 An unadvertised field is `unsupported`, never an empty summary. Every
-non-failed summary carries an explicit coverage string. Example shape only
-(constructed, not observed; counts illustrative):
+non-failed summary carries an explicit coverage string. The example shape
+below is the pre-gate, current-corpus state (constructed, not observed): no
+class is `extracted` until the first-qualification fixture gate in
+`fixture-plan.md` passes, and no counts are emitted while a class stays
+unqualified. Any post-gate `extracted` values belong to the later
+implementation slice, never this spec.
 
 ```json
 {
-  "status": "extracted",
+  "status": "unsupported",
+  "reason": "MIDI_CLASS_UNVERIFIED_LAYOUT",
   "coverage": "stored-midi-controller-records",
   "value": {
-    "controlChange": { "status": "extracted", "value": { "messageCount": 12 } },
-    "pitchBend": { "status": "unavailable", "reason": "MIDI_CLASS_NOT_STORED" },
-    "channelPressure": { "status": "unavailable", "reason": "MIDI_CLASS_NOT_STORED" },
+    "controlChange": { "status": "unsupported", "reason": "MIDI_CLASS_UNVERIFIED_LAYOUT" },
+    "pitchBend": { "status": "unsupported", "reason": "MIDI_CLASS_UNVERIFIED_LAYOUT" },
+    "channelPressure": { "status": "unsupported", "reason": "MIDI_CLASS_UNVERIFIED_LAYOUT" },
     "programChange": { "status": "unsupported", "reason": "MIDI_CLASS_UNVERIFIED_LAYOUT" },
-    "sysEx": { "status": "extracted", "value": { "blobCount": 1, "totalBytes": 9 } }
+    "sysEx": { "status": "unsupported", "reason": "MIDI_CLASS_UNVERIFIED_LAYOUT" }
   }
 }
 ```
@@ -215,12 +223,15 @@ unverified, limit exceeded, and the existing failed-file outcome.
 
 ## Acceptance criteria
 
-1. Fixture gate in `fixture-plan.md` is satisfied: preregistered recipes,
-   matching-build GUI oracles recorded before byte inspection, reopen
-   without saving with unchanged hashes, narrow sanitation inventory,
-   bounded privacy scans, and exact owner approval of bytes + expectations
-   before any new file enters the corpus. This design PR adds no FLP and
-   approves no fixture.
+1. Fixture gate in `fixture-plan.md` is satisfied: for first qualification,
+   per-class positive genuine saves plus an empty-controller control in the
+   extraction profile (`26.1.0.5530`, FL2026, format 0, PPQ 96), each with
+   preregistered recipes, matching-build GUI oracles recorded before byte
+   inspection, reopen without saving with unchanged hashes, narrow
+   sanitation inventory, bounded privacy scans, and exact owner approval of
+   bytes + expectations before any new file enters the corpus. Other builds
+   and eras are a separate expansion matrix, not a substitute. This design
+   PR adds no FLP and approves no fixture.
 2. Independent oracle differential: pyflp-community and flpkit agree with
    the GUI on the qualified presence/counts for the gate fixtures, run as
    test-time oracles only. Disagreement is a finding, never authority to
@@ -273,7 +284,7 @@ unverified, limit exceeded, and the existing failed-file outcome.
   receipts stay private outside Git. See `DEVELOPMENT.md`
   (parser-fixture-rules), `field-reliability.md` and `gap-ledger.md`.
 
-## Preregistered candidates and still-needed era fixtures
+## Preregistered candidates, first-qualification gate and expansion matrix
 
 No existing corpus file carries GUI-registered MIDI-controller expectations,
 so no existing file qualifies a positive or an extracted-zero MIDI
@@ -301,15 +312,36 @@ this PR:
   carry no MIDI assertions, including `FB5530-Notes.flp`, whose three piano
   roll notes have no registered per-note facts.
 
-Still needed (pending the separate FL20-23 owner-inventory thread; do not
-re-search the PC for `.flp` files): per controller class (CC, pitch bend,
-channel pressure, program change, SysEx presence), one positive genuine save
-plus one empty-controller control per era that supports the class (at
-minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second 26.x
-representative the inventory surfaces), each under the same genuine-fixture
-rules. Era representatives inherit era framing for event 172/text/note
-stride but gain no field support until their own per-field gate passes. No
-era fixture is claimed, preregistered by hash, or approved by this PR.
+First qualification (required before any extraction; none of the existing
+controls above satisfies it): extraction rule 1 accepts only the
+`26.1.0.5530` / FL2026 / format 0 / PPQ 96 profile, so the first
+qualification set must be created in that exact profile under the
+genuine-fixture rules. It requires one positive genuine save per message
+class (Control Change including a bank-select MSB/LSB pair, pitch bend,
+channel pressure, program change and SysEx presence), each with
+GUI-registered expected presence/counts, plus one empty-controller control
+in the same profile whose complete recognized empty controller set is
+preregistered to qualify extracted zero under rule 4 (that empty-set gate
+is not claimed here). No existing corpus file fills any of these slots,
+including `FB5530-*`: until those target-profile saves are created,
+approved and pass the controlled per-class differentials, every class in
+every file stays `unavailable`/`unsupported` and no positive or
+extracted-zero assertion is qualified. The fixture gate is not satisfied by
+other builds or eras.
+
+Expansion matrix (separate later gates, not part of first qualification):
+after the target-profile gate passes, other builds, eras, formats and PPQs
+are proposed and qualified one row at a time, never inheriting field support
+from `26.1.0.5530` or from era framing. Pending the separate FL20-23
+owner-inventory thread (do not re-search the PC for `.flp` files), a later
+packet outside this design PR preregisters each expansion entry under the
+same genuine-fixture rules: per class that the era supports, one positive
+genuine save plus one empty-controller control (starting with FL20, FL21-23
+and FL2024-2025 representatives, plus any second 26.x representative the
+inventory surfaces). Each entry keeps its own per-era/per-profile gate;
+extraction rule 1 rejects those builds with `MIDI_DETAILS_UNVERIFIED_BUILD`
+until promoted. No expansion fixture is claimed, preregistered by hash or
+approved by this PR.
 
 ## Privacy-approval step for this field
 

@@ -51,27 +51,58 @@ SysEx framing beyond the generic TLV length rule, controller-to-channel or
 controller-to-pattern binding, other builds/eras/PPQs, or extracted-zero
 semantics.
 
-## Still-needed era fixtures (pending inventory, not preregistered here)
+## First-qualification fixtures (required before any extraction)
 
-Awaiting the separate FL20-23 owner-inventory thread. Do not re-search the
-PC for `.flp` files. Once it reports, preregister in a later packet (never
-in this design PR), each under the genuine-fixture rules in the parent
-design:
+The extraction profile is exact: build `26.1.0.5530`, FL2026 era, header
+format 0, header PPQ 96. Because rule 1 accepts no other profile, first
+qualification cannot be satisfied by older-era saves or by any existing
+corpus control above. Before any MIDI class may report `extracted`, a
+focused fixture PR must preregister, create and get exact approval for, in
+that target profile under the genuine-fixture rules in the parent design:
 
-- Per controller class (CC including a bank-select MSB/LSB pair, pitch bend,
-  channel pressure, program change, SysEx presence): one positive genuine
-  save plus one empty-controller control per era that supports the class
-  (at minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second
-  26.x representative the inventory surfaces).
+- One positive genuine save per message class: CC (including a bank-select
+  MSB/LSB pair), pitch bend, channel pressure, program change and SysEx
+  presence. Each recipe preregisters the exact controller gestures, the
+  GUI-visible binding and the expected per-class presence/counts before
+  creation or byte inspection; SysEx fixtures additionally preregister
+  sender and byte length.
+- One empty-controller control in the same target profile whose recipe
+  preregisters the complete recognized empty controller set used to qualify
+  extracted zero under rule 4 (that explicit empty-set gate is not claimed
+  here).
+
+None of these slots is filled by the existing candidates above (including
+`FIX-FL2026-MIN.flp`, `FIX-FL2026-NAMED-EMPTY.flp` and `FB5530-*`), so the
+first-qualification gate cannot pass without these new target-profile
+saves. Each fixture needs its own exact owner approval. No hash, filename or
+expectation for them is preregistered by this PR. Do not fabricate them
+from another build, from oracle agreement, or from personal production
+projects.
+
+## Expansion matrix: other builds and eras (separate later gates)
+
+Other builds, eras, formats and PPQs are a separate expansion matrix, not
+first qualification. Extraction rule 1 rejects them with
+`MIDI_DETAILS_UNVERIFIED_BUILD` without guessing until each row is
+separately promoted. Awaiting the separate FL20-23 owner-inventory thread;
+do not re-search the PC for `.flp` files. Once it reports, preregister each
+row in a later packet (never in this design PR), under the genuine-fixture
+rules in the parent design:
+
+- Per controller class that the era supports (CC including a bank-select
+  MSB/LSB pair, pitch bend, channel pressure, program change, SysEx
+  presence): one positive genuine save plus one empty-controller control
+  (starting with FL20, FL21-23 and FL2024-2025 representatives, plus any
+  second 26.x representative the inventory surfaces).
 - Each recipe preregisters the exact controller gestures, the GUI-visible
   binding and the expected per-class presence/counts before creation or byte
   inspection; SysEx fixtures additionally preregister sender and byte length.
-- Each fixture needs its own exact approval; era framing never inherits
-  field support.
+- Each fixture needs its own exact approval and its own per-era/per-profile
+  gate; era framing never inherits field support.
 
-No hash, filename or expectation for those era fixtures is preregistered by
-this PR. Do not fabricate them from another build, from oracle agreement, or
-from personal production projects.
+No hash, filename or expectation for those expansion fixtures is
+preregistered by this PR. Do not fabricate them from another build, from
+oracle agreement, or from personal production projects.
 
 ## Evidence and approval sequence for any new fixture
 
