@@ -8,25 +8,22 @@ Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`2bd67e6178395bbd056591bc86b49b488de347eb` (PR #543,
-`docs(adr): record dedicated Rust-protocol audio transport (ADR-009)`).
-Earlier baselines: `5b8a1413` (#549), `d3bcd4ca` (#547), `4b4df4bc` (#550),
-`656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538),
-`9740d7da` (#535, F3 design approved/merged, closing F3), `35ce6c05` (#539),
-`43e1f840` (#541), and `04d6a4c6` (#536).
-PR #543 is docs-only: it records the AU-5 decision as ADR-009 in
-`docs/adr/009-dedicated-rust-audio-transport.md` and adds its
-`docs/adr/README.md` index row (dedicated Rust URI-scheme protocol with
-opaque-query transport; packaged and development origin tests plus installed
-WebView2 evidence still required; generic asset protocol rejected). No
-application source or behavior changed, and Phase 7 remains `working-ahead`
-(entry gate accepted 2026-12-15; no exit acceptance). It changes no phase
-status; a merge alone is never owner acceptance. Earlier records remain on
-`main` (#549 AU-3 measurement-only record, #547 slice-1 spec, #550 slice-3
-spec, #548 slice-2 spec, #551 slice-4 spec, #544 PP-4 inventory design, #538
-RM-6 license record with P0-C legal review pending before any public binary or
-installer). Phase 3 acceptance stands as recorded (accepted with Phase 3
-backlog), and Phase 5 acceptance still waits on the notes implementation
+`6c8775381412faa058bedb51f85f4ef7751b85dc` (PR #545,
+`docs: apply owner decisions of 2026-12-16 (79 questions)`).
+Earlier baselines: `2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547),
+`4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
+`54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
+`35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #545 applies the 2026-12-16 owner decisions across repository docs: adds
+`docs/review/owner-decisions-20261216.md`, annotates all 79 questions in
+`docs/review/owner-open-questions-20261215.md`, updates `ROADMAP.md` (including
+the phase renumbering: current Phase 7 Performance, former Phases 7-13 now
+8-14; directory names unchanged), `DEVELOPMENT.md` (RM-9), `SECURITY.md`,
+`DATA_MODEL.md`, and other decision records, and adjusts related test
+expectations. It changes no application behavior and no phase status; a merge
+alone is never owner acceptance. Phase 7 remains `working-ahead` (entry gate
+accepted 2026-12-15; no exit acceptance), Phase 3 remains accepted with
+backlog, and Phase 5 acceptance still waits on the notes implementation
 landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
@@ -76,13 +73,15 @@ table and phase sections.
 ## 2. Per-phase status table
 
 The new dedicated performance phase is decided (section 6) and is shown in its
-decided slot before the current Phase 7; `ROADMAP.md` itself is **not**
-renumbered by this note. Current Phase numbers remain the repository labels,
-with the decided future number in parentheses.
+decided slot before the former Phase 7; `ROADMAP.md` was renumbered by merged
+PR #545 (`6c877538`, 2026-12-16): current Phase 7 is Performance and former
+Phases 7-13 are now Phases 8-14 (directory names unchanged). This note's table
+keeps the pre-renumber labels for traceability with the current repository
+label after `->`; no phase status changed.
 
 <!-- markdownlint-disable MD060 -->
 
-| Phase (current -> after decided renumbering) | Status | Done (verified merged evidence; details below) | Accepted? | Missing / blocking | Next checkpoint |
+| Phase (pre-renumber label -> current repository label) | Status | Done (verified merged evidence; details below) | Accepted? | Missing / blocking | Next checkpoint |
 | -------------------------------------------- | ------ | ----------------------------------------------- | --------- | ------------------ | --------------- |
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
@@ -91,12 +90,12 @@ with the decided future number in parentheses.
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
-| New performance phase (decided after Phase 6 / before current Phase 7) | `not started` | Decision recorded 2026-12-16; no `ROADMAP.md` renumbering yet | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending; renumbering follow-up | New phase checkpoint; renumber current 7-13 to 8-14 |
+| New performance phase -> 7 Performance (inserted after Phase 6 / before former Phase 7) | `not started` | Decision recorded 2026-12-16; `ROADMAP.md` renumbered by PR #545 (`6c877538`) | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending | New phase checkpoint; current label Phase 7 Performance |
 | 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
 | 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
 | 9 Analytics -> 10 | `not started` | None; no issues/PRs/design | None | Roadmap outline only; entry gate "Reliable source data" not met; earlier gates unresolved | No checkpoint; RM-1 next-milestone pending |
 | 10 Work-Time Tracking -> 11 | `not started` | None; no issues/PRs/design | None | Needs Windows FL process/window signal spike; entry gate "Signals validated on Windows" not met | No checkpoint |
-| 11 Google Drive Sync -> 12 | `not started` | None; no issues/PRs/design; RM-8 and SP-1..SP-5 decisions recorded 2026-12-16 (docs only) | None | RM-8: Drive support is a later-phase exploration item pending placement (no phase number assigned yet); experimental "Add Google Drive virtual drive" action in Preferences is NOT a current supported feature; entry gate protocol/security/encryption ADR not met; all implementation absent; SP-1..SP-5 decided 2026-12-16 (source doc questions unannotated/stale, not open decisions) | No checkpoint; item placement `[OWNER DECISION PENDING]` |
+| 11 Google Drive Sync -> 12 | `not started` | None; no issues/PRs/design; RM-8 and SP-1..SP-5 decisions recorded 2026-12-16 (docs only) | None | RM-8: Drive support is a later-phase exploration item pending placement (no phase number assigned yet); experimental "Add Google Drive virtual drive" action in Preferences is NOT a current supported feature; entry gate protocol/security/encryption ADR not met; all implementation absent; SP-1..SP-5 decided 2026-12-16 and annotated in `owner-open-questions` by PR #545 (`6c877538`) | No checkpoint; item placement `[OWNER DECISION PENDING]` |
 | 12 PWA -> 13 | `not started` | None; no issues/PRs/design | None | Entry gate "Sync stable; real-device PoC passed" not met | No checkpoint |
 | 13 Advanced -> 14 | `not started` | None; no accepted feature epics/ADRs | None | Entry gate "Usage evidence" not met; safe rename needs research/threat review; Phase 3 deferred fields are explicitly not moved here | No checkpoint |
 
@@ -105,27 +104,28 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `2bd67e6178395bbd056591bc86b49b488de347eb` (PR #543 merged, docs-only: adds
-  `docs/adr/009-dedicated-rust-audio-transport.md` and its `docs/adr/README.md`
-  index row recording AU-5's dedicated Rust URI-scheme protocol with
-  opaque-query transport, packaged/development origin rules, installed
-  WebView2 evidence requirement, and rejected generic asset protocol; no
-  application source or behavior change; no phase status change; a merge
-  alone is not owner acceptance and Phase 7 remains `working-ahead` as
-  recorded). Earlier baselines during the day: `3895d94c` (#531), `e77b7040`
-  (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement), `04d6a4c6`
-  (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs + LP-8
-  decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535 F3
-  design approved/merged, closing F3), `54df8bda` (#538 docs-only RM-6
+  `6c8775381412faa058bedb51f85f4ef7751b85dc` (PR #545 merged, applying the
+  2026-12-16 owner decisions across repository docs: adds
+  `docs/review/owner-decisions-20261216.md`, annotates all 79 questions in
+  `owner-open-questions-20261215.md`, renumbers ROADMAP display phases (new
+  Phase 7 Performance), updates DEVELOPMENT/ROADMAP/SECURITY/DATA_MODEL and
+  other decision records, and adjusts related test expectations; no
+  application behavior change; no phase status change; a merge alone is not
+  owner acceptance). Earlier baselines during the day: `3895d94c` (#531),
+  `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
+  `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs +
+  LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535
+  F3 design approved/merged, closing F3), `54df8bda` (#538 docs-only RM-6
   license record), `51f29858` (#544 docs-only PP-4 inventory design record),
   `3ba27e03` (#551 docs-only PP-3 slice-4 spec/fixture preregistration),
   `656bdbb5` (#548 docs-only PP-3 slice-2 spec/fixture preregistration),
   `4b4df4bc` (#550 docs-only PP-3 slice-3 spec/fixture preregistration),
   `d3bcd4ca` (#547 docs-only PP-3 slice-1 spec/fixture preregistration),
-  `5b8a1413` (#549 measurement-only AU-3 audio streaming record and scripts).
-  PR #543, #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and
-  #537 are docs-only; PR #549 is measurement tooling plus record with no
-  application source or acceptance change.
+  `5b8a1413` (#549 measurement-only AU-3 audio streaming record and scripts),
+  `2bd67e61` (#543 docs-only AU-5 ADR-009 record). PR #543, #547, #550, #548,
+  #551, #544, #538, #535, #539, #541, #536, and #537 are docs-only; PR #549 is
+  measurement tooling plus record; PR #545 applies decision docs plus
+  test-expectation wording, with no application behavior change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -156,6 +156,7 @@ with the decided future number in parentheses.
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
   dedicated Rust-protocol audio transport, the
   Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
+  `owner-decisions-20261216.md`,
   migrations 001-024, and relevant client/native/parser source for the
   P2-08 finding. Live `gh` state was checked for the merged PR list, all
   listed issues, and the open PR list; every PR/SHA cited below was verified
@@ -249,8 +250,8 @@ with the decided future number in parentheses.
   - **Gap 2 / F2 (warm scanner p95) - CLOSED as met (owner decision 2026-12-16,
     12:44 BRT, clarified 12:45 BRT).** The old target was `<=10,000 ms` warm
     reconciliation p95
-    ([PHASE_2_EXECUTION_PLAN.md](../PHASE_2_EXECUTION_PLAN.md) lines 313-315,
-    473; [qualification-evidence-20260913.md](phase-2-integration/qualification-evidence-20260913.md)
+    ([PHASE_2_EXECUTION_PLAN.md](../PHASE_2_EXECUTION_PLAN.md) lines 314,
+    328, 499; [qualification-evidence-20260913.md](phase-2-integration/qualification-evidence-20260913.md)
     line 20; acceptance record line 33/58: "Warm nearest-rank p95 `10,173 ms`
     versus the unchanged `10,000 ms` target"). The owner replaced the exact
     10,000 ms target with an acceptance range of 9,000-11,000 ms, then decided
@@ -259,14 +260,17 @@ with the decided future number in parentheses.
     its upper bound only. Recorded evidence includes warm p95 **6,719 ms**
     (median 6,268 ms, n=10, main `04d6a4c6`) and morning p95 **8,800 ms**;
     the earlier 10,173 ms result also falls under the 11,000 ms upper bound.
-    The gap and F2 are closed as met. Source docs still show the old target;
-    updating them is follow-up work.
+    The gap and F2 are closed as met. PR #545 (`6c877538`) added RM-4 owner
+    annotations to the plan and acceptance records, though they still use the
+    earlier 9,000-11,000 ms range wording; updating that wording to the
+    11,000 ms upper-bound-only decision is follow-up work.
   - **F1 - DECIDED.** `custom-9995` (exactly 10,000 observations, seed 0,
     owner-approved; already used for qualification) is the documented standard
     baseline fixture. The 10,000-FLP-named fixture's quirk (10,005 observations
     including hardlink aliases, ending `ResourceLimit`, never authoritative) is
-    a recorded **known limitation**, not fixed now. Updating the plan wording
-    to point at `custom-9995` is follow-up work.
+    a recorded **known limitation**, not fixed now. PR #545 annotated the plan
+    and acceptance records with this RM-4 decision while retaining old wording
+    as historical record.
   - **F3 - CLOSED (design approved and merged 2026-12-16, 13:22 BRT; no
     longer in progress).** The owner decided to measure the 100,000-entry
     qualification and draft a large-scale design for 100k+ entries; two
@@ -597,9 +601,12 @@ with the decided future number in parentheses.
   on main via merged PR #538 `54df8bda` (LICENSE/LICENSE_INTENT/ROADMAP docs),
   and P0-C legal review remains pending before any public binary/installer;
   RM-5 first-run guided setup implementation pending; quiet-host resource
-  evidence remains characterization (#259/#306 open); #399, #324, #366 open;
-  source docs still carry stale wording and old targets (follow-up doc
-  updates, not code).
+  evidence remains characterization (#259/#306 open); #399, #324, #366 open.
+  PR #545 (`6c877538`) applied the 2026-12-16 owner-decision annotations
+  across repository docs (central record, owner questions, ROADMAP phase
+  renumbering, DEVELOPMENT RM-9, phase checkpoints); some historical wording
+  remains as annotated record (e.g., ADR-002/FLP_PARSER license lines and the
+  earlier Phase 2 range wording).
 - **Next checkpoint:** Phase 3 exit accepted with backlog; the new dedicated
   performance phase is decided after Phase 6/before current Phase 7; the next
   accepted milestone choice remains with RM-1 (`[OWNER DECISION PENDING]`).
@@ -924,8 +931,9 @@ with the decided future number in parentheses.
     747) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
-    `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appears at lines 4, 10, 72,
-    524, 541, 740, 766, 778;
+    `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appeared at lines 4, 10, 72,
+    524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
+    #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
@@ -1194,13 +1202,13 @@ with the decided future number in parentheses.
 
   | # | Blocker | Status on 2026-12-16 |
   | --- | --- | --- |
-  | B1 | Phase 7 checkpoint and implementation (prep `:751-759`) | Partly cleared: entry accepted #498; all six implementation slices #510-#531 merged. No Phase 7 exit acceptance; P8-D7 decouples readiness from audio only. Owner decision pending on whether Phase 7 exit is required before Phase 8 implementation. |
-  | B2 | Logical project entity / G1 spine (prep `:760-765`; P8-D1/D2) | Open: decided manual-only minimal spine, not implemented; migrations have no logical project table. |
-  | B3 | Existing Board and Phase 5 state preservation (prep `:766-769`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending; checkpoint gaps #4 and #5 remain. |
-  | B4 | File-scoped export decisions (prep `:770-773`) | Open: associations exist (migrations 021-022, PRs #515/#522) but are keyed by `project_file_id`; regrouping behavior not implemented. |
-  | B5 | Release cover ownership and artwork (prep `:774-784`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
-  | B6 | Migration and backup rules (prep `:785-788`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
-  | B7 | Board filter read contract (prep `:789-792`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
+  | B1 | Phase 7 checkpoint and implementation (prep `:781-789`) | Partly cleared: entry accepted #498; all six implementation slices #510-#531 merged. No Phase 7 exit acceptance; P8-D7 decouples readiness from audio only. Owner decision pending on whether Phase 7 exit is required before Phase 8 implementation. |
+  | B2 | Logical project entity / G1 spine (prep `:790-795`; P8-D1/D2) | Open: decided manual-only minimal spine, not implemented; migrations have no logical project table. |
+  | B3 | Existing Board and Phase 5 state preservation (prep `:796-799`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending; checkpoint gaps #4 and #5 remain. |
+  | B4 | File-scoped export decisions (prep `:800-803`) | Open: associations exist (migrations 021-022, PRs #515/#522) but are keyed by `project_file_id`; regrouping behavior not implemented. |
+  | B5 | Release cover ownership and artwork (prep `:804-814`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
+  | B6 | Migration and backup rules (prep `:815-818`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
+  | B7 | Board filter read contract (prep `:819-822`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
   | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted. Re-verification configuration pending: live re-verification runs from the watch queue tail, while the watch-job body wording update still awaits Gui's exact-wording confirmation. |
 
 - **Owner decisions pending:** decide whether the Phase 5/6/7 checkpoints/exit are prerequisites, waived, or
@@ -1213,7 +1221,7 @@ with the decided future number in parentheses.
 ### Phase 9 - Analytics (`not started`; renumbers to 10)
 
 No issues, PRs, or design docs; only the ROADMAP outline
-(`ROADMAP.md:23-32,424-425`). Entry gate "Reliable source data" is not met;
+(`ROADMAP.md:20-36,512-513`; current label Phase 10 Analytics). Entry gate "Reliable source data" is not met;
 no checkpoint. **Accepted:** none. **Missing/blocking:** roadmap outline only;
 earlier gates unresolved. **Next checkpoint:** none; RM-1 next-milestone
 pending.
@@ -1221,7 +1229,7 @@ pending.
 ### Phase 10 - Work-Time Tracking (`not started`; renumbers to 11)
 
 No issues, PRs, or design docs; the ROADMAP outline calls for a Windows FL
-process/window signal spike (`ROADMAP.md:426-427`). Entry gate "Signals
+process/window signal spike (`ROADMAP.md:514-515`; current label Phase 11 Work-Time Tracking). Entry gate "Signals
 validated on Windows" is not met; no checkpoint. **Accepted:** none.
 **Missing/blocking:** no signal spike or session state machine.
 **Next checkpoint:** none.
@@ -1249,9 +1257,8 @@ experimental "Add Google Drive virtual drive" action in Preferences is
 **NOT** a current supported feature; Drive support moves to a later phase as
 an exploration item, with no phase number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
-acceptance and all implementation; SP-1..SP-5 are decided (the source
-`owner-open-questions-20261215.md` section 8 still has unannotated questions
-at baseline `2bd67e61` - stale source, not open decisions); exploration-item
+acceptance and all implementation; SP-1..SP-5 are decided (and annotated in
+`owner-open-questions-20261215.md` by PR #545 `6c877538`); exploration-item
 placement pending. **Next checkpoint:** none.
 
 ### Phase 12 - PWA (`not started`; renumbers to 13)
@@ -1274,7 +1281,7 @@ remain. **Next checkpoint:** none.
 
 No issues, PRs, or design docs; entry gate "Usage evidence" is not met; safe
 rename requires its own filesystem/reference research and threat review
-(`ROADMAP.md:433-434`). Deferred Phase 3 parser fields are explicitly **not**
+(`ROADMAP.md:521-522`; current label Phase 14 Advanced). Deferred Phase 3 parser fields are explicitly **not**
 moved here (owner decision 2026-12-16); Phase 13 remains only the roadmap's
 catch-all outline for evaluated optional features; no checkpoint.
 **Accepted:** none. **Missing/blocking:** no usage evidence or accepted
@@ -1287,22 +1294,25 @@ Phase 13 here. **Next checkpoint:** none.
 The six RM-2 deferrals are assigned to the **Phase 3 backlog** as follow-up
 slices, one field at a time with preregistered genuine fixtures (owner
 decision 2026-12-16; table in Phase 3 section). PP-3 in
-`owner-open-questions-20261215.md:1069-1088` (recommendation at 1086-1088)
-recommended tying remaining fields to the Phase 3 exit and picking one
-field-backed slice at a time; the owner decided that placement. No later ROADMAP phase other than Phase 13 Advanced
-(catch-all) names parser fields, and the owner explicitly did not move these
-items to Phase 13. Phase 3 exit is accepted **with** this backlog; the
-generic-parser contract is the exit criterion.
+`owner-open-questions-20261215.md:1171-1192` (recommendation at 1190-1192;
+annotated by PR #545 `6c877538`) recommended tying remaining fields to the
+Phase 3 exit and picking one field-backed slice at a time; the owner decided
+that placement. No later ROADMAP phase other than the former Phase 13
+Advanced (current Phase 14 catch-all) names parser fields, and the owner
+explicitly did not move these items there. Phase 3 exit is accepted **with**
+this backlog; the generic-parser contract is the exit criterion.
 
-## 6. New dedicated performance phase (decided placement; follow-up renumbering)
+## 6. New dedicated performance phase (decided placement; renumber implemented via PR #545)
 
 - **DECIDED 2026-12-16:** a dedicated performance phase goes **after Phase 6
-  (Project Workspace & Polish) and before Phase 7 (Audio Exports)**. Current
-  Phases 7-13 renumber accordingly: old 7 Audio Exports -> 8, old 8 Releases
-  -> 9, old 9 Analytics -> 10, old 10 Work-Time Tracking -> 11, old 11
-  Google Drive Sync -> 12, old 12 PWA -> 13, old 13 Advanced -> 14. If the
-  phase owns the additional app-performance items, Phase 3 keeps only the
-  parser/scanner budgets.
+  (Project Workspace & Polish) and before the former Phase 7 (Audio Exports,
+  now Phase 8)**. Phases renumber accordingly: old 7 Audio Exports -> 8, old 8
+  Releases -> 9, old 9 Analytics -> 10, old 10 Work-Time Tracking -> 11, old
+  11 Google Drive Sync -> 12, old 12 PWA -> 13, old 13 Advanced -> 14; new
+  Phase 7 is Performance. PR #545 (`6c877538`) applied this renumbering across
+  `ROADMAP.md` and related docs (directory names unchanged). If the phase owns
+  the additional app-performance items, Phase 3 keeps only the parser/scanner
+  budgets.
 - **Scope proposal (for approval):** app-wide performance budgets and
   validation - startup, Board/Library render and scroll, filter/search
   latency, drag-and-drop responsiveness, export enumeration, large-root scan,
@@ -1312,8 +1322,8 @@ generic-parser contract is the exit criterion.
   Placement after Phase 6 matches that entry gate. Detailed scope, entry gate,
   and individual budget targets remain `[OWNER DECISION PENDING]`.
 - **Cost recorded honestly:** inserting at Phase 7 renumbers old Phases 7-13
-  to 8-14 - a one-time docs/renumbering cost. This note does **not** edit
-  `ROADMAP.md`; renumbering is follow-up docs work once the owner orders it.
+  to 8-14 - a one-time docs/renumbering cost. This note itself does **not**
+  edit `ROADMAP.md`; PR #545 (`6c877538`) applied the renumbering there.
   Alternatives considered and not selected: appending after Phase 13 (owner
   ruled out "at the end") or a cross-cutting track with no phase number.
 
@@ -1378,7 +1388,7 @@ proposal only; every candidate target and proposed home is
 > small/medium PRs; each PR should represent one coherent concept and remain
 > revertible.
 
-`owner-open-questions-20261215.md:134-143` (RM-1):
+`owner-open-questions-20261215.md:136-145` (RM-1; annotated DECIDED by PR #545 `6c877538`):
 
 > **Context:** `ROADMAP.md` still lists Phase 3 as active and Phases 4-8 as
 > outlines, with each phase stopping for explicit owner acceptance. Yet merged
@@ -1398,11 +1408,12 @@ proposal only; every candidate target and proposed home is
 
 Merged Phase 6 work already exists (Project Detail #492 merged 2026-12-14
 plus #494, #501, #502, #511, #517, #525, #528, #532, #533). Owner decision on
-acceptance and next checkpoint remains pending.
+acceptance and next checkpoint remains pending; PR #545 annotated the RM-1
+question as DECIDED and retained the historical text.
 
 ### C2. Phase 7 checkpoint as Phase 8 gate vs P8-D7 independence (`[OWNER DECISION PENDING]`)
 
-`phase8-grouping-release-rules/README.md:751-759`:
+`phase8-grouping-release-rules/README.md:781-789`:
 
 > - **Phase 7 checkpoint and implementation:** the mentor review says prepare
 >   Phase 8 on paper, then implement after the Phase 7 checkpoint. The accepted
@@ -1414,11 +1425,11 @@ acceptance and next checkpoint remains pending.
 >   fact; the scope of that choice (per release versus global) is an
 >   implementation detail to settle later.
 
-`phase8-grouping-release-rules/README.md:847`:
+`phase8-grouping-release-rules/README.md:877`:
 
 > ### For the later implementation (after owner decisions and Phase 7 checkpoint)
 
-`phase8-grouping-release-rules/README.md:547-552`:
+`phase8-grouping-release-rules/README.md:577-582`:
 
 > Owner decision P8-D7: whether a track needs confirmed audio is the USER's
 > decision, not a hard rule; sometimes the user wants no exported audio
@@ -1429,9 +1440,11 @@ acceptance and next checkpoint remains pending.
 
 P8-D7 decouples readiness from audio, but the same document still gates
 implementation on "Phase 7 checkpoint"; the document does not reconcile the
-two. Also note the baseline statement "Phase 7 storage and player controls are
-not on `main` at this baseline" is stale against merged #510-#531 (prep
-baseline was `e9138e3f`).
+two. PR #545 added the 2026-12-16 owner-decision annotation block at the top
+(recording the Phase 9 renumber and decisions) while retaining the original
+Phase 7 checkpoint wording. Also note the baseline statement "Phase 7
+storage and player controls are not on `main` at this baseline" is stale
+against merged #510-#531 (prep baseline was `e9138e3f`).
 
 ### C3. Gate chain and stale Phase 3 wording vs recorded state
 
@@ -1439,24 +1452,25 @@ baseline was `e9138e3f`).
 
 > Status: **Accepted; create only the next accepted milestone's issues**
 
-`ROADMAP.md:24,27`:
+`ROADMAP.md:27,31`:
 
 > | 5 Project Management          | Core creative workflow                                  | Project identity stable                              | Kanban, fields, notes, journal, tasks, timeline                                        |
-> | 8 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
+> | 9 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
 
-`ROADMAP.md:252-253`:
+`ROADMAP.md:314-315`:
 
-> Resource budgets and the full Phase 3 exit remain unaccepted; no roadmap item is silently
+> Resource
+> budgets and the full Phase 3 exit remain unaccepted; no roadmap item is silently
 > removed and no later-phase entry is authorized by merging that packet.
 
-`owner-open-questions-20261215.md:155-161` (RM-2 - **stale/incorrect scope
+`owner-open-questions-20261215.md:159-165` (RM-2 - **stale/incorrect scope
 wording, superseded by 2026-12-11 generic-parser decision and 2026-12-16 owner
-correction/acceptance**):
+correction/acceptance; annotated DECIDED by PR #545 `6c877538`**):
 
 > The 2026-11-22 checkpoint proposed keeping the opt-in local Windows Library for exact builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 and deferring additional era support, broader sample resolution, richer arrangements/duration, MIDI, automation targets/curves, and mixer effects. It also states the owner must approve or revise each deferral; no exit acceptance has been recorded (`docs/review/phase3-checkpoint-20261122/README.md`,
 > `docs/review/flp-intelligence-readiness/README.md`).
 
-`phase3-checkpoint-20261122/README.md:63-67` (stale three-build scope):
+`phase3-checkpoint-20261122/README.md:74-78` (stale three-build scope; annotated by PR #545 `6c877538`):
 
 > - **Proposed Phase 3 scope.** Keep the opt-in local Windows Library.
 >   Acceptable fields and unsupported states follow the maintained matrix
@@ -1467,14 +1481,16 @@ correction/acceptance**):
 Label: the three-exact-build scope wording is **superseded/incorrect**; the
 parser is generic event walker + era detection, fail-soft on unknown builds
 (2026-12-11 decision; 2026-12-16 owner correction and RM-2 acceptance with
-Phase 3 backlog). The formal docs still contain the stale wording and old
-"unaccepted" status; updating them is follow-up docs work. The Phase 5/8 entry
-gates ("Project identity stable", "Project workflow stable") and RM-1 next
-milestone remain `[OWNER DECISION PENDING]`.
+Phase 3 backlog). PR #545 (`6c877538`) annotates the source records with the
+RM-2/RM-3 decisions while retaining original wording as historical record,
+and renumbers ROADMAP display phases (new Phase 7 Performance; former 7-13
+now 8-14). The Phase 5 and Phase 9 (formerly Phase 8) entry gates ("Project
+identity stable", "Project workflow stable") and RM-1 next milestone remain
+`[OWNER DECISION PENDING]`.
 
 ### C4. Phase 2 open-issue list drift and RM-4 wording (`[OWNER DECISION PENDING]`)
 
-`owner-open-questions-20261215.md:192-199` (RM-4):
+`owner-open-questions-20261215.md:200-207` (RM-4; annotated DECIDED by PR #545 `6c877538`):
 
 > Phase 2 was accepted with known gaps on 2026-09-14. P2-08
 > stays Partial with missing typed `unsupported`/`worker_failed`/stable
@@ -1517,7 +1533,10 @@ identity work are out of supported local-NTFS scope per the scope decision,
 out of scope not qualified, with no support/fallback/qualification claim;
 reopening needs the decision record's evidence plus new owner approval). The
 RM-4/acceptance text and scope-decision record quoting #47/#48 as open markers
-predate the closure and are stale. **#40 is OPEN** with owner comment 2026-09-15: "Keep open for the
+predate the closure and are stale (PR #545 `6c877538` now annotates
+`owner-open-questions` with the closure and updates ROADMAP and the
+research-policy test to record closed #47/#48 markers). **#40 is OPEN** with
+owner comment 2026-09-15: "Keep open for the
 narrowed P2-08 Library/list residual..." and the acceptance record says the
 epic remains open at publication boundary. F1/F2/F3 have the 2026-12-16
 decisions recorded above (F2 closed as met under the 11,000 ms
@@ -1533,34 +1552,37 @@ Phase 2 acceptance stands as recorded. Disposition remains
   Repository migrations end at 018 at the pinned source boundary..." - true at
   pinned boundary `3f4c502`; migrations now run 001-024 and PRs #510-#531 are
   merged. Historical baseline, not a live claim.
-- Phase 8 prep `README.md:6-17`: "Source baseline: `origin/main` at `e9138e3f`
-  (PR #510 export enumeration and PR #512 owner decisions are merged...)" and
-  "no code, schema, or migration changes" - still true for the prep document,
-  but its statements that Phase 7 storage/player controls are not on main and
-  that no `export_association` exists are superseded by migrations 020-024 and
-  merged #510-#531.
-- Phase 2/3 records carry `10,000 ms` warm target and old three-build wording;
-  source doc updates are follow-up (owner decisions recorded 2026-12-16).
-- `DEVELOPMENT.md:625-629` still says `flp-parser-portable` "is deliberately
-  not yet a required context. Promotion is an owner decision after the current
-  open pull-request wave merges"; RM-9 decided to promote it on 2026-12-16
-  and branch-protection implementation is DONE (11 contexts, `strict: true`,
-  verified by read-back). Updating `DEVELOPMENT.md` is follow-up docs work.
+- Phase 8 prep `README.md:4,38-47` (now annotated by PR #545 `6c877538` as
+  Phase 9): "Source baseline: `origin/main` at `e9138e3f` (PR #510 export
+  enumeration and PR #512 owner decisions are merged...)" and "no code,
+  schema, or migration changes" - still true for the prep document, but its
+  statements that Phase 7 storage/player controls are not on main and that no
+  `export_association` exists are superseded by migrations 020-024 and merged
+  #510-#531.
+- Phase 2/3 records retain `10,000 ms` warm-target and old three-build wording;
+  PR #545 (`6c877538`) annotated `PHASE_2_EXECUTION_PLAN.md` and the Phase 3
+  checkpoint/qualification records with the 2026-12-16 decisions while
+  retaining original wording as historical record.
+- `DEVELOPMENT.md` was updated by PR #545 (`6c877538`) to document RM-9:
+  `flp-parser-portable` is a required check on `main` (lines 557-559 and
+  638-641), matching the implemented 11 required contexts (`strict: true`).
 - `owner-open-questions-20261215.md` had called #518 an "open PR" with head
   `f93fe4c2`; live GitHub showed #518 merged `6c9e4186` (checked 2026-12-16).
   **Resolved by merged PR #541 `43e1f840`**, which corrected the pre-#541
   stale references (lines 8, 67, 529, 721, 747), recorded the FC profile
-  summary, and recorded LP-8's decisions. At baseline `43e1f840` (unchanged
-  at `35ce6c05`, `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`,
-  `4b4df4bc`, `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appears at lines 4,
-  10, 72, 524, 541, 740, 766, 778.
+  summary, and recorded LP-8's decisions. Before PR #545 (at baseline
+  `43e1f840`, unchanged through `2bd67e61`), #518 appeared at lines 4, 10, 72,
+  524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
+  (`6c8775381412faa058bedb51f85f4ef7751b85dc`), #518 appears at lines 4, 10,
+  72, 566, 572, 589, 804, 810, 832, 838, 850.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
 ## 9. Owner decisions status and remaining pending list
 
-**Recorded DECIDED on 2026-12-16 call (this note is the record; source docs
-not yet updated except where an item notes a merged PR):**
+**Recorded DECIDED on 2026-12-16 call (this note is the decision-status
+record; PR #545 `6c877538` applied the decisions and annotations across
+repository docs):**
 
 1. RM-2 scope accepted with corrected generic-parser framing (generic walker +
    era detection, fail soft on unknown builds; three builds are verified
@@ -1572,16 +1594,19 @@ not yet updated except where an item notes a merged PR):**
 3. RM-3 budgets accepted as targets for future validation, not certification;
    measurements are characterization only (quiet guard failed). Budget set
    flagged incomplete; additional items proposed in section 7 pending approval.
-4. Dedicated performance phase created/placed after Phase 6 and before Phase 7
-   (Audio Exports); old Phases 7-13 renumber to 8-14; ROADMAP renumbering is
-   follow-up docs work not done in this note.
+4. Dedicated performance phase created/placed after Phase 6 and before the
+   former Phase 7 (Audio Exports); old Phases 7-13 renumber to 8-14; PR #545
+   (`6c877538`) applied the ROADMAP/docs renumbering (this note itself does
+   not edit ROADMAP).
 5. RM-4 gap 2 / F2: exact 10,000 ms warm scanner target replaced by
    acceptance range 9,000-11,000 ms, then clarified 2026-12-16 12:44 BRT
    (12:45 BRT): any warm p95 below 9,000 ms is ok - only the 11,000 ms upper
    bound applies, so the range keeps its upper bound only. Evidence: warm p95
    6,719 ms (median 6,268 ms, n=10, main `04d6a4c6`) and morning 8,800 ms
    p95; 10,173 ms also falls under the upper bound. Gap/F2 closed as met;
-   Phase 2 doc target update is follow-up.
+   PR #545 annotated Phase 2 records while retaining earlier 9,000-11,000 ms
+   range wording, so updating that wording to 11,000 ms upper-bound-only is
+   follow-up.
 6. F1: `custom-9995` (exactly 10,000 observations, seed 0) is documented
    standard baseline fixture; 10,000-file fixture's 10,005-observation/
    `ResourceLimit` quirk is recorded known limitation, not fixed now.
@@ -1652,9 +1677,9 @@ not yet updated except where an item notes a merged PR):**
     `docs-policy`, `client`, `rust-portable`, `migration`,
     `windows-foundation`, `security`, `windows-packaging-smoke`,
     `enumeration-windows`, `filesystem-watcher-windows`,
-    `scan-execution-windows`, `flp-parser-portable`). Source docs
-    (`DEVELOPMENT.md`) still describe the job as not required; updating them
-    is follow-up work.
+    `scan-execution-windows`, `flp-parser-portable`). PR #545 (`6c877538`)
+    updated `DEVELOPMENT.md` to document `flp-parser-portable` as required
+    (branch-protection section and Foundation checks table).
 18. RM-10 Phase 5 shipped slices: **NOT ACCEPTED as-is.** Notes need
     improvement and the whole thing feels incomplete; acceptance is held until
     the notes work lands. Pulled into scope now: rich formatting in notes,
@@ -1783,8 +1808,9 @@ not yet updated except where an item notes a merged PR):**
     721, 747) corrected to merged PR #518 (`6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
-    `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appears at lines 4, 10, 72,
-    524, 541, 740, 766, 778;
+    `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appeared at lines 4, 10, 72,
+    524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
+    #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
@@ -2272,7 +2298,8 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    authorization to start G1 spine/Phase 8 implementation; confirm/revise the
    reconstructed B1-B8 blocker list.
 7. New performance phase detailed scope, entry gate, per-item budget targets,
-   and home assignment (section 7); docs renumbering/update follow-up.
+   and home assignment (section 7); PR #545 applied ROADMAP/docs renumbering,
+   while scope/entry gate/budget targets remain pending.
 8. Future-phase exploration item placement: auto-updates and Google Drive
    folder support (both decided as later-phase exploration items; no phase
    number assigned yet - `[OWNER DECISION PENDING]`). RM-7 has no remaining
