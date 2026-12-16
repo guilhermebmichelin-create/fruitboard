@@ -744,6 +744,25 @@ locator_key COLLATE BINARY)` for non-retired rows. Export locations and
   applies one complete metadata enumeration; `Database::list_export_candidates`
   returns bounded path-free pages (maximum 100 items) with an opaque root/offset
   cursor and fixed content-read refusal policy. Rust remains the sole writer.
+- **Updated in migration 024 (issue #508, unavailable-file recovery):**
+  `export_location.presence_since_at_ms` (backfilled from `updated_at_ms`)
+  stamps when the current presence value began and changes only on a real
+  presence transition. Writers are exactly two, each in one transaction and
+  fenced by the root generation/configuration revision captured before
+  traversal (`apply_export_enumeration_fenced`,
+  `apply_export_unavailable_outcome`): a completed authoritative enumeration
+  observes files as `present` (restoring any non-present row in place) and
+  moves unseen `present`/`offline`/`permission_denied` rows to reversible
+  `missing` — absence is still claimed only by a completed run; a root-level
+  `Denied` outcome stamps `permission_denied` and `RootUnavailable` stamps
+  `offline` on `present` rows (reason updates between the two are allowed,
+  `missing`/retired/detached rows are untouched, and nothing is ever marked
+  missing by these outcomes). Partial, cancelled, resource-limit, and other
+  non-authoritative or stale-fenced runs write no presence at all. Presence
+  changes never delete or rewrite `exported_audio`, `export_association`, or
+  manual-decision rows; association summaries additionally surface
+  `presence_since_at_ms`. Missing remains a reversible presence state, not a
+  deletion tombstone, and all presence details stay device-local.
 
 `export_association`
 

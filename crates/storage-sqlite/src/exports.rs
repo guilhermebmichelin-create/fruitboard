@@ -206,6 +206,43 @@ pub struct ExportApplySummary {
     pub missing_marked: usize,
 }
 
+/// Root freshness fence captured before an export enumeration traversal
+/// (issue #508). The storage transaction revalidates enabled/mode plus
+/// this generation/configuration revision, so a run that started before
+/// a root disable, removal, re-enable, or configuration change is stale
+/// and writes nothing. Carries no path or locator data.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExportEnumerationFence {
+    pub generation: i64,
+    pub configuration_revision: i64,
+}
+
+/// Root-level enumeration outcomes that record *why* exports could not be
+/// checked (issue #508). These outcomes never claim absence: they stamp
+/// `offline`/`permission_denied` presence only, and partial, cancelled,
+/// or otherwise non-authoritative outcomes stamp nothing at all.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExportUnavailableOutcome {
+    Offline,
+    PermissionDenied,
+}
+
+impl ExportUnavailableOutcome {
+    fn target_presence(self) -> ExportPresence {
+        match self {
+            Self::Offline => ExportPresence::Offline,
+            Self::PermissionDenied => ExportPresence::PermissionDenied,
+        }
+    }
+}
+
+/// Counts returned by one unavailable-outcome presence stamp.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportUnavailableSummary {
+    pub stamped: usize,
+}
+
 fn valid_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= MAX_OPAQUE_ID_BYTES
@@ -305,9 +342,9 @@ fn insert_export_location(
           identity_volume_serial, identity_file_id,
           hardlink_count, ambiguous_hardlink, presence,
           last_seen_enumeration_id, last_seen_at_ms, retired_at_ms,
-          created_at_ms, updated_at_ms)
+          created_at_ms, updated_at_ms, presence_since_at_ms)
          VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9,
-                 ?10, ?11, 'present', ?12, ?13, NULL, ?13, ?13)",
+                 ?10, ?11, 'present', ?12, ?13, NULL, ?13, ?13, ?13)",
         params![
             location_id,
             exported_audio_id,
@@ -411,13 +448,38 @@ impl Database {
     /// Observed candidates are inserted/updated as `present`; a changed
     /// identity/fingerprint at the same active locator retires the old location
     /// and asset rows (never deleting history) and inserts a new active row.
-    /// Unseen active `present` locations for this root become reversible
-    /// `missing`. Nothing is deleted and no audio file is touched.
+    /// Unseen active locations for this root become reversible `missing`.
+    /// Nothing is deleted and no audio file is touched.
     pub fn apply_export_enumeration(
         &mut self,
         root_id: &str,
         observations: &[ExportObservation],
         now_ms: i64,
+    ) -> Result<ExportApplySummary> {
+        self.apply_export_enumeration_inner(root_id, observations, now_ms, None)
+    }
+
+    /// Fenced variant for the enumeration service (issue #508): the caller
+    /// captures the root generation/configuration revision before traversal
+    /// and the transaction revalidates them, so a stale run that started
+    /// before a root disable/removal/re-enable or configuration change
+    /// writes nothing.
+    pub fn apply_export_enumeration_fenced(
+        &mut self,
+        root_id: &str,
+        observations: &[ExportObservation],
+        now_ms: i64,
+        fence: ExportEnumerationFence,
+    ) -> Result<ExportApplySummary> {
+        self.apply_export_enumeration_inner(root_id, observations, now_ms, Some(fence))
+    }
+
+    fn apply_export_enumeration_inner(
+        &mut self,
+        root_id: &str,
+        observations: &[ExportObservation],
+        now_ms: i64,
+        fence: Option<ExportEnumerationFence>,
     ) -> Result<ExportApplySummary> {
         if !valid_identifier(root_id)
             || observations.len() > MAX_EXPORT_OBSERVATIONS_PER_APPLY
@@ -436,13 +498,26 @@ impl Database {
         self.transaction(|transaction| {
             let root = transaction
                 .query_row(
-                    "SELECT enabled, mode FROM scan_root WHERE id = ?1",
+                    "SELECT enabled, mode, generation, configuration_revision
+                     FROM scan_root WHERE id = ?1",
                     [root_id],
-                    |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+                    |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, i64>(3)?,
+                        ))
+                    },
                 )
                 .optional()?
                 .ok_or(StorageError::NotFound)?;
             if root.0 != 1 || root.1 != "local_ntfs" {
+                return Err(StorageError::Conflict);
+            }
+            if let Some(fence) = fence
+                && (root.2 != fence.generation || root.3 != fence.configuration_revision)
+            {
                 return Err(StorageError::Conflict);
             }
             let mut summary = ExportApplySummary::default();
@@ -489,6 +564,11 @@ impl Database {
                                  SET locator = ?1, byte_size = ?2, modified_at_ns = ?3,
                                      hardlink_count = ?4, ambiguous_hardlink = ?5,
                                      presence = 'present',
+                                     presence_since_at_ms = CASE
+                                         WHEN presence = 'present'
+                                         THEN presence_since_at_ms
+                                         ELSE ?7
+                                     END,
                                      last_seen_enumeration_id = ?6,
                                      last_seen_at_ms = ?7, updated_at_ms = ?7
                                  WHERE id = ?8",
@@ -588,10 +668,11 @@ impl Database {
             }
             summary.missing_marked = transaction.execute(
                 "UPDATE export_location
-                 SET presence = 'missing', updated_at_ms = ?1
+                 SET presence = 'missing',
+                     presence_since_at_ms = ?1, updated_at_ms = ?1
                  WHERE scan_root_id = ?2
                    AND retired_at_ms IS NULL
-                   AND presence = 'present'
+                   AND presence IN ('present', 'offline', 'permission_denied')
                    AND (
                        last_seen_enumeration_id IS NULL
                        OR last_seen_enumeration_id <> ?3
@@ -599,6 +680,68 @@ impl Database {
                 params![now_ms, root_id, &enumeration_id],
             )?;
             Ok(summary)
+        })
+    }
+
+    /// Stamp `offline`/`permission_denied` presence from a root-level
+    /// enumeration outcome (issue #508). This records *why* exports could
+    /// not be checked; it never claims absence, so `missing` rows (stronger
+    /// prior knowledge from a completed enumeration), retired rows, and
+    /// detached rows are untouched, and no association or decision row is
+    /// ever modified here. Only `present` rows and rows carrying the other
+    /// unavailable reason change state. The fenced root revalidation is
+    /// identical to the enumeration apply: stale runs write nothing.
+    pub fn apply_export_unavailable_outcome(
+        &mut self,
+        root_id: &str,
+        outcome: ExportUnavailableOutcome,
+        now_ms: i64,
+        fence: ExportEnumerationFence,
+    ) -> Result<ExportUnavailableSummary> {
+        if !valid_identifier(root_id) || now_ms <= 0 {
+            return Err(StorageError::Conflict);
+        }
+        let target = outcome.target_presence();
+        self.transaction(|transaction| {
+            let root = transaction
+                .query_row(
+                    "SELECT enabled, mode, generation, configuration_revision
+                     FROM scan_root WHERE id = ?1",
+                    [root_id],
+                    |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, i64>(3)?,
+                        ))
+                    },
+                )
+                .optional()?
+                .ok_or(StorageError::NotFound)?;
+            if root.0 != 1
+                || root.1 != "local_ntfs"
+                || root.2 != fence.generation
+                || root.3 != fence.configuration_revision
+            {
+                return Err(StorageError::Conflict);
+            }
+            let stamped = transaction.execute(
+                "UPDATE export_location
+                 SET presence = ?1,
+                     presence_since_at_ms = ?2, updated_at_ms = ?2
+                 WHERE scan_root_id = ?3
+                   AND retired_at_ms IS NULL
+                   AND (
+                       presence = 'present'
+                       OR (
+                           presence IN ('offline', 'permission_denied')
+                           AND presence <> ?1
+                       )
+                   )",
+                params![target.as_str(), now_ms, root_id],
+            )?;
+            Ok(ExportUnavailableSummary { stamped })
         })
     }
 
@@ -1447,6 +1590,318 @@ mod tests {
                 .unwrap()
                 .items
                 .is_empty()
+        );
+    }
+
+    fn fence_for(database: &Database, root_id: &str) -> ExportEnumerationFence {
+        let execution = database.scan_root_execution(root_id).unwrap();
+        ExportEnumerationFence {
+            generation: execution.generation,
+            configuration_revision: execution.configuration_revision,
+        }
+    }
+
+    fn presence_rows(database: &Database, root_id: &str) -> Vec<(String, i64)> {
+        let mut statement = database
+            .connection
+            .prepare(
+                "SELECT presence, presence_since_at_ms FROM export_location
+                 WHERE scan_root_id = ?1 AND retired_at_ms IS NULL
+                 ORDER BY locator_key COLLATE BINARY",
+            )
+            .unwrap();
+        let rows = statement
+            .query_map([root_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })
+            .unwrap();
+        rows.collect::<rusqlite::Result<Vec<_>>>().unwrap()
+    }
+
+    #[test]
+    fn unavailable_outcomes_stamp_reason_without_marking_missing_and_restore() {
+        let (_directory, mut database, root) = test_database();
+        let a = observation("a.wav", 10, 100, "1");
+        let b = observation("sub\\b.mp3", 20, 200, "2");
+        database
+            .apply_export_enumeration(&root.id, &[a.clone(), b.clone()], 1_000)
+            .unwrap();
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("present".to_owned(), 1_000), ("present".to_owned(), 1_000)]
+        );
+
+        // A completed enumeration that observes only `a` marks `b` missing.
+        let summary = database
+            .apply_export_enumeration(&root.id, std::slice::from_ref(&a), 2_000)
+            .unwrap();
+        assert_eq!(summary.missing_marked, 1);
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("present".to_owned(), 1_000), ("missing".to_owned(), 2_000)]
+        );
+
+        // Root-level unavailable outcomes stamp only the `present` row; the
+        // missing row keeps its stronger prior knowledge and timestamp.
+        let fence = fence_for(&database, &root.id);
+        let stamped = database
+            .apply_export_unavailable_outcome(
+                &root.id,
+                ExportUnavailableOutcome::Offline,
+                3_000,
+                fence,
+            )
+            .unwrap();
+        assert_eq!(stamped.stamped, 1);
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("offline".to_owned(), 3_000), ("missing".to_owned(), 2_000)]
+        );
+
+        // The unavailable reason may update, but repeating the same reason
+        // stamps nothing and does not restamp the timestamp.
+        let stamped = database
+            .apply_export_unavailable_outcome(
+                &root.id,
+                ExportUnavailableOutcome::PermissionDenied,
+                4_000,
+                fence,
+            )
+            .unwrap();
+        assert_eq!(stamped.stamped, 1);
+        let stamped = database
+            .apply_export_unavailable_outcome(
+                &root.id,
+                ExportUnavailableOutcome::PermissionDenied,
+                5_000,
+                fence,
+            )
+            .unwrap();
+        assert_eq!(stamped.stamped, 0);
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [
+                ("permission_denied".to_owned(), 4_000),
+                ("missing".to_owned(), 2_000)
+            ]
+        );
+
+        // A later completed enumeration that does not observe the file
+        // moves permission_denied -> missing (never stuck unavailable).
+        let summary = database
+            .apply_export_enumeration(&root.id, &[], 6_000)
+            .unwrap();
+        assert_eq!(summary.missing_marked, 1);
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("missing".to_owned(), 6_000), ("missing".to_owned(), 2_000)]
+        );
+
+        // Re-observation restores both rows in place with fresh timestamps.
+        let summary = database
+            .apply_export_enumeration(&root.id, &[a.clone(), b.clone()], 7_000)
+            .unwrap();
+        assert_eq!(summary.restored, 2);
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("present".to_owned(), 7_000), ("present".to_owned(), 7_000)]
+        );
+
+        // Re-observing an already-present file never restamps presence.
+        database
+            .apply_export_enumeration(&root.id, &[a, b], 8_000)
+            .unwrap();
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("present".to_owned(), 7_000), ("present".to_owned(), 7_000)]
+        );
+    }
+
+    #[test]
+    fn stale_fence_and_disabled_root_write_nothing() {
+        let (_directory, mut database, root) = test_database();
+        let a = observation("a.wav", 10, 100, "1");
+        database
+            .apply_export_enumeration(&root.id, std::slice::from_ref(&a), 1_000)
+            .unwrap();
+        let fence = fence_for(&database, &root.id);
+        let stale = ExportEnumerationFence {
+            generation: fence.generation + 1,
+            configuration_revision: fence.configuration_revision,
+        };
+        assert_eq!(
+            database.apply_export_unavailable_outcome(
+                &root.id,
+                ExportUnavailableOutcome::Offline,
+                2_000,
+                stale,
+            ),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            database.apply_export_enumeration_fenced(
+                &root.id,
+                std::slice::from_ref(&a),
+                2_000,
+                stale
+            ),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("present".to_owned(), 1_000)]
+        );
+
+        // The current fence still applies after the stale attempts.
+        let stamped = database
+            .apply_export_unavailable_outcome(
+                &root.id,
+                ExportUnavailableOutcome::Offline,
+                3_000,
+                fence,
+            )
+            .unwrap();
+        assert_eq!(stamped.stamped, 1);
+
+        // A disabled root rejects both writers and leaves rows untouched.
+        database.set_scan_root_enabled(&root.id, false).unwrap();
+        let disabled_fence = fence_for(&database, &root.id);
+        assert_eq!(
+            database.apply_export_unavailable_outcome(
+                &root.id,
+                ExportUnavailableOutcome::PermissionDenied,
+                4_000,
+                disabled_fence,
+            ),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            database.apply_export_enumeration_fenced(&root.id, &[a], 4_000, disabled_fence),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("offline".to_owned(), 3_000)]
+        );
+    }
+
+    #[test]
+    fn migration_024_rolls_back_on_failure_and_backup_recovery_preserves_presence() {
+        let directory = TestDirectory::new();
+        {
+            // Seed at the v23 schema with raw rows: the v23 export_location
+            // has no presence_since_at_ms column for the typed writers.
+            let fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..23]).unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO scan_root
+                     (id, display_name, canonical_path, enabled, availability, last_error_code)
+                     VALUES ('legacy-root', 'Projects', 'C:\\Music\\Projects', 1, 'available', NULL)",
+                    [],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO exported_audio
+                     (id, display_filename, format, byte_size, modified_at_ns,
+                      duration_ms, sample_rate_hz, channels, content_hash,
+                      created_at_ms, updated_at_ms)
+                     VALUES ('audio-1', 'bounce.wav', 'wav', 10, 100,
+                             NULL, NULL, NULL, NULL, 1000, 2000)",
+                    [],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO export_location
+                     (id, exported_audio_id, scan_root_id, detached_scan_root_id,
+                      locator, locator_key, byte_size, modified_at_ns,
+                      identity_volume_serial, identity_file_id,
+                      hardlink_count, ambiguous_hardlink, presence,
+                      last_seen_enumeration_id, last_seen_at_ms, retired_at_ms,
+                      created_at_ms, updated_at_ms)
+                     VALUES ('loc-1', 'audio-1', 'legacy-root', NULL,
+                             'exports\\bounce.wav', 'legacy-key', 10, 100,
+                             '7', '1', 1, 0, 'missing',
+                             'export-enum-legacy', 1000, NULL, 1000, 2000)",
+                    [],
+                )
+                .unwrap();
+        }
+        // A failure in the actual migration 024 transaction rolls back the
+        // schema change, ledger, and version; the fixture remains at v23.
+        let failing_sql: &'static str = Box::leak(
+            format!(
+                "{}\nINSERT INTO missing_table_rollback_probe VALUES (1);",
+                MIGRATIONS[23].sql
+            )
+            .into_boxed_str(),
+        );
+        let mut failing = MIGRATIONS[..23].to_vec();
+        failing.push(Migration {
+            name: MIGRATIONS[23].name,
+            sql: failing_sql,
+        });
+        assert!(matches!(
+            Database::open_with_migrations(directory.path(), &failing),
+            Err(StorageError::MigrationFailed)
+        ));
+        let raw = rusqlite::Connection::open(directory.database()).unwrap();
+        let version: i64 = raw
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 23);
+        let ledger: i64 = raw
+            .query_row("SELECT count(*) FROM schema_migration", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(ledger, 23);
+        let presence_columns: i64 = raw
+            .query_row(
+                "SELECT count(*) FROM pragma_table_info('export_location')
+                 WHERE name = 'presence_since_at_ms'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(presence_columns, 0);
+        let rows: i64 = raw
+            .query_row("SELECT count(*) FROM export_location", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 1);
+        drop(raw);
+
+        // The real migration backfills presence_since from updated_at_ms,
+        // creates a pre-migration backup, and preserves the missing row.
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        let backups: Vec<_> = fs::read_dir(directory.path().join("storage/backups"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert!(!backups.is_empty(), "pre-migration backup is retained");
+        let root = database.list_scan_roots().unwrap().remove(0);
+        assert_eq!(
+            presence_rows(&database, &root.id),
+            [("missing".to_owned(), 2_000)]
+        );
+        let backup = database.create_backup().unwrap();
+        let recovered_directory = TestDirectory::new();
+        let recovered = Database::recover_to(&backup, recovered_directory.path()).unwrap();
+        assert_eq!(recovered.schema_version().unwrap(), MIGRATIONS.len());
+        let page = recovered
+            .list_export_candidates(&root.id, 10, None)
+            .unwrap();
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.items[0].presence, ExportPresence::Missing);
+        assert_eq!(
+            presence_rows(&recovered, &root.id),
+            [("missing".to_owned(), 2_000)]
         );
     }
 }

@@ -51,6 +51,7 @@ function renderPanel(adapter: ExportAssociationsAdapter | undefined) {
 
 function spyAdapter(base: ExportAssociationsAdapter) {
   return {
+    enumerateExports: vi.fn((rootId: string) => base.enumerateExports(rootId)),
     listProjectAssociations: vi.fn(
       (projectFileId: string, cursor: string | null) =>
         base.listProjectAssociations(projectFileId, cursor),
@@ -1676,5 +1677,292 @@ describe("ExportAssociationsPanel", () => {
     expect(second.container.querySelector("audio")).toBeNull();
     // Still exactly one mint: remount alone never resumes playback.
     expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirmed missing export shows presence since, keeps its decision, and recovers via Check again", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+          state: "confirmed",
+          presence: "missing",
+          presenceSinceAtMs: 1_700_000_100_000,
+        }),
+      ],
+      presenceAfterEnumerate: { "audio-1": "present" },
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    const check = await screen.findByRole("button", {
+      name: "Check again for Song.wav in this folder",
+    });
+    expect(screen.getByText(/Missing since .*UTC/)).toBeTruthy();
+    expect(
+      screen.getByText(/This export is missing\. Your confirmed association/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Play export Song.wav" }),
+    ).toBeNull();
+    expect(adapter.enumerateExports).not.toHaveBeenCalled();
+    expect(base.enumerateCalls()).toBe(0);
+
+    await user.click(check);
+    expect(
+      await screen.findByText(
+        "Song.wav is present again. Your association is unchanged.",
+      ),
+    ).toBeTruthy();
+    expect(adapter.enumerateExports).toHaveBeenCalledTimes(1);
+    expect(adapter.enumerateExports).toHaveBeenCalledWith(rootId);
+    expect(base.enumerateCalls()).toBe(1);
+    expect(base.associations()[0]?.state).toBe("confirmed");
+    expect(base.associations()[0]?.presence).toBe("present");
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Check again for Song.wav in this folder",
+      }),
+    ).toBeNull();
+    expect(screen.getByText("Present")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Play export Song.wav" }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: "Remove association Song.wav",
+        }),
+      ),
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("still-offline confirmed export announces fixed copy and restores focus to Check again", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+          state: "confirmed",
+          presence: "offline",
+          presenceSinceAtMs: 1_700_000_200_000,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    const check = await screen.findByRole("button", {
+      name: "Check again for Song.wav in this folder",
+    });
+    expect(screen.getByText(/Offline since .*UTC/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /This export is offline or unavailable right now\. Your confirmed association and decision are kept\./,
+      ),
+    ).toBeTruthy();
+
+    await user.click(check);
+    expect(
+      await screen.findByText(
+        "Song.wav is still offline. Your association and decision are kept.",
+      ),
+    ).toBeTruthy();
+    expect(base.associations()[0]?.state).toBe("confirmed");
+    expect(base.associations()[0]?.presence).toBe("offline");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: "Check again for Song.wav in this folder",
+        }),
+      ),
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("access-denied confirmed export shows distinct copy and still-inaccessible announcement", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+          state: "confirmed",
+          presence: "permission_denied",
+          presenceSinceAtMs: 1_700_000_300_000,
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    renderPanel(adapter);
+
+    const check = await screen.findByRole("button", {
+      name: "Check again for Song.wav in this folder",
+    });
+    expect(screen.getByText(/Access denied since .*UTC/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Access to this export was denied at the last check\. Your confirmed association and decision are kept\. Check the folder access in Preferences, then use Check again\./,
+      ),
+    ).toBeTruthy();
+
+    await user.click(check);
+    expect(
+      await screen.findByText(
+        "Song.wav is still inaccessible. Your association and decision are kept.",
+      ),
+    ).toBeTruthy();
+    expect(base.associations()[0]?.presence).toBe("permission_denied");
+    expect(adapter.createPlaybackSession).not.toHaveBeenCalled();
+  });
+
+  it("unavailable replacement offers Check again and re-enables explicit re-confirmation after recovery", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-old",
+          state: "confirmed",
+          replacement: makeReplacement({
+            replacementExportedAudioId: "audio-new",
+            replacementPresence: "missing",
+          }),
+        }),
+      ],
+      presenceAfterEnumerate: { "audio-new": "present" },
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    const reconfirm = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Re-confirm replacement Song.wav",
+    });
+    expect(reconfirm.disabled).toBe(true);
+    expect(
+      screen.getByText(
+        /The replacement file is unavailable, so it cannot be re-confirmed/,
+      ),
+    ).toBeTruthy();
+    const check = screen.getByRole("button", {
+      name: "Check again for Song.wav in this folder",
+    });
+    expect(adapter.enumerateExports).not.toHaveBeenCalled();
+
+    await user.click(check);
+    expect(
+      await screen.findByText(
+        "Song.wav replacement is present again. Use Re-confirm replacement when you are ready.",
+      ),
+    ).toBeTruthy();
+    const reconfirmAfterRecovery = screen.getByRole<HTMLButtonElement>(
+      "button",
+      {
+        name: "Re-confirm replacement Song.wav",
+      },
+    );
+    expect(reconfirmAfterRecovery.disabled).toBe(false);
+    expect(
+      screen.queryByRole("button", {
+        name: "Check again for Song.wav in this folder",
+      }),
+    ).toBeNull();
+    // Recovery alone never re-confirms or plays the replacement.
+    expect(adapter.reconfirmReplacedExport).not.toHaveBeenCalled();
+    expect(adapter.createPlaybackSession).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: "Re-confirm replacement Song.wav",
+        }),
+      ),
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("offline suggestion shows distinct copy, recovers via Check again, and is never auto-confirmed", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+          presence: "offline",
+          presenceSinceAtMs: 1_700_000_400_000,
+        }),
+      ],
+      presenceAfterEnumerate: { "audio-1": "present" },
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    const confirm = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Confirm association Song.wav",
+    });
+    expect(confirm.disabled).toBe(true);
+    expect(
+      screen.getByText(
+        /This suggested file is offline right now\. It stays in history/,
+      ),
+    ).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Check again for Song.wav in this folder",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "Song.wav is present again. Your association is unchanged.",
+      ),
+    ).toBeTruthy();
+    expect(confirm.disabled).toBe(false);
+    expect(base.associations()[0]?.state).toBe("suggested");
+    expect(adapter.confirmAssociation).not.toHaveBeenCalled();
+    await expectNoAxeViolations(container);
+  });
+
+  it("failed Check again keeps decisions and shows fixed action copy", async () => {
+    const base = createFakeExportAssociationsAdapter({
+      associations: [
+        makeAssociation({
+          id: "assoc-1",
+          projectFileId: projectId,
+          exportedAudioId: "audio-1",
+          state: "confirmed",
+          presence: "missing",
+          presenceSinceAtMs: 1_700_000_100_000,
+        }),
+      ],
+    });
+    const adapter: ExportAssociationsAdapter = {
+      ...spyAdapter(base),
+      enumerateExports: () =>
+        Promise.reject(new ExportAssociationsError("conflict")),
+    };
+    const user = userEvent.setup();
+    renderPanel(adapter);
+
+    const check = await screen.findByRole("button", {
+      name: "Check again for Song.wav in this folder",
+    });
+    await user.click(check);
+    expect(
+      await screen.findByText(
+        /The association or file changed\. Refresh the section/,
+      ),
+    ).toBeTruthy();
+    expect(base.associations()[0]?.state).toBe("confirmed");
+    expect(base.associations()[0]?.presence).toBe("missing");
+    await waitFor(() => expect(document.activeElement).toBe(check));
   });
 });

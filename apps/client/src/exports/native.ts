@@ -3,6 +3,7 @@ import {
   EXPORT_ASSOCIATION_PAGE_SIZE,
   EXPORT_CANDIDATE_PAGE_SIZE,
   ExportAssociationsError,
+  parseEnumerateExportsResult,
   parseExportAssociationApplySummary,
   parseExportAssociationResponse,
   parseListAssociationsResponse,
@@ -11,6 +12,7 @@ import {
   parsePlaybackSessionStopResponse,
   parseRemovedExportAssociationResponse,
   unwrapExportEnvelope,
+  type EnumerateExportsResult,
   type ExportAssociationApplySummary,
   type ExportAssociationPage,
   type ExportAssociationSummary,
@@ -20,6 +22,7 @@ import {
   type PlaybackSessionStop,
 } from "./contracts";
 
+export const ENUMERATE_EXPORTS_COMMAND = "enumerate_exports";
 export const LIST_EXPORT_ASSOCIATIONS_COMMAND = "list_export_associations";
 export const LIST_EXPORT_CANDIDATES_COMMAND = "list_export_candidates";
 export const RECOMPUTE_EXPORT_ASSOCIATIONS_COMMAND =
@@ -55,6 +58,14 @@ function requireFingerprint(value: string): string {
   }
   return value;
 }
+
+export const createEnumerateExportsArguments = (rootId: string) =>
+  Object.freeze({
+    request: Object.freeze({
+      schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+      rootId: requireOpaqueId(rootId),
+    }),
+  });
 
 export const createListExportAssociationsArguments = (
   projectFileId: string,
@@ -163,6 +174,13 @@ export function createNativeExportAssociationsAdapter(
   };
 
   return {
+    async enumerateExports(rootId: string): Promise<EnumerateExportsResult> {
+      return execute(
+        ENUMERATE_EXPORTS_COMMAND,
+        createEnumerateExportsArguments(rootId),
+        (data) => parseEnumerateExportsResult(rootId, data),
+      );
+    },
     async listProjectAssociations(
       projectFileId,
       cursor,

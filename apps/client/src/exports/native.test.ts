@@ -13,6 +13,7 @@ import {
 import {
   ASSOCIATE_EXPORT_MANUALLY_COMMAND,
   CONFIRM_EXPORT_ASSOCIATION_COMMAND,
+  ENUMERATE_EXPORTS_COMMAND,
   LIST_EXPORT_ASSOCIATIONS_COMMAND,
   LIST_EXPORT_CANDIDATES_COMMAND,
   RECOMPUTE_EXPORT_ASSOCIATIONS_COMMAND,
@@ -418,5 +419,87 @@ describe("native export association adapter", () => {
     await expect(
       badEvidence.listProjectAssociations(projectId, null),
     ).rejects.toMatchObject({ code: "internal" });
+  });
+
+  it("enumerates exports for an opaque root and rejects mismatched enumeration payloads", async () => {
+    const invoke = vi.fn((command: string) => {
+      switch (command) {
+        case ENUMERATE_EXPORTS_COMMAND:
+          return Promise.resolve(
+            ok({
+              rootId,
+              outcome: "denied",
+              authoritative: false,
+              created: 0,
+              updated: 0,
+              replaced: 0,
+              restored: 0,
+              missingMarked: 0,
+              offlineMarked: 0,
+              permissionDeniedMarked: 2,
+            }),
+          );
+        default:
+          return Promise.reject(new Error(`unexpected command: ${command}`));
+      }
+    });
+    const adapter = createTauriExportAssociationsAdapter(invoke);
+    const result = await adapter.enumerateExports(rootId);
+    expect(result).toEqual({
+      outcome: "denied",
+      authoritative: false,
+      created: 0,
+      updated: 0,
+      replaced: 0,
+      restored: 0,
+      missingMarked: 0,
+      offlineMarked: 0,
+      permissionDeniedMarked: 2,
+    });
+    expect(invoke).toHaveBeenLastCalledWith(ENUMERATE_EXPORTS_COMMAND, {
+      request: { schemaVersion: 1, rootId },
+    });
+
+    const wrongRoot = createTauriExportAssociationsAdapter(() =>
+      Promise.resolve(
+        ok({
+          rootId: "another-root",
+          outcome: "complete",
+          authoritative: true,
+          created: 0,
+          updated: 0,
+          replaced: 0,
+          restored: 0,
+          missingMarked: 0,
+          offlineMarked: 0,
+          permissionDeniedMarked: 0,
+        }),
+      ),
+    );
+    await expect(wrongRoot.enumerateExports(rootId)).rejects.toMatchObject({
+      code: "internal",
+    });
+
+    const inconsistent = createTauriExportAssociationsAdapter(() =>
+      Promise.resolve(
+        ok({
+          rootId,
+          outcome: "partial",
+          authoritative: true,
+          created: 0,
+          updated: 0,
+          replaced: 0,
+          restored: 0,
+          missingMarked: 0,
+          offlineMarked: 0,
+          permissionDeniedMarked: 0,
+        }),
+      ),
+    );
+    await expect(inconsistent.enumerateExports(rootId)).rejects.toMatchObject(
+      {
+        code: "internal",
+      },
+    );
   });
 });

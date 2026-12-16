@@ -73,7 +73,8 @@ pub use execution::{
 };
 pub use exports::{
     ExportApplySummary, ExportCandidatePage, ExportCandidateSummary, ExportContentReadPolicy,
-    ExportFormat, ExportObservation, ExportPresence, MAX_EXPORT_OBSERVATIONS_PER_APPLY,
+    ExportEnumerationFence, ExportFormat, ExportObservation, ExportPresence,
+    ExportUnavailableOutcome, ExportUnavailableSummary, MAX_EXPORT_OBSERVATIONS_PER_APPLY,
     MAX_EXPORT_PAGE_SIZE,
 };
 use files::{Location, check_path, private_directory, private_file};

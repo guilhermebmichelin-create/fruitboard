@@ -1,5 +1,6 @@
 import {
   ExportAssociationsError,
+  type EnumerateExportsResult,
   type ExportAssociationApplySummary,
   type ExportAssociationOrigin,
   type ExportAssociationPage,
@@ -66,6 +67,7 @@ export function makeAssociation(
     replacesAssociationId: null,
     fingerprint: TEST_FINGERPRINT_A,
     presence: "present",
+    presenceSinceAtMs: 1_700_000_000_000,
     retired: false,
     ambiguousHardlink: false,
     replacement: null,
@@ -203,6 +205,16 @@ export interface FakeExportAssociationsOptions {
   readonly candidates?: readonly ExportCandidateSummary[];
   readonly projectDisplayFilename?: string;
   readonly nowMs?: () => number;
+  /** Scripted result returned by `enumerateExports` (issue #508 tests). */
+  readonly enumerateResult?: EnumerateExportsResult;
+  /**
+   * Presence each exported-audio ID transitions to when `enumerateExports`
+   * runs, keyed by exported audio ID. Lets tests script recovered, still
+   * missing, offline, and access-denied outcomes deterministically.
+   */
+  readonly presenceAfterEnumerate?: Readonly<
+    Record<string, ExportPresence>
+  >;
 }
 
 export function createFakeExportAssociationsAdapter(
@@ -210,6 +222,7 @@ export function createFakeExportAssociationsAdapter(
 ): ExportAssociationsAdapter & {
   readonly associations: () => readonly ExportAssociationSummary[];
   readonly recomputeCalls: () => number;
+  readonly enumerateCalls: () => number;
   readonly stoppedSessions: () => readonly string[];
 } {
   let associations: ExportAssociationSummary[] = (
@@ -220,6 +233,7 @@ export function createFakeExportAssociationsAdapter(
   );
   let sequence = 0;
   let recomputeCalls = 0;
+  let enumerateCalls = 0;
   let activeSessionId: string | null = null;
   const stoppedSessionIds: string[] = [];
   const now = options.nowMs ?? (() => 1_700_000_500_000);
@@ -316,10 +330,76 @@ export function createFakeExportAssociationsAdapter(
     });
   };
 
+  const applyEnumeratedPresence = (
+    transitions: Readonly<Record<string, ExportPresence>>,
+  ): number => {
+    let restored = 0;
+    associations = associations.map((row) => {
+      let next = row;
+      const subjectPresence = transitions[row.exportedAudioId];
+      if (subjectPresence !== undefined && subjectPresence !== row.presence) {
+        if (subjectPresence === "present" && row.presence !== "present") {
+          restored += 1;
+        }
+        next = {
+          ...next,
+          presence: subjectPresence,
+          presenceSinceAtMs: now(),
+          playbackGate:
+            row.state === "confirmed" &&
+            row.replacement === null &&
+            !row.retired &&
+            !row.ambiguousHardlink
+              ? subjectPresence === "present"
+                ? "confirmed_current"
+                : "subject_unavailable"
+              : row.playbackGate,
+        };
+      }
+      if (next.replacement !== null) {
+        const replacementPresence =
+          transitions[next.replacement.replacementExportedAudioId];
+        if (
+          replacementPresence !== undefined &&
+          replacementPresence !== next.replacement.replacementPresence
+        ) {
+          next = {
+            ...next,
+            replacement: {
+              ...next.replacement,
+              replacementPresence,
+            },
+          };
+        }
+      }
+      return next;
+    });
+    return restored;
+  };
+
   return {
     associations: () => associations,
     recomputeCalls: () => recomputeCalls,
+    enumerateCalls: () => enumerateCalls,
     stoppedSessions: () => [...stoppedSessionIds],
+    enumerateExports(): Promise<EnumerateExportsResult> {
+      enumerateCalls += 1;
+      const transitions = options.presenceAfterEnumerate ?? {};
+      const restored = applyEnumeratedPresence(transitions);
+      return Promise.resolve(
+        options.enumerateResult ?? {
+          outcome: "complete",
+          authoritative: true,
+          created: 0,
+          updated: 0,
+          replaced: 0,
+          restored,
+          missingMarked: 0,
+          offlineMarked: 0,
+          permissionDeniedMarked: 0,
+        },
+      );
+    },
     listProjectAssociations(projectFileId, cursor) {
       const filtered = associations.filter(
         (entry) => entry.projectFileId === projectFileId,
