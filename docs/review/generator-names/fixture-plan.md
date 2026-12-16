@@ -10,10 +10,10 @@ expectation files; this plan only records their candidacy and future roles
 for slice 5. No existing expectation is rewritten here.
 
 Owner decisions of 2026-12-16 apply (PP-2 and PP-3; PP-2 voice calls 11:44
-and 11:45 BRT, PP-3 11:47 BRT), recorded in the pending owner-decision
-update of PR #545 (unmerged; `docs/review/owner-decisions-20261216.md`).
-That update is not yet in `docs/review/owner-open-questions-20261215.md`
-on `main`. Older FL versions matter to the owner's real projects; existing
+and 11:45 BRT, PP-3 11:47 BRT), recorded in
+`docs/review/owner-decisions-20261216.md` with matching annotations in
+`docs/review/owner-open-questions-20261215.md` on `main`. Older FL versions
+matter to the owner's real projects; existing
 owner FL 20-23 files can serve as era fixtures without installing old FL
 Studio because parser tests read only the FLP file with a test-time PyFLP
 oracle. No new save is generated in FL 20/21.

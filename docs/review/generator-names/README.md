@@ -2,11 +2,10 @@
 
 Status: **Spec for review; no parser implementation and no new fixture
 approval.** This is PP-3 slice 5 of the owner-ordered list set by the
-2026-12-16 11:47 BRT voice call, recorded in the pending owner-decision
-update of PR #545 (unmerged; `docs/review/owner-decisions-20261216.md`
-PP-3). That decision is not yet in
-`docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1. automation
-targets/curves/placement, 2. MIDI summaries, 3. mixer
+2026-12-16 11:47 BRT voice call, recorded in
+`docs/review/owner-decisions-20261216.md` PP-3 with the matching annotation
+in `docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1.
+automation targets/curves/placement, 2. MIDI summaries, 3. mixer
 effects/routing/nested plugins, 4. richer arrangements/duration, 5.
 generator names for other eras. One field-backed slice at a time with
 preregistered genuine fixtures (RM-2). Planning source: `35ce6c05`.
@@ -37,10 +36,9 @@ file (parser plus test-time PyFLP oracle read it directly), so no old FL
 Studio install is required. FL Studio would only be needed to generate a
 new save in that version, which the owner will not install. PP-3 (11:47
 BRT) makes generator names for other eras slice 5. Those decisions are
-recorded in the pending owner-decision update of PR #545 (unmerged;
-`docs/review/owner-decisions-20261216.md`), which is not yet in
-`docs/review/owner-open-questions-20261215.md` on `main`; where that file
-still shows the pre-decision question text, that dated decision governs.
+recorded in `docs/review/owner-decisions-20261216.md`, with matching
+per-question annotations in
+`docs/review/owner-open-questions-20261215.md` on `main`.
 
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a

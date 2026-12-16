@@ -829,9 +829,8 @@ Status: **Design preregistration only (2026-12-16); no new FLP, no changed
 bytes, no fixture approval.** Parent design:
 `docs/review/generator-names/README.md` with the fixture gate in
 `docs/review/generator-names/fixture-plan.md`. PP-3 slice order follows
-the 2026-12-16 11:47 BRT owner voice call, recorded with PP-2 in the
-pending owner-decision update of PR #545 (unmerged;
-`docs/review/owner-decisions-20261216.md` PP-3) and not yet in
+the 2026-12-16 11:47 BRT owner voice call, recorded with PP-2 in
+`docs/review/owner-decisions-20261216.md` PP-3 and annotated in
 `docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1. automation
 targets/curves/placement, 2. MIDI summaries, 3. mixer
 effects/routing/nested plugins, 4. richer arrangements/duration,
