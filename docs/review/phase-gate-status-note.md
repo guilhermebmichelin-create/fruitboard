@@ -8,22 +8,25 @@ Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`6c8775381412faa058bedb51f85f4ef7751b85dc` (PR #545,
-`docs: apply owner decisions of 2026-12-16 (79 questions)`).
-Earlier baselines: `2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547),
+`c4830299e09f04ef0d042b80e84d8cc7e4c5af9d` (PR #552,
+`docs(pp3): slice-5 generator names spec and fixture preregistration`).
+Earlier baselines: `6c877538` (#545), `2bd67e61` (#543), `5b8a1413` (#549),
+`d3bcd4ca` (#547),
 `4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
 `54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
 `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
-PR #545 applies the 2026-12-16 owner decisions across repository docs: adds
-`docs/review/owner-decisions-20261216.md`, annotates all 79 questions in
-`docs/review/owner-open-questions-20261215.md`, updates `ROADMAP.md` (including
-the phase renumbering: current Phase 7 Performance, former Phases 7-13 now
-8-14; directory names unchanged), `DEVELOPMENT.md` (RM-9), `SECURITY.md`,
-`DATA_MODEL.md`, and other decision records, and adjusts related test
-expectations. It changes no application behavior and no phase status; a merge
-alone is never owner acceptance. Phase 7 remains `working-ahead` (entry gate
-accepted 2026-12-15; no exit acceptance), Phase 3 remains accepted with
-backlog, and Phase 5 acceptance still waits on the notes implementation
+PR #552 is docs-only: it adds the PP-3 slice-5 generator names spec and
+fixture preregistration (`docs/review/generator-names/README.md`,
+`fixture-plan.md`, and a preregistration section in
+`fixtures/parser-corpus/manifest.md`; spec-only, no parser implementation,
+no new FLP bytes, no fixture approval). It changes no phase status; a merge
+alone is never owner acceptance. Earlier records remain on `main`: PR #545
+(`6c877538`) applying the 2026-12-16 owner decisions across repository docs,
+PR #543 ADR-009, PR #549 AU-3 measurement, PR #547/#548/#550/#551 PP-3
+slice-1 to slice-4 specs, PR #544 PP-4 design, and PR #538 RM-6 license
+record (P0-C legal review pending). Phase 7 remains `working-ahead` (entry
+gate accepted 2026-12-15; no exit acceptance), Phase 3 remains accepted
+with backlog, and Phase 5 acceptance still waits on the notes implementation
 landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
@@ -86,7 +89,7 @@ label after `->`; no phase status changed.
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
-| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval) | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval) | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
@@ -104,14 +107,14 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `6c8775381412faa058bedb51f85f4ef7751b85dc` (PR #545 merged, applying the
-  2026-12-16 owner decisions across repository docs: adds
-  `docs/review/owner-decisions-20261216.md`, annotates all 79 questions in
-  `owner-open-questions-20261215.md`, renumbers ROADMAP display phases (new
-  Phase 7 Performance), updates DEVELOPMENT/ROADMAP/SECURITY/DATA_MODEL and
-  other decision records, and adjusts related test expectations; no
-  application behavior change; no phase status change; a merge alone is not
-  owner acceptance). Earlier baselines during the day: `3895d94c` (#531),
+  `c4830299e09f04ef0d042b80e84d8cc7e4c5af9d` (PR #552 merged, docs-only: adds
+  the PP-3 slice-5 generator names spec and fixture preregistration in
+  `docs/review/generator-names/README.md`, `fixture-plan.md`, and a
+  preregistration section in `fixtures/parser-corpus/manifest.md`; spec-only,
+  no parser implementation, no new FLP bytes, no fixture approval; no phase
+  status change; a merge alone is not owner acceptance and Phase 3
+  acceptance stands as recorded). Earlier baselines during the day:
+  `3895d94c` (#531),
   `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
   `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs +
   LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535
@@ -122,10 +125,12 @@ label after `->`; no phase status changed.
   `4b4df4bc` (#550 docs-only PP-3 slice-3 spec/fixture preregistration),
   `d3bcd4ca` (#547 docs-only PP-3 slice-1 spec/fixture preregistration),
   `5b8a1413` (#549 measurement-only AU-3 audio streaming record and scripts),
-  `2bd67e61` (#543 docs-only AU-5 ADR-009 record). PR #543, #547, #550, #548,
-  #551, #544, #538, #535, #539, #541, #536, and #537 are docs-only; PR #549 is
-  measurement tooling plus record; PR #545 applies decision docs plus
-  test-expectation wording, with no application behavior change.
+  `2bd67e61` (#543 docs-only AU-5 ADR-009 record),
+  `6c877538` (#545 owner-decisions application across repository docs).
+  PR #552, #543, #547, #550, #548, #551, #544, #538, #535, #539, #541, #536,
+  and #537 are docs-only; PR #549 is measurement tooling plus record; PR #545
+  applies decision docs plus test-expectation wording, with no application
+  behavior change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -150,7 +155,8 @@ label after `->`; no phase status changed.
   spec and fixture preregistration, the PP-3 slice-2 MIDI summaries spec and
   fixture preregistration, the PP-3 slice-3 mixer effects/routing/nested
   plugins spec and fixture preregistration, the PP-3 slice-1 automation
-  targets/curves/placement spec and fixture preregistration, Phase 3
+  targets/curves/placement spec and fixture preregistration, the PP-3
+  slice-5 generator names spec and fixture preregistration, Phase 3
   checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
@@ -464,6 +470,13 @@ label after `->`; no phase status changed.
     `fixture-plan.md`, and a preregistration section in
     `fixtures/parser-corpus/manifest.md`; spec-only, no parser implementation,
     no new FLP bytes, no fixture approval; no phase status change.
+  - PP-3 slice-5 spec and fixture preregistration: #552
+    `c4830299e09f04ef0d042b80e84d8cc7e4c5af9d`
+    (`docs(pp3): slice-5 generator names spec and fixture preregistration`)
+    adds `docs/review/generator-names/README.md`, `fixture-plan.md`, and a
+    preregistration section in `fixtures/parser-corpus/manifest.md`;
+    spec-only, no parser implementation, no new FLP bytes, no fixture
+    approval; no phase status change.
 - **Accepted (2026-12-16 owner decisions, recorded here):**
   - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
     framing (generic event walker + era detection, fail soft on unknown
@@ -579,8 +592,15 @@ label after `->`; no phase status changed.
     `docs/review/richer-arrangements-duration/README.md`, `fixture-plan.md`,
     and a preregistration section in `fixtures/parser-corpus/manifest.md`
     (spec-only; no parser implementation, no new FLP bytes, no fixture
-    approval; multi-arrangement and era fixtures still needed). Phase 3
-    status is unchanged.
+    approval; multi-arrangement and era fixtures still needed). **Slice-5
+    generator names spec/fixture preregistration merged 2026-12-16
+    (19:06 BRT) via PR #552**
+    `c4830299e09f04ef0d042b80e84d8cc7e4c5af9d`: adds
+    `docs/review/generator-names/README.md`, `fixture-plan.md`, and a
+    preregistration section in `fixtures/parser-corpus/manifest.md`
+    (spec-only; no parser implementation, no new FLP bytes, no fixture
+    approval; generator-name era fixtures still needed). Phase 3 status is
+    unchanged.
   - **PP-4 - DECIDED (2026-12-16):** the owner wants **installed-plugin
     discovery**. This **overrides** the doc recommendation to keep exact
     saved-reference groups. Constraints that still stand: `SECURITY.md`
@@ -941,8 +961,9 @@ label after `->`; no phase status changed.
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
     `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appeared at lines 4, 10, 72,
-    524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
-    #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850;
+    524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538` (unchanged at
+    `c4830299`) #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810,
+    832, 838, 850;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
@@ -1585,8 +1606,8 @@ Phase 2 acceptance stands as recorded. Disposition remains
   summary, and recorded LP-8's decisions. Before PR #545 (at baseline
   `43e1f840`, unchanged through `2bd67e61`), #518 appeared at lines 4, 10, 72,
   524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
-  (`6c8775381412faa058bedb51f85f4ef7751b85dc`), #518 appears at lines 4, 10,
-  72, 566, 572, 589, 804, 810, 832, 838, 850.
+  (`6c8775381412faa058bedb51f85f4ef7751b85dc`; unchanged at `c4830299`),
+  #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
@@ -1601,7 +1622,8 @@ Phase 2 acceptance stands as recorded. Disposition remains
 dark-only; no light mode scheduled; the earlier "deliberate future theme"
 wording is kept as historical record).
 
-`packages/ui/src/tokens.css:2` at baseline `6c877538`:
+`packages/ui/src/tokens.css:2` at baseline `c4830299` (unchanged since
+`6c877538`):
 
 > color-scheme: light;
 
@@ -1639,7 +1661,8 @@ The agreed PP-2 core is unchanged (older FL versions matter; do not guess
 pre-11.5 encoding; collect 25.2.4.5242 and 26.1.1.5547 before promoting
 their eras; existing files may serve as fixtures; no old FL install), but
 the era list in use (FL20/FL21 only vs FL20, FL21, FL22, FL23) differs
-between records at the same stamped baseline `6c877538`.
+between records at PR #545 baseline `6c877538` (both source records
+unchanged at `c4830299`).
 **Named follow-up `PP-2 era-label reconciliation`:** the owner confirms
 whether any saves carry FL22/FL23 saved-version labels (or whether those
 labels refer to FL21/FL2024-era files), and the 2,938-file inventory is
@@ -1881,8 +1904,9 @@ repository docs):**
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
     `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appeared at lines 4, 10, 72,
-    524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
-    #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850;
+    524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538` (unchanged at
+    `c4830299`) #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810,
+    832, 838, 850;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
@@ -2094,6 +2118,10 @@ repository docs):**
     change). **Slice-4 richer arrangements/duration spec and fixture
     preregistration merged 2026-12-16 via PR #551**
     `3ba27e0319d59721c7c9192a4e122c3b6dabfb96` (spec-only; no parser
+    implementation, new FLP bytes, or fixture approval; no phase status
+    change). **Slice-5 generator names spec and fixture preregistration
+    merged 2026-12-16 via PR #552**
+    `c4830299e09f04ef0d042b80e84d8cc7e4c5af9d` (spec-only; no parser
     implementation, new FLP bytes, or fixture approval; no phase status
     change).
 61. PP-4 plugin identity: **DECIDED (2026-12-16).** The owner wants
@@ -2317,7 +2345,10 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    PR #550 `4b4df4bc` (spec only; no implementation or fixture approval);
    PP-3 slice-4 richer
    arrangements/duration spec and fixture preregistration merged via PR #551
-   `3ba27e03` (spec only; no implementation or fixture approval)); PP-4 decided wants
+   `3ba27e03` (spec only; no implementation or fixture approval); PP-3
+   slice-5 generator names spec and fixture preregistration merged via
+   PR #552 `c4830299` (spec only; no implementation or fixture approval));
+   PP-4 decided wants
    installed-plugin discovery, inventory-based without loading VST/native
    DLLs, separate reviewed normalization/inventory design; its design record
    merged via PR #544 `51f29858` (design only; alias merging still NOT
@@ -2338,7 +2369,7 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    SP-5 decided keep everything desktop-local for now, PWA is only a reference
    to Drive-stored info, artwork/audio previews stay desktop-local in v1, PWA
    content scope = Drive-synced subset refining SP-4; block 8 complete; next
-   block 9 DS-1), and Phase 3 backlog execution (slice-1..4 specs and fixture
+   block 9 DS-1), and Phase 3 backlog execution (slice-1..5 specs and fixture
    preregistrations merged, implementation pending; older-FL inventory
    recorded 2026-12-16: 2,938 owner .flp files, FL21 853); RM-3 additional
    budget items and proposed split/homes.
@@ -2439,7 +2470,8 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    `656bdbb5`; slice-3 mixer effects/routing/nested plugins spec and fixture
    preregistration merged via PR #550 `4b4df4bc`; slice-4 richer
    arrangements/duration spec and fixture preregistration merged via PR #551
-   `3ba27e03`; item 60). No walkthrough
+   `3ba27e03`; slice-5 generator names spec and fixture preregistration
+   merged via PR #552 `c4830299`; item 60). No walkthrough
    loose ends remain.
    RL-1 deferred to Astra (Releases tab placement/design; item 36);
    RL-2a decided first
