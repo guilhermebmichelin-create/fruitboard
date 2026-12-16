@@ -2,28 +2,37 @@
 
 Status: **ACCEPTED by the owner on 2026-12-16 (RM-1): the per-phase status
 table, the closed status vocabulary, and the maintenance rule are accepted.
-Re-verification configuration pending: the watch's live re-verification runs
-from the queue tail, while the watch-job body wording update still awaits
-Gui's exact-wording confirmation before it is applied. This note records
+Re-verification configuration pending (not complete): the watch's live
+re-verification currently runs from the queue tail only, while the
+watch-job body wording update still awaits Gui's exact-wording confirmation
+before it is applied. Until that update is applied and confirmed, RM-1
+acceptance alone does not make automated re-verification active or
+complete; treat this note's last-verified stamp as stale when it differs
+from live `origin/main` (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`1860d2b0d28dfc8e5a96a88a4725a66a2ec5a9b7` (PR #553,
-`docs: update stale parser license wording`).
-Earlier baselines: `8c18ec0a` (#554), `c4830299` (#552), `6c877538` (#545),
+`cbc3c33f5c7bfbb920d9c36c69e9d3dbce2b0670` (PR #546,
+`docs(design): record December 16 decisions and propose the Fruitboard identity`).
+Earlier baselines: `1860d2b0` (#553), `8c18ec0a` (#554), `c4830299` (#552),
+`6c877538` (#545),
 `2bd67e61` (#543),
 `5b8a1413` (#549),
 `d3bcd4ca` (#547),
 `4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
 `54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
 `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
-PR #553 is docs-only: it updates stale parser license wording in
-`FLP_PARSER.md` and `docs/adr/002-flp-parser-process.md` to the RM-6
-decision (Fruitboard licensed under PolyForm Noncommercial 1.0.0,
-source-available rather than OSI open source; PyFLP/pyflp-community
-test-time oracles only, never in installers; P0-C legal review remains
-pending). It changes no phase status; a merge alone is never owner
-acceptance. Earlier records remain on `main`: PR #554 (`8c18ec0a`)
+PR #546 is docs-only design work: it records the 2026-12-16 owner decisions
+and the fifteen delegated Astra-batch items in the design-system reference,
+and lands the DS-7b icon set (32 control drawings under
+`docs/design/icons/`, the Fruitboard identity/small lockup, and the updated
+visual-unification guide with Gui's app-icon reference drawing and dark
+1280/390 prints). Gui approved the 32 controls, six tabs, and wordmark; the
+DS-8b app icon and revised DS-8c wordmark still await Gui's visual
+sign-off, and the installed app, packaged icon, and shared tokens are
+unchanged. It changes no phase status; a merge alone is never owner
+acceptance. Earlier records remain on `main`: PR #553 (`1860d2b0`) parser
+license wording, PR #554 (`8c18ec0a`)
 Phase 2 p95 upper-bound-only clarification, PR #552 (`c4830299`) PP-3
 slice-5 spec, PR #545 (`6c877538`) applying the
 2026-12-16 owner decisions across repository docs, PR #543 ADR-009,
@@ -112,14 +121,16 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `1860d2b0d28dfc8e5a96a88a4725a66a2ec5a9b7` (PR #553 merged, docs-only:
-  updates stale parser license wording in `FLP_PARSER.md` and
-  `docs/adr/002-flp-parser-process.md` to the RM-6 PolyForm Noncommercial
-  1.0.0 decision - source-available rather than OSI open source;
-  PyFLP/pyflp-community test-time oracles only, never in installers; P0-C
-  legal review remains pending; no phase status change; a merge alone is
-  not owner acceptance and Phase 2/3 acceptance stands as recorded).
-  Earlier baselines during the day:
+  `cbc3c33f5c7bfbb920d9c36c69e9d3dbce2b0670` (PR #546 merged, docs-only
+  design: records the 2026-12-16 owner decisions and fifteen delegated
+  Astra-batch items in the design-system reference and lands the DS-7b icon
+  set - 32 control drawings under `docs/design/icons/`, the Fruitboard
+  identity/small lockup, and the updated visual-unification guide with dark
+  1280/390 prints; Gui approved the 32 controls, six tabs, and wordmark;
+  DS-8b app icon and revised DS-8c wordmark visual sign-off still pending;
+  installed app, packaged icon, and shared tokens unchanged; no phase
+  status change; a merge alone is not owner acceptance and Phase 2/3
+  acceptance stands as recorded). Earlier baselines during the day:
   `3895d94c` (#531),
   `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
   `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs +
@@ -134,8 +145,10 @@ label after `->`; no phase status changed.
   `2bd67e61` (#543 docs-only AU-5 ADR-009 record),
   `6c877538` (#545 owner-decisions application across repository docs),
   `c4830299` (#552 docs-only PP-3 slice-5 spec/fixture preregistration),
-  `8c18ec0a` (#554 docs-only Phase 2 p95 clarification).
-  PR #553, #554, #552, #543, #547, #550, #548, #551, #544, #538, #535, #539,
+  `8c18ec0a` (#554 docs-only Phase 2 p95 clarification),
+  `1860d2b0` (#553 docs-only parser license-wording update).
+  PR #546, #553, #554, #552, #543, #547, #550, #548, #551, #544, #538, #535,
+  #539,
   #541,
   #536, and #537 are docs-only; PR #549 is measurement tooling plus record;
   PR #545
@@ -143,7 +156,8 @@ label after `->`; no phase status changed.
   behavior change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
-  acceptance includes recurring re-verification in the general watch.
+  acceptance includes recurring re-verification in the general watch once
+  its configuration is applied.
   **Re-verification configuration pending (not complete):** the watch's live
   re-verification runs from the queue tail, while the watch-job body wording
   update still awaits Gui's exact-wording confirmation before it is applied.
@@ -169,7 +183,8 @@ label after `->`; no phase status changed.
   slice-5 generator names spec and fixture preregistration, the #554
   Phase 2 p95 upper-bound-only clarification across the Phase 2 plan and
   evidence docs, the #553 parser license-wording update in `FLP_PARSER.md`
-  and ADR-002, Phase 3 checkpoint/readiness/budget records, the
+  and ADR-002, the #546 DS-7b icon set and design-system/visual-guide
+  update, Phase 3 checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
   dedicated Rust-protocol audio transport, the
@@ -890,7 +905,15 @@ label after `->`; no phase status changed.
   sends a print, or saves the print of the items in the repository, and
   Gabumon sends it to Gui so he can approve or reject the created icons. Same
   mechanism as the existing Luna-capture rule (prints on a repo branch,
-  Gabumon downloads and sends to Gui in main chat).
+  Gabumon downloads and sends to Gui in main chat). **DS-7b icon set landed
+  (2026-12-16, 20:19 BRT):** PR #546 `cbc3c33f5c7bfbb920d9c36c69e9d3dbce2b0670`
+  adds the 32 control drawings under `docs/design/icons/`, the Fruitboard
+  identity/small lockup, and the updated visual-unification guide with dark
+  1280/390 prints; Gui approved the 32 controls, six tabs, and wordmark
+  (recorded in the design-system reference), while DS-8b app icon and
+  revised DS-8c wordmark visual sign-off remain pending and the installed
+  app, packaged icon, and shared tokens are unchanged; docs/design only and
+  no phase status change.
 - **DS-8a - DEFERRED to Astra batch (item 12):** additional domain colors -
   Astra decides / will evaluate the best color palette for the application.
 - **DS-8b - DEFERRED to Astra batch (item 13):** whether the installed app
@@ -1655,7 +1678,7 @@ Phase 2 acceptance stands as recorded. Disposition remains
 dark-only; no light mode scheduled; the earlier "deliberate future theme"
 wording is kept as historical record).
 
-`packages/ui/src/tokens.css:2` at baseline `8c18ec0a` (unchanged since
+`packages/ui/src/tokens.css:2` at baseline `cbc3c33f` (unchanged since
 `6c877538`):
 
 > color-scheme: light;
@@ -2247,7 +2270,13 @@ repository docs):**
     the repository, and Gabumon sends it to Gui so he can approve or reject
     the created icons. Same mechanism as the existing Luna-capture rule
     (prints on a repo branch, Gabumon downloads and sends to Gui in main
-    chat). Next: DS-8a.
+    chat). **Icon set landed 2026-12-16 via PR #546**
+    `cbc3c33f5c7bfbb920d9c36c69e9d3dbce2b0670` (32 control drawings under
+    `docs/design/icons/` plus dark prints in the visual-unification guide;
+    Gui approved the 32 controls, six tabs, and wordmark; DS-8b app icon and
+    revised DS-8c wordmark visual sign-off still pending; installed app,
+    packaged icon, and shared tokens unchanged; no phase status change).
+    Next: DS-8a.
 79. DS-8a additional domain colors: **DEFERRED to Astra batch (item 12).**
     Additional domain colors - Astra decides and will evaluate the best color
     palette for the application.
@@ -2482,7 +2511,8 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    lockup, DS-13 `docs/design` filenames; item 25; not launched yet). DS-2
    six-tab mapping decided/completed (item 70); DS-3a/3b/4/5/6a/7a/8a/8c/13
    deferred (items 71-75, 77, 79, 81, 86); DS-6b single-window decided (item
-   76); DS-7b icon approval via screenshots decided (item 78); DS-8b app icon
+   76); DS-7b icon approval via screenshots decided and icon set landed via
+   PR #546 `cbc3c33f` (item 78); DS-8b app icon
    question deferred (item 80); DS-9 dark-only, DS-10 a11y program, DS-12a
    state matrices, DS-12b invalid/empty ID states decided (items 82-85);
    PD-1 decided telemetry/crash reporting absent, only explicit local
