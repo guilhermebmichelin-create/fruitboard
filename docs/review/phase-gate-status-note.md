@@ -6,10 +6,12 @@ recurring re-verification is wired into the general watch. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`43e1f84063e7170ebfb078cbc22a9088cd7d9090`
-(`docs(review): correct stale open PR 518 refs, record LP-8 decisions (#541)`).
-Earlier baseline `04d6a4c6` (#536) was superseded by #541 (docs-only) while
-recording the 11:44-11:47 BRT PP-2/PP-3 decisions.
+`35ce6c058c1155187477f2a8d841b54c3cac2a99` (PR #539,
+`docs(phase-5): draft notes and journal improvement plan`).
+Earlier baselines: `43e1f840` (#541) and `04d6a4c6` (#536). PR #539 is
+docs-only (adds `docs/review/phase-5-notes-improvement-plan.md`); a merge alone
+is never owner acceptance, and Phase 5 acceptance still waits on the notes
+implementation landing.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -71,7 +73,7 @@ with the decided future number in parentheses.
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps); F1/F2 decided; F3 measurement recorded non-qualifying, design approval pending; #107 closed by owner 2026-09-15 (#536 annotated RM-4) | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); F3 in progress (100k run ended ResourceLimit, 264.6 MiB > 128 MiB target; design PR #535 open); #47/#48 resolution in progress; #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493 | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided | Phase 3 backlog slices open; RM-6 license file/LICENSE_INTENT update in flight and P0-C legal review pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
-| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529 | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan open, owner merge go given 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto current main first); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held; PR #539 plan merge in flight (owner merge go given 11:18 BRT) |
+| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) — plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase (decided after Phase 6 / before current Phase 7) | `not started` | Decision recorded 2026-12-16; no `ROADMAP.md` renumbering yet | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending; renumbering follow-up | New phase checkpoint; renumber current 7-13 to 8-14 |
 | 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024 | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await synthetic master measurements per AU-3; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) — candidate next checkpoint; RM-1 pending |
@@ -87,12 +89,15 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `43e1f84063e7170ebfb078cbc22a9088cd7d9090` (PR #541 merged, docs-only:
-  corrects stale `owner-open-questions` #518 references and records LP-8
-  decisions). Earlier baselines during the day: `3895d94c` (#531),
-  `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
-  `04d6a4c6` (#536 RM-4 #107 annotation). PR #541, #536, and #537 are
-  docs-only.
+  `35ce6c058c1155187477f2a8d841b54c3cac2a99` (PR #539 merged, docs-only:
+  adds `docs/review/phase-5-notes-improvement-plan.md`, "Draft plan for owner
+  review and decisions"; no product code, migration, or dependency change;
+  Phase 5 acceptance still waits on the notes implementation landing, not just
+  the plan — a merge alone is not owner acceptance). Earlier baselines during
+  the day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534),
+  `b066849f` (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107 annotation),
+  `43e1f840` (#541 stale #518 refs + LP-8 decisions). PR #539, #541, #536, and
+  #537 are docs-only.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; recurring
   re-verification is wired into the general watch. The watch-job body edit for
@@ -492,8 +497,10 @@ with the decided future number in parentheses.
   `8b6671f7a36b91e15b225b9b5e45af3bb1925e2d` (backup/recovery checkpoint),
   #496 `a04f0d97e9a3cff99168b88ee3d345fa0fee10bd` (English stage migration
   019), #521 `c2a9cfce91559b52bde876f6307a50751da06473` (refreshed checkpoint),
-  and #529 `6e53cf9ad2c3057d50965e5b3577cd989ec1d196` (desktop accepts null to
-  clear progress; no UI change).
+  #529 `6e53cf9ad2c3057d50965e5b3577cd989ec1d196` (desktop accepts null to
+  clear progress; no UI change), and #539
+  `35ce6c058c1155187477f2a8d841b54c3cac2a99` (docs-only notes/journal
+  improvement plan; no code, migration, or dependency change).
 - **Accepted:** **RM-10 NOT ACCEPTED as-is (owner decision 2026-12-16).** The
   Phase 5 shipped slices (project note, journal, tasks, activity timeline,
   quick fields, drag-and-drop) are not accepted with their v1 limits: the
@@ -508,13 +515,14 @@ with the decided future number in parentheses.
   2. full-text search inside notes;
   3. revision/version history for notes;
   4. journal entry delete (currently impossible).
-- **Implementation follow-up in flight:** a DeepSeek agent is drafting a
-  docs-only improvement plan (formatting options, FTS approach,
-  revision-history storage, journal-delete behavior) as PR #539 (docs-only,
-  open), with owner questions flagged. **Owner merge go WAS given at 11:18
-  BRT ("Dou meu ok")** — the earlier "unanswered" claim is stale; merge is in
-  flight via the owning thread (rebase onto current main first) and is not
-  merged in this thread. Not implemented in this thread.
+- **Improvement plan merged (2026-12-16, docs-only):** PR #539
+  `35ce6c058c1155187477f2a8d841b54c3cac2a99` merged
+  `docs/review/phase-5-notes-improvement-plan.md` (formatting options, FTS
+  approach, revision-history storage, journal-delete behavior) as a "Draft
+  plan for owner review and decisions" with owner questions flagged. It
+  implements no code, migration, or dependency change. **Merge alone is not
+  owner acceptance:** Phase 5 acceptance remains held until the notes work
+  lands; the plan's owner questions remain for implementation.
 - **Owner decision LP-5 (2026-12-16) — DECIDED (journal delete):** journal
   entries **can be deleted**. A revision history is kept for the user, but the
   user can also choose to delete from the history (i.e. delete the history
@@ -550,9 +558,10 @@ with the decided future number in parentheses.
   product behavior). Implementation not done in this thread.
 - **Missing/blocking (current main):**
   - Phase 5 acceptance held pending the pulled-in notes improvements; PR #539
-    docs-only improvement plan open — owner merge go WAS given 11:18 BRT
-    ("Dou meu ok"), merge in flight via owning thread (rebase onto current
-    main first); plan owner questions flagged remain for implementation.
+    docs-only improvement plan is merged (`35ce6c05`) but implements no code,
+    so acceptance still waits on the notes implementation landing (a merge is
+    not owner acceptance); the plan's flagged owner questions remain for
+    implementation.
   - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16,
     A11Y-17 remain open/partial; no installed-app/interactive GUI verification
     in the checkpoint refresh.
@@ -570,8 +579,10 @@ with the decided future number in parentheses.
     delete are now pulled into scope), no task categories/history, per-project
     timeline only, no renderer backup/recovery UI; all manual state keyed by
     `project_file_id` until Phase 4.
-- **Next checkpoint:** Phase 5 checkpoint acceptance is held; the notes
-  improvement plan needs the owner's go before implementation/acceptance.
+- **Next checkpoint:** Phase 5 checkpoint acceptance is held pending the notes
+  implementation landing (PR #539 merged only the docs-only plan); the notes
+  implementation has not started and the plan's owner questions need answers
+  before implementation/acceptance.
 
 ### Phase 6 - Project Workspace & Polish (`working-ahead`)
 
@@ -706,10 +717,9 @@ with the decided future number in parentheses.
   as a **required program** that lands with each touched component and closes
   before new UI-heavy phases and before public release; record installed
   Windows WebView2/NVDA and rendered contrast evidence separately from
-  component tests. Note: the #539 merge go (asked earlier) WAS given by Gui
-  at 11:18 BRT ("Dou meu ok"); DS-10's answer was to the recommendation, and
-  the #539 merge is in flight via the owning thread (rebase onto current main
-  first), not merged in this thread.
+  component tests. Note: PR #539 (docs-only Phase 5 notes/journal improvement
+  plan) is merged (`35ce6c05`); that merge is not owner acceptance and does
+  not start implementation.
 - **DS-12a — DECIDED (2026-12-16):** follow the recommendation — adopt the
   **state matrices** already specified by the Board, Library, Detail, and
   visual documents as **complete for current surfaces**; revisit only when new
@@ -1450,10 +1460,12 @@ not yet updated):**
     full-text search inside notes, revision/version history for notes, and
     journal entry delete (currently impossible). Tasks, timeline, quick fields,
     and drag-and-drop were not objected to, but acceptance is held with the
-    notes work. A docs-only improvement plan (formatting options, FTS approach,
-    revision-history storage, journal-delete behavior) is in flight via a
-    DeepSeek agent as a PR with owner questions flagged; it needs the owner's
-    go before any implementation.
+    notes work. The docs-only improvement plan (formatting options, FTS
+    approach, revision-history storage, journal-delete behavior) merged via PR
+    #539 `35ce6c058c1155187477f2a8d841b54c3cac2a99` as a draft plan with owner
+    questions flagged; it implements no code, and its merge is not owner
+    acceptance — Phase 5 acceptance still waits on the notes implementation
+    landing.
 19. BW-1a archived projects on the Board: **DECIDED.** Archived projects
     disappear from the default active Board lanes and go to a separate Archive
     view — they do not appear in the same place as active projects. Archived
@@ -1856,11 +1868,9 @@ not yet updated):**
     installed Luna evidence) as a required program that lands with each
     touched component and closes before new UI-heavy phases and before public
     release; record installed Windows WebView2/NVDA and rendered contrast
-    evidence separately from component tests. Note: the #539 merge go (asked
-    earlier) WAS given by Gui at 11:18 BRT ("Dou meu ok"); DS-10's answer was
-    to the recommendation, and the #539 merge is in flight via the owning
-    thread (rebase onto current main first), not merged in this thread. Next:
-    DS-12a.
+    evidence separately from component tests. Note: PR #539 (docs-only Phase 5
+    notes/journal improvement plan) is merged (`35ce6c05`); that merge is not
+    owner acceptance and does not start implementation. Next: DS-12a.
 84. DS-12a state matrices: **DECIDED (2026-12-16).** Follow the
     recommendation — adopt the state matrices already specified by the Board,
     Library, Detail, and visual documents as complete for current surfaces;
@@ -1902,11 +1912,14 @@ not yet updated):**
 **Implementation in flight (not done in this note):** a DeepSeek agent is
 adding the canonical `LICENSE` file (verbatim from the PolyForm Project's
 official source) and updating `LICENSE_INTENT.md` via PR #538 (open; no merge
-yet; owner merge go not yet answered). LP-8 docs corrections/decisions were
-merged via PR #541 `43e1f840`. F3 measurement PR #537 is merged (`b066849f`)
-and its design PR #535 remains open awaiting owner go. RM-9 branch-protection
-implementation is DONE (item 17). **P0-C legal review remains pending** before
-any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
+yet; owner merge go not yet answered). PR #539 docs-only Phase 5 notes/journal
+improvement plan is merged (`35ce6c05`); it is a plan only and implements no
+code (Phase 5 acceptance remains held pending implementation). LP-8 docs
+corrections/decisions were merged via PR #541 `43e1f840`. F3 measurement
+PR #537 is merged (`b066849f`) and its design PR #535 remains open awaiting
+owner go. RM-9 branch-protection implementation is DONE (item 17). **P0-C legal
+review remains pending** before any public binary or installer is distributed
+(`[OWNER DECISION PENDING]`).
 
 **Still `[OWNER DECISION PENDING]`:**
 
@@ -1961,9 +1974,10 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    budget items and proposed split/homes.
 5. Phase 5 acceptance held pending the notes improvements pulled into scope by
    RM-10 (rich formatting, FTS inside notes, note revision history, journal
-   delete); PR #539 docs-only improvement plan open — owner merge go WAS given
-   at 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto
-   current main first), owner questions it flags, and which remaining checkpoint
+   delete); PR #539 docs-only improvement plan is merged 2026-12-16
+   (`35ce6c05`) — plan only: no implementation code yet, and the merge alone is
+   not owner acceptance, so acceptance still waits on the notes implementation
+   landing; the owner questions the plan flags and which remaining checkpoint
    gaps #3-#7 are accepted deferrals vs
    blocking follow-ups; Phase 6 checkpoint/acceptance; Phase 7 exit acceptance
    and A5 numeric/codec limits (AU-2 decided format-only allowlist WAV
