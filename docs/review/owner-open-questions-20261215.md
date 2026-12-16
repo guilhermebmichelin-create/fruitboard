@@ -526,8 +526,9 @@ shortcut do you want for project artwork?
 [streaming-album-cover-standards.md](phase8-grouping-release-rules/streaming-album-cover-standards.md)).
 The FC profile requires exactly 3000x3000 pixels, 1:1 square, JPEG with
 `.jpg` extension only, RGB/sRGB 24bpp with no alpha, no embedded ICC or
-orientation metadata, fewer than 10,000,000 bytes, 300 DPI SHOULD and at
-least 72 DPI MUST, no upscaling, and a human content checklist, with
+orientation metadata, fewer than 10,000,000 bytes, 300 DPI SHOULD; if DPI
+metadata is present it MUST be at least 72, no upscaling, and a human
+content checklist, with
 non-conforming images rejected non-destructively. The artwork design
 specifies frames, placeholders, loading and error states, accessibility
 labels, and no-upscaling. `SECURITY.md` allows JPEG/PNG/WebP only after
