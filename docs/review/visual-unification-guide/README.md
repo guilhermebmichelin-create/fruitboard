@@ -1,8 +1,8 @@
 # Proposal 4 · One visual system and complete accessibility
 
 **Owner decision record / 2026-12-16.** Gui settled DS-2, DS-6b, DS-7b,
-the DS-8b app icon, DS-9, DS-10 and DS-12a/b. Astra defines
-the delegated interactions and drawings below and in the
+DS-9, DS-10 and DS-12a/b. The DS-8b app icon awaits Gui's visual sign-off.
+Astra defines the delegated interactions and drawings below and in the
 [system reference](../../design/fruitboard-design-system-reference.md).
 The dated annotations override conflicting text in this earlier guide.
 The original source table and line numbers are historical. Use component
@@ -477,26 +477,25 @@ a per-card network/native read.
 
 ## 5. Step 4 · Custom icons
 
-**DS-7a/b and DS-8b/c / 2026-12-16.** Gui chose to keep the 32 redo #2
-controls, six tab faces and [wordmark fruit](../../design/identity/fruitboard.svg).
-The [app icon](../../design/identity/fruitboard-small.svg) is a separate
-drawing. It matches the earlier `7455c957` SVG byte for byte, including
-the round ends of the orange band. Use this single drawing at all seven
-sizes. The light backing in the sheet keeps the original navy visible.
+**DS-7a/b and DS-8b/c / 2026-12-16.** Gui approved the 32 controls, six
+tab faces, [wordmark](../../design/identity/fruitboard.svg) and dark-only
+theme in the `65247134` prints. He rejected the app icon with the orange
+band. The [new app icon](../../design/identity/fruitboard-small.svg) follows
+[Gui's original drawing](app-icon-reference-gui-20261216.jpg).
 See the [drawing review](../../design/fruitboard-visual-reference.html#review)
 and [assignment list](../../design/fruitboard-design-system-reference.md#6-custom-pictograms).
 
-**Visual sign-off pending.** Keep the PR in draft until Gui has checked
-the screenshots and recorded each decision. This gates review. Leave
-the installed app and shared inventory unchanged until approval.
+**Only DS-8b awaits visual sign-off.** Keep the PR in draft and hold review
+until Gui approves the app icon. Leave the installed app and shared
+inventory unchanged until approval.
 
 **Dark prints / DS-7b, 2026-12-16.** Open the full-page
 [desktop print](drawings-1280.png) (1280x800 viewport) or
 [phone print](drawings-390.png) (390x844 viewport) at actual size.
-Check the orange band and navy ends at 16, 20 and 24px, then compare
-the small colored strokes with the light monochrome drawings on black.
-Each print includes all 32 labels, 192 control images, the app icon at
-seven sizes, the live wordmark and six tabs.
+At 48, 64 and 96px, check that the peel curls away on the left to reveal
+the orange lowercase *f* and that its crossbar flows into the wave.
+At 16, 20, 24 and 32px, check whether the leaf and the hook of the *f*
+still read as the grid gets simpler.
 
 The control paths and tab shapes match `93b348db`. A 1.25px non-scaling
 stroke keeps the 16px and 32px lines equally thick. Use the plain URL
@@ -505,17 +504,18 @@ for the brighter line colors in §6. Keep the original stage fills on the
 Board. Retain labels and omit dotted details, stock icons and emoji.
 
 Headless Chromium 151.0.7922.34 captured the sheet from
-`8ca6598313ab8415e0438c583aa57dc44e333643` at device scale 1 after
+`b0341f1580c99573055f776f54759c72c2ab53f6` at device scale 1 after
 fonts and images loaded. The six layouts at 1280, 390 and 320px with
 100% and 200% root text passed image, overlap, clipping and page width
-checks. A separate pixel check covered all 384 combinations of 32
-controls, six colors and two sizes. Installed rendering, interaction
-and accessibility checks remain separate.
+checks. Both prints match `65247134` pixel for pixel outside the seven
+app icon samples and their former 3px light surrounds. This includes
+all 32 labels, 192 control images, the live wordmark and six tabs.
+Installed rendering, interaction and accessibility checks remain separate.
 
 | Full-page print | SHA-256 |
 | --- | --- |
-| 1280x1685 | `2327f17cc46f94c8e00b9f297dae3cb84ccfcd8a6fb4aaacd781db3c00d8f95c` |
-| 390x3123 | `69240a3f7858c895838880f090bf42247835dc5d4f8521d9cfc51d97caab9d69` |
+| 1280x1685 | `0087d856baf216a3d439fd79ee44b1129cea050e0a6eec6e8b2478caf60e8b89` |
+| 390x3123 | `669bfe13913f6d80bd427d66cd892879b886625f5df5a6c8b68c51cfb76a7f11` |
 
 | Inventory | Replacement |
 | --- | --- |
