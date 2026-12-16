@@ -20,9 +20,9 @@ duration remain outside the initial implementation slice.
 ## Owner decisions 2026-12-16
 
 Full record:
-[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
-section annotates; the "license not selected" wording elsewhere in this
-file is left untouched here. PR #538 is merged (RM-6).
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). Stale
+license wording in this file is updated to the RM-6 decision below; PR #538
+delivered [LICENSE](LICENSE) and [LICENSE_INTENT.md](LICENSE_INTENT.md).
 
 - Scope (RM-2): builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are
   verified test fixtures only, not the Phase 3 exit scope. The parser
@@ -57,8 +57,13 @@ file is left untouched here. PR #538 is merged (RM-6).
 - Provenance (PP-6): one shared status/provenance/confidence contract
   wherever a value is shown; manual data visually distinct from
   extracted; never put an extracted seal on an inference.
-- Oracle (RM-6): PyFLP/pyflp-community stay test-time oracles only, never
-  in installers.
+- License and oracle (RM-6): Fruitboard is licensed under the PolyForm
+  Noncommercial License 1.0.0: the source code is public, but this is a
+  noncommercial source-available license rather than an OSI open-source
+  license, and nobody may monetize Fruitboard or its code. P0-C legal review
+  remains pending before any public binary or installer; see
+  [LICENSE](LICENSE) and [LICENSE_INTENT.md](LICENSE_INTENT.md). PyFLP and
+  pyflp-community stay test-time oracles only, never in installers.
 
 Subsequent slices deliver selected pattern-clip estimates, immutable validated
 metadata, native analysis jobs, Library details/retry controls and saved Plugin
@@ -103,8 +108,12 @@ remain unsupported. Immutable Library persistence and display are a later
 slice, where older results without counts must be treated as not saved.
 
 PyFLP was tested as the comparison candidate. Its stable release returned no
-complete parse on the approved corpus. It remains outside the product, and the
-owner's intended public open-source release does not select the exact license.
+complete parse on the approved corpus. It remains outside the product. The
+product license is the PolyForm Noncommercial License 1.0.0: the source code
+is public, but this is a noncommercial source-available license rather than
+an OSI open-source license, and nobody may monetize Fruitboard or its code.
+P0-C legal review remains pending before any public binary or installer; see
+[LICENSE](LICENSE) and [LICENSE_INTENT.md](LICENSE_INTENT.md).
 
 PyFLP is unofficial. Its [PyPI package](https://pypi.org/project/pyflp/) is
 currently version 2.2.1, published June 5, 2023, marked Alpha, and licensed
@@ -625,16 +634,27 @@ explicitly portable.
 
 ## Licensing gate (P0-C)
 
-PyFLP declares GPL-3.0. Bundling it, communicating with it as a sidecar, and
-distributing the combined product may impose source and license obligations.
-Process separation is an engineering boundary, not a promise that copyleft
-obligations disappear. Before any distribution:
+PyFLP and pyflp-community are GPL-3.0 and remain test-time oracles only: they
+must never be added as an application dependency, bundled sidecar, or
+installer artifact (Owner decision 2026-12-16, RM-6). Process separation is an
+engineering boundary, not a promise that copyleft obligations disappear.
 
-1. choose Fruitboard's intended source/distribution license;
-2. obtain competent legal guidance or explicit alternative licensing from the
-   copyright holder as appropriate;
-3. record the decision and attribution/source-offer requirements;
-4. if incompatible, do not ship PyFLP—evaluate a clean-room/parser alternative.
+Fruitboard's license is the PolyForm Noncommercial License 1.0.0: the source
+code is public, but this is a noncommercial source-available license rather
+than an OSI open-source license, and nobody may monetize Fruitboard or its
+code. The canonical terms are [LICENSE](LICENSE) and the recorded intent is
+[LICENSE_INTENT.md](LICENSE_INTENT.md).
+
+Recording the license choice does not close gate P0-C. Before any public
+binary or installer is distributed:
+
+1. complete the pending P0-C legal review of the license and distribution
+   obligations;
+2. record the reviewed decision and any attribution/source-offer requirements
+   in an amended ADR-002 where required;
+3. keep PyFLP and pyflp-community out of installers and every distributed
+   binary; any parser shipped with Fruitboard must be independent of PyFLP
+   unless a separate review explicitly approves a different licensing path.
 
 This document identifies the issue; it is not legal advice.
 
@@ -701,6 +721,12 @@ This document identifies the issue; it is not legal advice.
   pyflp-community is also GPL-3.0, ADR-002 (independent Rust parser) stands,
   and gate P0-C is still open. What changes is its role: from "failed
   candidate" to **oracle for differential tests** (see annotation 6).
+- "owner's intended public open-source release does not select the exact
+  license" is **outdated** (Owner decision 2026-12-16, RM-6): Fruitboard's
+  license is the PolyForm Noncommercial License 1.0.0, the source code is
+  public but source-available rather than OSI open source, and nobody may
+  monetize Fruitboard or its code. See [LICENSE](LICENSE) and
+  [LICENSE_INTENT.md](LICENSE_INTENT.md).
 - "The format must therefore be treated as evolving and partially understood":
   the "partially understood" half is still true (unknown events, opaque plugin
   state — see annotation 5). The "evolving" half is reframed: the format

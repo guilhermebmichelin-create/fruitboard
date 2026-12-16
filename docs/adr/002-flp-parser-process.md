@@ -70,9 +70,13 @@ Any future PyFLP adoption would additionally require an explicit decision that
 the product's distribution complies with PyFLP's GPL-3.0 obligations.
 
 Acceptance covers the replaceable parser boundary and proof-of-concept work,
-not permission to add, bundle, or distribute PyFLP. The product owner intends
-public open-source distribution, but has not selected the exact license.
-See [LICENSE_INTENT.md](../../LICENSE_INTENT.md).
+not permission to add, bundle, or distribute PyFLP. The product license is the
+PolyForm Noncommercial License 1.0.0 (Owner decision 2026-12-16, RM-6): the
+source code is public, but this is a noncommercial source-available license
+rather than an OSI open-source license, and nobody may monetize Fruitboard or
+its code. The canonical terms are in [LICENSE](../../LICENSE) and the recorded
+intent is in [LICENSE_INTENT.md](../../LICENSE_INTENT.md). P0-C legal review
+remains pending before any public binary or installer is distributed.
 
 ## Alternatives
 
