@@ -823,6 +823,101 @@ review and exact owner approval under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 
+## PP-3 slice 5 preregistration: generator names for other eras
+
+Status: **Design preregistration only (2026-12-16); no new FLP, no changed
+bytes, no fixture approval.** Parent design:
+`docs/review/generator-names/README.md` with the fixture gate in
+`docs/review/generator-names/fixture-plan.md`. PP-3 slice order follows
+the 2026-12-16 11:47 BRT owner voice call, recorded with PP-2 in
+`docs/review/owner-decisions-20261216.md` PP-3 and annotated in
+`docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1. automation
+targets/curves/placement, 2. MIDI summaries, 3. mixer
+effects/routing/nested plugins, 4. richer arrangements/duration,
+5. generator names for other eras. PP-2 (11:44/11:45 BRT) approves era
+coverage investment for FL20-23 within the guardrails: do not guess
+pre-11.5 encoding, and existing owner FL20-23 files can serve as era
+fixtures without installing old FL Studio (parser tests read only the FLP
+file with test-time PyFLP oracle). This section records only existing
+approved candidates and uncommitted proposed future roles; no fixture is
+approved and no bytes or hashes change. FL22 and FL23 version numbers were
+skipped by Image-Line (21 to 2024), so no FL22 or FL23 saves exist; the
+owner's projects from that period are FL21 saves, not separate fixtures.
+
+Existing approved candidates (hashes recomputed from the committed bytes,
+all exactly 64 lowercase hex characters, unchanged by this PR):
+
+| Slot / exact committed file | Era / build | Slice-5 role | Bytes | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| F01 `FIX-BASE-MIN.flp` | FL 2024 24.1.0.4225 | Sampler default and label-vs-class control | 111315 | `d3caba4e6e1a2cd47074b7b6e0f115d9d896e6da2e95705baff0777ef06b30ae` |
+| F04 `FIX-FL2024-A.flp` | FL 2024 24.1.0.4225 | Tempo control, Sampler only | 111342 | `02ed4f6fc4e3f471a7f0619ac31e64049eb34d9eaccc4b6bded15300b5644b72` |
+| F05 `FIX-FL2024-B.flp` | FL 2024 24.1.0.4225 | Tempo-pair control, Sampler only | 111342 | `347aedcb7cc503a3f166bca2fa8e6c03099fc18de958e70a9cd2834c73a9fed7` |
+| F07 `FIX-RB-TRUNC.flp` | Derived from F01 | Truncation length discipline | 111314 | `38837f28cf0723434b9a089decc617af8e0069e19b12bd8d6d4cee612e59a9cd` |
+| F08 `FIX-RB-UNKNOWN.flp` | Derived from F01 | Unknown-event partial discipline | 111317 | `06c5b2c4cc6c2f2b647cb40bb745d2c2f5d92293aa36daab6e05b62d0ab0e9f6` |
+| F09 `FIX-RB-MALFORM.flp` | Derived from F01 | Malformed-length refusal | 111317 | `561fd951e783bcb111980f33ee287a5da928ea2f3770d97fced01823deedbb45` |
+| F10 `FIX-RB-LIMIT.flp` | Derived from F01 | Channel-count limit refusal | 111315 | `950fb8dbd33b090d5f78c9b3c635a4cc316a3aa36d4fd1d44913674addefa743` |
+| F06 `FIX-FL2025-MIN.flp` | FL 2025 25.1.3.4922 | Sampler default control; generator unsupported | 46460 | `745f3cbb7ec095b8e03ab010ad6463c90e2c3616d4d671b868ef6fdbc9fe5fc5` |
+| F22 `FIX-FL2025-MULTISAMPLER.flp` | FL 2025 25.1.3.4922 | Three cloned empty classes; duplicate default control | 48062 | `2216b6d131360c0cafb20d2bee2ab82c0217e21303c3a1260c5c8f4a7cd42eeb` |
+| FB `FB4922-B.flp` | FL 2025 25.1.3.4922 | Five-field stored-label control | 46363 | `45b7961b67ee00af762816ba649d5a6b96895f69c492edfd6b6d83a38372a7ff` |
+| FB `FB4922-N.flp` | FL 2025 25.1.3.4922 | Renamed stored-label control | 46363 | `3b272586187541f9f7c6d87833b290f23c4f1a8eec239325925d247278b58e79` |
+| FB `FB4922-S.flp` | FL 2025 25.1.3.4922 | Sample-reference control | 46530 | `c444573d8bb3481310727e813add46bd09a74038c8cdc79f5b7466c18ea81c7e` |
+| FB `FB4922-T.flp` | FL 2025 25.1.3.4922 | Tempo control | 46363 | `b57601444a8826694256b4f2b23b1e7047dbd7189ca9878c225b7913ccbb1e9e` |
+| F11 `FIX-FL2026-MIN.flp` | FL 2026 26.1.0.5530 | Qualified default Sampler baseline | 46589 | `e0471d55032b7dfaa8bbcd496c487147149b9ce18e0b250882cc6f67f47480ee` |
+| F12 `FIX-FL2026-SAMPLE.flp` | FL 2026 26.1.0.5530 | Explicit label/sample isolation | 46703 | `dc11a613e34f2ec4918addf1ec2562d6a2c75ebc8c322f56bcb42d280e607b39` |
+| F13 `FIX-FL2026-PATTERNS.flp` | FL 2026 26.1.0.5530 | Pattern non-source control | 47449 | `227b44e0a409e067f59d0e21da7c187537e242e45c48ad015e9396aadc005c2a` |
+| F14 `FIX-FL2026-3XOSC.flp` | FL 2026 26.1.0.5530 | Primary positive: inferred Sampler plus extracted 3x Osc, label separate | 47881 | `d4acf044b447ff578a59070c2020aeacf5a473de2ce97821e8d2dc25a5904ec5` |
+| F15 `FIX-FL2026-MULTISAMPLER.flp` | FL 2026 26.1.0.5530 | Three empty classes; literal Sampler duplicates | 48263 | `d9f09c8f61293ce1ea95ee925af0bdb67b4978668cc273966e553cc6f2e5a71e` |
+| F16 `FIX-FL2026-NOTES.flp` | FL 2026 26.1.0.5530 | Stored labels and generator list control | 48431 | `be58afee914e10ab95f73f55405d8ea72f607430016a4264ecd1d5a488ef041f` |
+| F17 `FIX-FL2026-NAMED-EMPTY.flp` | FL 2026 26.1.0.5530 | Absent-content control | 46697 | `32cee5af3969d61c54f6bb6703fc1f3406be509d33a81e57b571d1c83cf7f78b` |
+| F23 `FIX-FL2026-AUTOMATION.flp` | FL 2026 26.1.0.5530 | Type-5 clip refusal; empty class is not Sampler | 47788 | `23b764e4220fc5e48ffbd4a99c602bda092c032ef35b9b2d5b785250b622cf7f` |
+| F48 `FIX-FL2026-AUTO-REMOVED.flp` | FL 2026 26.1.0.5530 | Removed-clips Sampler-only control | 46593 | `99411e15d5004a24e0566fb9562a748797df749e1ed146a3950a241f3c043c0b` |
+| FB `FB5530-B.flp` | FL 2026 26.1.0.5530 | Five-field stored-label control | 46474 | `b67a7df28d3e88f075204bc99793f3d0c6e70b1620ef14f0495950eaafc7cad8` |
+| FB `FB5530-N.flp` | FL 2026 26.1.0.5530 | Renamed stored-label control | 46474 | `77e0cee2964d823e75d7374386b9c22cfd1967dd055a1b17ee3cfdaa05b09b86` |
+| FB `FB5530-S.flp` | FL 2026 26.1.0.5530 | Sample-reference control | 46596 | `34f6750b89f948e7b3e911717c272121748384d365be37a1dc68d0a011c2ff0c` |
+| FB `FB5530-T.flp` | FL 2026 26.1.0.5530 | Tempo control | 46474 | `7c074d0ba669484c7a8e2c60d7a8ba3569ac5203454c958c255d264c636f6a54` |
+| FB `FB5530-Notes.flp` | FL 2026 26.1.0.5530 | Note non-source control | 46551 | `494927a99b95c2bc9aad5e80a14b0d600731f64b83ecfceeac568f39d477f2db` |
+| FB `FB5530-Plugin.flp` | FL 2026 26.1.0.5530 | Second 3x Osc class corroboration | 47766 | `65cf26d030893e9639082d6f468cb34b93ef8f84ba75b3486ff94f2e6f6ef59a` |
+| FB `FB5530-Mixer.flp` | FL 2026 26.1.0.5530 | Mixer non-source control | 46596 | `cb0902bb8575320c19dcc90ac6c0f7832f8214dc975f2ae395dee447c7ee2d88` |
+
+Independent frozen expectations (unchanged by this PR):
+
+- `pattern-note-expectations.json` (2,934 bytes,
+  `6a7b161bc9d2d6240887a1ae04d5e0978bb4f9fcf072aa41e803a46b6f9a6295`).
+- `fl2025-multisampler-expectations.json` (3,546 bytes,
+  `b7715ef0c57a27adc3fcb0c22700fa321d668bd3a2b8eb172cc4486b1621637d`).
+- `fl2026-automation-expectations.json` (5,942 bytes,
+  `f59bee2a0f2860cb5fc1739b7381113c2eb0db6d6aec5dc4b3356c1f972b64a9`).
+- `cross-build-399-expectations.json` (4,063 bytes,
+  `34f062c9dab1f45238a4f81543e633c78ba8022d9aaf300197ddda93512386c0`).
+
+Proposed future genuine-save slots (not committed; no file, byte count or
+SHA-256 exists; recheck allocation before use):
+
+| Proposed slot / file | Era / source | Preregistered future role and assertion |
+| --- | --- | --- |
+| F49 `FIX-FL2024-3XOSC.flp` | FL 2024 `24.1.0.4225` matching GUI from independent approved F01 copy | Stock `3x Osc` renamed `Fixture Synth A` beside unchanged Sampler; after exact approval/gate, inferred literal Sampler and extracted observed `3x Osc`, label separate; all other classes/types unsupported |
+| F50 `FIX-FL2025-3XOSC.flp` | FL 2025 `25.1.3.4922` matching GUI from independent approved F06 copy | Stock `3x Osc` renamed `Fixture Synth A` beside unchanged Sampler; after exact approval/gate, inferred literal Sampler and extracted observed `3x Osc`, label separate; all other classes/types unsupported |
+| F51 `FIX-FL20-GENERATOR.flp` | FL 20 owner-existing genuine save under PP-2, no old install | Owner-approved exact file or minimized/sanitized derivative with owner-confirmed facts and independent test-time oracle corroboration; after gate only observed/qualified native class text extracted and verified type-0 empty-class Sampler inferred; no value preclaimed |
+| F52 `FIX-FL21-GENERATOR.flp` | FL 21 owner-existing genuine save under PP-2, no old install; includes projects colloquially called FL22/FL23 | Same owner-approved collection and assertion rules as F51; no FL22 or FL23 slot exists because those saves do not exist; no value preclaimed |
+
+Limits of these candidates: FL 2026 only exact `26.1.0.5530` is currently
+qualified for `Sampler` inferred and `3x Osc` extracted; its existing
+type-2 `Fruity Wrapper` hosted-name path (one recognized event 213 wrapper
+record validated against saved plugin references, constructed tests only)
+is preserved unchanged. Other classes, wrapper hosted names outside that
+exact-build path, clip/audio defaults, labels and plugin state remain
+unqualified. FL 2024 and FL 2025 have only Sampler controls; their proposed
+positive fixtures are not created or approved here. FL 20 and FL 21 have no
+committed genuine save; F02 and F03 remain owner-recorded `not covered` for
+their historical allocation, and owner-existing derivatives need exact
+approval under PP-2 without a PC search by this PR. Pending representatives
+`25.2.4.5242` and `26.1.1.5547`, pre-11.5 encoding and unverified builds
+gain no support. Every future fixture needs its own preregistered recipe,
+independent frozen expectations, sanitation/digest/privacy review and exact
+owner approval under
+[the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
+corpus addition. No existing fixture byte or hash changes in this PR.
+
 ## Corpus boundary
 
 F02 and F03 are explicitly owner-recorded `not covered`; no absent-tempo or zero-channel behavior has been tested for those versions. F12 contains one explicit path to the generated silent sample; the other genuine saves have no sample reference. The merged parser spike PR #169 parsed the original nine fixtures read-only. After fixture PR #170 merged, the [F12 follow-up](../../docs/research/parser-spike-138-f12-result-20260928.md) parsed all ten with SHA-256 checked before and after every run. PR #185 added F13; PR #201 added F14; PR #268 added F15; PR291 added F16/F17; PR299 added F18-F21. Issue #322 adds F23's GUI-observed automation case with conservative current-parser refusal. The supervised corpus is configured to exercise forty-six files, including F24-F30, F31-F38, F39-F42, F43-F45 and F46-F48; updated-head CI must verify these inputs. PR320 integrates the approved F22 three-Sampler fixture while retaining F23. Recheck each SHA-256 before and after future parser runs, keep the original bytes read-only, and name the coverage gaps in the result. Tests must never enumerate the owner's real project roots.
