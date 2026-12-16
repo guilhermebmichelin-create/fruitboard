@@ -184,10 +184,10 @@ export function parsePluginExplorer(
 export const EXPLORER_GAP_COPY: Readonly<
   Record<ExplorerMetadataState, string>
 > = {
-  current: "Current saved references",
-  missing: "File is missing",
-  stale: "No current result; saved history or the source is outdated",
-  no_analysis: "No current saved plugin analysis",
-  older: "Older result did not report plugin references",
-  unavailable: "Saved plugin details could not be validated",
+  current: "current saved references",
+  missing: "file is missing",
+  stale: "no current result; saved history or the source is outdated",
+  no_analysis: "no current saved plugin analysis",
+  older: "older result did not report plugin references",
+  unavailable: "saved plugin details could not be validated",
 };

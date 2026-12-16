@@ -36,12 +36,12 @@ describe("note sequence details lifecycle", () => {
         <ProjectDetailsPanel adapter={adapter} record={record} />,
       );
       await user.click(
-        screen.getByRole("button", { name: "Project details Notes.flp" }),
+        screen.getByRole("button", { name: "project details Notes.flp" }),
       );
       await user.click(
-        await screen.findByText("Saved note sequence for pattern 1"),
+        await screen.findByText("saved note sequence for pattern 1"),
       );
-      expect(screen.getByText("Saved record 1")).toBeTruthy();
+      expect(screen.getByText("saved record 1")).toBeTruthy();
       view.rerender(
         <ProjectDetailsPanel
           adapter={adapter}
@@ -55,7 +55,7 @@ describe("note sequence details lifecycle", () => {
           sourceEligible={change !== "revoked"}
         />,
       );
-      expect(screen.queryByText("Saved record 1")).toBeNull();
+      expect(screen.queryByText("saved record 1")).toBeNull();
       expect(screen.queryByText("Ordinary notes")).toBeNull();
     },
   );
@@ -84,20 +84,20 @@ describe("note sequence details lifecycle", () => {
       <ProjectDetailsPanel adapter={adapter} record={record} />,
     );
     const toggle = screen.getByRole("button", {
-      name: "Project details Notes.flp",
+      name: "project details Notes.flp",
     });
     await user.click(toggle);
     await user.click(
-      await screen.findByText("Saved note sequence for pattern 1"),
+      await screen.findByText("saved note sequence for pattern 1"),
     );
     await user.click(
-      screen.getByRole("button", { name: "Show more notes for pattern 1" }),
+      screen.getByRole("button", { name: "show more notes for pattern 1" }),
     );
-    expect(screen.getByText("Saved record 128")).toBeTruthy();
+    expect(screen.getByText("saved record 128")).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Refresh details Notes.flp" }),
+      screen.getByRole("button", { name: "refresh details Notes.flp" }),
     );
-    expect(screen.queryByText("Saved record 1")).toBeNull();
+    expect(screen.queryByText("saved record 1")).toBeNull();
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     view.rerender(
       <ProjectDetailsPanel
@@ -110,13 +110,13 @@ describe("note sequence details lifecycle", () => {
       finish(sequenceDetails());
       await Promise.resolve();
     });
-    expect(screen.queryByText("Saved record 1")).toBeNull();
+    expect(screen.queryByText("saved record 1")).toBeNull();
     view.rerender(<ProjectDetailsPanel adapter={adapter} record={record} />);
     await user.click(
-      await screen.findByText("Saved note sequence for pattern 1"),
+      await screen.findByText("saved note sequence for pattern 1"),
     );
-    expect(screen.getByText("Saved record 64")).toBeTruthy();
-    expect(screen.queryByText("Saved record 65")).toBeNull();
+    expect(screen.getByText("saved record 64")).toBeTruthy();
+    expect(screen.queryByText("saved record 65")).toBeNull();
     expect(adapter.requestProjectAnalysis).not.toHaveBeenCalled();
   });
 });

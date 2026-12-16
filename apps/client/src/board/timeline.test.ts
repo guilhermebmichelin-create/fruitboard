@@ -167,7 +167,7 @@ describe("timeline contracts", () => {
   it("describes every entry as one neutral sentence", () => {
     expect(
       describeTimelineEvent(parseTimelineEvent(makeEvent()), stageNameOf),
-    ).toBe("Moved from Idea to Mix");
+    ).toBe("moved from Idea to Mix");
     expect(
       describeTimelineEvent(
         parseTimelineEvent(
@@ -178,7 +178,7 @@ describe("timeline contracts", () => {
         ),
         stageNameOf,
       ),
-    ).toBe("Progress set to 40%");
+    ).toBe("progress set to 40%");
     expect(
       describeTimelineEvent(
         parseTimelineEvent(
@@ -189,7 +189,7 @@ describe("timeline contracts", () => {
         ),
         stageNameOf,
       ),
-    ).toBe("Progress changed from 40% to 60%");
+    ).toBe("progress changed from 40% to 60%");
     expect(
       describeTimelineEvent(
         parseTimelineEvent(
@@ -197,7 +197,7 @@ describe("timeline contracts", () => {
         ),
         stageNameOf,
       ),
-    ).toBe("Discovered by scan");
+    ).toBe("discovered by scan");
     expect(
       describeTimelineEvent(
         parseTimelineEvent(
@@ -209,7 +209,7 @@ describe("timeline contracts", () => {
         ),
         stageNameOf,
       ),
-    ).toBe("File went missing during scan");
+    ).toBe("file went missing during scan");
     expect(
       describeTimelineEvent(
         parseTimelineEvent(
@@ -221,7 +221,7 @@ describe("timeline contracts", () => {
         ),
         stageNameOf,
       ),
-    ).toBe("File reappeared during scan");
+    ).toBe("file reappeared during scan");
     // Unknown lanes fall back to their stable IDs instead of hiding history.
     expect(
       describeTimelineEvent(
@@ -232,6 +232,6 @@ describe("timeline contracts", () => {
         ),
         stageNameOf,
       ),
-    ).toBe("Moved from ws_gone to Mix");
+    ).toBe("moved from ws_gone to Mix");
   });
 });

@@ -300,9 +300,9 @@ describe("ProjectDetailPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("03")).toBeTruthy();
     expect(screen.getAllByText(/Arrangement/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Current file:/)).toBeTruthy();
+    expect(screen.getByText(/current file:/)).toBeTruthy();
     const openButton = screen.getByRole("button", {
-      name: "Open in FL Studio Glass take 7.flp",
+      name: "open in FL Studio Glass take 7.flp",
     });
     expect(openButton).toBeTruthy();
     await waitFor(() => expect(openButton).toHaveProperty("disabled", false));
@@ -318,11 +318,11 @@ describe("ProjectDetailPage", () => {
     ).toBeTruthy();
 
     for (const title of [
-      "Metadata",
-      "Versions",
-      "Dependencies",
-      "Tasks",
-      "Timeline",
+      "metadata",
+      "versions",
+      "dependencies",
+      "tasks",
+      "timeline",
     ]) {
       expect(
         screen.getByRole("heading", { name: new RegExp(title) }),
@@ -332,13 +332,13 @@ describe("ProjectDetailPage", () => {
     expect(
       screen.getByText(/Fruitboard has not checked plugin installation/),
     ).toBeTruthy();
-    expect(await screen.findByText("No tasks yet")).toBeTruthy();
-    expect(await screen.findByText("Nothing recorded yet")).toBeTruthy();
+    expect(await screen.findByText("no tasks yet")).toBeTruthy();
+    expect(await screen.findByText("nothing recorded yet")).toBeTruthy();
     expect(screen.getByText("Bridge lift")).toBeTruthy();
     expect(screen.getByText("Try minor lift")).toBeTruthy();
     // Progress meter vocabulary matches the Board.
     expect(
-      screen.getByRole("img", { name: "Progress 43 percent" }),
+      screen.getByRole("img", { name: "progress 43 percent" }),
     ).toBeTruthy();
   });
 
@@ -355,21 +355,21 @@ describe("ProjectDetailPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Gone.flp" }),
     ).toBeTruthy();
-    expect(screen.getByText("File missing")).toBeTruthy();
+    expect(screen.getByText("file missing")).toBeTruthy();
     expect(
       screen.getByRole("button", {
-        name: "Open in FL Studio Gone.flp",
+        name: "open in FL Studio Gone.flp",
       }),
     ).toHaveProperty("disabled", true);
     expect(
-      screen.getByText(/The project file is missing, so it cannot be opened/),
+      screen.getByText(/the project file is missing, so it cannot be opened/),
     ).toBeTruthy();
   });
 
   it("renders the whole-view not-found state for unknown ids", async () => {
     renderDetail({ projectId: "nope" });
     expect(
-      await screen.findByRole("heading", { name: "Project not found" }),
+      await screen.findByRole("heading", { name: "project not found" }),
     ).toBeTruthy();
   });
 
@@ -383,20 +383,70 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     const { boardAdapter } = renderDetail();
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    await user.click(screen.getByRole("button", { name: /Advance to Mix/ }));
+    await user.click(screen.getByRole("button", { name: /advance to Mix/ }));
     const detail = await boardAdapter.getProjectDetail!("song-1");
     expect(detail.project.stageId).toBe("ws_mix");
     expect(screen.getAllByText("Mix").length).toBeGreaterThan(0);
+  });
+
+  it("disambiguates duplicate stage names in the header, stage fact and advance action", async () => {
+    const user = userEvent.setup();
+    const base = await createFakeBoardAdapter().getBoard();
+    const stages = [
+      ...base.stages,
+      {
+        id: "ws_review_a",
+        name: "Review",
+        rankKey: 5,
+        builtInKey: null,
+        isTerminal: false,
+      },
+      {
+        id: "ws_review_b",
+        name: "Review",
+        rankKey: 6,
+        builtInKey: null,
+        isTerminal: false,
+      },
+    ];
+    const project = makeBoardProject({
+      projectFileId: "song-1",
+      fileName: "Glass take 7.flp",
+      stageId: "ws_review_a",
+    });
+    const boardAdapter = createFakeBoardAdapter({
+      stages,
+      projects: [project],
+      notes: {
+        "song-1": { title: "Bridge lift", body: "Try minor lift" },
+      },
+    });
+    renderDetail({ boardAdapter, boardProjects: [project] });
+    await screen.findByRole("heading", { name: "Glass take 7.flp" });
+
+    expect(
+      document.querySelector(".project-detail-header__stage")?.textContent,
+    ).toContain("Review (stage 6)");
+    expect(screen.getAllByText("Review (stage 6)").length).toBeGreaterThan(0);
+    await user.click(
+      screen.getByRole("button", { name: "advance to Review (stage 7)" }),
+    );
+    expect(
+      (await boardAdapter.getProjectDetail!("song-1")).project.stageId,
+    ).toBe("ws_review_b");
+    expect(
+      document.querySelector(".project-detail-header__stage")?.textContent,
+    ).toContain("Review (stage 7)");
   });
 
   it("focuses section headings from the shortcuts without changing the route", async () => {
     const user = userEvent.setup();
     renderDetail();
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    const nav = screen.getByRole("navigation", { name: "Project sections" });
-    await user.click(within(nav).getByRole("button", { name: /Tasks/ }));
+    const nav = screen.getByRole("navigation", { name: "project sections" });
+    await user.click(within(nav).getByRole("button", { name: /tasks/ }));
     expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: /Tasks/ }),
+      screen.getByRole("heading", { name: /tasks/ }),
     );
   });
 
@@ -429,7 +479,7 @@ describe("ProjectDetailPage", () => {
       projectId: "song-a",
     });
     expect(
-      await screen.findByText(/Reading project and sections/),
+      await screen.findByText(/reading project and sections/),
     ).toBeTruthy();
     go("/project/song-b");
     expect(
@@ -464,12 +514,12 @@ describe("ProjectDetailPage", () => {
     await screen.findByText(/120 BPM/);
     go("/project/missing");
     expect(
-      await screen.findByRole("heading", { name: "Project not found" }),
+      await screen.findByRole("heading", { name: "project not found" }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Slow A.flp" })).toBeNull();
     expect(
       screen.queryByRole("button", {
-        name: "Open in FL Studio Slow A.flp",
+        name: "open in FL Studio Slow A.flp",
       }),
     ).toBeNull();
     expect(screen.queryByText(/120 BPM/)).toBeNull();
@@ -508,7 +558,7 @@ describe("ProjectDetailPage", () => {
       projectId: "song-a",
     });
     await screen.findByRole("heading", { name: "Slow A.flp" });
-    await user.click(screen.getByRole("button", { name: "Advance to Mix" }));
+    await user.click(screen.getByRole("button", { name: "advance to Mix" }));
     expect(setStage).toHaveBeenCalledWith("song-a", "ws_mix");
     go("/project/song-b");
     expect(
@@ -537,12 +587,12 @@ describe("ProjectDetailPage", () => {
     });
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
     const openButton = screen.getByRole("button", {
-      name: "Open in FL Studio Glass take 7.flp",
+      name: "open in FL Studio Glass take 7.flp",
     });
     expect(openButton).toHaveProperty("disabled", true);
     expect(
       screen.getByText(
-        /Open actions are available when this project comes from an enabled scan root/,
+        /open actions are available when this project comes from an enabled scan root/,
       ),
     ).toBeTruthy();
     await user.click(openButton);
@@ -601,15 +651,15 @@ describe("ProjectDetailPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Song A.flp" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Song B.flp",
     );
-    expect(screen.getByText(/Selected for this view/)).toBeTruthy();
+    expect(screen.getByText(/selected for this view/)).toBeTruthy();
     expect(screen.getByTestId("test-location").textContent).toBe(
       "/project/project-1?location=loc-b",
     );
     const openB = screen.getByRole("button", {
-      name: "Open in FL Studio Song B.flp",
+      name: "open in FL Studio Song B.flp",
     });
     await waitFor(() => expect(openB).toHaveProperty("disabled", false));
     await waitFor(() => expect(detailCalls).toBe(1));
@@ -630,7 +680,7 @@ describe("ProjectDetailPage", () => {
     expect(await screen.findByText(/111 BPM/)).toBeTruthy();
 
     await user.click(
-      screen.getByRole("button", { name: "Make Song A.flp the current file" }),
+      screen.getByRole("button", { name: "make Song A.flp the current file" }),
     );
     expect(screen.getByTestId("test-location").textContent).toBe(
       "/project/project-1?location=loc-a",
@@ -638,15 +688,15 @@ describe("ProjectDetailPage", () => {
     expect(
       screen.getByText("Song A.flp is now the current file."),
     ).toBeTruthy();
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Song A.flp",
     );
     const openA = screen.getByRole("button", {
-      name: "Open in FL Studio Song A.flp",
+      name: "open in FL Studio Song A.flp",
     });
     // The previous location's eligible state is not attributed to loc-a.
     expect(openA).toHaveProperty("disabled", true);
-    expect(screen.getByText("Loading saved metadata…")).toBeTruthy();
+    expect(screen.getByText("loading saved metadata…")).toBeTruthy();
     expect(screen.queryByText(/111 BPM/)).toBeNull();
     await waitFor(() => expect(detailCalls).toBe(2));
     act(() =>
@@ -702,12 +752,12 @@ describe("ProjectDetailPage", () => {
       locationId: "not-a-member",
     });
     await screen.findByRole("heading", { name: "Song A.flp" });
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Song A.flp",
     );
-    expect(screen.queryByText(/Selected for this view/)).toBeNull();
+    expect(screen.queryByText(/selected for this view/)).toBeNull();
     const openA = screen.getByRole("button", {
-      name: "Open in FL Studio Song A.flp",
+      name: "open in FL Studio Song A.flp",
     });
     await waitFor(() => expect(openA).toHaveProperty("disabled", false));
     await user.click(openA);
@@ -775,22 +825,22 @@ describe("ProjectDetailPage", () => {
     };
     renderDetail({ boardAdapter, boardProjects: [project] });
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    expect(await screen.findByText(/Newer scan available\./)).toBeTruthy();
+    expect(await screen.findByText(/newer scan available\./)).toBeTruthy();
     expect(
       screen.getByText(
-        /Board 2026-12-14 14:08:10\.123 UTC · Scan 2026-12-14 14:08:10\.456 UTC · 2 of 3 folders scanned/,
+        /board 2026-12-14 14:08:10\.123 UTC · scan 2026-12-14 14:08:10\.456 UTC · 2 of 3 folders scanned/,
       ),
     ).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Refresh project" }));
-    expect(await screen.findByText("Updating project…")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "refresh project" }));
+    expect(await screen.findByText("updating project…")).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: "Glass take 7.flp" }),
     ).toBeTruthy();
     act(() => failedRefresh.reject(new LibraryAdapterError("unavailable")));
     expect(
       await screen.findByText(
-        /Refresh failed\. Showing stale project from 2026-12-14 14:08:10\.123 UTC\. Board 2026-12-14 14:08:10\.123 UTC · Scan 2026-12-14 14:08:10\.456 UTC · 2 of 3 folders scanned/,
+        /refresh failed\. showing stale project from 2026-12-14 14:08:10\.123 UTC\. board 2026-12-14 14:08:10\.123 UTC · scan 2026-12-14 14:08:10\.456 UTC · 2 of 3 folders scanned/,
       ),
     ).toBeTruthy();
     expect(
@@ -805,7 +855,7 @@ describe("ProjectDetailPage", () => {
         ?.getAttribute("data-freshness"),
     ).toBe("stale");
 
-    await user.click(screen.getByRole("button", { name: "Refresh project" }));
+    await user.click(screen.getByRole("button", { name: "refresh project" }));
     await waitFor(() =>
       expect(
         document.querySelector(".project-detail-header__stage")?.textContent,
@@ -816,7 +866,7 @@ describe("ProjectDetailPage", () => {
     );
     expect(
       screen.getByText(
-        /Board 2026-12-14 14:10:00 UTC · Scan 2026-12-14 14:09:00 UTC/,
+        /board 2026-12-14 14:10:00 UTC · scan 2026-12-14 14:09:00 UTC/,
       ),
     ).toBeTruthy();
     expect(
@@ -845,9 +895,9 @@ describe("ProjectDetailPage", () => {
     });
     renderDetail({ boardAdapter: adapter });
     await screen.findByText("Bounce a reference mix");
-    const tasks = sectionFor("Tasks");
+    const tasks = sectionFor("tasks");
     expect(await within(tasks).findByText("1 of 2 done")).toBeTruthy();
-    expect(within(tasks).getByText("Done")).toBeTruthy();
+    expect(within(tasks).getByText("done")).toBeTruthy();
 
     const checkbox = within(tasks).getByRole<HTMLInputElement>("checkbox", {
       name: "Bounce a reference mix",
@@ -885,27 +935,27 @@ describe("ProjectDetailPage", () => {
       },
     };
     renderDetail({ boardAdapter });
-    expect(await screen.findByText("Tasks could not be read.")).toBeTruthy();
-    const tasks = sectionFor("Tasks");
+    expect(await screen.findByText("tasks could not be read.")).toBeTruthy();
+    const tasks = sectionFor("tasks");
     expect(within(tasks).queryByText("0 of 0 done")).toBeNull();
     expect(
-      within(tasks).getByLabelText<HTMLInputElement>("New task title").disabled,
+      within(tasks).getByLabelText<HTMLInputElement>("new task title").disabled,
     ).toBe(true);
-    await user.click(within(tasks).getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText("Add the first task")).toBeTruthy();
+    await user.click(within(tasks).getByRole("button", { name: "try again" }));
+    expect(await screen.findByText("no tasks yet")).toBeTruthy();
+    expect(screen.getByText("add the first task")).toBeTruthy();
     expect(within(tasks).getByText("0 of 0 done")).toBeTruthy();
 
     await user.type(
-      within(tasks).getByLabelText("New task title"),
+      within(tasks).getByLabelText("new task title"),
       "Kept draft",
     );
-    await user.click(within(tasks).getByRole("button", { name: "Add task" }));
+    await user.click(within(tasks).getByRole("button", { name: "add task" }));
     expect(
-      await screen.findByText("The task could not be added. Try again."),
+      await screen.findByText("the task could not be added. try again."),
     ).toBeTruthy();
     expect(
-      within(tasks).getByLabelText<HTMLInputElement>("New task title").value,
+      within(tasks).getByLabelText<HTMLInputElement>("new task title").value,
     ).toBe("Kept draft");
   });
 
@@ -956,27 +1006,27 @@ describe("ProjectDetailPage", () => {
     );
     renderDetail({ boardAdapter: adapter });
 
-    expect(await screen.findByText("Progress set to 40%")).toBeTruthy();
-    const timeline = sectionFor("Timeline");
+    expect(await screen.findByText("progress set to 40%")).toBeTruthy();
+    const timeline = sectionFor("timeline");
     const initialItems = within(timeline).getAllByRole("listitem");
     expect(initialItems).toHaveLength(2);
-    expect(initialItems[0]?.textContent).toContain("Progress set to 40%");
-    expect(initialItems[1]?.textContent).toContain("Journal");
+    expect(initialItems[0]?.textContent).toContain("progress set to 40%");
+    expect(initialItems[1]?.textContent).toContain("journal");
     expect(initialItems[1]?.textContent).toContain(
       "Bridge idea, try minor lift",
     );
     expect(initialItems[1]?.textContent).toContain("2026-01-02");
-    expect(initialItems[1]?.textContent).toContain("Edited");
+    expect(initialItems[1]?.textContent).toContain("edited");
 
     await user.click(
-      within(timeline).getByRole("button", { name: "Show older entries" }),
+      within(timeline).getByRole("button", { name: "show older entries" }),
     );
-    expect(await screen.findByText("Moved from Idea to Mix")).toBeTruthy();
+    expect(await screen.findByText("moved from Idea to Mix")).toBeTruthy();
     const mergedItems = within(timeline).getAllByRole("listitem");
     expect(mergedItems).toHaveLength(3);
-    expect(mergedItems[0]?.textContent).toContain("Progress set to 40%");
-    expect(mergedItems[1]?.textContent).toContain("Journal");
-    expect(mergedItems[2]?.textContent).toContain("Moved from Idea to Mix");
+    expect(mergedItems[0]?.textContent).toContain("progress set to 40%");
+    expect(mergedItems[1]?.textContent).toContain("journal");
+    expect(mergedItems[2]?.textContent).toContain("moved from Idea to Mix");
     expect(adapter.calls.getTimeline).toBe(2);
   });
 
@@ -996,13 +1046,13 @@ describe("ProjectDetailPage", () => {
       },
     };
     renderDetail({ boardAdapter });
-    expect(await screen.findByText("Timeline could not be read.")).toBeTruthy();
-    const timeline = sectionFor("Timeline");
-    expect(within(timeline).queryByText("Nothing recorded yet")).toBeNull();
+    expect(await screen.findByText("timeline could not be read.")).toBeTruthy();
+    const timeline = sectionFor("timeline");
+    expect(within(timeline).queryByText("nothing recorded yet")).toBeNull();
     await user.click(
-      within(timeline).getByRole("button", { name: "Try again" }),
+      within(timeline).getByRole("button", { name: "try again" }),
     );
-    expect(await screen.findByText("Nothing recorded yet")).toBeTruthy();
+    expect(await screen.findByText("nothing recorded yet")).toBeTruthy();
   });
 
   it("shows the manual note even when metadata cannot be read, with retry", async () => {
@@ -1026,13 +1076,13 @@ describe("ProjectDetailPage", () => {
       detailsFor: () => Promise.reject(new Error("metadata failed")),
     });
     expect(
-      await screen.findByText("Metadata could not be read safely."),
+      await screen.findByText("metadata could not be read safely."),
     ).toBeTruthy();
-    expect(await screen.findByText("Note could not be read.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Retry note" }));
+    expect(await screen.findByText("note could not be read.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "retry note" }));
     expect(await screen.findByText("Bridge lift")).toBeTruthy();
     expect(screen.getByText("Try minor lift")).toBeTruthy();
-    expect(screen.getByText("Manual")).toBeTruthy();
+    expect(screen.getByText("manual")).toBeTruthy();
   });
 
   it("distinguishes unavailable dependency groups from verified empty ones", async () => {
@@ -1042,8 +1092,8 @@ describe("ProjectDetailPage", () => {
         sampleReferences: undefined,
       } as never,
     });
-    await screen.findByRole("heading", { name: /Dependencies/ });
-    const dependencies = sectionFor("Dependencies");
+    await screen.findByRole("heading", { name: /dependencies/ });
+    const dependencies = sectionFor("dependencies");
     expect(
       await within(dependencies).findByText(
         /did not report plugin references for this result/,
@@ -1055,7 +1105,7 @@ describe("ProjectDetailPage", () => {
       ),
     ).toBeTruthy();
     expect(
-      within(dependencies).queryByText("No saved dependencies"),
+      within(dependencies).queryByText("no saved dependencies"),
     ).toBeNull();
     expect(dependencies.querySelector("h2")?.textContent).not.toContain(
       "0 plugin references",
@@ -1072,10 +1122,10 @@ describe("ProjectDetailPage", () => {
         sampleReferences: [],
       } as never,
     });
-    await screen.findByRole("heading", { name: /Dependencies/ });
-    const dependencies = sectionFor("Dependencies");
+    await screen.findByRole("heading", { name: /dependencies/ });
+    const dependencies = sectionFor("dependencies");
     expect(
-      await within(dependencies).findByText("No saved dependencies"),
+      await within(dependencies).findByText("no saved dependencies"),
     ).toBeTruthy();
     expect(dependencies.querySelector("h2")?.textContent).toContain(
       "0 plugin references, 0 sample references",
@@ -1122,28 +1172,28 @@ describe("ProjectDetailPage", () => {
       checkSavedSamples,
       cancelSampleCheck,
     });
-    await screen.findByRole("heading", { name: /Dependencies/ });
-    const dependencies = sectionFor("Dependencies");
+    await screen.findByRole("heading", { name: /dependencies/ });
+    const dependencies = sectionFor("dependencies");
     expect(
       (await within(dependencies).findAllByText("Kick.wav")).length,
     ).toBeGreaterThan(0);
     expect(within(dependencies).getAllByText("Vocal Chop.wav").length).toBe(1);
     expect(dependencies.textContent).toContain("absolute reference");
     expect(dependencies.textContent).toContain("relative reference");
-    expect(dependencies.textContent).toContain("Partial");
+    expect(dependencies.textContent).toContain("partial");
     expect(dependencies.textContent).not.toContain("Synthetic");
     expect(dependencies.textContent).not.toContain("C:\\");
 
     await user.click(
       within(dependencies).getByRole("button", {
-        name: "Check saved samples",
+        name: "check saved samples",
       }),
     );
     expect(
-      await within(dependencies).findByText("Checked in Projects: found"),
+      await within(dependencies).findByText("checked in Projects: found"),
     ).toBeTruthy();
     expect(
-      within(dependencies).getByText("Checked in Projects: not found"),
+      within(dependencies).getByText("checked in Projects: not found"),
     ).toBeTruthy();
     expect(checkSavedSamples).toHaveBeenCalledTimes(1);
     const request = checkSavedSamples.mock.calls[0]?.[0];

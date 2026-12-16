@@ -26,7 +26,7 @@ describe("saved mixer inserts", () => {
     expect(
       screen.getByText(/count does not show which inserts are used or audible/),
     ).toBeTruthy();
-    expect(screen.getByText("Saved insert ID: 16")).toBeTruthy();
+    expect(screen.getByText("saved insert ID: 16")).toBeTruthy();
     expect(view.container.querySelector("img")).toBeNull();
     expect(view.container.textContent).toContain("\\u202e");
     const result = await axe.run(view.container, {
@@ -46,9 +46,9 @@ describe("saved mixer inserts", () => {
         }}
       />,
     );
-    expect(screen.getAllByText("No saved name")).toHaveLength(16);
+    expect(screen.getAllByText("no saved name")).toHaveLength(16);
     view.rerender(<SavedMixerInserts />);
-    expect(screen.getByText(/Run a new analysis/)).toBeTruthy();
+    expect(screen.getByText(/run a new analysis/)).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
   });
   it("keeps keyboard focus on disclosure for constructed component-scale data", async () => {
@@ -66,7 +66,7 @@ describe("saved mixer inserts", () => {
         }}
       />,
     );
-    const region = screen.getByRole("region", { name: "Saved mixer inserts" });
+    const region = screen.getByRole("region", { name: "saved mixer inserts" });
     const more = within(region).getByRole("button");
     more.focus();
     await user.keyboard("{Enter}");
@@ -105,21 +105,21 @@ describe("saved mixer inserts", () => {
     };
     render(<ProjectDetailsPanel record={record} adapter={adapter} />);
     const toggle = screen.getByRole("button", {
-      name: "Project details Mixer.flp",
+      name: "project details Mixer.flp",
     });
     await user.click(toggle);
-    await screen.findByText("Saved insert ID: 16");
+    await screen.findByText("saved insert ID: 16");
     await user.click(
-      screen.getByRole("button", { name: "Refresh details Mixer.flp" }),
+      screen.getByRole("button", { name: "refresh details Mixer.flp" }),
     );
-    expect(screen.queryByText("Saved insert ID: 16")).toBeNull();
+    expect(screen.queryByText("saved insert ID: 16")).toBeNull();
     await user.click(toggle);
     await act(async () => {
       finish(available);
       await Promise.resolve();
     });
     expect(
-      screen.queryByRole("region", { name: "Saved mixer inserts" }),
+      screen.queryByRole("region", { name: "saved mixer inserts" }),
     ).toBeNull();
     expect(adapter.requestProjectAnalysis).not.toHaveBeenCalled();
   });

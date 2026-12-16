@@ -19,11 +19,11 @@ export function ProjectSamples({
   const savedCount =
     samples?.filter((sample) => sample.status === "extracted").length ?? 0;
   return (
-    <section className="project-samples" aria-label="Saved sample references">
-      <h5>Sample references</h5>
+    <section className="project-samples" aria-label="saved sample references">
+      <h5>sample references</h5>
       <p className="project-samples__note">
-        These are references saved per channel, in parser order. Fruitboard has
-        not located these files through FL Studio's search folders. A saved
+        these are references saved per channel, in parser order. Fruitboard has
+        not located these files through FL Studio's search folders. a saved
         reference does not prove a file is present or missing.
       </p>
       {checkView && (
@@ -40,12 +40,12 @@ export function ProjectSamples({
       )}
       {samples === undefined ? (
         <p>
-          This version of the app did not report sample references for this
-          result. Analyze the project again to obtain saved references.
+          this version of the app did not report sample references for this
+          result. analyze the project again to obtain saved references.
         </p>
       ) : samples.length === 0 ? (
         <p>
-          No channels were stored in this result, so no per-channel references
+          no channels were stored in this result, so no per-channel references
           are shown.
         </p>
       ) : (
@@ -55,10 +55,10 @@ export function ProjectSamples({
             reference.
           </p>
           {savedCount === 0 && (
-            <p>No sample references were stored for the reported channels.</p>
+            <p>no sample references were stored for the reported channels.</p>
           )}
           <p role="status">
-            Showing {shown} of {samples.length} channels for sample references.
+            showing {shown} of {samples.length} channels for sample references.
           </p>
           <ol className="project-samples__list">
             {samples.slice(0, shown).map((sample) => {
@@ -70,17 +70,17 @@ export function ProjectSamples({
                   : undefined;
               return (
                 <li key={sample.position}>
-                  <h6>Sample reference for channel {sample.position}</h6>
+                  <h6>sample reference for channel {sample.position}</h6>
                   {text === null ? (
                     <>
-                      <p>No sample reference was stored for this channel.</p>
+                      <p>no sample reference was stored for this channel.</p>
                       {sample.provenance && (
                         <span
                           className={`project-details__badge project-details__badge--provenance-${sample.provenance}`}
                         >
                           {sample.provenance === "partial"
-                            ? "Partial"
-                            : "Unverified"}
+                            ? "partial"
+                            : "unverified"}
                         </span>
                       )}
                     </>
@@ -90,27 +90,27 @@ export function ProjectSamples({
                         <bdi>{text}</bdi>
                       </p>
                       <span className="project-details__badge project-details__badge--extracted">
-                        Extracted ·{" "}
+                        extracted ·{" "}
                         {result?.status === "present"
-                          ? "Present when checked"
+                          ? "present when checked"
                           : result?.status === "not_found"
-                            ? "Not found at checked candidate"
-                            : "Location not checked"}
+                            ? "not found at checked candidate"
+                            : "location not checked"}
                       </span>
                       {sample.provenance && (
                         <span
                           className={`project-details__badge project-details__badge--provenance-${sample.provenance}`}
                         >
                           {sample.provenance === "partial"
-                            ? "Partial"
-                            : "Unverified"}
+                            ? "partial"
+                            : "unverified"}
                         </span>
                       )}
                       {result?.status === "not_checked" && (
-                        <p>Not checked. {UNCHECKED_COPY[result.reason]}</p>
+                        <p>not checked. {UNCHECKED_COPY[result.reason]}</p>
                       )}
                       {text !== sample.value && (
-                        <p>Control characters are shown as escape codes.</p>
+                        <p>control characters are shown as escape codes.</p>
                       )}
                     </>
                   )}
@@ -131,8 +131,8 @@ export function ProjectSamples({
               }
             >
               {shown === samples.length
-                ? "Show fewer sample references"
-                : `Show next ${Math.min(BATCH_SIZE, samples.length - shown)} channels for sample references`}
+                ? "show fewer sample references"
+                : `show next ${Math.min(BATCH_SIZE, samples.length - shown)} channels for sample references`}
             </button>
           )}
         </>

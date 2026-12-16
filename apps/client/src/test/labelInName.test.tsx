@@ -3,9 +3,9 @@ import axe from "axe-core";
 import { expect, it } from "vitest";
 
 it.each([
-  ["Rename Projects", "Rename", false],
-  ["Project details Example.flp", "Hide project details", true],
-  ["Hide project details Example.flp", "Hide project details", false],
+  ["rename Projects", "rename", false],
+  ["project details Example.flp", "Hide project details", true],
+  ["hide project details Example.flp", "Hide project details", false],
 ])("checks the visible label in %s", async (name, label, fails) => {
   const view = render(<button aria-label={name}>{label}</button>);
   const result = await axe.run(view.container, {

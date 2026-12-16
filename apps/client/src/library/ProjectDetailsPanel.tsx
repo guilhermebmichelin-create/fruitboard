@@ -106,7 +106,7 @@ export function ProjectDetailsPanel({
       <button
         aria-controls={id}
         aria-expanded={open}
-        aria-label={`${open ? "Hide project details" : "Project details"} ${record.fileName}`}
+        aria-label={`${open ? "hide project details" : "project details"} ${record.fileName}`}
         className="library-button library-button--secondary"
         type="button"
         onClick={() => {
@@ -114,20 +114,20 @@ export function ProjectDetailsPanel({
           setOpen(!open);
         }}
       >
-        Details <DisclosureIcon className="library-button__icon" />
+        details <DisclosureIcon className="library-button__icon" />
       </button>
       {open && (
         <section
           id={id}
-          aria-label={`Saved project details ${record.fileName}`}
+          aria-label={`saved project details ${record.fileName}`}
           className="project-details__body"
         >
           <div className="project-details__heading">
-            <h4>Saved project details</h4>
+            <h4>saved project details</h4>
             <button
               className="library-button library-button--secondary"
               type="button"
-              aria-label={`Refresh details ${record.fileName}`}
+              aria-label={`refresh details ${record.fileName}`}
               disabled={state.kind === "loading"}
               onClick={() => {
                 setState({ kind: "loading" });
@@ -135,7 +135,7 @@ export function ProjectDetailsPanel({
               }}
             >
               <RefreshFrameIcon className="library-button__icon" />
-              Refresh details
+              refresh details
             </button>
           </div>
           <ProjectOpenActions
@@ -145,23 +145,23 @@ export function ProjectDetailsPanel({
           />
           {state.kind === "loading" && (
             <p className="project-details__status" role="status">
-              Loading saved project details…
+              loading saved project details…
             </p>
           )}
           {state.kind === "error" && (
             <p className="project-details__error" role="alert">
-              Project details could not be read safely. Refresh details to try
+              project details could not be read safely. refresh details to try
               again.
             </p>
           )}
           {state.kind === "ready" &&
             (state.details.state === "disabled" ? (
               <p className="project-details__status">
-                Project details are unavailable in this version of Fruitboard.
+                project details are unavailable in this version of Fruitboard.
               </p>
             ) : state.details.state === "no_current" ? (
               <p className="project-details__status">
-                No current saved project details. The file may be missing,
+                no current saved project details. the file may be missing,
                 changed, not yet analyzed, or unsupported.
               </p>
             ) : (

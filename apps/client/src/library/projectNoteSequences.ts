@@ -233,25 +233,25 @@ export function parseProjectNoteSequences(
 
 export const NOTE_SEQUENCE_REASONS = {
   not_saved:
-    "Note sequence details were not saved with this result. Analyze the project again to add them.",
+    "note sequence details were not saved with this result. analyze the project again to add them.",
   no_stored_patterns:
-    "Note sequences are unknown because no pattern data was stored.",
+    "note sequences are unknown because no pattern data was stored.",
   no_stored_notes:
-    "No note payload was stored for this pattern. This does not prove it has zero notes.",
+    "no note payload was stored for this pattern. this does not prove it has zero notes.",
   unverified_build:
-    "Note sequences are not verified for this saved FL Studio build.",
+    "note sequences are not verified for this saved FL Studio build.",
   unverified_binding:
-    "Saved note data could not be safely matched to patterns.",
+    "saved note data could not be safely matched to patterns.",
   unverified_layout:
-    "The saved note layout is not verified, so no sequence is shown.",
+    "the saved note layout is not verified, so no sequence is shown.",
   multiple_payloads:
-    "Multiple note payloads were stored for this pattern, so no sequence is shown.",
+    "multiple note payloads were stored for this pattern, so no sequence is shown.",
   limit_exceeded:
-    "Note sequence details exceeded the supported detail limit. No shortened sequence is shown.",
+    "note sequence details exceeded the supported detail limit. no shortened sequence is shown.",
   unverified_ppq:
-    "The saved tick resolution is not verified for note sequences.",
+    "the saved tick resolution is not verified for note sequences.",
   unverified_channels:
-    "The saved channel layout is not verified for note sequences.",
+    "the saved channel layout is not verified for note sequences.",
   unqualified_record:
-    "This pattern contains an unqualified note record. The complete sequence is unavailable; its saved note count remains separate.",
+    "this pattern contains an unqualified note record. the complete sequence is unavailable; its saved note count remains separate.",
 } as const;

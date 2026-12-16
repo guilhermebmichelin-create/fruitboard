@@ -32,13 +32,13 @@ describe("StartupRouter", () => {
     expect(main.getAttribute("aria-busy")).toBe("true");
     expect(main.getAttribute("aria-labelledby")).toBe("startup-loading-title");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Opening Fruitboard" }),
+      screen.getByRole("heading", { level: 1, name: "opening Fruitboard" }),
     ).toBeTruthy();
     expect(
       view.container.querySelector(".projected-frame__corner"),
     ).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain(
-      "Loading your startup view",
+      "loading your startup view",
     );
   });
 
@@ -51,7 +51,7 @@ describe("StartupRouter", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Library" }),
+      await screen.findByRole("heading", { level: 1, name: "library" }),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/library");
   });
@@ -76,7 +76,7 @@ describe("StartupRouter", () => {
     render(<StartupRouter onError={containDiagnostic} platform={platform} />);
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Board" }),
+      await screen.findByRole("heading", { level: 1, name: "board" }),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/board");
     expect(getStartupView).not.toHaveBeenCalled();
@@ -109,7 +109,7 @@ describe("StartupRouter", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Startup preference unavailable",
+        name: "startup preference unavailable",
       }),
     ).toBeTruthy();
     expect(screen.getByRole("main").getAttribute("aria-labelledby")).toBe(
@@ -118,13 +118,13 @@ describe("StartupRouter", () => {
     expect(
       view.container.querySelector(".projected-frame__corner"),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open Home" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "open home" })).toBeTruthy();
     expect(document.body.textContent).not.toContain("private.flp");
 
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "try again" }));
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Board" }),
+      await screen.findByRole("heading", { level: 1, name: "board" }),
     ).toBeTruthy();
     expect(getStartupView).toHaveBeenCalledTimes(2);
   });
@@ -145,10 +145,10 @@ describe("StartupRouter", () => {
 
     render(<StartupRouter onError={containDiagnostic} platform={platform} />);
     await screen.findByRole("alert");
-    await user.click(screen.getByRole("button", { name: "Open Home" }));
+    await user.click(screen.getByRole("button", { name: "open home" }));
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Home" }),
+      await screen.findByRole("heading", { level: 1, name: "home" }),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/");
   });

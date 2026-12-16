@@ -185,11 +185,11 @@ export function parseProjectPlugins(
   return result;
 }
 export const PLUGIN_REASON_COPY: Readonly<Record<PluginReason, string>> = {
-  PLUGIN_NAME_NOT_STORED: "No name was stored.",
-  PLUGIN_VENDOR_NOT_STORED: "No vendor was stored.",
-  PLUGIN_NAME_ENCODING_UNSUPPORTED: "The saved name encoding is unsupported.",
+  PLUGIN_NAME_NOT_STORED: "no name was stored.",
+  PLUGIN_VENDOR_NOT_STORED: "no vendor was stored.",
+  PLUGIN_NAME_ENCODING_UNSUPPORTED: "the saved name encoding is unsupported.",
   VST_METADATA_UNSUPPORTED:
-    "Saved wrapper name/vendor information is unsupported or was not reported.",
+    "saved wrapper name/vendor information is unsupported or was not reported.",
   MULTIPLE_VST_METADATA_RECORDS:
-    "Multiple saved wrapper records prevent a reliable name/vendor display.",
+    "multiple saved wrapper records prevent a reliable name/vendor display.",
 };

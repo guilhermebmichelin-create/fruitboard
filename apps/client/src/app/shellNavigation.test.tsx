@@ -136,21 +136,21 @@ describe("shell return state and navigation mapping", () => {
     const boardAdapter = makeBoardAdapter();
     renderApp({ libraryAdapter, boardAdapter });
 
-    await screen.findByRole("heading", { level: 1, name: "Library" });
+    await screen.findByRole("heading", { level: 1, name: "library" });
     await screen.findByRole("heading", { name: "Alpha one.flp" });
 
-    await user.selectOptions(screen.getByLabelText("Scan root"), rootBeta.id);
+    await user.selectOptions(screen.getByLabelText("scan root"), rootBeta.id);
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy(),
     );
-    await user.selectOptions(screen.getByLabelText("Scan root"), rootAlpha.id);
+    await user.selectOptions(screen.getByLabelText("scan root"), rootAlpha.id);
     await screen.findByRole("heading", { name: "Alpha one.flp" });
 
-    await user.selectOptions(screen.getByLabelText("File status"), "present");
-    await user.selectOptions(screen.getByLabelText("Sort by"), "newest");
+    await user.selectOptions(screen.getByLabelText("file status"), "present");
+    await user.selectOptions(screen.getByLabelText("sort by"), "newest");
     await screen.findByRole("heading", { name: "Alpha two.flp" });
 
-    const search = screen.getByLabelText("Find a project");
+    const search = screen.getByLabelText("find a project");
     await user.type(search, "Alpha");
     await waitFor(() =>
       expect(
@@ -163,14 +163,14 @@ describe("shell return state and navigation mapping", () => {
       ).toBe(true),
     );
 
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Alpha one.flp" });
     const main = document.querySelector<HTMLElement>(".main-content");
     expect(main).toBeTruthy();
     if (main !== null) main.scrollTop = 240;
 
     const openLink = screen.getByRole("link", {
-      name: "Open project Alpha one.flp",
+      name: "open project Alpha one.flp",
     });
     await user.click(openLink);
 
@@ -184,34 +184,34 @@ describe("shell return state and navigation mapping", () => {
       screen.getByRole("link", { name: /^project / }).getAttribute("href"),
     ).toBe("/project/file-1?location=loc-a1");
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
 
     const restoredHeading = await screen.findByRole("heading", {
       level: 1,
-      name: "Library",
+      name: "library",
     });
     const restoredLink = await screen.findByRole("link", {
-      name: "Open project Alpha one.flp",
+      name: "open project Alpha one.flp",
     });
     await waitFor(() => expect(document.activeElement).toBe(restoredLink));
     expect(document.activeElement).not.toBe(restoredHeading);
-    expect(screen.getByLabelText<HTMLSelectElement>("Scan root").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("scan root").value).toBe(
       rootAlpha.id,
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("File status").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("file status").value).toBe(
       "present",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("Sort by").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("sort by").value).toBe(
       "newest",
     );
     expect(
-      screen.getByLabelText<HTMLInputElement>("Find a project").value,
+      screen.getByLabelText<HTMLInputElement>("find a project").value,
     ).toBe("Alpha");
     expect(
       within(
-        screen.getByRole("navigation", { name: "Library pages" }),
-      ).getByText("Page 2").textContent,
-    ).toBe("Page 2");
+        screen.getByRole("navigation", { name: "library pages" }),
+      ).getByText("page 2").textContent,
+    ).toBe("page 2");
     expect(
       document.querySelector<HTMLElement>(".main-content")?.scrollTop,
     ).toBe(240);
@@ -231,10 +231,10 @@ describe("shell return state and navigation mapping", () => {
     renderApp({ libraryAdapter, boardAdapter });
 
     await screen.findByRole("heading", { name: "Alpha one.flp" });
-    await user.selectOptions(screen.getByLabelText("File status"), "present");
-    await user.selectOptions(screen.getByLabelText("Sort by"), "newest");
+    await user.selectOptions(screen.getByLabelText("file status"), "present");
+    await user.selectOptions(screen.getByLabelText("sort by"), "newest");
     await screen.findByRole("heading", { name: "Alpha two.flp" });
-    await user.type(screen.getByLabelText("Find a project"), "Alpha");
+    await user.type(screen.getByLabelText("find a project"), "Alpha");
     await waitFor(() =>
       expect(
         libraryAdapter.calls.pageRequests.some(
@@ -242,10 +242,10 @@ describe("shell return state and navigation mapping", () => {
         ),
       ).toBe(true),
     );
-    await user.click(screen.getByRole("button", { name: "Next library page" }));
+    await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Alpha one.flp" });
     await user.click(
-      screen.getByRole("link", { name: "Open project Alpha one.flp" }),
+      screen.getByRole("link", { name: "open project Alpha one.flp" }),
     );
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
 
@@ -259,21 +259,21 @@ describe("shell return state and navigation mapping", () => {
       },
     ]);
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
 
     await screen.findByRole("heading", { name: "Fresh Alpha.flp" });
     expect(
-      await screen.findByText(/The committed Library snapshot changed/),
+      await screen.findByText(/the committed library snapshot changed/),
     ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>("File status").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("file status").value).toBe(
       "present",
     );
     expect(
-      screen.getByLabelText<HTMLInputElement>("Find a project").value,
+      screen.getByLabelText<HTMLInputElement>("find a project").value,
     ).toBe("Alpha");
-    expect(screen.queryByText(/Page 2/)).toBeNull();
+    expect(screen.queryByText(/page 2/)).toBeNull();
     const resultsHeading = screen.getByRole("heading", {
-      name: "Project files",
+      name: "project files",
     });
     await waitFor(() => expect(document.activeElement).toBe(resultsHeading));
   });
@@ -307,41 +307,41 @@ describe("shell return state and navigation mapping", () => {
     });
     renderApp({ entry: "/board", libraryAdapter, boardAdapter });
 
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     await screen.findByRole("heading", { name: "Song A.flp" });
-    await user.type(screen.getByLabelText("Find a project"), "Song");
-    await user.selectOptions(screen.getByLabelText("File status"), "present");
-    await user.selectOptions(screen.getByLabelText("Stage"), "ws_idea");
-    await user.selectOptions(screen.getByLabelText("Sort by"), "bpm");
-    await user.selectOptions(screen.getByLabelText("Direction"), "desc");
+    await user.type(screen.getByLabelText("find a project"), "Song");
+    await user.selectOptions(screen.getByLabelText("file status"), "present");
+    await user.selectOptions(screen.getByLabelText("stage"), "ws_idea");
+    await user.selectOptions(screen.getByLabelText("sort by"), "bpm");
+    await user.selectOptions(screen.getByLabelText("direction"), "desc");
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Other B.flp" })).toBeNull();
     });
     const main = document.querySelector<HTMLElement>(".main-content");
     if (main !== null) main.scrollTop = 180;
-    const openLink = screen.getByRole("link", { name: "Open project" });
+    const openLink = screen.getByRole("link", { name: "open project" });
     await user.click(openLink);
     await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
 
     const restoredLink = await screen.findByRole("link", {
-      name: "Open project",
+      name: "open project",
     });
     await waitFor(() => expect(document.activeElement).toBe(restoredLink));
     expect(
-      screen.getByLabelText<HTMLInputElement>("Find a project").value,
+      screen.getByLabelText<HTMLInputElement>("find a project").value,
     ).toBe("Song");
-    expect(screen.getByLabelText<HTMLSelectElement>("File status").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("file status").value).toBe(
       "present",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("Stage").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("stage").value).toBe(
       "ws_idea",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("Sort by").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("sort by").value).toBe(
       "bpm",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("Direction").value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>("direction").value).toBe(
       "desc",
     );
     expect(
@@ -389,15 +389,15 @@ describe("shell return state and navigation mapping", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Alpha two.flp",
     );
     expect(
       screen.getByRole("link", { name: /^project / }).getAttribute("href"),
     ).toBe("/project/file-1?location=loc-a2");
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
-    await screen.findByRole("heading", { level: 1, name: "Library" });
+    await user.click(screen.getByRole("button", { name: "back" }));
+    await screen.findByRole("heading", { level: 1, name: "library" });
     expect(router.state.location.pathname).toBe("/library");
 
     const projectTab = screen.getByRole("link", { name: /^project / });
@@ -406,7 +406,7 @@ describe("shell return state and navigation mapping", () => {
     );
     await user.click(projectTab);
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Alpha two.flp",
     );
     expect(router.state.location.search).toBe("?location=loc-a2");
@@ -430,7 +430,7 @@ describe("shell return state and navigation mapping", () => {
     const { router } = renderApp({ libraryAdapter, boardAdapter });
 
     await screen.findByRole("heading", { name: "Alpha one.flp" });
-    const search = screen.getByLabelText("Find a project");
+    const search = screen.getByLabelText("find a project");
     await user.type(search, "Alpha");
     await waitFor(() =>
       expect(
@@ -439,7 +439,7 @@ describe("shell return state and navigation mapping", () => {
         ),
       ).toBe(true),
     );
-    const jump = await screen.findByRole("link", { name: "Plugins" });
+    const jump = await screen.findByRole("link", { name: "plugins" });
     await user.click(jump);
 
     await waitFor(() => {
@@ -447,11 +447,11 @@ describe("shell return state and navigation mapping", () => {
       expect(router.state.location.search).toBe("?view=plugins");
     });
     const explorerHeading = await screen.findByRole("heading", {
-      name: "Plugin Explorer",
+      name: "plugin explorer",
     });
     await waitFor(() => expect(document.activeElement).toBe(explorerHeading));
     expect(
-      await screen.findByRole("button", { name: "Close Plugin Explorer" }),
+      await screen.findByRole("button", { name: "close plugin explorer" }),
     ).toBeTruthy();
     expect(
       screen
@@ -468,17 +468,17 @@ describe("shell return state and navigation mapping", () => {
     await act(async () => {
       await router.navigate(-1);
     });
-    await screen.findByRole("heading", { level: 1, name: "Library" });
-    const restoredJump = await screen.findByRole("link", { name: "Plugins" });
+    await screen.findByRole("heading", { level: 1, name: "library" });
+    const restoredJump = await screen.findByRole("link", { name: "plugins" });
     await waitFor(() => expect(document.activeElement).toBe(restoredJump));
     expect(
-      screen.getByLabelText<HTMLInputElement>("Find a project").value,
+      screen.getByLabelText<HTMLInputElement>("find a project").value,
     ).toBe("Alpha");
     expect(
-      screen.queryByRole("button", { name: "Close Plugin Explorer" }),
+      screen.queryByRole("button", { name: "close plugin explorer" }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Open Plugin Explorer" }),
+      screen.getByRole("button", { name: "open plugin explorer" }),
     ).toBeTruthy();
   });
 
@@ -495,17 +495,17 @@ describe("shell return state and navigation mapping", () => {
     });
 
     const heading = await screen.findByRole("heading", {
-      name: "Plugin Explorer",
+      name: "plugin explorer",
     });
     await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(screen.getByText(/No scan root is selected/)).toBeTruthy();
+    expect(screen.getByText(/no scan root is selected/)).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Open Preferences" })
+        .getByRole("link", { name: "open preferences" })
         .getAttribute("href"),
     ).toBe("/preferences");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Plugins" }),
+      screen.getByRole("heading", { level: 1, name: "plugins" }),
     ).toBeTruthy();
   });
 
@@ -523,11 +523,11 @@ describe("shell return state and navigation mapping", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
 
     const libraryHeading = await screen.findByRole("heading", {
       level: 1,
-      name: "Library",
+      name: "library",
     });
     await waitFor(() => expect(document.activeElement).toBe(libraryHeading));
   });
@@ -552,12 +552,12 @@ describe("shell return state and navigation mapping", () => {
     });
 
     await screen.findByRole("heading", { name: "Alpha one.flp" });
-    await user.click(screen.getByRole("link", { name: "Plugins" }));
+    await user.click(screen.getByRole("link", { name: "plugins" }));
     const heading = await screen.findByRole("heading", {
-      name: "Plugin Explorer",
+      name: "plugin explorer",
     });
     await waitFor(() => expect(document.activeElement).toBe(heading));
-    await screen.findByRole("button", { name: "Close Plugin Explorer" });
+    await screen.findByRole("button", { name: "close plugin explorer" });
     const main = document.querySelector<HTMLElement>(".main-content");
     expect(main).not.toBeNull();
     if (main !== null) {
@@ -566,13 +566,13 @@ describe("shell return state and navigation mapping", () => {
     }
 
     await user.click(screen.getByRole("link", { name: "preferences" }));
-    await screen.findByRole("heading", { level: 1, name: "Preferences" });
+    await screen.findByRole("heading", { level: 1, name: "preferences" });
 
     await act(async () => {
       await router.navigate(-1);
     });
     const restoredHeading = await screen.findByRole("heading", {
-      name: "Plugin Explorer",
+      name: "plugin explorer",
     });
     await waitFor(() => expect(document.activeElement).toBe(restoredHeading));
     expect(
@@ -590,14 +590,14 @@ describe("shell return state and navigation mapping", () => {
 
     await screen.findByRole("heading", { name: "Alpha one.flp" });
     await user.click(
-      screen.getByRole("link", { name: "Open project Alpha one.flp" }),
+      screen.getByRole("link", { name: "open project Alpha one.flp" }),
     );
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
     libraryAdapter.setPageError("internal");
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
     const errorHeading = await screen.findByRole("heading", {
-      name: "Library results unavailable",
+      name: "library results unavailable",
     });
     expect(errorHeading.getAttribute("tabindex")).toBe("-1");
     await waitFor(() => expect(document.activeElement).toBe(errorHeading));
@@ -612,7 +612,7 @@ describe("shell return state and navigation mapping", () => {
     renderApp({ libraryAdapter, boardAdapter: makeBoardAdapter() });
 
     await screen.findByRole("heading", { name: "Alpha one.flp" });
-    await user.type(screen.getByLabelText("Find a project"), "Alpha");
+    await user.type(screen.getByLabelText("find a project"), "Alpha");
     await waitFor(() =>
       expect(
         libraryAdapter.calls.pageRequests.some(
@@ -621,7 +621,7 @@ describe("shell return state and navigation mapping", () => {
       ).toBe(true),
     );
     await user.click(
-      screen.getByRole("link", { name: "Open project Alpha one.flp" }),
+      screen.getByRole("link", { name: "open project Alpha one.flp" }),
     );
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
 
@@ -635,9 +635,9 @@ describe("shell return state and navigation mapping", () => {
       },
     ]);
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
     const emptyHeading = await screen.findByRole("heading", {
-      name: "No matching projects",
+      name: "no matching projects",
     });
     expect(emptyHeading.getAttribute("tabindex")).toBe("-1");
     await waitFor(() => expect(document.activeElement).toBe(emptyHeading));
@@ -676,13 +676,13 @@ describe("shell return state and navigation mapping", () => {
     });
 
     await screen.findByRole("heading", { name: "Song A.flp" });
-    await user.click(screen.getByRole("link", { name: "Open project" }));
+    await user.click(screen.getByRole("link", { name: "open project" }));
     await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
     failRead = true;
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
     const errorHeading = await screen.findByRole("heading", {
-      name: "Board unavailable",
+      name: "board unavailable",
     });
     expect(errorHeading.getAttribute("tabindex")).toBe("-1");
     await waitFor(() => expect(document.activeElement).toBe(errorHeading));
@@ -706,12 +706,12 @@ describe("shell return state and navigation mapping", () => {
       libraryAdapter,
       boardAdapter: makeBoardAdapter(),
     });
-    await screen.findByRole("heading", { level: 1, name: "Home" });
+    await screen.findByRole("heading", { level: 1, name: "home" });
 
     await user.click(screen.getByRole("link", { name: /^plugins / }));
-    await screen.findByRole("heading", { name: "Plugin Explorer" });
+    await screen.findByRole("heading", { name: "plugin explorer" });
     await user.click(
-      await screen.findByRole("button", { name: "Close Plugin Explorer" }),
+      await screen.findByRole("button", { name: "close plugin explorer" }),
     );
 
     await waitFor(() => {
@@ -743,7 +743,7 @@ describe("shell return state and navigation mapping", () => {
       boardAdapter: makeBoardAdapter(),
     });
 
-    await screen.findByRole("heading", { name: "Plugin Explorer" });
+    await screen.findByRole("heading", { name: "plugin explorer" });
     await screen.findByText(/exact saved plugin groups across/);
     expect(readExplorer).toHaveBeenCalledTimes(1);
     expect(readExplorer).toHaveBeenCalledWith(rootAlpha.id);

@@ -22,15 +22,15 @@ describe("saved channel details", () => {
     );
     const view = render(<ProjectChannels channels={channels} />);
     const first = screen
-      .getByRole("heading", { name: "Channel 1" })
+      .getByRole("heading", { name: "channel 1" })
       .closest("li")!;
     expect(within(first).getByText("Fixture Synth A")).toBeTruthy();
     expect(within(first).getByText("3x Osc")).toBeTruthy();
     const third = screen
-      .getByRole("heading", { name: "Channel 3" })
+      .getByRole("heading", { name: "channel 3" })
       .closest("li")!;
-    expect(within(third).getAllByText("Unavailable")).toHaveLength(2);
-    expect(within(third).getAllByText("Unsupported")).toHaveLength(2);
+    expect(within(third).getAllByText("unavailable")).toHaveLength(2);
+    expect(within(third).getAllByText("unsupported")).toHaveLength(2);
     expect(screen.getByText(/does not identify its instrument/)).toBeTruthy();
     expect(screen.getByText(/High confidence. Built-in Sampler/)).toBeTruthy();
     const result = await axe.run(view.container, {
@@ -59,7 +59,7 @@ describe("saved channel details", () => {
     render(<ProjectChannels channels={channels} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
     const control = screen.getByRole("button", {
-      name: "Show next 20 channels",
+      name: "show next 20 channels",
     });
     control.focus();
     await user.keyboard("{Enter}");
@@ -69,9 +69,9 @@ describe("saved channel details", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(45);
     expect(screen.getByText("Label 45")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe(
-      "Showing 45 of 45 channels.",
+      "showing 45 of 45 channels.",
     );
-    expect(control.textContent).toBe("Show fewer channels");
+    expect(control.textContent).toBe("show fewer channels");
     expect(document.activeElement).toBe(control);
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
@@ -98,7 +98,7 @@ describe("saved channel details", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Empty saved label")).toBeTruthy();
+    expect(screen.getByText("empty saved label")).toBeTruthy();
     expect(
       screen.getByText("<img src=x onerror=alert(1)>\\u202e\\u000a"),
     ).toBeTruthy();
@@ -106,7 +106,7 @@ describe("saved channel details", () => {
     expect(screen.getByText(/shown as escape codes/)).toBeTruthy();
     view.rerender(<ProjectChannels channels={[]} />);
     expect(
-      screen.getByText("No channels were stored in this result."),
+      screen.getByText("no channels were stored in this result."),
     ).toBeTruthy();
   });
 });

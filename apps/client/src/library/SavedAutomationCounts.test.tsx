@@ -22,10 +22,10 @@ describe("saved automation counts", () => {
       throw new Error("Expected saved details");
     render(<SavedAutomationCounts counts={details.automationCounts} />);
     const section = within(
-      screen.getByRole("region", { name: "Saved automation" }),
+      screen.getByRole("region", { name: "saved automation" }),
     );
-    expect(section.getByText("Saved Automation Clips")).toBeTruthy();
-    expect(section.getByText("Editable control points")).toBeTruthy();
+    expect(section.getByText("saved automation clips")).toBeTruthy();
+    expect(section.getByText("editable control points")).toBeTruthy();
     expect(section.getAllByText("0")).toHaveLength(2);
   });
 

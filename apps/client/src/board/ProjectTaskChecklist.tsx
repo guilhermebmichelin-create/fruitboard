@@ -138,7 +138,7 @@ export function ProjectTaskChecklist({
         return document.getElementById(addTitleId);
       });
     } catch {
-      setActionError("The task could not be updated. Try again.");
+      setActionError("the task could not be updated. try again.");
       restoreFocus(() => document.getElementById(checkId(task.id)));
     } finally {
       clearPending(task.id);
@@ -169,7 +169,7 @@ export function ProjectTaskChecklist({
       );
       restoreFocus(() => document.getElementById(checkId(taskId)));
     } catch {
-      setActionError("The order could not be saved. Try again.");
+      setActionError("the order could not be saved. try again.");
       restoreFocus(() => document.getElementById(checkId(taskId)));
     } finally {
       clearPending(taskId);
@@ -179,14 +179,14 @@ export function ProjectTaskChecklist({
   const submitAdd = async (event: { preventDefault(): void }) => {
     event.preventDefault();
     if (addingTitle.trim() === "") {
-      setAddError("Enter a title for the task.");
+      setAddError("enter a title for the task.");
       return;
     }
     let dueDateMs: number | null;
     try {
       dueDateMs = parseTaskDueDateInput(addingDue);
     } catch {
-      setAddError("Enter a due date like 2026-12-20, or leave it blank.");
+      setAddError("enter a due date like 2026-12-20, or leave it blank.");
       return;
     }
     const restoreFocus = prepareFocus();
@@ -206,7 +206,7 @@ export function ProjectTaskChecklist({
       setStatusMessage(`"${created.title}" added.`);
       restoreFocus(() => document.getElementById(checkId(created.id)));
     } catch {
-      setActionError("The task could not be added. Try again.");
+      setActionError("the task could not be added. try again.");
       restoreFocus(() => document.getElementById(addTitleId));
     } finally {
       setAdding(false);
@@ -226,14 +226,14 @@ export function ProjectTaskChecklist({
     event.preventDefault();
     if (editingId === null) return;
     if (editTitle.trim() === "") {
-      setEditError("Enter a title for the task.");
+      setEditError("enter a title for the task.");
       return;
     }
     let dueDateMs: number | null;
     try {
       dueDateMs = parseTaskDueDateInput(editDue);
     } catch {
-      setEditError("Enter a due date like 2026-12-20, or leave it blank.");
+      setEditError("enter a due date like 2026-12-20, or leave it blank.");
       return;
     }
     const editingTaskId = editingId;
@@ -254,7 +254,7 @@ export function ProjectTaskChecklist({
       setStatusMessage(`"${updated.title}" saved.`);
       restoreFocus(() => document.getElementById(checkId(updated.id)));
     } catch {
-      setEditError("The task could not be saved. Try again.");
+      setEditError("the task could not be saved. try again.");
       restoreFocus(() => document.getElementById(editTitleId(editingTaskId)));
     } finally {
       clearPending(editingTaskId);
@@ -272,7 +272,7 @@ export function ProjectTaskChecklist({
       setTasks((current) => current.filter((item) => item.id !== deletedId));
       setConfirmingDeleteId(null);
       if (editingId === taskId) setEditingId(null);
-      setStatusMessage("Task deleted.");
+      setStatusMessage("task deleted.");
       restoreFocus(() => {
         if (nextTask !== null) {
           return document.getElementById(checkId(nextTask.id));
@@ -280,7 +280,7 @@ export function ProjectTaskChecklist({
         return document.getElementById(addTitleId);
       });
     } catch {
-      setActionError("The task could not be deleted. Try again.");
+      setActionError("the task could not be deleted. try again.");
       restoreFocus(() => document.getElementById(checkId(taskId)));
     } finally {
       clearPending(taskId);
@@ -296,20 +296,20 @@ export function ProjectTaskChecklist({
 
   return (
     <>
-      {loadState === "loading" && <p role="status">Loading tasks…</p>}
+      {loadState === "loading" && <p role="status">loading tasks…</p>}
       {loadState === "error" && (
         <>
           <p className="library-inline-error" role="alert">
             {variant === "detail"
-              ? "Tasks could not be read."
-              : "The checklist could not be loaded."}
+              ? "tasks could not be read."
+              : "the checklist could not be loaded."}
           </p>
           <button
             className="library-button library-button--secondary"
             type="button"
             onClick={retryLoad}
           >
-            Try again
+            try again
           </button>
         </>
       )}
@@ -318,11 +318,11 @@ export function ProjectTaskChecklist({
           {tasks.length === 0 ? (
             variant === "detail" ? (
               <>
-                <p>No tasks yet</p>
-                <p>Add the first task</p>
+                <p>no tasks yet</p>
+                <p>add the first task</p>
               </>
             ) : (
-              <p className="board-card__tasks-summary">No tasks yet.</p>
+              <p className="board-card__tasks-summary">no tasks yet.</p>
             )
           ) : variant === "detail" ? null : (
             <p className="board-card__tasks-summary">
@@ -365,16 +365,18 @@ export function ProjectTaskChecklist({
                             : "board-card__task-title"
                         }
                       >
-                        {task.title}
+                        <bdi>{task.title}</bdi>
                       </span>
                     </label>
-                    {completed && <p className="board-card__task-due">Done</p>}
+                    {completed && <p className="board-card__task-due">done</p>}
                     {task.notes !== "" && (
-                      <p className="board-card__task-notes">{task.notes}</p>
+                      <p className="board-card__task-notes">
+                        <bdi>{task.notes}</bdi>
+                      </p>
                     )}
                     {task.dueDateMs !== null && (
                       <p className="board-card__task-due">
-                        Due {formatTaskDueDate(task.dueDateMs)}
+                        due {formatTaskDueDate(task.dueDateMs)}
                       </p>
                     )}
                     <div className="board-card__task-buttons">
@@ -382,19 +384,19 @@ export function ProjectTaskChecklist({
                         className="library-button library-button--secondary"
                         disabled={busy || index === 0}
                         type="button"
-                        aria-label={`Move ${task.title} up`}
+                        aria-label={`move ${task.title} up`}
                         onClick={() => void moveTask(task.id, -1)}
                       >
-                        Up
+                        up
                       </button>
                       <button
                         className="library-button library-button--secondary"
                         disabled={busy || index === tasks.length - 1}
                         type="button"
-                        aria-label={`Move ${task.title} down`}
+                        aria-label={`move ${task.title} down`}
                         onClick={() => void moveTask(task.id, 1)}
                       >
-                        Down
+                        down
                       </button>
                       <button
                         className="library-button library-button--secondary"
@@ -402,7 +404,7 @@ export function ProjectTaskChecklist({
                         type="button"
                         onClick={() => startEditing(task)}
                       >
-                        Edit
+                        edit
                       </button>
                       {confirmingDeleteId === task.id ? (
                         <>
@@ -412,7 +414,7 @@ export function ProjectTaskChecklist({
                             type="button"
                             onClick={() => void deleteTask(task.id)}
                           >
-                            Confirm delete
+                            confirm delete
                           </button>
                           <button
                             className="library-button library-button--secondary"
@@ -420,7 +422,7 @@ export function ProjectTaskChecklist({
                             type="button"
                             onClick={() => setConfirmingDeleteId(null)}
                           >
-                            Cancel
+                            cancel
                           </button>
                         </>
                       ) : (
@@ -433,7 +435,7 @@ export function ProjectTaskChecklist({
                             setEditingId(null);
                           }}
                         >
-                          Delete
+                          delete
                         </button>
                       )}
                     </div>
@@ -447,7 +449,7 @@ export function ProjectTaskChecklist({
                           className="board-card__field"
                           htmlFor={editTitleId(task.id)}
                         >
-                          <span>Task title</span>
+                          <span>task title</span>
                           <input
                             id={editTitleId(task.id)}
                             maxLength={PROJECT_TASK_TITLE_MAX_LENGTH}
@@ -462,7 +464,7 @@ export function ProjectTaskChecklist({
                           className="board-card__field"
                           htmlFor={editNotesId(task.id)}
                         >
-                          <span>Task notes</span>
+                          <span>task notes</span>
                           <textarea
                             id={editNotesId(task.id)}
                             maxLength={PROJECT_TASK_NOTES_MAX_LENGTH}
@@ -477,7 +479,7 @@ export function ProjectTaskChecklist({
                           className="board-card__field"
                           htmlFor={editDueId(task.id)}
                         >
-                          <span>Due date</span>
+                          <span>due date</span>
                           <input
                             id={editDueId(task.id)}
                             type="date"
@@ -496,7 +498,7 @@ export function ProjectTaskChecklist({
                             disabled={busy}
                             type="submit"
                           >
-                            Save task
+                            save task
                           </button>
                           <button
                             className="library-button library-button--secondary"
@@ -504,7 +506,7 @@ export function ProjectTaskChecklist({
                             type="button"
                             onClick={() => setEditingId(null)}
                           >
-                            Cancel
+                            cancel
                           </button>
                         </div>
                       </form>
@@ -522,31 +524,31 @@ export function ProjectTaskChecklist({
         onSubmit={(event) => void submitAdd(event)}
       >
         <label className="board-card__field" htmlFor={addTitleId}>
-          <span>New task title</span>
+          <span>new task title</span>
           <input
             id={addTitleId}
             disabled={addDisabled}
             maxLength={PROJECT_TASK_TITLE_MAX_LENGTH}
-            placeholder="Tighten the low end"
+            placeholder="tighten the low end"
             type="text"
             value={addingTitle}
             onChange={(event) => setAddingTitle(event.target.value)}
           />
         </label>
         <label className="board-card__field" htmlFor={addNotesId}>
-          <span>Notes (optional)</span>
+          <span>notes (optional)</span>
           <textarea
             id={addNotesId}
             disabled={addDisabled}
             maxLength={PROJECT_TASK_NOTES_MAX_LENGTH}
-            placeholder="Reference mix, bypass chain"
+            placeholder="reference mix, bypass chain"
             rows={2}
             value={addingNotes}
             onChange={(event) => setAddingNotes(event.target.value)}
           />
         </label>
         <label className="board-card__field" htmlFor={addDueId}>
-          <span>Due date (optional)</span>
+          <span>due date (optional)</span>
           <input
             id={addDueId}
             disabled={addDisabled}
@@ -565,7 +567,7 @@ export function ProjectTaskChecklist({
           disabled={addDisabled}
           type="submit"
         >
-          {adding ? "Adding…" : "Add task"}
+          {adding ? "adding…" : "add task"}
         </button>
       </form>
     </>

@@ -16,35 +16,35 @@ export function ProjectChannels({
   return (
     <section
       className="project-channels"
-      aria-label="Saved channels and instruments"
+      aria-label="saved channels and instruments"
     >
-      <h5>Channels and instruments</h5>
+      <h5>channels and instruments</h5>
       <p className="project-channels__note">
-        Channels are listed in saved parser order. A channel label can be
-        renamed; it does not identify its instrument. Instrument coverage is
+        channels are listed in saved parser order. a channel label can be
+        renamed; it does not identify its instrument. instrument coverage is
         limited to verified built-in classes and excludes mixer effects and
         nested plugins.
       </p>
       {channels.length === 0 ? (
-        <p>No channels were stored in this result.</p>
+        <p>no channels were stored in this result.</p>
       ) : (
         <>
           <p role="status">
-            Showing {shown} of {channels.length} channels.
+            showing {shown} of {channels.length} channels.
           </p>
           <ol className="project-channels__list">
             {channels.slice(0, shown).map((channel) => (
               <li key={channel.position}>
-                <h6>Channel {channel.position}</h6>
+                <h6>channel {channel.position}</h6>
                 <dl className="project-details__facts">
                   <div>
-                    <dt>Channel label</dt>
+                    <dt>channel label</dt>
                     <dd>
                       <Detail value={channel.name} />
                     </dd>
                   </div>
                   <div>
-                    <dt>Instrument</dt>
+                    <dt>instrument</dt>
                     <dd>
                       <Detail value={channel.instrument} />
                     </dd>
@@ -66,8 +66,8 @@ export function ProjectChannels({
               }
             >
               {shown === channels.length
-                ? "Show fewer channels"
-                : `Show next ${Math.min(BATCH_SIZE, channels.length - shown)} channels`}
+                ? "show fewer channels"
+                : `show next ${Math.min(BATCH_SIZE, channels.length - shown)} channels`}
             </button>
           )}
         </>
@@ -80,8 +80,8 @@ function Detail({ value }: { readonly value: ChannelDetail }) {
   const text =
     value.value === null
       ? value.status === "unsupported"
-        ? "Unsupported"
-        : "Unavailable"
+        ? "unsupported"
+        : "unavailable"
       : channelLabel(value.value);
   return (
     <>
@@ -92,14 +92,13 @@ function Detail({ value }: { readonly value: ChannelDetail }) {
         <span
           className={`project-details__badge project-details__badge--${value.status}`}
         >
-          {value.status[0]?.toUpperCase()}
-          {value.status.slice(1)}
+          {value.status}
         </span>
         {value.provenance && (
           <span
             className={`project-details__badge project-details__badge--provenance-${value.provenance}`}
           >
-            {value.provenance === "partial" ? "Partial" : "Unverified"}
+            {value.provenance === "partial" ? "partial" : "unverified"}
           </span>
         )}
       </div>
@@ -107,7 +106,7 @@ function Detail({ value }: { readonly value: ChannelDetail }) {
       {value.value !== null &&
         value.value.length > 0 &&
         text !== value.value && (
-          <p>Control characters are shown as escape codes.</p>
+          <p>control characters are shown as escape codes.</p>
         )}
     </>
   );

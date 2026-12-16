@@ -27,44 +27,44 @@ export function SamplePresenceControls({
   const copy = () => {
     switch (state.state) {
       case "idle":
-        return "Only an explicit check inspects saved paths.";
+        return "only an explicit check inspects saved paths.";
       case "checking":
-        return "Checking saved samples…";
+        return "checking saved samples…";
       case "error":
       case "failed":
-        return "Samples could not be checked safely. Try again.";
+        return "samples could not be checked safely. try again.";
       case "disabled":
-        return "Sample checks are unavailable in this version of Fruitboard.";
+        return "sample checks are unavailable in this version of Fruitboard.";
       case "busy":
-        return "Another sample check is still finishing. Try again shortly.";
+        return "another sample check is still finishing. try again shortly.";
       case "stale":
-        return "The project, folder, or saved details changed. Refresh details before checking again.";
+        return "the project, folder, or saved details changed. refresh details before checking again.";
       case "cancelled":
-        return "Sample check cancelled. No result is shown.";
+        return "sample check cancelled. no result is shown.";
       case "deadline":
-        return "The sample check reached its time limit. Try again shortly.";
+        return "the sample check reached its time limit. try again shortly.";
       case "no_references":
-        return "There are no saved sample references to check.";
+        return "there are no saved sample references to check.";
       case "references_unavailable":
-        return "Analyze the project to obtain saved sample references.";
+        return "analyze the project to obtain saved sample references.";
       case "unavailable":
-        return `Samples were not checked. ${UNCHECKED_COPY[state.reason]}`;
+        return `samples were not checked. ${UNCHECKED_COPY[state.reason]}`;
       case "complete":
-        return `Checked ${state.report.channels.length} channel references at ${new Date(state.report.checkedAt).toLocaleString()}. Results describe when this check ran.`;
+        return `checked ${state.report.channels.length} channel references at ${new Date(state.report.checkedAt).toLocaleString()}. results describe when this check ran.`;
     }
   };
   return (
     <div className="sample-presence">
       <p>
-        Absolute paths are checked as saved when they are inside the selected
-        folder. Relative references start in the folder containing this project
-        file, which may differ from the selected folder. Checks stay inside the
+        absolute paths are checked as saved when they are inside the selected
+        folder. relative references start in the folder containing this project
+        file, which may differ from the selected folder. checks stay inside the
         selected folder: <bdi>{folder}</bdi>.
       </p>
       <p>
         Fruitboard reads <code>.</code> as “stay here” and <code>..</code> as
-        “go up one folder” in the saved text. A folder step cancelled by{" "}
-        <code>..</code> is not checked on disk. For example,{" "}
+        “go up one folder” in the saved text. a folder step cancelled by{" "}
+        <code>..</code> is not checked on disk. for example,{" "}
         <code>
           Missing\
           <wbr />
@@ -73,9 +73,9 @@ export function SamplePresenceControls({
           Kick.wav
         </code>{" "}
         checks <code>Kick.wav</code> beside this project file without checking
-        whether <code>Missing</code> exists. Placeholder references, linked or
+        whether <code>Missing</code> exists. placeholder references, linked or
         offline locations, and candidates outside the selected folder stay
-        unchecked. The check reads file details only; it does not read or play
+        unchecked. the check reads file details only; it does not read or play
         audio.
       </p>
       <div className="sample-presence__actions">
@@ -87,8 +87,8 @@ export function SamplePresenceControls({
           onClick={onCheck}
         >
           {state.state === "complete"
-            ? "Check saved samples again"
-            : "Check saved samples"}
+            ? "check saved samples again"
+            : "check saved samples"}
         </button>
         {state.state === "checking" && (
           <button
@@ -99,12 +99,12 @@ export function SamplePresenceControls({
               onCancel();
             }}
           >
-            Cancel sample check
+            cancel sample check
           </button>
         )}
       </div>
       {!available && (
-        <p>Sample checks are unavailable in this version of Fruitboard.</p>
+        <p>sample checks are unavailable in this version of Fruitboard.</p>
       )}
       <p
         role={

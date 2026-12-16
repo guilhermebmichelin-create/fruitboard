@@ -1,11 +1,10 @@
 :root {
-  /* Library and Projects stage display accents. Board owns the eventual
-     shared --color-stage-* tokens; these fallbacks keep the two views
-     consistent until that token set is available. */
-  --color-library-stage-idea: #f2b705;
-  --color-library-stage-sketch: #2e62d6;
-  --color-library-stage-arrangement: #ff4d00;
-  --color-library-stage-mix: #35d07f;
-  --color-library-stage-finalized: var(--color-note);
-  --color-library-stage-custom: var(--color-border-strong);
+  /* Compatibility aliases. Library and Projects stage markers consume the
+     shared Board roles in tokens.css; no divergent fallback colors live here. */
+  --color-library-stage-idea: var(--color-stage-idea);
+  --color-library-stage-sketch: var(--color-stage-sketch);
+  --color-library-stage-arrangement: var(--color-stage-arrangement);
+  --color-library-stage-mix: var(--color-stage-mix);
+  --color-library-stage-finalized: var(--color-stage-finalized);
+  --color-library-stage-custom: var(--color-stage-custom);
 }

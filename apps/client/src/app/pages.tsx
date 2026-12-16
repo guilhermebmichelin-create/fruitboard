@@ -20,27 +20,27 @@ export function HomePage() {
         data-shell-state="initial"
       >
         <ProjectDetailCorner className="projected-frame__corner" />
-        <p className="eyebrow">Local workspace</p>
-        <h2 id="home-state-title">Folder setup and project inspection</h2>
+        <p className="eyebrow">local workspace</p>
+        <h2 id="home-state-title">folder setup and project inspection</h2>
         <p className="home-plane__lead">
-          Choose the folders Fruitboard should browse, then scan a folder in
-          Library. Open a project to inspect its saved FL Studio details;
+          choose the folders Fruitboard should browse, then scan a folder in
+          library. open a project to inspect its saved FL Studio details;
           Fruitboard leaves the file unchanged.
         </p>
         <div className="home-plane__grid">
           <div className="home-plane__row">
             <AppIcon icon={FolderOpen} />
             <div>
-              <h3>Project folders</h3>
-              <p>Add or manage the local folders shown in your Library.</p>
+              <h3>project folders</h3>
+              <p>add or manage the local folders shown in your library.</p>
             </div>
           </div>
           <div className="home-plane__row">
             <AppIcon icon={LibraryBig} />
             <div>
-              <h3>Saved project details</h3>
+              <h3>saved project details</h3>
               <p>
-                Inspect saved metadata and details after scanning; nothing is
+                inspect saved metadata and details after scanning; nothing is
                 written to the project file.
               </p>
             </div>
@@ -48,10 +48,10 @@ export function HomePage() {
         </div>
         <div className="home-plane__actions">
           <Link className="inline-action home-plane__primary" to="/library">
-            Open Library
+            open library
           </Link>
           <Link className="shallow-key home-plane__secondary" to="/preferences">
-            Manage folders
+            manage folders
           </Link>
         </div>
       </section>
@@ -86,14 +86,14 @@ export function NotFoundPage() {
       <div className="state-panel__icon">
         <AppIcon icon={CircleAlert} size="large" />
       </div>
-      <p className="eyebrow">Unknown page</p>
-      <h2 id="error-state-title">That page is not available</h2>
+      <p className="eyebrow">unknown page</p>
+      <h2 id="error-state-title">that page is not available</h2>
       <p className="state-panel__description">
-        This address does not match a page in Fruitboard. Open Home to return to
+        this address does not match a page in Fruitboard. open home to return to
         the workspace.
       </p>
       <Link className="inline-action" to="/">
-        Open Home
+        open home
       </Link>
     </section>
   );

@@ -59,20 +59,20 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
     <div className="connection-panel" data-connection-state={state.kind}>
       {state.kind === "loading" && (
         <div
-          aria-label="Desktop connection status"
+          aria-label="desktop connection status"
           aria-live="polite"
           className="connection-status"
           data-shell-state="loading"
           role="status"
         >
           <AppIcon icon={LoaderCircle} size="small" />
-          <span>Connecting…</span>
+          <span>connecting...</span>
         </div>
       )}
 
       {state.kind === "ready" && (
         <div
-          aria-label="Desktop connection status"
+          aria-label="desktop connection status"
           aria-live="polite"
           className="connection-status"
           role="status"
@@ -81,7 +81,7 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
             aria-hidden="true"
             className="connection-status__led connection-status__led--ready"
           />
-          <span>Connected</span>
+          <span>connected</span>
           <span className="connection-status__version">
             v{state.health.version}
           </span>
@@ -90,14 +90,14 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
 
       {state.kind === "error" && (
         <div
-          aria-label="Desktop connection status"
+          aria-label="desktop connection error"
           aria-live="polite"
           className="connection-status connection-status--error"
           data-shell-state="error"
           role="status"
         >
           <AppIcon icon={CircleAlert} size="small" />
-          <span>Offline</span>
+          <span>offline</span>
         </div>
       )}
     </div>
@@ -130,7 +130,7 @@ function PrimaryNavigation({
 }) {
   return (
     <nav
-      aria-label="Primary"
+      aria-label="primary"
       className={`primary-navigation ${
         compact ? "primary-navigation--bottom" : "primary-navigation--top"
       }`}
@@ -196,12 +196,12 @@ function PrimaryNavigation({
 }
 
 function formatLastScan(status: ShellStatusInfo | null): string {
-  if (status === null) return "Not known yet";
-  if (status.state === "loading") return "Checking…";
-  if (status.state === "unavailable") return "Unavailable";
-  if (status.lastScanAt === null) return "Not scanned yet";
+  if (status === null) return "not known yet";
+  if (status.state === "loading") return "checking...";
+  if (status.state === "unavailable") return "unavailable";
+  if (status.lastScanAt === null) return "not scanned yet";
   const date = new Date(status.lastScanAt);
-  if (Number.isNaN(date.valueOf())) return "Unavailable";
+  if (Number.isNaN(date.valueOf())) return "unavailable";
   return `${new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -210,7 +210,7 @@ function formatLastScan(status: ShellStatusInfo | null): string {
 }
 
 function RailFooter({ status }: { readonly status: ShellStatusInfo | null }) {
-  const rootLabel = status?.rootLabel ?? "No root selected";
+  const rootLabel = status?.rootLabel ?? "no root selected";
   const lastScan = formatLastScan(status);
   const state = status?.state ?? "idle";
   return (
@@ -223,10 +223,10 @@ function RailFooter({ status }: { readonly status: ShellStatusInfo | null }) {
         <bdi>{rootLabel}</bdi>
       </p>
       <p className="rail-footer__meta">
-        <bdi>{status?.rootDetail ?? "Open Library to check a folder"}</bdi>
+        <bdi>{status?.rootDetail ?? "open library to check a folder"}</bdi>
       </p>
       <p className="rail-footer__meta">
-        Last scan <span className="rail-footer__time">{lastScan}</span>
+        last scan <span className="rail-footer__time">{lastScan}</span>
       </p>
     </div>
   );
@@ -512,7 +512,7 @@ export function FruitboardApp({
             href="#main-content"
             onClick={focusMainContent}
           >
-            Skip to main content
+            skip to main content
           </a>
 
           <div className="app-shell">
@@ -535,7 +535,7 @@ export function FruitboardApp({
                 <NativeConnection state={healthState} />
               </div>
 
-              <nav aria-label="Workspace" className="rail-keys">
+              <nav aria-label="workspace" className="rail-keys">
                 <ul>
                   <li>
                     <Link
@@ -577,7 +577,7 @@ export function FruitboardApp({
                           type="button"
                         >
                           <AppIcon icon={ChevronLeft} size="small" />
-                          <span>{activePageMeta?.backLabel ?? "Back"}</span>
+                          <span>{activePageMeta?.backLabel ?? "back"}</span>
                         </button>
                       )}
                       <div className="screen-head__copy">
@@ -602,16 +602,16 @@ export function FruitboardApp({
                   {healthState.kind === "error" && (
                     <div className="connection-frame">
                       <div
-                        aria-label="Desktop connection error"
+                        aria-label="desktop connection error"
                         className="shell-state-frame connection-frame__panel projected-frame"
                         role="alert"
                       >
                         <ProjectDetailCorner className="projected-frame__corner" />
                         <h2 id="connection-error-title">
-                          Connection unavailable
+                          connection unavailable
                         </h2>
                         <p className="state-panel__description">
-                          Fruitboard could not reach the desktop service. Saved
+                          Fruitboard could not reach the desktop service. saved
                           local views remain available where supported.
                         </p>
                         <button
@@ -622,7 +622,7 @@ export function FruitboardApp({
                           }}
                           type="button"
                         >
-                          Try again
+                          try again
                         </button>
                       </div>
                     </div>

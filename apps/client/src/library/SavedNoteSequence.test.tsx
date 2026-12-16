@@ -18,23 +18,23 @@ describe("saved note sequence view", () => {
         channels={details.channels}
       />,
     );
-    const toggle = screen.getByText("Saved note sequence for pattern 1");
+    const toggle = screen.getByText("saved note sequence for pattern 1");
     toggle.focus();
     await user.keyboard("{Enter}");
     const first = screen.getByRole("region", {
-      name: "Pattern 1, channel 1 note records",
+      name: "pattern 1, channel 1 note records",
     });
     const second = screen.getByRole("region", {
-      name: "Pattern 1, channel 2 note records",
+      name: "pattern 1, channel 2 note records",
     });
     expect(within(first).getByText("NoteOne")).toBeTruthy();
     expect(within(second).getByText("NoteTwo")).toBeTruthy();
     expect(within(first).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(first).getByText("Saved record 3")).toBeTruthy();
-    expect(within(second).getByText("Saved record 2")).toBeTruthy();
+    expect(within(first).getByText("saved record 3")).toBeTruthy();
+    expect(within(second).getByText("saved record 2")).toBeTruthy();
     expect(within(first).getAllByText("60")).toHaveLength(2);
     expect(
-      screen.getByText(/Key and velocity are raw saved numbers/),
+      screen.getByText(/key and velocity are raw saved numbers/),
     ).toBeTruthy();
     expect(view.container.querySelectorAll("audio, canvas, a")).toHaveLength(0);
     expect(
@@ -55,10 +55,10 @@ describe("saved note sequence view", () => {
         sequence={details.patternNoteSequences.items[0]!.sequence}
       />,
     );
-    await user.click(screen.getByText("Saved note sequence for pattern 1"));
+    await user.click(screen.getByText("saved note sequence for pattern 1"));
     expect(screen.getAllByRole("listitem")).toHaveLength(64);
     const control = screen.getByRole("button", {
-      name: "Show more notes for pattern 1",
+      name: "show more notes for pattern 1",
     });
     control.focus();
     await user.keyboard("{Enter}");
@@ -66,8 +66,8 @@ describe("saved note sequence view", () => {
     expect(document.activeElement).toBe(control);
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(130);
-    expect(screen.getByText("Saved record 130")).toBeTruthy();
-    expect(control.textContent).toBe("Show fewer notes");
+    expect(screen.getByText("saved record 130")).toBeTruthy();
+    expect(control.textContent).toBe("show fewer notes");
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(64);
     expect(document.activeElement).toBe(control);
@@ -75,7 +75,7 @@ describe("saved note sequence view", () => {
   it("explains absent, unsupported and limit states without a false empty sequence", async () => {
     const user = userEvent.setup();
     const view = render(<SavedNoteSequence patternId={1} channels={[]} />);
-    await user.click(screen.getByText("Saved note sequence for pattern 1"));
+    await user.click(screen.getByText("saved note sequence for pattern 1"));
     expect(screen.getByText(/were not saved with this result/)).toBeTruthy();
     view.rerender(
       <SavedNoteSequence
@@ -96,7 +96,7 @@ describe("saved note sequence view", () => {
     view.rerender(
       <SavedNoteSequence patternId={1} channels={[]} reason="limit_exceeded" />,
     );
-    expect(screen.getByText(/No shortened sequence is shown/)).toBeTruthy();
+    expect(screen.getByText(/no shortened sequence is shown/)).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
   });
   it("renders hostile channel labels as escaped inert text", async () => {
@@ -115,7 +115,7 @@ describe("saved note sequence view", () => {
         sequence={details.patternNoteSequences.items[0]!.sequence}
       />,
     );
-    await user.click(screen.getByText("Saved note sequence for pattern 1"));
+    await user.click(screen.getByText("saved note sequence for pattern 1"));
     expect(screen.getByText("<img src=x>\\u202e\\u000a")).toBeTruthy();
     expect(view.container.querySelector("img")).toBeNull();
   });

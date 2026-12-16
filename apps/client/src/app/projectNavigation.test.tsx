@@ -109,7 +109,7 @@ describe("project navigation handoff", () => {
     );
 
     const openFromLibrary = await screen.findByRole("link", {
-      name: "Open project Song B.flp",
+      name: "open project Song B.flp",
     });
     expect(openFromLibrary.getAttribute("href")).toBe(
       "/project/file-1?location=loc-b",
@@ -118,20 +118,20 @@ describe("project navigation handoff", () => {
     expect(
       await screen.findByRole("heading", { name: "Song A.flp" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Song B.flp",
     );
     expect(screen.getByTestId("test-location").textContent).toBe(
       "/project/file-1?location=loc-b",
     );
 
-    await user.click(screen.getByRole("button", { name: "Advance to Sketch" }));
+    await user.click(screen.getByRole("button", { name: "advance to Sketch" }));
     await waitFor(() =>
       expect(
         document.querySelector(".project-detail-header__stage")?.textContent,
       ).toContain("Sketch"),
     );
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Song B.flp",
     );
     expect(screen.getByTestId("test-location").textContent).toBe(
@@ -149,8 +149,8 @@ describe("project navigation handoff", () => {
     await act(async () => {
       await navigateFn?.("/board");
     });
-    await screen.findByRole("heading", { name: "Production board" });
-    const boardLinks = screen.getAllByRole("link", { name: "Open project" });
+    await screen.findByRole("heading", { name: "production board" });
+    const boardLinks = screen.getAllByRole("link", { name: "open project" });
     const openFromBoard = boardLinks.find((link) =>
       link.getAttribute("href")?.includes("location=loc-b"),
     );
@@ -159,7 +159,7 @@ describe("project navigation handoff", () => {
     expect(
       await screen.findByRole("heading", { name: "Song A.flp" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Current file:/).textContent).toContain(
+    expect(screen.getByText(/current file:/).textContent).toContain(
       "Song B.flp",
     );
     expect(screen.getByTestId("test-location").textContent).toBe(

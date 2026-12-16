@@ -26,26 +26,26 @@ export function ProjectOpenActions({
       <button
         className="library-button library-button--secondary"
         type="button"
-        aria-label={`Open in FL Studio ${record.fileName}`}
+        aria-label={`open in FL Studio ${record.fileName}`}
         disabled={openButtonsDisabled}
         onClick={() => {
           void submitOpenAction("flStudio");
         }}
       >
         <OpenProjectIcon className="library-button__icon" />
-        Open in FL Studio
+        open in FL Studio
       </button>
       <button
         className="library-button library-button--secondary"
         type="button"
-        aria-label={`Open folder ${record.fileName}`}
+        aria-label={`open folder ${record.fileName}`}
         disabled={openButtonsDisabled}
         onClick={() => {
           void submitOpenAction("containingFolder");
         }}
       >
         <OpenFolderIcon className="library-button__icon" />
-        Open folder
+        open folder
       </button>
       {!hideDisabledReason && openDisabledReason === "missing" && (
         <p>{OPEN_DISABLED_COPY.missing}</p>
@@ -56,12 +56,12 @@ export function ProjectOpenActions({
       {!hideDisabledReason && openDisabledReason === "unavailable" && (
         <p>{OPEN_DISABLED_COPY.unavailable}</p>
       )}
-      {openActionState.kind === "pending" && <p role="status">Opening…</p>}
+      {openActionState.kind === "pending" && <p role="status">opening…</p>}
       {openActionState.kind === "done" && (
         <p role="status">
           {openActionState.action === "flStudio"
             ? "FL Studio is opening the project."
-            : "Opening the containing folder in Explorer."}
+            : "opening the containing folder in Explorer."}
         </p>
       )}
       {openActionState.kind === "error" && (

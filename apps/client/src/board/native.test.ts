@@ -624,7 +624,7 @@ describe("createNativeBoardAdapter", () => {
       .mockResolvedValueOnce(ok(task))
       .mockResolvedValueOnce(ok({ ...task, completedAtMs: 1_234 }))
       .mockResolvedValueOnce(ok(list))
-      .mockResolvedValueOnce(ok({ ...task, title: "Edited" }))
+      .mockResolvedValueOnce(ok({ ...task, title: "edited" }))
       .mockResolvedValueOnce(ok({ taskId: "task-1" }));
     const adapter = createNativeBoardAdapter({ invoke });
 
@@ -660,13 +660,13 @@ describe("createNativeBoardAdapter", () => {
       },
     });
     await expect(
-      adapter.updateProjectTask("task-1", { title: "Edited", dueDateMs: null }),
-    ).resolves.toEqual({ ...task, title: "Edited" });
+      adapter.updateProjectTask("task-1", { title: "edited", dueDateMs: null }),
+    ).resolves.toEqual({ ...task, title: "edited" });
     expect(invoke).toHaveBeenCalledWith(UPDATE_PROJECT_TASK_COMMAND, {
       request: {
         schemaVersion: 1,
         taskId: "task-1",
-        title: "Edited",
+        title: "edited",
         dueDateMs: null,
       },
     });

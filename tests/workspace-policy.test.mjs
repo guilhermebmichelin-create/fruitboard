@@ -222,6 +222,78 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
   }
 });
 
+test("Step 2 uses role-based typography and shared stage roles", () => {
+  const tokens = readRootFile("packages/ui/src/tokens.css");
+  const legacyStageTokens = readRootFile(
+    "packages/ui/src/library-projects-tokens.css",
+  );
+  const clientStyles = readRootFile("apps/client/src/styles.css");
+
+  assert.match(
+    tokens,
+    /--font-family-sans:\s*"Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;/,
+  );
+  assert.match(
+    tokens,
+    /--font-family-mono:\s*"IBM Plex Mono", ui-monospace, Menlo, monospace;/,
+  );
+  assert.doesNotMatch(tokens, /Segoe|Cascadia/);
+  assert.match(tokens, /font-synthesis:\s*none;/);
+
+  // Every typography size is expressed in rem, without viewport units that
+  // would ignore text scaling (especially the responsive screen title).
+  const sizes = [...tokens.matchAll(/--font-size-[a-z-]+:\s*([^;]+);/g)];
+  assert.ok(sizes.length >= 20, "role font sizes must be defined");
+  for (const [, value] of sizes) {
+    assert.match(value, /rem\b/);
+    assert.doesNotMatch(value, /px\b/);
+    assert.doesNotMatch(value, /\d(?:\.\d+)?v[wh]\b/);
+  }
+  const screenTitleSteps = [
+    ...tokens.matchAll(/--font-size-screen-title:\s*([^;]+);/g),
+  ].map(([, value]) => value.trim());
+  assert.deepEqual(screenTitleSteps, [
+    "2.125rem",
+    "2.25rem",
+    "2.5rem",
+    "2.75rem",
+    "3rem",
+    "3.2rem",
+    "3.25rem",
+  ]);
+
+  // No legacy competing weight defaults or uppercase control styling remains.
+  assert.doesNotMatch(tokens, /--font-weight-(?:regular|medium|bold)/);
+  assert.doesNotMatch(tokens, /:\s*720;/);
+  assert.doesNotMatch(clientStyles, /text-transform:\s*uppercase/);
+  for (const match of clientStyles.matchAll(
+    /font-(?:size|weight):\s*([^;]+);/g,
+  )) {
+    assert.match(
+      match[1].trim(),
+      /^(?:var\(|100%$)/,
+      `unexpected raw typography value: ${match[1]}`,
+    );
+  }
+
+  // Exact published stage fills and one neutral custom marker.
+  assert.match(tokens, /--color-stage-idea:\s*#f2b705;/);
+  assert.match(tokens, /--color-stage-sketch:\s*#8dbbff;/);
+  assert.match(tokens, /--color-stage-arrangement:\s*#ff4d00;/);
+  assert.match(tokens, /--color-stage-mix:\s*#35d07f;/);
+  assert.match(tokens, /--color-stage-finalized:\s*#b7aaff;/);
+  assert.match(tokens, /--color-stage-custom:\s*#9a9a94;/);
+  assert.doesNotMatch(legacyStageTokens, /#[0-9a-f]{3,8}\b/i);
+  assert.match(
+    legacyStageTokens,
+    /--color-library-stage-sketch:\s*var\(--color-stage-sketch\);/,
+  );
+  assert.doesNotMatch(
+    clientStyles,
+    /color-library-stage|var\(--color-stage-[a-z]+,\s*var\(--color-stage/,
+  );
+});
+
 test("the Phase 1 shell does not introduce PWA or scanner authority", () => {
   const clientManifest = JSON.parse(readRootFile("apps/client/package.json"));
   const dependencyNames = Object.keys({

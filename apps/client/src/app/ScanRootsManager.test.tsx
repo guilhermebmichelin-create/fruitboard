@@ -14,7 +14,7 @@ describe("ScanRootsManager", () => {
     render(<ScanRootsManager platform={createFakePlatform()} />);
 
     expect(
-      await screen.findByRole("heading", { level: 2, name: "Scan roots" }),
+      await screen.findByRole("heading", { level: 2, name: "scan roots" }),
     ).toBeTruthy();
     expect(screen.getByText("No folders yet.", { exact: false }));
     expect(
@@ -29,12 +29,12 @@ describe("ScanRootsManager", () => {
     );
     render(<ScanRootsManager platform={platform} />);
 
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
 
     expect(await screen.findByText("Projects")).toBeTruthy();
     expect(screen.getByText("C:\\Music\\Projects")).toBeTruthy();
-    expect(screen.getByText("Folder added.")).toBeTruthy();
+    expect(screen.getByText("folder added.")).toBeTruthy();
   });
 
   it("adds a virtual Drive root only from its explicit experimental choice", async () => {
@@ -44,7 +44,7 @@ describe("ScanRootsManager", () => {
     render(<ScanRootsManager platform={platform} />);
 
     const driveButton = await screen.findByRole("button", {
-      name: "Add Google Drive virtual drive (experimental)",
+      name: "add Google Drive virtual drive (experimental)",
     });
     expect(screen.getByText(/use manual scans/i)).toBeTruthy();
     expect(
@@ -60,7 +60,7 @@ describe("ScanRootsManager", () => {
       "driveVirtual",
     );
     expect(
-      await screen.findByText("Google Drive virtual drive · Experimental"),
+      await screen.findByText("Google Drive virtual drive · experimental"),
     ).toBeTruthy();
   });
 
@@ -70,9 +70,9 @@ describe("ScanRootsManager", () => {
     const listScanRoots = vi.spyOn(platform, "listScanRoots");
     render(<ScanRootsManager platform={platform} />);
 
-    await screen.findByRole("button", { name: "Add folder" });
+    await screen.findByRole("button", { name: "add folder" });
     const calls = listScanRoots.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await user.click(screen.getByRole("button", { name: "add folder" }));
 
     expect(screen.getByText("No folders yet.", { exact: false }));
     expect(screen.queryByRole("alert")).toBeNull();
@@ -88,8 +88,8 @@ describe("ScanRootsManager", () => {
       .mockRejectedValue(conflict);
     render(<ScanRootsManager platform={platform} />);
 
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "already tracked or overlaps",
@@ -103,28 +103,28 @@ describe("ScanRootsManager", () => {
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
-    await user.click(screen.getByRole("button", { name: "Remove Projects" }));
+    await user.click(screen.getByRole("button", { name: "remove Projects" }));
     expect(
-      screen.getByRole("button", { name: "Confirm removal of Projects" }),
+      screen.getByRole("button", { name: "confirm removal of Projects" }),
     ).toBeTruthy();
     expect(screen.queryByText("Projects")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Keep Projects" }));
+    await user.click(screen.getByRole("button", { name: "keep Projects" }));
     expect(
-      screen.queryByRole("button", { name: "Confirm removal of Projects" }),
+      screen.queryByRole("button", { name: "confirm removal of Projects" }),
     ).toBeNull();
     expect(screen.getByText("Projects")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Remove Projects" }));
+    await user.click(screen.getByRole("button", { name: "remove Projects" }));
     await user.click(
-      screen.getByRole("button", { name: "Confirm removal of Projects" }),
+      screen.getByRole("button", { name: "confirm removal of Projects" }),
     );
 
-    expect(await screen.findByText("Folder removed.")).toBeTruthy();
+    expect(await screen.findByText("folder removed.")).toBeTruthy();
     expect(screen.queryByText("Projects")).toBeNull();
   });
 
@@ -135,14 +135,14 @@ describe("ScanRootsManager", () => {
     );
     render(<ScanRootsManager platform={platform} />);
 
-    await screen.findByRole("button", { name: "Add folder" });
+    await screen.findByRole("button", { name: "add folder" });
     vi.spyOn(platform, "listScanRoots").mockRejectedValueOnce(
       new Error("storage busy"),
     );
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await user.click(screen.getByRole("button", { name: "add folder" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Saved, but the list could not be refreshed.",
+      "saved, but the list could not be refreshed.",
     );
     expect(
       (await platform.listScanRoots()).map((root) => root.displayName),
@@ -155,20 +155,20 @@ describe("ScanRootsManager", () => {
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
     vi.spyOn(platform, "listScanRoots").mockRejectedValueOnce(
       new Error("storage busy"),
     );
-    await user.click(screen.getByRole("button", { name: "Remove Projects" }));
+    await user.click(screen.getByRole("button", { name: "remove Projects" }));
     await user.click(
-      screen.getByRole("button", { name: "Confirm removal of Projects" }),
+      screen.getByRole("button", { name: "confirm removal of Projects" }),
     );
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Saved, but the list could not be refreshed.",
+      "saved, but the list could not be refreshed.",
     );
     await expect(platform.listScanRoots()).resolves.toEqual([]);
   });
@@ -186,11 +186,11 @@ describe("ScanRootsManager", () => {
     render(<ScanRootsManager platform={platform} />);
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Your folders were not changed.",
+      "your folders were not changed.",
     );
     expect(document.body.textContent).not.toContain("C:\\Private");
 
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "try again" }));
     expect(
       await screen.findByText("No folders yet.", { exact: false }),
     ).toBeTruthy();
@@ -201,7 +201,7 @@ describe("ScanRootsManager", () => {
     render(<ScanRootsManager platform={createFakePlatform()} />);
 
     expect(
-      await screen.findByText(/open Library to run its first scan/, {
+      await screen.findByText(/open library to run its first scan/, {
         exact: false,
       }),
     ).toBeTruthy();
@@ -214,13 +214,13 @@ describe("ScanRootsManager", () => {
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
 
     expect(
       await screen.findByRole("checkbox", { name: /enabled/i }),
     ).toBeTruthy();
-    expect(screen.queryByText(/Not scanned yet|scan complete/i)).toBeNull();
+    expect(screen.queryByText(/not scanned yet\|scan complete/i)).toBeNull();
   });
 
   it("renames a root and keeps the new name after reload", async () => {
@@ -229,22 +229,22 @@ describe("ScanRootsManager", () => {
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
-    await user.click(screen.getByRole("button", { name: "Rename Projects" }));
-    const input = screen.getByLabelText("Folder name");
+    await user.click(screen.getByRole("button", { name: "rename Projects" }));
+    const input = screen.getByLabelText("folder name");
     if (!(input instanceof HTMLInputElement)) {
       throw new Error("rename should use a native input");
     }
     expect(input.value).toBe("Projects");
     await user.clear(input);
     await user.type(input, "Released");
-    await user.click(screen.getByRole("button", { name: "Save name" }));
+    await user.click(screen.getByRole("button", { name: "save name" }));
 
     expect(await screen.findByText("Released")).toBeTruthy();
-    expect(await screen.findByText("Name saved.")).toBeTruthy();
+    expect(await screen.findByText("name saved.")).toBeTruthy();
     expect(screen.queryByText("Projects")).toBeNull();
   });
 
@@ -257,20 +257,20 @@ describe("ScanRootsManager", () => {
       .spyOn(platform, "updateScanRootDisplayName")
       .mockRejectedValue(new PlatformError("unavailable"));
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
-    await user.click(screen.getByRole("button", { name: "Rename Projects" }));
-    const input = screen.getByLabelText("Folder name");
+    await user.click(screen.getByRole("button", { name: "rename Projects" }));
+    const input = screen.getByLabelText("folder name");
     await user.clear(input);
     await user.type(input, "Draft name");
-    await user.click(screen.getByRole("button", { name: "Save name" }));
+    await user.click(screen.getByRole("button", { name: "save name" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "could not save that name",
     );
-    const draft = screen.getByLabelText("Folder name");
+    const draft = screen.getByLabelText("folder name");
     if (!(draft instanceof HTMLInputElement)) {
       throw new Error("rename should use a native input");
     }
@@ -284,8 +284,8 @@ describe("ScanRootsManager", () => {
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
     const toggle = screen.getByRole("checkbox", { name: "Projects enabled" });
@@ -307,25 +307,25 @@ describe("ScanRootsManager", () => {
     ).toHaveProperty("checked", true);
   });
 
-  it("moves focus to Add folder after a removal", async () => {
+  it("moves focus to add folder after a removal", async () => {
     const user = userEvent.setup();
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
-    await user.click(screen.getByRole("button", { name: "Remove Projects" }));
+    await user.click(screen.getByRole("button", { name: "remove Projects" }));
     await user.click(
-      screen.getByRole("button", { name: "Confirm removal of Projects" }),
+      screen.getByRole("button", { name: "confirm removal of Projects" }),
     );
-    await screen.findByText("Folder removed.");
+    await screen.findByText("folder removed.");
 
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Add folder" }),
+        screen.getByRole("button", { name: "add folder" }),
       );
     });
   });
@@ -350,10 +350,10 @@ describe("ScanRootsManager", () => {
       </>,
     );
     await user.click(
-      await screen.findByRole("button", { name: "Remove Projects" }),
+      await screen.findByRole("button", { name: "remove Projects" }),
     );
     await user.click(
-      screen.getByRole("button", { name: "Confirm removal of Projects" }),
+      screen.getByRole("button", { name: "confirm removal of Projects" }),
     );
     const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
     elsewhere.focus();
@@ -361,7 +361,7 @@ describe("ScanRootsManager", () => {
       releaseRemoval();
       await pendingRemoval;
     });
-    await screen.findByText("Folder removed.");
+    await screen.findByText("folder removed.");
     expect(document.activeElement).toBe(elsewhere);
   });
 
@@ -375,20 +375,20 @@ describe("ScanRootsManager", () => {
     render(<ScanRootsManager platform={platform} />);
 
     const firstRemove = await screen.findByRole("button", {
-      name: `Remove Projects (${first})`,
+      name: `remove Projects (${first})`,
     });
     firstRemove.focus();
     await user.keyboard("{Enter}");
 
     const firstKeep = await screen.findByRole("button", {
-      name: `Keep Projects (${first})`,
+      name: `keep Projects (${first})`,
     });
     await waitFor(() => expect(document.activeElement).toBe(firstKeep));
 
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: `Remove Projects (${first})` }),
+        screen.getByRole("button", { name: `remove Projects (${first})` }),
       ),
     );
     expect(screen.getByText(first)).toBeTruthy();
@@ -397,21 +397,21 @@ describe("ScanRootsManager", () => {
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: `Keep Projects (${first})` }),
+        screen.getByRole("button", { name: `keep Projects (${first})` }),
       ),
     );
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
       screen.getByRole("button", {
-        name: `Confirm removal of Projects (${first})`,
+        name: `confirm removal of Projects (${first})`,
       }),
     );
     await user.keyboard("{Enter}");
 
-    await screen.findByText("Folder removed.");
+    await screen.findByText("folder removed.");
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Add folder" }),
+        screen.getByRole("button", { name: "add folder" }),
       ),
     );
     expect(screen.queryByText(first)).toBeNull();
@@ -424,8 +424,8 @@ describe("ScanRootsManager", () => {
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
     vi.spyOn(platform, "listScanRoots").mockRejectedValueOnce(
@@ -436,7 +436,7 @@ describe("ScanRootsManager", () => {
     );
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "Saved, but the list could not be refreshed.",
+      "saved, but the list could not be refreshed.",
     );
     await expect(platform.listScanRoots()).resolves.toEqual([
       expect.objectContaining({ displayName: "Projects", enabled: false }),
@@ -452,8 +452,8 @@ describe("ScanRootsManager", () => {
       new PlatformError("unavailable"),
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
     await user.click(
@@ -468,57 +468,57 @@ describe("ScanRootsManager", () => {
     ).toHaveProperty("checked", true);
   });
 
-  it("focuses the editor on Rename and restores focus on save and cancel", async () => {
+  it("focuses the editor on rename and restores focus on save and cancel", async () => {
     const user = userEvent.setup();
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
     render(<ScanRootsManager platform={platform} />);
-    await screen.findByRole("button", { name: "Add folder" });
-    await user.click(screen.getByRole("button", { name: "Add folder" }));
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
 
-    await user.click(screen.getByRole("button", { name: "Rename Projects" }));
-    const input = await screen.findByLabelText("Folder name");
+    await user.click(screen.getByRole("button", { name: "rename Projects" }));
+    const input = await screen.findByLabelText("folder name");
     expect(document.activeElement).toBe(input);
 
     await user.clear(input);
     await user.type(input, "Released");
-    await user.click(screen.getByRole("button", { name: "Save name" }));
+    await user.click(screen.getByRole("button", { name: "save name" }));
     await screen.findByText("Released");
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Rename Released" }),
+        screen.getByRole("button", { name: "rename Released" }),
       );
     });
 
-    await user.click(screen.getByRole("button", { name: "Rename Released" }));
-    await screen.findByLabelText("Folder name");
+    await user.click(screen.getByRole("button", { name: "rename Released" }));
+    await screen.findByLabelText("folder name");
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Rename Released" }),
+        screen.getByRole("button", { name: "rename Released" }),
       );
     });
   });
 
-  it("restores Rename focus after explicit Cancel without saving the draft", async () => {
+  it("restores rename focus after explicit Cancel without saving the draft", async () => {
     const user = userEvent.setup();
     const platform = createFakePlatform();
     await platform.addScanRoot("Projects", "C:\\Music\\Projects");
     const update = vi.spyOn(platform, "updateScanRootDisplayName");
     render(<ScanRootsManager platform={platform} />);
     await user.click(
-      await screen.findByRole("button", { name: "Rename Projects" }),
+      await screen.findByRole("button", { name: "rename Projects" }),
     );
-    await user.type(screen.getByLabelText("Folder name"), " draft");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.type(screen.getByLabelText("folder name"), " draft");
+    await user.click(screen.getByRole("button", { name: "cancel" }));
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Rename Projects" }),
+        screen.getByRole("button", { name: "rename Projects" }),
       ),
     );
-    expect(screen.queryByLabelText("Folder name")).toBeNull();
+    expect(screen.queryByLabelText("folder name")).toBeNull();
     expect(update).not.toHaveBeenCalled();
     expect((await platform.listScanRoots())[0]?.displayName).toBe("Projects");
   });
@@ -534,28 +534,28 @@ describe("ScanRootsManager", () => {
     for (const path of [first, second]) {
       expect(
         await screen.findByRole("button", {
-          name: `Rename Projects (${path})`,
+          name: `rename Projects (${path})`,
         }),
       ).toBeTruthy();
       expect(
         screen.getByRole("checkbox", { name: `Projects (${path}) enabled` }),
       ).toBeTruthy();
       expect(
-        screen.getByRole("button", { name: `Remove Projects (${path})` }),
+        screen.getByRole("button", { name: `remove Projects (${path})` }),
       ).toBeTruthy();
     }
     await user.click(
-      screen.getByRole("button", { name: `Remove Projects (${second})` }),
+      screen.getByRole("button", { name: `remove Projects (${second})` }),
     );
     expect(
-      screen.getByRole("button", { name: `Keep Projects (${second})` }),
+      screen.getByRole("button", { name: `keep Projects (${second})` }),
     ).toBeTruthy();
     await user.click(
       screen.getByRole("button", {
-        name: `Confirm removal of Projects (${second})`,
+        name: `confirm removal of Projects (${second})`,
       }),
     );
-    await screen.findByText("Folder removed.");
+    await screen.findByText("folder removed.");
     expect(screen.queryByText(second)).toBeNull();
     expect(screen.getByText(first)).toBeTruthy();
     expect(await platform.listScanRoots()).toEqual([
@@ -571,21 +571,21 @@ describe("ScanRootsManager", () => {
     render(<ScanRootsManager platform={platform} />);
 
     expect(
-      await screen.findByRole("button", { name: "Remove Projects" }),
+      await screen.findByRole("button", { name: "remove Projects" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Loops" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "remove Loops" })).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Rename Projects" }),
+      screen.getByRole("button", { name: "rename Projects" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("checkbox", { name: "Loops enabled" }),
     ).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Remove Loops" }));
+    await user.click(screen.getByRole("button", { name: "remove Loops" }));
     await user.click(
-      screen.getByRole("button", { name: "Confirm removal of Loops" }),
+      screen.getByRole("button", { name: "confirm removal of Loops" }),
     );
-    expect(await screen.findByText("Folder removed.")).toBeTruthy();
+    expect(await screen.findByText("folder removed.")).toBeTruthy();
     expect(screen.queryByText("Loops")).toBeNull();
     expect(screen.getByText("Projects")).toBeTruthy();
   });
@@ -604,7 +604,7 @@ describe("ScanRootsManager", () => {
     );
     render(<ScanRootsManager platform={platform} />);
 
-    const addButton = await screen.findByRole("button", { name: "Add folder" });
+    const addButton = await screen.findByRole("button", { name: "add folder" });
     await user.tab();
     expect(document.activeElement).toBe(addButton);
     await user.keyboard("{Enter}");
@@ -617,16 +617,16 @@ describe("ScanRootsManager", () => {
       await pendingPicker;
     });
     expect(await screen.findByText("Projects")).toBeTruthy();
-    expect(await screen.findByText("Folder added.")).toBeTruthy();
+    expect(await screen.findByText("folder added.")).toBeTruthy();
     expect(document.activeElement).toBe(addButton);
 
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Remove Projects" }),
+      screen.getByRole("button", { name: "remove Projects" }),
     );
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Rename Projects" }),
+      screen.getByRole("button", { name: "rename Projects" }),
     );
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(

@@ -62,12 +62,12 @@ describe("saved pattern contract", () => {
     {
       state: "available",
       count: 1,
-      items: [{ patternId: 1, name: { status: "inferred", value: "Name" } }],
+      items: [{ patternId: 1, name: { status: "inferred", value: "name" } }],
     },
     {
       state: "available",
       count: 1,
-      items: [{ patternId: 1, name: { status: "unavailable", value: "Name" } }],
+      items: [{ patternId: 1, name: { status: "unavailable", value: "name" } }],
     },
     { state: "unsupported", reason: "unverified_build" },
     { state: "unavailable", reason: "no_stored_patterns", count: 0 },

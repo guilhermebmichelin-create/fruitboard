@@ -92,16 +92,16 @@ describe("FruitboardApp", () => {
     renderApp();
 
     expect(screen.getByRole("banner")).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Primary" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "primary" })).toBeTruthy();
     const main = screen.getByRole("main");
     expect(main.getAttribute("aria-labelledby")).toBe("page-title");
-    const heading = screen.getByRole("heading", { level: 1, name: "Home" });
+    const heading = screen.getByRole("heading", { level: 1, name: "home" });
     expect(main.contains(heading)).toBe(true);
     expect(heading.getAttribute("tabindex")).toBe("-1");
-    expect(document.title).toBe("Home · Fruitboard");
+    expect(document.title).toBe("home · Fruitboard");
     expect(document.querySelector('[data-shell-state="initial"]')).toBeTruthy();
 
-    expect(await screen.findByText("Connected")).toBeTruthy();
+    expect(await screen.findByText("connected")).toBeTruthy();
     expect(screen.getByText("v1.2.3-test")).toBeTruthy();
     expect(screen.getByText("fb-01")).toBeTruthy();
     expect(
@@ -111,7 +111,7 @@ describe("FruitboardApp", () => {
       screen.getByRole("link", { name: "preferences" }).getAttribute("href"),
     ).toBe("/preferences");
 
-    const primary = screen.getByRole("navigation", { name: "Primary" });
+    const primary = screen.getByRole("navigation", { name: "primary" });
     const tabs = within(primary).getAllByRole("link");
     expect(tabs.map((tab) => tab.getAttribute("data-tab"))).toEqual([
       "library",
@@ -132,22 +132,22 @@ describe("FruitboardApp", () => {
       "choose a project in library or board",
     );
 
-    expect(screen.getAllByRole("link", { name: "Open Library" })).toHaveLength(
+    expect(screen.getAllByRole("link", { name: "open library" })).toHaveLength(
       1,
     );
     expect(
-      screen.getByRole("link", { name: "Manage folders" }).getAttribute("href"),
+      screen.getByRole("link", { name: "manage folders" }).getAttribute("href"),
     ).toBe("/preferences");
   });
 
   it("keeps skip navigation first and focuses the one routed h1 on forward navigation", async () => {
     const user = userEvent.setup();
     renderApp();
-    await screen.findByText("Connected");
+    await screen.findByText("connected");
 
     await user.tab();
     expect(document.activeElement).toBe(
-      screen.getByRole("link", { name: "Skip to main content" }),
+      screen.getByRole("link", { name: "skip to main content" }),
     );
 
     await user.tab();
@@ -167,12 +167,12 @@ describe("FruitboardApp", () => {
     await user.keyboard("{Enter}");
     const libraryHeading = await screen.findByRole("heading", {
       level: 1,
-      name: "Library",
+      name: "library",
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(libraryHeading);
     });
-    expect(document.title).toBe("Library · Fruitboard");
+    expect(document.title).toBe("library · Fruitboard");
     expect(screen.getByRole("main").getAttribute("aria-labelledby")).toBe(
       "page-title",
     );
@@ -183,7 +183,7 @@ describe("FruitboardApp", () => {
     ).toBe("page");
     expect(
       screen
-        .getByRole("navigation", { name: "Primary" })
+        .getByRole("navigation", { name: "primary" })
         .querySelectorAll('[aria-current="page"]'),
     ).toHaveLength(1);
   });
@@ -193,7 +193,7 @@ describe("FruitboardApp", () => {
     const { router } = renderApp();
 
     await user.click(
-      screen.getByRole("link", { name: "Skip to main content" }),
+      screen.getByRole("link", { name: "skip to main content" }),
     );
 
     expect(document.activeElement).toBe(screen.getByRole("main"));
@@ -203,18 +203,18 @@ describe("FruitboardApp", () => {
   it("renders Preferences with a shallow Back key to the prior view", async () => {
     const user = userEvent.setup();
     renderApp("/board");
-    await screen.findByRole("heading", { level: 1, name: "Board" });
+    await screen.findByRole("heading", { level: 1, name: "board" });
 
     await user.click(screen.getByRole("link", { name: "preferences" }));
-    await screen.findByRole("heading", { level: 1, name: "Preferences" });
-    expect(document.title).toBe("Preferences · Fruitboard");
-    const back = screen.getByRole("button", { name: "Back" });
+    await screen.findByRole("heading", { level: 1, name: "preferences" });
+    expect(document.title).toBe("preferences · Fruitboard");
+    const back = screen.getByRole("button", { name: "back" });
     expect(back.className).toContain("shallow-key");
 
     await user.click(back);
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { level: 1, name: "Board" }),
+        screen.getByRole("heading", { level: 1, name: "board" }),
       ).toBeTruthy();
     });
   });
@@ -222,13 +222,13 @@ describe("FruitboardApp", () => {
   it("focuses the Home heading after the direct Preferences Back fallback", async () => {
     const user = userEvent.setup();
     renderApp("/preferences");
-    await screen.findByRole("heading", { level: 1, name: "Preferences" });
+    await screen.findByRole("heading", { level: 1, name: "preferences" });
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "back" }));
 
     const homeHeading = await screen.findByRole("heading", {
       level: 1,
-      name: "Home",
+      name: "home",
     });
     await waitFor(() => expect(document.activeElement).toBe(homeHeading));
   });
@@ -237,7 +237,7 @@ describe("FruitboardApp", () => {
     const media = installCompactQuery(true);
     try {
       renderApp();
-      await screen.findByText("Connected");
+      await screen.findByText("connected");
       expect(
         document
           .querySelector(".app-enclosure")
@@ -245,7 +245,7 @@ describe("FruitboardApp", () => {
       ).toBe("compact");
       expect(document.querySelector(".rail-footer")).toBeNull();
       const main = screen.getByRole("main");
-      const navigation = screen.getByRole("navigation", { name: "Primary" });
+      const navigation = screen.getByRole("navigation", { name: "primary" });
       expect(
         main.compareDocumentPosition(navigation) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -270,7 +270,7 @@ describe("FruitboardApp", () => {
       expect(document.querySelector(".rail-footer")).toBeTruthy();
       const wideMain = screen.getByRole("main");
       const wideNavigation = screen.getByRole("navigation", {
-        name: "Primary",
+        name: "primary",
       });
       expect(
         wideNavigation.compareDocumentPosition(wideMain) &
@@ -287,19 +287,19 @@ describe("FruitboardApp", () => {
   it("marks only Plugins current in the Library subview and updates the title", async () => {
     const user = userEvent.setup();
     renderApp();
-    await screen.findByRole("heading", { level: 1, name: "Home" });
+    await screen.findByRole("heading", { level: 1, name: "home" });
     await user.click(screen.getByRole("link", { name: /^plugins / }));
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Plugins" }),
+      await screen.findByRole("heading", { level: 1, name: "plugins" }),
     ).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("heading", { level: 1, name: "Plugins" }),
+        screen.getByRole("heading", { level: 1, name: "plugins" }),
       ),
     );
-    expect(document.title).toBe("Plugins · Fruitboard");
-    const primary = screen.getByRole("navigation", { name: "Primary" });
+    expect(document.title).toBe("plugins · Fruitboard");
+    const primary = screen.getByRole("navigation", { name: "primary" });
     expect(
       within(primary).getByRole("link", { name: /^plugins / }).ariaCurrent,
     ).toBe("page");
@@ -311,12 +311,12 @@ describe("FruitboardApp", () => {
   it("represents loading, empty, and plain unknown-page states", () => {
     const loadingView = renderApp("/", loadingPlatform);
     expect(
-      screen.getByRole("status", { name: "Desktop connection status" }),
-    ).toHaveProperty("textContent", expect.stringContaining("Connecting"));
+      screen.getByRole("status", { name: "desktop connection status" }),
+    ).toHaveProperty("textContent", expect.stringContaining("connecting"));
     loadingView.unmount();
 
     const emptyView = renderApp("/library");
-    expect(screen.getByText("Library scanning is not enabled")).toBeTruthy();
+    expect(screen.getByText("library scanning is not enabled")).toBeTruthy();
     expect(
       emptyView.container.querySelector('[data-library-state="disabled"]'),
     ).toBeTruthy();
@@ -324,35 +324,35 @@ describe("FruitboardApp", () => {
 
     const errorView = renderApp("/missing");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Page not found" }),
+      screen.getByRole("heading", { level: 1, name: "page not found" }),
     ).toBeTruthy();
-    expect(screen.getByText("That page is not available")).toBeTruthy();
+    expect(screen.getByText("that page is not available")).toBeTruthy();
     expect(
-      screen.getByText(/This address does not match a page in Fruitboard/),
+      screen.getByText(/this address does not match a page in Fruitboard/),
     ).toBeTruthy();
     expect(screen.queryByText(/foundation/i)).toBeNull();
     expect(
-      screen.getByRole("link", { name: "Open Home" }).getAttribute("href"),
+      screen.getByRole("link", { name: "open home" }).getAttribute("href"),
     ).toBe("/");
     expect(
       errorView.container.querySelector('[data-shell-state="error"]'),
     ).toBeTruthy();
-    expect(document.title).toBe("Page not found · Fruitboard");
+    expect(document.title).toBe("page not found · Fruitboard");
   });
 
   it("contains native failures in a static connection frame with retry", async () => {
     renderApp("/", errorPlatform);
 
     const alert = await screen.findByRole("alert", {
-      name: "Desktop connection error",
+      name: "desktop connection error",
     });
     expect(alert).toHaveProperty(
       "textContent",
-      expect.stringContaining("Connection unavailable"),
+      expect.stringContaining("connection unavailable"),
     );
     expect(alert.querySelector(".projected-frame__corner")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(screen.getByText("Offline")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
+    expect(screen.getByText("offline")).toBeTruthy();
   });
 
   it("renders correct metadata for case-insensitive and trailing-slash routes", async () => {
@@ -360,10 +360,10 @@ describe("FruitboardApp", () => {
       const view = renderApp(entry);
 
       expect(
-        await screen.findByRole("heading", { level: 1, name: "Library" }),
+        await screen.findByRole("heading", { level: 1, name: "library" }),
       ).toBeTruthy();
-      expect(document.title).toBe("Library · Fruitboard");
-      expect(screen.queryByText("Page not found")).toBeNull();
+      expect(document.title).toBe("library · Fruitboard");
+      expect(screen.queryByText("page not found")).toBeNull();
       expect(
         screen
           .getByRole("link", { name: /^library / })
@@ -402,7 +402,7 @@ describe("FruitboardApp", () => {
       expect(document.body.textContent).not.toContain("secret");
       expect(document.body.textContent).not.toContain("private.flp");
       await waitFor(() => {
-        expect(document.title).toBe("Application error · Fruitboard");
+        expect(document.title).toBe("application error · Fruitboard");
       });
       expect(onError).toHaveBeenCalledOnce();
       expect(consoleError).not.toHaveBeenCalled();

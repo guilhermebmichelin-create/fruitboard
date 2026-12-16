@@ -27,7 +27,7 @@ const record: PublishedFileLocation = {
   presence: "present",
 };
 
-describe("Project details panel", () => {
+describe("project details panel", () => {
   it("shows the detected unverified build and removes it while refreshing or losing source authority", async () => {
     const user = userEvent.setup();
     let finish!: (details: ProjectDetails) => void;
@@ -59,7 +59,7 @@ describe("Project details panel", () => {
       <ProjectDetailsPanel record={record} adapter={adapter} />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
     await screen.findByText("25.2.4.4960");
     expect(screen.getByText(/does not establish/).textContent).toContain(
@@ -67,7 +67,7 @@ describe("Project details panel", () => {
     );
     expect((await axe.run(document.body)).violations).toEqual([]);
     await user.click(
-      screen.getByRole("button", { name: "Refresh details Example.flp" }),
+      screen.getByRole("button", { name: "refresh details Example.flp" }),
     );
     expect(screen.queryByText("25.2.4.4960")).toBeNull();
     await act(async () => {
@@ -120,15 +120,15 @@ describe("Project details panel", () => {
     };
     render(<ProjectDetailsPanel record={record} adapter={adapter} />);
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
     await screen.findByText(/unverified FL Studio build/);
     await screen.findByText(/era FL2026/);
-    expect(screen.getAllByText("Partial").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Unverified").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("partial").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("unverified").length).toBeGreaterThan(0);
     expect((await axe.run(document.body)).violations).toEqual([]);
   });
-  it("clears saved patterns while refreshing and never queues analysis through Refresh details", async () => {
+  it("clears saved patterns while refreshing and never queues analysis through refresh details", async () => {
     const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
     const user = userEvent.setup();
     const available = {
@@ -170,13 +170,13 @@ describe("Project details panel", () => {
     };
     render(<ProjectDetailsPanel record={record} adapter={adapter} />);
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
     await screen.findByText("Fixture Pattern");
     expect(screen.getByText("314")).toBeTruthy();
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
     expect(screen.queryByText("Fixture Pattern")).toBeNull();
@@ -185,8 +185,8 @@ describe("Project details panel", () => {
       finish({ ...identity, state: "no_current" });
       await Promise.resolve();
     });
-    await screen.findByText(/No current saved project details/);
-    expect(screen.queryByRole("region", { name: "Saved patterns" })).toBeNull();
+    await screen.findByText(/no current saved project details/);
+    expect(screen.queryByRole("region", { name: "saved patterns" })).toBeNull();
     expect(adapter.requestProjectAnalysis).not.toHaveBeenCalled();
     expect(diagnostics).not.toHaveBeenCalled();
     diagnostics.mockRestore();
@@ -222,7 +222,7 @@ describe("Project details panel", () => {
         />,
       );
       await user.click(
-        screen.getByRole("button", { name: "Project details Example.flp" }),
+        screen.getByRole("button", { name: "project details Example.flp" }),
       );
       await screen.findByText(ANALYSIS_LABELS[state]);
       expect(screen.queryByText("120 BPM")).toBeNull();
@@ -230,8 +230,8 @@ describe("Project details panel", () => {
         screen.getByText(/does not start another analysis attempt/),
       ).toBeTruthy();
       if (analysis.attempts === null)
-        expect(screen.queryByText(/Attempts started/)).toBeNull();
-      else expect(screen.getByText("Attempts started: 1 of 3.")).toBeTruthy();
+        expect(screen.queryByText(/attempts started/)).toBeNull();
+      else expect(screen.getByText("attempts started: 1 of 3.")).toBeTruthy();
     },
   );
   it("refreshes waiting status into a result and keeps valid facts alongside a later problem", async () => {
@@ -259,20 +259,20 @@ describe("Project details panel", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText("Waiting for analysis");
+    await screen.findByText("waiting for analysis");
     const refresh = screen.getByRole("button", {
-      name: "Refresh details Example.flp",
+      name: "refresh details Example.flp",
     });
     await user.click(refresh);
-    await screen.findByText("Analysis finished");
+    await screen.findByText("analysis finished");
     await screen.findByText("120 BPM");
     expect(
-      screen.getByText(/Some saved events are not understood/),
+      screen.getByText(/some saved events are not understood/),
     ).toBeTruthy();
     await user.click(refresh);
-    await screen.findByText("Analysis failed");
+    await screen.findByText("analysis failed");
     expect(screen.getByText("120 BPM")).toBeTruthy();
     expect(
       screen.getByText(/separate from this recorded attempt/),
@@ -320,16 +320,16 @@ describe("Project details panel", () => {
     );
     await user.click(
       await screen.findByRole("button", {
-        name: "Project details Example.flp",
+        name: "project details Example.flp",
       }),
     );
     await screen.findByText("120 BPM");
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
-    await screen.findByText("Loading saved project details…");
+    await screen.findByText("loading saved project details…");
     generation = 2;
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -337,7 +337,7 @@ describe("Project details panel", () => {
     await waitFor(() =>
       expect(
         screen
-          .getByRole("button", { name: "Project details Example.flp" })
+          .getByRole("button", { name: "project details Example.flp" })
           .getAttribute("aria-expanded"),
       ).toBe("false"),
     );
@@ -347,7 +347,7 @@ describe("Project details panel", () => {
     });
     expect(screen.queryByText("120 BPM")).toBeNull();
     expect(screen.queryByText("Fixture Synth A")).toBeNull();
-    expect(screen.queryByText("Analysis finished")).toBeNull();
+    expect(screen.queryByText("analysis finished")).toBeNull();
   });
   it("clears displayed facts when the selected root becomes disabled", async () => {
     const user = userEvent.setup();
@@ -383,7 +383,7 @@ describe("Project details panel", () => {
     );
     await user.click(
       await screen.findByRole("button", {
-        name: "Project details Example.flp",
+        name: "project details Example.flp",
       }),
     );
     await screen.findByText("120 BPM");
@@ -392,10 +392,10 @@ describe("Project details panel", () => {
       window.dispatchEvent(new Event("focus"));
     });
     await waitFor(() => expect(screen.queryByText("120 BPM")).toBeNull());
-    expect(screen.queryByText("Analysis finished")).toBeNull();
+    expect(screen.queryByText("analysis finished")).toBeNull();
     expect(
       screen
-        .getByRole("button", { name: "Project details Example.flp" })
+        .getByRole("button", { name: "project details Example.flp" })
         .getAttribute("aria-expanded"),
     ).toBe("false");
   });
@@ -410,7 +410,7 @@ describe("Project details panel", () => {
       <ProjectDetailsPanel adapter={adapter} record={record} />,
     );
     const toggle = screen.getByRole("button", {
-      name: "Project details Example.flp",
+      name: "project details Example.flp",
     });
     expect(read).not.toHaveBeenCalled();
     toggle.focus();
@@ -419,12 +419,12 @@ describe("Project details panel", () => {
     expect(document.activeElement).toBe(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.getAttribute("aria-label")).toBe(
-      "Hide project details Example.flp",
+      "hide project details Example.flp",
     );
-    expect(screen.getAllByText("Inferred")).toHaveLength(5);
+    expect(screen.getAllByText("inferred")).toHaveLength(5);
     expect(screen.getByText("Fixture Synth A")).toBeTruthy();
     expect(screen.getByText("3x Osc")).toBeTruthy();
-    expect(screen.getByText("Analysis finished")).toBeTruthy();
+    expect(screen.getByText("analysis finished")).toBeTruthy();
     expect(screen.getByText(/not the finished song/)).toBeTruthy();
     expect(screen.getByText(/has not measured your work time/)).toBeTruthy();
     const accessibility = await axe.run(view.container, {
@@ -436,7 +436,7 @@ describe("Project details panel", () => {
     expect(screen.queryByText("120 BPM")).toBeNull();
     expect(document.activeElement).toBe(toggle);
     expect(toggle.getAttribute("aria-label")).toBe(
-      "Project details Example.flp",
+      "project details Example.flp",
     );
   });
 
@@ -451,12 +451,12 @@ describe("Project details panel", () => {
       };
       render(<ProjectDetailsPanel adapter={adapter} record={record} />);
       await user.click(
-        screen.getByRole("button", { name: "Project details Example.flp" }),
+        screen.getByRole("button", { name: "project details Example.flp" }),
       );
       await screen.findByText(
         state === "disabled"
           ? /unavailable in this version/
-          : /No current saved project details/,
+          : /no current saved project details/,
       );
       expect(screen.queryByText("120 BPM")).toBeNull();
     },
@@ -482,14 +482,14 @@ describe("Project details panel", () => {
       />,
     );
     const toggle = screen.getByRole("button", {
-      name: "Project details Example.flp",
+      name: "project details Example.flp",
     });
     await user.click(toggle);
     await screen.findByRole("alert");
     expect(screen.queryByText("private path")).toBeNull();
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
     await screen.findByRole("status");
@@ -518,9 +518,9 @@ describe("Project details panel", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText(/No current saved/);
+    await screen.findByText(/no current saved/);
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -565,16 +565,16 @@ describe("Project details panel", () => {
     );
     await user.click(
       await screen.findByRole("button", {
-        name: "Project details Example.flp",
+        name: "project details Example.flp",
       }),
     );
     await screen.findByText("120 BPM");
     await user.click(
       screen.getByRole("button", {
-        name: "Refresh details Example.flp",
+        name: "refresh details Example.flp",
       }),
     );
-    await screen.findByText("Loading saved project details…");
+    await screen.findByText("loading saved project details…");
     currentRecord = { ...record, byteSize: "2048" };
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -587,13 +587,13 @@ describe("Project details panel", () => {
     await waitFor(() => expect(screen.queryByText("120 BPM")).toBeNull());
     expect(
       screen
-        .getByRole("button", { name: "Project details Example.flp" })
+        .getByRole("button", { name: "project details Example.flp" })
         .getAttribute("aria-expanded"),
     ).toBe("false");
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText(/No current saved/);
+    await screen.findByText(/no current saved/);
     expect(read).toHaveBeenLastCalledWith({
       ...identity,
       byteSize: "2048",
@@ -617,11 +617,11 @@ describe("Project details panel", () => {
       <ProjectDetailsPanel record={record} adapter={adapter} />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
     await screen.findByText("120 BPM");
     await user.click(
-      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     );
     await screen.findByText("FL Studio is opening the project.");
     expect(openInFlStudio).toHaveBeenCalledTimes(1);
@@ -632,9 +632,9 @@ describe("Project details panel", () => {
       modifiedAt: record.modifiedAt,
     });
     await user.click(
-      screen.getByRole("button", { name: "Open folder Example.flp" }),
+      screen.getByRole("button", { name: "open folder Example.flp" }),
     );
-    await screen.findByText("Opening the containing folder in Explorer.");
+    await screen.findByText("opening the containing folder in Explorer.");
     expect(openContainingFolder).toHaveBeenCalledWith({
       rootId: record.rootId,
       locationId: record.locationId,
@@ -665,25 +665,25 @@ describe("Project details panel", () => {
     render(<ProjectDetailsPanel record={record} adapter={adapter} />);
 
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
     await screen.findByText("120 BPM");
     await user.click(
-      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     );
-    await screen.findByText("Opening…");
+    await screen.findByText("opening…");
     expect(openInFlStudio).toHaveBeenCalledTimes(1);
 
     await user.click(
-      screen.getByRole("button", { name: "Hide project details Example.flp" }),
+      screen.getByRole("button", { name: "hide project details Example.flp" }),
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText("Opening…");
+    await screen.findByText("opening…");
     expect(openInFlStudio).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     ).toHaveProperty("disabled", true);
     expect(openContainingFolder).not.toHaveBeenCalled();
 
@@ -712,13 +712,13 @@ describe("Project details panel", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText(/The project file is missing/);
-    expect(screen.getByText(/Library record is kept/)).toBeTruthy();
+    await screen.findByText(/the project file is missing/);
+    expect(screen.getByText(/library record is kept/)).toBeTruthy();
     for (const name of [
-      "Open in FL Studio Example.flp",
-      "Open folder Example.flp",
+      "open in FL Studio Example.flp",
+      "open folder Example.flp",
     ]) {
       expect(screen.getByRole("button", { name })).toHaveProperty(
         "disabled",
@@ -734,7 +734,7 @@ describe("Project details panel", () => {
     );
     await screen.findByText(/enabled scan root/);
     expect(
-      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     ).toHaveProperty("disabled", true);
     expect(openInFlStudio).not.toHaveBeenCalled();
   });
@@ -748,11 +748,11 @@ describe("Project details panel", () => {
     delete adapter.openContainingFolder;
     render(<ProjectDetailsPanel record={record} adapter={adapter} />);
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText(/Open actions are unavailable in this version/);
+    await screen.findByText(/open actions are unavailable in this version/);
     expect(
-      screen.getByRole("button", { name: "Open folder Example.flp" }),
+      screen.getByRole("button", { name: "open folder Example.flp" }),
     ).toHaveProperty("disabled", true);
   });
 
@@ -770,25 +770,25 @@ describe("Project details panel", () => {
     };
     render(<ProjectDetailsPanel record={record} adapter={adapter} />);
     await user.click(
-      screen.getByRole("button", { name: "Project details Example.flp" }),
+      screen.getByRole("button", { name: "project details Example.flp" }),
     );
     await screen.findByText("120 BPM");
     await user.click(
-      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     );
     expect(
-      (await screen.findByText(/Associate .flp files with FL Studio/))
+      (await screen.findByText(/associate .flp files with FL Studio/))
         .textContent,
     ).toContain("Windows Settings");
     expect(
-      screen.getByRole("button", { name: "Open in FL Studio Example.flp" }),
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     ).toHaveProperty("disabled", false);
     await user.click(
-      screen.getByRole("button", { name: "Open folder Example.flp" }),
+      screen.getByRole("button", { name: "open folder Example.flp" }),
     );
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("was not found");
-    expect(alert.textContent).toContain("Nothing was deleted");
+    expect(alert.textContent).toContain("nothing was deleted");
     expect(screen.queryByText(/private/i)).toBeNull();
   });
 });

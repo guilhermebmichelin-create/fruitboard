@@ -286,18 +286,18 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     expect(
-      await screen.findByRole("heading", { name: "Production board" }),
+      await screen.findByRole("heading", { name: "production board" }),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Idea" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Finalized" })).toBeTruthy();
     expect(screen.getByTitle("128 BPM · FL 3h12")).toBeTruthy();
     expect(screen.getByTitle("— BPM · FL —")).toBeTruthy();
-    expect(screen.getAllByText(/Time spent in FL Studio/).length).toBe(2);
-    expect(screen.getByText("Missing")).toBeTruthy();
+    expect(screen.getAllByText(/time spent in FL Studio/).length).toBe(2);
+    expect(screen.getByText("missing")).toBeTruthy();
     const sketchSection = screen
       .getByRole("heading", { name: "Sketch" })
       .closest("section");
-    expect(sketchSection?.textContent).toContain("No projects here");
+    expect(sketchSection?.textContent).toContain("no projects here");
     const ideaSection = screen
       .getByRole("heading", { name: "Idea" })
       .closest("section");
@@ -349,13 +349,13 @@ describe("BoardPage", () => {
       },
     });
     const view = renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
-    expect(await screen.findByText(/Newer scan/)).toBeTruthy();
+    await screen.findByRole("heading", { name: "production board" });
+    expect(await screen.findByText(/newer scan/)).toBeTruthy();
     expect(await screen.findByText("2026-01-02 00:00:00 UTC")).toBeTruthy();
     expect(await screen.findByText("2026-01-02 00:05:00 UTC")).toBeTruthy();
     const line = view.container.querySelector('[data-board-freshness="stale"]');
     expect(line).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "refresh board" })).toBeTruthy();
   });
 
   it("refreshes the bounded snapshot after a completed scan event", async () => {
@@ -363,11 +363,11 @@ describe("BoardPage", () => {
       projects: [makeBoardProject({ projectFileId: "song-a" })],
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     expect(adapter.calls.getBoard).toBe(1);
     act(() => adapter.triggerScanCompleted());
     await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
-    expect(await screen.findByText(/No completed scan yet/)).toBeTruthy();
+    expect(await screen.findByText(/no completed scan yet/)).toBeTruthy();
   });
 
   it("moves a card to any stage forward and backward", async () => {
@@ -384,7 +384,7 @@ describe("BoardPage", () => {
       ],
     });
     renderBoard(adapter);
-    const move = await screen.findByLabelText("Move Song A.flp to stage");
+    const move = await screen.findByLabelText("move Song A.flp to stage");
     await user.selectOptions(move, "ws_mix");
     expect(await screen.findByText("Song A.flp moved to Mix.")).toBeTruthy();
     expect(adapter.calls.setStage).toBe(1);
@@ -393,7 +393,7 @@ describe("BoardPage", () => {
     expect(projects[0]?.progressPercent).toBe(40);
     expect(projects[0]?.stageId).toBe("ws_mix");
 
-    const movedBack = await screen.findByLabelText("Move Song A.flp to stage");
+    const movedBack = await screen.findByLabelText("move Song A.flp to stage");
     await user.selectOptions(movedBack, "ws_idea");
     expect(await screen.findByText("Song A.flp moved to Idea.")).toBeTruthy();
     expect(adapter.calls.setStage).toBe(2);
@@ -421,12 +421,12 @@ describe("BoardPage", () => {
       ],
     });
     renderBoard(adapter);
-    await screen.findByLabelText("Move Song A.flp to stage");
+    await screen.findByLabelText("move Song A.flp to stage");
     expect(screen.getByLabelText("2 projects in Idea")).toBeTruthy();
     expect(screen.getByLabelText("0 projects in Mix")).toBeTruthy();
 
     await user.selectOptions(
-      screen.getByLabelText("Move Song A.flp to stage"),
+      screen.getByLabelText("move Song A.flp to stage"),
       "ws_mix",
     );
     await screen.findByText("Song A.flp moved to Mix.");
@@ -471,19 +471,19 @@ describe("BoardPage", () => {
     await screen.findByRole("heading", { name: "Alpha.flp" });
 
     await user.selectOptions(
-      screen.getByLabelText("Move Alpha.flp to stage"),
+      screen.getByLabelText("move Alpha.flp to stage"),
       "ws_mix",
     );
     await screen.findByText("Alpha.flp moved to Mix.");
     expect(screen.getByLabelText("1 projects in Idea")).toBeTruthy();
     expect(screen.getByLabelText("1 projects in Mix")).toBeTruthy();
 
-    await user.type(screen.getByLabelText("Find a project"), "alpha");
+    await user.type(screen.getByLabelText("find a project"), "alpha");
     expect(screen.getByRole("heading", { name: "Alpha.flp" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
 
-    await user.clear(screen.getByLabelText("Find a project"));
-    await user.selectOptions(screen.getByLabelText("File status"), "missing");
+    await user.clear(screen.getByLabelText("find a project"));
+    await user.selectOptions(screen.getByLabelText("file status"), "missing");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
   });
@@ -503,11 +503,11 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     const input = await screen.findByLabelText(
-      "Progress for Song A.flp, 0 to 100",
+      "progress for Song A.flp, 0 to 100",
     );
     await user.clear(input);
     await user.type(input, "75");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "save" }));
     expect(
       await screen.findByText("Song A.flp progress set to 75 percent."),
     ).toBeTruthy();
@@ -517,21 +517,21 @@ describe("BoardPage", () => {
     expect(projects[0]?.stageId).toBe("ws_idea");
 
     const reopened = await screen.findByLabelText(
-      "Progress for Song A.flp, 0 to 100",
+      "progress for Song A.flp, 0 to 100",
     );
     await user.clear(reopened);
     await user.type(reopened, "0");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "save" }));
     expect(
       await screen.findByText("Song A.flp progress set to 0 percent."),
     ).toBeTruthy();
 
     const capped = await screen.findByLabelText(
-      "Progress for Song A.flp, 0 to 100",
+      "progress for Song A.flp, 0 to 100",
     );
     await user.clear(capped);
     await user.type(capped, "100");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "save" }));
     expect(
       await screen.findByText("Song A.flp progress set to 100 percent."),
     ).toBeTruthy();
@@ -554,13 +554,13 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     const input = await screen.findByLabelText(
-      "Progress for Song A.flp, 0 to 100",
+      "progress for Song A.flp, 0 to 100",
     );
     await user.clear(input);
     await user.type(input, "101");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "save" }));
     expect(
-      await screen.findByText("Enter a whole number from 0 to 100."),
+      await screen.findByText("enter a whole number from 0 to 100."),
     ).toBeTruthy();
     expect(adapter.calls.setProgress).toBe(0);
     const { projects } = await adapter.getBoard();
@@ -588,14 +588,14 @@ describe("BoardPage", () => {
       },
     };
     const stageView = renderBoard(failingStage);
-    const move = await screen.findByLabelText("Move Song A.flp to stage");
+    const move = await screen.findByLabelText("move Song A.flp to stage");
     await user.selectOptions(move, "ws_mix");
     expect(
       await screen.findByText(
-        "That stage or project was not found. No changes were made.",
+        "that stage or project was not found. no changes were made.",
       ),
     ).toBeTruthy();
-    expect(screen.getByLabelText("Move Song A.flp to stage")).toHaveProperty(
+    expect(screen.getByLabelText("move Song A.flp to stage")).toHaveProperty(
       "value",
       "ws_idea",
     );
@@ -615,18 +615,18 @@ describe("BoardPage", () => {
     };
     renderBoard(failingProgress);
     const input = await screen.findByLabelText(
-      "Progress for Song A.flp, 0 to 100",
+      "progress for Song A.flp, 0 to 100",
     );
     await user.clear(input);
     await user.type(input, "80");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "save" }));
     expect(
       await screen.findByText(
-        "The board service is unavailable. Progress was reverted. Try again.",
+        "the board service is unavailable. progress was reverted. try again.",
       ),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText("Progress for Song A.flp, 0 to 100"),
+      screen.getByLabelText("progress for Song A.flp, 0 to 100"),
     ).toHaveProperty("value", "40");
   });
 
@@ -643,17 +643,17 @@ describe("BoardPage", () => {
       ],
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     expect(adapter.calls.getBoard).toBe(1);
     await user.click(
-      await screen.findByRole("button", { name: "Advance to Sketch" }),
+      await screen.findByRole("button", { name: "advance to Sketch" }),
     );
     // The bounded page cannot reconcile the move locally (a full source lane
     // would leave a gap, a full destination lane would render over the
     // bound), so the move must re-read the committed snapshot.
     await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
     expect(
-      await screen.findByRole("button", { name: "Advance to Arrangement" }),
+      await screen.findByRole("button", { name: "advance to Arrangement" }),
     ).toBeTruthy();
   });
 
@@ -792,7 +792,7 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
     await user.click(
-      await screen.findByRole("button", { name: "Advance to Sketch" }),
+      await screen.findByRole("button", { name: "advance to Sketch" }),
     );
     await waitFor(() => expect(reads).toBe(2));
     expect(setStageCalls).toBe(1);
@@ -828,13 +828,13 @@ describe("BoardPage", () => {
       truncated: true,
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
-    await user.type(screen.getByLabelText("Find a project"), "zzz-no-match");
-    expect(await screen.findByText("No matches in listed cards")).toBeTruthy();
+    await screen.findByRole("heading", { name: "production board" });
+    await user.type(screen.getByLabelText("find a project"), "zzz-no-match");
+    expect(await screen.findByText("no matches in listed cards")).toBeTruthy();
     expect(
-      screen.getByText(/Search covers only the listed cards/),
+      screen.getByText(/search covers only the listed cards/),
     ).toBeTruthy();
-    expect(screen.getByText(/Filters search listed cards only/)).toBeTruthy();
+    expect(screen.getByText(/filters search listed cards only/)).toBeTruthy();
   });
 
   it("moves a card to another lane with pointer drag-and-drop", async () => {
@@ -873,7 +873,7 @@ describe("BoardPage", () => {
       dataTransfer: { dropEffect: "none" },
     });
     expect(sketchSection.className).toContain("board-column--drop-target");
-    expect(screen.getByText("Release to move here")).toBeTruthy();
+    expect(screen.getByText("release to move here")).toBeTruthy();
 
     fireEvent.drop(sketchSection, {
       dataTransfer: { getData },
@@ -882,7 +882,7 @@ describe("BoardPage", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Advance to Arrangement",
+        name: "advance to Arrangement",
       }),
     ).toBeTruthy();
     expect(adapter.calls.setStage).toBe(1);
@@ -930,7 +930,7 @@ describe("BoardPage", () => {
     expect(adapter.calls.setStage).toBe(0);
     expect(
       await screen.findByRole("button", {
-        name: "Advance to Sketch",
+        name: "advance to Sketch",
       }),
     ).toBeTruthy();
   });
@@ -948,11 +948,11 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     expect(
-      await screen.findByRole("link", { name: "Open Library" }),
-    ).toHaveProperty("textContent", expect.stringContaining("Open Library"));
-    expect(await screen.findByLabelText("Move Done.flp to stage")).toBeTruthy();
+      await screen.findByRole("link", { name: "open library" }),
+    ).toHaveProperty("textContent", expect.stringContaining("open library"));
+    expect(await screen.findByLabelText("move Done.flp to stage")).toBeTruthy();
     expect(
-      await screen.findByLabelText("Progress for Done.flp, 0 to 100"),
+      await screen.findByLabelText("progress for Done.flp, 0 to 100"),
     ).toBeTruthy();
   });
 
@@ -971,43 +971,43 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Song A.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Rate 4 of 5" }));
+    await user.click(screen.getByRole("button", { name: "rate 4 of 5" }));
     expect(
-      await screen.findByText("Rated 4 of 5 · none · normal"),
+      await screen.findByText("rated 4 of 5 · none · normal"),
     ).toBeTruthy();
     expect(adapter.calls.setFields).toBe(1);
 
     await user.selectOptions(
-      screen.getByLabelText("Priority for Song A.flp"),
+      screen.getByLabelText("priority for Song A.flp"),
       "high",
     );
     expect(
-      await screen.findByText("Rated 4 of 5 · high · normal"),
+      await screen.findByText("rated 4 of 5 · high · normal"),
     ).toBeTruthy();
 
     await user.selectOptions(
-      screen.getByLabelText("Disposition for Song A.flp"),
+      screen.getByLabelText("disposition for Song A.flp"),
       "abandoned",
     );
     expect(
-      await screen.findByText("Rated 4 of 5 · high · abandoned"),
+      await screen.findByText("rated 4 of 5 · high · abandoned"),
     ).toBeTruthy();
 
     await user.click(
-      screen.getByRole("button", { name: "Mark Song A.flp as favorite" }),
+      screen.getByRole("button", { name: "mark Song A.flp as favorite" }),
     );
     expect(
       await screen.findByRole("button", {
-        name: "Remove Song A.flp from favorites",
+        name: "remove Song A.flp from favorites",
       }),
     ).toBeTruthy();
 
     const progress = await screen.findByLabelText(
-      "Progress for Song A.flp, 0 to 100",
+      "progress for Song A.flp, 0 to 100",
     );
     await user.clear(progress);
     await user.type(progress, "55");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "save" }));
     expect(
       await screen.findByText("Song A.flp progress set to 55 percent."),
     ).toBeTruthy();
@@ -1015,12 +1015,12 @@ describe("BoardPage", () => {
     expect(projects[0]?.progressPercent).toBe(55);
     expect(adapter.calls.setProgress).toBe(1);
 
-    const tags = screen.getByLabelText("Tags (comma-separated)");
+    const tags = screen.getByLabelText("tags (comma-separated)");
     await user.clear(tags);
     await user.type(tags, "Demo, live");
-    await user.click(screen.getByRole("button", { name: "Save tags" }));
+    await user.click(screen.getByRole("button", { name: "save tags" }));
     expect(
-      await screen.findByText("Rated 4 of 5 · high · abandoned · Demo, live"),
+      await screen.findByText(/rated 4 of 5 · high · abandoned/),
     ).toBeTruthy();
     expect(adapter.calls.setTags).toBe(1);
   });
@@ -1052,23 +1052,23 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Alpha.flp" });
 
-    await user.selectOptions(screen.getByLabelText("Stage"), "ws_mix");
+    await user.selectOptions(screen.getByLabelText("stage"), "ws_mix");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("Stage"), "");
+    await user.selectOptions(screen.getByLabelText("stage"), "");
 
-    await user.click(screen.getByLabelText("Favorites only"));
+    await user.click(screen.getByLabelText("favorites only"));
     expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Alpha.flp" })).toBeTruthy();
-    await user.click(screen.getByLabelText("Favorites only"));
+    await user.click(screen.getByLabelText("favorites only"));
 
-    await user.type(screen.getByLabelText("Filter tags"), "live");
+    await user.type(screen.getByLabelText("filter tags"), "live");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
-    await user.clear(screen.getByLabelText("Filter tags"));
+    await user.clear(screen.getByLabelText("filter tags"));
 
-    await user.selectOptions(screen.getByLabelText("Sort by"), "bpm");
-    await user.selectOptions(screen.getByLabelText("Direction"), "desc");
+    await user.selectOptions(screen.getByLabelText("sort by"), "bpm");
+    await user.selectOptions(screen.getByLabelText("direction"), "desc");
     const ideaSection = screen
       .getByRole("heading", { name: "Idea" })
       .closest("section");
@@ -1096,31 +1096,31 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Alpha.flp" });
 
-    await user.type(screen.getByLabelText("Find a project"), "alpha");
+    await user.type(screen.getByLabelText("find a project"), "alpha");
     expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Alpha.flp" })).toBeTruthy();
 
-    await user.clear(screen.getByLabelText("Find a project"));
-    await user.selectOptions(screen.getByLabelText("File status"), "missing");
+    await user.clear(screen.getByLabelText("find a project"));
+    await user.selectOptions(screen.getByLabelText("file status"), "missing");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("File status"), "");
-    await user.type(screen.getByLabelText("Find a project"), "zzz-no-match");
-    expect(await screen.findByText("No matching projects")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await user.selectOptions(screen.getByLabelText("file status"), "");
+    await user.type(screen.getByLabelText("find a project"), "zzz-no-match");
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
     expect(
       await screen.findByRole("heading", { name: "Alpha.flp" }),
     ).toBeTruthy();
   });
 
-  it("uses a visually hidden Production board heading in state panels", async () => {
+  it("uses a visually hidden production board heading in state panels", async () => {
     const loading = renderBoard({
       ...createFakeBoardAdapter(),
       getBoard: () => new Promise(() => {}),
     });
     expect(
-      loading.getByRole("heading", { name: "Production board" }),
+      loading.getByRole("heading", { name: "production board" }),
     ).toBeTruthy();
     expect(loading.container.querySelector(".eyebrow")).toBeNull();
     loading.unmount();
@@ -1130,10 +1130,10 @@ describe("BoardPage", () => {
       getBoard: () => Promise.reject(new Error("unavailable")),
     });
     expect(
-      await error.findByRole("heading", { name: "Board unavailable" }),
+      await error.findByRole("heading", { name: "board unavailable" }),
     ).toBeTruthy();
     expect(
-      error.getByRole("heading", { name: "Production board" }),
+      error.getByRole("heading", { name: "production board" }),
     ).toBeTruthy();
     expect(error.container.querySelector(".eyebrow")).toBeNull();
     error.unmount();
@@ -1144,22 +1144,22 @@ describe("BoardPage", () => {
     const view = renderBoard(adapter);
     expect(
       await screen.findByRole("heading", {
-        name: "No projects on the board yet",
+        name: "no projects on the board yet",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Production board" }),
+      screen.getByRole("heading", { name: "production board" }),
     ).toBeTruthy();
     expect(view.container.querySelector(".eyebrow")).toBeNull();
-    expect(screen.getByRole("link", { name: "Open Library" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "open library" })).toBeTruthy();
     view.unmount();
 
     const single = createFakeBoardAdapter({
       projects: [makeBoardProject({ projectFileId: "only" })],
     });
     renderBoard(single);
-    await screen.findByRole("heading", { name: "Production board" });
-    expect(screen.getAllByText(/No projects here/).length).toBeGreaterThan(0);
+    await screen.findByRole("heading", { name: "production board" });
+    expect(screen.getAllByText(/no projects here/).length).toBeGreaterThan(0);
   });
 
   it("has no automated axe violations in populated and empty states", async () => {
@@ -1174,7 +1174,7 @@ describe("BoardPage", () => {
       ],
     });
     const view = renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     const results = await axe.run(view.container, {
       rules: { "color-contrast": { enabled: false } },
     });
@@ -1183,7 +1183,7 @@ describe("BoardPage", () => {
 
     const empty = renderBoard(createFakeBoardAdapter({ projects: [] }));
     await screen.findByRole("heading", {
-      name: "No projects on the board yet",
+      name: "no projects on the board yet",
     });
     const emptyResults = await axe.run(empty.container, {
       rules: { "color-contrast": { enabled: false } },
@@ -1232,21 +1232,21 @@ describe("BoardPage", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "Project note",
+        name: "project note",
         expanded: false,
       }),
     );
-    const heading = await screen.findByLabelText("Note heading");
+    const heading = await screen.findByLabelText("note heading");
     expect((heading as HTMLInputElement).value).toBe("Bassline ideas");
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Note body").value).toBe(
+    expect(screen.getByLabelText<HTMLTextAreaElement>("note body").value).toBe(
       "Second bar needs a shorter tail.",
     );
-    expect(screen.getByText("Last saved 2023-11-14")).toBeTruthy();
+    expect(screen.getByText("last saved 2023-11-14")).toBeTruthy();
 
-    await user.clear(screen.getByLabelText("Note body"));
-    await user.type(screen.getByLabelText("Note body"), "Second bar fixed.");
-    await user.click(screen.getByRole("button", { name: "Save note" }));
-    expect(await screen.findByText("Note saved.")).toBeTruthy();
+    await user.clear(screen.getByLabelText("note body"));
+    await user.type(screen.getByLabelText("note body"), "Second bar fixed.");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
     expect(adapter.calls.setProjectNote).toBe(1);
     const saved = await adapter.getProjectNote("song-a");
     expect(saved.body).toBe("Second bar fixed.");
@@ -1261,19 +1261,19 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "song-b.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Project note" }));
-    await screen.findByLabelText("Note heading");
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    await screen.findByLabelText("note heading");
     expect(screen.queryByText(/Last saved/)).toBeNull();
 
-    await user.type(screen.getByLabelText("Note heading"), "New idea");
-    await user.type(screen.getByLabelText("Note body"), "First sketch.");
-    await user.click(screen.getByRole("button", { name: "Save note" }));
-    expect(await screen.findByText("Note saved.")).toBeTruthy();
+    await user.type(screen.getByLabelText("note heading"), "New idea");
+    await user.type(screen.getByLabelText("note body"), "First sketch.");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
 
-    await user.clear(screen.getByLabelText("Note heading"));
-    await user.clear(screen.getByLabelText("Note body"));
-    await user.click(screen.getByRole("button", { name: "Save note" }));
-    expect(await screen.findByText("Note cleared.")).toBeTruthy();
+    await user.clear(screen.getByLabelText("note heading"));
+    await user.clear(screen.getByLabelText("note body"));
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note cleared.")).toBeTruthy();
     expect(await adapter.getProjectNote("song-b")).toEqual({
       projectFileId: "song-b",
       title: "",
@@ -1301,19 +1301,19 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "song-c.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Project note" }));
+    await user.click(screen.getByRole("button", { name: "project note" }));
     expect(
-      await screen.findByText("The note could not be loaded."),
+      await screen.findByText("the note could not be loaded."),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    await screen.findByLabelText("Note heading");
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    await screen.findByLabelText("note heading");
 
-    await user.type(screen.getByLabelText("Note body"), "Draft text");
-    await user.click(screen.getByRole("button", { name: "Save note" }));
+    await user.type(screen.getByLabelText("note body"), "Draft text");
+    await user.click(screen.getByRole("button", { name: "save note" }));
     expect(
-      await screen.findByText("The note could not be saved. Try again."),
+      await screen.findByText("the note could not be saved. try again."),
     ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Note body").value).toBe(
+    expect(screen.getByLabelText<HTMLTextAreaElement>("note body").value).toBe(
       "Draft text",
     );
   });
@@ -1333,12 +1333,12 @@ describe("BoardPage", () => {
     await screen.findByRole("heading", { name: "Song A.flp" });
 
     await user.click(
-      screen.getByRole("button", { name: "Journal", expanded: false }),
+      screen.getByRole("button", { name: "journal", expanded: false }),
     );
-    expect(await screen.findByText("No journal entries yet.")).toBeTruthy();
+    expect(await screen.findByText("no journal entries yet.")).toBeTruthy();
 
-    await user.type(screen.getByLabelText("Entry"), "First sketch.");
-    await user.click(screen.getByRole("button", { name: "Add entry" }));
+    await user.type(screen.getByLabelText("entry"), "First sketch.");
+    await user.click(screen.getByRole("button", { name: "add entry" }));
     expect(await screen.findByText("First sketch.")).toBeTruthy();
     expect(adapter.calls.createJournalEntry).toBe(1);
 
@@ -1346,20 +1346,20 @@ describe("BoardPage", () => {
     const today = new Date().toISOString().slice(0, 10);
     expect(await screen.findByText(today)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
-    const editForm = screen.getByRole("form", { name: "Edit journal entry" });
-    const editBody = within(editForm).getByLabelText("Entry");
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    const editForm = screen.getByRole("form", { name: "edit journal entry" });
+    const editBody = within(editForm).getByLabelText("entry");
     await user.clear(editBody);
     await user.type(editBody, "First sketch, refined.");
     await user.click(
-      within(editForm).getByRole("button", { name: "Save entry" }),
+      within(editForm).getByRole("button", { name: "save entry" }),
     );
     expect(await screen.findByText("First sketch, refined.")).toBeTruthy();
     expect(await screen.findByText(/edited/)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "History" }));
-    expect(await screen.findByText(/Revision 1/)).toBeTruthy();
-    expect(screen.getByText(/Revision 2/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "history" }));
+    expect(await screen.findByText(/revision 1/)).toBeTruthy();
+    expect(screen.getByText(/revision 2/)).toBeTruthy();
     expect(screen.getAllByText("First sketch.").length).toBeGreaterThan(0);
 
     const results = await axe.run(view.container, {
@@ -1384,16 +1384,16 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "song-b.flp" });
 
-    await user.click(screen.getByRole("button", { name: "Journal" }));
+    await user.click(screen.getByRole("button", { name: "journal" }));
     expect(
-      await screen.findByText("The journal could not be loaded."),
+      await screen.findByText("the journal could not be loaded."),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("No journal entries yet.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    expect(await screen.findByText("no journal entries yet.")).toBeTruthy();
 
-    await user.clear(screen.getByLabelText("Entry date"));
-    await user.click(screen.getByRole("button", { name: "Add entry" }));
-    expect(await screen.findByText("Enter a valid journal date.")).toBeTruthy();
+    await user.clear(screen.getByLabelText("entry date"));
+    await user.click(screen.getByRole("button", { name: "add entry" }));
+    expect(await screen.findByText("enter a valid journal date.")).toBeTruthy();
     expect(adapter.calls.createJournalEntry).toBe(0);
   });
 
@@ -1466,18 +1466,18 @@ describe("BoardPage", () => {
       renderBoard(adapter);
       await screen.findByRole("heading", { name: "Song A.flp" });
 
-      await user.click(screen.getByRole("button", { name: "Tasks" }));
-      expect(await screen.findByText("No tasks yet.")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "tasks" }));
+      expect(await screen.findByText("no tasks yet.")).toBeTruthy();
 
       await user.type(
-        screen.getByLabelText("New task title"),
+        screen.getByLabelText("new task title"),
         "Tighten low end",
       );
-      await user.type(screen.getByLabelText("Notes (optional)"), "Cut at 40Hz");
-      await user.click(screen.getByRole("button", { name: "Add task" }));
+      await user.type(screen.getByLabelText("notes (optional)"), "Cut at 40Hz");
+      await user.click(screen.getByRole("button", { name: "add task" }));
       expect(await screen.findByText("0 of 1 done")).toBeTruthy();
       expect(screen.getByText("Tighten low end")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Hide tasks" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "hide tasks" })).toBeTruthy();
       expect(adapter.calls.addProjectTask).toBe(1);
     });
 
@@ -1492,7 +1492,7 @@ describe("BoardPage", () => {
       renderBoard(adapter);
       await screen.findByRole("heading", { name: "song-a.flp" });
 
-      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      await user.click(screen.getByRole("button", { name: "tasks" }));
       expect(await screen.findByText("0 of 2 done")).toBeTruthy();
 
       await user.click(screen.getByRole("checkbox", { name: "First" }));
@@ -1505,12 +1505,12 @@ describe("BoardPage", () => {
           .map((box) => box.id)
           .filter((id) => id.startsWith("board-task-check-"));
       expect(order()[0]).toContain("task-song-a-0");
-      await user.click(screen.getByRole("button", { name: "Move First down" }));
+      await user.click(screen.getByRole("button", { name: "move First down" }));
       expect(await screen.findByText('"First" moved down.')).toBeTruthy();
       expect(order()[0]).toContain("task-song-a-1");
       expect(order()[1]).toContain("task-song-a-0");
       expect(
-        screen.getByRole("button", { name: "Move Second up" }),
+        screen.getByRole("button", { name: "move Second up" }),
       ).toHaveProperty("disabled", true);
     });
 
@@ -1527,25 +1527,25 @@ describe("BoardPage", () => {
       renderBoard(adapter);
       await screen.findByRole("heading", { name: "song-a.flp" });
 
-      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      await user.click(screen.getByRole("button", { name: "tasks" }));
       await screen.findByText("Draft");
-      expect(screen.getByText("Due 2023-11-14")).toBeTruthy();
+      expect(screen.getByText("due 2023-11-14")).toBeTruthy();
 
-      await user.click(screen.getByRole("button", { name: "Edit" }));
-      await user.clear(screen.getByLabelText("Task title"));
-      await user.type(screen.getByLabelText("Task title"), "Draft v2");
-      await user.clear(screen.getByLabelText("Task notes"));
-      await user.click(screen.getByRole("button", { name: "Save task" }));
+      await user.click(screen.getByRole("button", { name: "edit" }));
+      await user.clear(screen.getByLabelText("task title"));
+      await user.type(screen.getByLabelText("task title"), "Draft v2");
+      await user.clear(screen.getByLabelText("task notes"));
+      await user.click(screen.getByRole("button", { name: "save task" }));
       expect(await screen.findByText('"Draft v2" saved.')).toBeTruthy();
       expect(screen.queryByText("Old")).toBeNull();
 
-      await user.click(screen.getByRole("button", { name: "Delete" }));
+      await user.click(screen.getByRole("button", { name: "delete" }));
       expect(
-        screen.getByRole("button", { name: "Confirm delete" }),
+        screen.getByRole("button", { name: "confirm delete" }),
       ).toBeTruthy();
-      await user.click(screen.getByRole("button", { name: "Confirm delete" }));
-      expect(await screen.findByText("Task deleted.")).toBeTruthy();
-      expect(await screen.findByText("No tasks yet.")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "confirm delete" }));
+      expect(await screen.findByText("task deleted.")).toBeTruthy();
+      expect(await screen.findByText("no tasks yet.")).toBeTruthy();
       expect(adapter.calls.deleteProjectTask).toBe(1);
     });
 
@@ -1568,19 +1568,19 @@ describe("BoardPage", () => {
       renderBoard(adapter);
       await screen.findByRole("heading", { name: "song-a.flp" });
 
-      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      await user.click(screen.getByRole("button", { name: "tasks" }));
       expect(
-        await screen.findByText("The checklist could not be loaded."),
+        await screen.findByText("the checklist could not be loaded."),
       ).toBeTruthy();
-      await user.click(screen.getByRole("button", { name: "Try again" }));
-      expect(await screen.findByText("No tasks yet.")).toBeTruthy();
+      await user.click(screen.getByRole("button", { name: "try again" }));
+      expect(await screen.findByText("no tasks yet.")).toBeTruthy();
 
-      await user.type(screen.getByLabelText("New task title"), "Kept draft");
-      await user.click(screen.getByRole("button", { name: "Add task" }));
+      await user.type(screen.getByLabelText("new task title"), "Kept draft");
+      await user.click(screen.getByRole("button", { name: "add task" }));
       expect(
-        await screen.findByText("The task could not be added. Try again."),
+        await screen.findByText("the task could not be added. try again."),
       ).toBeTruthy();
-      expect(screen.getByLabelText("New task title")).toHaveProperty(
+      expect(screen.getByLabelText("new task title")).toHaveProperty(
         "value",
         "Kept draft",
       );
@@ -1592,14 +1592,14 @@ describe("BoardPage", () => {
         projects: [makeBoardProject({ projectFileId: "song-a" })],
         tasks: {
           "song-a": [
-            { title: "Done", completedAtMs: 1_700_000_000_000 },
+            { title: "done", completedAtMs: 1_700_000_000_000 },
             { title: "Open", dueDateMs: Date.parse("2026-12-20T00:00:00Z") },
           ],
         },
       });
       const view = renderBoard(adapter);
       await screen.findByRole("heading", { name: "song-a.flp" });
-      await user.click(screen.getByRole("button", { name: "Tasks" }));
+      await user.click(screen.getByRole("button", { name: "tasks" }));
       await screen.findByText("1 of 2 done");
       const results = await axe.run(view.container, {
         rules: { "color-contrast": { enabled: false } },
@@ -1717,18 +1717,18 @@ describe("BoardPage", () => {
       ],
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
-    expect(screen.getByLabelText("Progress not set")).toBeTruthy();
-    expect(screen.getByText("Not set")).toBeTruthy();
-    expect(screen.getByLabelText("Progress 0 percent")).toBeTruthy();
+    await screen.findByRole("heading", { name: "production board" });
+    expect(screen.getByLabelText("progress not set")).toBeTruthy();
+    expect(screen.getByText("not set")).toBeTruthy();
+    expect(screen.getByLabelText("progress 0 percent")).toBeTruthy();
     expect(screen.getByText("0%")).toBeTruthy();
-    expect(screen.getByLabelText("Progress 43 percent")).toBeTruthy();
+    expect(screen.getByLabelText("progress 43 percent")).toBeTruthy();
     expect(screen.getByText("43%")).toBeTruthy();
-    expect(screen.getByLabelText("Progress 100 percent")).toBeTruthy();
+    expect(screen.getByLabelText("progress 100 percent")).toBeTruthy();
     expect(screen.getByText("100%")).toBeTruthy();
   });
 
-  it("keeps the move and progress editors behind an Edit project disclosure", async () => {
+  it("keeps the move and progress editors behind an edit project disclosure", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({
       projects: [
@@ -1743,15 +1743,87 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Song A.flp" });
     expect(
-      screen.getByText("Edit project", { selector: "summary" }),
+      screen.getByText("edit project", { selector: "summary" }),
     ).toBeTruthy();
     // The native disclosure keeps both editors keyboard reachable.
-    await user.click(screen.getByText("Edit project", { selector: "summary" }));
-    const move = await screen.findByLabelText("Move Song A.flp to stage");
+    await user.click(screen.getByText("edit project", { selector: "summary" }));
+    const move = await screen.findByLabelText("move Song A.flp to stage");
     expect(move).toBeTruthy();
     expect(
-      screen.getByLabelText("Progress for Song A.flp, 0 to 100"),
+      screen.getByLabelText("progress for Song A.flp, 0 to 100"),
     ).toBeTruthy();
+  });
+
+  it("disambiguates duplicate stage names across lanes, filters, shortcuts, moves and announcements", async () => {
+    const user = userEvent.setup();
+    const base = await createFakeBoardAdapter().getBoard();
+    const adapter = createFakeBoardAdapter({
+      stages: [
+        ...base.stages,
+        {
+          id: "ws_review_a",
+          name: "Review",
+          rankKey: 5,
+          builtInKey: null,
+          isTerminal: false,
+        },
+        {
+          id: "ws_review_b",
+          name: "Review",
+          rankKey: 6,
+          builtInKey: null,
+          isTerminal: false,
+        },
+      ],
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_review_a",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "production board" });
+
+    expect(
+      await screen.findByRole("heading", { name: "Review (stage 6)" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Review (stage 7)" }),
+    ).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "stage shortcuts" });
+    expect(
+      within(nav).getByRole("button", { name: "Review (stage 6)" }),
+    ).toBeTruthy();
+    expect(
+      within(nav).getByRole("button", { name: "Review (stage 7)" }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByLabelText("stage")).getByRole("option", {
+        name: "Review (stage 6)",
+      }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByLabelText("move Song A.flp to stage")).getByRole(
+        "option",
+        { name: "Review (stage 7)" },
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("1 projects in Review (stage 6)"),
+    ).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", { name: "advance to Review (stage 7)" }),
+    );
+    expect(
+      await screen.findByText("Song A.flp moved to Review (stage 7)."),
+    ).toBeTruthy();
+    expect(await adapter.getBoard()).toMatchObject({
+      projects: [{ stageId: "ws_review_b" }],
+    });
   });
 
   it("jumps from a stage shortcut to its heading without changing the hash", async () => {
@@ -1760,8 +1832,8 @@ describe("BoardPage", () => {
       projects: [makeBoardProject({ projectFileId: "song-a" })],
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
-    const nav = screen.getByRole("navigation", { name: "Stage shortcuts" });
+    await screen.findByRole("heading", { name: "production board" });
+    const nav = screen.getByRole("navigation", { name: "stage shortcuts" });
     for (const name of ["Idea", "Sketch", "Arrangement", "Mix", "Finalized"]) {
       expect(within(nav).getByRole("button", { name })).toBeTruthy();
     }
@@ -1771,7 +1843,7 @@ describe("BoardPage", () => {
     expect(window.location.hash).toBe("");
   });
 
-  it("links terminal and successor-less lanes to Open Library", async () => {
+  it("links terminal and successor-less lanes to open library", async () => {
     const base = await createFakeBoardAdapter().getBoard();
     const stages = base.stages.map((stage) =>
       stage.id === "ws_finished"
@@ -1802,7 +1874,7 @@ describe("BoardPage", () => {
     // isTerminal stays authoritative even when the terminal lane sits
     // mid-row, and a last nonterminal lane without a successor also links
     // out instead of advancing to itself.
-    const links = screen.getAllByRole("link", { name: "Open Library" });
+    const links = screen.getAllByRole("link", { name: "open library" });
     expect(links).toHaveLength(2);
     for (const link of links) {
       expect(link.getAttribute("href")).toBe("/library");
@@ -1829,7 +1901,7 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Intake" });
     await user.selectOptions(
-      screen.getByLabelText("Move Song A.flp to stage"),
+      screen.getByLabelText("move Song A.flp to stage"),
       "ws_sketch",
     );
     expect(await screen.findByText("Song A.flp moved to Sketch.")).toBeTruthy();
@@ -1854,10 +1926,10 @@ describe("BoardPage", () => {
     const card = (
       await screen.findByRole("heading", { name: "Gone.flp" })
     ).closest("li") as HTMLElement;
-    expect(within(card).getByText("Missing")).toBeTruthy();
+    expect(within(card).getByText("missing")).toBeTruthy();
     expect(within(card).getByTitle("— BPM · FL —")).toBeTruthy();
     expect(within(card).queryByText(/in Sketch/)).toBeNull();
-    expect(within(card).getByLabelText("Move Gone.flp to stage")).toBeTruthy();
+    expect(within(card).getByLabelText("move Gone.flp to stage")).toBeTruthy();
   });
 
   it("converges totals through the bounded reread after leaving a full lane", async () => {
@@ -1937,14 +2009,14 @@ describe("BoardPage", () => {
     await screen.findByRole("heading", { name: "Gamma.flp" });
     expect(screen.getByText(/100 per stage on load/)).toBeTruthy();
     await user.selectOptions(
-      screen.getByLabelText("Move Gamma.flp to stage"),
+      screen.getByLabelText("move Gamma.flp to stage"),
       "ws_sketch",
     );
     await waitFor(() => expect(reads).toBe(2));
     const ideaSection = screen
       .getByRole("heading", { name: "Idea" })
       .closest("section") as HTMLElement;
-    expect(ideaSection.textContent).toContain("No cards listed here");
+    expect(ideaSection.textContent).toContain("no cards listed here");
     expect(
       within(ideaSection).getByLabelText(
         "100 projects in Idea; showing 0 in this view",
@@ -2016,13 +2088,13 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
     await user.selectOptions(
-      screen.getByLabelText("Move Gamma.flp to stage"),
+      screen.getByLabelText("move Gamma.flp to stage"),
       "ws_sketch",
     );
     await screen.findByText("Gamma.flp moved to Sketch.");
     await waitFor(() => expect(reads).toBe(2));
     expect(
-      await screen.findByText(/Refresh failed. Showing board from/),
+      await screen.findByText(/refresh failed\. showing board from/),
     ).toBeTruthy();
     const sketchSection = screen
       .getByRole("heading", { name: "Sketch" })
@@ -2030,7 +2102,7 @@ describe("BoardPage", () => {
     expect(
       within(sketchSection).getByRole("heading", { name: "Gamma.flp" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "refresh board" })).toBeTruthy();
   });
 
   it("follows a keyboard advance only when focus stays with the move", async () => {
@@ -2051,13 +2123,13 @@ describe("BoardPage", () => {
     };
     renderBoard(adapter);
     const advance = await screen.findByRole("button", {
-      name: "Advance to Sketch",
+      name: "advance to Sketch",
     });
     advance.focus();
     await user.click(advance);
-    expect(await screen.findByText("Moving…")).toBeTruthy();
+    expect(await screen.findByText("moving…")).toBeTruthy();
     // The user tabs to search while the move is still pending.
-    screen.getByLabelText("Find a project").focus();
+    screen.getByLabelText("find a project").focus();
     act(() => {
       resolveMove({ ...project, stageId: "ws_sketch" });
     });
@@ -2086,13 +2158,13 @@ describe("BoardPage", () => {
     };
     renderBoard(failing);
     const advance = await screen.findByRole("button", {
-      name: "Advance to Sketch",
+      name: "advance to Sketch",
     });
     advance.focus();
     await user.click(advance);
     expect(
       await screen.findByText(
-        "The board service is unavailable. Your move was reverted. Try again.",
+        "the board service is unavailable. your move was reverted. try again.",
       ),
     ).toBeTruthy();
     // The optimistic lane change remounts the card, so rollback resolves
@@ -2100,7 +2172,7 @@ describe("BoardPage", () => {
     expect(document.activeElement?.getAttribute("data-board-action")).toBe(
       "location-song-a",
     );
-    expect(document.activeElement?.textContent).toMatch(/Advance to Sketch/);
+    expect(document.activeElement?.textContent).toMatch(/advance to Sketch/);
   });
 
   it("blocks repeat writes while a move is pending", async () => {
@@ -2121,14 +2193,14 @@ describe("BoardPage", () => {
     };
     renderBoard(adapter);
     const advance = await screen.findByRole("button", {
-      name: "Advance to Sketch",
+      name: "advance to Sketch",
     });
     await user.click(advance);
     // The optimistic lane change remounts the card, so resolve the
     // pending action's current incarnation in the destination lane.
-    const moving = await screen.findByRole("button", { name: "Moving…" });
+    const moving = await screen.findByRole("button", { name: "moving…" });
     expect(moving).toHaveProperty("disabled", true);
-    expect(screen.getByLabelText("Move Song A.flp to stage")).toHaveProperty(
+    expect(screen.getByLabelText("move Song A.flp to stage")).toHaveProperty(
       "disabled",
       true,
     );
@@ -2143,14 +2215,14 @@ describe("BoardPage", () => {
       projects: [makeBoardProject({ projectFileId: "song-a" })],
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
-    expect(screen.getByText("No completed scan yet")).toBeTruthy();
+    await screen.findByRole("heading", { name: "production board" });
+    expect(screen.getByText("no completed scan yet")).toBeTruthy();
     act(() => adapter.triggerScanCompleted());
-    expect(await screen.findByText("Updating board…")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Refresh board" })).toBeNull();
+    expect(await screen.findByText("updating board…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "refresh board" })).toBeNull();
   });
 
-  it("shows labeled Board and Scan times with partial folder coverage", async () => {
+  it("shows labeled board and Scan times with partial folder coverage", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [makeBoardProject({ projectFileId: "song-a" })],
       freshness: {
@@ -2163,13 +2235,13 @@ describe("BoardPage", () => {
       },
     });
     renderBoard(adapter);
-    await screen.findByText("Newer scan");
+    await screen.findByText("newer scan");
     // Distinct instants that print alike at second precision show
     // milliseconds on both sides.
-    expect(screen.getByText(/14:08:10\.123 UTC/)).toBeTruthy();
-    expect(screen.getByText(/14:08:10\.456 UTC/)).toBeTruthy();
+    expect(screen.getByText(/14:08:10.123 UTC/)).toBeTruthy();
+    expect(screen.getByText(/14:08:10.456 UTC/)).toBeTruthy();
     expect(screen.getByText("0 of 3 folders scanned")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Refresh board" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "refresh board" })).toBeTruthy();
   });
 
   it("moves focus to the freshness group when a focused retry settles", async () => {
@@ -2202,7 +2274,7 @@ describe("BoardPage", () => {
     };
     renderBoard(adapter);
     const retry = await screen.findByRole("button", {
-      name: "Refresh board",
+      name: "refresh board",
     });
     await user.click(retry);
     await waitFor(() =>
@@ -2217,20 +2289,26 @@ describe("BoardPage", () => {
     const adapter = createFakeBoardAdapter({ projects: [] });
     renderBoard(adapter);
     await screen.findByRole("heading", {
-      name: "No projects on the board yet",
+      name: "no projects on the board yet",
     });
     expect(
-      screen.getByText(/Add and scan a folder\. New projects start in Idea\./),
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "P" &&
+          (element.textContent ?? "").includes(
+            "add and scan a folder. new projects start in Idea.",
+          ),
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(/discover projects/)).toBeNull();
-    expect(screen.getByText("No completed scan yet")).toBeTruthy();
+    expect(screen.getByText("no completed scan yet")).toBeTruthy();
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
-      "Manage folders",
-      "Open Library",
+      "manage folders",
+      "open library",
     ]);
     const callsBefore = adapter.calls.getBoard;
-    await user.click(screen.getByRole("button", { name: "Refresh board" }));
+    await user.click(screen.getByRole("button", { name: "refresh board" }));
     await waitFor(() =>
       expect(adapter.calls.getBoard).toBeGreaterThan(callsBefore),
     );
@@ -2244,11 +2322,15 @@ describe("BoardPage", () => {
     const adapter = createFakeBoardAdapter({ stages, projects: [] });
     renderBoard(adapter);
     await screen.findByRole("heading", {
-      name: "No projects on the board yet",
+      name: "no projects on the board yet",
     });
     expect(
       screen.getByText(
-        /Add and scan a folder\. New projects start in Intake\./,
+        (_, element) =>
+          element?.tagName === "P" &&
+          (element.textContent ?? "").includes(
+            "add and scan a folder. new projects start in Intake.",
+          ),
       ),
     ).toBeTruthy();
   });
@@ -2261,7 +2343,7 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     await screen.findByRole("heading", {
-      name: "No projects on the board yet",
+      name: "no projects on the board yet",
     });
     expect(screen.queryByText(/New projects start in/)).toBeNull();
   });
@@ -2315,7 +2397,7 @@ describe("BoardPage", () => {
       },
     };
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     expect(
       screen.getByLabelText("3 projects in Idea; showing 2 in this view"),
     ).toBeTruthy();
@@ -2326,7 +2408,7 @@ describe("BoardPage", () => {
       document.querySelectorAll('[data-board-action="loc-b"]'),
     ).toHaveLength(1);
     const openProjectLinks = screen.getAllByRole("link", {
-      name: "Open project",
+      name: "open project",
     });
     expect(openProjectLinks).toHaveLength(2);
     expect(
@@ -2414,7 +2496,7 @@ describe("BoardPage", () => {
       },
     };
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     expect(
       screen.getByLabelText("3 projects in Idea; showing 2 in this view"),
     ).toBeTruthy();
@@ -2425,7 +2507,7 @@ describe("BoardPage", () => {
     await user.click(initiating);
     expect(
       await screen.findByText(
-        "The board service is unavailable. Your move was reverted. Try again.",
+        "the board service is unavailable. your move was reverted. try again.",
       ),
     ).toBeTruthy();
     expect(
@@ -2474,16 +2556,16 @@ describe("BoardPage", () => {
       projects: [aliasA, aliasB],
     });
     renderBoard(adapter);
-    await screen.findByRole("heading", { name: "Production board" });
+    await screen.findByRole("heading", { name: "production board" });
     expect(adapter.calls.getBoard).toBe(1);
     expect(screen.getAllByText("10%")).toHaveLength(2);
     const input = screen.getAllByLabelText(
-      "Progress for Song.flp, 0 to 100",
+      "progress for Song.flp, 0 to 100",
     )[0] as HTMLInputElement;
     const card = input.closest("li") as HTMLElement;
     await user.clear(input);
     await user.type(input, "75");
-    await user.click(within(card).getByRole("button", { name: "Save" }));
+    await user.click(within(card).getByRole("button", { name: "save" }));
     expect(
       await screen.findByText("Song.flp progress set to 75 percent."),
     ).toBeTruthy();

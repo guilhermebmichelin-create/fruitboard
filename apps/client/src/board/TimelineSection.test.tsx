@@ -70,23 +70,23 @@ describe("TimelineSection", () => {
         ],
       },
     });
-    expect(screen.getByRole("button", { name: "Show history" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show history" }));
+    expect(screen.getByRole("button", { name: "show history" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "show history" }));
     await waitFor(() => {
-      expect(screen.getByText("Progress set to 40%")).toBeTruthy();
+      expect(screen.getByText("progress set to 40%")).toBeTruthy();
     });
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]?.textContent).toContain("Progress set to 40%");
-    expect(items[1]?.textContent).toContain("Moved from Idea to Mix");
-    expect(screen.getByRole("button", { name: "Hide history" })).toBeTruthy();
+    expect(items[0]?.textContent).toContain("progress set to 40%");
+    expect(items[1]?.textContent).toContain("moved from Idea to Mix");
+    expect(screen.getByRole("button", { name: "hide history" })).toBeTruthy();
   });
 
   it("shows an empty state when the project has no history", async () => {
     renderTimeline({});
-    fireEvent.click(screen.getByRole("button", { name: "Show history" }));
+    fireEvent.click(screen.getByRole("button", { name: "show history" }));
     await waitFor(() => {
-      expect(screen.getByText("No history yet.")).toBeTruthy();
+      expect(screen.getByText("no history yet.")).toBeTruthy();
     });
   });
 
@@ -109,20 +109,20 @@ describe("TimelineSection", () => {
         ],
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show history" }));
+    fireEvent.click(screen.getByRole("button", { name: "show history" }));
     await waitFor(() => {
-      expect(screen.getByText("Progress set to 40%")).toBeTruthy();
+      expect(screen.getByText("progress set to 40%")).toBeTruthy();
     });
     expect(
-      screen.getByRole("button", { name: "Show older history" }),
+      screen.getByRole("button", { name: "show older history" }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show older history" }));
+    fireEvent.click(screen.getByRole("button", { name: "show older history" }));
     await waitFor(() => {
-      expect(screen.getByText("Moved from Idea to Mix")).toBeTruthy();
+      expect(screen.getByText("moved from Idea to Mix")).toBeTruthy();
     });
     expect(adapter.calls.getTimeline).toBe(2);
     expect(
-      screen.queryByRole("button", { name: "Show older history" }),
+      screen.queryByRole("button", { name: "show older history" }),
     ).toBeNull();
   });
 
@@ -148,16 +148,16 @@ describe("TimelineSection", () => {
         stageNameOf={stageNameOf}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Show history" }));
+    fireEvent.click(screen.getByRole("button", { name: "show history" }));
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain(
-        "History could not be loaded.",
+        "history could not be loaded.",
       );
     });
     fails = false;
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "try again" }));
     await waitFor(() => {
-      expect(screen.getByText("No history yet.")).toBeTruthy();
+      expect(screen.getByText("no history yet.")).toBeTruthy();
     });
   });
 });

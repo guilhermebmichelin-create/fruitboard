@@ -39,14 +39,14 @@ export function TimelineSection({
         }}
       >
         <AppIcon icon={History} size="small" />
-        Show history
+        show history
       </button>
     );
   }
 
   return (
     <section
-      aria-label={`History for ${fileName}`}
+      aria-label={`history for ${fileName}`}
       className="board-timeline"
       id={sectionId}
     >
@@ -61,35 +61,35 @@ export function TimelineSection({
         }}
       >
         <AppIcon icon={History} size="small" />
-        Hide history
+        hide history
       </button>
       {state.kind === "loading" && (
         <p className="board-hint" role="status">
-          Loading history…
+          loading history…
         </p>
       )}
       {state.kind === "error" && (
         <div className="board-timeline__error">
-          <p role="alert">History could not be loaded. No changes were made.</p>
+          <p role="alert">history could not be loaded. no changes were made.</p>
           <button
             className="board-clear"
             type="button"
             onClick={timeline.retry}
           >
-            Try again
+            try again
           </button>
         </div>
       )}
       {state.kind === "ready" && (
         <>
           {state.events.length === 0 ? (
-            <p className="board-hint">No history yet.</p>
+            <p className="board-hint">no history yet.</p>
           ) : (
             <ol className="board-timeline__list">
               {state.events.map((event) => (
                 <li className="board-timeline__item" key={event.id}>
                   <p className="board-timeline__sentence">
-                    {describeTimelineEvent(event, stageNameOf)}
+                    <bdi>{describeTimelineEvent(event, stageNameOf)}</bdi>
                   </p>
                   <p className="board-timeline__time">
                     <time dateTime={event.occurredAt}>
@@ -102,7 +102,7 @@ export function TimelineSection({
           )}
           {state.refreshError && (
             <p className="board-timeline__error-line" role="alert">
-              Older history could not be loaded.
+              older history could not be loaded.
             </p>
           )}
           {state.hasMore && (
@@ -112,7 +112,7 @@ export function TimelineSection({
               type="button"
               onClick={timeline.loadMore}
             >
-              {state.loadingMore ? "Loading…" : "Show older history"}
+              {state.loadingMore ? "loading…" : "show older history"}
             </button>
           )}
         </>

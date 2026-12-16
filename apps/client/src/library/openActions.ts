@@ -22,10 +22,10 @@ export type OpenDisabledReason =
 
 export const OPEN_DISABLED_COPY = {
   missing:
-    "The project file is missing, so it cannot be opened. The Library record is kept until a later scan finds the file again.",
+    "the project file is missing, so it cannot be opened. the library record is kept until a later scan finds the file again.",
   ineligible:
-    "Open actions are available when this project comes from an enabled scan root.",
-  unavailable: "Open actions are unavailable in this version of Fruitboard.",
+    "open actions are available when this project comes from an enabled scan root.",
+  unavailable: "open actions are unavailable in this version of Fruitboard.",
 } as const;
 
 export function useProjectOpenActions({
@@ -131,18 +131,18 @@ export function openActionErrorMessage(
 ): string {
   switch (code) {
     case "not_found":
-      return "The project file was not found. Nothing was deleted; the Library record is kept.";
+      return "the project file was not found. nothing was deleted; the library record is kept.";
     case "unsupported":
       return action === "flStudio"
-        ? "No application is associated with .flp files. Associate .flp files with FL Studio in Windows Settings, then try again."
-        : "Opening the containing folder is not supported here.";
+        ? "no application is associated with .flp files. associate .flp files with FL Studio in Windows Settings, then try again."
+        : "opening the containing folder is not supported here.";
     case "access_denied":
       return "Fruitboard could not verify this file inside its scan root, so nothing was opened.";
     case "conflict":
-      return "The file changed since it was scanned. Refresh details before trying again.";
+      return "the file changed since it was scanned. refresh details before trying again.";
     case "unavailable":
-      return "Opening is temporarily unavailable. Try again.";
+      return "opening is temporarily unavailable. try again.";
     default:
-      return "Fruitboard could not open this safely. Refresh details before trying again.";
+      return "Fruitboard could not open this safely. refresh details before trying again.";
   }
 }

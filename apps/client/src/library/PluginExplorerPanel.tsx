@@ -43,7 +43,7 @@ export function PluginExplorerPanel({
       <div className="library-results__heading">
         <div>
           <h2 tabIndex={-1} id="plugin-explorer-title">
-            Plugin Explorer
+            plugin explorer
           </h2>
         </div>
         <button
@@ -53,12 +53,12 @@ export function PluginExplorerPanel({
           aria-controls="plugin-explorer-body"
           onClick={() => setOpen(!open)}
         >
-          {open ? "Close Plugin Explorer" : "Open Plugin Explorer"}
+          {open ? "close plugin explorer" : "open plugin explorer"}
         </button>
       </div>
       <p>
-        Find saved plugin names across <bdi>{channelLabel(rootLabel)}</bdi>.
-        Matching counts refer to Library file entries; copies and repeated
+        find saved plugin names across <bdi>{channelLabel(rootLabel)}</bdi>.
+        matching counts refer to library file entries; copies and repeated
         references are kept.
       </p>
       {open && (
@@ -68,7 +68,7 @@ export function PluginExplorerPanel({
             className="library-button library-button--secondary"
             onClick={() => setRefresh(refresh + 1)}
           >
-            Refresh Plugin Explorer
+            refresh plugin explorer
           </button>
           <ExplorerResult
             key={`${rootId}:${sourceSnapshotId}:${refresh}`}
@@ -114,32 +114,32 @@ function ExplorerResult({
   if (response === null || response.adapter !== adapter)
     return (
       <p role="status" aria-busy="true">
-        Loading saved plugin references…
+        loading saved plugin references…
       </p>
     );
   if (response.data === null)
     return (
       <p role="alert">
-        Plugin Explorer could not be read. Refresh to try again.
+        plugin explorer could not be read. refresh to try again.
       </p>
     );
   if (response.data.rootId !== rootId)
     return (
       <p role="alert">
-        Plugin Explorer could not be read. Refresh to try again.
+        plugin explorer could not be read. refresh to try again.
       </p>
     );
   if (response.data.state === "limited")
     return (
       <p role="status">
-        This folder exceeds the supported Explorer query budget. No partial
-        totals or matching lists are shown. Choose a smaller scan root.
+        this folder exceeds the supported explorer query budget. no partial
+        totals or matching lists are shown. choose a smaller scan root.
       </p>
     );
   if (response.data.state !== "ready")
     return (
       <p role="status">
-        Plugin Explorer is unavailable for this folder or app version. An
+        plugin explorer is unavailable for this folder or app version. an
         enabled local folder with saved analysis is required.
       </p>
     );
@@ -176,20 +176,20 @@ function ReadyExplorer({
     <>
       <p role="status">
         {data.groups.length} exact saved plugin groups across {current} of{" "}
-        {data.entries.length} Library entries. {data.referenceCount} references,
+        {data.entries.length} library entries. {data.referenceCount} references,
         including {data.unnamedReferenceCount} without a usable name.
       </p>
       <p>
-        Only current saved top-level references are included. Nested plugins may
-        be omitted. Plugin installation and availability have not been checked.
-        Refresh reads saved results; it does not analyze files.
+        only current saved top-level references are included. nested plugins may
+        be omitted. plugin installation and availability have not been checked.
+        refresh reads saved results; it does not analyze files.
       </p>
       {data.entries.length === 0 ? (
-        <p>No committed Library entries in this folder yet.</p>
+        <p>no committed library entries in this folder yet.</p>
       ) : (
         <>
           <label className="plugin-explorer__search">
-            Search saved plugin names, classes or vendors
+            search saved plugin names, classes or vendors
             <input
               type="search"
               maxLength={4095}
@@ -201,19 +201,19 @@ function ReadyExplorer({
             />
           </label>
           <p role="status">
-            Showing {Math.min(visible, filtered.length)} of {filtered.length}{" "}
+            showing {Math.min(visible, filtered.length)} of {filtered.length}{" "}
             matching groups.
           </p>
           {filtered.length === 0 && (
             <p>
               {data.groups.length === 0
-                ? "No named plugin references in current saved results. This does not prove these projects use no plugins."
-                : "No saved plugin groups match this search."}
+                ? "no named plugin references in current saved results. this does not prove these projects use no plugins."
+                : "no saved plugin groups match this search."}
             </p>
           )}
           <ul
             className="plugin-explorer__groups"
-            aria-label="Saved plugin groups"
+            aria-label="saved plugin groups"
           >
             {filtered.slice(0, visible).map((group) => (
               <PluginGroup
@@ -231,17 +231,17 @@ function ReadyExplorer({
               type="button"
               onClick={() => setVisible(visible + 20)}
             >
-              Show more plugin groups
+              show more plugin groups
             </button>
           )}
           <section
-            aria-label="Plugin analysis coverage"
+            aria-label="plugin analysis coverage"
             className="plugin-explorer__coverage"
           >
-            <h3>Coverage gaps</h3>
+            <h3>coverage gaps</h3>
             {gaps.length === 0 ? (
               <p>
-                Every entry has current saved plugin-reference information. This
+                every entry has current saved plugin-reference information. this
                 is still top-level saved coverage, not complete plugin
                 discovery.
               </p>
@@ -249,7 +249,7 @@ function ReadyExplorer({
               <>
                 <p>
                   {gaps.length} entries have missing or incomplete plugin
-                  information. Missing results and unnamed references are not
+                  information. missing results and unnamed references are not
                   counted as named matches.
                 </p>
                 <ul>
@@ -263,7 +263,7 @@ function ReadyExplorer({
                   ))}
                 </ul>
                 <p>
-                  Showing {Math.min(gapVisible, gaps.length)} of {gaps.length}{" "}
+                  showing {Math.min(gapVisible, gaps.length)} of {gaps.length}{" "}
                   coverage gaps.
                 </p>
                 {gaps.length > gapVisible && (
@@ -272,7 +272,7 @@ function ReadyExplorer({
                     className="library-button library-button--secondary"
                     onClick={() => setGapVisible(gapVisible + 20)}
                   >
-                    Show more coverage gaps
+                    show more coverage gaps
                   </button>
                 )}
               </>
@@ -281,8 +281,8 @@ function ReadyExplorer({
         </>
       )}
       <p className="project-plugins__note">
-        Exact spelling and saved extraction or inference are kept separate.
-        Control characters are displayed as escape codes. Counts describe the
+        exact spelling and saved extraction or inference are kept separate.
+        control characters are displayed as escape codes. counts describe the
         saved results when this view was read.
       </p>
     </>
@@ -314,9 +314,9 @@ function PluginGroup({
         {group.referenceCount === 1 ? "reference" : "references"}
       </p>
       <dl className="project-details__facts">
-        <PluginField label="Name" detail={group.plugin.name} />
-        <PluginField label="Saved class" detail={group.plugin.className} />
-        <PluginField label="Vendor" detail={group.plugin.vendor} />
+        <PluginField label="name" detail={group.plugin.name} />
+        <PluginField label="saved class" detail={group.plugin.className} />
+        <PluginField label="vendor" detail={group.plugin.vendor} />
       </dl>
       <button
         type="button"
@@ -325,14 +325,14 @@ function PluginGroup({
         aria-controls={`plugin-matches-${id}`}
         onClick={() => setOpen(!open)}
       >
-        {open ? "Hide" : "Show"} matching entries for{" "}
-        {channelLabel(group.plugin.name.value ?? "")}
+        {open ? "hide" : "show"} matching entries for{" "}
+        <bdi>{channelLabel(group.plugin.name.value ?? "")}</bdi>
       </button>
       {open && (
         <div id={`plugin-matches-${id}`}>
           <ul
             className="plugin-explorer__matches"
-            aria-label={`Matching entries for ${channelLabel(group.plugin.name.value ?? "")}`}
+            aria-label={`matching entries for ${channelLabel(group.plugin.name.value ?? "")}`}
           >
             {group.matches.slice(0, visible).map((match) => {
               const entry = entries.get(match.locationId);
@@ -357,7 +357,7 @@ function PluginGroup({
             })}
           </ul>
           <p>
-            Showing {Math.min(visible, group.matches.length)} of{" "}
+            showing {Math.min(visible, group.matches.length)} of{" "}
             {group.matches.length} matching entries.
           </p>
           {group.matches.length > visible && (
@@ -366,7 +366,7 @@ function PluginGroup({
               className="library-button library-button--secondary"
               onClick={() => setVisible(visible + 20)}
             >
-              Show more matching entries
+              show more matching entries
             </button>
           )}
         </div>

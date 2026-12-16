@@ -125,20 +125,20 @@ export function parseProjectPatternNotes(
 
 export const NOTE_COUNT_REASONS = {
   not_saved:
-    "Note counts were not saved with this result. A new analysis is needed to add them.",
-  not_advertised: "The parser did not include note counts in this result.",
+    "note counts were not saved with this result. a new analysis is needed to add them.",
+  not_advertised: "the parser did not include note counts in this result.",
   no_stored_patterns:
-    "Saved note count is unknown; no pattern data was stored.",
+    "saved note count is unknown; no pattern data was stored.",
   no_stored_notes:
-    "Saved note count is unknown; no note data was stored for this pattern.",
+    "saved note count is unknown; no note data was stored for this pattern.",
   unverified_build:
-    "Note counts are not verified for this saved FL Studio build.",
+    "note counts are not verified for this saved FL Studio build.",
   unverified_layout:
-    "Saved note count is unavailable because the note layout is not verified.",
+    "saved note count is unavailable because the note layout is not verified.",
   multiple_payloads:
-    "Saved note count is unavailable because multiple note payloads were stored for this pattern.",
+    "saved note count is unavailable because multiple note payloads were stored for this pattern.",
   unverified_binding:
-    "Saved note counts are unavailable because the note data could not be safely matched to patterns.",
+    "saved note counts are unavailable because the note data could not be safely matched to patterns.",
   limit_exceeded:
-    "Saved note counts are unavailable because the supported note-record limit was exceeded.",
+    "saved note counts are unavailable because the supported note-record limit was exceeded.",
 } as const;

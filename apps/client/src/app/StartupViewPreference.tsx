@@ -12,10 +12,10 @@ import {
 } from "../platform/contracts";
 
 const labels: Readonly<Record<StartupView, string>> = {
-  home: "Home",
-  library: "Library",
-  board: "Board",
-  preferences: "Preferences",
+  home: "home",
+  library: "library",
+  board: "board",
+  preferences: "preferences",
 };
 
 type LoadState =
@@ -112,9 +112,9 @@ export function StartupViewPreference({
         aria-labelledby="startup-view-title"
         className="preferences-card preference-state"
       >
-        <h2 id="startup-view-title">Startup view</h2>
+        <h2 id="startup-view-title">startup view</h2>
         <p aria-live="polite" role="status">
-          Loading your preference…
+          loading your preference…
         </p>
       </section>
     );
@@ -127,8 +127,8 @@ export function StartupViewPreference({
         className="preferences-card preference-state preference-state--error"
       >
         <div role="alert">
-          <h2 id="startup-view-error-title">Startup preference unavailable</h2>
-          <p>Your existing preference was not changed.</p>
+          <h2 id="startup-view-error-title">startup preference unavailable</h2>
+          <p>your existing preference was not changed.</p>
         </div>
         <button
           className="preference-button"
@@ -139,7 +139,7 @@ export function StartupViewPreference({
           }}
           type="button"
         >
-          Try again
+          try again
         </button>
       </section>
     );
@@ -154,7 +154,7 @@ export function StartupViewPreference({
     >
       <div className="section-heading section-heading--compact">
         <div>
-          <h2 id="startup-view-title">Startup view</h2>
+          <h2 id="startup-view-title">startup view</h2>
         </div>
       </div>
 
@@ -164,7 +164,7 @@ export function StartupViewPreference({
         onSubmit={(event) => void save(event)}
       >
         <div className="preference-field">
-          <label htmlFor="startup-view">Open Fruitboard on</label>
+          <label htmlFor="startup-view">open Fruitboard on</label>
           <select
             disabled={saveState === "saving"}
             id="startup-view"
@@ -184,18 +184,18 @@ export function StartupViewPreference({
           disabled={!changed || saveState === "saving"}
           type="submit"
         >
-          {saveState === "saving" ? "Saving…" : "Save preference"}
+          {saveState === "saving" ? "saving…" : "save preference"}
         </button>
       </form>
       <p className="preference-hint">
         {loadState.saved === "home"
-          ? "Home is the default startup view."
+          ? "home is the default startup view."
           : `Fruitboard currently starts on ${labels[loadState.saved]}.`}
       </p>
 
       {saveState === "saved" && (
         <p aria-live="polite" className="preference-message" role="status">
-          Startup view saved.
+          startup view saved.
         </p>
       )}
       {saveState === "error" && (
@@ -203,7 +203,7 @@ export function StartupViewPreference({
           className="preference-message preference-message--error"
           role="alert"
         >
-          Fruitboard could not save this preference. Try again.
+          Fruitboard could not save this preference. try again.
         </p>
       )}
     </section>

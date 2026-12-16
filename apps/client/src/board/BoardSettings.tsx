@@ -11,7 +11,7 @@ import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { LibraryAdapterError } from "../library/contracts";
 import {
   BOARD_STAGE_NAME_MAX_LENGTH,
-  displayBoardStageName,
+  displayBoardStageLabel,
   type BoardAdapter,
   type BoardProject,
   type BoardStage,
@@ -41,16 +41,16 @@ type RenameState =
 function actionErrorMessage(error: unknown, deleting: boolean): string {
   if (error instanceof LibraryAdapterError) {
     if (error.code === "conflict" && deleting) {
-      return "This stage still has projects on the board. Choose a replacement stage and try again.";
+      return "this stage still has projects on the board. choose a replacement stage and try again.";
     }
     if (error.code === "conflict") {
-      return "The board stages changed. Reopen Preferences and try again.";
+      return "the board stages changed. reopen preferences and try again.";
     }
     if (error.code === "not_found") {
-      return "That stage is no longer available. Reopen Preferences to confirm.";
+      return "that stage is no longer available. reopen preferences to confirm.";
     }
   }
-  return "Fruitboard could not save that change. Try again.";
+  return "Fruitboard could not save that change. try again.";
 }
 
 /** Limits by code point, matching the storage/desktop validators (the HTML
@@ -67,9 +67,9 @@ function BoardSettingsUnavailable() {
       data-board-stages-state="unavailable"
     >
       <div>
-        <h2 id="board-stages-unavailable-title">Board stages</h2>
+        <h2 id="board-stages-unavailable-title">board stages</h2>
         <p>
-          The board stage settings need the desktop adapter. The built-in stages
+          the board stage settings need the desktop adapter. the built-in stages
           keep their current names and order.
         </p>
       </div>
@@ -183,9 +183,9 @@ function ConnectedBoardSettings({
         aria-labelledby="board-stages-title"
         className="preferences-card settings-module preference-state"
       >
-        <h2 id="board-stages-title">Board stages</h2>
+        <h2 id="board-stages-title">board stages</h2>
         <p aria-live="polite" role="status">
-          Loading your board stages…
+          loading your board stages…
         </p>
       </section>
     );
@@ -198,11 +198,11 @@ function ConnectedBoardSettings({
         className="preferences-card settings-module preference-state preference-state--error"
       >
         <div role="alert">
-          <h2 id="board-stages-error-title">Board stages unavailable</h2>
-          <p>Your board stages were not changed.</p>
+          <h2 id="board-stages-error-title">board stages unavailable</h2>
+          <p>your board stages were not changed.</p>
         </div>
         <button className="preference-button" onClick={retry} type="button">
-          Try again
+          try again
         </button>
       </section>
     );
@@ -225,32 +225,23 @@ function ConnectedBoardSettings({
   }
   const busy = actionState.kind === "working";
   const onlyStage = stages.length <= 1;
-  const nameCounts = new Map<string, number>();
-  for (const stage of stages) {
-    const display = displayBoardStageName(stage);
-    nameCounts.set(display, (nameCounts.get(display) ?? 0) + 1);
-  }
   // Duplicate stage names stay allowed; disambiguate controls by position.
   // Writes and keys keep raw ids; only labels use the display name.
-  const stageLabel = (stage: BoardStage): string => {
-    const display = displayBoardStageName(stage);
-    if ((nameCounts.get(display) ?? 0) <= 1) return display;
-    const index = stages.findIndex((candidate) => candidate.id === stage.id);
-    return `${display} (stage ${index + 1})`;
-  };
+  const stageLabel = (stage: BoardStage): string =>
+    displayBoardStageLabel(stage, stages);
 
   const addStage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = newName.trim();
     if (busy || name === "") return;
     const restoreFocus = prepareFocus();
-    setActionState({ kind: "working", action: "Adding the stage…" });
+    setActionState({ kind: "working", action: "adding the stage…" });
     try {
       const updated = await adapter.createStage(name);
       if (!mounted.current) return;
       setNewName("");
       applyStages(updated);
-      setActionState({ kind: "notice", message: "Stage added." });
+      setActionState({ kind: "notice", message: "stage added." });
     } catch (error) {
       if (mounted.current) {
         setActionState({
@@ -267,7 +258,7 @@ function ConnectedBoardSettings({
     const name = draft.trim();
     if (busy || name === "" || name === stage.name) return;
     const restoreFocus = prepareFocus();
-    setActionState({ kind: "working", action: "Saving the name…" });
+    setActionState({ kind: "working", action: "saving the name…" });
     let succeeded = false;
     try {
       const updated = await adapter.renameStage(stage.id, name);
@@ -275,7 +266,7 @@ function ConnectedBoardSettings({
       if (!mounted.current) return;
       setRenameState({ kind: "closed" });
       applyStages(updated);
-      setActionState({ kind: "notice", message: "Stage name saved." });
+      setActionState({ kind: "notice", message: "stage name saved." });
     } catch (error) {
       if (mounted.current) {
         setActionState({
@@ -311,7 +302,7 @@ function ConnectedBoardSettings({
     orderedIds[index] = swapping;
     orderedIds[target] = moving;
     const restoreFocus = prepareFocus();
-    setActionState({ kind: "working", action: "Moving the stage…" });
+    setActionState({ kind: "working", action: "moving the stage…" });
     let succeeded = false;
     try {
       const updated = await adapter.reorderStages(orderedIds);
@@ -320,7 +311,7 @@ function ConnectedBoardSettings({
       applyStages(updated);
       setActionState({
         kind: "notice",
-        message: `${displayBoardStageName(stage)} moved to position ${target + 1} of ${stages.length}.`,
+        message: `${stageLabel(stage)} moved to position ${target + 1} of ${stages.length}.`,
       });
     } catch (error) {
       if (mounted.current) {
@@ -370,7 +361,7 @@ function ConnectedBoardSettings({
   const confirmDelete = async (stage: BoardStage) => {
     const replacement = replacementId === "" ? null : replacementId;
     const restoreFocus = prepareFocus();
-    setActionState({ kind: "working", action: "Deleting the stage…" });
+    setActionState({ kind: "working", action: "deleting the stage…" });
     let succeeded = false;
     try {
       const updated = await adapter.deleteStage(stage.id, replacement);
@@ -405,7 +396,7 @@ function ConnectedBoardSettings({
             ),
         };
       });
-      setActionState({ kind: "notice", message: "Stage deleted." });
+      setActionState({ kind: "notice", message: "stage deleted." });
     } catch (error) {
       if (mounted.current) {
         setActionState({
@@ -429,11 +420,11 @@ function ConnectedBoardSettings({
     >
       <div className="section-heading section-heading--compact">
         <div>
-          <h2 id="board-stages-title">Board stages</h2>
+          <h2 id="board-stages-title">board stages</h2>
         </div>
         <p>
-          Rename, reorder, add, or delete the columns shown on the Production
-          board. Deleting a stage with projects moves those projects to the
+          rename, reorder, add, or delete the columns shown on the production
+          board. deleting a stage with projects moves those projects to the
           replacement stage you choose.
         </p>
       </div>
@@ -456,7 +447,7 @@ function ConnectedBoardSettings({
                     }}
                   >
                     <label htmlFor={`board-stage-name-${stage.id}`}>
-                      Stage name
+                      stage name
                     </label>
                     <input
                       disabled={busy}
@@ -486,7 +477,7 @@ function ConnectedBoardSettings({
                         }
                         type="submit"
                       >
-                        Save name
+                        save name
                       </button>
                       <button
                         className="preference-button preference-button--secondary"
@@ -494,13 +485,15 @@ function ConnectedBoardSettings({
                         onClick={() => cancelRename(stage)}
                         type="button"
                       >
-                        Cancel
+                        cancel
                       </button>
                     </div>
                   </form>
                 ) : (
                   <>
-                    <strong>{displayBoardStageName(stage)}</strong>
+                    <strong>
+                      <bdi>{stageLabel(stage)}</bdi>
+                    </strong>
                     <div className="board-stage-meta">
                       <span className="scan-roots-item__status">
                         {count === 1
@@ -509,12 +502,12 @@ function ConnectedBoardSettings({
                       </span>
                       {stage.builtInKey !== null && (
                         <span className="scan-roots-item__status">
-                          Built-in
+                          built-in
                         </span>
                       )}
                       {stage.isTerminal && (
                         <span className="scan-roots-item__status">
-                          Terminal
+                          terminal
                         </span>
                       )}
                     </div>
@@ -526,13 +519,22 @@ function ConnectedBoardSettings({
                 {isConfirmingDelete ? (
                   <div className="board-stage-delete">
                     <p>
-                      {count > 0
-                        ? `${displayBoardStageName(stage)} has ${count === 1 ? "1 project" : `${count} projects`} on the board. Move ${count === 1 ? "it" : "them"} to another stage to delete this stage.`
-                        : `Delete ${displayBoardStageName(stage)}? This cannot be undone.`}
+                      {count > 0 ? (
+                        <>
+                          <bdi>{stageLabel(stage)}</bdi>
+                          {` has ${count === 1 ? "1 project" : `${count} projects`} on the board. move ${count === 1 ? "it" : "them"} to another stage to delete this stage.`}
+                        </>
+                      ) : (
+                        <>
+                          {"delete "}
+                          <bdi>{stageLabel(stage)}</bdi>
+                          {"? this cannot be undone."}
+                        </>
+                      )}
                     </p>
                     <div className="preference-field">
                       <label htmlFor={`board-stage-replacement-${stage.id}`}>
-                        Move projects to
+                        move projects to
                       </label>
                       <select
                         disabled={busy}
@@ -543,7 +545,7 @@ function ConnectedBoardSettings({
                         ref={replacementSelectReference}
                         value={replacementId}
                       >
-                        <option value="">No replacement</option>
+                        <option value="">no replacement</option>
                         {stages
                           .filter((candidate) => candidate.id !== stage.id)
                           .map((candidate) => (
@@ -555,29 +557,29 @@ function ConnectedBoardSettings({
                     </div>
                     <div className="scan-roots-item__actions">
                       <button
-                        aria-label={`Delete stage ${stageLabel(stage)}`}
+                        aria-label={`delete stage ${stageLabel(stage)}`}
                         className="preference-button"
                         disabled={busy || (count > 0 && replacementId === "")}
                         onClick={() => void confirmDelete(stage)}
                         type="button"
                       >
-                        Delete stage
+                        delete stage
                       </button>
                       <button
-                        aria-label={`Keep ${stageLabel(stage)}`}
+                        aria-label={`keep ${stageLabel(stage)}`}
                         className="preference-button preference-button--secondary"
                         disabled={busy}
                         onClick={() => cancelDelete(stage)}
                         type="button"
                       >
-                        Keep
+                        keep
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="scan-roots-item__actions">
                     <button
-                      aria-label={`Move up ${stageLabel(stage)}`}
+                      aria-label={`move up ${stageLabel(stage)}`}
                       className="preference-button preference-button--secondary"
                       disabled={busy || index === 0}
                       onClick={() => void moveStage(stage, -1)}
@@ -591,10 +593,10 @@ function ConnectedBoardSettings({
                       type="button"
                     >
                       <AppIcon icon={ArrowUp} size="small" />
-                      Move up
+                      move up
                     </button>
                     <button
-                      aria-label={`Move down ${stageLabel(stage)}`}
+                      aria-label={`move down ${stageLabel(stage)}`}
                       className="preference-button preference-button--secondary"
                       disabled={busy || index + 1 >= stages.length}
                       onClick={() => void moveStage(stage, 1)}
@@ -611,12 +613,12 @@ function ConnectedBoardSettings({
                       type="button"
                     >
                       <AppIcon icon={ArrowDown} size="small" />
-                      Move down
+                      move down
                     </button>
                     {!isRenaming && (
                       <>
                         <button
-                          aria-label={`Rename ${stageLabel(stage)}`}
+                          aria-label={`rename ${stageLabel(stage)}`}
                           className="preference-button preference-button--secondary"
                           disabled={busy}
                           onClick={() => {
@@ -640,10 +642,10 @@ function ConnectedBoardSettings({
                           }}
                           type="button"
                         >
-                          Rename
+                          rename
                         </button>
                         <button
-                          aria-label={`Delete ${stageLabel(stage)}`}
+                          aria-label={`delete ${stageLabel(stage)}`}
                           className="preference-button preference-button--secondary"
                           disabled={busy || onlyStage}
                           onClick={() => openDelete(stage)}
@@ -659,7 +661,7 @@ function ConnectedBoardSettings({
                           }}
                           type="button"
                         >
-                          Delete
+                          delete
                         </button>
                       </>
                     )}
@@ -673,7 +675,7 @@ function ConnectedBoardSettings({
 
       {onlyStage && (
         <p className="preference-hint" role="status">
-          Keep at least one stage on the board.
+          keep at least one stage on the board.
         </p>
       )}
 
@@ -682,7 +684,7 @@ function ConnectedBoardSettings({
         onSubmit={(event) => void addStage(event)}
       >
         <div className="preference-field">
-          <label htmlFor="board-stage-new-name">New stage name</label>
+          <label htmlFor="board-stage-new-name">new stage name</label>
           <input
             disabled={busy}
             id="board-stage-new-name"
@@ -698,11 +700,11 @@ function ConnectedBoardSettings({
           type="submit"
         >
           <AppIcon icon={Plus} size="small" />
-          Add stage
+          add stage
         </button>
       </form>
       <p className="preference-hint">
-        New stages start at the end of the board. Use Move up to place a stage
+        new stages start at the end of the board. use move up to place a stage
         earlier.
       </p>
 
