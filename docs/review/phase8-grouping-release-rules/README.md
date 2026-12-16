@@ -3,6 +3,36 @@
 Status: **Decision prep only - owner decisions P8-D1 through P8-D17 are
 recorded on 15 December 2026; no code, schema, or migration changes.**
 
+## Owner decisions 2026-12-16 (annotation; original text below unchanged)
+
+Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
+
+- Phase renumber (RM-3): this "Phase 8" scope is now Phase 9 (directory
+  name unchanged). P8-D1 through P8-D17 and the release completion
+  sub-items stand; the decisions below add to them.
+- Archive (RL-4/BW-1a/BW-1b): an archived album disappears from active
+  release views and Board album filters, goes to Archive, is
+  unarchivable, and is excluded from active readiness totals; inside
+  Archive it may show readiness normally.
+- Pointers (RL-5): durable user-chosen pointers (current/master FLP per
+  logical project, final export per project, chosen album version per
+  release track); never inferred from mtime or filename; "Make current"
+  persists.
+- Branching (RL-6): copy user-authored current state including current
+  journal text and revisions; immutable observed activity history stays
+  scoped to the source; an album-track branch enters the same album as a
+  version under P8-D5.
+- First slice (RL-2a/RL-2b/RL-2c/RL-8): title plus kind only; release
+  notes are plain text with a stated v1 bound (bound value open); track
+  numbers are automatic 1..N from order with stable rank; Album, Genre,
+  and Tags stay separate typed user-facing concepts.
+- Covers (RL-9a/RL-9b/LP-8): cover validation is advisory guidance, not
+  an upload block; no Apple-first 4000x4000 export mention; no opt-in
+  fix/conversion flow for v1. Reconciled with the streaming standards
+  record as an annotation; that record is not rewritten here.
+- Releases tab (RL-1): deferred to the Astra batch; not decided here.
+
 Date: 15 December 2026. Updated 15 December 2026 with the owner's voice-call
 decisions on Kanban Board filters, per-project album/genre flags, and cover and
 notes rules. Source baseline: `origin/main` at `e9138e3f` (PR #510 export

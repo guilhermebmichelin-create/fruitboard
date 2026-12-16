@@ -200,9 +200,13 @@ owner-approved policy is:
 - Require pull requests before merging; no direct pushes to `main`, including
   by the administrator (enforcement applies to admins).
 - Require the status checks `docs-policy`, `client`, `rust-portable`,
-  `migration`, `windows-foundation`, `security`, `windows-packaging-smoke`,
-  `enumeration-windows`, `filesystem-watcher-windows`, and
-  `scan-execution-windows` to pass with branches up to date before merge.
+  `migration`, `flp-parser-portable`, `windows-foundation`, `security`,
+  `windows-packaging-smoke`, `enumeration-windows`,
+  `filesystem-watcher-windows`, and `scan-execution-windows` to pass with
+  branches up to date before merge. Owner decision 2026-12-16 (RM-9) promotes
+  `flp-parser-portable` to a required check on `main`; see the Foundation
+  checks table below and
+  [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 - Require squash merges for one-concept PRs, matching the existing
   branch/commit convention, and keep linear history.
 - Disallow force pushes and branch deletion on `main`.
@@ -620,15 +624,22 @@ install, native launch/exit, sidecar, data-preservation, reinstall, and uninstal
 behavior without claiming an interactive desktop. The complete local equivalent
 is `pnpm.cmd smoke:windows:foundation`, which additionally proves WebView2
 inspection, audio capability signals, timings, and graceful window close. Of
-the ten always-present Foundation CI jobs, nine plus this smoke are the ten
-checks required by the working agreement and restored branch protection;
-`flp-parser-portable` runs on every pull
-request as an additional always-present job and is deliberately not yet a
-required context. Promotion is an owner decision after the current open
-pull-request wave merges, because a newly required context blocks every pull
-request head that predates the job.
+the ten always-present Foundation CI jobs, all ten plus this smoke are the
+eleven checks required by the working agreement and restored branch
+protection. Owner decision 2026-12-16 (RM-9): `flp-parser-portable` is a
+required check on `main` (implemented 2026-12-16). A newly required context
+blocks every pull request head that predates the job; that cost is accepted
+by the same owner decision.
 
 ### Release workflow
+
+Owner decision 2026-12-16 (RM-7): the first public release is
+Windows-only (supported Windows 10 and 11); no Mac/Linux promises and no
+macOS/Linux phase on the roadmap. Signed installer and SBOM are deferred.
+Security response is an in-app bug-report channel (security, interface,
+any problem) with no fix-time promise. Auto-updates are not promised;
+feasibility is unknown and stays a future-phase exploration. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 - Trigger only from an approved version tag/manual protected environment.
 - Re-run locked tests, build the parser, generate SBOM, build Tauri installers,

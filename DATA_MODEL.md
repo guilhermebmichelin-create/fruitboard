@@ -2,6 +2,42 @@
 
 Status: **Accepted logical baseline; Phase 2 execution foundation is shipped**
 
+## Owner decisions 2026-12-16
+
+Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This section
+annotates; it does not rewrite the schema below.
+
+- Phase renumber (RM-3): a new performance phase 7 is inserted after Phase
+  6. Former Phases 7-13 are now Phases 8-14. In-file "Phase 7" export
+  references below mean the audio-exports phase (now Phase 8), and
+  "Phase 11" sync references below mean the sync phase (now Phase 12).
+  Display numbers will be renamed in a follow-up; no table or migration
+  changes here.
+- Archive (BW-1a/BW-1b/RL-4): archived projects disappear from default
+  active Board lanes and Library results, with a separate Archive view and
+  counts kept separate from active totals. Archive is a reversible flag,
+  distinct from disposition (`normal`/`abandoned`/`deprecated`, BW-2) and
+  from the protected built-in Finalized stage (BW-3).
+- Journal (LP-5): entries can be deleted; revision history is kept for the
+  user and can also be deleted from history.
+- Releases (RL-2a/RL-2b/RL-2c/RL-5/RL-6/RL-8): first slice is title plus
+  kind only; notes are plain text with a stated v1 bound (bound value
+  open); track numbers are automatic 1..N from order with stable rank.
+  Pointers are durable and user-chosen: current/master FLP per logical
+  project, final export per project, chosen album version per release
+  track; never inferred from mtime or filename. Branching copies
+  user-authored current state including journal text and revisions;
+  immutable observed activity history stays scoped to the source.
+  Album, Genre, and Tags stay separate typed user-facing concepts.
+- Sync classification (SP-2): field-by-field syncable classification plus
+  conflict rules come before sync-phase OAuth; work-session/activity
+  history sits behind an explicit preview with per-category opt-out; paths,
+  raw audio, FLPs, tokens, and logs never sync.
+- Assets (BR-3/LP-7a/LP-8): one owned app-data asset store with content
+  hashes; project artwork uses the owned-copy model; one shared
+  image-asset policy covers project artwork and release covers.
+
 ## Implemented local foundation
 
 Issue #15 adds `crates/storage-sqlite`, using pinned `rusqlite` 0.40.2 with

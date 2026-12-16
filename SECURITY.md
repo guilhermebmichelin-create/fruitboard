@@ -14,6 +14,50 @@ playing one confirmed export. OAuth, sync, PWA and signed-release controls
 remain requirements for their future phases; this document does not claim
 those surfaces or a complete parser/decoder sandbox are delivered.
 
+## Owner decisions 2026-12-16
+
+Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
+section annotates; it does not change the controls below.
+
+- Phase renumber (RM-3): the audio-exports phase below (written "Phase 7")
+  is now Phase 8, and the sync/PWA phases below (written "Phase 11"/"Phase
+  12") are now Phase 12/Phase 13. Directory and issue numbers are
+  unchanged.
+- Audio (AU-1/AU-2/AU-3/AU-4/AU-7/AU-8): v1 keeps selected local NTFS
+  roots with explicit media-read grants; format allowlist only (WAV PCM,
+  MP3, FLAC) with no new numeric limits and the existing 4 GiB exclusion;
+  one-global-stream and bounded single-range principles accepted with
+  final numbers pending synthetic master measurements; per-root
+  audio-read toggle off by default with a one-time first-use prompt, and
+  revocation preserves export rows and association history; discovery
+  stays metadata-only with bounded fixed-prefix header checks only at
+  explicit confirm/play; fail-closed refusal for hardlinked exports stays.
+- Media protocol (AU-5): a dedicated Rust-protocol ADR with opaque-query
+  transport is approved; packaged plus development origin tests plus
+  installed WebView2 evidence are required; the generic asset protocol
+  remains rejected.
+- Candidates (AU-6): show all candidates with an explicit "unreviewed"
+  state and recency-ordered suggestions; confirm/reject/ignore; never hide
+  or classify by name alone.
+- Sync baseline (SP-1): provider encryption baseline for v1 (Drive
+  app-data, minimized payloads); paths, audio, FLPs, tokens, and logs
+  never sync. Client-side E2E encryption is a later option, not foreclosed.
+- Telemetry (PD-1): telemetry and crash reporting stay absent. Any later
+  support diagnostics are limited to explicit local, previewed export of
+  already-redacted logs with no automatic upload, excluding paths,
+  project notes, parser payloads, and plugin state.
+- License and installer (RM-6/RM-7): PyFLP/pyflp-community are
+  test-time oracles only, never in installers. License is PolyForm
+  Noncommercial 1.0.0 with P0-C legal review pending before any public
+  binary/installer. First public release is Windows-only (Windows 10 and
+  11); signed installer and SBOM are deferred; security response is an
+  in-app bug-report channel with no fix-time promise; auto-updates are not
+  promised.
+- Parser (PP-4): installed-plugin discovery must be inventory-based with
+  no binary loading; the VST/native DLL loading ban in this document
+  stands.
+
 ## Assets to protect
 
 - original FLP files, samples, and audio exports;

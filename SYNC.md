@@ -1,6 +1,31 @@
 # Synchronization architecture
 
-Status: **Accepted architecture for later Phase 11/12 implementation**
+Status: **Accepted architecture for later Phase 12/13 implementation (renumbered 2026-12-16; formerly Phase 11/12)**
+
+## Owner decisions 2026-12-16
+
+Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
+section annotates; it does not change the architecture below.
+
+- Phase renumber (RM-3): "Phase 11" below means the sync phase (now Phase
+  12) and PWA work below means the PWA phase (now Phase 13).
+- Baseline (SP-1): provider encryption baseline for v1 (Drive app-data,
+  minimized payloads); paths, audio, FLPs, tokens, and logs never sync.
+  Client-side E2E encryption is a later option, not foreclosed.
+- Classification (SP-2): field-by-field syncable classification plus
+  conflict rules come before sync-phase OAuth; work-session/activity
+  history sits behind an explicit preview with per-category opt-out.
+- Scale (SP-3): measure synthetic 10k/100k operation replay first;
+  preserve unresolved conflict copies; conservative explicit
+  device-retirement window; never auto-delete under uncertainty.
+- PWA scope (SP-4/SP-5): the iPhone PWA supports the FULL Board offline
+  with foreground sync. Artwork and audio previews stay desktop-local for
+  now (v1); PWA content scope is exactly the Drive-synced subset.
+- Local export/delete (BR-4): an explicit export format and local delete
+  flow with clear scope/confirmation ship before sync is called stable;
+  the pre-sync "What syncs" view lists categories and exclusions (paths,
+  audio, FLPs, tokens) before Drive is enabled.
 
 No sync code or Google Cloud credentials are created in Phase 0. Local desktop
 functionality remains complete without authorization or a network.

@@ -3,6 +3,33 @@
 Status: **Research and recommendation record. No application code, schema, or
 migration changes.**
 
+## Owner decision 2026-12-16 (annotation; original record below unchanged)
+
+Source: owner decision 2026-12-16, RL-9a (with LP-8). Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md). This section
+annotates; the FC-1..FC-9 profile and sections 7 and 9 below are not
+rewritten.
+
+- The release-cover profile FC-1..FC-9 below (exactly 3000x3000, 1:1
+  square, JPEG `.jpg` only, RGB/sRGB 24bpp no alpha, no embedded
+  ICC/orientation metadata, under 10,000,000 bytes, 300 DPI SHOULD and
+  at least 72 DPI MUST if DPI metadata is present, no upscaling, human
+  content checklist) is adopted as the ONE shared image-asset policy for
+  project artwork AND release covers.
+- Reconciliation: the rejection stance in section 7 below ("reject ...
+  and refuse to store ... by default") is softened. Cover validation is
+  advisory guidance, not an upload block: the app recommends 3000x3000
+  as the streaming standard, guides/orients the user, must NOT reject
+  other resolutions, and must NOT block adding album art (artwork may
+  not be finalized).
+- No optional Apple-first 4000x4000 export mention (RL-9a). Guidance-only
+  for v1 with no opt-in cover fix/conversion flow now (RL-9b); later
+  only on real need under this record's constraints (explicit
+  user-confirmed crop, no upscaling, new derived copy, original kept,
+  never silently convert).
+- Thumbnail/cache behavior and removal-confirmation wording are NOT
+  decided; they stay open follow-ups.
+
 Date checked: **15 December 2026**. All source pages listed in
 [section 10](#10-sources-and-check-dates) were checked on this date.
 

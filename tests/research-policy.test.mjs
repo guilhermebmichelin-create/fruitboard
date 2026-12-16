@@ -63,9 +63,10 @@ test("the research probe is disposable, path-free, and self-cleaning", () => {
   assert.match(probe, /append-phase/);
 });
 
-test("unverified environments stay tracked as open work", () => {
+test("out-of-scope environments stay tracked as closed markers", () => {
   const roadmap = readRootFile("ROADMAP.md");
 
   assert.match(roadmap, /#47 and #48/);
+  assert.match(roadmap, /NOT_PLANNED/);
   assert.match(roadmap, /A closed spike is not qualification/);
 });

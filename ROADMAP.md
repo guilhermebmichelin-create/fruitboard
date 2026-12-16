@@ -23,17 +23,36 @@ The product roadmap remains broadly sound. The principal changes are:
 | 4 Project Identity & Versions | Reversible logical grouping                             | Stable file/snapshot model                           | Suggestions/merge/split/reject with evidence tests                                     |
 | 5 Project Management          | Core creative workflow                                  | Project identity stable                              | Kanban, fields, notes, journal, tasks, timeline                                        |
 | 6 Project Workspace & Polish  | Coherent deep workspace and OS actions                  | Management model stable                              | Responsive/a11y states; open FL/folder safety tests                                    |
-| 7 Audio Exports               | Confirmable exports and desktop playback                | Media threat model accepted                          | Matching tests; safe streaming/player flows                                            |
-| 8 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
-| 9 Analytics                   | Actionable local insights                               | Reliable source data                                 | Metric definitions, query tests, restrained dashboard                                  |
-| 10 Work-Time Tracking         | Honest prospective sessions                             | Signals validated on Windows                         | Heuristic audit, manual correction, limitation UX                                      |
-| 11 Google Drive Sync          | Recoverable optional metadata sync                      | Protocol/security/encryption ADR accepted            | OAuth, replay/conflict/recovery/large-log tests                                        |
-| 12 PWA                        | Installable iPhone companion                            | Sync stable; real-device PoC passed                  | Offline mutations, foreground sync, iPhone a11y/audio tests                            |
-| 13 Advanced                   | Evaluated optional features                             | Usage evidence                                       | Separate accepted issues/ADRs per feature                                              |
+| 7 Performance                 | Validated latency/memory budgets                        | Phase 6 accepted                                     | Quiet-host measurements against accepted targets; characterization only                |
+| 8 Audio Exports               | Confirmable exports and desktop playback                | Media threat model accepted                          | Matching tests; safe streaming/player flows                                            |
+| 9 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
+| 10 Analytics                  | Actionable local insights                               | Reliable source data                                 | Metric definitions, query tests, restrained dashboard                                  |
+| 11 Work-Time Tracking         | Honest prospective sessions                             | Signals validated on Windows                         | Heuristic audit, manual correction, limitation UX                                      |
+| 12 Google Drive Sync          | Recoverable optional metadata sync                      | Protocol/security/encryption ADR accepted            | OAuth, replay/conflict/recovery/large-log tests                                        |
+| 13 PWA                        | Installable iPhone companion                            | Sync stable; real-device PoC passed                  | Offline mutations, foreground sync, iPhone a11y/audio tests                            |
+| 14 Advanced                   | Evaluated optional features                             | Usage evidence                                       | Separate accepted issues/ADRs per feature                                              |
 
 Each phase ends with an explicit review issue/discussion and stops. “Exit
 evidence” means merged, tested behavior and updated documentation—not a demo
 branch.
+
+### Phase status vocabulary and owner decisions (2026-12-16)
+
+Owner decision 2026-12-16 (RM-1): per-phase status uses the closed
+vocabulary `not started`, `in progress`, `working-ahead`, `blocked`,
+`accepted`, `complete`, with the approved maintenance rule. The
+phase-gate-status note itself (`docs/review/phase-gate-status-note.md`) is
+owned by a separate thread and is not edited here; this section records the
+approved statuses where the roadmap restates phase state. Full decision
+record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
+
+Owner decision 2026-12-16 (RM-3): Phase 7 above is the new dedicated
+performance phase, inserted after Phase 6 and before the audio-exports
+phase (formerly Phase 7, now Phase 8). Former Phases 7-13 are now Phases
+8-14. Phase 3 performance budgets are targets for future validation, not
+certification; existing measurements are characterization only. Directory
+names that still carry an old phase number are unchanged; display text uses
+the new numbers.
 
 ## Phase 0 issue and PR structure
 
@@ -118,8 +137,11 @@ PRs #6, #7, #8, and #9 were merged in that order with linear history, after
 which the Phase 1 epic and these eight issues were created. Run P0-G and
 P0-D/P0-E early and in parallel; P0-G may amend ADR-001, while P0-D and P0-E
 must qualify each claimed filesystem before its Scanner MVP support is finalized.
-Recorded findings permit local NTFS design/implementation while #47/#48 remain
-unverified; excluding their environments requires an explicit owner decision.
+Recorded findings permit local NTFS design/implementation. Owner decision
+2026-12-16 (RM-4): issues #47 and #48 are closed as NOT_PLANNED
+(local-NTFS-only scope); they remain in this file as closed markers, not
+open work. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ## Phase 2 issues and execution plan
 
@@ -149,12 +171,21 @@ Foundation workflow on PR #44 and its
 [push-to-main CI](https://github.com/guilhermebmichelin-create/fruitboard/actions/runs/33998232108)
 passed. Spike partial results landed as PRs #45 (P0-D) and #46 (P0-E) with
 reproducible probes in `scripts/research-fs-probe.ps1`; remaining DriveFS,
-cross-volume, and FAT32 work is tracked by open follow-ups #47 and #48.
+cross-volume, and FAT32 work was tracked by #47 and #48, closed 2026-12-16
+as NOT_PLANNED per owner decision (RM-4); they stay cited here as closed
+markers, not open work.
 Application code has landed for #34 (root storage plus native picker) and #35
 (root settings with inline Preferences onboarding); the onboarding route from
 the original #35 scope is intentionally covered by that inline onboarding
 rather than a separate first-run route. A closed spike is not qualification
-evidence for the unverified environments.
+evidence for those environments (closed 2026-12-16 as NOT_PLANNED).
+Owner decisions 2026-12-16: first run is an introductory guided setup,
+step by step (folders, paths, scanner); the app does not open ready to use
+and settings are saved for later opens (RM-5). Google Drive folders are a
+later-phase exploration item, not a current feature; the experimental
+Preferences add action is not supported and no phase number is assigned
+(RM-8). Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ### Execution order and acceptance boundaries
 
@@ -279,6 +310,16 @@ saves and independent GUI expectations before proposing support for individual
 fields. The [Phase 3 follow-through](docs/review/development-status-20261121/README.md)
 records the qualification order and remaining checkpoint decisions.
 
+Owner decisions 2026-12-16 (RM-2, RM-3): the three builds 24.1.0.4225,
+25.1.3.4922, and 26.1.0.5530 are verified test fixtures only, not the Phase
+3 exit scope. The parser stays generic (event walker plus era detection,
+fail soft); era support, sample resolution, arrangements/duration, MIDI,
+automation, and mixer-effects are backlog slices, one field at a time with
+preregistered fixtures. Performance budgets are targets for future
+validation, not certification; measurements are characterization only (new
+dedicated performance phase: Phase 7). Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
+
 ### Epic: Phase 3 — FLP intelligence
 
 1. Parser compatibility matrix and approved fixture manifest as a maintained
@@ -305,6 +346,14 @@ records the qualification order and remaining checkpoint decisions.
 7. Phase 4 checkpoint.
 
 ## Phase 5 proposed issues and PRs
+
+Owner decision 2026-12-16 (RM-10): the shipped Phase 5 slices are NOT
+accepted as-is. The notes improvements are pulled into scope NOW (rich
+formatting, full-text search inside notes, revision/version history,
+journal-entry delete). Phase 5 acceptance is held until the notes work
+lands (plan PR #539, open at time of writing). NQ-1..NQ-13 remain owner
+decisions and are not decided here. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ### Epic: Phase 5 — Project management
 
@@ -333,7 +382,7 @@ flag removes the membership. A project MAY belong to several albums/releases
 `0xCE` / 206) when present, never guessed from filename or BPM; when the file
 has no genre, the user sets it manually via dropdown, and one or more genres
 may be allocated to a project as flags/tags. The technical implementation
-follows the Phase 8 prep document's owner-decided G1 minimal logical project
+follows the Phase 9 (formerly Phase 8) prep document's owner-decided G1 minimal logical project
 spine, but the user-facing logic is this tag/flag model, not a heavyweight
 grouping ceremony. Album, genre, and tag filters are all filters over
 per-project flags/tags.
@@ -351,13 +400,13 @@ The requirement applies in each phase that touches the Board:
   model so album/release, genre, tags, and existing Board filters compose with
   AND semantics across categories; define combined-filter behavior and
   filtered lane counts now, with album/release and genre data arriving in
-  Phase 8. Filtered counts must cover matching projects beyond the bounded
+  Phase 9 (formerly Phase 8). Filtered counts must cover matching projects beyond the bounded
   card snapshot once the new filters ship.
 - **Phase 6 (workspace and polish):** review Board filter controls in the
   responsive, keyboard, and accessibility states alongside the existing Board
   toolbar and visual review; keep English-only copy and no-match/empty/bounded
   states distinct.
-- **Phase 8 (releases views):** ship album/release and genre filters over
+- **Phase 9 (formerly Phase 8; releases views):** ship album/release and genre filters over
   per-project flags/tags alongside the existing tag filter, including combined
   filters and filtered lane counts, in the releases views and Board. Album
   flags create/maintain release membership; one or more genre flags/tags
@@ -393,7 +442,10 @@ Owner decisions P8-D1 through P8-D17 and the release completion sub-items,
 including cover storage/copy rules, genre source, M:N album membership, album
 flag ordering, filter persistence, user-selectable AND/OR semantics, one
 Archived status, and one-click Board editing, are recorded in the
-[Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md).
+[Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md)
+(now Phase 9 after the 2026-12-16 renumber; directory name unchanged). Owner
+decisions of 2026-12-16 are recorded in
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 ### Board interaction requirement (owner decision, 15 December 2026)
 
@@ -402,6 +454,7 @@ expand-then-edit flow, and the edit action is directly accessible on the card.
 The Phase 5 and Phase 6 Board, visual, and accessibility work must preserve
 this one-click edit action. The full rule is recorded in the
 [Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md)
+(now Phase 9; directory name unchanged)
 section 5.4.
 
 ## Later phase issue outlines
@@ -413,24 +466,28 @@ Keep these as outlines until the preceding design is informed by real usage.
   controls (Phase 5 Board filter requirement); artwork;
   metadata/versions/dependencies/tasks/timeline sections; safe
   open-in-FL/open-folder commands; accessibility/visual review.
-- **Phase 7:** export enumeration; matcher; confirmation/override; safe local
-  media protocol; player controls/accessibility; unavailable-file recovery.
-- **Phase 8:** release model on the G1 logical project spine with per-project
+- **Phase 7 (new performance phase, owner decision 2026-12-16 RM-3):**
+  quiet-host latency/memory validation against accepted targets;
+  characterization only, no certification claims.
+- **Phase 8 (formerly Phase 7):** export enumeration; matcher;
+  confirmation/override; safe local media protocol; player
+  controls/accessibility; unavailable-file recovery.
+- **Phase 9 (formerly Phase 8):** release model on the G1 logical project spine with per-project
   tag/flag album and genre allocation; ordered track editing; artwork/notes;
   completion semantics; releases views, including Board album/release, genre,
   and tag filters over per-project flags/tags, combined filters, and filtered
   lane counts (see the Phase 5 Board filter requirement and the
   [Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md)).
-- **Phase 9:** metric definitions first; lifecycle/activity/plugin/work-time
+- **Phase 10 (formerly Phase 9):** metric definitions first; lifecycle/activity/plugin/work-time
   queries; dashboard/analytics views; large-library performance validation.
-- **Phase 10:** Windows FL process/window signal spike; session state machine;
+- **Phase 11 (formerly Phase 10):** Windows FL process/window signal spike; session state machine;
   idle/concurrency handling; manual adjustment; audit/accuracy study.
-- **Phase 11:** sync protocol conformance suite; encryption ADR; desktop OAuth;
+- **Phase 12 (formerly Phase 11):** sync protocol conformance suite; encryption ADR; desktop OAuth;
   Drive adapter; outbox/replay; conflict UI; compaction/recovery; security review.
-- **Phase 12:** PWA build/deploy shell; IndexedDB repositories/migrations;
+- **Phase 13 (formerly Phase 12):** PWA build/deploy shell; IndexedDB repositories/migrations;
   browser OAuth; foreground sync; responsive touch navigation; offline/update
   UX; artwork/preview policy; real-iPhone qualification.
-- **Phase 13:** one evaluated epic per advanced feature. Safe rename requires its
+- **Phase 14 (formerly Phase 13):** one evaluated epic per advanced feature. Safe rename requires its
   own filesystem/reference research and threat review.
 
 ## Cross-cutting issue rules
