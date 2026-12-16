@@ -1,8 +1,10 @@
 # Fruitboard phase gate-status note (RM-1)
 
 Status: **ACCEPTED by the owner on 2026-12-16 (RM-1): the per-phase status
-table, the closed status vocabulary, and the maintenance rule are accepted;
-recurring re-verification is wired into the general watch. This note records
+table, the closed status vocabulary, and the maintenance rule are accepted.
+Re-verification configuration pending: the watch's live re-verification runs
+from the queue tail, while the watch-job body wording update still awaits
+Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
@@ -107,10 +109,11 @@ with the decided future number in parentheses.
   F3 design approved/merged, closing F3). PR #538, #535, #539, #541, #536, and
   #537 are docs-only.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
-  closed status vocabulary, and this maintenance rule are ACCEPTED; recurring
-  re-verification is wired into the general watch. The watch-job body edit for
-  recurring re-verification will be shown to Gui for exact-wording
-  confirmation before it is applied.
+  closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
+  acceptance includes recurring re-verification in the general watch.
+  **Re-verification configuration pending (not complete):** the watch's live
+  re-verification runs from the queue tail, while the watch-job body wording
+  update still awaits Gui's exact-wording confirmation before it is applied.
 - **When to re-verify:** whenever relevant work lands on `main` - a merge, a
   recorded owner acceptance, a new checkpoint document - re-run the
   verification for phases still pending, update the last-verified date and
@@ -787,8 +790,10 @@ with the decided future number in parentheses.
   are a separate reviewed expansion. **RM-1 - APPROVED by the owner
   2026-12-16 (11:32 BRT):** both parts accepted - (1) per-phase status table,
   closed vocabulary, and maintenance rule; (2) recurring re-verification
-  wired into the general watch (watch-job body edit to be shown to Gui for
-  exact-wording confirmation before applied). **Walkthrough status:** all 79
+  accepted into the general watch, with configuration pending: the watch's
+  live re-verification runs from the queue tail, while the watch-job body
+  wording update still awaits Gui's exact-wording confirmation before it is
+  applied. **Walkthrough status:** all 79
   questions are decided/deferred (RM-1 approved; PP-2 and PP-3 later decided
   2026-12-16 11:44-11:47 BRT). No walkthrough loose ends remain.
 - **Missing/blocking:**
@@ -1067,7 +1072,7 @@ with the decided future number in parentheses.
   | B5 | Release cover ownership and artwork (prep `:774-784`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
   | B6 | Migration and backup rules (prep `:785-788`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
   | B7 | Board filter read contract (prep `:789-792`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
-  | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted; recurring re-verification wired into general watch. |
+  | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted. Re-verification configuration pending: live re-verification runs from the watch queue tail, while the watch-job body wording update still awaits Gui's exact-wording confirmation. |
 
 - **Owner decisions pending:** decide whether the Phase 5/6/7 checkpoints/exit are prerequisites, waived, or
   re-scoped for Phase 8 start; decide P8-D7 scope (per release vs global);
@@ -1975,9 +1980,10 @@ not yet updated except where an item notes a merged PR):**
     (11:32 BRT).** Both parts accepted: (1) the per-phase status table, the
     closed status vocabulary (`not started`, `in progress`, `working-ahead`,
     `blocked`, `accepted`, `complete`), and the maintenance rule are accepted;
-    (2) recurring re-verification is wired into the general watch. The
-    watch-job body edit will be shown to Gui for exact-wording confirmation
-    before it is applied.
+    (2) recurring re-verification is accepted into the general watch, with
+    configuration pending: the watch's live re-verification runs from the
+    queue tail, while the watch-job body wording update still awaits Gui's
+    exact-wording confirmation before it is applied.
 
 **Implementation status (not done in this note):** PR #538 is merged
 (`54df8bda`, 2026-12-16 13:53 BRT), docs-only: it adds the canonical
@@ -1995,9 +2001,11 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
 
 **Still `[OWNER DECISION PENDING]`:**
 
-1. Watch-job body edit for recurring re-verification: to be shown to Gui for
-   exact-wording confirmation before applied (RM-1 note, closed vocabulary,
-   and maintenance rule are already ACCEPTED 2026-12-16).
+1. Re-verification configuration/wording pending: the watch's live
+   re-verification runs from the queue tail, while the watch-job body wording
+   update still awaits Gui's exact-wording confirmation before it is applied
+   (RM-1 note, closed vocabulary, and maintenance rule are already ACCEPTED
+   2026-12-16).
 2. RM-1 next accepted milestone and gate status for Phases 4-8 (including
    whether Phase 6/7 checkpoints are prerequisites, waived, or re-scoped).
 3. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
@@ -2125,9 +2133,10 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    media-read grants, external export folders separate reviewed expansion
    (item 89). Walkthrough: all 79 questions decided/deferred; RM-1 approved
    2026-12-16 (item 90: per-phase table, closed vocabulary, maintenance rule
-   accepted; recurring re-verification wired into general watch; watch-job
-   body edit wording shown to Gui before applied); PP-2 older-FL scope
-   decided (FL20/FL21 era coverage approved; no FL22/FL23 saves exist -
+   accepted; re-verification configuration pending - live re-verification runs
+   from the watch queue tail, while the watch-job body wording update still
+   awaits Gui's exact-wording confirmation before it is applied); PP-2
+   older-FL scope decided (FL20/FL21 era coverage approved; no FL22/FL23 saves exist -
    Image-Line skipped those numbers 21 -> 2024; era inventory 2026-12-16:
    2,938 owner .flp files, FL21 853; old .flp fixtures allowed, no old FL
    install; item 59); PP-3 slice order decided (automation,
