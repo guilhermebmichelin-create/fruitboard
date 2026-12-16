@@ -530,10 +530,16 @@ label after `->`; no phase status changed.
     voice call; era labels clarified same day):** follow the doc
     recommendation - do not guess pre-11.5 encoding; **collect the two era
     representatives (25.2.4.5242, 26.1.1.5547) before promoting their eras**.
-    **Older FL versions matter:** Gui's real projects use FL20 and FL21; era
-    coverage investment for older FL versions is approved. **No FL22/FL23
-    saves exist** - Image-Line skipped those numbers (21 -> 2024); Gui's
-    projects from that period are FL21 saves. Era inventory 2026-12-16:
+    **Older FL versions matter:** era coverage investment for older FL
+    versions is approved. **Era-label contradiction unresolved (Section 8,
+    C7):** the inventory/clarification record behind this note says Gui's
+    real projects use FL20 and FL21 and **no FL22/FL23 saves exist** -
+    Image-Line skipped those numbers (21 -> 2024), and projects from that
+    period are FL21 saves; PR #545 instead records the 11:44 BRT voice call
+    as "FL20, FL21, FL22, FL23 in use" with FL20-23 coverage approved
+    (`owner-open-questions-20261215.md:1151`;
+    `owner-decisions-20261216.md:242-245`). Neither era list is treated as
+    settled here; see the named follow-up in C7. Era inventory 2026-12-16:
     **2,938 owner `.flp` files, FL21 853** (inventory thread `mcp:2ecbebc9`).
     His old `.flp` files can serve as fixtures; parser tests need only the
     file, no old FL install; he will **NOT** install old FL versions.
@@ -838,12 +844,12 @@ label after `->`; no phase status changed.
   Gabumon downloads and sends to Gui in main chat).
 - **DS-8a - DEFERRED to Astra batch (item 12):** additional domain colors -
   Astra decides / will evaluate the best color palette for the application.
-- **DS-8b - DECIDED (2026-12-16):** the **installed app icon MUST be
-  redesigned**, following the defined visual scheme - Teenage Engineering
-  inspiration, blueprint, 3D wireframe, and the application's new colors.
-  Astra defines and builds the new icon for the application. Goes to Astra
-  batch as **item 13**. This **overrides** the doc recommendation to keep the
-  Split Fruit icon.
+- **DS-8b - DEFERRED to Astra batch (item 13):** whether the installed app
+  icon stays the Split Fruit icon or is redesigned is **not decided here**
+  (`owner-open-questions-20261215.md:1573`: "DEFERRED to the Astra batch.
+  Not decided here."). The icon question goes to the Astra batch as
+  **item 13**; no redesign mandate or override of the doc recommendation to
+  keep the Split Fruit icon is recorded as decided.
 - **DS-8c - DEFERRED to Astra batch (item 14):** in-app wordmark/logo lockup -
   leave it for an Astra decision too. **Astra batch is now 15 items:** (1)
   BW-5 touch, (2) LP-4 feed, (3) BW-4 pagination, (4) RL-1 Releases tab,
@@ -853,8 +859,11 @@ label after `->`; no phase status changed.
   (13) DS-8b app icon redesign, (14) DS-8c wordmark/logo lockup, (15) DS-13
   `docs/design` filenames.
 - **DS-9 - DECIDED (2026-12-16):** **one theme only for the foreseeable
-  future - light-only, no dark mode scheduled.** This differs from the
+  future - dark-only, no light mode scheduled**
+  (`owner-decisions-20261216.md:302-303`). This differs from the
   recommendation, which kept dark mode deferred as a separate future theme.
+  Code follow-up flagged in Section 8 (C6): `packages/ui/src/tokens.css:2`
+  still ships `color-scheme: light` at the stamped baseline.
 - **DS-10 - DECIDED (2026-12-16):** follow the recommendation - treat the
   **19 accessibility findings and rendered checks** (axe, keyboard,
   screen-reader/NVDA, forced-colors, reduced-motion, installed Luna evidence)
@@ -1108,11 +1117,12 @@ label after `->`; no phase status changed.
     only Finalized counts as ready, custom stages cannot become terminal, and
     built-in stages ship with the app; deleting Finalized would leave no
     stage carrying readiness semantics and no way to restore one.
-  - **BW-4 - DECIDED:** browsing beyond the 100-card lane cap must have a way
-    to show everything, with some kind of pagination - not filter-only. The
-    Board adds pagination (or a show-more style control) so cards beyond the
-    100-card snapshot are browsable. The exact pagination contract is the
-    design work in the Astra design batch (item 3) per the Kanban filter plan.
+  - **BW-4 - DEFERRED to Astra batch (item 3):** how a user browses beyond
+    the 100-card lane cap is **not decided here** - do not mark decided
+    (`owner-open-questions-20261215.md:409`). Whether pagination, a
+    show-more style control, or another approach is used, and the exact
+    pagination contract, are the design work in the Astra design batch
+    (item 3) per the Kanban filter plan.
   - **BW-5 - DECIDED** (supersedes the earlier deferred status): touch
     drag-and-drop vs Advance/selector - on **desktop**, both options make
     sense (pointer drag AND touch drag); on a **phone or narrow screen**,
@@ -1134,8 +1144,10 @@ label after `->`; no phase status changed.
     wordmark/logo lockup, (15) DS-13 `docs/design` filenames. Astra batch is
     still NOT launched - it waits for Gui's word once assembled. The
     interaction decision itself is now made.
-  - **RL-1 - DECIDED (2026-12-16):** releases/albums get their own main
-    destination - there **must be a Releases tab**. The Releases tab design
+  - **RL-1 - DEFERRED to Astra batch (item 4):** where releases/albums live
+    in navigation and what the first release views are is **not decided
+    here** (`owner-open-questions-20261215.md:647`: "DEFERRED to the Astra
+    batch. Not decided here."). The Releases tab placement/design question
     becomes Astra batch item 4, together with the other batch items (BW-5
     item 1, LP-4 item 2, BW-4 item 3, DS-1 item 5, DS-3a item 6, DS-3b item
     7, DS-4 item 8, DS-5 item 9, DS-6a item 10, DS-7a item 11, DS-8a item
@@ -1578,6 +1590,63 @@ Phase 2 acceptance stands as recorded. Disposition remains
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
+### C6. DS-9 dark-only decision vs shipped light-token baseline (open code follow-up)
+
+`owner-decisions-20261216.md:302-303`:
+
+> - DS-9: ONE theme only for the foreseeable future, dark-only. No light
+>   mode is scheduled.
+
+`DEVELOPMENT.md:329-333` records the same 2026-12-16 decision (DS-9:
+dark-only; no light mode scheduled; the earlier "deliberate future theme"
+wording is kept as historical record).
+
+`packages/ui/src/tokens.css:2` at baseline `6c877538`:
+
+> color-scheme: light;
+
+Label: the shipped token baseline still declares a light color scheme, so
+the DS-9 dark-only decision is not yet reflected in application tokens.
+**Open code follow-up `DS-9 dark-only tokens` (not in this PR):** a
+separate reviewed UI change must move the shipped theme to dark-only
+(starting with `color-scheme` in `packages/ui/src/tokens.css`) and audit any
+light-theme token/component assumptions. This docs-only PR changes no
+application source and does not claim that follow-up is done.
+
+### C7. PP-2 era premise: FL22/FL23 saves contradiction (unresolved)
+
+`owner-open-questions-20261215.md:1151` (PR #545 `6c877538` annotation):
+
+> **Owner decision 2026-12-16: DECIDED (voice call 11:44 BRT).** Older FL
+> versions DO matter to the owner's real projects (FL20, FL21, FL22, FL23
+> in use); era coverage investment for FL20-23 plus pending 25.2.4.5242
+> and 26.1.1.5547 representatives is approved...
+
+`owner-decisions-20261216.md:242-245` records the same voice call: older FL
+versions matter to the owner's real projects "(FL20, FL21, FL22, FL23 in
+use)", with era coverage investment for FL20-23 approved.
+
+The inventory/clarification record behind this note (Sections 6 and 9)
+states the opposite era premise:
+
+> **No FL22/FL23 saves exist** - Image-Line skipped those numbers
+> (21 -> 2024); Gui's projects from that period are FL21 saves. Era
+> inventory 2026-12-16: **2,938 owner `.flp` files, FL21 853**
+> (inventory thread `mcp:2ecbebc9`).
+
+Label: **contradiction unresolved; neither side is silently adopted here.**
+The agreed PP-2 core is unchanged (older FL versions matter; do not guess
+pre-11.5 encoding; collect 25.2.4.5242 and 26.1.1.5547 before promoting
+their eras; existing files may serve as fixtures; no old FL install), but
+the era list in use (FL20/FL21 only vs FL20, FL21, FL22, FL23) differs
+between records at the same stamped baseline `6c877538`.
+**Named follow-up `PP-2 era-label reconciliation`:** the owner confirms
+whether any saves carry FL22/FL23 saved-version labels (or whether those
+labels refer to FL21/FL2024-era files), and the 2,938-file inventory is
+rechecked by saved-version string rather than filename/era shorthand,
+before any fixture plan or era promotion relies on an FL22/FL23 era. Until
+then, cite both wordings wherever the era list matters.
+
 ## 9. Owner decisions status and remaining pending list
 
 **Recorded DECIDED on 2026-12-16 call (this note is the decision-status
@@ -1717,11 +1786,13 @@ repository docs):**
     Finalized would leave no stage carrying readiness semantics and no way to
     restore one (a custom stage cannot become terminal), so protection follows
     from that decision.
-23. BW-4 browsing beyond the 100-card lane cap: **DECIDED.** There must be a
-    way to show everything, with some kind of pagination - not filter-only.
-    The Board adds pagination (or a show-more style control) so cards beyond
-    the 100-card snapshot are browsable. Exact pagination contract is design
-    work: added to the Astra design batch as item 3 per the Kanban filter plan.
+23. BW-4 browsing beyond the 100-card lane cap: **DEFERRED to Astra batch
+    (item 3).** How a user browses beyond the 100-card lane cap is not
+    decided here - do not mark decided
+    (`owner-open-questions-20261215.md:409`). Whether pagination, a
+    show-more style control, or another approach is used, and the exact
+    pagination contract, are design work in the Astra design batch
+    (item 3) per the Kanban filter plan.
 24. BW-5 touch drag-and-drop: **DECIDED** (supersedes the earlier deferred
     status). Touch drag-and-drop vs Advance/selector: on **desktop**, both
     options make sense - pointer drag AND touch drag; on a **phone or narrow
@@ -1745,13 +1816,14 @@ repository docs):**
     wordmark/logo lockup; (15) DS-13 `docs/design` filenames. Astra batch is
     still NOT launched - waits for Gui's word once assembled. The BW-5
     interaction decision itself is made (item 24); LP-4 is deferred to Astra
-    design (item 28); BW-4's requirement is decided (item 23) and its exact
-    pagination contract is design work in this batch; RL-1 decided a Releases
-    tab and its design is item 4 (item 36); DS-1 font choice/bundling is
-    deferred to item 5 (item 69); DS-3a/3b/4/5/6a/7a/8a/8c/13 are deferred
+    design (item 28); BW-4 is deferred to Astra design (item 23; exact
+    pagination contract is design work in this batch); RL-1 is deferred to
+    Astra (Releases tab placement/design is item 4; item 36); DS-1 font
+    choice/bundling is deferred to item 5 (item 69);
+    DS-3a/3b/4/5/6a/7a/8a/8c/13 are deferred
     items 6-12, 14-15 (items 71-75, 77, 79, 81, 86); DS-6b single-window is
     decided (item 76); DS-7b icon approvals decided (item 78); DS-8b app icon
-    redesign decided and in batch item 13 (items 80, 81); DS-9 light-only,
+    question deferred and in batch item 13 (items 80, 81); DS-9 dark-only,
     DS-10 a11y program, DS-12a matrices, DS-12b ID states decided (items
     82-85); next PD-1.
 26. LP-1 logical-project route and versions: **DECIDED** (follows the document
@@ -1832,11 +1904,14 @@ repository docs):**
     cannot be read as requesting an absolute path. Block 3
     (Library/Project Detail/workspace) is now complete (LP-7a decided:
     owned-copy project artwork).
-36. RL-1 Releases destination: **DECIDED (2026-12-16).** Releases/albums get
-    their own main destination - there must be a **Releases tab**. The
-    Releases tab design becomes Astra batch item 4, together with the other
-    batch items: (1) BW-5 touch interaction on narrow layouts, (2) LP-4 global
-    activity/journal feed design, (3) BW-4 card pagination beyond 100 cards
+36. RL-1 Releases destination: **DEFERRED to Astra batch (item 4).** Where
+    releases/albums live in navigation and what the first release views are
+    is not decided here (`owner-open-questions-20261215.md:647`:
+    "DEFERRED to the Astra batch. Not decided here."). The Releases tab
+    placement/design question becomes Astra batch item 4, together with the
+    other batch items: (1) BW-5 touch interaction on narrow layouts, (2)
+    LP-4 global activity/journal feed design, (3) BW-4 card pagination
+    beyond 100 cards
     per lane, (5) DS-1 Archivo/IBM Plex Mono font licensing and bundling, (6)
     DS-3a chassis details, (7) DS-3b 48rem boundary, (8) DS-4
     tooltip/context-menu/toast, (9) DS-5 keyboard guide, (10) DS-6a minimum
@@ -1982,10 +2057,16 @@ repository docs):**
     scope 11:44-11:46 BRT voice call; era labels clarified same day).** Follow
     the doc recommendation - do not guess pre-11.5 encoding; collect the two
     era representatives (25.2.4.5242, 26.1.1.5547) before promoting their
-    eras. **Older FL versions matter:** Gui's real projects use FL20 and
-    FL21; era coverage investment for older FL versions is approved; no
-    FL22/FL23 saves exist - Image-Line skipped those numbers (21 -> 2024),
-    and projects from that period are FL21 saves; era inventory 2026-12-16:
+    eras. **Older FL versions matter:** era coverage investment for older
+    FL versions is approved. **Era-label contradiction unresolved
+    (Section 8, C7):** the inventory/clarification record behind this note
+    says Gui's real projects use FL20 and FL21 and no FL22/FL23 saves exist
+    - Image-Line skipped those numbers (21 -> 2024), and projects from that
+    period are FL21 saves; PR #545 instead records the 11:44 BRT voice call
+    as "FL20, FL21, FL22, FL23 in use" with FL20-23 coverage approved
+    (`owner-open-questions-20261215.md:1151`;
+    `owner-decisions-20261216.md:242-245`). Neither era list is treated as
+    settled here; see the named follow-up in C7. Era inventory 2026-12-16:
     2,938 owner `.flp` files, FL21 853 (inventory thread `mcp:2ecbebc9`);
     his old `.flp` files can serve as fixtures; parser tests need only the
     file, no old FL install; he will NOT install old FL versions.
@@ -2106,12 +2187,13 @@ repository docs):**
 79. DS-8a additional domain colors: **DEFERRED to Astra batch (item 12).**
     Additional domain colors - Astra decides and will evaluate the best color
     palette for the application.
-80. DS-8b installed app icon: **DECIDED (2026-12-16).** The installed app icon
-    MUST be redesigned following the defined visual scheme - Teenage
-    Engineering inspiration, blueprint, 3D wireframe, and the application's
-    new colors. Astra defines it and builds the new icon for the application;
-    goes to Astra batch as item 13. This overrides the doc recommendation to
-    keep the Split Fruit icon.
+80. DS-8b installed app icon: **DEFERRED to Astra batch (item 13).**
+    Whether the installed app icon stays the Split Fruit icon or is
+    redesigned is not decided here
+    (`owner-open-questions-20261215.md:1573`: "DEFERRED to the Astra batch.
+    Not decided here."). The icon question goes to the Astra batch as
+    item 13; no redesign mandate or override of the doc recommendation to
+    keep the Split Fruit icon is recorded as decided.
 81. DS-8c in-app wordmark/logo lockup: **DEFERRED to Astra batch (item 14).**
     Leave it for an Astra decision too. Astra batch is now 15 items: (1)
     BW-5 touch, (2) LP-4 feed, (3) BW-4 pagination, (4) RL-1 Releases tab,
@@ -2121,9 +2203,12 @@ repository docs):**
     palette, (13) DS-8b app icon redesign, (14) DS-8c wordmark/logo lockup,
     (15) DS-13 `docs/design` filenames.
 82. DS-9 dark mode: **DECIDED (2026-12-16).** One theme only for the
-    foreseeable future - **light-only, no dark mode scheduled**. This differs
-    from the recommendation, which kept dark mode deferred as a separate
-    future theme. Next: DS-10.
+    foreseeable future - **dark-only, no light mode scheduled**
+    (`owner-decisions-20261216.md:302-303`). This differs from the
+    recommendation, which kept dark mode deferred as a separate future
+    theme. Code follow-up flagged in Section 8 (C6):
+    `packages/ui/src/tokens.css:2` still ships `color-scheme: light` at the
+    stamped baseline. Next: DS-10.
 83. DS-10 accessibility release bar: **DECIDED (2026-12-16).** Follow the
     recommendation - treat the 19 accessibility findings and rendered checks
     (axe, keyboard, screen-reader/NVDA, forced-colors, reduced-motion,
@@ -2212,9 +2297,12 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    expectations exist, then explicit versioned capability + written per-era
    checklist, not env var; PP-2 decided do not guess pre-11.5 encoding,
    collect 25.2.4.5242 and 26.1.1.5547 era representatives before promoting
-   those eras - older FL versions matter (FL20/FL21 era coverage approved; no
-   FL22/FL23 saves exist - Image-Line skipped those numbers 21 -> 2024;
-   projects from that period are FL21 saves; era inventory 2026-12-16: 2,938
+   those eras - older FL versions matter (era-label contradiction
+   unresolved, Section 8 C7: this record says FL20/FL21 era coverage
+   approved and no FL22/FL23 saves exist - Image-Line skipped those
+   numbers 21 -> 2024, projects from that period are FL21 saves; PR #545
+   records "FL20, FL21, FL22, FL23 in use" / FL20-23 coverage approved;
+   neither era list is settled; era inventory 2026-12-16: 2,938
    owner .flp files, FL21 853 via `mcp:2ecbebc9`; old .flp files may serve as
    fixtures; no old FL install); PP-3 decided field slice order (1 automation
    targets/curves/placement, 2 MIDI summaries, 3 mixer
@@ -2314,8 +2402,9 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    Preferences virtual-drive action is not a current supported feature. RM-9
    implemented and verified: `flp-parser-portable` is a required
    branch-protection check (11 contexts, strict true); `windows-packaging-smoke`
-   kept as-is. Board/workflow items BW-1a, BW-1b, BW-2, BW-3, BW-4, BW-5 are
-   decided (items 19-24); Astra design items are batched for one later session
+   kept as-is. Board/workflow items BW-1a, BW-1b, BW-2, BW-3, and BW-5 are
+   decided and BW-4 is deferred to Astra (items 19-24); Astra design items
+   are batched for one later session
    (15 items: BW-5, LP-4, BW-4 pagination, Releases tab design, DS-1 fonts,
    DS-3a chassis details, DS-3b 48rem boundary, DS-4 tooltip/context-menu/toast,
    DS-5 keyboard guide, DS-6a minimum window size, DS-7a future icon drawings,
@@ -2324,7 +2413,7 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    six-tab mapping decided/completed (item 70); DS-3a/3b/4/5/6a/7a/8a/8c/13
    deferred (items 71-75, 77, 79, 81, 86); DS-6b single-window decided (item
    76); DS-7b icon approval via screenshots decided (item 78); DS-8b app icon
-   redesign decided (item 80); DS-9 light-only, DS-10 a11y program, DS-12a
+   question deferred (item 80); DS-9 dark-only, DS-10 a11y program, DS-12a
    state matrices, DS-12b invalid/empty ID states decided (items 82-85);
    PD-1 decided telemetry/crash reporting absent, only explicit local
    previewed redacted-log export if requested later, no automatic upload
@@ -2336,8 +2425,11 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    accepted; re-verification configuration pending - live re-verification runs
    from the watch queue tail, while the watch-job body wording update still
    awaits Gui's exact-wording confirmation before it is applied); PP-2
-   older-FL scope decided (FL20/FL21 era coverage approved; no FL22/FL23 saves exist -
-   Image-Line skipped those numbers 21 -> 2024; era inventory 2026-12-16:
+   older-FL scope decided (era-label contradiction unresolved, Section 8
+   C7: this record says FL20/FL21 era coverage approved and no FL22/FL23
+   saves exist - Image-Line skipped those numbers 21 -> 2024; PR #545
+   records FL20, FL21, FL22, FL23 in use / FL20-23 approved; neither list
+   settled; era inventory 2026-12-16:
    2,938 owner .flp files, FL21 853; old .flp fixtures allowed, no old FL
    install; item 59); PP-3 slice order decided (automation,
    MIDI, mixer effects/routing/nested plugins, arrangements/duration,
@@ -2349,8 +2441,8 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    arrangements/duration spec and fixture preregistration merged via PR #551
    `3ba27e03`; item 60). No walkthrough
    loose ends remain.
-   RL-1 decided a Releases tab
-   (item 36); RL-2a decided first
+   RL-1 deferred to Astra (Releases tab placement/design; item 36);
+   RL-2a decided first
    slice title + kind only (item 37); RL-2b decided plain-text release notes
    with a length bound for v1, rich text deferred (item 38); RL-2c decided
    automatic 1..N display from stable rank order (item 39); RL-4 decided
