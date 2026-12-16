@@ -128,6 +128,8 @@ The following are treated as settled context and are not re-asked here:
 
 ### RM-1. What is the formal phase status and next accepted milestone?
 
+**Owner decision 2026-12-16: DECIDED.** Closed vocabulary approved: not started, in progress, working-ahead, blocked, accepted, complete; maintenance rule approved. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** What do you consider the accepted status of Phases 4 through 8
 today, and which milestone do you want accepted next?
 
@@ -148,6 +150,8 @@ next before starting another phase-sized slice.
 
 ### RM-2. Do you accept the proposed Phase 3 exit scope and deferrals?
 
+**Owner decision 2026-12-16: DECIDED.** Exit scope is not three exact builds (24.1.0.4225, 25.1.3.4922, 26.1.0.5530 are verified fixtures only); parser stays generic with fail-soft; listed items are backlog slices, one field at a time. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want to accept the bounded local Library scope as the
 Phase 3 exit, and explicitly defer broader compatibility, sample resolution,
 and richer field work to named follow-ups?
@@ -164,6 +168,8 @@ acceptance has been recorded (`docs/review/phase3-checkpoint-20261122/README.md`
 later phases.
 
 ### RM-3. Do you accept or revise the proposed Phase 3 performance budgets?
+
+**Owner decision 2026-12-16: DECIDED.** Budgets are targets for future validation, not certification; measurements are characterization only; new performance phase after Phase 6 before current Phase 7; old Phases 7-13 renumber to 8-14. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Which of the proposed native and whole-app latency/memory
 targets do you accept as future-validation expectations, and do you want
@@ -184,6 +190,8 @@ future validation, not as certification of current timings, and record any
 unmet cases explicitly.
 
 ### RM-4. What happens to the Phase 2 carried gaps and scanner performance target?
+
+**Owner decision 2026-12-16: DECIDED.** Scanner target/F2 range 9,000-11,000 ms (10,173 ms inside; gap closed as met); F1 custom-9995 baseline with known ResourceLimit quirk (not fixed now); F3 100k measured with open design PR #535; #107 closed 2026-09-15, never a defect; #47/#48 closed 2026-12-16 as NOT_PLANNED. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want the remaining Phase 2 Partial evidence gaps and
 the missed scanner performance target left as accepted known gaps, revised,
@@ -217,6 +225,8 @@ all other RM-4 gaps are unchanged.
 
 ### RM-5. When should the default desktop activate scanning, analysis, and media features?
 
+**Owner decision 2026-12-16: DECIDED.** First run is guided step-by-step setup (folders, paths, scanner); app does not open ready to use; settings saved for later opens. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should the default build remain feature-disabled until a
 specific release or qualification gate, and what should first-run onboarding
 and consent look like when scanning and parsing are enabled by default?
@@ -228,6 +238,8 @@ production activation is a separate owner decision. Today a normal build
 reports the scanner and analysis as disabled.
 
 ### RM-6. What is the exact product license and PyFLP/GPL distribution path?
+
+**Owner decision 2026-12-16: DECIDED.** PyFLP/pyflp-community are test-time oracles only, never in installers; license is PolyForm Noncommercial 1.0.0 (source-available, not OSI open source; no monetization); P0-C legal review pending before any public binary/installer; LICENSE file itself is PR #538 (merged). See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Which license do you want for Fruitboard, and do you confirm
 that PyFLP and pyflp-community remain test-time oracles only and never ship
@@ -245,6 +257,8 @@ path before distributing any public binary or installer.
 
 ### RM-7. What is the first public release posture: platforms, signing, updates, and commitments?
 
+**Owner decision 2026-12-16: DECIDED.** First public release Windows-only; no Mac/Linux promises; supported Windows 10 and 11 only; signed installer and SBOM deferred; security response via in-app bug-report channel with no fix-time promise; auto-updates not promised. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Is the first release Windows-only, should macOS or Linux be
 planned for later, and what signing, updater, SBOM, supported-Windows, and
 security-response commitments do you want to promise?
@@ -259,6 +273,8 @@ replacement is installed manually. `SECURITY.md` leaves supported-release
 and response commitments as an owner decision.
 
 ### RM-8. Should the experimental Drive virtual root stay visible?
+
+**Owner decision 2026-12-16: DECIDED.** Drive folders are a later-phase exploration item, not a current feature; the experimental Preferences add action is not supported; no phase number assigned. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Given that local NTFS is the supported scanner scope and
 DriveFS hosts remain unverified, should Preferences keep offering "Add
@@ -281,6 +297,8 @@ matrix passes.
 
 ### RM-9. Should `flp-parser-portable` become a required branch-protection check?
 
+**Owner decision 2026-12-16: DECIDED.** Yes; `flp-parser-portable` is a required check on `main` (implemented 2026-12-16); recorded where required checks are documented. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want to promote the additional `flp-parser-portable`
 CI job to a required check, and do you want to revisit the cost of running
 the full Windows packaging smoke on every pull request?
@@ -294,6 +312,8 @@ required context blocks every older PR head. The docs also record that
 that is revisited only by explicit owner decision.
 
 ### RM-10. Do you accept the shipped Phase 5 slices with their documented v1 limits?
+
+**Owner decision 2026-12-16: DECIDED in part.** Phase 5 slices are NOT accepted as-is; notes improvements pulled into scope now (rich formatting, full-text search, revision/version history, journal-entry delete); Phase 5 acceptance held until notes work lands (plan PR #539, open); NQ-1..NQ-13 remain owner decisions, not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you accept the shipped project note, journal, tasks,
 activity timeline, quick fields, and drag-and-drop slices as-is with their v1
@@ -311,6 +331,8 @@ about editing placement, journal deletion, global activity, or touch drag.
 ## 2. Board and workflow
 
 ### BW-1a. Where should archived projects appear on the Board?
+
+**Owner decision 2026-12-16: DECIDED.** Archived projects disappear from default active Board lanes; separate Archive view; reversible flag; explicit Archived filter/view. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** When a project is archived, should it disappear from normal
 Board lanes, move to a separate Archive view, or stay visible with an
@@ -330,6 +352,8 @@ active Board lanes and offer an explicit Archived filter or view.
 
 ### BW-1b. Where should archived projects appear in Library?
 
+**Owner decision 2026-12-16: DECIDED.** Library follows the Board: archived disappear from default active results; separate Archive view; counts separate from active totals. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** When a project is archived, should it disappear from normal
 Library results, move to a separate Archive view, or stay visible with an
 Archived label and only be excluded from active Library counts?
@@ -346,6 +370,8 @@ keeps their counts separate from active totals.
 
 ### BW-2. How does Archived relate to the existing abandoned/deprecated disposition?
 
+**Owner decision 2026-12-16: DECIDED.** Quick-field dispositions stay as-is; normal/abandoned/deprecated are separate creative states, distinct from Archived; Archived remains the single cancelled-like status. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Since Cancelled and Archived are now one status, do you want
 to keep the quick-field `abandoned` and `deprecated` dispositions as
 separate creative states, or should they be removed, renamed, or folded
@@ -359,6 +385,8 @@ Archived are ONE status (Archived) with no separate Cancelled stage. The
 overlap between those two controls is undefined.
 
 ### BW-3. What happens if the built-in Finalized stage is deleted or replaced?
+
+**Owner decision 2026-12-16: DECIDED.** Built-in Finalized stage protected from deletion; rename allowed; only Finalized counts as ready; custom stages cannot become terminal. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should the built-in Finalized stage be protected from deletion
 (rename allowed), or should deleting it deliberately make release readiness
@@ -377,6 +405,8 @@ from deletion so a terminal/ready stage always exists, while keeping rename
 and reorder allowed.
 
 ### BW-4. How should a user browse beyond the 100-card lane cap?
+
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here; do not mark decided. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** When a lane has more than 100 projects, should the Board keep
 the 100-card snapshot and rely on filters for everything beyond it, or add
@@ -397,6 +427,8 @@ reads plus paging or "show more") rather than leaving them silent.
 
 ### BW-5. Is touch drag-and-drop required, or are Advance and the stage selector enough?
 
+**Owner decision 2026-12-16: DECIDED in part; remainder DEFERRED to Astra.** Decided: desktop gets pointer drag plus touch drag; phone/narrow is touch-only; movable unit is a card. Rest of touch interaction deferred. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** On narrow or touch layouts, should cards also be draggable by
 touch, or is the existing keyboard-accessible Advance button and
 move-anywhere selector sufficient?
@@ -414,6 +446,8 @@ usage shows a need for touch drag.
 ## 3. Library, Project Detail and workspace
 
 ### LP-1. What should Project Detail's route and "Versions" mean after logical grouping?
+
+**Owner decision 2026-12-16: DECIDED.** Route addresses the stable logical project; selected version/location is explicit state; versions and locations/aliases are distinct; old file-based links redirect to matching project/location. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Once a logical project can contain several FLP versions and
 locations, should `/project/:projectId` address the logical song, and should
@@ -436,6 +470,8 @@ file-based links redirecting to the matching project/location.
 
 ### LP-3. Where should note, journal, and task editing live?
 
+**Owner decision 2026-12-16: DECIDED.** Project Detail is the main place to edit note, journal, and tasks; Board is only a quick shortcut. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should Project Detail become the main place to edit the
 project note, journal entries, and tasks, while the Board keeps quick
 access, or should each surface own a different kind of editing?
@@ -452,6 +488,8 @@ in Project Detail.
 
 ### LP-4. Should there be a global activity feed or Library timeline entry?
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. Per-project timeline stays. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want a global activity/journal feed in Library or Home,
 or should timeline history stay per-project only?
 
@@ -462,6 +500,8 @@ point. The activity review lists a global feed as a deferred follow-up
 mentions a timeline only inside one project.
 
 ### LP-5. Should journal entries be deletable or only editable with history?
+
+**Owner decision 2026-12-16: DECIDED.** Journal entries can be deleted; revision history kept for the user, who can also delete from history. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should users be able to delete a journal entry, or should
 entries remain editable-only with immutable revision history?
@@ -474,6 +514,8 @@ FTS, and base-revision conflict detection as deferred. A delete/restore
 policy has product consequences for audit history.
 
 ### LP-6. Should Library ever show all roots together or stay root-scoped?
+
+**Owner decision 2026-12-16: DECIDED.** Library root-scoped by default (one scan root at a time); explicit multi-root view only if cross-root browsing becomes a real need. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want Library to keep showing one scan root at a time,
 or should there be an all-roots view and global search/sort across roots?
@@ -488,6 +530,8 @@ default for isolation and bounded pagination; add an explicit multi-root
 view only if cross-root browsing becomes a real need.
 
 ### LP-7a. Should project artwork be copied into the app or reference a local file?
+
+**Owner decision 2026-12-16: DECIDED.** Project artwork is COPIED into the app (owned copy), not a local-file reference. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** For project artwork (separate from album covers), should
 Fruitboard copy the chosen image into app data, reference the original local
@@ -504,6 +548,8 @@ covers for consistency and resilience to moved local files.
 
 ### LP-7b. Should embedded FLP artwork become a future project-artwork source?
 
+**Owner decision 2026-12-16: DECIDED.** Embedded FLP artwork stays behind a separate bounded parser spike; no current-scope promise; artwork remains user-assigned local images for now. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want to pursue embedded FLP artwork as a future source,
 or keep project artwork limited to user-assigned local images?
 
@@ -516,6 +562,8 @@ fixture or data contract exists.
 separate bounded parser spike and make no current-scope promise.
 
 ### LP-8. What limits and management UX apply to project artwork?
+
+**Owner decision 2026-12-16: DECIDED in part; two follow-ups stay OPEN.** One shared image-asset policy for project artwork and release covers (FC-1..FC-9 per merged #518); Library rows display-only; thumbnail/cache behavior and removal-confirmation wording NOT decided, left open. RL-9a reconciles the FC stance: validation is advisory guidance, not a block. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Which image formats, pixel/size limits, decode rules,
 thumbnail/cache behavior, removal confirmation, and Library-row artwork
@@ -551,6 +599,8 @@ optional release-cover follow-ups.
 
 ### LP-9. Are the timeline and journal read bounds accepted as v1 limits?
 
+**Owner decision 2026-12-16: DECIDED.** 50 timeline entries per page and 500-row journal read bound stay as accepted v1 limits; revisit only on paging friction. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Are 50 timeline entries per page and a 500-row journal read
 bound the right v1 limits, or should Project Detail use the Board's
 100-per-section convention or a different page size?
@@ -568,6 +618,8 @@ initial page for dated history?" (`docs/review/activity-timeline/README.md`,
 exact totals. Revisit only if usage shows paging friction.
 
 ### LP-10. Should the design-reference "full path" wording be clarified as the permitted root-relative path?
+
+**Owner decision 2026-12-16: DECIDED.** Yes: wording fix to "full distinguishing root-relative path" so it cannot read as an absolute path. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you confirm that the design-reference instruction to show
 "the full path" means the full distinguishing root-relative path, and
@@ -592,6 +644,8 @@ root-relative path" so it cannot be read as requesting an absolute path.
 
 ### RL-1. Where do albums/releases live in navigation and what are the first release views?
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should releases/albums get their own main destination, live as
 a Library subview, or appear only through Board filters and Project Detail
 cross-links?
@@ -605,6 +659,8 @@ Phase 8. Where albums are created, edited, ordered, and inspected is
 undefined.
 
 ### RL-2a. Which release metadata fields should ship in the first slice?
+
+**Owner decision 2026-12-16: DECIDED.** First slice is title plus kind only (album/ep/soundtrack/collection); description, target/actual date, and other metadata deferred. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Which release metadata fields do you want in the first slice:
 title, kind (`album`, `ep`, `soundtrack`, `collection`), description,
@@ -623,6 +679,8 @@ real need appears.
 
 ### RL-2b. What notes format and length bound should release notes use?
 
+**Owner decision 2026-12-16: DECIDED in part; exact bound stays OPEN.** Release notes are plain text with a stated length bound for v1; rich text deferred; the bound value itself is not decided. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should release notes be plain text with a stated length bound,
 or use richer text?
 
@@ -635,6 +693,8 @@ notes; existing project notes are plain-text v1.
 bound for v1, matching the project-note baseline, and defer rich text.
 
 ### RL-2c. Should release track numbers be automatic from order or manually editable?
+
+**Owner decision 2026-12-16: DECIDED.** Automatic 1..N numbering from order for v1; optional manual display number only if needed; stable rank controls order. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should track numbers be automatic `1..N` from the ordered
 track list, manually editable, or automatic with an optional manual display
@@ -652,6 +712,8 @@ it. The underlying stable rank still controls order.
 
 ### RL-4. How should an archived album behave in lists, filters, and unarchive?
 
+**Owner decision 2026-12-16: DECIDED.** Archived album follows BW-1a/BW-1b: disappears from active release views and Board album filter, goes to Archive, is unarchivable, excluded from active readiness totals; inside Archive it may show readiness normally. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** When an album is archived (without cascading to its projects),
 should it disappear from active release views and Board album filters, move
 to an archive view, be unarchivable, and how should its readiness display?
@@ -663,6 +725,8 @@ also undefined whether an archived album still shows readiness counts or
 the album filter in Board includes archived albums.
 
 ### RL-5. Where are the already-decided user selections stored durably, and how does merge read the current pointer?
+
+**Owner decision 2026-12-16: DECIDED.** Durable user-chosen pointers: current/master FLP per logical project, final export per project (not per album track), chosen album version per release track; never infer current from mtime or filename; Make current persists. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** How and where are the user-picked master/current FLP version,
 final audio version, and per-album chosen version stored durably, and how
@@ -686,6 +750,8 @@ time or filename; merge reads the persisted current-project-version
 pointer and shows the selected version clearly.
 
 ### RL-6. Which state is copied versus kept with the source when branching?
+
+**Owner decision 2026-12-16: DECIDED.** Copy user-authored current state including current journal text and its revisions; immutable observed activity history stays scoped to source; album-track branch enters the same album as a version under P8-D5; other album flags belong in the preservation matrix. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** When a user creates a duplicate/branch, which of journal
 revisions, activity events, and album membership are copied to the branch
@@ -711,6 +777,8 @@ confirming whether other album flags copy.
 
 ### RL-8. Should album flags, genre flags, and ordinary tags appear as distinct labeled concepts in the UI?
 
+**Owner decision 2026-12-16: DECIDED.** User-facing concepts, badges, and filter labels stay separate and typed as Album, Genre, Tags, even if storage is shared. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should album flags, genre flags, and ordinary user tags appear
 as distinct labeled concepts and filter namespaces in the UI, or share one
 visible tag namespace?
@@ -732,6 +800,8 @@ and filter labels separate and typed (Album, Genre, Tags) so an album name
 and a genre name cannot be confused, even if storage is shared.
 
 ### RL-9a. Should Fruitboard offer an optional Apple-first 4000 x 4000 release-cover export?
+
+**Owner decision 2026-12-16: DECIDED.** No Apple-first 4000x4000 export mention; app recommends 3000x3000, guides the user, must NOT reject other resolutions or block adding album art; cover validation is advisory guidance, not an upload block; reconciled with #518 as annotation. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should Fruitboard later derive and offer an optional
 Apple-first 4000 x 4000 export from the same validated cover, in addition
@@ -759,6 +829,8 @@ that TuneCore rejects 4000 if it is added.
 
 ### RL-9b. Should Fruitboard later add an opt-in cover fix/conversion flow?
 
+**Owner decision 2026-12-16: DECIDED.** Guidance-only for v1; no opt-in fix/conversion flow now; later only on real need under #518 constraints (explicit user-confirmed crop, no upscaling, new derived copy, original kept, never silently convert). See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Beyond rejecting a non-conforming cover non-destructively, do
 you want a future opt-in fix flow (explicit crop rectangle, no upscaling, a
 new derived copy, original kept separately) or reject-with-guidance only?
@@ -782,6 +854,8 @@ silently convert.
 
 ### AU-1. May exports live outside the selected scan roots?
 
+**Owner decision 2026-12-16: DECIDED.** v1 keeps selected local NTFS roots with explicit media-read grants; external export folders are a separate reviewed expansion (native-picker grant plus review). See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should linkable exports remain limited to selected qualified
 local NTFS scan roots, or do you want a separate explicit export-folder
 grant later?
@@ -799,6 +873,8 @@ separate reviewed expansion.
 
 ### AU-2. What exact codec/container variants and size/duration limits apply?
 
+**Owner decision 2026-12-16: DECIDED.** Format allowlist only: WAV PCM, MP3, FLAC; no new numeric limits (size, duration, sample rate, channels); existing 4 GiB exclusion stays. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** For the accepted WAV PCM, MP3, and FLAC allowlist, which
 exact variants matter (WAV bit depths/formats, MP3/FLAC constraints), and
 what maximum file size, duration, sample rate, or channel count should be
@@ -813,6 +889,8 @@ metadata, and excludes candidates over 4 GiB with a fixed reason
 matrix is accepted.
 
 ### AU-3. What streaming concurrency, resource limits, and range policy are accepted?
+
+**Owner decision 2026-12-16: DECIDED.** One-global-stream and bounded single-range principles accepted now; final numbers after representative synthetic master measurements; document what the browser decoder cannot enforce. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you approve one active stream per window (with one global
 stream initially), and what enforced limits should apply to response bytes,
@@ -835,6 +913,8 @@ decoder cannot enforce.
 
 ### AU-4. How does the user grant, revoke, and upgrade media-read authority per root?
 
+**Owner decision 2026-12-16: DECIDED.** Explicit per-root audio-read toggle, off by default for new and existing roots, with clear explanation and one-time prompt on first audio use; revoking stops playback but preserves export rows and association history. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should enabling a scan root ever grant audio playback/read
 permission automatically, or should each root require an explicit opt-in
 (with a one-time prompt for existing roots), and how should revocation look?
@@ -853,6 +933,8 @@ and one-time prompt on first audio use; revoking should stop playback but
 preserve export rows and association history.
 
 ### AU-5. What protocol/transport design and CSP contract do you approve?
+
+**Owner decision 2026-12-16: DECIDED.** Dedicated Rust-protocol ADR and opaque-query transport approved; require packaged plus development origin tests plus installed WebView2 evidence; generic asset protocol remains rejected. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you approve a small ADR for a dedicated Rust custom media
 protocol with opaque session tokens (rather than Tauri's generic asset
@@ -874,6 +956,8 @@ rejected.
 
 ### AU-6. How should stems and sample-like audio candidates be presented?
 
+**Owner decision 2026-12-16: DECIDED.** Show all candidates with explicit "unreviewed" state, recency-ordered suggestions; confirm/reject/ignore; never hide or classify by name alone. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Enumeration currently treats every `.wav`, `.mp3`, and
 `.flac` in an authorized root as an unreviewed candidate; how should the UI
 present stems/samples versus likely exports without claiming name-based
@@ -891,6 +975,8 @@ and no matcher yet; the matcher PR is separate. No client UI exists.
 confirm/reject/ignore, and never hide or classify by name alone.
 
 ### AU-7. Should Fruitboard extract and show audio duration, sample rate, channels, or format details?
+
+**Owner decision 2026-12-16: DECIDED.** Discovery metadata-only; duration/sample-rate/channel values only via bounded fixed-prefix header at explicit confirm/play or reviewed metadata action, with fixed unsupported outcomes. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want the export list or player to show duration,
 sample rate, channel count, or container details, and should that require a
@@ -910,6 +996,8 @@ values are shown, extract only a bounded fixed-prefix header at explicit
 confirm/play or a reviewed metadata action, with fixed unsupported outcomes.
 
 ### AU-8. Should ambiguous multi-hardlink exports remain permanently unplayable?
+
+**Owner decision 2026-12-16: DECIDED.** Keep fail-closed refusal for hardlinked exports in v1; separate reviewed policy with explicit user confirmation only if a legitimate workflow needs it. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should exports flagged with multiple or unknown hardlinks
 stay refused for playback permanently, or should a user be allowed to
@@ -931,6 +1019,8 @@ policy with explicit user confirmation showing why playback is ambiguous.
 
 ### BR-1. What user-facing backup and restore workflow should exist?
 
+**Owner decision 2026-12-16: DECIDED.** Keep never-overwriting-live safety; add native backup-now and guided restore (validate into fresh location, explicit switch/relaunch, preserve originals). See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want an in-app "Back up now" and guided restore
 workflow, and should a restored database stay in a fresh location for
 manual adoption or be switchable/adoptable from the app after explicit
@@ -951,6 +1041,8 @@ originals.
 
 ### BR-2. What backup retention, pruning, and portable export policy do you want?
 
+**Owner decision 2026-12-16: DECIDED.** Keep pre-migration backups; bounded retention (recent N plus one per schema version); manual portable backup/export excludes tokens, logs, private paths. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should old backups be automatically pruned (and by what
 rule), and should users be able to export/import a portable backup file,
 with OAuth tokens and logs excluded?
@@ -968,6 +1060,8 @@ and a manual portable backup/export that excludes tokens, logs, and private
 paths.
 
 ### BR-3. How do copied assets (album covers and project artwork) join SQLite backups?
+
+**Owner decision 2026-12-16: DECIDED.** One owned app-data asset store with content hashes; asset manifest in backup/restore validation; restore into fresh location; missing assets show placeholder plus clear warning, not blocking database restore. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Since album covers are copied into the app (and future
 project artwork may be), should all copied assets live in one asset store
@@ -988,6 +1082,8 @@ clear warning if an asset is missing rather than blocking database restore.
 
 ### BR-4. What should local data export/delete and "What syncs" include before sync is stable?
 
+**Owner decision 2026-12-16: DECIDED.** Explicit export format and local delete flow with clear scope/confirmation; show sync category list and exclusions (paths, audio, FLPs, tokens) before Drive is enabled. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** What local data export/delete workflow do you want before
 sync can be called stable, and what categories should the pre-sync "What
 syncs" view disclose?
@@ -1005,6 +1101,8 @@ list and exclusions (paths, audio, FLPs, tokens) before the user enables
 Drive.
 
 ### BR-5. How long should immutable analysis snapshots and history be kept?
+
+**Owner decision 2026-12-16: DECIDED.** Keep immutable history until storage measurements justify a policy; pruning is a separate reviewed maintenance operation that never rewrites or deletes the current good snapshot. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should every parser snapshot and its history be kept
 indefinitely, or should old immutable snapshots have an age/count retention
@@ -1025,6 +1123,8 @@ good snapshot.
 ## 7. Parser, FLP versions and dependencies
 
 ### PP-1. When do unverified-era partial results become default product behavior?
+
+**Owner decision 2026-12-16: DECIDED.** Experimental flag stays off until genuine era-representative saves and GUI expectations exist; promotion is an explicit versioned capability with a written per-era checklist, not an env var. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** What qualification gate and owner decision should flip
 unverified-build partial parsing from the experimental
@@ -1048,6 +1148,8 @@ an environment variable.
 
 ### PP-2. What is the desired era coverage and older-FL support scope?
 
+**Owner decision 2026-12-16: DECIDED (voice call 11:44 BRT).** Older FL versions DO matter to the owner's real projects (FL20, FL21, FL22, FL23 in use); era coverage investment for FL20-23 plus pending 25.2.4.5242 and 26.1.1.5547 representatives is approved within existing guardrails: do not guess pre-11.5 encoding; collect era representatives before promoting their eras. Nuance (voice call 11:45 BRT): his existing FL20-23 files can serve as era fixtures; parser tests need only the .flp file (parser plus PyFLP oracle read it directly), so no old FL Studio install is required; FL Studio would only be needed to generate a NEW save in that version, which he will NOT install. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should Fruitboard invest in the two pending era
 representatives and older FL Studio eras, including pre-11.5 single-byte
 text decoding, or stay with the current verified builds and known-era
@@ -1067,6 +1169,8 @@ collect the two era representatives before promoting their eras, and state
 explicitly whether older FL versions matter to your real projects.
 
 ### PP-3. Which remaining FLP fields do you want next for Phase 3?
+
+**Owner decision 2026-12-16: DECIDED (slice order set by voice call 11:47 BRT).** One field-backed slice at a time with preregistered genuine fixtures, in this order: 1. automation targets/curves/placement, 2. MIDI summaries, 3. mixer effects/routing/nested plugins, 4. richer arrangements/duration, 5. generator names for other eras. The order does not matter to the owner; a separate thread is speccing slice 1 (automation). See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Beyond the delivered saved facts, patterns/notes, ordinary
 mixer records, sample observations, and automation counts, which remaining
@@ -1089,6 +1193,8 @@ fixtures rather than bundling several unqualified layouts.
 
 ### PP-4. Should plugin identity stay exact saved references or include installed inventory/alias merging?
 
+**Owner decision 2026-12-16: DECIDED in part; alias merging stays OPEN.** Owner wants installed-plugin discovery (inventory-based, no binary loading, separately reviewed design); SECURITY.md loading ban stands; alias merging not decided. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want installed-plugin discovery or canonical
 plugin-name alias merging, or should Plugin Explorer remain grouped by exact
 saved reference text and provenance?
@@ -1104,6 +1210,8 @@ until a separately reviewed normalization/inventory design; never load
 plugin binaries.
 
 ### PP-5. What broader sample resolution and persistence do you want?
+
+**Owner decision 2026-12-16: DECIDED.** Sample reports ephemeral and non-authoritative; separate explicit grant plus design review per expansion; never claim FL Studio resolver semantics. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** After literal absolute paths and same-root project-relative
 candidates, do you want placeholders/environment variables, external-folder
@@ -1125,6 +1233,8 @@ non-authoritative; require a separate explicit grant and design review for
 each expansion, and do not claim FL Studio's resolver semantics.
 
 ### PP-6. Should provenance and confidence be shown with one consistent vocabulary everywhere?
+
+**Owner decision 2026-12-16: DECIDED.** One shared status/provenance/confidence contract wherever a value is shown; manual data visually distinct from extracted; never put an extracted seal on an inference. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want one consistent provenance/confidence treatment
 across Library, Board, Project Detail, and release views, including whether
@@ -1149,6 +1259,8 @@ seal on an inference.
 
 ### SP-1. Do you want provider encryption or client-side end-to-end encryption?
 
+**Owner decision 2026-12-16: DECIDED.** Provider encryption baseline for v1 (Drive app-data, minimized payloads; paths/audio/FLPs/tokens/logs never sync); client-side E2E encryption is a later option, not foreclosed. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** For Google Drive metadata sync, do you choose the provider
 encryption baseline (Drive app-data with minimized payloads) or optional
 client-side envelope encryption with a user-held recovery secret?
@@ -1162,6 +1274,8 @@ provider can read stored data. The choice affects recovery UX and password
 loss risk.
 
 ### SP-2. What exactly syncs, and which categories need granular opt-out?
+
+**Owner decision 2026-12-16: DECIDED.** Field-by-field syncable classification plus conflict rules before Phase 12 (formerly Phase 11) OAuth; work-session/activity history behind explicit preview with per-category opt-out; never sync paths, raw audio, FLPs, tokens, logs. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want work sessions and meaningful activity events
 included automatically once Drive is enabled, or should sync categories
@@ -1188,6 +1302,8 @@ opt-out, and never sync paths, raw audio, FLPs, tokens, or logs.
 
 ### SP-3. What conflict retention, tombstone, and retired-device windows do you want?
 
+**Owner decision 2026-12-16: DECIDED.** Measure synthetic 10k/100k operation replay first; preserve unresolved conflict copies; conservative explicit device-retirement window; never auto-delete under uncertainty. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** How long should conflicts, deleted-item tombstones, and
 retired-device acknowledgements be kept before cleanup, and do you accept
 Drive app-data permanent deletion only under a conservative explicit policy?
@@ -1205,6 +1321,8 @@ explicit device-retirement window, and never auto-delete under uncertainty.
 
 ### SP-4. What is the PWA product scope on iPhone?
 
+**Owner decision 2026-12-16: DECIDED.** iPhone PWA supports the FULL Board, not browse/preview-only: full Board, notes, tasks, journal, and release editing offline with foreground sync. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should the iPhone PWA be a browse/preview companion with
 light edits, or should it support full Board, notes, tasks, journal, and
 release editing offline with foreground sync?
@@ -1217,6 +1335,8 @@ promise background sync and says audio preview is a later opt-in derivative.
 PWA route/navigation and feature scope are not defined.
 
 ### SP-5. Should artwork/covers and mobile audio previews sync to the PWA?
+
+**Owner decision 2026-12-16: DECIDED.** Artwork/audio previews stay desktop-local for now (v1); PWA content scope is exactly the Drive-synced subset; SP-4 full-Board editing applies to that subset only. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want album covers/project artwork available on the PWA
 at all (if so at what resized/optimized derivative), and do you want a
@@ -1245,6 +1365,8 @@ DS-6a and DS-6b (Q3), DS-5 (Q4), DS-12a (Q5), DS-7a (Q6), DS-8b and DS-8c
 
 ### DS-1. How will Archivo and IBM Plex Mono be licensed and bundled?
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you approve bundling the Archivo and IBM Plex Mono font
 families with Fruitboard, and under what license notices and distribution
 terms?
@@ -1263,6 +1385,8 @@ fallback stacks for cases where fonts are unavailable.
 
 ### DS-2. Do you approve the proposed Project and Plugins navigation mapping?
 
+**Owner decision 2026-12-16: DECIDED.** Six tabs - Library, Home, Plugin, Board, Preferences, Releases/Albums - each its own tab; Project Detail opens by click in Library and Board; no Project tab. Replaces the four-tab proposal. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you approve the proposed four main tabs (library, project,
 board, plugins) with Plugins opening as a Library subview and Project
 remembering the selected file, and Preferences moved to a setup key?
@@ -1276,6 +1400,8 @@ it explicitly says owner review covers this mapping. It also says preserve
 startup choices and one set of focusable destinations.
 
 ### DS-3a. Which optional physical details ship in the app? (design reference Q1)
+
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want the six chassis keys, corner screws, and grille in
 the production app, or should those stay in the design reference only?
@@ -1293,6 +1419,8 @@ visual system does not depend on them.
 
 ### DS-3b. Should the exploded control drawing also ship as an in-app inspector? (design reference Q10)
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want an in-app exploded control inspector, or should
 the exploded drawing stay in the design reference only?
 
@@ -1306,6 +1434,8 @@ production UI unless it carries a real task; the rest of the unified visual
 system does not depend on it.
 
 ### DS-4. Is the pattern preview an intended future feature or only a design concept?
+
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should the interactive pattern preview with step cells,
 preview-copy edits, a visual playhead, and `preview · inferred` labeling be
@@ -1328,6 +1458,8 @@ data.
 
 ### DS-5. What conventions should tooltips, context menus, dialogs, and toasts use?
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want a single overlay system for tooltips, context
 menus, dialogs, and toasts, or should Fruitboard keep its current inline
 messages, native controls, and two-step inline confirmations?
@@ -1344,6 +1476,8 @@ task requires them, with keyboard/focus/announcement rules defined first.
 
 ### DS-6a. What is the minimum supported desktop window size? (design reference Q3)
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** What minimum desktop window width and height should
 Fruitboard support?
 
@@ -1358,6 +1492,8 @@ responsive evidence and enforce it in the Tauri window configuration, with
 the layout usable at that minimum and at 200% text.
 
 ### DS-6b. Should Fruitboard remain single-window, or support multiple windows? (design reference Q3)
+
+**Owner decision 2026-12-16: DECIDED.** ONE window only for v1; multi-window is a separate reviewed expansion only on real need. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should Fruitboard remain a single-window application, or
 should it later support multiple windows?
@@ -1375,6 +1511,8 @@ implementation/test work, not an owner decision.
 treat multi-window as a separate reviewed expansion if a real need appears.
 
 ### DS-7a. Which future icons need drawings? (design reference Q6)
+
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Which future surfaces need new icon drawings, for example
 Phase 7 audio playback/export or Phase 8 release, album, cover, and filter
@@ -1397,6 +1535,8 @@ inventory.
 
 ### DS-7b. Who approves each new icon drawing before it enters the inventory?
 
+**Owner decision 2026-12-16: DECIDED.** The owner approves each new icon personally via screenshots. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do you want to approve each new icon drawing personally before
 use, or delegate approval to a documented review rule?
 
@@ -1413,6 +1553,8 @@ approved shape documented in the same change.
 
 ### DS-8a. Which additional domain colors, if any, are needed beyond assigned roles? (design reference Q2)
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** As releases, audio, artwork, and analytics surfaces arrive,
 which new semantic colors, if any, are needed beyond the assigned roles?
 
@@ -1427,6 +1569,8 @@ markers unless a new domain truly needs meaning-bearing color; add new
 colors only to the documented inventory before use.
 
 ### DS-8b. Should the installed Split Fruit app icon stay? (design reference Q7)
+
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should the installed desktop app icon remain the colorful
 Split Fruit icon, or be redesigned?
@@ -1443,6 +1587,8 @@ packaging icon unchanged for now; do not fold a packaging redesign into the
 visual unification work.
 
 ### DS-8c. What in-app wordmark and logo lockup do you want beyond the fruit mark, Fruitboard name, and orange `fb-01` suffix/version? (design reference Q7)
+
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Beyond the fruit/leaf line mark, Fruitboard name, and orange
 `fb-01` suffix/version, what in-app wordmark or logo lockup do you want, if
@@ -1461,6 +1607,8 @@ no separate logo unless a concrete need appears.
 
 ### DS-9. Is dark mode still wanted, and when?
 
+**Owner decision 2026-12-16: DECIDED.** ONE theme only for the foreseeable future, dark-only; no light mode scheduled. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Should dark mode remain a deliberate future theme to schedule,
 or should Fruitboard stay light-only for the foreseeable product?
 
@@ -1477,6 +1625,8 @@ semantic token names and contrast gates, and confirm that replacing the
 current dark graphite theme is intended.
 
 ### DS-10. What is the release bar for visual unification and the 19 open accessibility findings?
+
+**Owner decision 2026-12-16: DECIDED.** 19 findings plus rendered checks (axe, keyboard, screen-reader/NVDA, forced-colors, reduced-motion, installed Luna evidence) are a required program landing with each touched component, closing before new UI-heavy phases and before public release; installed WebView2/NVDA plus rendered contrast evidence recorded separately. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should all 19 accessibility audit findings and the full
 five-step visual unification (including rendered axe, keyboard,
@@ -1502,6 +1652,8 @@ separately from component tests.
 
 ### DS-12a. Are the documented loading, empty, error, and offline state matrices complete? (design reference Q5)
 
+**Owner decision 2026-12-16: DECIDED.** State matrices already specified (Board, Library, Detail, visual guide) complete for current surfaces; Home/Preferences/startup/fatal-error covered by separate implementation steps; artwork loading/error deferred with artwork; revisit only on new surfaces or artwork. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** Do the documented state matrices cover every loading, empty,
 error, disconnected, and offline state you want beyond scan and verify?
 
@@ -1518,6 +1670,8 @@ specified by the Board, Library, Detail, and visual documents as complete
 for current surfaces, and revisit only when new surfaces or artwork ship.
 
 ### DS-12b. Should a missing/unknown project ID be distinct from an empty ID in Project Detail?
+
+**Owner decision 2026-12-16: DECIDED.** Invalid/empty project ID distinct from missing/unknown/deleted ID, each with clear return actions; other Detail states preserved. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Should an invalid or empty project ID be a distinct Project
 Detail state from a missing/unknown/deleted project ID, each with clear
@@ -1536,6 +1690,8 @@ guide's other Detail states.
 
 ### DS-13. What permanent filename and location under `docs/design/` should be used? (design reference Q9)
 
+**Owner decision 2026-12-16: DEFERRED to the Astra batch.** Not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+
 **Question:** What permanent filename and location under `docs/design/`
 should be used for the design system reference and visual reference?
 
@@ -1553,6 +1709,8 @@ renamed, update links in the same change.
 ## 10. Privacy and diagnostics
 
 ### PD-1. Should telemetry, crash reporting, or redacted diagnostic export ever exist?
+
+**Owner decision 2026-12-16: DECIDED.** Telemetry and crash reporting stay absent; any later support diagnostics limited to explicit local, previewed export of already-redacted logs with no automatic upload; export must exclude paths, project notes, parser payloads, plugin state. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want Fruitboard to keep telemetry, crash reporting, and
 diagnostic export completely absent, or plan an explicit opt-in support path

@@ -1,6 +1,18 @@
 ﻿# FLP intelligence readiness review
 
 Status: **Review packet; budgets and Phase 3 exit are not accepted.**
+
+Owner decisions 2026-12-16 (RM-2/RM-3) annotation: Phase 3 exit scope is
+defined by RM-2 as the generic parser path (event walker plus era detection,
+fail soft); the three exact builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530
+are verified test fixtures only, not the exit scope, and era support, sample
+resolution, arrangements/duration, MIDI, automation, and mixer-effects are
+backlog slices, one field at a time with preregistered fixtures. Performance
+budgets are targets for future validation, not certification; current
+measurements are characterization only. The original "not accepted" and
+pending wording below is kept as historical record. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
+
 Updated status: 2026-11-16. Related issue:
 [#259](https://github.com/guilhermebmichelin-create/fruitboard/issues/259).
 Current source baseline: merged PR416, `341f449`. Earlier installed evidence
@@ -9,6 +21,11 @@ promote historical performance results.
 The [current resource/checkpoint review](../phase3-qualification-306/README.md)
 records complete installed scale/refusal checks and resource characterization.
 The original review found omitted FL Studio CPU activity; its six reclassified passes remain withdrawn. The [October 14 repeat](../resource-repeat-20261014/README.md) records guarded worker observations, Explorer guard failures including an idle active-session attempt, and a close timeout after installed 1,000-entry preparation. A debugging repeat closed normally but did not explain that earlier failure. Installed resource windows and budget/phase decisions remain open. The [next-slice proposals](../phase3-next-slices-20261014/README.md) define further G3/G5/G6 work without accepting it.
+
+Owner decision 2026-12-16 (RM-2/RM-3) annotation: installed resource windows
+remain characterization only; performance budgets are targets for future
+validation, not certification, and Phase 3 exit scope is defined by RM-2 (see
+top annotation). The pending budget/phase wording above is superseded.
 Historical application baseline: merged
 [PR #261](https://github.com/guilhermebmichelin-create/fruitboard/pull/261),
 `19b95362a66a82c91cba56fc8f2226c6ef899cc2` (tree identical to its tested head
@@ -137,6 +154,11 @@ matrix measured 203.61 ms against proposed 200 ms. Obtain valid quiet native
 and installed windows before performance conclusions; an old-source comparison
 alone is not a controlled regression study. Budget/phase acceptance remains pending.
 
+Owner decision 2026-12-16 (RM-3) annotation: performance budgets are targets
+for future validation, not certification; current measurements are
+characterization only. Phase 3 exit scope is defined by RM-2 (see top
+annotation). The pending wording above is superseded.
+
 Accepting these budgets would establish targets for future validation at these
 boundaries. It would not approve overall app latency/memory, all real projects,
 the scanner's older failures, or a Phase 3 exit. Record any approved decision
@@ -154,6 +176,16 @@ Decisions are currently **pending**, including after merging this documentation:
    later-phase entry. No missing roadmap item is silently removed here.
    The [current checkpoint packet](../phase3-qualification-306/checkpoint.md)
    recommends continuing in Phase 3 and lists concrete remaining work.
+
+Owner decisions 2026-12-16 (RM-2/RM-3) annotation: the pending framing above
+is superseded. Phase 3 exit scope is defined by RM-2 as the generic parser
+path (three exact builds are verified test fixtures only; era support, sample
+resolution, arrangements/duration, MIDI, automation, and mixer-effects are
+backlog slices, one field at a time with preregistered fixtures). Performance
+budgets are targets for future validation, not certification; current
+measurements are characterization only. Later-phase entry remains a separate
+phase-gate decision. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
 
 Issue #263 delivers [G2](../library-patterns-263/README.md): the already verified
 2026 pattern count and names now pass through typed validation, immutable
@@ -201,6 +233,10 @@ PR262 (`7b6a7d1e0b0fe1e2e3fc8ebe5b5275e3d167db48`). Its
 checks, fresh-profile visual evidence and final-head CI. It does not rerun or
 promote historical installed/performance evidence. Budget/phase decisions above
 remain pending.
+
+Owner decision 2026-12-16 (RM-2/RM-3) annotation: performance budgets are
+targets for future validation, not certification; Phase 3 exit scope is
+defined by RM-2 (see top annotation).
 
 The [#265 installed review](../installed-combined-265/README.md) supplies current
 combined scan/analysis/patterns/Explorer evidence, a Library enlarged-text fix

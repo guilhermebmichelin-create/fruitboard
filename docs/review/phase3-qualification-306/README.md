@@ -28,6 +28,17 @@ Review the [budget proposal](budget-proposal.md) and
 accept budgets or Phase 3. [Results](results.json) retain first requests, excluded
 warm-ups, all ten warm samples, guards and sanitized provenance.
 
+Owner decisions 2026-12-16 (RM-2/RM-3) annotation: performance budgets are
+targets for future validation, not certification; current measurements are
+characterization only. Phase 3 exit scope is defined by RM-2 as the generic
+parser path (event walker plus era detection, fail soft); the three exact
+builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are verified test fixtures
+only, and era support, sample resolution, arrangements/duration, MIDI,
+automation, and mixer-effects are backlog slices, one field at a time with
+preregistered fixtures. The original "does not accept budgets or Phase 3"
+wording is kept as historical record. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
+
 ## Installed app: settled scans, refresh characterization
 
 | Selected root entries | Explorer IPC warm p95 | Explorer refresh warm p95 | Quiet guard | Result                                 |

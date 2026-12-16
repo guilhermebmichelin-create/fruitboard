@@ -17,6 +17,49 @@ The [corpus manifest](fixtures/parser-corpus/manifest.md) and
 provide the tested source boundary. Arrangements, plugin-state decoding, and
 duration remain outside the initial implementation slice.
 
+## Owner decisions 2026-12-16
+
+Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
+section annotates; the "license not selected" wording elsewhere in this
+file is left untouched here. PR #538 is merged (RM-6).
+
+- Scope (RM-2): builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are
+  verified test fixtures only, not the Phase 3 exit scope. The parser
+  stays generic (event walker plus era detection, fail soft). Era
+  support, sample resolution, arrangements/duration, MIDI, automation,
+  and mixer-effects are backlog slices, one field at a time with
+  preregistered fixtures.
+- Budgets (RM-3): performance budgets are targets for future validation,
+  not certification; measurements are characterization only.
+- Promotion (PP-1): the experimental flag stays off until genuine
+  era-representative saves and GUI expectations exist; promotion is an
+  explicit versioned capability with a written per-era checklist.
+- Eras (PP-2): do not guess pre-11.5 encoding; collect era
+  representatives 25.2.4.5242 and 26.1.1.5547 before promoting their
+  eras. Decided 2026-12-16 (voice calls 11:44/11:45 BRT): FL20-23 matter
+  to the owner's real projects, so era coverage investment for FL20-23
+  is approved within these guardrails. The owner's existing FL20-23
+  files can serve as era fixtures; parser tests need only the .flp file
+  (parser plus PyFLP oracle read it directly), so no old FL Studio
+  install is required.
+- Fields (PP-3): one field-backed slice at a time, in the decided order
+  (owner voice call 2026-12-16 11:47 BRT): 1. automation
+  targets/curves/placement, 2. MIDI summaries, 3. mixer
+  effects/routing/nested plugins, 4. richer arrangements/duration, 5.
+  generator names for other eras.
+- Inventory (PP-4): installed-plugin discovery is approved as an
+  inventory-based design with no binary loading (separately reviewed);
+  alias merging is not decided.
+- Samples (PP-5): reports stay ephemeral and non-authoritative; each
+  expansion needs a separate explicit grant plus design review; never
+  claim FL Studio resolver semantics.
+- Provenance (PP-6): one shared status/provenance/confidence contract
+  wherever a value is shown; manual data visually distinct from
+  extracted; never put an extracted seal on an inference.
+- Oracle (RM-6): PyFLP/pyflp-community stay test-time oracles only, never
+  in installers.
+
 Subsequent slices deliver selected pattern-clip estimates, immutable validated
 metadata, native analysis jobs, Library details/retry controls and saved Plugin
 Explorer in the `analysis-jobs` development composition. The default desktop

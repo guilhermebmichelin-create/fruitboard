@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -28,8 +28,18 @@ fn exchange(lines: &[Vec<u8>]) -> (Vec<Value>, String) {
     {
         let mut stdin = child.stdin.take().unwrap();
         for line in lines {
-            stdin.write_all(line).unwrap();
-            stdin.write_all(b"\n").unwrap();
+            let mut request = Vec::with_capacity(line.len() + 1);
+            request.extend_from_slice(line);
+            request.push(b'\n');
+            if let Err(error) = stdin.write_all(&request) {
+                // The parser exits after answering an oversized request, so the
+                // writer can see a closed pipe while finishing that line. The
+                // response and exit status are still asserted below.
+                if error.kind() != ErrorKind::BrokenPipe {
+                    panic!("failed to write request: {error}");
+                }
+                break;
+            }
         }
     }
     let output = child.wait_with_output().unwrap();

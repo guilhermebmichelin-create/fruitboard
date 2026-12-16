@@ -7,12 +7,57 @@ creative work. Its primary safety property is that analysis cannot modify,
 execute, or upload those files.
 
 The implemented desktop boundary below includes the opt-in native analysis and
-sample-presence workflow and the opt-in Phase 7 metadata-only export
+sample-presence workflow and the opt-in Phase 8 (formerly Phase 7) metadata-only export
 enumeration, suggestion-only export matcher, explicit export-association
 confirmation/manual-override commands, and the safe local media protocol for
 playing one confirmed export. OAuth, sync, PWA and signed-release controls
 remain requirements for their future phases; this document does not claim
 those surfaces or a complete parser/decoder sandbox are delivered.
+
+## Owner decisions 2026-12-16
+
+Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
+section annotates; it does not change the controls below.
+
+- Phase renumber (RM-3): the audio-exports phase below (written "Phase 7")
+  is now Phase 8, and the sync/PWA phases below (written "Phase 11"/"Phase
+  12") are now Phase 12/Phase 13. Directory and issue numbers are
+  unchanged. Body references below now use the new number with the former
+  number in parentheses.
+- Audio (AU-1/AU-2/AU-3/AU-4/AU-7/AU-8): v1 keeps selected local NTFS
+  roots with explicit media-read grants; format allowlist only (WAV PCM,
+  MP3, FLAC) with no new numeric limits and the existing 4 GiB exclusion;
+  one-global-stream and bounded single-range principles accepted with
+  final numbers pending synthetic master measurements; per-root
+  audio-read toggle off by default with a one-time first-use prompt, and
+  revocation preserves export rows and association history; discovery
+  stays metadata-only with bounded fixed-prefix header checks only at
+  explicit confirm/play; fail-closed refusal for hardlinked exports stays.
+- Media protocol (AU-5): a dedicated Rust-protocol ADR with opaque-query
+  transport is approved; packaged plus development origin tests plus
+  installed WebView2 evidence are required; the generic asset protocol
+  remains rejected.
+- Candidates (AU-6): show all candidates with an explicit "unreviewed"
+  state and recency-ordered suggestions; confirm/reject/ignore; never hide
+  or classify by name alone.
+- Sync baseline (SP-1): provider encryption baseline for v1 (Drive
+  app-data, minimized payloads); paths, audio, FLPs, tokens, and logs
+  never sync. Client-side E2E encryption is a later option, not foreclosed.
+- Telemetry (PD-1): telemetry and crash reporting stay absent. Any later
+  support diagnostics are limited to explicit local, previewed export of
+  already-redacted logs with no automatic upload, excluding paths,
+  project notes, parser payloads, and plugin state.
+- License and installer (RM-6/RM-7): PyFLP/pyflp-community are
+  test-time oracles only, never in installers. License is PolyForm
+  Noncommercial 1.0.0 with P0-C legal review pending before any public
+  binary/installer. First public release is Windows-only (Windows 10 and
+  11); signed installer and SBOM are deferred; security response is an
+  in-app bug-report channel with no fix-time promise; auto-updates are not
+  promised.
+- Parser (PP-4): installed-plugin discovery must be inventory-based with
+  no binary loading; the VST/native DLL loading ban in this document
+  stands.
 
 ## Assets to protect
 
@@ -189,7 +234,7 @@ outcomes/reasons and opaque context; they contain no paths, raw errors, file
 identities or fingerprints. They are discarded on stale authorization and never
 persisted as proof of complete dependency availability.
 
-Phase 7 export enumeration (issue #503, opt-in `media-enumeration` desktop
+Phase 8 (formerly Phase 7) export enumeration (issue #503, opt-in `media-enumeration` desktop
 feature; default builds return fixed `unavailable`/`media_enumeration_disabled`
 envelopes and do not enable the desktop traversal commands, while storage links
 the locator-validation crate transitively) is metadata-only. It discovers
@@ -229,7 +274,7 @@ before I/O, and log fixed path-free diagnostic codes; `SafeDiagnostic` path
 redaction also covers relative audio paths and `.wav`/`.mp3`/`.flac` names. See
 the [export enumeration authority review](docs/review/phase7-export-enumeration-503/authority-review.md).
 
-Phase 7 export matcher (issue #504, opt-in `export-matcher` desktop feature;
+Phase 8 (formerly Phase 7) export matcher (issue #504, opt-in `export-matcher` desktop feature;
 default builds return fixed `unavailable`/`export_matcher_disabled` envelopes
 without enabling matcher wiring, while storage links the pure matcher crate
 transitively) is suggestion-only. `crates/export-matcher` is a pure native
@@ -259,7 +304,7 @@ missing files, disabled/removed roots, and algorithm-version changes. A
 deterministic repeated replay leaves rows unchanged. The closed read command
 `list_export_associations` returns bounded path-free pages (maximum 100 items)
 with approved bounded display labels, typed validated evidence, state, score,
-algorithm version, and manual timestamp; the future Phase 11 decision projection
+algorithm version, and manual timestamp; the future Phase 12 (formerly Phase 11) decision projection
 is code-level only and excludes suggestions, paths, labels, audio, tokens, and
 raw evidence.
 
@@ -277,7 +322,7 @@ filenames, evidence text, raw OS errors, or media metadata); path-bearing
 types add no `Debug`/`Serialize` implementation. See the
 [export matcher authority review](docs/review/phase7-export-matcher-504/authority-review.md).
 
-Phase 7 export association confirmation and manual override (issue #505,
+Phase 8 (formerly Phase 7) export association confirmation and manual override (issue #505,
 migration 022, opt-in `export-matcher` desktop feature; default builds return
 fixed `unavailable`/`export_matcher_disabled` envelopes) is explicit-user-action
 only and read-only with respect to audio. `confirm_export_association`,
@@ -339,11 +384,11 @@ dark graphite theme; no component-local colors); it covers loading, populated,
 empty, error, offline, narrow, keyboard, focus-restoration, and live-region
 states, with axe tests in jsdom. Logs and diagnostics contain fixed operation
 and diagnostic codes only; path-, filename-, fingerprint-, evidence-, and
-token-bearing values never enter logs, error envelopes, or the Phase 11
+token-bearing values never enter logs, error envelopes, or the Phase 12 (formerly Phase 11)
 decision projection (exactly `decisionId`, `state`, `decidedAtMs`). See the
 [export confirmation authority review](docs/review/phase7-export-confirmation-505/authority-review.md).
 
-Phase 7 safe local media protocol (issue #506, migration 023, opt-in
+Phase 8 (formerly Phase 7) safe local media protocol (issue #506, migration 023, opt-in
 `media-playback` desktop feature; default builds return fixed
 `unavailable`/`media_playback_disabled` envelopes and the registered protocol
 handler stays inert) makes three authorities distinct (A1): scan-root
@@ -395,7 +440,7 @@ Play and stores no token persistently. See the
 [media protocol design and evidence](docs/review/phase7-media-protocol-506/README.md)
 and its native authority review.
 
-Phase 7 accessible desktop player (issue #507, no migration, no Rust,
+Phase 8 (formerly Phase 7) accessible desktop player (issue #507, no migration, no Rust,
 capability, or CSP change) consumes the #506 protocol unchanged. One
 dedicated player component owns the single media element: it mounts only
 with a session minted by an explicit Play click (render, navigation,
@@ -417,9 +462,9 @@ ever auto-confirming (A3/A8). Playback state, position, and volume are
 component memory only and never persist. See the
 [player UI definition](docs/review/phase7-player-507/README.md) and its
 authority review; complete installed end-to-end playback evidence with the
-custom controls remains a Phase 7 exit-gate item (A8).
+custom controls remains a Phase 8 (formerly Phase 7) exit-gate item (A8).
 
-Phase 7 unavailable-file recovery (issue #508, migration 024) completes the
+Phase 8 (formerly Phase 7) unavailable-file recovery (issue #508, migration 024) completes the
 export presence model without adding any path authority (A1): recovery is
 re-observation through the existing enumeration service inside an enabled,
 qualified local-NTFS root — never a filesystem search, never an arbitrary
@@ -470,7 +515,7 @@ print only fixed safe text.
   only at explicit playback activation, inside its read-sharing authority and
   bounded probe; optional full-file hashing stays reserved for an explicit
   duplicate workflow in a later reviewed slice (see
-  the [Phase 7 threat model](docs/review/phase7-media-threat-model/README.md)).
+  the [Phase 7 (now Phase 8) threat model](docs/review/phase7-media-threat-model/README.md)).
 - Apply file-size, pixel-count, duration/metadata, and decompression limits.
 - Do not display arbitrary SVG/HTML as artwork; convert or reject it.
 - Use a scoped protocol tied to known database asset IDs, never a general
@@ -692,10 +737,10 @@ debug noise.
    backup design, unsigned package/sidecar lifecycle and uninstall preservation.
 2. Phase 2: scanner path/symlink threat model and non-destructive hash test.
 3. Phase 3: parser sandbox limits, fixture/fuzz corpus, GPL decision.
-4. Phase 6/7: OS open actions and media stream/decode review.
-5. Phase 11: OAuth, sync protocol, conflict, encryption, deletion/recovery, and
+4. Phase 6/8 (formerly Phase 6/7): OS open actions and media stream/decode review.
+5. Phase 12 (formerly Phase 11): OAuth, sync protocol, conflict, encryption, deletion/recovery, and
    penetration review.
-6. Phase 12: PWA headers, service worker/cache, IndexedDB migration, and real
+6. Phase 13 (formerly Phase 12): PWA headers, service worker/cache, IndexedDB migration, and real
    iPhone authorization/offline tests.
 
 ## Vulnerability handling

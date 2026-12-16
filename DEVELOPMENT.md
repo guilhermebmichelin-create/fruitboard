@@ -200,9 +200,13 @@ owner-approved policy is:
 - Require pull requests before merging; no direct pushes to `main`, including
   by the administrator (enforcement applies to admins).
 - Require the status checks `docs-policy`, `client`, `rust-portable`,
-  `migration`, `windows-foundation`, `security`, `windows-packaging-smoke`,
-  `enumeration-windows`, `filesystem-watcher-windows`, and
-  `scan-execution-windows` to pass with branches up to date before merge.
+  `migration`, `flp-parser-portable`, `windows-foundation`, `security`,
+  `windows-packaging-smoke`, `enumeration-windows`,
+  `filesystem-watcher-windows`, and `scan-execution-windows` to pass with
+  branches up to date before merge. Owner decision 2026-12-16 (RM-9) promotes
+  `flp-parser-portable` to a required check on `main`; see the Foundation
+  checks table below and
+  [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 - Require squash merges for one-concept PRs, matching the existing
   branch/commit convention, and keep linear history.
 - Disallow force pushes and branch deletion on `main`.
@@ -321,6 +325,12 @@ route focus, and axe checks cover initial, loading, empty, and error states.
 The visual review and agreed desktop/narrow viewport evidence live in
 `docs/review/issue-13/`. Dark mode remains a deliberate future theme, and the
 off-Windows/PWA browser target is not selected until the later PWA entry exists.
+
+Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
+dark-only; no light mode is scheduled. The earlier "deliberate future theme"
+wording is kept as historical record. The off-Windows/PWA browser target is
+not selected until the later PWA entry (Phase 13, formerly Phase 12) exists.
+Full record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 Issue #14 wraps native command results in schema version 1 with a native
 correlation ID and either data or one of six stable user-safe errors. The client
@@ -542,8 +552,11 @@ smallest regression test that would have caught it.
 
 `.github/workflows/foundation.yml` runs ten stable, always-present jobs for
 pull requests to `main`, pushes to `main`, and manual dispatch. The separate
-`windows-packaging-smoke` workflow supplies the tenth context designated by the
-working agreement and enforced by the restored branch protection.
+`windows-packaging-smoke` workflow supplies the eleventh context designated by
+the working agreement and enforced by the restored branch protection. Owner
+decision 2026-12-16 (RM-9): `flp-parser-portable` is a required check on
+`main`, so eleven required contexts apply (the earlier wording called
+`windows-packaging-smoke` the tenth context).
 Jobs do not use path filters or job-level conditions, so a skipped check cannot
 look like a successful quality signal.
 
@@ -620,15 +633,22 @@ install, native launch/exit, sidecar, data-preservation, reinstall, and uninstal
 behavior without claiming an interactive desktop. The complete local equivalent
 is `pnpm.cmd smoke:windows:foundation`, which additionally proves WebView2
 inspection, audio capability signals, timings, and graceful window close. Of
-the ten always-present Foundation CI jobs, nine plus this smoke are the ten
-checks required by the working agreement and restored branch protection;
-`flp-parser-portable` runs on every pull
-request as an additional always-present job and is deliberately not yet a
-required context. Promotion is an owner decision after the current open
-pull-request wave merges, because a newly required context blocks every pull
-request head that predates the job.
+the ten always-present Foundation CI jobs, all ten plus this smoke are the
+eleven checks required by the working agreement and restored branch
+protection. Owner decision 2026-12-16 (RM-9): `flp-parser-portable` is a
+required check on `main` (implemented 2026-12-16). A newly required context
+blocks every pull request head that predates the job; that cost is accepted
+by the same owner decision.
 
 ### Release workflow
+
+Owner decision 2026-12-16 (RM-7): the first public release is
+Windows-only (supported Windows 10 and 11); no Mac/Linux promises and no
+macOS/Linux phase on the roadmap. Signed installer and SBOM are deferred.
+Security response is an in-app bug-report channel (security, interface,
+any problem) with no fix-time promise. Auto-updates are not promised;
+feasibility is unknown and stays a future-phase exploration. Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 - Trigger only from an approved version tag/manual protected environment.
 - Re-run locked tests, build the parser, generate SBOM, build Tauri installers,

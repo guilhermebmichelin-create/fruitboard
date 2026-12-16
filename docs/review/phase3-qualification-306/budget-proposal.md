@@ -4,6 +4,17 @@ Status: **Proposals only; no budget or phase acceptance.**
 Date: 2026-10-11. Baseline: merged PR305,
 `0e86b8efb2ccdeeed37caec37ca1ac175c2a2583`.
 
+Owner decisions 2026-12-16 (RM-2/RM-3) annotation: these budgets are targets
+for future validation, not certification; current measurements are
+characterization only. Phase 3 exit scope is defined by RM-2 as the generic
+parser path (event walker plus era detection, fail soft); the three exact
+builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are verified test fixtures
+only, and era support, sample resolution, arrangements/duration, MIDI,
+automation, and mixer-effects are backlog slices, one field at a time with
+preregistered fixtures. The original "Proposals only; no budget or phase
+acceptance." wording is kept as historical record. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
+
 The protocol and these candidates were recorded before collecting this review's
 results. Later observations cannot silently change targets, omit slow samples,
 or convert a failed quiet-host guard into qualification. This supplements the
@@ -84,3 +95,8 @@ after reviewing results. Approval must be recorded with date, scope and any
 unmet cases. It does not accept broader FLP compatibility, scanner performance,
 the Phase 3 exit, production activation, licensing or distribution. Those
 remain separate decisions in the checkpoint and gap ledger.
+
+Owner decision 2026-12-16 (RM-3) annotation: these budgets are targets for
+future validation, not certification; current measurements are
+characterization only. The pending acceptance wording above is superseded;
+production activation, licensing and distribution remain separate decisions.

@@ -1,6 +1,32 @@
 # Synchronization architecture
 
-Status: **Accepted architecture for later Phase 11/12 implementation**
+Status: **Accepted architecture for later Phase 12/13 implementation (renumbered 2026-12-16; formerly Phase 11/12)**
+
+## Owner decisions 2026-12-16
+
+Full record:
+[owner-decisions-20261216](docs/review/owner-decisions-20261216.md). This
+section annotates; it does not change the architecture below.
+
+- Phase renumber (RM-3): "Phase 11" below means the sync phase (now Phase
+  12) and PWA work below means the PWA phase (now Phase 13). Body references
+  below now use the new number with the former number in parentheses.
+- Baseline (SP-1): provider encryption baseline for v1 (Drive app-data,
+  minimized payloads); paths, audio, FLPs, tokens, and logs never sync.
+  Client-side E2E encryption is a later option, not foreclosed.
+- Classification (SP-2): field-by-field syncable classification plus
+  conflict rules come before sync-phase OAuth; work-session/activity
+  history sits behind an explicit preview with per-category opt-out.
+- Scale (SP-3): measure synthetic 10k/100k operation replay first;
+  preserve unresolved conflict copies; conservative explicit
+  device-retirement window; never auto-delete under uncertainty.
+- PWA scope (SP-4/SP-5): the iPhone PWA supports the FULL Board offline
+  with foreground sync. Artwork and audio previews stay desktop-local for
+  now (v1); PWA content scope is exactly the Drive-synced subset.
+- Local export/delete (BR-4): an explicit export format and local delete
+  flow with clear scope/confirmation ship before sync is called stable;
+  the pre-sync "What syncs" view lists categories and exclusions (paths,
+  audio, FLPs, tokens) before Drive is enabled.
 
 No sync code or Google Cloud credentials are created in Phase 0. Local desktop
 functionality remains complete without authorization or a network.
@@ -27,7 +53,7 @@ The product owner has confirmed both path exclusion and foreground-only PWA
 sync as Phase 0 decisions. Work sessions and meaningful activity events are
 included after the user enables Drive sync so history and analytics agree
 across replicas; raw process/window observations and low-level tracking
-evidence stay device-local. Phase 11 must show this category in the pre-sync
+evidence stay device-local. Phase 12 (formerly Phase 11) must show this category in the pre-sync
 preview and revisit encryption and a possible granular opt-out before release.
 
 Google documents `appDataFolder` as a hidden per-application area, accessible
@@ -142,7 +168,7 @@ delete/edit races never silently choose one body.
 The merge engine is a shared, deterministic TypeScript package with the same
 conformance vectors used by desktop and PWA. Desktop Rust validates operations
 and owns persistence; it may call an equivalent Rust implementation generated
-from the same fixtures or use a narrowly packaged merge library after Phase 11
+from the same fixtures or use a narrowly packaged merge library after Phase 12 (formerly Phase 11)
 design review. Cross-runtime golden tests are mandatory.
 
 ## Desktop authorization
@@ -255,7 +281,7 @@ Optional end-to-end encryption would protect app-data content from the storage
 provider but introduces passphrase recovery, multi-device key bootstrap,
 search/index limitations, and irrecoverable-loss risks.
 
-Phase 11 must make a product decision:
+Phase 12 (formerly Phase 11) must make a product decision:
 
 - baseline: provider encryption + narrow scope + minimized payloads; or
 - optional client-side envelope encryption using a user-held recovery secret,

@@ -61,8 +61,14 @@ narrow-touch layouts. Native landmarks and links cover this shell's behavior;
 React Aria Components remains the choice for the first composite widget that
 needs managed keyboard interaction. Dark mode and an explicit PWA browser target
 remain deferred.
-The Phase 12 PWA entry will reuse `createRoutes` with a browser platform adapter
-rather than create a second route tree.
+The Phase 13 (formerly Phase 12) PWA entry will reuse `createRoutes` with a
+browser platform adapter rather than create a second route tree.
+
+Owner decision 2026-12-16 (DS-9): ONE theme only for the foreseeable future,
+dark-only; no light mode is scheduled. The earlier wording above that dark mode
+remains deferred is kept as historical record; the explicit PWA browser target
+remains a later entry (Phase 13, formerly Phase 12). Full record:
+[owner-decisions-20261216](../../docs/review/owner-decisions-20261216.md).
 
 Issue #16 adds startup-view read/write methods to `PlatformPort`. The Tauri
 adapter validates exact versioned envelopes, while the stateful fake drives the
