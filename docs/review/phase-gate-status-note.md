@@ -1,0 +1,2065 @@
+# Fruitboard phase gate-status note (RM-1)
+
+Status: **ACCEPTED by the owner on 2026-12-16 (RM-1): the per-phase status
+table, the closed status vocabulary, and the maintenance rule are accepted;
+recurring re-verification is wired into the general watch. This note records
+verified repository state and the owner decisions noted on the 2026-12-16
+call; it decides nothing else.**
+Last verified: **2026-12-16** against `origin/main` at
+`04d6a4c635d5620c72f66703970baeb95d8d6cd5`
+(`docs: annotate RM-4 with issue 107 closure (2026-09-15 owner decision) (#536)`).
+Live GitHub merged-PR and issue state was checked with `gh` on the same date.
+
+Prepared for RM-1 in
+[owner-open-questions-20261215.md](owner-open-questions-20261215.md), which asks
+what the accepted status of Phases 4 through 8 is today and recommends
+recording "one dated gate-status note that states what is accepted, what is
+working-ahead, and which checkpoint comes next". This note covers Phases 0-13
+with depth on Phases 3-8.
+
+Provenance: this note builds on the earlier local-only
+`docs/review/phase8-gate-status-note-DRAFT.md`, recovered untracked in the
+local `t3/phase8-gate-status-draft` worktree at `1fba5b52` (it was never
+merged or opened as a PR). That draft is superseded by this note at
+`docs/review/phase-gate-status-note.md`. This is a documentation-only change,
+opened as a docs PR and not merged without Gui's go; no application code
+changed.
+
+## 1. Status vocabulary (accepted by owner 2026-12-16)
+
+No closed phase-status vocabulary existed before this note in `ROADMAP.md`,
+`DEVELOPMENT.md`, or the phase review documents; status words such as
+"pending", "open", "accepted", and "proposed" were used ad hoc. The only
+closed status vocabulary found is field-level parser vocabulary (`extracted`,
+`unavailable`, `unsupported`, `failed`;
+[`fixtures/parser-corpus/manifest.md`](../../fixtures/parser-corpus/manifest.md)),
+which does not apply to phases.
+
+**Accepted by the owner on 2026-12-16 (RM-1):** this small closed vocabulary
+is accepted. Every phase below carries exactly one status. Merged code alone
+is never acceptance; blockers and carried gaps are listed separately in the
+table and phase sections.
+
+<!-- markdownlint-disable MD060 -->
+
+| Status          | One-line definition                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `not started`   | No phase implementation is merged; only outline, design, or decision material exists.                                         |
+| `in progress`   | Implementation is being delivered within the phase and its exit is not yet accepted.                                          |
+| `working-ahead` | Phase implementation is merged on `main` while the phase checkpoint or exit acceptance is not recorded.                       |
+| `blocked`       | A named pending owner decision or unmet prerequisite stops the defined next step.                                            |
+| `accepted`      | An explicit dated owner decision accepts the phase checkpoint or exit, with any carried gaps, deferrals, or backlog recorded. |
+| `complete`      | Accepted with all phase exit scope delivered and no carried phase gaps.                                                       |
+
+<!-- markdownlint-enable MD060 -->
+
+## 2. Per-phase status table
+
+The new dedicated performance phase is decided (section 7) and is shown in its
+decided slot before the current Phase 7; `ROADMAP.md` itself is **not**
+renumbered by this note. Current Phase numbers remain the repository labels,
+with the decided future number in parentheses.
+
+<!-- markdownlint-disable MD060 -->
+
+| Phase (current -> after decided renumbering) | Status | Done (verified merged evidence; details below) | Accepted? | Missing / blocking | Next checkpoint |
+| -------------------------------------------- | ------ | ----------------------------------------------- | --------- | ------------------ | --------------- |
+| 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
+| 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
+| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps); F1/F2 decided; F3 measurement recorded non-qualifying, design approval pending; #107 closed by owner 2026-09-15 (#536 annotated RM-4) | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); F3 in progress (100k run ended ResourceLimit, 264.6 MiB > 128 MiB target; design PR #535 open); #47/#48 resolution in progress; #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493 | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided | Phase 3 backlog slices open; RM-6 license file/LICENSE_INTENT update in flight and P0-C legal review pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
+| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529 | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan open, owner merge go given 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto `04d6a4c6` first); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held; PR #539 plan merge in flight (owner merge go given 11:18 BRT) |
+| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
+| New performance phase (decided after Phase 6 / before current Phase 7) | `not started` | Decision recorded 2026-12-16; no `ROADMAP.md` renumbering yet | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending; renumbering follow-up | New phase checkpoint; renumber current 7-13 to 8-14 |
+| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024 | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await synthetic master measurements per AU-3; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) — candidate next checkpoint; RM-1 pending |
+| 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
+| 9 Analytics -> 10 | `not started` | None; no issues/PRs/design | None | Roadmap outline only; entry gate "Reliable source data" not met; earlier gates unresolved | No checkpoint; RM-1 next-milestone pending |
+| 10 Work-Time Tracking -> 11 | `not started` | None; no issues/PRs/design | None | Needs Windows FL process/window signal spike; entry gate "Signals validated on Windows" not met | No checkpoint |
+| 11 Google Drive Sync -> 12 | `not started` | None; no issues/PRs/design; RM-8 decision recorded 2026-12-16 | None | RM-8: Drive support is a later-phase exploration item pending placement (no phase number assigned yet); experimental "Add Google Drive virtual drive" action in Preferences is NOT a current supported feature; entry gate protocol/security/encryption ADR not met; SP-1 encryption choice open | No checkpoint; item placement `[OWNER DECISION PENDING]` |
+| 12 PWA -> 13 | `not started` | None; no issues/PRs/design | None | Entry gate "Sync stable; real-device PoC passed" not met | No checkpoint |
+| 13 Advanced -> 14 | `not started` | None; no accepted feature epics/ADRs | None | Entry gate "Usage evidence" not met; safe rename needs research/threat review; Phase 3 deferred fields are explicitly not moved here | No checkpoint |
+
+<!-- markdownlint-enable MD060 -->
+
+## 3. Maintenance rule and verification boundary
+
+- **Last verified:** 2026-12-16 against `origin/main`
+  `04d6a4c635d5620c72f66703970baeb95d8d6cd5` (PR #536 merged, docs-only
+  annotation recording #107 closure in RM-4). Earlier baselines during the
+  day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534),
+  `b066849f` (#537 F3 measurement). PR #536 and PR #537 are docs-only;
+  #536 annotates the stale RM-4/#107 wording, #537 records the F3
+  100,000-entry measurement as non-qualifying.
+- **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
+  closed status vocabulary, and this maintenance rule are ACCEPTED; recurring
+  re-verification is wired into the general watch. The watch-job body edit for
+  recurring re-verification will be shown to Gui for exact-wording
+  confirmation before it is applied.
+- **When to re-verify:** whenever relevant work lands on `main` — a merge, a
+  recorded owner acceptance, a new checkpoint document — re-run the
+  verification for phases still pending, update the last-verified date and
+  `main` HEAD SHA above, update the status table and the affected phase
+  section, and re-check every quoted contradiction against live docs and
+  GitHub issue/PR state. If this note's last-verified SHA differs from live
+  `origin/main`, treat it as stale.
+- **How to verify:** check `gh` merged state and `mergeCommit.oid` for every
+  cited PR; check issue states separately from docs; inspect migrations and
+  run only read-only repository checks. Docs-only verification needs no build,
+  Cargo cache, or installed test unless a claim depends on runtime behavior.
+- **Evidence scope:** this check read `ROADMAP.md`, `DEVELOPMENT.md`,
+  `docs/PHASE_0_REVIEW.md`, `docs/PHASE_1_REVIEW.md`, the Phase 2 acceptance
+  and qualification records, Phase 3 checkpoint/readiness/budget records, the
+  Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
+  records, the Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
+  migrations 001-024, and relevant client/native/parser source for the
+  P2-08 finding. Live `gh` state was checked for the merged PR list, all
+  listed issues, and the open PR list; every PR/SHA cited below was verified
+  against its live merged commit.
+
+## 4. Phase detail (0-13, depth on 3-8)
+
+### Phase 0 - Product & Architecture (`complete`)
+
+- **Done:** PRs
+  [#6](https://github.com/guilhermebmichelin-create/fruitboard/pull/6)
+  `5ac539c8825cd2eec2fbe7edb8c6d5fa3c5fe8b5`,
+  [#7](https://github.com/guilhermebmichelin-create/fruitboard/pull/7)
+  `9e9c86da391ecefd237ae28e986f00f39f383a47`,
+  [#8](https://github.com/guilhermebmichelin-create/fruitboard/pull/8)
+  `8da722ae71262aab271fa4742ee36407f73635bf`,
+  [#9](https://github.com/guilhermebmichelin-create/fruitboard/pull/9)
+  `3cf76abd0b31e4ac8cca28ea64138b72f358d104`, and closeout
+  [#19](https://github.com/guilhermebmichelin-create/fruitboard/pull/19)
+  `c487605d719c39e5ae999f13946fe493f4204940`; epic #1 closed COMPLETED
+  2026-09-04.
+- **Accepted:** [PHASE_0_REVIEW.md](../PHASE_0_REVIEW.md) status
+  "Accepted — GitHub Free manual-governance exception approved" dated
+  2026-09-04; license direction is recorded in RM-6 (PolyForm Noncommercial
+  1.0.0 decided 2026-12-16; PyFLP oracle-only decided; P0-C legal review
+  pending before any public binary), not a Phase 0 gate gap.
+- **Missing/blocking:** none.
+- **Next checkpoint:** closed; Phase 1 acceptance followed 2026-09-06.
+
+### Phase 1 - Application Foundation (`complete`)
+
+- **Done:** PRs
+  [#20](https://github.com/guilhermebmichelin-create/fruitboard/pull/20)
+  `1667dbed5e93d317b3b371f061aae08f85020018`,
+  [#21](https://github.com/guilhermebmichelin-create/fruitboard/pull/21)
+  `02fa18f5ec17eb2d075e3035eca4dea3c86b3930`,
+  [#22](https://github.com/guilhermebmichelin-create/fruitboard/pull/22)
+  `bc0af3474a2daa76b39536e3c33ab80c8dcf50ab`,
+  [#23](https://github.com/guilhermebmichelin-create/fruitboard/pull/23)
+  `b201cef2a87a50e0a0d8f1089f17f77739e2abd6`,
+  [#24](https://github.com/guilhermebmichelin-create/fruitboard/pull/24)
+  `bff32143c18045ec22388e607c182b1da5019eb1`,
+  [#25](https://github.com/guilhermebmichelin-create/fruitboard/pull/25)
+  `bd5faaef3a1572a7a8e0cc3f16cc2ffd5b674583`,
+  [#26](https://github.com/guilhermebmichelin-create/fruitboard/pull/26)
+  `2cf969700563db2fe713d71b6f8d20db829ca884`,
+  [#29](https://github.com/guilhermebmichelin-create/fruitboard/pull/29)
+  `8251f43f422a1a1a337cb74fbb7215f76b178d86`; follow-ups #30
+  `8c7c6d5d25704591e9dfa2fb0c63239a9d4aed89`, #31
+  `b67f26fa36258915bfa337758f014ec39b3538e5`; #44
+  `a86596265cf373a62b349ea225947f43dc7d3587` recorded acceptance.
+- **Accepted:** [PHASE_1_REVIEW.md](../PHASE_1_REVIEW.md) "Accepted by the
+  owner on 2026-09-06; Phase 2 may proceed"; epic #10 closed.
+- **Missing/blocking:** none.
+- **Next checkpoint:** closed; Phase 2 acceptance followed 2026-09-14.
+
+### Phase 2 - Scanner MVP (`accepted`, with known gaps and 2026-12-16 decisions)
+
+- **Done:** PRs
+  [#52](https://github.com/guilhermebmichelin-create/fruitboard/pull/52)
+  `5b1a6b6a89380b2a9abe72ca3aec61fd98ee7647`,
+  [#55](https://github.com/guilhermebmichelin-create/fruitboard/pull/55)
+  `5c30c2f636e4ddf767faba35f8fa1c16c71999ea`,
+  [#59](https://github.com/guilhermebmichelin-create/fruitboard/pull/59)
+  `c5264a2d6ac11c334126ca7d951dbfa4c5ae455c`,
+  [#60](https://github.com/guilhermebmichelin-create/fruitboard/pull/60)
+  `7870377cff084023f8e158142c0003e67cbdfac3`,
+  [#62](https://github.com/guilhermebmichelin-create/fruitboard/pull/62)
+  `857de7d088925d35f88880945f2d9c38434ad47b`,
+  [#68](https://github.com/guilhermebmichelin-create/fruitboard/pull/68)
+  `4219e0cb20f29462ee7f6cb7446f90fd687b9823`,
+  [#70](https://github.com/guilhermebmichelin-create/fruitboard/pull/70)
+  `b78e715f9923de6c9713e4ce9cd57d2d02aab954`, evidence/acceptance
+  #80 `dbabb50ea4fe1bf8d90b327a725b57a4b9b9e128`, #92
+  `300c2a437a23e9541dccaa9ff1dd428eaf9c4e78`, #110
+  `e2948f1bcc03af162ff95ba06ddd6033f2547da6`, #121
+  `13c0ba2af88673746a96e787fae315d2eca920a0`, #123
+  `c73fc1e548364795dc0b94e96c4cb6cbd2d134da`, #132
+  `1454fb3ddc64e5ac5b2703a68619314ab65af3f3`, #143
+  `12b0a39bfe080dfd2b1089c80e2828dc1314468f`; later P2-08 retry/interrupted
+  regression #466 `2964b4dff906c7c076b078f036dfb91352d46dc2`; RM-4
+  #107-closure annotation #536 `04d6a4c635d5620c72f66703970baeb95d8d6cd5`.
+- **Accepted:** [acceptance-2026-09-14.md](phase-2-integration/acceptance-2026-09-14.md)
+  "Accepted by the owner with known gaps on 2026-09-14". P2-01-P2-07 and
+  P2-09-P2-12 accepted (P2-11 carried performance non-qualification);
+  P2-08 remains **Partial**.
+- **2026-12-16 owner decisions recorded:**
+  - **Gap 2 / F2 (warm scanner p95) — CLOSED as met under revised target.**
+    The old target was `<=10,000 ms` warm reconciliation p95
+    ([PHASE_2_EXECUTION_PLAN.md](../PHASE_2_EXECUTION_PLAN.md) lines 313-315,
+    473; [qualification-evidence-20260913.md](phase-2-integration/qualification-evidence-20260913.md)
+    line 20; acceptance record line 33/58: "Warm nearest-rank p95 `10,173 ms`
+    versus the unchanged `10,000 ms` target"). No newer warm-scanner
+    measurement than the 2026-09-13 run on source `69f27f6` was found; later
+    docs still cite the unchanged 10,173 ms result. The owner replaced the
+    exact 10,000 ms target with an **acceptance range of 9,000-11,000 ms**;
+    10,173 ms falls inside, so the gap and F2 are closed as met under the
+    revised target. Source docs still show the old target; updating them is
+    follow-up work.
+  - **F1 — DECIDED.** `custom-9995` (exactly 10,000 observations, seed 0,
+    owner-approved; already used for qualification) is the documented standard
+    baseline fixture. The 10,000-FLP-named fixture's quirk (10,005 observations
+    including hardlink aliases, ending `ResourceLimit`, never authoritative) is
+    a recorded **known limitation**, not fixed now. Updating the plan wording
+    to point at `custom-9995` is follow-up work.
+  - **F3 — IN PROGRESS, not closed.** The owner decided to measure the
+    100,000-entry qualification and draft a large-scale design for 100k+
+    entries; two parallel docs-only efforts were launched 2026-12-16.
+    **Measurement recorded 2026-12-16 via merged PR #537**
+    `b066849f06ae0713c0b1bd97fc31a643a27f1d5c`
+    (`docs/review/phase-2-integration/f3-100k-measurement-20261216.md`):
+    measured on source `e77b7040`; the result is **non-qualifying** — all
+    warm-up/measured scans ended `ResourceLimit` after 9,728 staged
+    observations (no 100,000-entry authoritative scan published), and the
+    provisional `<=128 MiB` working-memory target **did not hold** (peak
+    incremental working set 264.6 MiB, about 2.07x the target). **Design PR
+    #535** (`docs(f3): large-scale scanner design for 100k+ entries (design
+    only, needs owner go)`) is open, not merged/approved. **Closure
+    condition:** F3 closes only once the measurement is recorded AND the
+    large-scale design is approved. The measurement is now recorded but
+    non-qualifying and the design is not approved, so F3 stays IN PROGRESS;
+    owner disposition of the measured miss remains open.
+- **P2-08 finding (verified in code, 2026-12-16):** the remaining gap is
+  mostly installed evidence and owner disposition, not missing scanner
+  implementation.
+  - Scanner emits the durable outcomes: `durable_error_code` maps
+    `Denied` -> `access_denied`, `UnsupportedFilesystem` -> `unsupported`,
+    `ResourceLimit` -> `resource_limit`, `RootUnavailable` -> `unavailable`,
+    and `Partial`/`Invalid`/`SinkFailed` -> `worker_failed`
+    (`crates/scan-execution/src/lib.rs:1303-1318`). `ScanJobState::Interrupted`
+    and `ScanRunOutcome::Interrupted` exist in
+    `crates/storage-sqlite/src/execution.rs:115-214`; the desktop status maps
+    them to `ScanExecutionState::Interrupted`
+    (`apps/desktop/src-tauri/src/foundation/scan_console.rs:908-920`), and
+    `map_job_error_code` maps `worker_failed` -> `ErrorCode::Internal`,
+    `access_denied`, `resource_limit`, and `unsupported` to typed codes
+    (`scan_console.rs:966-979`).
+  - The client accepts and renders those states: `ScanErrorCode` includes
+    `access_denied`, `unavailable`, `unsupported`, `resource_limit`,
+    `cancelled`, `internal` (`apps/client/src/library/contracts.ts:385-404`;
+    parser `apps/client/src/library/native.ts:185-200`); typed copy exists in
+    `apps/client/src/library/LibraryPage.tsx:106-120`; `interrupted` and
+    `lastFinishedAttempt` render at `LibraryPage.tsx:160,2015-2057,2342-2411`;
+    jsdom tests cover failed/interrupted labels and successor-queued behavior
+    (`LibraryPage.test.tsx:817-889`).
+  - Installed evidence: `access_denied` and `resource_limit` were evidenced
+    2026-09-15 ([run-20260915-p2o8-gaps-evidence.md](phase-2-integration/installed-journey/run-20260915-p2o8-gaps-evidence.md));
+    `unsupported` and `worker_failed` remain unproduced (same record, lines
+    134-153). A 2026-09-30 installed recovery run captured the interrupted
+    history presentation ("Queued, Last finished attempt: Interrupted") with
+    desktop/narrow screenshots and keyboard/axe evidence
+    ([run-20260930-scanner-recovery.md](phase-2-integration/installed-journey/run-20260930-scanner-recovery.md))
+    but records that installed `unsupported` and `worker_failed` presentation
+    remain unproduced; the acceptance record still lists P2-08 as Partial.
+  - What closing requires: `unsupported` needs either an owner scope
+    exclusion or an isolated non-NTFS fixture outside the accepted local-NTFS
+    scope; `worker_failed` currently collapses to generic `internal` copy, so
+    a distinct typed presentation would be a small native/client mapping plus
+    a deterministic test/fault producer and installed capture; interrupted
+    evidence exists but owner full-criterion disposition is still absent.
+    This is a small UI/evidence/owner-disposition gap, not deep scanner work.
+- **#107 — CLOSED, not a gap:** live GitHub shows issue #107 CLOSED COMPLETED
+  at 2026-09-15T01:46:45Z by the owner; closing comment 2026-09-15: "Owner-
+  approved contract decision recorded 2026-09-15" (S5 evidence PR #106: same
+  job stayed interrupted 1/4 after 120s; successor completed 1/4 with rows
+  intact). It was the unanswered same-job-vs-successor recovery contract
+  question, not a defect, and the owner answered it. The RM-4 entry quoted the
+  2026-09-14 acceptance record, which predates the closure by one day; that
+  entry is stale.
+- **#47/#48 — IN PROGRESS:** an agent was launched 2026-12-16 to read the
+  local-NTFS scope decision, #33/#36/#42/#43 and partial results, and close an
+  issue with `gh issue close` plus a comment quoting the scope decision only
+  if the scope decision clearly makes its remaining work moot; otherwise report
+  what remains and what it blocks. Do not mark #47/#48 closed until that
+  report lands. Live state at this check: both OPEN.
+- **Missing/blocking:** P2-08 Partial and RM-4 disposition pending
+  (`[OWNER DECISION PENDING]`); F3 in progress; #47/#48 resolution in
+  progress; #40 open with owner comment 2026-09-15 "Keep open for the narrowed
+  P2-08 Library/list residual"; epic #33 closed 2026-09-15.
+- **Next checkpoint:** none for Phase 2; remaining dispositions are RM-4 and
+  the owner's next-milestone choice (RM-1).
+
+### Phase 3 - FLP Intelligence (`accepted` with Phase 3 backlog; generic parser)
+
+- **Corrected scope (owner confirmed 2026-12-16):** the parser is **generic** —
+  generic event walker + era detection, failing soft on unknown builds — as
+  decided 2026-12-11 in
+  [decision-generic-parser.md](../research/decision-generic-parser.md) (PR
+  #459 `166f15a0526d7bc4cf869173853d7116c240914e`). The three builds
+  24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 are verified test
+  fixtures/evidence only, **not** the scope the phase is pinned to. Any
+  wording that defines Phase 3 exit by those three exact builds is stale and
+  superseded by the 2026-12-11 decision and the 2026-12-16 owner correction.
+- **Done (verified merged evidence):**
+  - Parser/auth/storage/analysis: #227
+    `e9f3000cca9017fe62c95ed92fa2ad40cd69839c`, #231
+    `183081e52662bb73bd7c3d80f4815562cc843623`, #233
+    `725dd8fe778239196b6a9cde54549c9407b5b663`, #235
+    `097920b3f09cb0afa4cea72df2a4dec829fbfdc1`, #237
+    `fc554b22096aed904a98a81ec8fcec325dfa0b2c`, #239
+    `d26cd22fce95d5b082e1510b571d023473f21d12`, #256
+    `60a796f519e2dfe56bf38098e91235aba1f3f1cc`.
+  - Library workflow: #241 `fdcc9ee2949cda88c91f5345bb8b6bfc542c7024`,
+    #243 `80b65f250c2b2683b90510ad1a54438679b1dff2`, #245
+    `24ff211248fe27ef0dfa5e86d597050e36f29c77`, #247
+    `7da524be49d76b1fc64c7905bfe0426b88a26fd3`, #253
+    `ee02201606249674fa5e1cb61efa6bfd48e012e9`.
+  - Saved fields and Explorer: #224 `a4b19234209ebdd41cdd3475df6b79a1fe8e52bd`,
+    #249 `9eeea843a1a48d6f997e8c3b9d3a092d0724a8cf`, #251
+    `2d5c769ba76afe182d9ce9141445348c845f687a`, #257
+    `249a72ac71e972d6f5b0338befb0ad7f51a2c417`, #260
+    `ee76e47611d3e15d62514b14e99abb95221d59df`, #261
+    `19b95362a66a82c91cba56fc8f2226c6ef899cc2`, #264
+    `48de3df2b1731a448c015325e2ac24f509593bc5`, #281
+    `aecf880e515540c3bce012c0508d81dba2c31e68`, #283
+    `b8c065c3f10b6b64d96b8224fadcdbb4e19af3d6`, #285
+    `d19587f52132f31065bbaab97a572d3c5487cf00`, #291
+    `0a3fbaca9da978d0d3737589a3e9732fc239dce5`, #293
+    `ff48da24fc15151cc81d82edb168126811825706`, #295
+    `2bb2c187eef0d4faee56e96f5774af6b9b7b8251`, #299
+    `b27b761349b8779678a1049319adc69b89dbe3ef`, #301
+    `266327058fbf3f6dfd2cfa2fedd51ceb09ea3fa2`, #305
+    `0e86b8efb2ccdeeed37caec37ca1ac175c2a2583`, #348
+    `001b007690f07e07c29c1cd8b56c7cf01d7aa5b6`, #376
+    `d8d80f926276eb38d83b9828a41c23c638ef5616`, #378
+    `3ee7d7a48a42fac14aedca3c2abf8e9c9ad76a3b`, #380
+    `e2ba0eea4fc29e42efd829b7c35b287004c1e4bf`, #396
+    `fc4777faa0810464a00dafef94281614492b49cb`, #398
+    `c6527c562a5799a7c6e6be06707216d53e391f4e`, #404
+    `8b318a14afe300fe2fd9089e9e89e294705e0184`, #427
+    `a2c9e27a935225822bc42d8218630f89665c2be1`, #429
+    `73132daf8a8770cc59a104dbf1925938ae633db5`, #430
+    `28fc508edc4c9e26e2b095b86aa683708a257b14`, #440
+    `ea621d7fb0e8f069b5a81b216de52719c6ee8882`, #441
+    `8020dd50f5ffc03bbfa51dcedb6d527b4695b7ba`, #453
+    `bd1d739cb8364d4a46ae7616ea241d18724489e0`.
+  - Generic parser and era evidence: #459 `166f15a0...` (decision record),
+    #461 `17eadbd532866f403f49b58c41299ed8950b103e` (generic walker,
+    fail-soft), #463 `76339ee4aaeb658553ba48d52e14e8b5ca1f927f` (experimental
+    unverified-era promotion), #464
+    `71e43c877d9e89b5256b0fdd3052a035ed90c976` (event-172 framing/FL 11.5 text
+    boundary), #468 `4845d062e522e5f9754bfe6247bc47065298644e`, #487
+    `0a095de1ccc98d7e521e7b626cfd79ef08d12ade`, #491
+    `5b0f6971f442b32cecb8ff5922cfdf17bf3c33e6` (fuzz seeds/target), #493
+    `8c4bab673baabc001a0497d226ab1c23a1ae4049` (11 genuine FL Studio saves).
+- **Accepted (2026-12-16 owner decisions, recorded here):**
+  - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
+    framing (generic event walker + era detection, fail soft on unknown
+    builds). The generic-parser contract is the exit criterion; the three
+    exact builds remain verified evidence only.
+  - **RM-2 deferrals: DECIDED to the Phase 3 backlog**, as follow-up slices
+    one field at a time with preregistered genuine fixtures. They are tracked
+    backlog slices — not hidden and not moved to Phase 13. The 2026-12-16
+    mapping is:
+
+    | Deferred item | Where it fits today | Decided home |
+    | --- | --- | --- |
+    | Additional era support (25.2.4.5242 / 26.1.1.5547 representatives, older eras, PP-2) | Parser fields; no later roadmap phase owns parser fields except Phase 13 catch-all; PP-3 recommends field-backed slices tied to Phase 3 | Phase 3 backlog, one field-backed era slice at a time with preregistered fixtures |
+    | Broader sample resolution (PP-5: placeholders, external folders, cloud, persistence) | Phase 3 sample boundary ADR-007/008; no later phase owns parser fields except Phase 13 | Phase 3 backlog, separate field-backed slice(s) with grants/review |
+    | Richer arrangements/duration | Phase 3 item 3; parser fields | Phase 3 backlog, one field-backed slice at a time |
+    | MIDI | Phase 3 item 4; parser fields | Phase 3 backlog, one field-backed slice at a time |
+    | Automation targets/curves (and placement) | Phase 3 item 4; automation counts delivered #427/#429/#453 | Phase 3 backlog, one field-backed slice at a time |
+    | Mixer effects/routing/nested plugins | Phase 3 item 5; ordinary mixer records delivered #299/#301/#305 | Phase 3 backlog, one field-backed slice at a time; plugin state stays opaque |
+
+  - **RM-3 budgets: ACCEPTED as targets for future validation, NOT
+    certification.** Accepted targets: native Explorer 200 ms p95; worker
+    1,000 ms through 25 MB and 3,000 ms at 64 MiB; supervised parse 2,000 ms;
+    128 MiB per worker/parser; installed startup 1,500 ms; Explorer invoke
+    300 ms; refresh 500 ms; mixer refresh 100 ms; whole-app memory 512/384 MiB
+    steady and 768/512 MiB during analysis. Current measurements are
+    characterization only; the all-process quiet guard failed, so certification
+    is explicitly not claimed.
+  - **Budget list flagged incomplete by owner:** additional budget items are
+    proposed in section 7; candidate targets there are proposals only
+    (`[OWNER DECISION PENDING]`), not accepted.
+- **RM-5 first-run guided setup — DECIDED 2026-12-16:** on first launch the
+  app does **not** open ready to use; it presents an introductory
+  step-by-step guided setup flow where the user configures folders, paths,
+  and the scanner, and those settings persist across later opens. This is a
+  recorded product decision; implementation is future work, and the default
+  desktop build remains feature-disabled pending implementation/activation.
+- **RM-6 decision (2026-12-16; completed by license choice):**
+  - **License — DECIDED: PolyForm Noncommercial 1.0.0.** The owner approved
+    this suggestion. Public code; nobody may monetize it (no selling, no use
+    in a paid application). Note honestly: with this restriction the project
+    is **source-available rather than open source in the strict OSI sense**
+    (OSI open source allows commercial use); GPL would not satisfy the owner
+    because GPL allows selling.
+  - **PyFLP — DECIDED:** PyFLP and `pyflp-community` remain test-time oracles
+    only and never ship in installers.
+  - **Implementation in flight (not in this note):** a DeepSeek agent is
+    adding the canonical `LICENSE` file (verbatim from the PolyForm Project's
+    official source) and updating `LICENSE_INTENT.md` via PR #538
+    (`docs: record PolyForm Noncommercial 1.0.0 license`, open); no merge yet.
+    The owner's merge go for #538 is a separate open question and has not been
+    answered yet. Not done in this local-only thread.
+  - **P0-C legal review remains pending** (`[OWNER DECISION PENDING]`) before
+    any public binary or installer is distributed.
+  - **PP-1 — DECIDED (2026-12-16):** follow Gabumon's opinion (same as the doc
+    recommendation) — keep the flag off until genuine era representative saves
+    and GUI expectations exist, then make promotion an **explicit versioned
+    capability with a written per-era checklist** rather than an environment
+    variable.
+  - **PP-2 — DECIDED (2026-12-16):** follow the doc recommendation — do not
+    guess pre-11.5 encoding; **collect the two era representatives
+    (25.2.4.5242, 26.1.1.5547) before promoting their eras**. Note: the
+    recommendation also asks Gui to state explicitly whether older FL versions
+    matter to his real projects — he has not stated that yet; treat it as
+    still open for him to state.
+  - **PP-3 — DECIDED (2026-12-16):** follow the doc recommendation — tie to
+    the Phase 3 exit decision (already taken in RM-2: deferrals stay as Phase
+    3 backlog slices) and **pick one field-backed slice at a time with
+    preregistered genuine fixtures** rather than bundling several unqualified
+    layouts. Note: no specific field was picked as the first slice — the
+    slice order is still to be chosen when the next slice starts.
+  - **PP-4 — DECIDED (2026-12-16):** the owner wants **installed-plugin
+    discovery**. This **overrides** the doc recommendation to keep exact
+    saved-reference groups. Constraints that still stand: `SECURITY.md`
+    forbids loading VST/native DLLs, so discovery must be **inventory-based
+    without loading binaries**, and it needs a separately reviewed
+    normalization/inventory design. **Alias merging was NOT decided** (he
+    asked for installed discovery, not canonical alias merging).
+  - **PP-5 — DECIDED (2026-12-16):** follow the doc recommendation (and
+    Gabumon's opinion, same) — keep sample reports **ephemeral and
+    non-authoritative**; require a separate explicit grant and design review
+    for each expansion; do not claim FL Studio's resolver semantics.
+  - **PP-6 — DECIDED (2026-12-16):** follow the doc recommendation — define
+    one shared **status/provenance/confidence contract** and show it wherever
+    a value is shown; keep manual data visually distinct from extracted and
+    **never put an extracted seal on an inference**. Block 7 (Parser) is now
+    complete.
+- **Missing/blocking:** Phase 3 backlog slices open; RM-6 implementation
+  (LICENSE/LICENSE_INTENT docs PR, in flight) and P0-C legal review pending
+  before any public binary/installer; RM-5 first-run guided setup
+  implementation pending; quiet-host resource evidence remains
+  characterization (#259/#306 open); #399, #324, #366 open; source docs still
+  carry stale wording and old targets (follow-up doc updates, not code).
+- **Next checkpoint:** Phase 3 exit accepted with backlog; the new dedicated
+  performance phase is decided after Phase 6/before current Phase 7; the next
+  accepted milestone choice remains with RM-1 (`[OWNER DECISION PENDING]`).
+
+### Phase 4 - Project Identity & Versions (`not started`)
+
+- **Done:** none. No Phase 4 issues or PRs exist; migrations 001-024 contain no
+  logical `project` table. Migration 017 states the logical `project` table
+  "does not exist yet (Phase 4 grouping is still open)"
+  (`crates/storage-sqlite/migrations/017_board_quick_fields.sql:3-8`); manual
+  state is keyed by `project_file_id`.
+- **Accepted:** none. G1 minimal logical project spine is decided as Phase 8
+  technical direction (P8-D1/P8-D2), not implemented.
+- **Missing/blocking:** no Phase 4 issue set or checkpoint; G1 spine absent;
+  owner next-milestone choice (RM-1) pending (`[OWNER DECISION PENDING]`).
+- **Next checkpoint:** no Phase 4 checkpoint document exists; owner must
+  choose the next milestone.
+
+### Phase 5 - Project Management (`working-ahead`)
+
+- **Done:** PRs #465 `a4219df91ff40e111f9514f2d8ed92b1ad919017` (workflow v1),
+  #469 `82a8883e06bf6d59c0238cf01c512e715be351a9` (move-anywhere/progress),
+  #471 `ff1e552e42110921a0d00594ca26b52f1619fbf9` (stage config), #472
+  `21013e612d6f1d3ef02fcdc7d260c2f34ce2504d` (quick fields/sort/filter), #473
+  `22a6af740f0aa866cad9676a0efcf34935e20273` (bounded reads/freshness), #474
+  `43f3bce257a906275f8efe520366a2e2423e69cc` (drag/drop), #475
+  `1c867c6f183f287bd85a3d3b1512f1c06fbd0a1b` (note), #479
+  `13def769760f121dc05166d9ef21339d3732bf5e`, #480
+  `8905398a4f2a7afc801582132c8c4d70dc63cd2c` (journal), #481
+  `5fc5acdcb1ae1774bd4ef0b67b4926c0ea63c133` (tasks), #482
+  `3f4c502f58c0609e8f677d94488996fbbb130609` (activity timeline), #483
+  `8b6671f7a36b91e15b225b9b5e45af3bb1925e2d` (backup/recovery checkpoint),
+  #496 `a04f0d97e9a3cff99168b88ee3d345fa0fee10bd` (English stage migration
+  019), #521 `c2a9cfce91559b52bde876f6307a50751da06473` (refreshed checkpoint),
+  and #529 `6e53cf9ad2c3057d50965e5b3577cd989ec1d196` (desktop accepts null to
+  clear progress; no UI change).
+- **Accepted:** **RM-10 NOT ACCEPTED as-is (owner decision 2026-12-16).** The
+  Phase 5 shipped slices (project note, journal, tasks, activity timeline,
+  quick fields, drag-and-drop) are not accepted with their v1 limits: the
+  owner says the notes need improvement and the whole thing feels incomplete.
+  Acceptance is **held until the notes work lands**. Tasks, timeline, quick
+  fields, and drag-and-drop were not objected to, but acceptance is held with
+  the notes work. The Phase 5 checkpoint refresh
+  (`phase5-checkpoint-refresh-20261215.md`, merged via #521) remains a
+  "Refreshed verification checkpoint for owner review".
+- **Pulled into scope now (RM-10):**
+  1. rich formatting in notes (not plain-text only);
+  2. full-text search inside notes;
+  3. revision/version history for notes;
+  4. journal entry delete (currently impossible).
+- **Implementation follow-up in flight:** a DeepSeek agent is drafting a
+  docs-only improvement plan (formatting options, FTS approach,
+  revision-history storage, journal-delete behavior) as PR #539 (docs-only,
+  open), with owner questions flagged. **Owner merge go WAS given at 11:18
+  BRT ("Dou meu ok")** — the earlier "unanswered" claim is stale; merge is in
+  flight via the owning thread (rebase onto `04d6a4c6` first) and is not
+  merged in this thread. Not implemented in this thread.
+- **Owner decision LP-5 (2026-12-16) — DECIDED (journal delete):** journal
+  entries **can be deleted**. A revision history is kept for the user, but the
+  user can also choose to delete from the history (i.e. delete the history
+  too). This aligns with the #539 plan's J2 hard-delete option; the Dots
+  Medium 7770898784 caveat (deletion removes from the active DB without UI
+  undo but does not erase earlier backup copies) is a wording clarification
+  for the plan, not a change to this decision.
+- **Owner decision BR-1 (2026-12-16) — DECIDED (backup/restore workflow):**
+  follow the doc recommendation — keep never-overwriting-live safety; add a
+  native backup-now action and a guided restore that validates into a fresh
+  location, then offers an explicit switch/relaunch while preserving
+  originals.
+- **Owner decision BR-2 (2026-12-16) — DECIDED (retention/portable export):**
+  follow the doc recommendation — keep pre-migration backups; add a **bounded
+  retention rule** (recent N plus one per schema version); add a **manual
+  portable backup/export** that excludes tokens, logs, and private paths.
+- **Owner decision BR-3 (2026-12-16) — DECIDED (copied assets in backups):**
+  follow the doc recommendation — one owned app-data asset store with content
+  hashes; asset manifest included in backup/restore validation; restore into a
+  fresh location; show the existing placeholder plus a clear warning if an
+  asset is missing rather than blocking database restore.
+- **Owner decision BR-4 (2026-12-16) — DECIDED (local export/delete and sync
+  disclosure):** follow the doc recommendation — define an **explicit export
+  format** and a **local delete flow** with clear scope and confirmation; show
+  the **sync category list and exclusions** (paths, audio, FLPs, tokens)
+  before the user enables Drive.
+- **Owner decision BR-5 (2026-12-16) — DECIDED (immutable history retention):**
+  follow the doc recommendation — keep immutable history until storage
+  measurements justify a policy; if pruning is added, define it as a separate
+  reviewed maintenance operation that never rewrites or deletes the current
+  good snapshot. Block 6 (Backup, restore and data lifecycle) is now complete.
+  Next: block 7, PP-1 (when unverified-era partial results become default
+  product behavior). Implementation not done in this thread.
+- **Missing/blocking (current main):**
+  - Phase 5 acceptance held pending the pulled-in notes improvements; PR #539
+    docs-only improvement plan open — owner merge go WAS given 11:18 BRT
+    ("Dou meu ok"), merge in flight via owning thread (rebase onto `04d6a4c6`
+    first); plan owner questions flagged remain for implementation.
+  - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16,
+    A11Y-17 remain open/partial; no installed-app/interactive GUI verification
+    in the checkpoint refresh.
+  - Gap #4: Board filter model is partial (search, presence, stage, favorite,
+    tags; no album/release or genre storage/filter; client-side over at most
+    100 cards/lane; no session persistence; no rating/priority/disposition
+    filtering or free-form query parser).
+  - Gap #5: one-click Board editing is not satisfied; move/progress editing
+    still sits behind `<details>` / `<summary>edit project</summary>`
+    (`apps/client/src/board/BoardPage.tsx:1957-1958` at verified main).
+  - Gap #6: desktop progress clear was fixed after the checkpoint by #529, but
+    that PR explicitly made "No UI change"; UI clearing remains deferred.
+  - Deliberate v1 limits not pulled into scope: plain-text v1 limits remain for
+    journal/tasks (while note rich formatting/FTS/revision history and journal
+    delete are now pulled into scope), no task categories/history, per-project
+    timeline only, no renderer backup/recovery UI; all manual state keyed by
+    `project_file_id` until Phase 4.
+- **Next checkpoint:** Phase 5 checkpoint acceptance is held; the notes
+  improvement plan needs the owner's go before implementation/acceptance.
+
+### Phase 6 - Project Workspace & Polish (`working-ahead`)
+
+- **Done:** PRs #467 `68a02410d5099216e030dd6422457f29531ae73f` (Open in FL
+  Studio/open folder), #485 `bd5b0a7e8feca6c6438cfa7cf0f07fa60690a39c`
+  (project-detail design), #486 `292b6c36dd2210fc51aa265968938a40e45e0e8b`
+  (a11y audit), #488 `aa9ec434a3e8261a5d18a75a53267e418a9dbd3d` (Board visual
+  design), #489 `5e9e1be37dd27334bbc865e7f50781b26549b7ce` (responsive
+  states), #490 `e558f885c04504cd1597029889f1bf73ed2af1a0` (artwork design),
+  #492 `8f1af888dad818be122ec9c46924c14b2bd2464e` (Project Detail), #494
+  `e7109a067906c155146b97fe9d3ec5790913d5f5` (responsive Library/Projects),
+  #495 `bd1c69c3d5bf10a756c2005290343d613be8f588` (design reference), #501
+  `81c6316fab907aaaf2dc7434a38bd4d0395a81f8`, #502
+  `e660e72d47d3c29d93364c5d689cdd03d3e7d04d` (saved project detail), #511
+  `253c9f8b491f05ea9917b7dd30db0e3ab08efefe` (visual guide), #514
+  `cd0cf399e5f57d9b70e15d8af5f579b0826577c0`, #517
+  `4ea7f7aa525dddb4cac227ca89fa24ba94b3fa1d`, #520
+  `dc7639c6c480f958ca5b06fdb42fa07ecafe8cab`, #525
+  `aa82b2ac7d6dd269aa2c9c30b10cb8089a949bdb`, #528
+  `d6d05176bbb7a8d29465f7b4bdf976ad7844f4c3`, #532
+  `f99509cce0a2b8287f496191ab9dd53b62fe533d`, #533
+  `e77b7040510198b35c8afd6c90ab9ae8feb60f49`, #534
+  `d62ef5aa0316c79c2dbe03bc6ddb2a78586a0130` (Project Detail identity/controls
+  and rail/readings polish).
+- **Accepted:** none recorded; no Phase 6 checkpoint document was found.
+- **Owner decision LP-1 (2026-12-16) — DECIDED:** follow the document
+  recommendation — the route addresses the stable logical project; the
+  selected version/location is explicit state; "versions" and
+  "locations/aliases" are distinct concepts; old file-based links redirect to
+  the matching project/location. Implementation depends on the G1 logical
+  project spine (Phase 4/8) and is not implemented yet.
+- **Owner decision LP-3 (2026-12-16) — DECIDED:** Project Detail becomes the
+  main place to edit the project note, journal entries, and tasks. The Board
+  keeps only quick access (a shortcut).
+- **Owner decision LP-6 (2026-12-16) — DECIDED:** Library keeps showing one
+  scan root at a time as the default (isolation keeps reads bounded); an
+  explicit multi-root view only if cross-root browsing becomes a real need.
+  The owner agreed with the reasoning that mixing roots risks the same
+  unbounded-query problems as the 100k-entry work.
+- **Owner decision LP-7b (2026-12-16) — DECIDED:** the owner liked and approved
+  the recommendation — embedded FLP artwork stays behind a separate bounded
+  parser spike; no current-scope promise. Project artwork stays limited to
+  user-assigned local images for now.
+- **Owner decision LP-9 (2026-12-16) — DECIDED:** keep 50 timeline entries per
+  page and the 500-row journal read bound as accepted v1 limits; both are
+  bounded with exact totals; revisit only if usage shows paging friction.
+- **Owner decision LP-10 (2026-12-16) — DECIDED:** keep the guide's
+  root-relative policy; it is just a wording fix — update the design-reference
+  wording to "full distinguishing root-relative path" so it cannot be read as
+  requesting an absolute path. Block 3 (Library/Project Detail/workspace) is
+  complete. Next: block 4, RL-1.
+- **LP-4 global activity/journal feed — DEFERRED to Astra design (item 2):**
+  the owner finds a global feed interesting but does not know how to design
+  it; it joins the Astra design batch as item 2. **Astra batch is now 15
+  items:** (1) BW-5 touch interaction on narrow layouts, (2) LP-4 global feed
+  design (Library or Home entry point; per-project timeline stays), (3) BW-4
+  pagination of cards beyond the 100-card lane cap, (4) RL-1 Releases tab
+  design, (5) DS-1 Archivo/IBM Plex Mono font licensing and bundling, (6)
+  DS-3a chassis keys/corner screws/grille, (7) DS-3b 48rem boundary rule,
+  (8) DS-4 tooltip/context-menu/toast interactions, (9) DS-5 keyboard guide
+  as single source of truth, (10) DS-6a minimum desktop window size, (11)
+  DS-7a future icon drawings (all Phase 7/8 surfaces), (12) DS-8a additional
+  domain colors / color palette, (13) DS-8b app icon redesign, (14) DS-8c
+  wordmark/logo lockup, (15) DS-13 `docs/design` filenames. Do not launch the
+  Astra session yet — keep collecting design items.
+- **DS-1 font licensing/bundling — DEFERRED to Astra batch (item 5):** the
+  owner passed this decision to Astra's list together with the other items.
+  Font license confirmation itself remains a follow-up; Astra advises on the
+  font choice/bundling approach.
+- **DS-2 — DECIDED/COMPLETED (2026-12-16), six-tab mapping:** six tabs —
+  **Library, Home, Plugin, Board, Preferences, Releases/Albums** — each its
+  own tab. **Project Detail opens by click from Library and Board (no Project
+  tab).** This replaces the doc's proposed mapping (four tabs: library,
+  project, board, plugins; Home via brand link; Preferences via setup key).
+  Open responsive follow-up: six tabs vs the settled 48rem rule (four full
+  rectangular tabs at 48rem+, bottom nav below) — the responsive rule may need
+  revisiting for six tabs.
+- **DS-3a — DEFERRED to Astra batch (item 6):** chassis keys, corner screws,
+  grille — Astra decides the best way to do this design.
+- **DS-3b — DEFERRED to Astra batch (item 7):** 48rem boundary rule — another
+  Astra decision. Note the six-tab tension: the guide's rule says four full
+  rectangular tabs at 48rem+, but Gui decided six tabs in DS-2, so the layout
+  rule needs Astra's take.
+- **DS-4 — DEFERRED to Astra batch (item 8):** tooltip, context-menu, toast
+  interactions — another Astra decision.
+- **DS-5 — DEFERRED to Astra batch (item 9):** keyboard guide as single
+  source of truth — moved to Astra's list too.
+- **DS-6a — DEFERRED to Astra batch (item 10):** minimum desktop window size —
+  also an Astra decision. **Astra batch is now 15 items:** (1) BW-5 touch,
+  (2) LP-4 feed, (3) BW-4 pagination, (4) RL-1 Releases tab, (5) DS-1 fonts,
+  (6) DS-3a chassis details, (7) DS-3b 48rem boundary, (8) DS-4
+  tooltip/context-menu/toast, (9) DS-5 keyboard guide, (10) DS-6a minimum
+  window size, (11) DS-7a future icon drawings, (12) DS-8a additional domain
+  colors / color palette, (13) DS-8b app icon redesign, (14) DS-8c
+  wordmark/logo lockup, (15) DS-13 `docs/design` filenames.
+- **DS-6b — DECIDED (2026-12-16):** **single window**. Follow the
+  recommendation — keep Fruitboard single-window for v1; multi-window is a
+  separate reviewed expansion only if a real need appears.
+- **DS-7a — DEFERRED to Astra batch (item 11):** everything will need new
+  icons, and Astra will make them — future icon drawings (all Phase 7/8
+  surfaces).
+- **DS-7b — DECIDED (2026-12-16):** owner approves each new icon drawing
+  personally, via screenshots — after the items are created, Astra or Luna
+  sends a print, or saves the print of the items in the repository, and
+  Gabumon sends it to Gui so he can approve or reject the created icons. Same
+  mechanism as the existing Luna-capture rule (prints on a repo branch,
+  Gabumon downloads and sends to Gui in main chat).
+- **DS-8a — DEFERRED to Astra batch (item 12):** additional domain colors —
+  Astra decides / will evaluate the best color palette for the application.
+- **DS-8b — DECIDED (2026-12-16):** the **installed app icon MUST be
+  redesigned**, following the defined visual scheme — Teenage Engineering
+  inspiration, blueprint, 3D wireframe, and the application's new colors.
+  Astra defines and builds the new icon for the application. Goes to Astra
+  batch as **item 13**. This **overrides** the doc recommendation to keep the
+  Split Fruit icon.
+- **DS-8c — DEFERRED to Astra batch (item 14):** in-app wordmark/logo lockup —
+  leave it for an Astra decision too. **Astra batch is now 15 items:** (1)
+  BW-5 touch, (2) LP-4 feed, (3) BW-4 pagination, (4) RL-1 Releases tab,
+  (5) DS-1 fonts, (6) DS-3a chassis details, (7) DS-3b 48rem boundary, (8)
+  DS-4 tooltip/context-menu/toast, (9) DS-5 keyboard guide, (10) DS-6a minimum
+  window size, (11) DS-7a future icon drawings, (12) DS-8a color palette,
+  (13) DS-8b app icon redesign, (14) DS-8c wordmark/logo lockup, (15) DS-13
+  `docs/design` filenames.
+- **DS-9 — DECIDED (2026-12-16):** **one theme only for the foreseeable
+  future — light-only, no dark mode scheduled.** This differs from the
+  recommendation, which kept dark mode deferred as a separate future theme.
+- **DS-10 — DECIDED (2026-12-16):** follow the recommendation — treat the
+  **19 accessibility findings and rendered checks** (axe, keyboard,
+  screen-reader/NVDA, forced-colors, reduced-motion, installed Luna evidence)
+  as a **required program** that lands with each touched component and closes
+  before new UI-heavy phases and before public release; record installed
+  Windows WebView2/NVDA and rendered contrast evidence separately from
+  component tests. Note: the #539 merge go (asked earlier) WAS given by Gui
+  at 11:18 BRT ("Dou meu ok"); DS-10's answer was to the recommendation, and
+  the #539 merge is in flight via the owning thread (rebase onto `04d6a4c6`
+  first), not merged in this thread.
+- **DS-12a — DECIDED (2026-12-16):** follow the recommendation — adopt the
+  **state matrices** already specified by the Board, Library, Detail, and
+  visual documents as **complete for current surfaces**; revisit only when new
+  surfaces or artwork ship.
+- **DS-12b — DECIDED (2026-12-16):** follow the recommendation — distinguish
+  invalid/empty project IDs from missing/unknown/deleted IDs with clear return
+  actions, preserving the guide's other Detail states.
+- **DS-13 — DEFERRED to Astra batch (item 15):** `docs/design` filenames —
+  nobody is going to decide this one; Astra can put it on his list. **Astra
+  batch is now 15 items:** (1) BW-5 touch, (2) LP-4 feed, (3) BW-4 pagination,
+  (4) RL-1 Releases tab, (5) DS-1 fonts, (6) DS-3a chassis details, (7) DS-3b
+  48rem boundary, (8) DS-4 tooltip/context-menu/toast, (9) DS-5 keyboard
+  guide, (10) DS-6a minimum window size, (11) DS-7a future icon drawings,
+  (12) DS-8a color palette, (13) DS-8b app icon redesign, (14) DS-8c
+  wordmark/logo lockup, (15) DS-13 `docs/design` filenames.
+- **PD-1 — DECIDED (2026-12-16):** follow the recommendation — **keep
+  telemetry and crash reporting absent**; if support diagnostics are requested
+  later, limit to **explicit local, previewed export of already-redacted logs
+  with no automatic upload**. **LP-7a — DECIDED (2026-12-16, 11:25 BRT):**
+  project artwork is **COPY into the app (owned copy)**, not a local-file
+  reference; matches the document recommendation. **AU-1 — DECIDED
+  (2026-12-16, 11:25 BRT):** follow the recommendation — keep v1 to selected
+  local NTFS roots with explicit media-read grants; external export folders
+  are a separate reviewed expansion. **RM-1 — APPROVED by the owner
+  2026-12-16 (11:32 BRT):** both parts accepted — (1) per-phase status table,
+  closed vocabulary, and maintenance rule; (2) recurring re-verification
+  wired into the general watch (watch-job body edit to be shown to Gui for
+  exact-wording confirmation before applied). **Walkthrough status:** all 79
+  questions are decided/deferred (RM-1 approved). Only remaining loose ends:
+  **PP-2 older-FL statement**, **PP-3 first slice choice**.
+- **Missing/blocking:**
+  - No Phase 6 checkpoint/acceptance; Phase 5 checkpoint says no Phase 6 work
+    should start before its owner acceptance (`phase5-checkpoint-refresh-20261215.md:668-669`),
+    yet Phase 6 work is already merged — working-ahead.
+  - A11Y audit findings remain open/partial (see Phase 5 gap #3); Board filter
+    review in responsive/keyboard/a11y states; one-click Board editing still
+    behind `<details>`.
+  - Project artwork remains design-only (#490); **LP-7a decided 2026-12-16:
+    project artwork is COPIED INTO the app (owned copy), not a local-file
+    reference — matches the document recommendation**; LP-7b decided
+    (embedded FLP artwork behind a separate bounded parser spike, no
+    current-scope promise; project artwork limited to user-assigned local
+    images for now); LP-8 shared image-asset policy decided 2026-12-16 (see
+    below), its UX sub-items still open.
+  - **LP-8 correction (2026-12-16):** LP-8 is **not** open research — the album
+    artwork standards research already exists in merged PR #518 `6c9e4186`
+    (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`,
+    checked 2026-12-15). Release-cover validation profile FC-1..FC-9: exactly
+    3000x3000, 1:1 square, JPEG `.jpg` only, RGB/sRGB 24bpp no alpha, no
+    embedded ICC/orientation metadata, `<10,000,000` bytes, 300 DPI metadata
+    SHOULD / >=72 DPI MUST, no upscaling, human content checklist.
+    The merged #518 profile originally said non-conforming images are rejected
+    non-destructively and refused as release cover by default. **RL-9a
+    (2026-12-16) REFINES that rule:** cover validation is **advisory guidance,
+    not an upload block** — the app recommends 3000x3000 as the streaming
+    standard and guides the user to upload following streaming album-art
+    standards, but **never rejects or blocks other resolutions**; unfinished
+    art must be uploadable because the correct resolution may not exist yet.
+    No Apple-first 4000x4000 export mention in v1. **LP-8 research part:
+    CLOSED by the ordered
+    docs update (2026-12-16):** a Spark docs thread was launched to update
+    `docs/review/owner-open-questions-20261215.md` — correct every stale
+    "open PR #518" reference (lines 4, 8, 67, 515, 707, 733, 745) to merged
+    PR #518 (SHA `6c9e4186`) with a link to the standards doc, record the FC
+    profile summary in LP-8, and narrow LP-8's remaining open item to the
+    owner decision. **LP-8 shared image-asset policy — DECIDED 2026-12-16:**
+    project artwork follows the **same policy** as the release cover — one
+    shared image-asset policy (FC-1..FC-9 profile from merged PR #518) for
+    project artwork and release covers; and **Library rows show display-only
+    artwork, no quick-assign shortcut unless proven useful later**. The LP-8
+    docs thread (`mcp:923eb9c1`) was steered to record both decisions in the
+    open-questions doc. Thumbnail/cache behavior and removal-confirmation
+    wording were not separately decided — recorded as design-doc follow-ups,
+    not owner decisions. LP-8 is fully decided. LP-9 is decided (50 timeline
+    entries/page and 500-row journal read bound accepted as v1 limits); LP-7a
+    is decided (owned-copy project artwork).
+- **Next checkpoint:** no Phase 6 checkpoint exists; gate sequence/checkpoint
+  question is RM-1 (`[OWNER DECISION PENDING]`).
+
+### Phase 7 - Audio Exports (`working-ahead`; renumbers to Phase 8 by decided renumbering)
+
+- **Done:**
+  - Entry gate accepted: [phase7-media-threat-model/README.md](phase7-media-threat-model/README.md)
+    "Accepted 2026-12-15 by the owner, with amendments A1-A8 incorporated.
+    Phase 7 entry gate: accepted." merged via PR #498
+    `5c16d5c30802b979ff0e9958c0c6e70e79e1313f`.
+  - Implementation slices merged: #510
+    `4cb87d4067b356210102def28309d2bf90d1272c` (export enumeration, migration
+    020), #515 `b0fff3d6e96d09142db4ee7dc69222f00a97de43` (matcher, migration
+    021), #522 `cf9de718081c3430e69bf6bdd7361622f581f859` (confirmation/manual
+    override, migration 022), #527
+    `1fba5b528ed2bf17d80bc0fd6057b121762e23a9` (safe local media protocol,
+    migration 023; includes A5 numeric limits table and installed WebView2
+    protocol evidence), #530
+    `1f2f6526c5396de515a497c3add54c3a76e4c18d` (accessible desktop player),
+    #531 `3895d94c3374093d0884484f17dff5701622e9da` (unavailable-export
+    recovery, migration 024); fixes/docs #523
+    `18b35ff26d655184ccbdf1e9fc0c39e18119c690`, #526
+    `90c3df57e5360444e55c4c077275d1c2918000fd`.
+  - Review records exist under `docs/review/phase7-*` for issues #503-#508;
+    issues #504, #505, #506, #507, #508 are CLOSED COMPLETED on live GitHub.
+- **Accepted:** entry gate only (2026-12-15). No Phase 7 exit checkpoint or
+  exit acceptance was found (`[OWNER DECISION PENDING]`).
+- **Missing/blocking:**
+  - No Phase 7 exit checkpoint/acceptance.
+  - Player README states: "Installed WebView2 end-to-end playback evidence with
+    the final custom controls is completed at the Phase 7 exit gate (A8)"
+    (`phase7-player-507/README.md:268-273`); the protocol slice has installed
+    WebView2 evidence, but final player end-to-end installed qualification is
+    deferred to exit.
+  - A5 numeric limits are implemented/documented in the #527 README section 4
+    (header probe 64 KiB, 1 byte-4 GiB supported size, 16 MiB response cap,
+    1 active session, 4 concurrent requests, 10-minute session, no duration
+    ceiling, single range, no auto-retry). AU-2 decided format-based allowlist
+    with no new numeric limits and the 4 GiB exclusion kept; AU-3 accepted
+    one-global-stream + bounded single-range principles now, with final
+    numbers set only after representative synthetic master measurements and
+    browser-decoder limits documented. Threat model text still says numeric
+    limits "remain unaccepted until measured" (lines 496-525, 905-907,
+    1009-1014); final numbers/measurements remain pending.
+  - Live issue #503 remains OPEN even though PR #510 merged; no disposition
+    comment was recorded. Open questions AU-1..AU-8 in
+    `owner-open-questions-20261215.md` were all decided on 2026-12-16 (AU-1
+    last at 11:25 BRT: keep v1 selected local NTFS roots with explicit
+    media-read grants; external export folders a separate reviewed expansion;
+    AU-2..AU-8 as recorded above). A5 final numeric numbers still await
+    representative synthetic master measurements per AU-3.
+  - **AU-2 — DECIDED (2026-12-16):** format-based only — the allowlist is
+    **WAV PCM, MP3, FLAC** by file format; **no new numeric limits** for size,
+    duration, sample rate, or channel count. The existing **4 GiB exclusion
+    stays as-is**. Reasoning: a gigantic file might affect performance, but a
+    4 GB audio file is very unlikely, so no new limit now; revisit only if
+    gigantic files ever show a real performance impact.
+  - **AU-3 — DECIDED (2026-12-16):** follow the doc recommendation — accept
+    the **one-global-stream** and **bounded single-range** principles now;
+    set final numbers only after representative synthetic master measurements,
+    and document what the browser decoder cannot enforce.
+  - **AU-4 — DECIDED (2026-12-16):** follow the doc recommendation — explicit
+    per-root audio-read toggle, **off by default for new and existing roots**,
+    with a clear explanation and a one-time prompt on first audio use;
+    revoking stops playback but preserves export rows and association history.
+  - **AU-5 — DECIDED (2026-12-16):** follow the doc recommendation — approve
+    the **dedicated Rust-protocol ADR** and the **opaque-query transport**;
+    require packaged and development origin tests plus installed WebView2
+    evidence; keep the generic asset protocol rejected.
+  - **AU-6 — DECIDED (2026-12-16):** follow the doc recommendation — show all
+    candidates with an explicit **"unreviewed"** state and recency-ordered
+    suggestions; let users confirm/reject/ignore; never hide or classify by
+    name alone.
+  - **AU-7 — DECIDED (2026-12-16):** follow the doc recommendation — keep
+    discovery **metadata-only**; if duration/sample-rate/channel values are
+    shown, extract only a **bounded fixed-prefix header** at explicit
+    confirm/play or a reviewed metadata action, with fixed unsupported
+    outcomes.
+  - **AU-8 — DECIDED (2026-12-16):** follow Gabumon's opinion (same as the
+    doc recommendation) — keep the **fail-closed refusal for v1**; if a
+    legitimate workflow needs hardlinked exports, add a separate reviewed
+    policy with explicit user confirmation showing why playback is ambiguous.
+    Block 5 (Audio exports, playback and media) is now complete (AU-1 decided
+    2026-12-16: keep v1 selected local NTFS roots with explicit media-read
+    grants; external export folders a separate reviewed expansion). Block 6
+    (Backup, restore and data lifecycle) followed BR-1..BR-5.
+  - Default desktop build remains feature-disabled (`default = []` in
+    `apps/desktop/src-tauri/Cargo.toml`; media features opt-in). RM-5
+    first-run guided setup (folders/paths/scanner, persisted across opens;
+    app does not open ready to use) was decided 2026-12-16; implementation
+    remains future work.
+- **Next checkpoint:** Phase 7 exit checkpoint is the natural next gate for
+  this phase, but no document exists and RM-1 asks the owner which checkpoint
+  comes next (`[OWNER DECISION PENDING]`).
+
+### Phase 8 - Releases (`blocked`; renumbers to Phase 9 by decided renumbering)
+
+- **Done (design/decisions only):** prep #499
+  `584c47b9cc8df8d03df95a3ed1a245854d47c51a`; owner decisions #512
+  `e9138e3fed243288af4b5e85766062f6f9a91018`; Kanban filter/Board direction
+  #513 `e769116f7660988c20ade9031e4a6258519c2df5`; streaming album-cover
+  standards #518 `6c9e4186ee2579a97db9711620bfe95ab5a1d183`; link fix #524
+  `3fbf0668c460f2dc395833f2473eefa279af2004`. All are documentation-only.
+- **Accepted:** P8-D1 through P8-D17 decisions recorded 2026-12-15; the phase
+  gate itself is not accepted. No release, album, genre, cover, or Board-filter
+  implementation exists on verified main: migrations 001-024 contain no
+  logical `project`, `release`, `release_track`, `artwork`, or genre tables;
+  Board filtering is client-side over at most 100 cards/lane.
+- **Additional owner decisions (2026-12-16):**
+  - **BW-1a — DECIDED:** archived projects disappear from the default active
+    Board lanes and go to a separate Archive view — they do not appear in the
+    same place as active projects. Archived is a reversible project flag
+    independent of file presence; archived projects are hidden from default
+    active Board lanes, with an explicit Archived filter/view to see them.
+  - **BW-1b — DECIDED:** archived projects in Library follow the Board
+    (BW-1a) — they disappear from default active Library results and go to a
+    separate Archive view, with counts separate from active totals.
+  - **BW-2 — DECIDED:** keep the quick-field dispositions as they are — normal,
+    abandoned, and deprecated stay as separate creative states, distinct from
+    Archived. Do not remove, rename, or fold abandoned/deprecated into
+    Archived. Archived remains the single cancelled-like status (P8-D6),
+    separate from the disposition field.
+  - **BW-3 — DECIDED (already decided in the 2026-12-15 session, confirmed by
+    Gui on the 2026-12-16 call):** the built-in Finalized stage is **protected
+    from deletion** (rename allowed). Basis: the 2026-12-15 P8-D11 decision —
+    only Finalized counts as ready, custom stages cannot become terminal, and
+    built-in stages ship with the app; deleting Finalized would leave no
+    stage carrying readiness semantics and no way to restore one.
+  - **BW-4 — DECIDED:** browsing beyond the 100-card lane cap must have a way
+    to show everything, with some kind of pagination — not filter-only. The
+    Board adds pagination (or a show-more style control) so cards beyond the
+    100-card snapshot are browsable. The exact pagination contract is the
+    design work in the Astra design batch (item 3) per the Kanban filter plan.
+  - **BW-5 — DECIDED** (supersedes the earlier deferred status): touch
+    drag-and-drop vs Advance/selector — on **desktop**, both options make
+    sense (pointer drag AND touch drag); on a **phone or narrow screen**,
+    having **only the touch option** is fine for moving a card. The movable
+    unit is a **card** (not a track, not a project). **Astra batching timing —
+    DECIDED:** BW-5 touch-interaction design work and all other design-related
+    items are gathered and sent to Astra together in **one session**, not one
+    at a time; do not launch the BW-5 Astra session now — keep collecting
+    design items and batch them for a single Astra session later. Current
+    batch (15 items): (1) BW-5 touch interaction on narrow layouts, (2) LP-4
+    global activity/journal feed design, (3) BW-4 pagination of cards beyond
+    the 100-card lane cap, (4) Releases tab design, (5) DS-1 Archivo/IBM Plex
+    Mono font licensing and bundling, (6) DS-3a chassis keys/corner
+    screws/grille, (7) DS-3b 48rem boundary rule, (8) DS-4
+    tooltip/context-menu/toast interactions, (9) DS-5 keyboard guide as single
+    source of truth, (10) DS-6a minimum desktop window size, (11) DS-7a future
+    icon drawings (all Phase 7/8 surfaces), (12) DS-8a additional domain
+    colors / color palette, (13) DS-8b app icon redesign, (14) DS-8c
+    wordmark/logo lockup, (15) DS-13 `docs/design` filenames. Astra batch is
+    still NOT launched — it waits for Gui's word once assembled. The
+    interaction decision itself is now made.
+  - **RL-1 — DECIDED (2026-12-16):** releases/albums get their own main
+    destination — there **must be a Releases tab**. The Releases tab design
+    becomes Astra batch item 4, together with the other batch items (BW-5
+    item 1, LP-4 item 2, BW-4 item 3, DS-1 item 5, DS-3a item 6, DS-3b item
+    7, DS-4 item 8, DS-5 item 9, DS-6a item 10, DS-7a item 11, DS-8a item
+    12, DS-8b item 13, DS-8c item 14, DS-13 item 15). Astra batch is still NOT
+    launched — it waits for Gui's word once assembled.
+  - **RL-2a — DECIDED (2026-12-16):** follow the doc recommendation — the
+    first slice ships **title and kind only** (`album`/`ep`/`soundtrack`/
+    `collection`); description, target release date, actual release date and
+    other optional metadata are deferred until a real need appears.
+  - **RL-2b — DECIDED (2026-12-16):** follow Gabumon's recommendation —
+    release notes are **plain text with a stated length bound for v1**,
+    matching the project-note baseline; rich text deferred. Exact bound number
+    is an implementation detail, not decided now. Reasons recorded: one
+    editor/format; RM-10 rich-formatting work for project notes hasn't started
+    yet (don't open the same front twice); release notes are short by nature;
+    the bound keeps a giant note from breaking the release view.
+  - **RL-2c — DECIDED (2026-12-16):** follow the doc recommendation — display
+    **automatic 1..N from order** for v1; keep an optional manual display
+    number only if real releases need it. The underlying stable rank still
+    controls order.
+  - **RL-4 — DECIDED (2026-12-16):** follow Gabumon's recommendation —
+    archived albums follow the same rule as archived projects (BW-1a/BW-1b):
+    disappear from active release views and the Board album filter, go to the
+    Archive view, can be unarchived, and do not count toward active readiness
+    totals. Inside the Archive view an album may show its readiness normally.
+  - **RL-5 — DECIDED (2026-12-16):** follow Gabumon's suggestion — durable,
+    explicitly user-chosen pointers: a **current/master FLP per logical
+    project**, a **final export per project** (NOT per album track — the
+    per-track album version pointer already covers the album side; a third
+    pointer would duplicate it), and a **chosen album version per release
+    track**. Never infer "current" from modification time or filename; merge
+    reads the persisted current-project-version pointer and shows the selected
+    version clearly. "Make current" persists instead of only changing a URL
+    param.
+  - **RL-6 — DECIDED (2026-12-16):** follow the doc recommendation — the D4
+    duplicate/branch rule stands (copy current state, diverge independently).
+    The three leftovers are settled as: **copy user-authored current state
+    including current journal text AND its revisions**; **keep immutable
+    observed activity history scoped to the source (does not copy)**; **album
+    track branch enters the same album as a version per P8-D5**. Whether other
+    album flags copy is part of the preservation matrix to define before
+    implementation.
+  - **RL-8 — DECIDED (2026-12-16):** keep the user-facing concepts, badges,
+    and filter labels **separate and typed** (Album, Genre, Tags) so an album
+    name and a genre name cannot be confused, even if storage is shared.
+  - **RL-9a — DECIDED (2026-12-16):** no Apple-first 4000x4000 export mention
+    in v1. The app **recommends 3000x3000** as the streaming standard and
+    guides the user to upload following streaming album-art standards, but
+    **never rejects or blocks other resolutions** — unfinished art must be
+    uploadable (the correct resolution may not exist yet). This **refines**
+    the merged #518 FC profile's "non-conforming images refused as release
+    cover by default" rule: cover validation is **advisory guidance, not an
+    upload block**.
+  - **RL-9b — DECIDED (2026-12-16):** guidance-only for v1 — no opt-in cover
+    fix/conversion flow now; add it later only if usage shows a real need,
+    under the #518 constraints (explicit crop rectangle confirmed by the user,
+    no upscaling, new derived copy, original kept separately), never silently
+    convert. Block 4 (Releases/albums/genre/tags) is now complete. Next:
+    block 5, AU-1 (exports outside scan roots).
+  - No archive column, command, or UI exists on verified main yet.
+- **Missing/blocking — eight gate blockers (reconstructed from the prep
+  document's seven dependencies plus RM-1; owner confirmation of the list is
+  pending):**
+
+  | # | Blocker | Status on 2026-12-16 |
+  | --- | --- | --- |
+  | B1 | Phase 7 checkpoint and implementation (prep `:751-759`) | Partly cleared: entry accepted #498; all six implementation slices #510-#531 merged. No Phase 7 exit acceptance; P8-D7 decouples readiness from audio only. Owner decision pending on whether Phase 7 exit is required before Phase 8 implementation. |
+  | B2 | Logical project entity / G1 spine (prep `:760-765`; P8-D1/D2) | Open: decided manual-only minimal spine, not implemented; migrations have no logical project table. |
+  | B3 | Existing Board and Phase 5 state preservation (prep `:766-769`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending; checkpoint gaps #4 and #5 remain. |
+  | B4 | File-scoped export decisions (prep `:770-773`) | Open: associations exist (migrations 021-022, PRs #515/#522) but are keyed by `project_file_id`; regrouping behavior not implemented. |
+  | B5 | Release cover ownership and artwork (prep `:774-784`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
+  | B6 | Migration and backup rules (prep `:785-788`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
+  | B7 | Board filter read contract (prep `:789-792`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
+  | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner — note, closed vocabulary, and maintenance rule accepted; recurring re-verification wired into general watch. |
+
+- **Owner decisions pending:** decide whether the Phase 5/6/7 checkpoints/exit are prerequisites, waived, or
+  re-scoped for Phase 8 start; decide P8-D7 scope (per release vs global);
+  authorize or defer Phase 8 implementation and G1 spine
+  (`[OWNER DECISION PENDING]`).
+- **Next checkpoint:** Phase 8 checkpoint is not defined; prerequisite
+  decisions must be made first.
+
+### Phase 9 - Analytics (`not started`; renumbers to 10)
+
+No issues, PRs, or design docs; only the ROADMAP outline
+(`ROADMAP.md:23-32,422-423`). Entry gate "Reliable source data" is not met;
+no checkpoint. **Accepted:** none. **Missing/blocking:** roadmap outline only;
+earlier gates unresolved. **Next checkpoint:** none; RM-1 next-milestone
+pending.
+
+### Phase 10 - Work-Time Tracking (`not started`; renumbers to 11)
+
+No issues, PRs, or design docs; the ROADMAP outline calls for a Windows FL
+process/window signal spike (`ROADMAP.md:424-425`). Entry gate "Signals
+validated on Windows" is not met; no checkpoint. **Accepted:** none.
+**Missing/blocking:** no signal spike or session state machine.
+**Next checkpoint:** none.
+
+### Phase 11 - Google Drive Sync (`not started`; renumbers to 12)
+
+No issues, PRs, or design docs; ADR-005 exists from Phase 0 architecture, but
+the entry gate "Protocol/security/encryption ADR accepted" is not met (SP-1
+encryption choice open in `owner-open-questions-20261215.md` section 8); no
+OAuth/replay/conflict implementation; no checkpoint. **SP-1 decided
+2026-12-16:** provider encryption baseline for v1 (Drive app-data, minimized
+payloads); client-side end-to-end encryption stays as a later option, not
+foreclosed. **SP-2 decided 2026-12-16:** record field-by-field syncable
+classification and conflict rules before OAuth work; work-session/activity
+history behind explicit preview with per-category opt-out; never sync paths,
+raw audio, FLPs, tokens, or logs. **SP-3 decided 2026-12-16:** measure
+synthetic 10k/100k replay first; preserve unresolved conflict copies;
+conservative explicit device-retirement window; never auto-delete under
+uncertainty. **SP-4 decided 2026-12-16:** iPhone PWA supports full Board,
+notes, tasks, journal, release editing offline with foreground sync (not
+browse/preview-only companion); next SP-5. **RM-8 decided 2026-12-16:** using the Google Drive
+folder is a later-phase item to explore adding to the app; the experimental
+"Add Google Drive virtual drive" action in Preferences is **NOT** a current
+supported feature; Drive support moves to a later phase as an exploration
+item, with no phase number assigned yet pending placement. **Accepted:** none.
+**Missing/blocking:** protocol conformance/encryption ADR acceptance, SP-2
+onward, and all implementation; exploration-item placement pending. **Next
+checkpoint:** none.
+
+### Phase 12 - PWA (`not started`; renumbers to 13)
+
+No issues, PRs, or design docs; entry gate "Sync stable; real-device PoC
+passed" is not met; no checkpoint. **Accepted:** none. **SP-4 decided
+2026-12-16:** the iPhone PWA supports the **FULL Board** — full Board, notes,
+tasks, journal, and release editing offline with foreground sync (not a
+browse/preview-only companion). **SP-5 decided 2026-12-16:** keep everything
+desktop-local for now; iPhone PWA is only a reference to information stored in
+the user's Drive — whatever is not saved to Drive does not appear in the PWA;
+artwork and audio previews stay desktop-local in v1; PWA content scope is
+exactly the Drive-synced subset (refines SP-4: full-Board editing applies to
+the Drive-synced subset only; desktop-local-only data never appears there);
+block 8 complete; next block 9 PD-1. **Missing/blocking:** sync not stable; no
+real-device PoC; no PWA shell or IndexedDB; design/accessibility questions
+remain. **Next checkpoint:** none.
+
+### Phase 13 - Advanced (`not started`; renumbers to 14)
+
+No issues, PRs, or design docs; entry gate "Usage evidence" is not met; safe
+rename requires its own filesystem/reference research and threat review
+(`ROADMAP.md:431-432`). Deferred Phase 3 parser fields are explicitly **not**
+moved here (owner decision 2026-12-16); Phase 13 remains only the roadmap's
+catch-all outline for evaluated optional features; no checkpoint.
+**Accepted:** none. **Missing/blocking:** no usage evidence or accepted
+advanced-feature epics/ADRs. Future-phase exploration items (auto-updates and
+Google Drive folder support) are pending placement and are **not** assigned to
+Phase 13 here. **Next checkpoint:** none.
+
+## 5. Phase 3 deferred items and Phase 3 backlog
+
+The six RM-2 deferrals are assigned to the **Phase 3 backlog** as follow-up
+slices, one field at a time with preregistered genuine fixtures (owner
+decision 2026-12-16; table in Phase 3 section). PP-3 in
+`owner-open-questions-20261215.md:1035-1054` recommended tying remaining fields
+to the Phase 3 exit and picking one field-backed slice at a time; the owner
+decided that placement. No later ROADMAP phase other than Phase 13 Advanced
+(catch-all) names parser fields, and the owner explicitly did not move these
+items to Phase 13. Phase 3 exit is accepted **with** this backlog; the
+generic-parser contract is the exit criterion.
+
+## 6. New dedicated performance phase (decided placement; follow-up renumbering)
+
+- **DECIDED 2026-12-16:** a dedicated performance phase goes **after Phase 6
+  (Project Workspace & Polish) and before Phase 7 (Audio Exports)**. Current
+  Phases 7-13 renumber accordingly: old 7 Audio Exports -> 8, old 8 Releases
+  -> 9, old 9 Analytics -> 10, old 10 Work-Time Tracking -> 11, old 11
+  Google Drive Sync -> 12, old 12 PWA -> 13, old 13 Advanced -> 14. If the
+  phase owns the additional app-performance items, Phase 3 keeps only the
+  parser/scanner budgets.
+- **Scope proposal (for approval):** app-wide performance budgets and
+  validation — startup, Board/Library render and scroll, filter/search
+  latency, drag-and-drop responsiveness, export enumeration, large-root scan,
+  and memory. Entry gate: the surfaces it measures must exist first (after
+  Phases 5/6), so qualifying performance before Phases 7/8 gives later work a
+  measured baseline instead of discovering slowness after releases ship.
+  Placement after Phase 6 matches that entry gate. Detailed scope, entry gate,
+  and individual budget targets remain `[OWNER DECISION PENDING]`.
+- **Cost recorded honestly:** inserting at Phase 7 renumbers old Phases 7-13
+  to 8-14 — a one-time docs/renumbering cost. This note does **not** edit
+  `ROADMAP.md`; renumbering is follow-up docs work once the owner orders it.
+  Alternatives considered and not selected: appending after Phase 13 (owner
+  ruled out "at the end") or a cross-cutting track with no phase number.
+
+## 7. Performance budgets: accepted targets, incomplete set, proposals
+
+### 7.1 Accepted RM-3 targets (targets only, not certification)
+
+Native Explorer command + outer serialization: 200 ms p95; native worker
+through SQLite publication: 1,000 ms through 25 MB and 3,000 ms at the 64 MiB
+bound; supervised parse request: 2,000 ms; worker parent and parser: 128 MiB
+process-lifetime peak working set and private commit each (separate, not
+additive); installed startup: 1,500 ms warm p95; Explorer invoke: 300 ms;
+Explorer refresh: 500 ms; mixer refresh: 100 ms; whole-app steady memory:
+512 MiB working set / 384 MiB private commit; whole-app during analysis:
+768 MiB / 512 MiB. These are accepted as **targets for future validation**,
+not certification. Current measurements are characterization only; the
+all-process quiet guard failed (`phase3-qualification-306/README.md`,
+`phase3-checkpoint-20261122/README.md`).
+
+### 7.2 Owner concern: the budget set is too small
+
+The owner flagged the accepted budget list as incomplete and proposed adding
+items grounded in real app surfaces (2026-12-16). The table below is a
+proposal only; every candidate target and proposed home is
+`[OWNER DECISION PENDING]` and none is accepted or measured.
+
+<!-- markdownlint-disable MD060 -->
+
+| Proposed additional item | Surface measured and why it matters | Candidate target (proposal only) | Proposed home (proposal only) |
+| --- | --- | --- | --- |
+| Board render with many projects | Board route activation to first usable lanes/cards on a ~600-project bounded snapshot (max 100 cards/lane). Owner cites 600-project Board pollution; render cost matters before filters ship. | Warm p95 <= 1,000 ms | New performance phase (leading) or Phase 5, which owns Board |
+| Board drag-and-drop feedback | Pointer drag start, drop-target highlight, and drop-to-persisted lane update. Drag responsiveness affects usability and the keyboard/Advance fallback. | Input-to-paint <= 50 ms; drop persisted lane update <= 300 ms p95 | New performance phase (leading) or Phase 5 |
+| Board filter/search latency | Keystroke/filter change to filtered cards and lane counts, both current client-side bounded filtering and future native full-store counts. Bad filtering latency makes 600-project boards unusable. | Bounded local filter <= 150 ms p95; future native full-store filtered counts <= 300 ms p95 | New performance phase (leading) or Phase 5 (Phase 8 for native contract) |
+| Library list/scroll with many entries | First populated page render, next-page load, and scroll smoothness on a 2,000-entry root. Library is the main browse surface; existing 300/500 ms proposals cover native Explorer invoke/refresh, not list rendering/scroll. | First page warm p95 <= 500 ms; next page <= 300 ms; <= 5% dropped scroll frames | New performance phase (leading) or Phase 6 Library/workspace polish |
+| Startup with populated database | Installed launch with populated 2,000-project DB including DB open/migrations/backup check, beyond the existing 1,500 ms profile endpoint. Real data adds migration/backup/seed work. | Warm p95 <= 2,000 ms; cold <= 4,000 ms | New performance phase (leading) |
+| Memory with multiple surfaces open | Whole-app steady/analysis memory already has 512/384 MiB and 768/512 MiB targets; add a case with Library/Board/Project Detail open over real populated data to catch regressions outside the single review profile. | Steady <= 512 MiB working set / 384 MiB private commit; analysis <= 768/512 MiB on the multi-surface profile | New performance phase (leading) |
+| Export enumeration | Phase 7 metadata-only enumeration over a large authorized root (e.g. 10,000 audio candidates) plus result render. Large roots must not stall the UI. | Enumerate 10,000 synthetic candidates <= 5,000 ms warm p95; result render <= 500 ms; bounded memory to be specified | New performance phase, or old Phase 7 surface owner (new Phase 8) |
+| Large-root scan | Scanner warm unchanged reconciliation at 10,000 observations (already revised to 9,000-11,000 ms) and the F3 100,000-entry set. Production scanner activation needs scale evidence. | Keep 9,000-11,000 ms range for 10k baseline; 100k candidate e.g. <= 60,000 ms warm p95 and <= 128 MiB private memory, pending F3 measurement/design | New performance phase (leading) or Phase 3 backlog / Phase 2 historical scanner owner |
+| Parser/scanner timing and analysis memory | Parse time, worker time, and memory during analysis. These are the existing Phase 3 engine targets; any new parser throughput/memory items stay with the parser/scanner budget owner. | Existing accepted targets; any new parser/scanner target proposals pending | Phase 3 (leading; keeps parser/scanner budgets if new phase owns app-wide items) |
+
+<!-- markdownlint-enable MD060 -->
+
+- **Split proposal (2026-12-16, `[OWNER DECISION PENDING]`):** parser/scanner
+  numbers (parse time, worker time, memory during analysis) stay in Phase 3;
+  UI-responsiveness numbers go to the phase owning the surface — Board items
+  -> Phase 5 Project Management; Library/workspace items -> Phase 6 Project
+  Workspace & Polish. The new dedicated performance phase is decided to sit
+  after Phase 6/before Phase 7 as the leading home for cross-surface app-wide
+  validation; the item-level split and targets remain for owner approval.
+- **No certification claim:** accepted targets do not turn characterization
+  into a pass; future validation must pass the complete quiet-host guard and
+  record unmet cases explicitly.
+
+## 8. Contradictions and stale statements (quoted verbatim, not resolved here)
+
+### C1. Working agreement vs merged later-phase work (`[OWNER DECISION PENDING]`)
+
+`DEVELOPMENT.md:13-16`:
+
+> Do not develop major features directly on `main`. Do not start a later phase
+> until the current phase review checkpoint is accepted. A phase may use multiple
+> small/medium PRs; each PR should represent one coherent concept and remain
+> revertible.
+
+`owner-open-questions-20261215.md:129-138` (RM-1):
+
+> **Context:** `ROADMAP.md` still lists Phase 3 as active and Phases 4-8 as
+> outlines, with each phase stopping for explicit owner acceptance. Yet merged
+> work already includes most Phase 5 items, Phase 6 Project Detail, the
+> accepted Phase 7 threat model plus export enumeration, and the Phase 8
+> product decisions, while the Phase 4 logical project spine and Phase 3 exit
+> remain incomplete. No recorded acceptance exists for the Phase 5, 6, 7, or
+> 8 gates behind the Phase 8 decision record.
+>
+> **Gap:** The working agreement and the live repository disagree about where
+> the project actually stands.
+
+`phase5-checkpoint-refresh-20261215.md:668-669`:
+
+> - No Phase 6 work should start before that owner acceptance, per the working
+>   agreement (`DEVELOPMENT.md:13-16`).
+
+Merged Phase 6 work already exists (Project Detail #492 merged 2026-12-14
+plus #494, #501, #502, #511, #517, #525, #528, #532, #533). Owner decision on
+acceptance and next checkpoint remains pending.
+
+### C2. Phase 7 checkpoint as Phase 8 gate vs P8-D7 independence (`[OWNER DECISION PENDING]`)
+
+`phase8-grouping-release-rules/README.md:751-759`:
+
+> - **Phase 7 checkpoint and implementation:** the mentor review says prepare
+>   Phase 8 on paper, then implement after the Phase 7 checkpoint. The accepted
+>   media threat model record is in PR #498; Phase 7 storage and player controls
+>   are not on `main` at this baseline. Owner decision P8-D7: whether a track
+>   needs confirmed audio is the USER's decision, not a hard rule; readiness is
+>   independent of audio by default, so it does not depend on Phase 7. Phase 7
+>   `export_association` and export presence supply the separate "Has audio"
+>   fact; the scope of that choice (per release versus global) is an
+>   implementation detail to settle later.
+
+`phase8-grouping-release-rules/README.md:847`:
+
+> ### For the later implementation (after owner decisions and Phase 7 checkpoint)
+
+`phase8-grouping-release-rules/README.md:547-552`:
+
+> Owner decision P8-D7: whether a track needs confirmed audio is the USER's
+> decision, not a hard rule; sometimes the user wants no exported audio
+> required. Readiness is independent of audio by default, so readiness is not
+> conflated with "has audio" and remains implementable before or independently
+> of Phase 7. "Has audio" is shown separately. The scope of that choice (per
+> release versus global) is an implementation detail to settle later.
+
+P8-D7 decouples readiness from audio, but the same document still gates
+implementation on "Phase 7 checkpoint"; the document does not reconcile the
+two. Also note the baseline statement "Phase 7 storage and player controls are
+not on `main` at this baseline" is stale against merged #510-#531 (prep
+baseline was `e9138e3f`).
+
+### C3. Gate chain and stale Phase 3 wording vs recorded state
+
+`ROADMAP.md:3`:
+
+> Status: **Accepted; create only the next accepted milestone's issues**
+
+`ROADMAP.md:24,27`:
+
+> | 5 Project Management          | Core creative workflow                                  | Project identity stable                              | Kanban, fields, notes, journal, tasks, timeline                                        |
+> | 8 Releases                    | Albums/EPs/collections                                  | Project workflow stable                              | Ordered M:N releases and completion summary                                            |
+
+`ROADMAP.md:250-251`:
+
+> Resource budgets and the full Phase 3 exit remain unaccepted; no roadmap item is silently
+> removed and no later-phase entry is authorized by merging that packet.
+
+`owner-open-questions-20261215.md:150-156` (RM-2 — **stale/incorrect scope
+wording, superseded by 2026-12-11 generic-parser decision and 2026-12-16 owner
+correction/acceptance**):
+
+> The 2026-11-22 checkpoint proposed keeping the opt-in local Windows Library for exact builds 24.1.0.4225, 25.1.3.4922, and 26.1.0.5530 and deferring additional era support, broader sample resolution, richer arrangements/duration, MIDI, automation targets/curves, and mixer effects. It also states the owner must approve or revise each deferral; no exit acceptance has been recorded (`docs/review/phase3-checkpoint-20261122/README.md`,
+> `docs/review/flp-intelligence-readiness/README.md`).
+
+`phase3-checkpoint-20261122/README.md:63-67` (stale three-build scope):
+
+> - **Proposed Phase 3 scope.** Keep the opt-in local Windows Library.
+>   Acceptable fields and unsupported states follow the maintained matrix
+>   for exact saved builds 24.1.0.4225, 25.1.3.4922 and 26.1.0.5530.
+>   Use the current saved facts, bounded note and automation summaries,
+>   ordinary mixer records, within-root sample checks, and Plugin Explorer.
+
+Label: the three-exact-build scope wording is **superseded/incorrect**; the
+parser is generic event walker + era detection, fail-soft on unknown builds
+(2026-12-11 decision; 2026-12-16 owner correction and RM-2 acceptance with
+Phase 3 backlog). The formal docs still contain the stale wording and old
+"unaccepted" status; updating them is follow-up docs work. The Phase 5/8 entry
+gates ("Project identity stable", "Project workflow stable") and RM-1 next
+milestone remain `[OWNER DECISION PENDING]`.
+
+### C4. Phase 2 open-issue list drift and RM-4 wording (`[OWNER DECISION PENDING]`)
+
+`owner-open-questions-20261215.md:187-194` (RM-4):
+
+> Phase 2 was accepted with known gaps on 2026-09-14. P2-08
+> stays Partial with missing typed `unsupported`/`worker_failed`/stable
+> `interrupted` installed presentations; warm scanner p95 measured 10,173 ms
+> against the unchanged 10,000 ms target; F1/F2/F3 remain unresolved and the
+> 100,000-entry memory target is unmeasured; issue #107 has no defect finding
+> but stays open (`docs/review/phase-2-integration/acceptance-2026-09-14.md`).
+> The accepted local-NTFS scope decision leaves #47/#48 open as unverified
+> markers.
+
+`acceptance-2026-09-14.md:107-119`:
+
+> ## Issues explicitly left open
+>
+> - [#107](https://github.com/guilhermebmichelin-create/fruitboard/issues/107):
+>   the S5 restart-contract follow-up. The terminal-follow-up/successor path and
+>   the genuine running-lease same-job recovery are both recorded, and no
+>   product or contract defect was found, but the issue keeps its open
+>   disposition.
+> - [#47](https://github.com/guilhermebmichelin-create/fruitboard/issues/47):
+>   the DriveFS host run remains unverified; merged #90 holds the blocker report
+>   and setup requirements.
+> - [#48](https://github.com/guilhermebmichelin-create/fruitboard/issues/48):
+>   cross-volume and FAT32 identity remain unverified; local-NTFS identity is
+>   the accepted scope.
+
+Live GitHub state (2026-12-16): #107 is CLOSED COMPLETED since
+2026-09-15T01:46:45Z by the owner; closing comment 2026-09-15: "Owner-approved
+contract decision recorded 2026-09-15" (S5 evidence PR #106: same job stayed
+interrupted 1/4 after 120s; successor completed 1/4 with rows intact). The
+RM-4/acceptance-record text predated that closure by one day and was stale;
+**PR #536 (`04d6a4c6`) merged 2026-12-16** annotating RM-4 with the #107
+closure while retaining the original text. Issue #107 was never a defect, it
+recorded the unanswered same-job-vs-successor recovery contract question,
+which the owner answered. Epic #33 closed 2026-09-15T02:41:05Z. #47/#48
+remained OPEN at this check; on 2026-12-16 an agent was launched to resolve
+(#47/#48) or remove them by checking the local-NTFS scope decision and partial
+results — status IN PROGRESS, not closed until that report lands. **#40 is
+OPEN** with owner comment 2026-09-15: "Keep open for the narrowed P2-08
+Library/list residual..." and the acceptance record says the epic remains open
+at publication boundary. F1/F2/F3 have the 2026-12-16 decisions recorded above
+(F2 closed under revised range; F1 standard fixture; F3 in progress); P2-08
+remains Partial with the code finding above. Disposition remains
+`[OWNER DECISION PENDING]` for the remaining P2-08/#40 drift (RM-4).
+
+### C5. Historical baseline statements (stale, not live acceptance conflicts)
+
+- Phase 7 threat model `README.md:860`: "**Phase 7 has not started.**
+  Repository migrations end at 018 at the pinned source boundary..." — true at
+  pinned boundary `3f4c502`; migrations now run 001-024 and PRs #510-#531 are
+  merged. Historical baseline, not a live claim.
+- Phase 8 prep `README.md:6-17`: "Source baseline: `origin/main` at `e9138e3f`
+  (PR #510 export enumeration and PR #512 owner decisions are merged...)" and
+  "no code, schema, or migration changes" — still true for the prep document,
+  but its statements that Phase 7 storage/player controls are not on main and
+  that no `export_association` exists are superseded by migrations 020-024 and
+  merged #510-#531.
+- Phase 2/3 records carry `10,000 ms` warm target and old three-build wording;
+  source doc updates are follow-up (owner decisions recorded 2026-12-16).
+- `DEVELOPMENT.md:625-629` still says `flp-parser-portable` "is deliberately
+  not yet a required context. Promotion is an owner decision after the current
+  open pull-request wave merges"; RM-9 decided to promote it on 2026-12-16
+  and branch-protection implementation is DONE (11 contexts, `strict: true`,
+  verified by read-back). Updating `DEVELOPMENT.md` is follow-up docs work.
+- `owner-open-questions-20261215.md` still calls #518 an "open PR" with head
+  `f93fe4c2`; live GitHub shows #518 merged `6c9e4186` (checked 2026-12-16).
+  The album-cover standards research is on `main`
+  (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
+  A Spark docs thread was launched 2026-12-16 to correct every stale reference
+  (lines 4, 8, 67, 515, 707, 733, 745), record the FC profile summary, and
+  narrow LP-8 to the owner decision; on this branch the source doc is not yet
+  updated, but LP-8's research part is CLOSED by that ordered update and only
+  the policy/UX decision remains open for Gui.
+
+## 9. Owner decisions status and remaining pending list
+
+**Recorded DECIDED on 2026-12-16 call (this note is the record; source docs
+not yet updated):**
+
+1. RM-2 scope accepted with corrected generic-parser framing (generic walker +
+   era detection, fail soft on unknown builds; three builds are verified
+   evidence only).
+2. RM-2 deferrals go to Phase 3 backlog as follow-up slices, one field at a
+   time with preregistered genuine fixtures; Phase 3 exit accepted with that
+   backlog; generic-parser contract is the exit criterion; deferred fields are
+   not moved to Phase 13.
+3. RM-3 budgets accepted as targets for future validation, not certification;
+   measurements are characterization only (quiet guard failed). Budget set
+   flagged incomplete; additional items proposed in section 7 pending approval.
+4. Dedicated performance phase created/placed after Phase 6 and before Phase 7
+   (Audio Exports); old Phases 7-13 renumber to 8-14; ROADMAP renumbering is
+   follow-up docs work not done in this note.
+5. RM-4 gap 2 / F2: exact 10,000 ms warm scanner target replaced by acceptance
+   range 9,000-11,000 ms; 10,173 ms falls inside; gap/F2 closed as met under
+   revised target; Phase 2 doc target update is follow-up.
+6. F1: `custom-9995` (exactly 10,000 observations, seed 0) is documented
+   standard baseline fixture; 10,000-file fixture's 10,005-observation/
+   `ResourceLimit` quirk is recorded known limitation, not fixed now.
+7. F3: measure 100,000-entry qualification now AND draft large-scale design for
+   100k+ entries via two parallel docs-only efforts; F3 stays **in progress**
+   until measurement recorded AND design approved.
+8. RM-5 first-run guided setup: on first open the app does not open ready to
+   use; it presents an introductory step-by-step guide where the user
+   configures folders, paths, and the scanner, with those settings saved and
+   persisted across later opens.
+9. RM-6 license: **PolyForm Noncommercial 1.0.0** decided 2026-12-16
+   (public code; nobody may monetize it — no selling, no use in a paid
+   application). The project is source-available rather than open source in
+   the strict OSI sense because OSI open source allows commercial use.
+10. RM-6 PyFLP confirmation: PyFLP and `pyflp-community` remain test-time
+    oracles only and never ship in installers.
+11. RM-7 platforms: the first release is **Windows-only, for now**. No
+    promises are made about macOS or Linux, and they are **not** placed on the
+    roadmap as a phase — no placeholder phase for them. macOS/Linux remain
+    unpromised and are not a roadmap phase.
+12. RM-7 supported Windows: **Windows 10 and Windows 11 only** — the most
+    recent versions.
+13. RM-7 signed installer and SBOM: **DEFERRED to later** ("deixa para
+    depois") — not decided against, deferred to later. Cost bands researched
+    by Gabumon with prices checked December 2026 (recorded as bands, not a
+    vendor pick): Microsoft Trusted Signing about $9.99/month (~$120/year);
+    standard OV certificate about $129/year (SSL.com) up to ~$700/year
+    (DigiCert), plus key storage — hardware token ~$379 one-time or cloud
+    signing from ~$180/year; EV (instant SmartScreen trust) about $349/year
+    (SSL.com) to ~$1,272/year (DigiCert). Free open-source signing exists
+    (e.g. SignPath Foundation) but likely does not apply because PolyForm
+    Noncommercial is not an OSI-approved license.
+14. RM-7 security response: **DECIDED — an in-app bug-report channel** where
+    users can report bugs covering security problems, interface problems, and
+    any kind of problem. This is a report channel, **not** a promised fix
+    time; no fix-time promise was made.
+15. RM-7 auto-updates: **DECIDED — NOT promised.** The owner does not want to
+    promise auto-updates because he does not know whether they can be
+    implemented. They may become a feature in the future as a step in some
+    later phase — a test/exploration phase to see whether this kind of
+    auto-update can be done. Recorded as a future-phase exploration item, not
+    a promise; feasibility to be tested later.
+16. RM-8 Google Drive: **DECIDED — same treatment.** Using the Google Drive
+    folder is a later-phase item to explore adding to the app. Both
+    auto-updates and Google Drive are very important features the owner wants
+    the app to have in the future, but neither is promised now and neither is
+    a current feature — both belong in later phases. The experimental "Add
+    Google Drive virtual drive" action in Preferences is **NOT** a current
+    supported feature; Drive support moves to a later phase as an exploration
+    item. **No phase number is assigned to either item yet**; both are
+    recorded as future-phase items pending placement (`[OWNER DECISION PENDING]`).
+17. RM-9 CI branch protection: **DECIDED — promote `flp-parser-portable` to a
+    required branch-protection check** (approved Gabumon's recommendation);
+    keep `windows-packaging-smoke` as-is (accepted current cost, revisit only
+    if CI time becomes a real bottleneck). Decision basis: at decision time
+    all four open PRs (#535, #536, #537, #538) passed `flp-parser-portable` on
+    their current heads, so promotion blocks nothing; the PR wave the doc
+    worried about has mostly merged. **Implementation DONE (2026-12-16):**
+    `flp-parser-portable` is now a required check on `main` — 11 required
+    contexts, `strict: true`, verified by read-back (live check confirms
+    `docs-policy`, `client`, `rust-portable`, `migration`,
+    `windows-foundation`, `security`, `windows-packaging-smoke`,
+    `enumeration-windows`, `filesystem-watcher-windows`,
+    `scan-execution-windows`, `flp-parser-portable`). Source docs
+    (`DEVELOPMENT.md`) still describe the job as not required; updating them
+    is follow-up work.
+18. RM-10 Phase 5 shipped slices: **NOT ACCEPTED as-is.** Notes need
+    improvement and the whole thing feels incomplete; acceptance is held until
+    the notes work lands. Pulled into scope now: rich formatting in notes,
+    full-text search inside notes, revision/version history for notes, and
+    journal entry delete (currently impossible). Tasks, timeline, quick fields,
+    and drag-and-drop were not objected to, but acceptance is held with the
+    notes work. A docs-only improvement plan (formatting options, FTS approach,
+    revision-history storage, journal-delete behavior) is in flight via a
+    DeepSeek agent as a PR with owner questions flagged; it needs the owner's
+    go before any implementation.
+19. BW-1a archived projects on the Board: **DECIDED.** Archived projects
+    disappear from the default active Board lanes and go to a separate Archive
+    view — they do not appear in the same place as active projects. Archived
+    is a reversible project flag independent of file presence; archived
+    projects are hidden from default active Board lanes, with an explicit
+    Archived filter/view to see them. (Confirmed the doc's recommendation;
+    no archive column/command/UI exists yet.)
+20. BW-1b archived projects in Library: **DECIDED.** Follow the Board
+    (BW-1a): archived projects disappear from default active Library results
+    and go to a separate Archive view, with counts separate from active
+    totals. (The owner did not correct this when stated before BW-2.)
+21. BW-2 disposition vs Archived: **DECIDED.** Keep the quick-field
+    dispositions as they are — normal, abandoned, and deprecated stay as
+    separate creative states, distinct from Archived ("pode deixar tudo como
+    ativado" — leave everything enabled/as-is). Do not remove, rename, or fold
+    abandoned/deprecated into Archived. Archived remains the single
+    cancelled-like status (P8-D6), separate from the disposition field.
+22. BW-3 Finalized stage protection: **DECIDED** (already decided in the
+    2026-12-15 session; confirmed by Gui on the 2026-12-16 call). The built-in
+    Finalized stage is **protected from deletion** (rename allowed). Basis:
+    P8-D11 of 2026-12-15 — only Finalized counts as ready, custom stages
+    cannot become terminal, and built-in stages ship with the app; deleting
+    Finalized would leave no stage carrying readiness semantics and no way to
+    restore one (a custom stage cannot become terminal), so protection follows
+    from that decision.
+23. BW-4 browsing beyond the 100-card lane cap: **DECIDED.** There must be a
+    way to show everything, with some kind of pagination — not filter-only.
+    The Board adds pagination (or a show-more style control) so cards beyond
+    the 100-card snapshot are browsable. Exact pagination contract is design
+    work: added to the Astra design batch as item 3 per the Kanban filter plan.
+24. BW-5 touch drag-and-drop: **DECIDED** (supersedes the earlier deferred
+    status). Touch drag-and-drop vs Advance/selector: on **desktop**, both
+    options make sense — pointer drag AND touch drag; on a **phone or narrow
+    screen**, having **only the touch option** is fine for moving a card. The
+    movable unit is a **card** (owner corrected himself: not a track, not a
+    project).
+25. Astra design batching timing: **DECIDED.** Gather all design-related items
+    and send them to Astra together in **one session**, not one at a time. Do
+    not launch the BW-5 Astra session now; keep collecting design items and
+    batch them for a single Astra session later. Current batch (15 items):
+    (1) BW-5 touch interaction on narrow layouts; (2) LP-4 global
+    activity/journal feed design (Library or Home entry point; per-project
+    timeline stays); (3) BW-4 pagination of cards — how to show everything
+    beyond the 100-card lane cap; (4) Releases tab design; (5) DS-1
+    Archivo/IBM Plex Mono font licensing and bundling; (6) DS-3a chassis
+    keys/corner screws/grille; (7) DS-3b 48rem boundary rule; (8) DS-4
+    tooltip/context-menu/toast interactions; (9) DS-5 keyboard guide as single
+    source of truth; (10) DS-6a minimum desktop window size; (11) DS-7a
+    future icon drawings (all Phase 7/8 surfaces); (12) DS-8a additional
+    domain colors / color palette; (13) DS-8b app icon redesign; (14) DS-8c
+    wordmark/logo lockup; (15) DS-13 `docs/design` filenames. Astra batch is
+    still NOT launched — waits for Gui's word once assembled. The BW-5
+    interaction decision itself is made (item 24); LP-4 is deferred to Astra
+    design (item 28); BW-4's requirement is decided (item 23) and its exact
+    pagination contract is design work in this batch; RL-1 decided a Releases
+    tab and its design is item 4 (item 36); DS-1 font choice/bundling is
+    deferred to item 5 (item 69); DS-3a/3b/4/5/6a/7a/8a/8c/13 are deferred
+    items 6-12, 14-15 (items 71-75, 77, 79, 81, 86); DS-6b single-window is
+    decided (item 76); DS-7b icon approvals decided (item 78); DS-8b app icon
+    redesign decided and in batch item 13 (items 80, 81); DS-9 light-only,
+    DS-10 a11y program, DS-12a matrices, DS-12b ID states decided (items
+    82-85); next PD-1.
+26. LP-1 logical-project route and versions: **DECIDED** (follows the document
+    recommendation). The route addresses the stable logical project; the
+    selected version/location is explicit state; "versions" and
+    "locations/aliases" are distinct concepts; old file-based links redirect
+    to the matching project/location. Depends on the G1 logical project spine;
+    not implemented yet.
+27. LP-3 editing placement: **DECIDED.** Project Detail becomes the main place
+    to edit the project note, journal entries, and tasks. The Board keeps only
+    quick access (a shortcut).
+28. LP-4 global activity/journal feed: **DEFERRED to Astra design (batch item
+    2).** The owner finds a global feed interesting but does not know how to
+    design it. It joins the Astra design batch as item 2 alongside BW-5 touch
+    interaction (item 1), BW-4 pagination (item 3), Releases tab design
+    (item 4), DS-1 font licensing/bundling (item 5), DS-3a chassis details
+    (item 6), DS-3b 48rem boundary (item 7), DS-4 tooltip/context-menu/toast
+    (item 8), DS-5 keyboard guide (item 9), DS-6a minimum window size
+    (item 10), DS-7a future icon drawings (item 11), DS-8a additional domain
+    colors / color palette (item 12), DS-8b app icon redesign (item 13), DS-8c
+    wordmark/logo lockup (item 14), and DS-13 `docs/design` filenames (item
+    15). Batch (15 items): (1) BW-5 touch interaction on narrow layouts; (2)
+    LP-4 global feed design (Library or Home entry point; per-project timeline
+    stays); (3) BW-4 pagination of cards — how to show everything beyond the
+    100-card lane cap; (4) Releases tab design; (5) DS-1 Archivo/IBM Plex Mono
+    font licensing and bundling; (6) DS-3a chassis keys/corner screws/grille;
+    (7) DS-3b 48rem boundary rule; (8) DS-4 tooltip/context-menu/toast
+    interactions; (9) DS-5 keyboard guide as single source of truth; (10)
+    DS-6a minimum desktop window size; (11) DS-7a future icon drawings (all
+    Phase 7/8 surfaces); (12) DS-8a additional domain colors / color palette;
+    (13) DS-8b app icon redesign; (14) DS-8c wordmark/logo lockup; (15) DS-13
+    `docs/design` filenames. Do not launch the Astra session yet — keep
+    collecting design items.
+29. LP-5 journal entry delete: **DECIDED.** Journal entries can be deleted. A
+    revision history is kept for the user, but the user can also choose to
+    delete from the history (i.e. delete the history too). Aligns with the
+    #539 plan's J2 hard-delete option; the Dots Medium 7770898784 caveat
+    (deletion removes from the active DB without UI undo but does not erase
+    earlier backup copies) is a wording clarification for the plan, not a
+    change to this decision.
+30. LP-6 Library root scope: **DECIDED** (accepted the recommendation).
+    Library keeps showing one scan root at a time as the default (isolation
+    keeps reads bounded); an explicit multi-root view only if cross-root
+    browsing becomes a real need. The owner agreed with the reasoning that
+    mixing roots risks the same unbounded-query problems as the 100k-entry
+    work.
+31. LP-7b embedded FLP artwork: **DECIDED** (owner liked and approved the
+    recommendation). Embedded FLP artwork stays behind a separate bounded
+    parser spike; no current-scope promise. Project artwork stays limited to
+    user-assigned local images for now.
+32. LP-8 research part: **CLOSED by ordered docs update (2026-12-16).** A
+    Spark docs thread was launched to update
+    `docs/review/owner-open-questions-20261215.md`: correct stale "open PR
+    #518" references (lines 4, 8, 67, 515, 707, 733, 745) to merged PR #518
+    (`6c9e4186`) with a link to the standards doc, record the FC profile
+    summary in LP-8, and narrow LP-8's remaining open item to the owner
+    decision.
+33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
+    (2026-12-16).** (1) Project artwork follows the **same policy** as the
+    release cover — one shared image-asset policy (FC-1..FC-9 profile from
+    merged PR #518) for project artwork and release covers. (2) Library rows
+    show **display-only artwork**, with no quick-assign shortcut unless proven
+    useful later. The LP-8 docs thread (`mcp:923eb9c1`) was steered to record
+    both decisions in the open-questions doc. Thumbnail/cache behavior and
+    removal-confirmation wording were not separately decided — recorded as
+    design-doc follow-ups, not owner decisions.
+34. LP-9 read bounds: **DECIDED (2026-12-16).** Keep 50 timeline entries per
+    page and the 500-row journal read bound as accepted v1 limits; both are
+    bounded with exact totals; revisit only if usage shows paging friction.
+    LP-7a is decided (owned-copy project artwork).
+35. LP-10 root-relative path wording: **DECIDED (2026-12-16).** Keep the
+    guide's root-relative policy; it is just a wording fix — update the
+    design-reference wording to "full distinguishing root-relative path" so it
+    cannot be read as requesting an absolute path. Block 3
+    (Library/Project Detail/workspace) is now complete (LP-7a decided:
+    owned-copy project artwork).
+36. RL-1 Releases destination: **DECIDED (2026-12-16).** Releases/albums get
+    their own main destination — there must be a **Releases tab**. The
+    Releases tab design becomes Astra batch item 4, together with the other
+    batch items: (1) BW-5 touch interaction on narrow layouts, (2) LP-4 global
+    activity/journal feed design, (3) BW-4 card pagination beyond 100 cards
+    per lane, (5) DS-1 Archivo/IBM Plex Mono font licensing and bundling, (6)
+    DS-3a chassis details, (7) DS-3b 48rem boundary, (8) DS-4
+    tooltip/context-menu/toast, (9) DS-5 keyboard guide, (10) DS-6a minimum
+    window size, (11) DS-7a future icon drawings, (12) DS-8a additional domain
+    colors / color palette, (13) DS-8b app icon redesign, (14) DS-8c
+    wordmark/logo lockup, (15) DS-13 `docs/design` filenames. Astra batch is
+    still NOT launched — it waits for Gui's word once assembled.
+37. RL-2a release metadata fields: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — first slice ships **title and kind only**
+    (`album`/`ep`/`soundtrack`/`collection`); description, target release
+    date, actual release date and other optional metadata are deferred until
+    a real need appears.
+38. RL-2b release notes format: **DECIDED (2026-12-16).** Follow Gabumon's
+    recommendation — release notes are **plain text with a stated length
+    bound for v1**, matching the project-note baseline; rich text deferred.
+    Exact bound number is an implementation detail, not decided now. Reasons:
+    one editor/format; RM-10 rich-formatting work for project notes hasn't
+    started yet (don't open the same front twice); release notes are short by
+    nature; the bound keeps a giant note from breaking the release view.
+39. RL-2c release track numbers: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — display **automatic 1..N from order** for v1; keep an
+    optional manual display number only if real releases need it. The
+    underlying stable rank still controls order.
+40. RL-4 archived album behavior: **DECIDED (2026-12-16).** Follow Gabumon's
+    recommendation — archived albums follow the same rule as archived projects
+    (BW-1a/BW-1b): disappear from active release views and the Board album
+    filter, go to the Archive view, can be unarchived, and do not count toward
+    active readiness totals. Inside the Archive view an album may show its
+    readiness normally.
+41. RL-5 durable user selections: **DECIDED (2026-12-16).** Follow Gabumon's
+    suggestion — durable, explicitly user-chosen pointers: a current/master
+    FLP per logical project; a final export per project (NOT per album track —
+    the per-track album version pointer already covers the album side; a third
+    pointer would duplicate it); and a chosen album version per release track.
+    Never infer "current" from modification time or filename; merge reads the
+    persisted current-project-version pointer and shows the selected version
+    clearly. "Make current" persists instead of only changing a URL param.
+42. RL-6 branching copy/keep matrix: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — the D4 duplicate/branch rule stands (copy current state,
+    diverge independently). Settled leftovers: copy user-authored current
+    state including current journal text AND its revisions; keep immutable
+    observed activity history scoped to the source (does not copy); album
+    track branch enters the same album as a version per P8-D5. Whether other
+    album flags copy is part of the preservation matrix to define before
+    implementation.
+43. RL-8 UI taxonomy: **DECIDED (2026-12-16).** Keep the user-facing concepts,
+    badges, and filter labels **separate and typed** (Album, Genre, Tags) so
+    an album name and a genre name cannot be confused, even if storage is
+    shared.
+44. RL-9a Apple-first 4000x4000 export / cover validation posture: **DECIDED
+    (2026-12-16).** No Apple-first 4000x4000 export mention in v1. The app
+    **recommends 3000x3000** as the streaming standard and guides the user to
+    upload following streaming album-art standards, but **never rejects or
+    blocks other resolutions** — unfinished art must be uploadable (the
+    correct resolution may not exist yet). This **refines** the merged #518 FC
+    profile's "non-conforming images refused as release cover by default"
+    rule: cover validation is **advisory guidance, not an upload block**. Next:
+    RL-9b (opt-in cover fix/conversion flow) — its premise shifts: with no
+    rejection, the fix flow is optional help to reach the standard, not a step
+    to unblock a rejection.
+45. RL-9b cover fix/conversion flow: **DECIDED (2026-12-16).** **Guidance-only
+    for v1** — no opt-in cover fix/conversion flow now; add it later only if
+    usage shows a real need, under the #518 constraints (explicit crop
+    rectangle confirmed by the user, no upscaling, new derived copy, original
+    kept separately), never silently convert. Block 4
+    (Releases/albums/genre/tags) is now complete.
+46. AU-2 codec/format limits: **DECIDED (2026-12-16).** Format-based only —
+    allowlist **WAV PCM, MP3, FLAC** by file format; **no new numeric limits**
+    for size, duration, sample rate, or channel count. Existing **4 GiB
+    exclusion stays as-is**. Revisit only if gigantic files ever show a real
+    performance impact.
+47. AU-3 streaming/concurrency/range policy: **DECIDED (2026-12-16).** Follow
+    the doc recommendation — accept the **one-global-stream** and **bounded
+    single-range** principles now; set final numbers only after representative
+    synthetic master measurements, and document what the browser decoder
+    cannot enforce.
+48. AU-4 per-root media-read authority: **DECIDED (2026-12-16).** Follow the
+    doc recommendation — explicit per-root audio-read toggle, **off by default
+    for new and existing roots**, with a clear explanation and a one-time
+    prompt on first audio use; revoking stops playback but preserves export
+    rows and association history.
+49. AU-5 protocol/transport/origin contract: **DECIDED (2026-12-16).** Follow
+    the doc recommendation — approve the **dedicated Rust-protocol ADR** and
+    the **opaque-query transport**; require packaged and development origin
+    tests plus installed WebView2 evidence; keep the generic asset protocol
+    rejected.
+50. AU-6 stems/sample-like candidate presentation: **DECIDED (2026-12-16).**
+    Follow the doc recommendation — show all candidates with an explicit
+    **"unreviewed"** state and recency-ordered suggestions; let users
+    confirm/reject/ignore; never hide or classify by name alone.
+51. AU-7 audio metadata details: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — keep discovery **metadata-only**; if
+    duration/sample-rate/channel values are shown, extract only a **bounded
+    fixed-prefix header** at explicit confirm/play or a reviewed metadata
+    action, with fixed unsupported outcomes.
+52. AU-8 ambiguous multi-hardlink exports: **DECIDED (2026-12-16).** Follow
+    Gabumon's opinion (same as the doc recommendation) — keep the
+    **fail-closed refusal for v1**; if a legitimate workflow needs hardlinked
+    exports, add a separate reviewed policy with explicit user confirmation
+    showing why playback is ambiguous. Block 5 (Audio exports, playback and
+    media) is now complete (AU-1 decided separately, item 89).
+53. BR-1 backup/restore workflow: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — keep never-overwriting-live safety; add a native
+    backup-now action and a guided restore that validates into a fresh
+    location, then offers an explicit switch/relaunch while preserving
+    originals. Implementation not done in this thread.
+54. BR-2 backup retention/portable export: **DECIDED (2026-12-16).** Follow
+    the doc recommendation — keep pre-migration backups; add a bounded
+    retention rule (recent N plus one per schema version); add a manual
+    portable backup/export that excludes tokens, logs, and private paths.
+    Implementation not done in this thread.
+55. BR-3 copied assets in backups: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — one owned app-data asset store with content hashes; asset
+    manifest included in backup/restore validation; restore into a fresh
+    location; show the existing placeholder plus a clear warning if an asset
+    is missing rather than blocking database restore. Implementation not done
+    in this thread.
+56. BR-4 local export/delete and "What syncs": **DECIDED (2026-12-16).**
+    Follow the doc recommendation — define an explicit export format and a
+    local delete flow with clear scope and confirmation; show the sync
+    category list and exclusions (paths, audio, FLPs, tokens) before the user
+    enables Drive. Implementation not done in this thread.
+57. BR-5 immutable history retention: **DECIDED (2026-12-16).** Follow the doc
+    recommendation — keep immutable history until storage measurements justify
+    a policy; if pruning is added, define it as a separate reviewed
+    maintenance operation that never rewrites or deletes the current good
+    snapshot. Block 6 (Backup, restore and data lifecycle) is now complete.
+    Implementation not done in this thread.
+58. PP-1 promotion of unverified-era partial results: **DECIDED (2026-12-16).**
+    Follow Gabumon's opinion (same as the doc recommendation) — keep the flag
+    off until genuine era representative saves and GUI expectations exist;
+    then make promotion an **explicit versioned capability with a written
+    per-era checklist** rather than an environment variable.
+59. PP-2 era coverage and older-FL scope: **DECIDED (2026-12-16).** Follow the
+    doc recommendation — do not guess pre-11.5 encoding; collect the two era
+    representatives (25.2.4.5242, 26.1.1.5547) before promoting their eras.
+    The recommendation also asks Gui to state explicitly whether older FL
+    versions matter to his real projects — he has not stated that yet; treat
+    it as still open for him to state.
+60. PP-3 remaining FLP field prioritization: **DECIDED (2026-12-16).** Follow
+    the doc recommendation — tie to the Phase 3 exit decision (already taken
+    in RM-2: deferrals stay as Phase 3 backlog slices) and pick one
+    field-backed slice at a time with preregistered genuine fixtures rather
+    than bundling several unqualified layouts. Note: no specific field was
+    picked as the first slice — the slice order is still to be chosen when the
+    next slice starts.
+61. PP-4 plugin identity: **DECIDED (2026-12-16).** The owner wants
+    **installed-plugin discovery**, overriding the doc recommendation to keep
+    exact saved-reference groups. Constraints that still stand: `SECURITY.md`
+    forbids loading VST/native DLLs, so discovery must be inventory-based
+    without loading binaries, and it needs a separately reviewed
+    normalization/inventory design. **Alias merging was NOT decided** (he
+    asked for installed discovery, not canonical alias merging).
+62. PP-5 broader sample resolution/persistence: **DECIDED (2026-12-16).**
+    Follow the doc recommendation (and Gabumon's opinion, same) — keep sample
+    reports ephemeral and non-authoritative; require a separate explicit grant
+    and design review for each expansion; do not claim FL Studio's resolver
+    semantics.
+63. PP-6 provenance/confidence vocabulary: **DECIDED (2026-12-16).** Follow
+    the doc recommendation — define one shared status/provenance/confidence
+    contract and show it wherever a value is shown; keep manual data visually
+    distinct from extracted and never put an extracted seal on an inference.
+    Block 7 (Parser) is now complete.
+64. SP-1 Drive sync encryption: **DECIDED (2026-12-16).** Follow Gabumon's
+    opinion — **provider encryption baseline** (Drive app-data, minimized
+    payloads) for v1; client-side end-to-end encryption stays as a later
+    option, not foreclosed.
+65. SP-2 sync classification/opt-out/exclusions: **DECIDED (2026-12-16).**
+    Follow the doc recommendation — record the syncable field-by-field
+    classification and conflict rules before Phase 11 OAuth work; keep
+    work-session/activity history behind an explicit preview with a
+    per-category opt-out; never sync paths, raw audio, FLPs, tokens, or logs.
+66. SP-3 conflict retention/tombstone/device retirement: **DECIDED
+    (2026-12-16).** Follow the doc recommendation — measure synthetic
+    10k/100k operation replay first; preserve unresolved conflict copies;
+    choose a conservative explicit device-retirement window; never auto-delete
+    under uncertainty.
+67. SP-4 iPhone PWA product scope: **DECIDED (2026-12-16).** The iPhone PWA
+    supports the **FULL Board** — full Board, notes, tasks, journal, and
+    release editing offline with foreground sync (not a browse/preview-only
+    companion). Refined by SP-5 below: applies to the Drive-synced subset only.
+68. SP-5 PWA content scope/artwork/audio previews: **DECIDED (2026-12-16), in
+    Gui's words:** keep everything desktop-local for now; the iPhone PWA is
+    only a reference to the information in the app that is stored in the
+    user's Drive — whatever is not saved to Drive does not appear in the PWA.
+    Artwork and audio previews stay **desktop-local in v1** (per the doc
+    recommendation); PWA content scope is exactly the **Drive-synced subset**.
+    **Refinement of SP-4:** full-Board editing applies to the Drive-synced
+    subset only; desktop-local-only data never appears there. Block 8 (Sync
+    and PWA) is now complete.
+69. DS-1 Archivo/IBM Plex Mono font licensing and bundling: **DEFERRED to
+    Astra design batch (item 5).** The owner passed this decision to Astra's
+    list together with the other items. Font license confirmation itself
+    remains a follow-up; Astra advises on the font choice/bundling approach.
+    Next: DS-2.
+70. DS-2 navigation mapping: **DECIDED/COMPLETED (2026-12-16).** Six tabs —
+    Library, Home, Plugin, Board, Preferences, Releases/Albums — each its own
+    tab; Project Detail opens by click from Library and Board (no Project
+    tab). This replaces the doc's proposed mapping (four tabs: library,
+    project, board, plugins; Home via brand link; Preferences via setup key).
+    Open responsive follow-up: six tabs vs the settled 48rem rule (four full
+    rectangular tabs at 48rem+, bottom nav below) — layout rule needs Astra's
+    take. Next: DS-3a.
+71. DS-3a chassis details: **DEFERRED to Astra batch (item 6).** Chassis
+    keys, corner screws, grille — Astra decides the best way to do this
+    design. Next: DS-3b.
+72. DS-3b 48rem boundary rule: **DEFERRED to Astra batch (item 7).** Another
+    Astra decision; six-tab tension: guide says four full rectangular tabs at
+    48rem+, but DS-2 decided six tabs, so layout rule needs Astra's take.
+    Next: DS-4.
+73. DS-4 tooltip/context-menu/toast interactions: **DEFERRED to Astra batch
+    (item 8).** Another Astra decision. Next: DS-5.
+74. DS-5 keyboard guide as single source of truth: **DEFERRED to Astra batch
+    (item 9).** Moved to Astra's list too.
+75. DS-6a minimum desktop window size: **DEFERRED to Astra batch (item 10).**
+    Also an Astra decision.
+76. DS-6b single-window vs multi-window: **DECIDED (2026-12-16).** Single
+    window — follow the recommendation; keep Fruitboard single-window for v1;
+    multi-window is a separate reviewed expansion only if a real need appears.
+77. DS-7a future icon drawings: **DEFERRED to Astra batch (item 11).**
+    Everything will need new icons, and Astra will make them — all Phase 7/8
+    surfaces. Next: DS-7b.
+78. DS-7b icon approval mechanism: **DECIDED (2026-12-16).** Owner approves
+    each new icon drawing personally, via screenshots — after the items are
+    created, Astra or Luna sends a print, or saves the print of the items in
+    the repository, and Gabumon sends it to Gui so he can approve or reject
+    the created icons. Same mechanism as the existing Luna-capture rule
+    (prints on a repo branch, Gabumon downloads and sends to Gui in main
+    chat). Next: DS-8a.
+79. DS-8a additional domain colors: **DEFERRED to Astra batch (item 12).**
+    Additional domain colors — Astra decides and will evaluate the best color
+    palette for the application.
+80. DS-8b installed app icon: **DECIDED (2026-12-16).** The installed app icon
+    MUST be redesigned following the defined visual scheme — Teenage
+    Engineering inspiration, blueprint, 3D wireframe, and the application's
+    new colors. Astra defines it and builds the new icon for the application;
+    goes to Astra batch as item 13. This overrides the doc recommendation to
+    keep the Split Fruit icon.
+81. DS-8c in-app wordmark/logo lockup: **DEFERRED to Astra batch (item 14).**
+    Leave it for an Astra decision too. Astra batch is now 15 items: (1)
+    BW-5 touch, (2) LP-4 feed, (3) BW-4 pagination, (4) RL-1 Releases tab,
+    (5) DS-1 fonts, (6) DS-3a chassis details, (7) DS-3b 48rem boundary,
+    (8) DS-4 tooltip/context-menu/toast, (9) DS-5 keyboard guide, (10) DS-6a
+    minimum window size, (11) DS-7a future icon drawings, (12) DS-8a color
+    palette, (13) DS-8b app icon redesign, (14) DS-8c wordmark/logo lockup,
+    (15) DS-13 `docs/design` filenames.
+82. DS-9 dark mode: **DECIDED (2026-12-16).** One theme only for the
+    foreseeable future — **light-only, no dark mode scheduled**. This differs
+    from the recommendation, which kept dark mode deferred as a separate
+    future theme. Next: DS-10.
+83. DS-10 accessibility release bar: **DECIDED (2026-12-16).** Follow the
+    recommendation — treat the 19 accessibility findings and rendered checks
+    (axe, keyboard, screen-reader/NVDA, forced-colors, reduced-motion,
+    installed Luna evidence) as a required program that lands with each
+    touched component and closes before new UI-heavy phases and before public
+    release; record installed Windows WebView2/NVDA and rendered contrast
+    evidence separately from component tests. Note: the #539 merge go (asked
+    earlier) WAS given by Gui at 11:18 BRT ("Dou meu ok"); DS-10's answer was
+    to the recommendation, and the #539 merge is in flight via the owning
+    thread (rebase onto `04d6a4c6` first), not merged in this thread. Next:
+    DS-12a.
+84. DS-12a state matrices: **DECIDED (2026-12-16).** Follow the
+    recommendation — adopt the state matrices already specified by the Board,
+    Library, Detail, and visual documents as complete for current surfaces;
+    revisit only when new surfaces or artwork ship.
+85. DS-12b invalid/empty vs missing/deleted project IDs: **DECIDED
+    (2026-12-16).** Follow the recommendation — distinguish invalid/empty
+    project IDs from missing/unknown/deleted IDs with clear return actions,
+    preserving the guide's other Detail states.
+86. DS-13 `docs/design` filenames: **DEFERRED to Astra batch (item 15).**
+    Nobody is going to decide this one; Astra can put it on his list. Astra
+    batch is now 15 items: (1) BW-5 touch, (2) LP-4 feed, (3) BW-4 pagination,
+    (4) RL-1 Releases tab, (5) DS-1 fonts, (6) DS-3a chassis details, (7) DS-3b
+    48rem boundary, (8) DS-4 tooltip/context-menu/toast, (9) DS-5 keyboard
+    guide, (10) DS-6a minimum window size, (11) DS-7a future icon drawings,
+    (12) DS-8a color palette, (13) DS-8b app icon redesign, (14) DS-8c
+    wordmark/logo lockup, (15) DS-13 `docs/design` filenames.
+87. PD-1 telemetry/crash reporting/diagnostic export: **DECIDED (2026-12-16).**
+    Follow the recommendation — keep **telemetry and crash reporting absent**;
+    if support diagnostics are requested later, limit to explicit local,
+    previewed export of already-redacted logs with no automatic upload.
+    **Walkthrough status:** all 79 questions are decided/deferred; RM-1
+    approved 2026-12-16 (item 90). Only remaining loose ends: PP-2 older-FL
+    statement, PP-3 first slice choice.
+88. LP-7a project artwork storage: **DECIDED (2026-12-16).** Project artwork
+    is **COPIED INTO the app (owned copy)**, not a local-file reference;
+    matches the document recommendation.
+89. AU-1 exports outside scan roots: **DECIDED (2026-12-16).** Follow the
+    recommendation — keep v1 to selected local NTFS roots with explicit
+    media-read grants; external export folders are a separate reviewed
+    expansion.
+90. RM-1 phase gate-status note: **APPROVED by the owner on 2026-12-16
+    (11:32 BRT).** Both parts accepted: (1) the per-phase status table, the
+    closed status vocabulary (`not started`, `in progress`, `working-ahead`,
+    `blocked`, `accepted`, `complete`), and the maintenance rule are accepted;
+    (2) recurring re-verification is wired into the general watch. The
+    watch-job body edit will be shown to Gui for exact-wording confirmation
+    before it is applied.
+
+**Implementation in flight (not done in this note):** a DeepSeek agent is
+adding the canonical `LICENSE` file (verbatim from the PolyForm Project's
+official source) and updating `LICENSE_INTENT.md` via PR #538 (open; no merge
+yet; owner merge go not yet answered). A Spark docs thread (`mcp:923eb9c1`) is
+updating `owner-open-questions-20261215.md` for LP-8 (stale #518 references,
+FC profile summary, and steering to record the decided shared image-asset
+policy; open, not merged here). F3 measurement PR #537 is merged
+(`b066849f`) and its design PR #535 remains open awaiting owner go. RM-9
+branch-protection implementation is DONE (item 17). **P0-C legal review
+remains pending** before any public binary or installer is distributed
+(`[OWNER DECISION PENDING]`).
+
+**Still `[OWNER DECISION PENDING]`:**
+
+1. Watch-job body edit for recurring re-verification: to be shown to Gui for
+   exact-wording confirmation before applied (RM-1 note, closed vocabulary,
+   and maintenance rule are already ACCEPTED 2026-12-16).
+2. RM-1 next accepted milestone and gate status for Phases 4-8 (including
+   whether Phase 6/7 checkpoints are prerequisites, waived, or re-scoped).
+3. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
+   #40/epic #33 (RM-4); #107 is recorded closed by owner decision 2026-09-15
+   and RM-4 is annotated via #536; #47/#48 resolution is in progress (do not
+   mark closed until the report lands); F3 measurement is recorded
+   non-qualifying via #537 (264.6 MiB > 128 MiB target, all runs ResourceLimit)
+   and design PR #535 is open — F3 stays IN PROGRESS until design approval and
+   owner disposition of the miss.
+4. Phase 3: RM-6 P0-C legal review before any public binary/installer (license
+   PolyForm Noncommercial 1.0.0 decided; PR #538 LICENSE/LICENSE_INTENT docs
+   update is open and owner merge go has not been answered yet), RM-5
+   first-run guided setup implementation details/activation timing, PP-1
+   decided (keep unverified-era flag off until genuine era saves + GUI
+   expectations exist, then explicit versioned capability + written per-era
+   checklist, not env var; PP-2 decided do not guess pre-11.5 encoding,
+   collect 25.2.4.5242 and 26.1.1.5547 era representatives before promoting
+   those eras — whether older FL versions matter to Gui's real projects is
+   still unstated/open; PP-3 decided tie fields to Phase 3 backlog, one
+   field-backed slice at a time with preregistered genuine fixtures, no first
+   field/order chosen yet; PP-4 decided wants installed-plugin discovery,
+   inventory-based without loading VST/native DLLs, separate reviewed
+   normalization/inventory design; alias merging NOT decided; PP-5 decided
+   sample reports stay ephemeral/non-authoritative, separate explicit grant +
+   design review per expansion, no FL Studio resolver semantics claim; PP-6
+   decided one shared status/provenance/confidence contract shown wherever a
+   value appears, manual visually distinct, never extracted seal on an
+   inference; block 7 complete; SP-1 decided provider encryption baseline for
+   v1, client-side E2EE later option not foreclosed; SP-2 decided record
+   field-by-field syncable classification + conflict rules before Phase 11
+   OAuth work, work-session/activity history explicit preview + per-category
+   opt-out, never sync paths/raw audio/FLPs/tokens/logs; SP-3 decided measure
+   synthetic 10k/100k replay first, preserve unresolved conflict copies,
+   conservative explicit device-retirement window, never auto-delete under
+   uncertainty; SP-4 decided iPhone PWA supports full Board, notes, tasks,
+   journal, release editing offline with foreground sync — not preview-only;
+   SP-5 decided keep everything desktop-local for now, PWA is only a reference
+   to Drive-stored info, artwork/audio previews stay desktop-local in v1, PWA
+   content scope = Drive-synced subset refining SP-4; block 8 complete; next
+   block 9 DS-1), and Phase 3 backlog slice order/priorities; RM-3 additional
+   budget items and proposed split/homes.
+5. Phase 5 acceptance held pending the notes improvements pulled into scope by
+   RM-10 (rich formatting, FTS inside notes, note revision history, journal
+   delete); PR #539 docs-only improvement plan open — owner merge go WAS given
+   at 11:18 BRT ("Dou meu ok"), merge in flight via owning thread (rebase onto
+   `04d6a4c6` first), owner questions it flags, and which remaining checkpoint
+   gaps #3-#7 are accepted deferrals vs
+   blocking follow-ups; Phase 6 checkpoint/acceptance; Phase 7 exit acceptance
+   and A5 numeric/codec limits (AU-2 decided format-only allowlist WAV
+   PCM/MP3/FLAC, no new numeric limits, 4 GiB exclusion stays; AU-3 decided
+   one-global-stream + bounded single-range principles now, final numbers
+   after representative synthetic master measurements, document decoder limits;
+   AU-4 decided explicit per-root audio-read toggle off by default for new and
+   existing roots, one-time first-use prompt, revoke stops playback but keeps
+   rows/history; AU-5 decided dedicated Rust-protocol ADR + opaque-query
+   transport, packaged/dev origin tests + installed WebView2 evidence, generic
+   asset protocol rejected; AU-6 decided show all candidates with explicit
+   unreviewed state, recency-ordered suggestions, confirm/reject/ignore, never
+   hide/classify by name alone; AU-7 decided discovery metadata-only, bounded
+   fixed-prefix header only at explicit confirm/play or reviewed metadata
+   action, fixed unsupported outcomes; AU-8 decided keep fail-closed refusal
+   for v1, separate reviewed policy only if a legitimate workflow needs
+   hardlinked exports; block 5 complete; AU-1 decided keep v1 selected local
+   NTFS roots with explicit media-read grants, external export folders as
+   separate reviewed expansion; all AU-1..AU-8 decided), BR-1 decided native
+   backup-now + guided validated restore
+   into a fresh location with explicit switch/relaunch, never overwriting
+   live, preserving originals; BR-2 decided keep pre-migration backups,
+   bounded retention recent N + one per schema version, manual portable export
+   excluding tokens/logs/private paths; BR-3 decided one owned app-data asset
+   store with content hashes, manifest in backup/restore validation, restore
+   into fresh location, missing asset shows placeholder + clear warning
+   without blocking DB restore; BR-4 decided explicit export format + local
+   delete flow with scope/confirmation, show sync category list/exclusions
+   before enabling Drive; BR-5 decided keep immutable history until storage
+   measurements justify a policy, any pruning is a separate reviewed
+   maintenance op never rewriting/deleting current good snapshot; block 6
+   complete; next block 7, PP-1).
+6. Phase 8 gate prerequisites and P8-D7 scope (per release vs global);
+   authorization to start G1 spine/Phase 8 implementation; confirm/revise the
+   reconstructed B1-B8 blocker list.
+7. New performance phase detailed scope, entry gate, per-item budget targets,
+   and home assignment (section 7); docs renumbering/update follow-up.
+8. Future-phase exploration item placement: auto-updates and Google Drive
+   folder support (both decided as later-phase exploration items; no phase
+   number assigned yet — `[OWNER DECISION PENDING]`). RM-7 has no remaining
+   open items: platform decided (Windows-only first release; macOS/Linux
+   unpromised and not a roadmap phase); supported Windows decided (Windows 10
+   and Windows 11 only, most recent versions); signed installer + SBOM
+   deferred to later (not rejected; cost bands recorded above, no vendor pick);
+   security response decided (in-app bug-report channel, not a promised fix
+   time; no fix-time promise made); auto-updates decided not promised
+   (future-phase exploration item). RM-8 decided Drive support is a
+   later-phase exploration item pending placement; the experimental
+   Preferences virtual-drive action is not a current supported feature. RM-9
+   implemented and verified: `flp-parser-portable` is a required
+   branch-protection check (11 contexts, strict true); `windows-packaging-smoke`
+   kept as-is. Board/workflow items BW-1a, BW-1b, BW-2, BW-3, BW-4, BW-5 are
+   decided (items 19-24); Astra design items are batched for one later session
+   (15 items: BW-5, LP-4, BW-4 pagination, Releases tab design, DS-1 fonts,
+   DS-3a chassis details, DS-3b 48rem boundary, DS-4 tooltip/context-menu/toast,
+   DS-5 keyboard guide, DS-6a minimum window size, DS-7a future icon drawings,
+   DS-8a additional domain colors, DS-8b app icon redesign, DS-8c wordmark/logo
+   lockup, DS-13 `docs/design` filenames; item 25; not launched yet). DS-2
+   six-tab mapping decided/completed (item 70); DS-3a/3b/4/5/6a/7a/8a/8c/13
+   deferred (items 71-75, 77, 79, 81, 86); DS-6b single-window decided (item
+   76); DS-7b icon approval via screenshots decided (item 78); DS-8b app icon
+   redesign decided (item 80); DS-9 light-only, DS-10 a11y program, DS-12a
+   state matrices, DS-12b invalid/empty ID states decided (items 82-85);
+   PD-1 decided telemetry/crash reporting absent, only explicit local
+   previewed redacted-log export if requested later, no automatic upload
+   (item 87); LP-7a decided project artwork copied into app owned copy (item
+   88); AU-1 decided keep v1 selected local NTFS roots with explicit
+   media-read grants, external export folders separate reviewed expansion
+   (item 89). Walkthrough: all 79 questions decided/deferred; RM-1 approved
+   2026-12-16 (item 90: per-phase table, closed vocabulary, maintenance rule
+   accepted; recurring re-verification wired into general watch; watch-job
+   body edit wording shown to Gui before applied). Only remaining loose ends:
+   PP-2 older-FL statement and PP-3 first slice choice. RL-1 decided a
+   Releases tab (item 36); RL-2a decided first
+   slice title + kind only (item 37); RL-2b decided plain-text release notes
+   with a length bound for v1, rich text deferred (item 38); RL-2c decided
+   automatic 1..N display from stable rank order (item 39); RL-4 decided
+   archived album follows archived-project rule, Archive view/unarchive,
+   excluded from active readiness totals (item 40); RL-5 decided durable
+   user-chosen pointers (current/master FLP per logical project, final export
+   per project, chosen album version per release track; never infer from
+   mtime/filename) (item 41); RL-6 decided branching copies user-authored
+   state including journal text+revisions, keeps observed activity history
+   with source, album branch enters same album as version, other album flags
+   copy part of preservation matrix (item 42); RL-8 decided Album/Genre/Tags
+   user-facing concepts, badges, and filter labels stay separate and typed
+   even if storage shared (item 43); RL-9a decided no Apple-first 4000x4000
+   export mention in v1, app recommends 3000x3000 but never rejects/blocks
+   other resolutions — validation is advisory, refining #518's refusal rule
+   (item 44); RL-9b decided cover fix/conversion is guidance-only for v1,
+   optional later only if usage shows need under #518 constraints, never
+   silently convert (item 45; block 4 complete). LP-8 is FULLY DECIDED
+   (item 33: FC-1..FC-9
+   shared image-asset policy for project artwork and release covers;
+   Library rows display-only artwork, no quick-assign shortcut unless proven
+   useful later; thumbnail/cache and removal-confirmation wording are
+   design-doc follow-ups, not owner decisions). LP-9 decided (item 34: 50
+   timeline entries/page and 500-row journal read bound accepted as v1
+   limits); LP-10 decided (item 35: root-relative policy kept; design-reference
+   wording to "full distinguishing root-relative path"). Block 3 is complete
+   (LP-7a decided owned-copy project artwork).
+
+## 10. What this note does not do
+
+- It is opened as a docs PR and is not merged without Gui's go; it does not
+  renumber `ROADMAP.md`, edit source docs' old targets/wording, or change any
+  application code.
+- It does not decide the pending items above; those stay
+  `[OWNER DECISION PENDING]`.
+- It does not resolve contradictions; it quotes them verbatim and records the
+  owner decisions stated on the 2026-12-16 call. It records the PolyForm
+  Noncommercial 1.0.0 license decision but does not implement the LICENSE or
+  LICENSE_INTENT file changes, which are in flight elsewhere as a docs PR, and
+  it does not complete P0-C legal review.
