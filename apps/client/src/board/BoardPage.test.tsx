@@ -982,6 +982,28 @@ describe("BoardPage", () => {
       await screen.findByText("rated 4 of 5 · none · normal"),
     ).toBeTruthy();
     expect(adapter.calls.setFields).toBe(1);
+    const ratingGroup = screen.getByRole("group", {
+      name: "rating for Song A.flp",
+    });
+    const stars = within(ratingGroup).getAllByRole("button", {
+      name: /^rate [1-5] of 5$/,
+    });
+    expect(stars.map((star) => star.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "false",
+      "false",
+      "true",
+      "false",
+    ]);
+    expect(
+      stars.map((star) => star.querySelector("path")?.getAttribute("fill")),
+    ).toEqual([
+      "currentColor",
+      "currentColor",
+      "currentColor",
+      "currentColor",
+      "none",
+    ]);
 
     await user.selectOptions(
       screen.getByLabelText("priority for Song A.flp"),
@@ -1004,9 +1026,10 @@ describe("BoardPage", () => {
     );
     expect(
       await screen.findByRole("button", {
-        name: "remove Song A.flp from favorites",
+        name: "favorited, remove Song A.flp from favorites",
       }),
     ).toBeTruthy();
+    expect(screen.getByText("favorite")).toBeTruthy();
 
     const progress = await screen.findByLabelText(
       "progress for Song A.flp, 0 to 100",
@@ -1029,6 +1052,63 @@ describe("BoardPage", () => {
       await screen.findByText(/rated 4 of 5 · high · abandoned/),
     ).toBeTruthy();
     expect(adapter.calls.setTags).toBe(1);
+  });
+
+  it("keeps rating star outlines, numeric reading and pressed state aligned", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-rating",
+          fileName: "Rating.flp",
+          relativePath: "Rating.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Rating.flp" });
+
+    const group = screen.getByRole("group", { name: "rating for Rating.flp" });
+    const buttons = within(group).getAllByRole("button", {
+      name: /^rate [1-5] of 5$/,
+    });
+    expect(buttons.map((star) => star.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "false",
+      "false",
+      "false",
+      "false",
+    ]);
+    expect(
+      buttons.map((star) => star.querySelector("path")?.getAttribute("fill")),
+    ).toEqual(["none", "none", "none", "none", "none"]);
+    expect(screen.getByText(/no rating · none · normal/)).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "rate 3 of 5" }));
+    expect(
+      await screen.findByText(/rated 3 of 5 · none · normal/),
+    ).toBeTruthy();
+    expect(
+      within(group)
+        .getAllByRole("button", { name: /^rate [1-5] of 5$/ })
+        .map((star) => star.getAttribute("aria-pressed")),
+    ).toEqual(["false", "false", "true", "false", "false"]);
+    expect(
+      within(group)
+        .getAllByRole("button", { name: /^rate [1-5] of 5$/ })
+        .map((star) => star.querySelector("path")?.getAttribute("fill")),
+    ).toEqual(["currentColor", "currentColor", "currentColor", "none", "none"]);
+
+    await user.click(
+      screen.getByRole("button", { name: "clear rating for Rating.flp" }),
+    );
+    expect(await screen.findByText(/no rating · none · normal/)).toBeTruthy();
+    expect(
+      within(group)
+        .getAllByRole("button", { name: /^rate [1-5] of 5$/ })
+        .map((star) => star.querySelector("path")?.getAttribute("fill")),
+    ).toEqual(["none", "none", "none", "none", "none"]);
   });
 
   it("filters by stage, favorites, tags and sorts by tempo", async () => {

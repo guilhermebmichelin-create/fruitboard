@@ -386,7 +386,17 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     const { boardAdapter } = renderDetail();
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    await user.click(screen.getByRole("button", { name: /advance to Mix/ }));
+    const advanceButton = screen.getByRole("button", {
+      name: /advance to Mix/,
+    });
+    expect(advanceButton.className).toContain("project-detail-header__advance");
+    expect(
+      advanceButton.querySelector("svg")?.getAttribute("aria-hidden"),
+    ).toBe("true");
+    expect(advanceButton.querySelector("svg")?.getAttribute("focusable")).toBe(
+      "false",
+    );
+    await user.click(advanceButton);
     const detail = await boardAdapter.getProjectDetail!("song-1");
     expect(detail.project.stageId).toBe("ws_mix");
     expect(screen.getAllByText("Mix").length).toBeGreaterThan(0);

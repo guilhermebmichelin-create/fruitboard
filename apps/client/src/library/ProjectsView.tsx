@@ -22,14 +22,14 @@ import { ProjectOpenActions } from "./ProjectOpenActions";
 import { ProjectAnalysisAction } from "./ProjectAnalysisAction";
 import { ProjectAnalysisStatus } from "./ProjectAnalysisStatus";
 import {
-  AlertFrameIcon,
+  AlertTriangleIcon,
+  CheckIcon,
   FolderSearchIcon,
-  MissingFrameIcon,
-  PresentFrameIcon,
+  MissingCheckIcon,
   ProjectFileIcon,
-  RefreshFrameIcon,
+  RefreshIcon,
   UnavailableFrameIcon,
-} from "./icons";
+} from "../icons";
 
 export type ProjectBuiltInStageKey =
   "idea" | "sketch" | "arrangement" | "mix" | "finished";
@@ -317,9 +317,9 @@ export function ProjectsView({
               className={`library-presence library-presence--${record.presence}`}
             >
               {record.presence === "present" ? (
-                <PresentFrameIcon className="app-icon app-icon--small" />
+                <CheckIcon className="app-icon app-icon--small" />
               ) : (
-                <MissingFrameIcon className="app-icon app-icon--small" />
+                <MissingCheckIcon className="app-icon app-icon--small" />
               )}
               {record.presence === "present" ? "present" : "missing"}
             </span>
@@ -360,7 +360,7 @@ export function ProjectsView({
           onClick={refreshDetails}
           ref={refreshButton}
         >
-          <RefreshFrameIcon className="library-button__icon" />
+          <RefreshIcon className="library-button__icon" />
           refresh details
         </button>
       </div>
@@ -383,7 +383,7 @@ export function ProjectsView({
           aria-labelledby="projects-error-title"
           className="projects-state-panel projects-state-panel--error"
         >
-          <AlertFrameIcon className="projects-state-panel__icon" />
+          <AlertTriangleIcon className="projects-state-panel__icon" />
           <div role="alert">
             <h2 id="projects-error-title">
               project details could not be read safely
@@ -399,9 +399,9 @@ export function ProjectsView({
           className="projects-state-panel projects-state-panel--offline"
         >
           {presence === "missing" ? (
-            <MissingFrameIcon className="projects-state-panel__icon" />
+            <MissingCheckIcon className="projects-state-panel__icon" />
           ) : changedFile ? (
-            <AlertFrameIcon className="projects-state-panel__icon" />
+            <AlertTriangleIcon className="projects-state-panel__icon" />
           ) : (
             <UnavailableFrameIcon className="projects-state-panel__icon" />
           )}

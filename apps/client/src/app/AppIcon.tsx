@@ -1,14 +1,12 @@
 import type { ComponentType } from "react";
-import type { LucideIcon } from "lucide-react";
 
-export type AppIconValue =
-  | LucideIcon
-  | ComponentType<{
-      readonly className?: string;
-      readonly strokeWidth?: number | string;
-      readonly focusable?: number | string | boolean;
-      readonly "aria-hidden"?: boolean | "true" | "false";
-    }>;
+type DecorativeIconProps = {
+  readonly className?: string | undefined;
+  readonly focusable?: number | string | boolean | undefined;
+  readonly "aria-hidden"?: boolean | "true" | "false" | undefined;
+};
+
+export type AppIconValue = ComponentType<DecorativeIconProps>;
 
 interface AppIconProps {
   readonly icon: AppIconValue;
@@ -21,7 +19,6 @@ export function AppIcon({ icon: Icon, size = "medium" }: AppIconProps) {
       aria-hidden="true"
       className={`app-icon app-icon--${size}`}
       focusable="false"
-      strokeWidth={1.8}
     />
   );
 }

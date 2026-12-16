@@ -4,7 +4,7 @@ import {
   openActionErrorMessage,
   type ProjectOpenActionsController,
 } from "./openActions";
-import { OpenFolderIcon, OpenProjectIcon } from "./icons";
+import { FolderIcon, OpenProjectIcon } from "../icons";
 
 export function ProjectOpenActions({
   actions,
@@ -44,7 +44,7 @@ export function ProjectOpenActions({
           void submitOpenAction("containingFolder");
         }}
       >
-        <OpenFolderIcon className="library-button__icon" />
+        <FolderIcon className="library-button__icon" />
         open folder
       </button>
       {!hideDisabledReason && openDisabledReason === "missing" && (

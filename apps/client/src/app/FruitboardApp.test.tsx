@@ -202,6 +202,28 @@ describe("FruitboardApp", () => {
     expect(
       screen.getByRole("link", { name: "fruitboard fb-01 home" }).ariaCurrent,
     ).toBe("page");
+    const brandLink = screen.getByRole("link", {
+      name: "fruitboard fb-01 home",
+    });
+    const brandIcon = brandLink.querySelector("svg.rail-fruit-icon");
+    expect(brandIcon?.getAttribute("aria-hidden")).toBe("true");
+    expect(brandIcon?.getAttribute("focusable")).toBe("false");
+    expect(brandIcon?.getAttribute("viewBox")).toBe("0 0 24 24");
+    expect(document.querySelectorAll("img")).toHaveLength(0);
+    for (const svg of document.querySelectorAll("svg")) {
+      expect(svg.getAttribute("aria-hidden")).toBe("true");
+      expect(svg.getAttribute("focusable")).toBe("false");
+      expect(["0 0 24 24", "0 0 24 8"]).toContain(svg.getAttribute("viewBox"));
+    }
+    expect(
+      screen.getByRole("link", { name: "preferences" }).querySelector("svg"),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "preferences" })
+        .querySelector("svg")
+        ?.getAttribute("stroke-width"),
+    ).toBe("2");
     expect(
       screen.getByRole("link", { name: "preferences" }).getAttribute("href"),
     ).toBe("/preferences");
@@ -226,6 +248,13 @@ describe("FruitboardApp", () => {
     expect(disabledProject.textContent).toContain(
       "choose a project in library or board",
     );
+    expect(disabledProject.querySelector(".index-tab__fin")).toBeTruthy();
+    expect(disabledProject.querySelector("svg.index-tab__icon")).toBeTruthy();
+    expect(
+      disabledProject
+        .querySelector("svg.index-tab__icon")
+        ?.getAttribute("aria-hidden"),
+    ).toBe("true");
 
     expect(screen.getAllByRole("link", { name: "open library" })).toHaveLength(
       1,
@@ -405,9 +434,15 @@ describe("FruitboardApp", () => {
 
   it("represents loading, empty, and plain unknown-page states", () => {
     const loadingView = renderApp("/", loadingPlatform);
-    expect(
-      screen.getByRole("status", { name: "desktop connection status" }),
-    ).toHaveProperty("textContent", expect.stringContaining("connecting"));
+    const loadingStatus = screen.getByRole("status", {
+      name: "desktop connection status",
+    });
+    expect(loadingStatus).toHaveProperty(
+      "textContent",
+      expect.stringContaining("connecting"),
+    );
+    expect(loadingStatus.querySelector("svg")).toBeNull();
+    expect(loadingStatus.querySelector(".connection-status__led")).toBeTruthy();
     loadingView.unmount();
 
     const emptyView = renderApp("/library");
@@ -429,6 +464,13 @@ describe("FruitboardApp", () => {
     expect(
       screen.getByRole("link", { name: "open home" }).getAttribute("href"),
     ).toBe("/");
+    const openHome = screen.getByRole("link", { name: "open home" });
+    expect(openHome.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(openHome.querySelector("svg")?.getAttribute("focusable")).toBe(
+      "false",
+    );
     expect(
       errorView.container.querySelector('[data-shell-state="error"]'),
     ).toBeTruthy();

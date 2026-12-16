@@ -1,4 +1,3 @@
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -7,6 +6,7 @@ import {
   type FormEvent,
 } from "react";
 import { AppIcon } from "../app/AppIcon";
+import { AddIcon, MoveDownIcon, MoveUpIcon } from "../icons";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { LibraryAdapterError } from "../library/contracts";
 import {
@@ -592,7 +592,7 @@ function ConnectedBoardSettings({
                       }}
                       type="button"
                     >
-                      <AppIcon icon={ArrowUp} size="small" />
+                      <AppIcon icon={MoveUpIcon} size="small" />
                       move up
                     </button>
                     <button
@@ -612,7 +612,7 @@ function ConnectedBoardSettings({
                       }}
                       type="button"
                     >
-                      <AppIcon icon={ArrowDown} size="small" />
+                      <AppIcon icon={MoveDownIcon} size="small" />
                       move down
                     </button>
                     {!isRenaming && (
@@ -699,7 +699,7 @@ function ConnectedBoardSettings({
           disabled={busy || newName.trim() === ""}
           type="submit"
         >
-          <AppIcon icon={Plus} size="small" />
+          <AppIcon icon={AddIcon} size="small" />
           add stage
         </button>
       </form>

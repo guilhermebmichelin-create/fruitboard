@@ -34,6 +34,17 @@ describe("ScanRootsManager", () => {
 
     expect(await screen.findByText("Projects")).toBeTruthy();
     expect(screen.getByText("C:\\Music\\Projects")).toBeTruthy();
+    const rootRow = screen.getByText("Projects").closest("li");
+    expect(
+      rootRow
+        ?.querySelector("svg.scan-roots-item__icon")
+        ?.getAttribute("aria-hidden"),
+    ).toBe("true");
+    expect(
+      rootRow
+        ?.querySelector("svg.scan-roots-item__icon")
+        ?.getAttribute("viewBox"),
+    ).toBe("0 0 24 24");
     expect(screen.getByText("folder added.")).toBeTruthy();
   });
 

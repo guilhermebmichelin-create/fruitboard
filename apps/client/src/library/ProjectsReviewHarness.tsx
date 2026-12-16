@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import fruitboardMark from "../../../desktop/src-tauri/icons/app-icon.svg";
+import { FruitIcon } from "../icons";
 import type { LibraryScanAdapter, PublishedFileLocation } from "./contracts";
 import { ProjectsView, type ProjectStageMembership } from "./ProjectsView";
 
@@ -27,7 +27,7 @@ export function mountProjectsReview(
           skip to main content
         </a>
         <header aria-label="Fruitboard workspace" className="brand-block">
-          <img alt="" className="brand-mark" src={fruitboardMark} />
+          <FruitIcon className="brand-mark" />
           <span className="brand-copy">
             <strong>Fruitboard</strong>
             <span>local library</span>

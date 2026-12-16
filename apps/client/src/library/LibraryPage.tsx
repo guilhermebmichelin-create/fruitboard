@@ -14,24 +14,24 @@ import { ProjectStrip } from "./ProjectStrip";
 import { stripQualifier, stripReadings } from "./projectStripModel";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
 import {
-  AlertFrameIcon,
-  CancelFrameIcon,
-  FolderFrameIcon,
+  AlertTriangleIcon,
+  CancelIcon,
+  CheckIcon,
+  FolderIcon,
   FolderSearchIcon,
   FreshnessTicksIcon,
-  LibraryIndexIcon,
-  MissingFrameIcon,
-  NextTickIcon,
-  PluginSignalIcon,
-  PresentFrameIcon,
-  PreviousTickIcon,
+  LibrarySpinesIcon,
+  MissingCheckIcon,
+  NextIcon,
+  PluginsPlugIcon,
+  PreviousIcon,
   ProjectFileIcon,
-  RefreshFrameIcon,
-  ScanFrameIcon,
-  SearchFrameIcon,
-  SortTicksIcon,
+  RefreshIcon,
+  ScanIcon,
+  SearchIcon,
+  SortIcon,
   UnavailableFrameIcon,
-} from "./icons";
+} from "../icons";
 import {
   LIBRARY_PAGE_LIMIT,
   DEFAULT_LIBRARY_VIEW,
@@ -1420,7 +1420,7 @@ function ConnectedLibraryPage({
       >
         <header className="library-index-heading">
           <h2 id="library-content-title">
-            <LibraryIndexIcon className="app-icon" />
+            <LibrarySpinesIcon className="app-icon" />
             project index
           </h2>
           <div className="library-jumps">
@@ -1431,7 +1431,7 @@ function ConnectedLibraryPage({
                 onClick={rememberPluginsJump}
                 to="/library?view=plugins"
               >
-                <PluginSignalIcon className="app-icon app-icon--small" />
+                <PluginsPlugIcon className="app-icon app-icon--small" />
                 plugins
               </Link>
             )}
@@ -1441,7 +1441,7 @@ function ConnectedLibraryPage({
                 document.getElementById("scan-status-title")?.focus()
               }
             >
-              <ScanFrameIcon className="app-icon app-icon--small" />
+              <ScanIcon className="app-icon app-icon--small" />
               scan status
             </button>
           </div>
@@ -1472,7 +1472,7 @@ function ConnectedLibraryPage({
           <div className="library-controls">
             <label className="index-field" htmlFor="library-root-select">
               <span>
-                <FolderFrameIcon className="app-icon app-icon--small" />
+                <FolderIcon className="app-icon app-icon--small" />
                 scan root
               </span>
               <select
@@ -1489,7 +1489,7 @@ function ConnectedLibraryPage({
             </label>
             <label className="index-field" htmlFor="library-search">
               <span>
-                <SearchFrameIcon className="app-icon app-icon--small" />
+                <SearchIcon className="app-icon app-icon--small" />
                 find a project
               </span>
               <input
@@ -1523,7 +1523,7 @@ function ConnectedLibraryPage({
             </label>
             <label className="index-field" htmlFor="library-sort">
               <span>
-                <SortTicksIcon className="app-icon app-icon--small" />
+                <SortIcon className="app-icon app-icon--small" />
                 sort by
               </span>
               <select
@@ -1554,7 +1554,7 @@ function ConnectedLibraryPage({
           className="library-state-panel library-state-panel--error"
           data-library-state="error"
         >
-          <AlertFrameIcon className="library-state-panel__icon" />
+          <AlertTriangleIcon className="library-state-panel__icon" />
           <div role="alert">
             <h2 id="library-error-title" tabIndex={-1}>
               library results unavailable
@@ -1623,7 +1623,7 @@ function ConnectedLibraryPage({
             data-library-state="empty"
             aria-labelledby="library-no-matches"
           >
-            <SearchFrameIcon className="library-state-panel__icon" />
+            <SearchIcon className="library-state-panel__icon" />
             <h2 id="library-no-matches" tabIndex={-1}>
               no matching projects
             </h2>
@@ -1692,7 +1692,7 @@ function ConnectedLibraryPage({
                   ref={unavailableRootActionReference}
                   type="button"
                 >
-                  <RefreshFrameIcon className="library-button__icon" />
+                  <RefreshIcon className="library-button__icon" />
                   {unavailableRootRetry ? "retry root" : "scan root now"}
                 </button>
                 {unavailableRootDisabledReason !== null && (
@@ -1783,7 +1783,7 @@ function ConnectedLibraryPage({
                 onClick={goToPreviousPage}
                 type="button"
               >
-                <PreviousTickIcon className="library-button__icon" />
+                <PreviousIcon className="library-button__icon" />
                 previous
               </button>
               <span aria-current="page">page {cursorHistory.length + 1}</span>
@@ -1795,7 +1795,7 @@ function ConnectedLibraryPage({
                 type="button"
               >
                 next
-                <NextTickIcon className="library-button__icon" />
+                <NextIcon className="library-button__icon" />
               </button>
             </nav>
           )}
@@ -2071,7 +2071,7 @@ function SelectedRootScanBar({
             }}
             type="button"
           >
-            <CancelFrameIcon className="library-button__icon" />
+            <CancelIcon className="library-button__icon" />
             cancel
           </button>
         ) : showRetry ? (
@@ -2087,7 +2087,7 @@ function SelectedRootScanBar({
             }}
             type="button"
           >
-            <RefreshFrameIcon className="library-button__icon" />
+            <RefreshIcon className="library-button__icon" />
             retry
           </button>
         ) : (
@@ -2103,7 +2103,7 @@ function SelectedRootScanBar({
             }}
             type="button"
           >
-            <ScanFrameIcon className="library-button__icon" />
+            <ScanIcon className="library-button__icon" />
             scan now
           </button>
         )}
@@ -2196,7 +2196,7 @@ function ScanStatusPanel({
 
       {actionState.kind === "working" && (
         <p aria-live="polite" className="library-action-message" role="status">
-          <RefreshFrameIcon className="library-action-message__icon" />
+          <RefreshIcon className="library-action-message__icon" />
           {actionState.message}
         </p>
       )}
@@ -2205,7 +2205,7 @@ function ScanStatusPanel({
           className="library-action-message library-action-message--error"
           role="alert"
         >
-          <AlertFrameIcon className="library-action-message__icon" />
+          <AlertTriangleIcon className="library-action-message__icon" />
           {actionState.message}
         </p>
       )}
@@ -2426,7 +2426,7 @@ function ScanStatusCard({
             }}
             type="button"
           >
-            <CancelFrameIcon className="library-button__icon" />
+            <CancelIcon className="library-button__icon" />
             cancel
           </button>
         ) : showRetry ? (
@@ -2442,7 +2442,7 @@ function ScanStatusCard({
             }}
             type="button"
           >
-            <RefreshFrameIcon className="library-button__icon" />
+            <RefreshIcon className="library-button__icon" />
             retry
           </button>
         ) : (
@@ -2458,7 +2458,7 @@ function ScanStatusCard({
             }}
             type="button"
           >
-            <ScanFrameIcon className="library-button__icon" />
+            <ScanIcon className="library-button__icon" />
             scan now
           </button>
         )}
@@ -2537,9 +2537,9 @@ function LibraryRecord({
           className={`library-presence library-presence--${record.presence}`}
         >
           {record.presence === "present" ? (
-            <PresentFrameIcon className="app-icon app-icon--small" />
+            <CheckIcon className="app-icon app-icon--small" />
           ) : (
-            <MissingFrameIcon className="app-icon app-icon--small" />
+            <MissingCheckIcon className="app-icon app-icon--small" />
           )}
           {record.presence === "present" ? "present" : "missing"}
         </span>

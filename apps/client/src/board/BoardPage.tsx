@@ -1,4 +1,3 @@
-import { Star } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -10,6 +9,14 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
+import {
+  AdvanceIcon,
+  FolderIcon,
+  FreshnessTicksIcon,
+  MissingCheckIcon,
+  SearchIcon,
+  StarIcon,
+} from "../icons";
 import { ProjectStrip } from "../library/ProjectStrip";
 import { stripQualifier, stripReadings } from "../library/projectStripModel";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
@@ -21,13 +28,6 @@ import {
   type BoardSessionState,
   type ScrollSnapshot,
 } from "../app/shellSession";
-import {
-  AdvanceShaftIcon,
-  FreshnessTicksIcon,
-  MissingTickIcon,
-  SearchFrameIcon,
-  SteppedFolderIcon,
-} from "./icons";
 import {
   applyBoardFilters,
   availableBoardTags,
@@ -109,7 +109,7 @@ function BoardDisabled() {
       data-board-state="disabled"
     >
       <div className="state-panel__icon">
-        <AppIcon icon={SteppedFolderIcon} size="large" />
+        <AppIcon icon={FolderIcon} size="large" />
       </div>
       <p className="eyebrow">board unavailable</p>
       <h2 id="board-disabled-title">the board is not connected</h2>
@@ -1187,7 +1187,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         <div className="library-controls board-controls">
           <label className="index-field" htmlFor="board-search">
             <span>
-              <AppIcon icon={SearchFrameIcon} size="small" />
+              <AppIcon icon={SearchIcon} size="small" />
               find a project
             </span>
             <input
@@ -1337,7 +1337,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           className="board-miss board-state-panel"
         >
           <div className="board-miss__icon" aria-hidden="true">
-            <AppIcon icon={SearchFrameIcon} size="large" />
+            <AppIcon icon={SearchIcon} size="large" />
           </div>
           <h2 id="board-no-matches">
             {partialData
@@ -1786,14 +1786,14 @@ function BoardCard({
             }
           >
             {project.presence === "missing" && (
-              <AppIcon icon={MissingTickIcon} size="small" />
+              <AppIcon icon={MissingCheckIcon} size="small" />
             )}
             {project.presence === "present" ? "present" : "missing"}
           </span>
           {project.isFavorite ? (
-            <span className="board-card__favorite" aria-label="favorite">
-              <AppIcon icon={Star} size="small" />
-              <span aria-hidden="true">favorite</span>
+            <span className="board-card__favorite">
+              <StarIcon className="app-icon app-icon--small" filled />
+              <span>favorite</span>
             </span>
           ) : null}
         </p>
@@ -1856,7 +1856,10 @@ function BoardCard({
                 disabled={updatingFields}
                 onClick={() => onFields({ rating: value })}
               >
-                <AppIcon icon={Star} size="small" />
+                <StarIcon
+                  className="app-icon app-icon--small"
+                  filled={project.rating !== null && value <= project.rating}
+                />
               </button>
             ))}
             {project.rating !== null && (
@@ -1918,11 +1921,14 @@ function BoardCard({
             onClick={() => onFields({ isFavorite: !project.isFavorite })}
             aria-label={
               project.isFavorite
-                ? `remove ${project.fileName} from favorites`
+                ? `favorited, remove ${project.fileName} from favorites`
                 : `mark ${project.fileName} as favorite`
             }
           >
-            <AppIcon icon={Star} size="small" />
+            <StarIcon
+              className="app-icon app-icon--small"
+              filled={project.isFavorite}
+            />
             {project.isFavorite ? "favorited" : "favorite"}
           </button>
 
@@ -2021,7 +2027,7 @@ function BoardCard({
                   <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
                 </>
               )}
-              <AppIcon icon={AdvanceShaftIcon} size="small" />
+              <AppIcon icon={AdvanceIcon} size="small" />
             </button>
             <Link
               className="library-button library-button--secondary board-card__action"

@@ -310,10 +310,6 @@
     letter-spacing: var(--letter-spacing-body);
   }
 
-  .connection-status[data-shell-state="loading"] .app-icon {
-    animation: connection-spin var(--duration-spin) linear infinite;
-  }
-
   .connection-status__dot {
     inline-size: var(--space-2);
     block-size: var(--space-2);
@@ -1851,7 +1847,6 @@
 }
 
 @media (forced-colors: active) {
-  .brand-mark,
   .navigation-link--active,
   .state-panel,
   .preferences-card,
@@ -1914,10 +1909,17 @@
     color: var(--color-text);
   }
   .library-jumps svg,
-  .index-field svg,
   .library-presence svg {
     width: var(--icon-size-small);
     height: var(--icon-size-small);
+    inline-size: var(--icon-size-small);
+    block-size: var(--icon-size-small);
+  }
+  .index-field svg {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    inline-size: 1.0625rem;
+    block-size: 1.0625rem;
   }
   .library-controls {
     display: grid;
@@ -2014,7 +2016,6 @@
     color: var(--color-text-muted);
     width: var(--icon-size-large);
     flex: none;
-    stroke-width: 1.4;
   }
   .library-file__identity,
   .library-file__identity h3,
@@ -2119,7 +2120,11 @@
     content: "";
   }
   .project-group > summary svg {
-    width: var(--icon-size-medium);
+    width: 1rem;
+    height: 1rem;
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex: none;
     color: var(--color-text-muted);
   }
   .project-group[data-tone="automation"] > summary svg:first-child {
@@ -2129,7 +2134,8 @@
     color: var(--color-mixer);
   }
   .project-group > summary svg:last-child {
-    width: var(--icon-size-small);
+    width: 1rem;
+    height: 1rem;
     color: var(--color-text-muted);
   }
   .project-group > summary span {
@@ -2977,12 +2983,21 @@
   }
 
   .board-star {
-    padding: var(--space-1);
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: var(--control-size-compact);
+    min-block-size: var(--control-size-compact);
+    padding: 0;
     border: var(--border-width-standard) solid transparent;
     border-radius: var(--radius-small);
     background: none;
     color: var(--color-text-muted);
     cursor: pointer;
+  }
+
+  .board-star svg {
+    inline-size: 1rem;
+    block-size: 1rem;
   }
 
   .board-star--active {
@@ -3434,10 +3449,15 @@
     .board-page .board-card__progress-save,
     .board-page .board-shortcuts button,
     .board-page .board-card__editor > summary,
+    .board-page .board-star,
     .board-page .library-button,
     .board-page .inline-action,
     .state-panel[data-board-state="disabled"] .inline-action {
       min-block-size: var(--control-size-touch);
+    }
+
+    .board-page .board-star {
+      min-inline-size: var(--control-size-touch);
     }
   }
 
@@ -3447,10 +3467,15 @@
     .board-page .board-card__progress-save,
     .board-page .board-shortcuts button,
     .board-page .board-card__editor > summary,
+    .board-page .board-star,
     .board-page .library-button,
     .board-page .inline-action,
     .state-panel[data-board-state="disabled"] .inline-action {
       min-block-size: var(--control-size-touch);
+    }
+
+    .board-page .board-star {
+      min-inline-size: var(--control-size-touch);
     }
   }
 
@@ -3598,7 +3623,13 @@
 
   .project-detail-icon {
     color: var(--color-text-muted);
+    display: inline-block;
     flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    width: 1rem;
+    height: 1rem;
+    vertical-align: -0.125rem;
   }
 
   .project-detail-facts {
@@ -5934,8 +5965,8 @@
   }
 
   .rail-fruit-icon {
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
+    inline-size: 1.375rem;
+    block-size: 1.375rem;
     flex: none;
   }
 
@@ -6057,6 +6088,8 @@
 
   .rail-key .app-icon {
     flex: none;
+    inline-size: 1.1875rem;
+    block-size: 1.1875rem;
   }
 
   .rail-key span {
@@ -7953,6 +7986,23 @@ button.library-status-chip {
 .board-stage-rename input:hover {
   border-color: var(--ink);
 }
+/* Step 4 custom pictograms: the advance arrow is the one Board action that
+   uses the 14px role; every other icon size is scoped on its own consumer. */
+.board-page .board-card__advance svg,
+.project-detail-header__advance svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (forced-colors: active) {
+  .board-star[aria-pressed="true"] {
+    outline: var(--focus-outline-width) solid Highlight;
+    outline-offset: var(--focus-outline-offset);
+  }
+}
+
 /* Phase 7 export association confirmation and manual override */
 .export-associations {
   display: grid;

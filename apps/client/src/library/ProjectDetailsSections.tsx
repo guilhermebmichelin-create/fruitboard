@@ -14,16 +14,16 @@ import {
   type ProjectFact,
 } from "./projectDetails";
 import {
-  AutomationFrameIcon,
-  ChannelsFrameIcon,
+  AutomationIcon,
+  ChannelsIcon,
   DisclosureIcon,
-  MixerFrameIcon,
-  PatternsFrameIcon,
+  MixerIcon,
+  PatternsIcon,
   PlaceholderFrameIcon,
-  SamplesFrameIcon,
-  TimelineFrameIcon,
+  SamplesIcon,
+  TimelineScaleIcon,
   type LibraryIconProps,
-} from "./icons";
+} from "../icons";
 
 const FUTURE_SECTIONS = [
   {
@@ -91,21 +91,21 @@ export function ProjectDetailsSections({
       <div className="project-sections" key={details.snapshotId}>
         <DetailGroup
           label="project timeline"
-          icon={TimelineFrameIcon}
+          icon={TimelineScaleIcon}
           value="dates and estimates"
         >
           <FactList facts={details.facts.slice(3)} />
         </DetailGroup>
         <DetailGroup
           label="channels and instruments"
-          icon={ChannelsFrameIcon}
+          icon={ChannelsIcon}
           value={String(details.channels.length)}
         >
           <ProjectChannels channels={details.channels} />
         </DetailGroup>
         <DetailGroup
           label="patterns and notes"
-          icon={PatternsFrameIcon}
+          icon={PatternsIcon}
           value={
             details.patterns?.state === "available"
               ? String(details.patterns.count)
@@ -123,7 +123,7 @@ export function ProjectDetailsSections({
         <DetailGroup
           label="automation"
           tone="automation"
-          icon={AutomationFrameIcon}
+          icon={AutomationIcon}
           value={
             details.automationCounts?.state === "available"
               ? `${details.automationCounts.objectCount} objects`
@@ -135,7 +135,7 @@ export function ProjectDetailsSections({
         <DetailGroup
           label="mixer inserts"
           tone="mixer"
-          icon={MixerFrameIcon}
+          icon={MixerIcon}
           value={
             details.mixerInserts?.state === "available"
               ? String(details.mixerInserts.count)
@@ -149,7 +149,7 @@ export function ProjectDetailsSections({
         </DetailGroup>
         <DetailGroup
           label="samples and plugins"
-          icon={SamplesFrameIcon}
+          icon={SamplesIcon}
           value="references"
         >
           <ProjectSamples

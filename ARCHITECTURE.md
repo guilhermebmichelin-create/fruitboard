@@ -202,7 +202,7 @@ evidence is in `docs/review/issue-18/`.
 | Accessible behavior         | React Aria Components                                | Unstyled, keyboard/touch/screen-reader behavior without imposing a visual brand |
 | Styling                     | Vanilla CSS layers/modules + custom-property tokens  | Native platform performance, inspectable output, no runtime CSS engine          |
 | Forms/schema                | React Hook Form + Zod at UI/IPC boundaries           | Explicit validation; domain invariants still live in domain/application code    |
-| Icons                       | Lucide with a wrapped icon primitive                 | Consistent sizing and accessible labeling; replaceable                          |
+| Icons                       | Original 24-unit SVGs in `src/icons.tsx`             | Shared currentColor grid; no icon kit, font, emoji or stock glyph               |
 | Large lists                 | Add TanStack Virtual only after measured need        | Avoid early complexity; design list APIs to permit it                           |
 | PWA                         | Vite PWA/Workbox integration, introduced in Phase 12 | Versioned shell caching and explicit update UX                                  |
 | Browser store               | IndexedDB through a repository adapter; likely Dexie | Transactional offline records and outbox; verify library at Phase 11/12         |

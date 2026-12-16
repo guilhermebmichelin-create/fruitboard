@@ -6,7 +6,7 @@ import { useProjectOpenActions } from "./openActions";
 import { ProjectAnalysisStatus } from "./ProjectAnalysisStatus";
 import { ProjectAnalysisAction } from "./ProjectAnalysisAction";
 import { type ProjectDetails } from "./projectDetails";
-import { DisclosureIcon, RefreshFrameIcon } from "./icons";
+import { DisclosureIcon, RefreshIcon } from "../icons";
 
 type State =
   | { readonly kind: "loading" }
@@ -134,7 +134,7 @@ export function ProjectDetailsPanel({
                 setRefresh(refresh + 1);
               }}
             >
-              <RefreshFrameIcon className="library-button__icon" />
+              <RefreshIcon className="library-button__icon" />
               refresh details
             </button>
           </div>

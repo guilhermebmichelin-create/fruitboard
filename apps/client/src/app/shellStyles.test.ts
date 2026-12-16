@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { AppIcon } from "./AppIcon";
+import { BackChevronIcon } from "../icons";
 import { navigationItems } from "./navigation";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -132,15 +136,71 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     }
   });
 
-  it("uses link semantics and current-route state instead of toggle state", () => {
+  it("uses link semantics, shared original drawings and current-route state", () => {
     expect(appSource).toContain('aria-current={current ? "page" : undefined}');
     expect(appSource).not.toContain("aria-pressed");
     expect(appSource).toContain("choose a project in library or board");
-    expect(appSource).toContain("fruitboardMark");
-    expect(navigationSource).toMatch(/from "lucide-react"/);
-    expect(pagesSource).toMatch(/from "lucide-react"/);
+    expect(appSource).not.toContain("fruitboardMark");
+    expect(appSource).not.toContain("<img");
+    expect(appSource).toContain("<FruitIcon");
+    expect(appSource).toContain("<AppIcon icon={BackChevronIcon}");
+    expect(appSource).toContain("connection-status__led");
+    expect(navigationSource).toContain('from "../icons"');
+    expect(pagesSource).toContain('from "../icons"');
+    expect(pagesSource).toContain("<AppIcon icon={FolderIcon}");
+    expect(pagesSource).toContain("<AppIcon icon={LibrarySpinesIcon}");
+    expect(pagesSource).toContain("<AppIcon icon={HomeIcon}");
+    expect(pagesSource).toContain("<AppIcon icon={ForwardChevronIcon}");
     expect(styles).toContain("index-tab__target");
     expect(styles).toContain(".index-tab::before");
+    expect(styles).toMatch(
+      /\.index-tab__icon\s*\{[^}]*inline-size: 1\.3125rem/s,
+    );
+    expect(styles).toMatch(
+      /\.index-tab__icon\s*\{[^}]*inline-size: 1\.0625rem/s,
+    );
+    expect(styles).toMatch(
+      /\.rail-key \.app-icon\s*\{[^}]*inline-size: 1\.1875rem/s,
+    );
+    expect(styles).toMatch(
+      /\.rail-fruit-icon\s*\{[^}]*inline-size: 1\.375rem/s,
+    );
+    const drawings = render(
+      createElement(
+        "div",
+        null,
+        navigationItems.map((item) =>
+          createElement(item.icon, {
+            className: "index-tab__icon",
+            key: item.id,
+          }),
+        ),
+      ),
+    );
+    const icons = [...drawings.container.querySelectorAll("svg")];
+    expect(icons).toHaveLength(4);
+    for (const svg of icons) {
+      expect(svg.getAttribute("aria-hidden")).toBe("true");
+      expect(svg.getAttribute("focusable")).toBe("false");
+      expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
+      expect(svg.getAttribute("fill")).toBe("none");
+      expect(svg.getAttribute("stroke")).toBe("currentColor");
+      expect(svg.getAttribute("stroke-linecap")).toBe("round");
+      expect(svg.getAttribute("stroke-linejoin")).toBe("round");
+      expect(["2", "2.4"]).toContain(svg.getAttribute("stroke-width"));
+      expect(svg.querySelector("title")).toBeNull();
+      expect(svg.getAttribute("role")).toBeNull();
+      expect(svg.getAttribute("tabindex")).toBeNull();
+    }
+
+    const wrapped = render(
+      createElement(AppIcon, { icon: BackChevronIcon, size: "small" }),
+    );
+    const back = wrapped.container.querySelector("svg");
+    expect(back?.getAttribute("class")).toBe("app-icon app-icon--small");
+    expect(back?.getAttribute("stroke-width")).toBe("2.4");
+    expect(back?.getAttribute("aria-hidden")).toBe("true");
+    expect(back?.getAttribute("focusable")).toBe("false");
   });
 
   it("keeps the wide rail, wrapping tabs and compact bottom navigation geometry", () => {

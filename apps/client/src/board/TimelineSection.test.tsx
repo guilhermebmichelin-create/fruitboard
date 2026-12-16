@@ -71,7 +71,14 @@ describe("TimelineSection", () => {
       },
     });
     expect(screen.getByRole("button", { name: "show history" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "show history" }));
+    const showHistory = screen.getByRole("button", { name: "show history" });
+    expect(showHistory.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(showHistory.querySelector("svg")?.getAttribute("focusable")).toBe(
+      "false",
+    );
+    fireEvent.click(showHistory);
     await waitFor(() => {
       expect(screen.getByText("progress set to 40%")).toBeTruthy();
     });

@@ -1,5 +1,11 @@
-import { CircleAlert, FolderOpen, LibraryBig } from "lucide-react";
 import { Link } from "react-router";
+import {
+  AlertTriangleIcon,
+  FolderIcon,
+  ForwardChevronIcon,
+  HomeIcon,
+  LibrarySpinesIcon,
+} from "../icons";
 import { AppIcon } from "./AppIcon";
 import { ScanRootsManager } from "./ScanRootsManager";
 import { StartupViewPreference } from "./StartupViewPreference";
@@ -29,14 +35,14 @@ export function HomePage() {
         </p>
         <div className="home-plane__grid">
           <div className="home-plane__row">
-            <AppIcon icon={FolderOpen} />
+            <AppIcon icon={FolderIcon} />
             <div>
               <h3>project folders</h3>
               <p>add or manage the local folders shown in your library.</p>
             </div>
           </div>
           <div className="home-plane__row">
-            <AppIcon icon={LibraryBig} />
+            <AppIcon icon={LibrarySpinesIcon} />
             <div>
               <h3>saved project details</h3>
               <p>
@@ -48,6 +54,7 @@ export function HomePage() {
         </div>
         <div className="home-plane__actions">
           <Link className="inline-action home-plane__primary" to="/library">
+            <AppIcon icon={ForwardChevronIcon} size="small" />
             open library
           </Link>
           <Link className="shallow-key home-plane__secondary" to="/preferences">
@@ -84,7 +91,7 @@ export function NotFoundPage() {
     >
       <ProjectDetailCorner className="projected-frame__corner" />
       <div className="state-panel__icon">
-        <AppIcon icon={CircleAlert} size="large" />
+        <AppIcon icon={AlertTriangleIcon} size="large" />
       </div>
       <p className="eyebrow">unknown page</p>
       <h2 id="error-state-title">that page is not available</h2>
@@ -93,6 +100,7 @@ export function NotFoundPage() {
         the workspace.
       </p>
       <Link className="inline-action" to="/">
+        <AppIcon icon={HomeIcon} size="small" />
         open home
       </Link>
     </section>

@@ -8,6 +8,8 @@ import type {
 import type { BoardAdapter } from "../board/contracts";
 import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { createFruitboardHashRouter } from "./router";
+import { AppIcon } from "./AppIcon";
+import { HomeIcon } from "../icons";
 import { ProjectDetailCorner } from "../project-detail/icons";
 
 const startupPaths: Readonly<Record<StartupView, string>> = {
@@ -158,6 +160,7 @@ export function StartupRouter({
               onClick={() => setState({ kind: "ready", startupView: "home" })}
               type="button"
             >
+              <AppIcon icon={HomeIcon} size="small" />
               open home
             </button>
           </div>

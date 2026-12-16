@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { AppIcon } from "../app/AppIcon";
 import { useShellSession } from "../app/shellSession";
 import { ProjectTaskChecklist } from "../board/ProjectTaskChecklist";
 import {
@@ -41,14 +42,16 @@ import { ProjectChannels } from "../library/ProjectChannels";
 import { ProjectPatterns } from "../library/SavedPatterns";
 import { SavedMixerInserts } from "../library/SavedMixerInserts";
 import {
-  ChannelsFrameIcon,
-  MixerFrameIcon,
-  PatternsFrameIcon,
-} from "../library/icons";
+  AdvanceIcon,
+  ChannelsIcon,
+  MixerIcon,
+  PatternsIcon,
+  ProjectDetailGlyph,
+} from "../icons";
 import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SamplePresenceControls } from "../library/SamplePresenceControls";
 import { useSamplePresence } from "../library/useSamplePresence";
-import { ProjectDetailCorner, ProjectDetailGlyph } from "./icons";
+import { ProjectDetailCorner } from "./icons";
 import {
   aggregatePlugins,
   aggregateSamples,
@@ -859,7 +862,7 @@ function ProjectDetailHeader({
           </Link>
         ) : (
           <button
-            className="library-button library-button--secondary"
+            className="library-button library-button--secondary project-detail-header__advance"
             disabled={stagePending}
             onClick={() => void advance()}
             type="button"
@@ -870,6 +873,7 @@ function ProjectDetailHeader({
               <>
                 advance to{" "}
                 <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
+                <AppIcon icon={AdvanceIcon} size="small" />
               </>
             )}
           </button>
@@ -1364,7 +1368,7 @@ function MetadataSection({
           </div>
           <div className="project-sections">
             <DetailGroup
-              icon={ChannelsFrameIcon}
+              icon={ChannelsIcon}
               id="project-detail-channels"
               label="02b · channels and instruments"
               value={String(availableDetails.channels.length)}
@@ -1372,7 +1376,7 @@ function MetadataSection({
               <ProjectChannels channels={availableDetails.channels} />
             </DetailGroup>
             <DetailGroup
-              icon={PatternsFrameIcon}
+              icon={PatternsIcon}
               id="project-detail-patterns"
               label="02c · patterns and notes"
               value={
@@ -1702,7 +1706,7 @@ function DependenciesSection({
           )}
           <div className="project-sections">
             <DetailGroup
-              icon={MixerFrameIcon}
+              icon={MixerIcon}
               id="project-detail-mixer-inserts"
               label="02e · mixer inserts"
               tone="mixer"

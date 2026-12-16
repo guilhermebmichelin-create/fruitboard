@@ -5,7 +5,7 @@ import {
   type ScanRoot,
   type ScanRootMode,
 } from "../platform/contracts";
-import { FolderFrameIcon } from "../library/icons";
+import { FolderIcon } from "../icons";
 import { useFocusAfterCommit } from "./useFocusAfterCommit";
 
 type LoadState =
@@ -325,7 +325,7 @@ export function ScanRootsManager({
         <ul className="scan-roots-list">
           {loadState.roots.map((root) => (
             <li className="scan-roots-item" key={root.id}>
-              <FolderFrameIcon className="scan-roots-item__icon" />
+              <FolderIcon className="scan-roots-item__icon" />
               <div className="scan-roots-item__copy">
                 {renameState.kind === "editing" &&
                 renameState.id === root.id ? (
