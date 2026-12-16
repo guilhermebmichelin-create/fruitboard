@@ -1872,12 +1872,6 @@
       }
       .proof-scale { align-items: end; justify-content: space-around; gap: 12px 8px; }
       .proof-scale span { display: grid; gap: 8px; justify-items: center; }
-      /* The original navy artwork is transparent. Back it without changing its pixel size. */
-      .proof-scale img {
-        background: #f6f6f2;
-        box-shadow: 0 0 0 3px #f6f6f2;
-        border-radius: 2px;
-      }
       .proof-tabs {
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2496,7 +2490,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             </figure>
             <figure>
               <figcaption class="mono">DS-8b / app icon / px</figcaption>
-              <div class="proof-scale mono">
+              <div class="proof-scale mono" role="group"
+                   aria-label="A blue wireframe fruit peels open on the left to reveal an orange cursive f that flows into a sound wave">
                 <span><img src="identity/fruitboard-small.svg" alt="" width="16" height="16" />16</span>
                 <span><img src="identity/fruitboard-small.svg" alt="" width="20" height="20" />20</span>
                 <span><img src="identity/fruitboard-small.svg" alt="" width="24" height="24" />24</span>

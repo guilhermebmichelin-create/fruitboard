@@ -262,7 +262,9 @@ Use 0.95 line height for large titles, 1.5 for body and footer, single-line rows
 from screenshots before merge or entry into the shared inventory. This also
 covers the app icon and lockup. A set approval inferred from one example is
 insufficient. Record each filename, screenshot and Gui's decision on the PR.
-Recheck changed drawings. All candidates below are pending.
+Recheck changed drawings. Gui approved the 32 controls, six tabs, wordmark
+and dark theme in the `65247134` prints. Only the DS-8b app icon awaits
+[visual sign-off](../review/visual-unification-guide/README.md#5-step-4--custom-icons).
 
 **DS-7a / Astra, 2026-12-16.** The [review sheet](fruitboard-visual-reference.html#review)
 draws the [SVG sources](icons/) at 16 and 32px. Each name below is a file
@@ -480,17 +482,23 @@ For a control specimen, separate face, wall, shadow, construction copy and dimen
 
 ## 9. Screen composition
 
-**DS-8b / owner choice, 2026-12-16.** Use the original
-[navy and orange app icon](identity/fruitboard-small.svg) at every size.
-This is the unmodified 16-unit SVG from `7455c957`, also shown at 16, 20
-and 24px in the earlier `450e0055` print. Its navy outline, two curved
-meridians, leaf, orange band and round-ended ticks use one 0.9-unit stroke.
-The review sheet puts a porcelain backing (`#f6f6f2`) behind the transparent
-artwork so the navy stays visible on black. The backing belongs to the
-specimen. Keep it outside the SVG.
+**DS-8b / proposed app icon, 2026-12-16.** In
+[Gui's drawing](../review/visual-unification-guide/app-icon-reference-gui-20261216.jpg),
+the peel curls away on the left to reveal a lowercase orange *f*. Its
+crossbar flows into an audio wave under the thin blue ribs of the fruit.
+The [app icon](identity/fruitboard-small.svg) includes its own dark navy
+background (`#050914`). The wordmark uses a separate drawing.
 
-Gui's visual sign-off gates review. After sign-off, verify the backing and
-legibility in ICO entries and PNGs, including 48 and 256px, and on the
+Render the SVG at the intended size so its width rules select the drawing.
+
+| Size | Detail |
+| --- | --- |
+| 48, 64, 96px | Keep the curled peel, open loop and stem of the *f*, curved grid and double leaf outline. Add finer grid lines as space allows. |
+| 24, 32px | Widen the opening, shorten the wave and keep two meridians. The inner leaf line returns at 32px. |
+| 16, 20px | Suggest the peel with a break in the outline. Keep the leaf, two curved lines and the orange hook flowing into one wave. |
+
+Gui's visual sign-off gates review. After sign-off, verify native-size
+exports in ICO entries and PNGs, including 48 and 256px, and on the
 installed shortcut, Explorer, taskbar and window at native sizes and Windows
 scaling. This handoff leaves the packaged Split Fruit icon unchanged.
 
