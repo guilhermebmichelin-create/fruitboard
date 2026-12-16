@@ -40,28 +40,37 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       );
     }
     expect(tokens).toMatch(/color-scheme:\s*light/);
-    expect(styles).not.toMatch(/gradient|blur\(|backdrop-filter/i);
-    for (const deferredToken of [
-      "--face:",
-      "--wall:",
-      "--top:",
-      "--action-wall:",
-      "--action-top:",
-      "--action-hover-top:",
-      "--reverse-wall:",
-      "--drawing:",
-      "--duration-press:",
-      "--duration-tab:",
-      "--duration-entry:",
-      "--easing-tab:",
-      "--radius-card:",
-      "--radius-input:",
-      "--radius-track:",
-      "--radius-seal:",
-      "--radius-segment:",
-    ]) {
-      expect(tokens).not.toContain(deferredToken);
+    expect(styles).not.toMatch(/blur\(|backdrop-filter/i);
+    expect(styles).not.toMatch(/(?<!repeating-)linear-gradient/i);
+    expect(styles).not.toMatch(/radial-gradient|conic-gradient/i);
+    for (const [name, value] of [
+      ["face", "#fbfbf8"],
+      ["wall", "#c8c8bf"],
+      ["top", "#ffffff"],
+      ["action-wall", "#d63e00"],
+      ["action-top", "#ff6a2b"],
+      ["action-hover-top", "#ff7a3d"],
+      ["reverse-wall", "#0d0d0c"],
+      ["reverse-top", "#55554f"],
+      ["drawing", "#0d0d0c"],
+      ["duration-press", "140ms"],
+      ["duration-tab", "200ms"],
+      ["duration-entry", "220ms"],
+      ["radius-card", "0.625rem"],
+      ["radius-input", "0.5625rem"],
+      ["radius-track", "0.3125rem"],
+      ["radius-seal", "0.25rem"],
+      ["radius-segment", "0.125rem"],
+    ] as const) {
+      expect(tokens).toMatch(
+        new RegExp(`--${name}:\\s*${value.replace(".", "\\.")};`, "i"),
+      );
     }
+    expect(tokens).toMatch(/--easing-tab:/);
+    expect(styles).toContain(".index-tab__fin");
+    expect(styles).toContain("repeating-linear-gradient");
+    expect(styles).toContain("--prism-face");
+    expect(styles).toContain("drop-shadow(");
   });
 
   it("faces the shared nine-step spacing grid and shell radii", () => {
@@ -130,12 +139,12 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(appSource).toContain("fruitboardMark");
     expect(navigationSource).toMatch(/from "lucide-react"/);
     expect(pagesSource).toMatch(/from "lucide-react"/);
-    expect(styles).not.toContain("index-tab__target");
-    expect(styles).not.toContain("index-tab::before");
+    expect(styles).toContain("index-tab__target");
+    expect(styles).toContain(".index-tab::before");
   });
 
   it("keeps the wide rail, wrapping tabs and compact bottom navigation geometry", () => {
-    expect(styles).not.toContain("min-block-size: 3.625rem");
+    expect(styles).toContain("min-block-size: 3.625rem");
     expect(styles).toContain("@media (max-width: 47.999rem)");
     expect(styles).toContain("@media (max-width: 42.5rem)");
     expect(styles).toContain("repeat(2, minmax(0, 1fr))");
@@ -143,7 +152,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain(".primary-navigation--bottom");
     expect(styles).toContain("flex-wrap: wrap");
     expect(styles).toContain("overflow-wrap: anywhere");
-    expect(tokens).toMatch(/--focus-outline-offset:\s*0\.1875rem;/);
+    expect(tokens).toMatch(/--focus-outline-offset:\s*0\.125rem;/);
     expect(tokens).not.toMatch(/--color-mixer:\s*#8dbbff/i);
   });
 });

@@ -171,6 +171,27 @@
   --missing: #e0311d;
   --reverse: #151513;
 
+  /* Step 3 prism triplets: one contour per element combines a matte face, a
+     solid down-right wall and a narrow up-left top. Only the painted face
+     travels; hit area, layout and focus stay still. */
+  --face: #fbfbf8;
+  --wall: #c8c8bf;
+  --top: #ffffff;
+  --action-wall: #d63e00;
+  --action-top: #ff6a2b;
+  --action-hover-top: #ff7a3d;
+  --reverse-wall: #0d0d0c;
+  --reverse-top: #55554f;
+
+  /* Black drawing surfaces, confined to genuine data figures. */
+  --drawing: #0d0d0c;
+  --drawing-ink: #f0f0ea;
+  --drawing-note: #a9a9a0;
+  --drawing-header: #ff6a2b;
+  --figure: #f2b705;
+  --reading: #2fbf82;
+  --construction: #6fd8d8;
+
   /* Board stages keep their exact published fills. */
   --stage-idea: #f2b705;
   --stage-sketch: #8dbbff;
@@ -230,6 +251,11 @@
   --radius-bezel: 0.875rem;
   --radius-screen: 0.4375rem;
   --radius-module: 0.8125rem;
+  --radius-card: 0.625rem;
+  --radius-input: 0.5625rem;
+  --radius-track: 0.3125rem;
+  --radius-seal: 0.25rem;
+  --radius-segment: 0.125rem;
   --shadow-small: none;
   --shadow-medium: none;
   --shadow-navigation: none;
@@ -237,10 +263,14 @@
   /* Motion and focus */
   --duration-instant: 80ms;
   --duration-standard: 180ms;
+  --duration-press: 140ms;
+  --duration-tab: 200ms;
+  --duration-entry: 220ms;
   --duration-spin: 1.2s;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --easing-tab: cubic-bezier(0.2, 0.9, 0.25, 1);
   --focus-outline-width: 0.1875rem;
-  --focus-outline-offset: 0.1875rem;
+  --focus-outline-offset: 0.125rem;
 
   /* Icons, controls, and shell geometry */
   --icon-size-small: 1rem;

@@ -148,6 +148,7 @@ function PrimaryNavigation({
                   role="link"
                   style={tabStyle(item)}
                 >
+                  <span aria-hidden="true" className="index-tab__fin" />
                   <Icon className="index-tab__icon" />
                   <span className="index-tab__copy">
                     <span className="index-tab__name">{item.label}</span>{" "}
@@ -156,6 +157,7 @@ function PrimaryNavigation({
                       choose a project in library or board
                     </span>
                   </span>
+                  <span aria-hidden="true" className="index-tab__target" />
                 </span>
               </li>
             );
@@ -181,11 +183,13 @@ function PrimaryNavigation({
                 style={tabStyle(item)}
                 to={to}
               >
+                <span aria-hidden="true" className="index-tab__fin" />
                 <Icon className="index-tab__icon" />
                 <span className="index-tab__copy">
                   <span className="index-tab__name">{item.label}</span>{" "}
                   <span className="index-tab__subtitle">{item.subtitle}</span>
                 </span>
+                <span aria-hidden="true" className="index-tab__target" />
               </Link>
             </li>
           );

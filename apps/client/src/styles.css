@@ -3315,18 +3315,12 @@
   }
 
   .board-state-panel,
-  .state-panel[data-board-state="disabled"],
-  .board-page .library-button,
-  .board-page .inline-action,
-  .state-panel[data-board-state="disabled"] .inline-action {
+  .state-panel[data-board-state="disabled"] {
     position: relative;
   }
 
   .board-state-panel::after,
-  .state-panel[data-board-state="disabled"]::after,
-  .board-page .library-button::after,
-  .board-page .inline-action::after,
-  .state-panel[data-board-state="disabled"] .inline-action::after {
+  .state-panel[data-board-state="disabled"]::after {
     position: absolute;
     inset-block-start: -0.375rem;
     inset-inline-end: -0.375rem;
@@ -3709,10 +3703,7 @@
     }
 
     .board-state-panel::after,
-    .state-panel[data-board-state="disabled"]::after,
-    .board-page .library-button::after,
-    .board-page .inline-action::after,
-    .state-panel[data-board-state="disabled"] .inline-action::after {
+    .state-panel[data-board-state="disabled"]::after {
       background: CanvasText;
     }
 
@@ -3815,13 +3806,7 @@
   :where(.library-page, .projects-view) .projects-section-stack::after,
   :where(.library-page, .projects-view) .projects-action-bar::after,
   :where(.library-page, .projects-view) .projects-summary > div::after,
-  .state-panel[data-library-state="disabled"]::after,
-  :where(.library-page, .projects-view) .library-button::after,
-  :where(.library-page, .projects-view) .library-jumps button::after,
-  .library-page .inline-action::after,
-  .projects-view .inline-action::after,
-  .state-panel[data-library-state="disabled"] .inline-action::after,
-  :where(.library-page, .projects-view) .index-field::after {
+  .state-panel[data-library-state="disabled"]::after {
     position: absolute;
     inset-block-start: 0.1875rem;
     inset-inline-end: 0;
@@ -3848,13 +3833,7 @@
   :where(.library-page, .projects-view) .projects-section-stack::before,
   :where(.library-page, .projects-view) .projects-action-bar::before,
   :where(.library-page, .projects-view) .projects-summary > div::before,
-  .state-panel[data-library-state="disabled"]::before,
-  :where(.library-page, .projects-view) .library-button::before,
-  :where(.library-page, .projects-view) .library-jumps button::before,
-  .library-page .inline-action::before,
-  .projects-view .inline-action::before,
-  .state-panel[data-library-state="disabled"] .inline-action::before,
-  :where(.library-page, .projects-view) .index-field::before {
+  .state-panel[data-library-state="disabled"]::before {
     position: absolute;
     inset-block-start: 0.1875rem;
     inset-inline-end: 0.75rem;
@@ -3869,11 +3848,6 @@
     position: relative;
     gap: 0.25rem;
     padding-block-start: 0.5rem;
-  }
-
-  :where(.library-page, .projects-view) .index-field::after,
-  :where(.library-page, .projects-view) .index-field::before {
-    inset-block-start: 0.125rem;
   }
 
   :where(.library-page, .projects-view) .index-field > span {
@@ -5714,7 +5688,6 @@
       box-shadow: none;
     }
 
-    :where(.library-page, .projects-view) .library-button::after,
     :where(.library-page, .projects-view) .library-toolbar::after,
     :where(.library-page, .projects-view) .library-results::after,
     :where(.library-page, .projects-view) .library-scan-panel::after,
@@ -5731,12 +5704,10 @@
     :where(.library-page, .projects-view) .projects-action-bar::after,
     :where(.library-page, .projects-view) .projects-summary > div::after,
     :where(.library-page, .projects-view) .projects-stage::after,
-    .state-panel[data-library-state="disabled"]::after,
-    :where(.library-page, .projects-view) .index-field::after {
+    .state-panel[data-library-state="disabled"]::after {
       border-color: CanvasText;
     }
 
-    :where(.library-page, .projects-view) .library-button::before,
     :where(.library-page, .projects-view) .library-toolbar::before,
     :where(.library-page, .projects-view) .library-results::before,
     :where(.library-page, .projects-view) .library-scan-panel::before,
@@ -5753,8 +5724,7 @@
     :where(.library-page, .projects-view) .projects-action-bar::before,
     :where(.library-page, .projects-view) .projects-summary > div::before,
     :where(.library-page, .projects-view) .projects-stage::before,
-    .state-panel[data-library-state="disabled"]::before,
-    :where(.library-page, .projects-view) .index-field::before {
+    .state-panel[data-library-state="disabled"]::before {
       background: CanvasText;
     }
 
@@ -7064,5 +7034,674 @@
 
   .export-associations .library-button {
     inline-size: 100%;
+  }
+}
+
+/* Step 3 shared controls: one contour per element combines Teenage
+   Engineering restraint, a blueprint dashed hidden edge and wireframe 3D
+   depth. The painted face (::before) travels; the wall (::after), layout,
+   hit area and focus ring stay on the element. Values in rem at 16px root
+   follow design reference section 4.3 (rest / hover / press). */
+.library-button,
+.preference-button,
+.inline-action,
+.shallow-key,
+.rail-key,
+.library-jumps button,
+.library-jumps__link,
+.board-shortcuts button,
+button.library-status-chip,
+.board-card__editor > summary,
+.project-group > summary {
+  --prism-face: var(--face);
+  --prism-wall: var(--wall);
+  --prism-top: var(--top);
+  --prism-y: 0;
+  --prism-depth: 0.0625rem;
+  --prism-drop: 0.0625rem;
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  filter: drop-shadow(
+    0 calc(var(--prism-depth) + var(--prism-drop)) 0 var(--ink)
+  );
+  transition: filter var(--duration-press) var(--easing-standard);
+}
+
+.library-button,
+.preference-button,
+.inline-action {
+  --prism-depth: 0.1875rem;
+  --prism-drop: 0.1875rem;
+  min-block-size: var(--control-size-compact);
+  padding: 0.375rem 1rem;
+}
+
+.library-button::before,
+.preference-button::before,
+.inline-action::before,
+.shallow-key::before,
+.rail-key::before,
+.library-jumps button::before,
+.library-jumps__link::before,
+.board-shortcuts button::before,
+button.library-status-chip::before,
+.board-card__editor > summary::before,
+.project-group > summary::before {
+  position: absolute;
+  inset: 0.125rem;
+  z-index: -1;
+  background: var(--prism-face);
+  clip-path: polygon(
+    0.25rem 0,
+    calc(100% - 0.25rem) 0,
+    100% 0.25rem,
+    100% calc(100% - 0.25rem),
+    calc(100% - 0.25rem) 100%,
+    0.25rem 100%,
+    0 calc(100% - 0.25rem),
+    0 0.25rem
+  );
+  box-shadow:
+    inset 0 0.125rem var(--prism-top),
+    inset 0.125rem 0 var(--prism-top);
+  transform: translateY(var(--prism-y));
+  transition:
+    transform var(--duration-press) var(--easing-standard),
+    background-color var(--duration-standard),
+    box-shadow var(--duration-press) var(--easing-standard);
+  content: "";
+  pointer-events: none;
+}
+
+.library-button::after,
+.preference-button::after,
+.inline-action::after,
+.shallow-key::after,
+.rail-key::after,
+.library-jumps button::after,
+.library-jumps__link::after,
+.board-shortcuts button::after,
+button.library-status-chip::after,
+.board-card__editor > summary::after,
+.project-group > summary::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--prism-wall);
+  clip-path: polygon(
+    0.25rem 0,
+    calc(100% - 0.25rem) 0,
+    100% 0.25rem,
+    100% calc(100% - 0.25rem),
+    calc(100% - 0.25rem) 100%,
+    0.25rem 100%,
+    0 calc(100% - 0.25rem),
+    0 0.25rem
+  );
+  border-inline: var(--border-width-outline) solid var(--ink);
+  border-block-end: 1px dashed rgb(255 255 255 / 0.55);
+  transform: translateY(var(--prism-depth));
+  transition:
+    transform var(--duration-press) var(--easing-standard),
+    background-color var(--duration-standard);
+  content: "";
+  pointer-events: none;
+}
+
+/* Full actions travel 0 / -1 / 2px with a 3 / 4 / 1px wall. */
+.library-button:hover:not(:disabled),
+.preference-button:hover:not(:disabled),
+.inline-action:hover {
+  --prism-y: -0.0625rem;
+  --prism-depth: 0.25rem;
+}
+
+.library-button:active:not(:disabled),
+.preference-button:active:not(:disabled),
+.inline-action:active {
+  --prism-y: 0.125rem;
+  --prism-depth: 0.0625rem;
+  --prism-top: transparent;
+}
+
+/* Board advance and compact card actions travel 0 / -1 / 1px, wall 2 / 3 / 1px. */
+.board-card__action {
+  --prism-depth: 0.125rem;
+  --prism-drop: 0.125rem;
+  padding-inline: var(--space-2);
+}
+
+.board-card__action:hover:not(:disabled) {
+  --prism-y: -0.0625rem;
+  --prism-depth: 0.1875rem;
+}
+
+.board-card__action:active:not(:disabled) {
+  --prism-y: 0.0625rem;
+  --prism-depth: 0.0625rem;
+  --prism-top: transparent;
+}
+
+.board-card__advance:hover:not(:disabled) {
+  --prism-face: var(--reverse);
+  --prism-wall: var(--reverse-wall);
+  --prism-top: var(--reverse-top);
+  color: var(--surface);
+}
+
+/* Shallow keys travel 0 / 0 / 1px with a 1 / 1 / 0px wall and inset hover. */
+.shallow-key,
+.rail-key,
+.library-jumps button,
+.library-jumps__link,
+.board-shortcuts button,
+button.library-status-chip,
+.board-card__editor > summary,
+.project-group > summary {
+  min-block-size: var(--control-size-compact);
+}
+
+.shallow-key:hover,
+.rail-key:hover,
+.library-jumps button:hover,
+.library-jumps__link:hover,
+.board-shortcuts button:hover,
+button.library-status-chip:hover,
+.board-card__editor > summary:hover,
+.project-group > summary:hover {
+  --prism-face: var(--inset);
+}
+
+.shallow-key:active,
+.rail-key:active,
+.library-jumps button:active,
+.library-jumps__link:active,
+.board-shortcuts button:active,
+button.library-status-chip:active,
+.board-card__editor > summary:active,
+.project-group > summary:active {
+  --prism-y: 0.0625rem;
+  --prism-depth: 0;
+  --prism-top: transparent;
+}
+
+/* One orange primary task face per screen; only its top brightens on hover. */
+.library-button--primary,
+.inline-action,
+.preference-button:not(.preference-button--secondary) {
+  --prism-face: var(--action);
+  --prism-wall: var(--action-wall);
+  --prism-top: var(--action-top);
+  color: var(--ink);
+}
+
+.library-button--primary:hover:not(:disabled),
+.inline-action:hover,
+.preference-button:not(.preference-button--secondary):hover:not(:disabled) {
+  --prism-top: var(--action-hover-top);
+}
+
+/* True toggles and selected shallow keys stay sunk and reversed. */
+.library-button[aria-pressed="true"],
+.preference-button[aria-pressed="true"] {
+  --prism-face: var(--reverse);
+  --prism-wall: var(--reverse-wall);
+  --prism-top: transparent;
+  --prism-y: 0.125rem;
+  --prism-depth: 0.0625rem;
+  color: var(--surface);
+}
+
+.library-button[aria-pressed="true"]:hover:not(:disabled),
+.preference-button[aria-pressed="true"]:hover:not(:disabled) {
+  --prism-face: var(--reverse);
+  --prism-y: 0.125rem;
+  --prism-depth: 0.0625rem;
+}
+
+.rail-key.rail-key--current,
+button.library-status-chip[aria-pressed="true"] {
+  --prism-face: var(--reverse);
+  --prism-wall: var(--reverse-wall);
+  --prism-top: transparent;
+  --prism-y: 0.0625rem;
+  --prism-depth: 0;
+  color: var(--surface);
+}
+
+/* Disabled wins over hover and press: the face flattens to 40% with no wall,
+   shadow or travel. Reasons and progress live outside the control. */
+.library-button:disabled,
+.preference-button:disabled,
+.inline-action[aria-disabled="true"] {
+  filter: none;
+  cursor: default;
+}
+
+.library-button:disabled::before,
+.preference-button:disabled::before,
+.inline-action[aria-disabled="true"]::before {
+  opacity: 0.4;
+}
+
+.library-button:disabled::after,
+.preference-button:disabled::after,
+.inline-action[aria-disabled="true"]::after {
+  display: none;
+}
+
+/* Index tabs: full prism travel, hatched left fin and ticked target ring. */
+.index-tab {
+  --prism-face: var(--face);
+  --prism-wall: var(--wall);
+  --prism-top: var(--top);
+  --prism-y: 0;
+  --prism-depth: 0.1875rem;
+  --prism-drop: 0.1875rem;
+  --fin-width: 0.3125rem;
+  position: relative;
+  isolation: isolate;
+  min-block-size: 3.625rem;
+  padding: 0.5rem 1rem 0.5rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(
+    0 calc(var(--prism-depth) + var(--prism-drop)) 0 var(--ink)
+  );
+  transition: filter var(--duration-press) var(--easing-standard);
+}
+
+.index-tab::before {
+  position: absolute;
+  inset: var(--border-width-division);
+  z-index: -1;
+  background: var(--prism-face);
+  clip-path: polygon(
+    0.25rem 0,
+    calc(100% - 0.25rem) 0,
+    100% 0.25rem,
+    100% calc(100% - 0.25rem),
+    calc(100% - 0.25rem) 100%,
+    0.25rem 100%,
+    0 calc(100% - 0.25rem),
+    0 0.25rem
+  );
+  box-shadow:
+    inset 0 0.125rem var(--prism-top),
+    inset 0.125rem 0 var(--prism-top);
+  transform: translateY(var(--prism-y));
+  transition:
+    transform var(--duration-press) var(--easing-standard),
+    background-color var(--duration-standard),
+    box-shadow var(--duration-press) var(--easing-standard);
+  content: "";
+  pointer-events: none;
+}
+
+.index-tab::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--prism-wall);
+  clip-path: polygon(
+    0.25rem 0,
+    calc(100% - 0.25rem) 0,
+    100% 0.25rem,
+    100% calc(100% - 0.25rem),
+    calc(100% - 0.25rem) 100%,
+    0.25rem 100%,
+    0 calc(100% - 0.25rem),
+    0 0.25rem
+  );
+  border-inline: var(--border-width-division) solid var(--ink);
+  border-block-end: 1px dashed rgb(255 255 255 / 0.55);
+  transform: translateY(var(--prism-depth));
+  transition:
+    transform var(--duration-press) var(--easing-standard),
+    background-color var(--duration-standard);
+  content: "";
+  pointer-events: none;
+}
+
+.index-tab:hover {
+  --prism-y: -0.0625rem;
+  --prism-depth: 0.25rem;
+}
+
+.index-tab:active {
+  --prism-y: 0.125rem;
+  --prism-depth: 0.0625rem;
+  --prism-top: transparent;
+}
+
+.index-tab--current {
+  --fin-width: 0.625rem;
+}
+
+.index-tab:active .index-tab__fin {
+  --fin-width: 0.1875rem;
+}
+
+.index-tab__fin {
+  position: absolute;
+  inset-inline-start: calc(var(--border-width-division) + 0.125rem);
+  inset-block: 0.25rem;
+  inline-size: var(--fin-width);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.5) 0 1px,
+      transparent 1px 4px
+    ),
+    var(--tab-color);
+  transform: translateY(var(--prism-y));
+  transition:
+    inline-size var(--duration-tab) var(--easing-tab),
+    transform var(--duration-press) var(--easing-standard);
+  pointer-events: none;
+}
+
+.index-tab__target {
+  position: relative;
+  flex: none;
+  inline-size: 0.5625rem;
+  block-size: 0.5625rem;
+  margin-inline-start: auto;
+  border: var(--border-width-division) solid var(--tab-color);
+  border-radius: var(--radius-pill);
+  opacity: 0.32;
+  transition: opacity var(--duration-standard);
+}
+
+.index-tab__target::before {
+  position: absolute;
+  inset: 0.0625rem;
+  border-radius: var(--radius-pill);
+  background: var(--tab-color);
+  opacity: 0;
+  transition: opacity var(--duration-standard);
+  content: "";
+}
+
+.index-tab:hover .index-tab__target,
+.index-tab--current .index-tab__target {
+  opacity: 1;
+}
+
+.index-tab--current .index-tab__target::before {
+  opacity: 1;
+}
+
+.index-tab--disabled {
+  filter: none;
+  cursor: default;
+  pointer-events: none;
+}
+
+.index-tab--disabled::before {
+  opacity: 0.4;
+}
+
+.index-tab--disabled::after,
+.index-tab--disabled .index-tab__fin {
+  display: none;
+}
+
+@media (max-width: 42.5rem) {
+  .index-tab {
+    --fin-width: 0.25rem;
+    min-block-size: var(--control-size-touch);
+  }
+
+  .index-tab--current {
+    --fin-width: 0.5rem;
+  }
+}
+
+/* Recessed fields: 42px minimum, 9px corners, secondary edge turning ink. */
+.index-field input,
+.index-field select,
+.index-field textarea,
+.preference-field input,
+.preference-field select,
+.preference-field textarea,
+.board-card__field input,
+.board-card__field select,
+.board-card__progress-row input,
+.export-associations__field input,
+.export-associations__field select {
+  min-block-size: 2.625rem;
+  border: var(--border-width-outline) solid var(--secondary);
+  border-radius: var(--radius-input);
+  background: var(--inset);
+  color: var(--ink);
+}
+
+.index-field input:hover,
+.index-field select:hover,
+.index-field textarea:hover,
+.preference-field input:hover,
+.preference-field select:hover,
+.preference-field textarea:hover,
+.board-card__field input:hover,
+.board-card__field select:hover,
+.board-card__progress-row input:hover,
+.export-associations__field input:hover,
+.export-associations__field select:hover {
+  border-color: var(--ink);
+}
+
+/* Passive tags stay fully round; interactive chips keep a 38px face. */
+button.library-status-chip {
+  min-block-size: 2.375rem;
+  padding-inline: 1rem;
+}
+
+/* Root switch: native checkbox drawn as a 54x30 sliding switch, 22px thumb. */
+.scan-roots-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.scan-roots-toggle input[type="checkbox"] {
+  display: inline-grid;
+  flex: none;
+  align-content: center;
+  justify-items: start;
+  inline-size: 3.375rem;
+  block-size: 1.875rem;
+  margin: 0;
+  padding: 0.125rem;
+  appearance: none;
+  border: var(--border-width-outline) solid var(--secondary);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-standard),
+    border-color var(--duration-standard);
+}
+
+.scan-roots-toggle input[type="checkbox"]::before {
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  transition:
+    transform var(--duration-standard) var(--easing-standard),
+    background-color var(--duration-standard);
+  content: "";
+}
+
+.scan-roots-toggle input[type="checkbox"]:hover {
+  border-color: var(--ink);
+}
+
+.scan-roots-toggle input[type="checkbox"]:checked {
+  border-color: var(--present);
+  background: var(--present);
+}
+
+.scan-roots-toggle input[type="checkbox"]:checked::before {
+  background: var(--surface);
+  transform: translateX(1.5rem);
+}
+
+.scan-roots-toggle input[type="checkbox"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Evidence seals: 10px mono, 1.5px edges, 4px radius, 4px side padding.
+   Extracted is solid, inferred dashed, absent evidence open-ended. Manual
+   values never carry an extracted edge. */
+.project-details__badge {
+  padding-inline: var(--space-1);
+  border: var(--border-width-division) solid var(--ink);
+  border-radius: var(--radius-seal);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono-seal);
+  font-weight: var(--font-weight-mono-seal);
+  letter-spacing: var(--letter-spacing-mono-seal);
+  line-height: var(--line-height-mono-seal);
+}
+
+.project-details__badge--extracted {
+  border-style: solid;
+  border-color: var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.project-details__badge--inferred {
+  border-style: dashed;
+  border-color: var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.project-details__badge--unavailable,
+.project-details__badge--unsupported {
+  border-color: var(--secondary);
+  border-inline-end-color: transparent;
+  background: transparent;
+  color: var(--secondary);
+}
+
+.project-details__badge--manual {
+  border-style: dashed;
+  border-color: var(--secondary);
+  background: var(--inset);
+  color: var(--ink);
+}
+
+.project-details__badge--provenance-partial,
+.project-details__badge--provenance-unverified {
+  border-style: dashed;
+  border-color: var(--secondary);
+  background: transparent;
+  color: var(--secondary);
+}
+
+/* Shared manual progress segments: ten 8px cells with 2px gaps. */
+.board-progress__segment,
+.project-detail-progress__cell {
+  block-size: 0.5rem;
+  border-radius: var(--radius-segment);
+}
+
+.board-progress__cells {
+  gap: 0.125rem;
+}
+
+/* Missing presence carries a broken tick beside the red LED fill. */
+.rail-footer__led--unavailable {
+  position: relative;
+}
+
+.rail-footer__led--unavailable::after {
+  position: absolute;
+  inset: 0;
+  border-block-start: 2px solid var(--surface);
+  transform: rotate(-45deg);
+  content: "";
+}
+
+@media (forced-colors: active) {
+  .library-button,
+  .preference-button,
+  .inline-action,
+  .shallow-key,
+  .rail-key,
+  .library-jumps button,
+  .library-jumps__link,
+  .board-shortcuts button,
+  button.library-status-chip,
+  .board-card__editor > summary,
+  .project-group > summary,
+  .index-tab {
+    filter: none;
+  }
+
+  .library-button::before,
+  .preference-button::before,
+  .inline-action::before,
+  .shallow-key::before,
+  .rail-key::before,
+  .library-jumps button::before,
+  .library-jumps__link::before,
+  .board-shortcuts button::before,
+  button.library-status-chip::before,
+  .board-card__editor > summary::before,
+  .project-group > summary::before,
+  .index-tab::before {
+    border: 1px solid ButtonText;
+  }
+
+  .library-button::after,
+  .preference-button::after,
+  .inline-action::after,
+  .shallow-key::after,
+  .rail-key::after,
+  .library-jumps button::after,
+  .library-jumps__link::after,
+  .board-shortcuts button::after,
+  button.library-status-chip::after,
+  .board-card__editor > summary::after,
+  .project-group > summary::after,
+  .index-tab::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-button,
+  .preference-button,
+  .inline-action,
+  .shallow-key,
+  .rail-key,
+  .library-jumps button,
+  .library-jumps__link,
+  .board-shortcuts button,
+  button.library-status-chip,
+  .board-card__editor > summary,
+  .project-group > summary,
+  .index-tab,
+  .index-tab__fin,
+  .index-tab__target,
+  .scan-roots-toggle input[type="checkbox"],
+  .scan-roots-toggle input[type="checkbox"]::before {
+    transition: none;
   }
 }

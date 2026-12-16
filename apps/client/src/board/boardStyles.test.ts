@@ -73,9 +73,6 @@ const findMediaBlock = (
 const statePanelSelectors = [
   ".board-state-panel",
   '.state-panel[data-board-state="disabled"]',
-  ".board-page .library-button",
-  ".board-page .inline-action",
-  '.state-panel[data-board-state="disabled"] .inline-action',
 ] as const;
 
 describe("Board state panel and action styles", () => {
@@ -86,29 +83,17 @@ describe("Board state panel and action styles", () => {
 
     const button = findRule(
       boardStyles,
-      ".board-page .library-button",
-      "border-radius: var(--radius-small)",
+      ".library-button,",
+      "isolation: isolate",
     );
-    expect(button.selectors).toBe(".board-page .library-button");
-    expect(button.body).toContain(
-      "min-block-size: var(--control-size-compact)",
-    );
-    expect(button.body).toContain("border-radius: var(--radius-small)");
+    expect(button.selectors).toContain(".library-button");
+    expect(button.selectors).toContain(".preference-button");
+    expect(button.selectors).toContain(".inline-action");
+    expect(button.body).toContain("--prism-face: var(--face)");
+    expect(button.body).toContain("border-radius: 0");
     expect(button.body).not.toContain("radius-pill");
-
-    const inlineAction = findRule(
-      boardStyles,
-      ".board-page .inline-action,",
-      "border-radius: var(--radius-small)",
-    );
-    expect(inlineAction.selectors).toContain(".board-page .inline-action");
-    expect(inlineAction.selectors).toContain(
-      '.state-panel[data-board-state="disabled"] .inline-action',
-    );
-    expect(inlineAction.body).toContain(
-      "min-block-size: var(--control-size-compact)",
-    );
-    expect(inlineAction.body).toContain("border-radius: var(--radius-small)");
+    expect(boardStyles).toContain(".board-card__action:hover");
+    expect(boardStyles).toContain("--prism-face: var(--action)");
 
     const disabledPanel = findRule(
       boardStyles,
@@ -130,7 +115,7 @@ describe("Board state panel and action styles", () => {
     expect(statePanel.body).toContain("border-radius: var(--radius-small)");
   });
 
-  it("draws one projected corner joint on state panels and actions", () => {
+  it("draws one projected corner joint on state panels only", () => {
     const variables = findRule(
       boardStyles,
       ".board-page,",
@@ -290,7 +275,7 @@ describe("Board state panel and action styles", () => {
     );
   });
 
-  it("retains Board state panel and action joints in forced colors", () => {
+  it("retains Board state panel joints in forced colors", () => {
     const forcedColors = findMediaBlock(
       boardStyles,
       "@media (forced-colors: active)",
