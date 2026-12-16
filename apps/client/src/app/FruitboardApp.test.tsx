@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { describe, expect, it, vi } from "vitest";
+import { createFakeBoardAdapter, makeBoardProject } from "../board/fake";
+import { createFakeLibraryScanAdapter } from "../library/fake";
+import { savedDetails } from "../library/projectDetails.fixture";
 import type { PlatformPort } from "../platform/contracts";
 import {
   createFailingPlatform,
@@ -73,6 +76,14 @@ function installCompactQuery(initialCompact: boolean) {
         listener({ matches: compact } as MediaQueryListEvent);
       }
     },
+    // Flip the query result without delivering a media-change or resize
+    // event, simulating a viewport change whose notification was deferred
+    // or dropped by the native host (see the Project Detail resize-clip
+    // smoke defect). The shell must still recover through its other
+    // viewport signals.
+    setMatchesSilently(next: boolean) {
+      compact = next;
+    },
     restore() {
       if (originalMatchMedia === undefined) {
         Reflect.deleteProperty(window, "matchMedia");
@@ -85,6 +96,90 @@ function installCompactQuery(initialCompact: boolean) {
       });
     },
   };
+}
+
+function installVisualViewport() {
+  const listeners = new Set<EventListener>();
+  const original = window.visualViewport ?? undefined;
+  const fake = {
+    width: 1280,
+    height: 800,
+    addEventListener: (_type: string, listener: EventListener) =>
+      listeners.add(listener),
+    removeEventListener: (_type: string, listener: EventListener) =>
+      listeners.delete(listener),
+  } as unknown as VisualViewport;
+  Object.defineProperty(window, "visualViewport", {
+    configurable: true,
+    value: fake,
+  });
+  return {
+    fireResize() {
+      for (const listener of listeners) {
+        listener(new Event("resize"));
+      }
+    },
+    restore() {
+      if (original === undefined) {
+        Reflect.deleteProperty(window, "visualViewport");
+        return;
+      }
+      Object.defineProperty(window, "visualViewport", {
+        configurable: true,
+        value: original,
+      });
+    },
+  };
+}
+
+function renderProjectDetailApp() {
+  const boardAdapter = createFakeBoardAdapter({
+    projects: [
+      makeBoardProject({
+        projectFileId: "song-1",
+        fileName: "Amber.flp",
+        stageId: "ws_arrangement",
+        progressPercent: 43,
+        bpm: 128,
+        flTimeMs: "11520000",
+      }),
+    ],
+    notes: { "song-1": { title: "Bridge lift", body: "Try minor lift" } },
+  });
+  const libraryAdapter = {
+    ...createFakeLibraryScanAdapter(),
+    getProjectDetails: (record: { rootId: string; locationId: string }) =>
+      Promise.resolve({
+        ...savedDetails(),
+        rootId: record.rootId,
+        locationId: record.locationId,
+      }),
+    listScanStatuses: () => Promise.resolve([]),
+  };
+  const router = createFruitboardMemoryRouter(
+    readyPlatform,
+    ["/project/song-1"],
+    libraryAdapter,
+    "native",
+    boardAdapter,
+  );
+  return render(<RouterProvider router={router} />);
+}
+
+async function expectPopulatedProjectDetail() {
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-project-detail-state="populated"]'),
+    ).toBeTruthy();
+  });
+}
+
+function shellLayout(): string | null {
+  return (
+    document
+      .querySelector(".app-enclosure")
+      ?.getAttribute("data-shell-layout") ?? null
+  );
 }
 
 describe("FruitboardApp", () => {
@@ -408,6 +503,86 @@ describe("FruitboardApp", () => {
       expect(consoleError).not.toHaveBeenCalled();
     } finally {
       consoleError.mockRestore();
+    }
+  });
+
+  // Regression coverage for the Project Detail resize-clip smoke defect:
+  // opening Project Detail at a wide size and then resizing the window
+  // directly to a narrow size (no navigation) must switch the shell to
+  // its compact layout instead of leaving the wide rail in place and
+  // clipping the detail content.
+  it("switches to compact layout on a direct wide-to-narrow resize while Project Detail stays open", async () => {
+    const media = installCompactQuery(false);
+    try {
+      renderProjectDetailApp();
+      await expectPopulatedProjectDetail();
+      expect(shellLayout()).toBe("wide");
+
+      act(() => {
+        media.setCompact(true);
+      });
+
+      await waitFor(() => expect(shellLayout()).toBe("compact"));
+      expect(
+        document.querySelector('[data-project-detail-state="populated"]'),
+      ).toBeTruthy();
+      expect(document.querySelector(".rail-footer")).toBeNull();
+      const main = screen.getByRole("main");
+      const navigation = screen.getByRole("navigation", { name: "primary" });
+      expect(
+        main.compareDocumentPosition(navigation) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("re-syncs the compact shell from a visualViewport resize when the media change was not delivered", async () => {
+    const media = installCompactQuery(false);
+    const viewport = installVisualViewport();
+    try {
+      renderProjectDetailApp();
+      await expectPopulatedProjectDetail();
+      expect(shellLayout()).toBe("wide");
+
+      // The viewport is now narrow, but no media-change or window resize
+      // event arrives (deferred/dropped by the native host). The
+      // visualViewport signal is the page-visible viewport changing, so
+      // the shell must still switch to compact without a navigation.
+      media.setMatchesSilently(true);
+      act(() => {
+        viewport.fireResize();
+      });
+
+      await waitFor(() => expect(shellLayout()).toBe("compact"));
+      expect(
+        document.querySelector('[data-project-detail-state="populated"]'),
+      ).toBeTruthy();
+    } finally {
+      viewport.restore();
+      media.restore();
+    }
+  });
+
+  it("re-syncs the compact shell on window focus after a deferred resize", async () => {
+    const media = installCompactQuery(false);
+    try {
+      renderProjectDetailApp();
+      await expectPopulatedProjectDetail();
+      expect(shellLayout()).toBe("wide");
+
+      media.setMatchesSilently(true);
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+
+      await waitFor(() => expect(shellLayout()).toBe("compact"));
+      expect(
+        document.querySelector('[data-project-detail-state="populated"]'),
+      ).toBeTruthy();
+    } finally {
+      media.restore();
     }
   });
 });
