@@ -442,6 +442,13 @@ saved FLP plugin references.
   interval/timer is assumed; if an implementation later adds automatic refresh,
   it must remain bounded, cancellable, and reviewed for I/O/privacy impact.
 
+Skipped links/reparse-point subtrees (section 5.2) are a within-root coverage
+gap, not silent completeness: the affected root is non-authoritative for that
+refresh, so the refresh commits nothing and keeps the previous committed
+inventory and presence intact. Artifacts previously observed under a now-skipped
+subtree therefore remain present rather than being marked `missing`; absence is
+never inferred from a skipped subtree.
+
 ## 9. Explicitly out of scope
 
 - Loading, instantiating, probing, validating, or "verifying" VST2/VST3/CLAP
