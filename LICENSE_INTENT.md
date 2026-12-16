@@ -1,42 +1,51 @@
 # License and distribution intent
 
-Status: **Phase 0 decision; final product license not yet selected**
+Status: **PolyForm Noncommercial License 1.0.0 recorded on 2026-12-16; P0-C legal review remains pending before public distribution**
 
-The owner intends to release Fruitboard publicly as open source after completion.
-That intent is now partially realized: the repository has been public on GitHub
-since 2026-09-07. This is repository visibility only — the exact license and a
-public application release have not yet been approved, and the repository does
-not currently grant an open-source license. A final `LICENSE` file must not be
-added by assumption.
+On 2026-12-16 the product owner chose the **PolyForm Noncommercial License
+1.0.0** for Fruitboard. The canonical license text is committed verbatim as
+[LICENSE](LICENSE), fetched from the PolyForm Project's official plain-text
+source at
+<https://polyformproject.org/licenses/noncommercial/1.0.0.txt> (license page:
+<https://polyformproject.org/licenses/noncommercial/1.0.0>). The source code is
+public, but this is a noncommercial source-available license rather than an
+open-source license.
 
-## Product-owner direction
+## Permissions and restrictions
 
-The public open-source intention supersedes any assumption that Fruitboard must
-remain proprietary. It does not yet constitute selection of GPLv3 or another
-specific license. PyFLP is GPL-3.0 and remains blocked as an application
-dependency, bundled sidecar, installer artifact, or distributed component.
-Phase 1 may define and test the replaceable `FlpParser` interface, but it must
-not add PyFLP or package a production FLP parser. The current plan evaluates a
-bounded independent Rust parser after the filesystem-only Scanner MVP, with
-PyFLP retained as a candidate; see ROADMAP.md and ADR-002.
+PolyForm Noncommercial 1.0.0 permits:
 
-Research P0-A and P0-B/P0-G may evaluate PyFLP only under the documented
-research-fixture, privacy, and isolation rules. Research success does not grant
-permission to distribute it.
+- viewing the source code;
+- using the software for noncommercial purposes, including personal use and use
+  by charitable, educational, research, public-safety, health, environmental,
+  and government organizations as defined in the license;
+- modifying the software and making new works for noncommercial purposes;
+- distributing copies, including with changes and new works, subject to the
+  license's notice and license-text conditions.
 
-## Decision paths
+It forbids:
 
-Before any parser-backed distribution, the product owner must choose and record
-one of these paths in an amended ADR-002 after appropriate legal review:
+- commercial use;
+- selling the software or copies of it;
+- using the software in a paid application.
 
-1. adopt a GPL-compatible Fruitboard distribution model and satisfy all source,
-   notice, attribution, and corresponding-license obligations; or
-2. retain a non-GPL distribution direction and use a suitably licensed parser,
-   obtain alternative PyFLP licensing, or commission a documented clean-room
-   parser implementation that does not copy protected PyFLP code.
+This is an engineering summary of the owner's recorded choice, not legal advice;
+the [LICENSE](LICENSE) text controls.
 
-Until that decision, the conservative rule is simple: no PyFLP dependency, no
-PyFLP binary in installers or releases, and no representation that the process
-boundary removes license obligations.
+## PyFLP and parser distribution
 
-This document records engineering and distribution intent, not legal advice.
+PyFLP and pyflp-community are GPL-3.0 and remain **test-time oracles only**.
+They must never be added as an application dependency, bundled sidecar, or
+installer artifact, and must never ship in installers or any other distributed
+binary. The replaceable `FlpParser` boundary remains isolated, and any parser
+shipped with Fruitboard must be independent of PyFLP unless a separate review
+explicitly approves a different licensing path.
+
+## Pending legal review (P0-C)
+
+Recording the license choice does not by itself close gate P0-C. Before any
+public binary or installer is distributed, the pending P0-C legal review must
+confirm the license and distribution obligations, and the decision must be
+recorded in an amended ADR-002 where required. Until that review is complete,
+no public binary or installer may be distributed, and PyFLP remains excluded
+from every installer and release.
