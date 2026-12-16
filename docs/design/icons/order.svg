@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-     stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round">
+     color="#f0f0ea" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
   <style>
-    #idea:target ~ path { stroke: #f2b705 }
-    #sketch:target ~ path { stroke: #8dbbff }
-    #arrangement:target ~ path { stroke: #ff4d00 }
-    #mix:target ~ path { stroke: #35d07f }
-    #finalized:target ~ path { stroke: #b7aaff }
+    path { vector-effect: non-scaling-stroke }
+    #idea:target ~ path { stroke: #ffda63 }
+    #sketch:target ~ path { stroke: #97cbff }
+    #arrangement:target ~ path { stroke: #ff9866 }
+    #mix:target ~ path { stroke: #68e9a8 }
+    #finalized:target ~ path { stroke: #c7b5ff }
   </style>
   <view id="idea"/><view id="sketch"/><view id="arrangement"/><view id="mix"/><view id="finalized"/>
   <path d="M6.75 20.25V3.75l-5 5 M17.25 3.75v16.5l5-5"/>

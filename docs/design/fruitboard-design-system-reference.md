@@ -2,19 +2,20 @@
 
 Owner review · 2026-12-14 · drawing 001 · fb-01
 
-**Revision 002 / 2026-12-16.** Gui's owner decisions and the design definitions
+**Revision 003 / 2026-12-16.** Gui's owner decisions and the design definitions
 delegated to Astra appear beside the original proposals. Dated text takes
 precedence. It describes the target, without claiming implementation or phase
 acceptance. See the [delivery guide](../review/visual-unification-guide/README.md)
 and [drawing review](fruitboard-visual-reference.html#review).
 
 **Owner decisions DS-6b and DS-9, 2026-12-16.** One application window for v1,
-one light theme. Use a single contour in every element. Give a restrained
+dark only. The black workspace replaces the earlier light proposal. There is
+no light mode, theme selector or automatic switch. Use a single contour in
+every element. Give a restrained
 Teenage Engineering instrument face a measured blueprint edge and a projected
 3D wireframe return. Never split these into layers, finishes or modes.
 Rectangular tabs only, custom drawings only, no emoji. All app-authored copy,
-including spoken messages, is English. Preserve user text. Black figures are
-local insets. System forced colors remain supported.
+including spoken messages, is English. Preserve user text and system forced colors.
 
 **Scope correction, 2026-12-16 / DS-7a.** The original no-audio description
 below dates the sample sheet. See the [player scope](../review/phase7-player-507/README.md)
@@ -37,7 +38,7 @@ This sheet specifies the proposed design. Feature status follows the supplied br
 
 ## 1. One object, two distances
 
-From across the desk, see a pale aluminum instrument with a row of colored index tabs, one orange action and a clear tempo reading. Up close, see how it was built. A cut corner exposes a solid side wall. A dashed edge shows where the wall ends. A fine rule connects a reading to the part it describes.
+From across the desk, see a black instrument with a row of colored index tabs, one orange action and a clear tempo reading. Up close, see how it was built. A cut corner exposes a solid side wall. A dashed edge shows where the wall ends. A fine rule connects a reading to the part it describes.
 
 Draw each element once. Teenage Engineering supplies the scale and restraint, technical drawing supplies the labels and evidence, and a flat wireframe prism supplies depth. All three belong to the same object. No finish picker, wireframe mode, perspective or rotary controls.
 
@@ -69,54 +70,53 @@ On detail only, print the destination figure above each count. Hover or focus `1
 | Figure number | Reading order within the drawing. Cut the label through the top rule on a patch of the local surface. |
 | Colored fin | Identifies a destination. A stage marker identifies a Board lane. Neither proves a fact. |
 
-**Callouts.** Use one 1 px dashed leader per part, a 45° elbow and a 2 px anchor dot on the part. Set the label in 10 px mono, secondary ink on light and construction ink on black. If the line crosses other drawing detail, use a 1.5 px outlined box with a 4 px chamfer and 4 × 8 px padding. Name a real part or reading. Keep leaders clear of type and each other.
+**Callouts.** Use one 1 px dashed leader per part, a 45° elbow and a 2 px anchor dot on the part. Set the label in 10 px mono, secondary ink on panels and construction ink on black drawings. If the line crosses other drawing detail, use a 1.5 px outlined box with a 4 px chamfer and 4 × 8 px padding. Name a real part or reading. Keep leaders clear of type and each other.
 
 **Title block.** Put the figure number at top left and the drawing identity at top right. Use 10 px mono. A full drawing can read `fig. 02 · night bus`, `no. 001 · fb-01`, `scale 1:1 · unit: bars`, `rev. 2026-12-14`. State a scale only when the drawing supports it. Small sections need only their figure and name.
 
 ## 3. Color and material
 
-Use role tokens throughout. Matte Plastic controls sit in a pale enclosure. Black is the drawing surface. Keep the work area light, including when it contains a black figure. No gradient, gloss, grain, glass, translucent control or blurred control shadow.
+Use role tokens throughout. Matte controls sit on black. Raise panels and key faces with small steps in brightness and distinguish technical figures with their grid. No gradient, gloss, grain, glass, translucent control or blurred control shadow.
 
 ### 3.1 Surfaces and signals
 
-**DS-8a / Astra, 2026-12-16.** Retain the pale enclosure, ink, action triplet,
-five exact stage fills and separate black-figure inks. The four navigation
-roles below are historical. Use the six fins in 7.1. Add just one new
-destination hue, violet for Releases/Albums, to separate it from Board's orange
-and confirmed presence. Use the same roles across cards, filters and Detail.
+**DS-8a and DS-9 / 2026-12-16.** Use the six fins in §7.1 across cards,
+filters and Detail. Preserve the five Board fills in §3.2. Thin lines need
+brighter versions of those hues at small sizes. See §6 for the icon palette.
 
 | Role | Assignment | Required second cue |
 | --- | --- | --- |
-| Release, album membership | `--nav-releases #7353a6` | Sleeve or album flag and album name |
+| Release, album membership | `--nav-releases #b7aaff` | Sleeve or album flag and album name |
 | Genre, ordinary tag, custom stage, artwork frame | Inset and secondary ink, custom stage marker `#9a9a94` | Labeled group, text and ink perimeter. Keep cover pixels unmodified. |
-| Note, automation, mixer on pale panels | Keep `--color-note #b7aaff`, `--color-automation #a33d6f`, `--color-mixer #2e62d6` | Labeled marks. Mixer linework on black still uses 3.3. |
+| Note, automation, mixer on panels | `--color-note #b7aaff`, `--color-automation #ff99c6`, `--color-mixer #8dbbff` | Labeled marks. For technical figures use §3.3. |
 | Audio, timeline and analytics | Ink tracks, Library blue for measured position, action for the primary key | Elapsed time, date and event kind, or value with unit. No genre rainbow. |
 | Suggested, confirmed, unavailable | Warning, presence, missing for proven absence only | Words and outlined markers. Offline is neutral. Readiness and file presence stay separate. |
-| Warning and error copy | `#6b4500` and `#9f1d16` on surface | Named condition and recovery action |
+| Warning and error copy | `#f2b705` and `#ff8278` on surface | Named condition and recovery action |
 
-**Contrast check.** Using opaque sRGB relative luminance, ink on action is
-5.50:1, surface on action only 3.07:1. Keep ink on orange. Secondary on
-enclosure is 6.05:1. Plugin grey on surface is 2.61:1, so outline fins in ink.
-Focus blue against action is only 1.65:1. Keep a 2px light clearance around
-the key before the 3px blue ring (4.41:1 on enclosure). On black use a light
-ring, in forced colors use Highlight. Measure actual adjacent pairs at render
-time. Require 4.5:1 for text and 3:1 for meaningful edges and graphics.
+**Contrast check.** Opaque sRGB ratios are 18.36:1 for ink on black, 8.23:1
+for secondary on a key, 7.65:1 for dark type on orange and 5.74:1 for the
+grey Plugin fin on a key. A 2px dark gap separates bright faces from the
+3px focus ring (12.71:1 on black). Use Highlight in forced colors. Seams
+are decorative. Use ink or secondary for essential boundaries. Verify actual
+adjacent pairs at render time, including 4.5:1 for text and 3:1 for meaningful
+edges and graphics.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--enclosure` / `--seam` | `#e7e7e2` / `#d0d0c8` | Frame and 1 px module joints |
-| `--surface` / `--inset` | `#f6f6f2` / `#ecece6` | Working plane and recessed fields |
-| `--face` / `--wall` / `--top` | `#fbfbf8` / `#c8c8bf` / `#ffffff` | Neutral key prism |
-| `--ink` / `--secondary` | `#151513` / `#55554f` | Text, structure and secondary copy |
-| `--action` / `--action-wall` / `--action-top` | `#ff4d00` / `#d63e00` / `#ff6a2b` | Primary face, wall and top |
-| `--nav-library` / `--focus` | `#2e62d6` | Library fin and keyboard focus |
-| `--nav-project` / `--present` | `#1d9e63` | Project fin and confirmed presence |
-| `--nav-board` / `--working` | `#ff4d00` | Board fin and work in progress |
+| `--enclosure` / `--seam` | `#000000` / `#353538` | Frame and 1 px module joints |
+| `--surface` / `--inset` | `#141416` / `#0b0b0d` | Working plane and recessed fields |
+| `--face` / `--wall` / `--top` | `#202023` / `#45454b` / `#606067` | Neutral key prism |
+| `--ink` / `--secondary` | `#f0f0ea` / `#b9b9b0` | Text, structure and secondary copy |
+| `--on-accent` | `#101012` | Labels and glyphs on orange, yellow and reverse faces |
+| `--action` / `--action-wall` / `--action-top` | `#ff804d` / `#c34b1b` / `#ffab85` | Primary face, wall and top |
+| `--nav-library` / `--focus` | `#8dbbff` / `#9dceff` | Library fin and keyboard focus |
+| `--nav-home` / `--present` | `#50daa0` | Home fin and confirmed presence |
+| `--nav-board` / `--working` | `#ff804d` | Board fin and work in progress |
 | `--nav-plugins` | `#9a9a94` | Plugins fin |
-| `--warning` / `--missing` | `#f2b705` / `#e0311d` | Concept or warning fill and missing markers |
-| `--reverse` / `--reverse-wall` / `--reverse-top` | `#151513` / `#0d0d0c` / `#55554f` | Selected key or transport face, wall and top |
+| `--warning` / `--missing` | `#f2b705` / `#ff8278` | Concept or warning fill and missing markers |
+| `--reverse` / `--reverse-wall` / `--reverse-top` | `#f0f0ea` / `#000000` / `#b9b9b0` | Selected key or transport face, wall and top |
 
-Use ink text on orange, yellow and pale faces, surface text on reverse faces. Pair every status color with words or a distinct mark. Keep small missing counts in ink next to a red mark. Focus is a 3 px solid `--focus` outline, offset 2 px.
+Use light ink on dark faces and `--on-accent` on bright faces. Pair every status color with words or a distinct mark. Keep small missing counts in ink next to a red mark.
 
 ### 3.2 Board stages
 
@@ -134,13 +134,13 @@ Use the color on the lane edge and its marker. Keep the name in ink. Sketch and 
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--drawing` / `--drawing-ink` / `--drawing-note` | `#0d0d0c` / `#f0f0ea` / `#a9a9a0` | Ground, linework and captions |
-| `--drawing-header` / `--figure` | `#ff6a2b` / `#f2b705` | Header strip and figure number |
-| `--reading` / `--construction` | `#2fbf82` / `#6fd8d8` | Data and wireframe leaders |
-| `--playlist` / `--rack` / `--mixer` | `#2fbf82` / `#5b8cff` / `#ff6a2b` | Project linework |
+| `--drawing` / `--drawing-ink` / `--drawing-note` | `#000000` / `#f0f0ea` / `#b9b9b0` | Ground, linework and captions |
+| `--drawing-header` / `--figure` | `#ff804d` / `#f2b705` | Header text and figure number on black |
+| `--reading` / `--construction` | `#7fd08a` / `#6fd8d8` | Data and wireframe leaders |
+| `--playlist` / `--rack` / `--mixer` | `#2fbf82` / `#8dbbff` / `#ff804d` | Project linework |
 | `--display` / `--phosphor` | `#101010` / `#7fd08a` | Recessed readout table only |
 
-Confine the NERV console language to black drawings. Use mono readings, horizontal scanlines at 6% behind the marks, a 28 px white grid at 5.5% and 1 px construction guides in drawing ink at 45%, dash pattern `4 5`. Cyan marks construction only. Keep figure numbers yellow even inside an orange header.
+Confine the NERV console language to technical drawings. Use mono readings, horizontal scanlines at 6% behind the marks, a 28 px white grid at 5.5% and 1 px construction guides in drawing ink at 45%, dash pattern `4 5`. Cyan marks construction only. Put yellow figure numbers beside orange titles on black.
 
 ## 4. Construction and motion
 
@@ -283,24 +283,29 @@ Use existing add, previous, next, up/down, search, back and history drawings
 for shared actions. Use words alone for save, cancel, remove cover, unarchive,
 validation, counts and time. Avoid separate glyphs for every status.
 
-**DS-7a and DS-8a / revised drawing rules, 2026-12-16.** Use a single solid
-0.5-unit stroke on `0 0 24 24` with round caps and joins. This scales to
-one third of a CSS pixel at 16px and two thirds at 32px. Leave the interior
-open. Let one fold, sloping edge or curved overlap show depth where useful.
-For instance, the two slanted planes are the pause bars. Omit dots, dashes,
-hidden edges, fills and ornamental ticks throughout the icons and identity.
-Keep the label visible and mark adjacent images decorative. Avoid stock
-glyphs, emoji and borrowed logos.
+**DS-7a and DS-8a / dark drawings, 2026-12-16.** Keep the 32 redo #2 paths,
+24-unit grid, round caps and joins. The original half-unit line shrank to a
+third of a pixel at 16px. Use a solid 1.25px stroke with `non-scaling-stroke`
+at both 16 and 32px, including the color variants. Use the same treatment on
+the six tab glyphs. Leave the interior open. Keep the label visible and the
+image decorative. No dotted details, stock glyphs, emoji or borrowed logos.
 
-Each control has one path. The plain filename uses monochrome `currentColor`.
-For color, append the stage fragment to the image URL, for example
-`icons/play.svg#mix`. The SVG selects a stroke without changing the shape.
-All 32 support Idea gold (`#idea`, `#f2b705`), Sketch blue (`#sketch`, `#8dbbff`),
-Arrangement orange (`#arrangement`, `#ff4d00`), Mix green (`#mix`, `#35d07f`)
-and Finalized violet (`#finalized`, `#b7aaff`). Compare ink on a pale face
-with two color options per row on drawing black. The hues demonstrate the
-palette and convey no project state. Check the labels and actual rendered
-edges again before integration, especially at 16px and in forced colors.
+Each control has one path. A plain image URL defaults to light ink
+(`#f0f0ea`) on black. To change its color, append the fragment to the SVG
+filename, for example `icons/play.svg#mix`. For an inline glyph on a bright
+key use `--on-accent`. Keep the control name visible in forced colors.
+
+| Fragment | Line color | Contrast on black |
+| --- | --- | --- |
+| `#idea` | Gold `#ffda63` | 15.46:1 |
+| `#sketch` | Blue `#97cbff` | 12.30:1 |
+| `#arrangement` | Orange `#ff9866` | 9.94:1 |
+| `#mix` | Green `#68e9a8` | 13.81:1 |
+| `#finalized` | Violet `#c7b5ff` | 11.48:1 |
+
+Each printed row shows ink and two colors. The colors demonstrate options
+without assigning project state. The table measures solid paint. Check
+antialiased edges at actual size, especially at 16px.
 
 The table below records the original sheet's glyphs. Its weights and fills
 are historical. Use the revised rules above for the review drawings.
@@ -332,12 +337,12 @@ semantics for routes.
 
 | Index | Destination | Subtitle and fin | Opens |
 | --- | --- | --- | --- |
-| 01 | Library | collection / `--nav-library #2e62d6` | Root-scoped browser |
-| 02 | Home | activity / `--nav-home #1d9e63` | Setup, resume links and LP-4 feed |
+| 01 | Library | collection / `--nav-library #8dbbff` | Root-scoped browser |
+| 02 | Home | activity / `--nav-home #50daa0` | Setup, resume links and LP-4 feed |
 | 03 | Plugin | explorer / `--nav-plugins #9a9a94` | Expanded saved Explorer using the selected Library root and existing subview |
-| 04 | Board | production / `--nav-board #ff4d00` | Workflow lanes |
-| 05 | Preferences | setup / `--nav-preferences #55554f` | In-window settings page |
-| 06 | Releases/Albums | sequence / `--nav-releases #7353a6` | RL-1 album index and ordered detail |
+| 04 | Board | production / `--nav-board #ff804d` | Workflow lanes |
+| 05 | Preferences | setup / `--nav-preferences #b9b9b0` | In-window settings page |
+| 06 | Releases/Albums | sequence / `--nav-releases #b7aaff` | RL-1 album index and ordered detail |
 
 Use lowercase display labels per section 5. Keep `releases/albums` one link,
 wrapping after the slash. Detail is contextual. Keep its origin current and
@@ -362,7 +367,7 @@ Use a 158 px rail with fruit and wordmark, then 44 px minimum keys with 13.5 px/
 
 ### 7.3 Actions
 
-Use 40 px minimum height, 16 px horizontal padding, 2 px outline and 8 px icon gap. Reserve action fill for one primary task per view, such as `scan now` or `add folder`. Use neutral for paging and verification, reverse for the silent playhead. On primary hover brighten the top to `--action-hover-top` (`#ff7a3d`). Keep the front fill steady. Disable scan and verify during work and show `scanning…` or `verifying…` with a separate orange LED blinking at 1 s `steps(2)` per §8.2.
+Use 40 px minimum height, 16 px horizontal padding, 2 px outline and 8 px icon gap. Reserve action fill for one primary task per view, such as `scan now` or `add folder`. Use neutral for paging and verification, reverse for the silent playhead. On primary hover brighten the top to `--action-hover-top` (`#ffc8ad`). Keep the front fill steady. Disable scan and verify during work and show `scanning…` or `verifying…` with a separate orange LED blinking at 1 s `steps(2)` per §8.2.
 
 ### 7.4 Chassis key specimen
 
@@ -382,7 +387,7 @@ The Preferences keyboard guide reflects implemented commands and native
 control behavior. Static key faces below cannot define bindings.
 
 - **Chips** use 38 px minimum height, 16 px horizontal padding, 2 px outline and `aria-pressed`. Use for all/present/missing, pattern selection and startup choice. Joined segments share a 2 px outline and dividers, 36 px minimum height, 12 px/550 type and 0.08em tracking.
-- **Root switch** uses a 54 × 30 px track, 2 px outline and 22 px ink thumb. Hover strengthens the outline from secondary to ink. Press toggles `aria-checked`. On moves the white thumb right over presence fill. Use `role="switch"` and the root name. The entire Switch Field activates once.
+- **Root switch** uses a 54 × 30 px track, 2 px outline and 22 px ink thumb. Hover strengthens the outline from secondary to ink. Press toggles `aria-checked`. On moves a dark thumb right over presence fill. Use `role="switch"` and the root name. The entire Switch Field activates once.
 - **Rocker** uses a 54 × 30 px split key with 2 px outline. Press either side to sink it and raise the other. Use for hardware binary choices such as missing-only. Name both positions and expose the checked state.
 - **Search and sort** use recessed 42 px minimum fields with 2 px secondary outlines that turn ink on hover. Press focuses search or opens sort. Use a secondary placeholder, 13.5 px/550 select text and the shared focus ring. Sort by most recent, name a–z, path, largest or oldest.
 - **Settings** occupy one inset row each, name first, value last, 1 px seam between rows. Parameter supports type, step and scrub with units and precision. Slider fills to value and supports horizontal drag and arrow steps. Choice sinks the selected segment. Switch toggles across the row. Select opens a menu. Use input states for editable surfaces and shallow key states for pressable parts. Never make a saved project fact settable.
@@ -415,11 +420,11 @@ Center a 19 px title and 15 px explanation in an empty list. Below results, show
 
 Group working LED (§8.2), 13 px status, 12 px secondary counts, meter and scan action in a 2 px inset frame. During scan, blink at 1 s `steps(2)`, update counts and disable the action. Completion holds green and fills the meter.
 
-Use 18 segments 14 px tall, 3 px gaps, ink at 14% when off, presence fill when lit and action fill for the final three hot segments. On falling levels, hold the highest segment for 1.5 s with a 2 px marker in its color and a 1 px dashed tick above, then drop to the real level. Omit peak hold on Board progress.
+Use 18 segments 14 px tall, 3 px gaps, wall fill when off, presence fill when lit and action fill for the final three hot segments. On falling levels, hold the highest segment for 1.5 s with a 2 px marker in its color and a 1 px dashed tick above, then drop to the real level. Omit peak hold on Board progress.
 
 ### 8.5 Tempo and facts
 
-Set a 76 px fixed-width mono reading beneath `base tempo` with its unit and seal. Keep the digit slots stable. Use action fill, ink type, 2 px ink outline, 13 px radius, hard shadow `0 4px 0`, 24 px grid in white at 16% and a cropped white circle at top right. Keep grid and circle clear of numerals.
+Set a 76 px fixed-width mono reading beneath `base tempo` with its unit and seal. Keep the digit slots stable. Use action fill, `--on-accent` type, 2 px ink outline, 13 px radius, hard shadow `0 4px 0`, 24 px grid in white at 16% and a cropped white circle at top right. Keep grid and circle clear of numerals.
 
 Share one 2 px fact frame. Pair each 10.5 px key with its seal, 23 px value and optional 12.5 px unit. Show FL version in 17 px mono, channels, patterns, mixer inserts, automation clips and points, time in FL, span, duration and creation date. Span and duration are inferred. Bind every other seal to actual evidence.
 
@@ -441,7 +446,7 @@ Use 16 × 20 px padding, a panel title and optional count. Punch the figure labe
 
 ### 8.8 Pattern preview
 
-Show pattern choices above four rows of 16 steps. Use a 64 px label column, 11 px/550 labels tracked 0.10em, 26 px cells and 4 px gaps. Off is ink at 12%, every fourth at 22%. Lit kick, snare, hat and bass use action, Library, warning and presence fills respectively. Hover outlines the cell in secondary ink. Focus uses §4.4. The playhead is a 2.5 px inset ink ring. Disable its clock when tempo is unavailable.
+Show pattern choices above four rows of 16 steps. Use a 64 px label column, 11 px/550 labels tracked 0.10em, 26 px cells and 4 px gaps. Empty cells use wall fill and every fourth uses top fill. Lit kick, snare, hat and bass use action, Library, warning and presence fills respectively. Hover outlines the cell in secondary ink. Focus uses §4.4. Use a 2.5 px inset playhead ring in ink on empty cells or `--on-accent` on lit cells. Disable its clock when tempo is unavailable.
 
 Play and stop move only the visual cursor. Click or Space toggles a step on a **preview copy**. Arrows move focus. Capture the pointer on press, toggle the first cell and paint its resulting state across each entered cell in that row. Ignore vertical crossings. Keep the clock running and show painted steps on the next pass. Release retains the preview locally. Mark it `preview · inferred` from the first change. Escape or `discard preview` restores the saved pattern and its original seals. Never write back.
 
@@ -475,25 +480,26 @@ For a control specimen, separate face, wall, shadow, construction copy and dimen
 
 ## 9. Screen composition
 
-**DS-8b / owner redesign mandate, 2026-12-16.** Retire the colorful Split
-Fruit direction for the installed app. Astra's new
-[master](identity/fruitboard.svg) and [small-size drawing](identity/fruitboard-small.svg)
-share the 24-unit grid and 0.5-unit stroke. A single green leaf meets the
-violet fruit. One sloping arc describes the front of the fruit at 16, 20 and
-24px. The master adds a curved meridian from 32px up. Use Finalized violet
-and Mix green on drawing black, or append `#mono` to either filename for
-ink on a pale surface. Neither color indicates a project stage here.
+**DS-8b / owner choice, 2026-12-16.** Use the original
+[navy and orange app icon](identity/fruitboard-small.svg) at every size.
+This is the unmodified 16-unit SVG from `7455c957`, also shown at 16, 20
+and 24px in the earlier `450e0055` print. Its navy outline, two curved
+meridians, leaf, orange band and round-ended ticks use one 0.9-unit stroke.
+The review sheet puts a porcelain backing (`#f6f6f2`) behind the transparent
+artwork so the navy stays visible on black. The backing belongs to the
+specimen. Keep it outside the SVG.
 
-After Gui's DS-7b review, use both optical sizes for the appropriate ICO
-entries and PNGs, including 48 and 256px. Check the installed shortcut,
-Explorer, taskbar and window at native sizes and Windows scaling before
-release. This drawing handoff leaves the packaged icon unchanged.
+Gui's visual sign-off gates review. After sign-off, verify the backing and
+legibility in ICO entries and PNGs, including 48 and 256px, and on the
+installed shortcut, Explorer, taskbar and window at native sizes and Windows
+scaling. This handoff leaves the packaged Split Fruit icon unchanged.
 
 **DS-8c / Astra, 2026-12-16.** See the
-[live-text lockup](fruitboard-visual-reference.html#review). Align a 32px
-master, lowercase `fruitboard` in Archivo 22/450 at -0.04em and `fb-01` in
-Plex Mono 12/500 on center, with 8px gaps and 8px clear space. On drawing
-black use drawing ink for `fruit`, Finalized violet for `board` and Mix green
+[live-text lockup](fruitboard-visual-reference.html#review). Retain the separate
+[redo #2 wordmark fruit](identity/fruitboard.svg) with its 0.5-unit line.
+Align the 32px mark, lowercase `fruitboard` in Archivo 22/450 at -0.04em and `fb-01` in
+Plex Mono 12/500 on center, with 8px gaps and 8px clear space. On the original
+`#0d0d0c` ground use drawing ink for `fruit`, Finalized violet (`#b7aaff`) for `board` and Mix green (`#35d07f`)
 for the model suffix. Keep the name together as a single word.
 Keep actual version and connection text separate. On narrow layouts wrap
 the suffix first, then the name as a unit. No ellipsis or duplicate Home
@@ -606,9 +612,9 @@ The brief identifies four existing areas. Library maps to the browser, Project d
 
 ### Four design departures
 
-1. Replaced finish switching and layered revisions with one pale enclosure and black figures to keep the drawing distinct from the workspace.
+1. Replaced finish switching with one enclosure. The December 16 DS-9 revision sets a black workspace throughout.
 2. Carried a single project strip through three views and linked counts to figures to preserve recognition and shorten navigation.
-3. Used ink on orange and available mono weights for large readings to improve legibility and avoid unsupported font weights.
+3. Used dark type on orange and available mono weights for large readings to improve legibility and avoid unsupported font weights.
 4. Moved rulers and exploded controls into specimens, simplified tab selection and kept live measurements on the drawing to protect working space.
 
 ### Seven inspection items addressed in the specification
