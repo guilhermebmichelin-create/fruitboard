@@ -1,12 +1,14 @@
 # PP-3 slice 4 design: richer arrangements and duration
 
 Status: **Spec for review; no parser implementation and no new fixture
-approval.** This is PP-3 slice 4 of the owner-ordered list recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): 1. automation targets/curves/placement, 2. MIDI summaries,
-3. mixer effects/routing/nested plugins, 4. richer arrangements/duration,
-5. generator names for other eras. One field-backed slice at a time with
-preregistered genuine fixtures. Planning source: `35ce6c05`.
+approval.** This is PP-3 slice 4 of the owner-ordered list set on the
+2026-12-16 11:47 BRT voice call and recorded in the pending owner-decisions
+packet ([PR #545](https://github.com/guilhermebmichelin-create/fruitboard/pull/545),
+`docs/review/owner-decisions-20261216.md`, not yet merged on main):
+1. automation targets/curves/placement, 2. MIDI summaries, 3. mixer
+effects/routing/nested plugins, 4. richer arrangements/duration, 5. generator
+names for other eras. One field-backed slice at a time with preregistered
+genuine fixtures. Planning source: `35ce6c05`.
 Related issue: [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399).
 Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliability.md),
 [gap ledger](../flp-intelligence-readiness/gap-ledger.md) (G3/G6),
@@ -108,8 +110,10 @@ the current arrangement, how audio-clip records are framed, how tempo or
 meter changes are stored, or how track tokens map to normalized track
 numbers. No multi-arrangement, audio-clip, tempo-change, or alternate-meter
 byte has GUI-registered ground truth in the current corpus. A controlled
-per-shape differential is required before any extraction, and rendered
-seconds stay out of scope until their own gate qualifies them.
+per-shape differential (a positive pattern-only multi-arrangement fixture
+plus separate audio, tempo and meter refusal controls) is required before
+any extraction, and rendered seconds stay out of scope until their own gate
+qualifies them.
 
 ### Current span baseline (qualified narrow layout only)
 
@@ -181,9 +185,12 @@ re-search is authorized by this PR.
 1. Require the qualified profile before any arrangement or duration value:
    exact build `26.1.0.5530`, FL2026 era, header format 0, header PPQ 96,
    single complete channel section with header channel-count agreement,
-   unique saved IDs, and the demonstrated single-arrangement ordering for
-   the studied layout. Any deviation yields `unsupported` with a fixed
-   reason; basic metadata stays readable. Other builds and eras yield
+   unique saved IDs, and a layout demonstrated by an approved fixture. The
+   existing corpus qualifies only the single-arrangement ordering; the
+   two-pattern-arrangement layout is recognized only after its separate
+   positive fixture in `fixture-plan.md` passes that gate. Any unqualified
+   or deviating layout yields `unsupported` with a fixed reason; basic
+   metadata stays readable. Other builds and eras yield
    `ARRANGEMENT_DETAILS_UNVERIFIED_BUILD` without guessing.
 2. Summaries report per-arrangement raw endpoints and explicitly estimated
    bars and nominal seconds only. Clip interiors (audio bytes, automation
@@ -192,13 +199,13 @@ re-search is authorized by this PR.
    reviewed per-blob and total ceilings; their bytes are never decoded,
    displayed, logged or synced.
 3. Ordinary pattern clips are the only span inputs. A scope containing any
-   unqualified record kind (audio clip, unknown clip kind, second
-   arrangement payload, tempo or meter change, unfamiliar track token or
-   reference) reports that scope as `unsupported`, while qualified sibling
-   scopes and existing pattern metadata remain independently available. No
-   partial numeric summary is ever emitted for a refused scope. The maximum
-   endpoint rule is preserved: the span is the greatest start plus length,
-   never the sum of lengths.
+   unqualified record kind (audio clip, unknown clip kind, an arrangement
+   payload outside the qualified single- or two-arrangement layout, tempo or
+   meter change, unfamiliar track token or reference) reports that scope as
+   `unsupported`, while qualified sibling scopes and existing pattern
+   metadata remain independently available. No partial numeric summary is
+   ever emitted for a refused scope. The maximum endpoint rule is preserved:
+   the span is the greatest start plus length, never the sum of lengths.
 4. Zero requires a complete recognized empty-arrangement rule in a
    qualified layout (its own gate, not claimed here), never an absent
    record, an empty Playlist alone, ambiguity or bounds exhaustion. An
@@ -207,10 +214,13 @@ re-search is authorized by this PR.
    extracted zero.
 5. Effective duration defaults to the GUI current arrangement when the gate
    qualifies a current-arrangement marker; otherwise it uses the longest
-   non-empty arrangement when exactly one maximum exists. Ties, unknown
-   current markers and empty-only sets stay explicitly unknown with fixed
-   reasons. A later manual override is out of scope here and must never be
-   stored as an extracted value.
+   non-empty arrangement when exactly one maximum exists. A current selection
+   backed by a qualified stored marker is `extracted`; a longest-extent
+   fallback is `inferred` with method `longest-non-empty-arrangement-fallback`
+   and `low` confidence, never sealed as extracted. Ties, unknown current
+   markers and empty-only sets stay explicitly unknown with fixed reasons. A
+   later manual override is out of scope here and must never be stored as an
+   extracted value.
 6. Fail soft throughout: unknown events skipped by checked length; one
    contradictory or invalid occurrence poisons only its field, never the
    whole file; older snapshots without the new field stay missing-result,
@@ -228,7 +238,9 @@ Example shape only (constructed, not observed; counts illustrative):
 
 ```json
 {
-  "status": "extracted",
+  "status": "inferred",
+  "method": "arrangement-pattern-span-summary",
+  "confidence": "low",
   "coverage": "stored-arrangement-pattern-spans",
   "value": {
     "arrangements": [
@@ -236,19 +248,42 @@ Example shape only (constructed, not observed; counts illustrative):
         "arrangementIndex": 0,
         "isCurrent": { "status": "unavailable", "reason": "ARRANGEMENT_CURRENT_UNVERIFIED" },
         "patternEndTick": { "status": "extracted", "value": 1536 },
-        "spanBars": { "status": "extracted", "value": 4.0 },
-        "nominalSeconds": { "status": "extracted", "value": 7.385 }
+        "spanBars": {
+          "status": "inferred",
+          "value": 4.0,
+          "method": "pattern-clip-span-at-verified-meter",
+          "confidence": "low"
+        },
+        "nominalSeconds": {
+          "status": "inferred",
+          "value": 7.385,
+          "method": "constant-base-tempo-over-pattern-clips",
+          "confidence": "low",
+          "assumptions": ["tempo remains at base BPM", "only verified pattern clips define span"]
+        }
       }
     ],
-    "effective": { "status": "extracted", "value": { "arrangementIndex": 0 } }
+    "effective": {
+      "status": "inferred",
+      "value": { "arrangementIndex": 0 },
+      "method": "longest-non-empty-arrangement-fallback",
+      "confidence": "low"
+    }
   }
 }
 ```
 
-Decoded audio lengths, tempo curves, meter-change positions, marker-bound
-sections, muted-clip filtering, tail estimates, per-track bindings, stable
-cross-edit arrangement IDs and rendered song seconds are explicitly
-**absent** from this shape until their own gate qualifies them. The
+The outer summary is `inferred` because it contains estimated fields, while
+each nested field keeps its own provenance: `patternEndTick` stays
+`extracted`, `spanBars` and `nominalSeconds` are `inferred` with explicit
+methods, `isCurrent` stays `unavailable` while unverified, and a
+longest-extent fallback for `effective` is `inferred` rather than an
+extracted current-arrangement marker. When the gate qualifies a stored
+current-arrangement marker, `effective` is `extracted` with that marker
+instead. Decoded audio lengths, tempo curves, meter-change positions,
+marker-bound sections, muted-clip filtering, tail estimates, per-track
+bindings, stable cross-edit arrangement IDs and rendered song seconds are
+explicitly **absent** from this shape until their own gate qualifies them. The
 fixed-reason table (final codes at implementation review) must at least
 distinguish: unverified build or era, unverified arrangement layout,
 unverified current-arrangement marker, unverified clip kind, unverified
@@ -275,10 +310,10 @@ is not a persistent cross-save identity.
    with reviewed signatures and count bounds, opaque audio and tempo
    handling, explicit current-arrangement handling, and explicit empty-set
    handling. Constructed rejection cases cover missing, duplicate and
-   orphan records, second arrangement payloads, audio and unknown clip
-   kinds, tempo or meter changes, unfamiliar track tokens and references,
-   contradictory lengths and references, arithmetic and aggregate bounds,
-   unknown record kinds, and zero-on-absent-data refusal.
+   orphan records, unqualified additional arrangement payloads, audio and
+   unknown clip kinds, tempo or meter changes, unfamiliar track tokens and
+   references, contradictory lengths and references, arithmetic and
+   aggregate bounds, unknown record kinds, and zero-on-absent-data refusal.
 4. No-guess contract: unfamiliar, ambiguous, truncated or mixed layouts
    yield `unsupported` or `unavailable` with fixed reasons; absent records
    never become zero; older results are never rewritten; text is never
@@ -296,17 +331,20 @@ is not a persistent cross-save identity.
 - A purpose-built synthetic project saved through the matching installed
   FL Studio GUI from an approved baseline copy, at a preregistered tempo
   and PPQ, with only empty built-in Samplers plus the studied arrangement
-  variation (a second pattern arrangement, a second arrangement payload, an
-  audio-clip placement, a tempo change, or an alternate meter where the
-  build GUI can demonstrate it). No personal project, imported audio or
-  sample, external plugin, recording, playback, artwork, comment or
+  variation. A fixture isolates one registered variation: a positive
+  multi-arrangement fixture uses two pattern-only arrangements with distinct
+  endpoints and no audio clip, tempo change or meter change; audio-clip,
+  tempo-change and alternate-meter cases each use their own separate control
+  where the build GUI can demonstrate them. No personal project, imported
+  audio or sample, external plugin, recording, playback, artwork, comment or
   Playlist content beyond the registered arrangement facts.
 - Preregistered before creation: intended GUI construction, expected
   arrangement count and current arrangement, expected per-arrangement
   pattern placements with bar and beat readouts, the exact audio or tempo
-  or meter gesture used, and the expected raw endpoints. GUI facts
-  recorded before saving and before any byte inspection; parser or oracle
-  output never sets expectations.
+  or meter gesture for a refusal control (none for the pattern-only positive
+  fixture), and the expected raw endpoints. GUI facts recorded before saving
+  and before any byte inspection; parser or oracle output never sets
+  expectations.
 - Reopened in the matching build without saving or playback with all
   registered facts and hashes unchanged; sanitation removes only the
   narrow registration event plus framing with FLdt correction (16 payload
@@ -355,20 +393,31 @@ meter change; no second arrangement payload; no current-arrangement byte;
 no alternate meter; no extracted-zero semantics. They supply framing,
 distinction and refusal controls, not the slice-4 grammar.
 
-Still needed (pending the separate FL20 through FL23 owner-inventory
-thread; do not re-search the PC for `.flp` files): per era that supports
-Playlist arrangements (at minimum FL20, FL21 through FL23 and FL2024
-through FL2025 representatives, plus any second 26.x representative the
-inventory surfaces), one arrangement-varied genuine save (two pattern
-arrangements with distinct placements, one audio-clip placement where the
-GUI can demonstrate it, one tempo change, one alternate meter) plus one
-untouched-arrangement control, each under the same genuine-fixture rules.
-The inventory reported 2,938 owner files with FL20 632, FL21 853, FL2024
-675, FL2025 455, FL2026 289 and FL12 34, and no FL22 or FL23 saves because
-Image-Line skipped those numbers. Era representatives inherit era framing
-for event 172, text and playlist stride but gain no field support until
-their own per-field gate passes. No era fixture is claimed, preregistered
-by hash, or approved by this PR.
+The separate positive multi-arrangement fixture is required before any
+multi-arrangement extraction: in the initial qualified profile
+(`26.1.0.5530`, FL2026, format 0, 96 PPQ, 4/4, one constant base tempo) it
+uses two pattern-only arrangements with distinct endpoints and a
+GUI-recorded current arrangement, with no audio clip, tempo change or meter
+change. Its preregistered recipe is in the [fixture gate](fixture-plan.md);
+no file is generated, hashed or approved by this PR. Audio-clip placement,
+tempo-change and alternate-meter cases are separate refusal controls, never
+bundled into the positive multi-arrangement save.
+
+Still needed for later era expansion (pending the separate FL20 through FL23
+owner-inventory thread; do not re-search the PC for `.flp` files): per era
+that supports Playlist arrangements (at minimum FL20, FL21 through FL23 and
+FL2024 through FL2025 representatives, plus any second 26.x representative
+the inventory surfaces), one positive multi-arrangement pattern-only save
+(two pattern-only arrangements with distinct placements, constant tempo,
+4/4, and a GUI-recorded current arrangement), one untouched-arrangement
+control, and separate audio-clip, tempo-change and alternate-meter refusal
+controls, each under the same genuine-fixture rules. The inventory reported
+2,938 owner files with FL20 632, FL21 853, FL2024 675, FL2025 455, FL2026
+289 and FL12 34, and no FL22 or FL23 saves because Image-Line skipped those
+numbers. Era representatives inherit era framing for event 172, text and
+playlist stride but gain no field support until their own per-field gate
+passes. No era fixture is claimed, preregistered by hash, or approved by
+this PR.
 
 ## Privacy-approval step for this field
 
@@ -380,7 +429,8 @@ approval of those exact bytes, and only then a focused corpus PR that
 force-adds the named FLPs, updates the manifest and the privacy allowlist,
 and passes privacy review with unchanged existing hashes. Arrangement
 fixtures additionally record the exact arrangement gestures, placement
-readouts, audio or tempo or meter inputs and the expected raw endpoints in
-the approval packet. Personal production projects are never CI fixtures
+readouts, the one audio or tempo or meter input for a refusal control (none
+for the pattern-only positive fixture) and the expected raw endpoints in the
+approval packet. Personal production projects are never CI fixtures
 unless the owner explicitly approves a minimized or sanitized derivative in
 writing.

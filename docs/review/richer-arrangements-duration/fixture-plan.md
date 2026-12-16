@@ -69,7 +69,7 @@ that bound the distinction controls:
 - `fixtures/parser-corpus/fl2026-automation-expectations.json` (5,942
   bytes, `f59bee2a0f2860cb5fc1739b7381113c2eb0db6d6aec5dc4b3356c1f972b64a9`).
 - `fixtures/parser-corpus/cross-build-399-expectations.json` (4,063 bytes,
-  `34f062c9dab1f45238b3e633c78ba2d5a4f7832c133c63c78bcd0c9dd19386c0`).
+  `34f062c9dab1f45238a4f81543e633c78ba8022d9aaf300197ddda93512386c0`).
 
 These candidates cover: the single verified four-record arrangement with
 its 1536-tick endpoint and constant-tempo nominal math; empty-arrangement
@@ -81,7 +81,54 @@ and two-build era-framing context with tempo pairs and GUI-only routing.
 They do **not** cover: any second arrangement payload, any current
 arrangement marker, any audio clip, any tempo or meter change, any
 alternate meter, any track-token normalization, any tail or marker or mute
-rule, other builds or eras or PPQ values, or extracted-zero semantics.
+rule, other builds or eras or PPQ values, or extracted-zero semantics. They
+therefore cannot qualify the slice-4 multi-arrangement grammar; that needs
+a separate positive fixture below.
+
+## Required first-qualification fixtures (not generated or approved here)
+
+Preregistered recipe for the initial qualified profile: saved build
+`26.1.0.5530`, FL2026 era, header format 0, 96 PPQ, 4/4 meter, one constant
+base tempo. All fixtures use only empty built-in Samplers and an approved
+baseline copy, and follow the genuine-fixture and approval sequence below.
+
+- **P1 positive multi-arrangement span fixture (required; unnamed pending
+  approval packet):** two pattern-only arrangements with distinct endpoints
+  and a GUI-recorded current arrangement; no audio clip, no tempo change, no
+  meter change, no unqualified payload. Expected raw endpoints, arrangement
+  count and current arrangement are recorded from the matching-build GUI
+  before saving and before any byte inspection. Make the current arrangement
+  the shorter one so current-marker selection and longest-extent fallback are
+  distinguishable. Expected result: per-arrangement `patternEndTick`
+  `extracted`; `spanBars` and `nominalSeconds` `inferred`/`low` with their
+  methods; and `effective` selected from the qualified current arrangement
+  only if a stored current-arrangement marker qualifies, otherwise the
+  longest-extent fallback stays `inferred`/`low` with its method. This is the
+  only fixture allowed to qualify the two-arrangement layout, and it must
+  pass before extraction accepts that layout.
+- **R1 audio-clip control (separate refusal control):** one audio-clip
+  placement in an otherwise qualified single-arrangement profile, with no
+  second arrangement, tempo change or meter change; expected `unsupported`
+  for the affected scope with no partial numeric summary.
+- **R2 tempo-change control (separate refusal control):** one tempo change in
+  an otherwise qualified single-arrangement profile, with no audio clip,
+  second arrangement or meter change; expected raw tick endpoint available
+  and nominal conversion `unsupported`/`unavailable` with no partial numeric
+  summary for the refused scope.
+- **R3 alternate-meter control (separate refusal control):** one alternate
+  meter in an otherwise qualified single-arrangement profile, with no audio
+  clip, second arrangement or tempo change; expected bars/nominal conversion
+  `unsupported` with no partial numeric summary for the refused scope.
+- Each recipe preregisters the exact arrangement gestures, placement
+  readouts, the one audio or tempo or meter input for a control (none for P1)
+  and expected raw endpoints before creation or byte inspection. Keep the
+  positive P1 fixture free of refusal triggers; do not bundle audio, tempo or
+  meter changes into it.
+
+No filename, hash, byte size or expectation for P1 or R1-R3 is preregistered
+by this PR, and none is approved until its own exact approval packet. Do not
+fabricate them from another build, from oracle agreement, or from personal
+production projects.
 
 ## Still-needed era fixtures (pending inventory, not preregistered here)
 
@@ -94,13 +141,15 @@ design PR), each under the genuine-fixture rules in the parent design:
 
 - Per era that supports Playlist arrangements (at minimum FL20, FL21
   through FL23 and FL2024 through FL2025 representatives, plus any second
-  26.x representative the inventory surfaces): one arrangement-varied
-  genuine save (two pattern arrangements with distinct placements, one
-  audio-clip placement where the GUI can demonstrate it, one tempo change,
-  one alternate meter) plus one untouched-arrangement control.
+  26.x representative the inventory surfaces): one positive multi-arrangement
+  pattern-only save (two pattern-only arrangements with distinct placements,
+  constant tempo, 4/4, and a GUI-recorded current arrangement), one
+  untouched-arrangement control, and separate audio-clip, tempo-change and
+  alternate-meter refusal controls.
 - Each recipe preregisters the exact arrangement gestures, placement
-  readouts, audio or tempo or meter inputs and expected raw endpoints
-  before creation or byte inspection.
+  readouts, the one audio or tempo or meter input for a control (none for the
+  positive multi-arrangement save) and expected raw endpoints before creation
+  or byte inspection.
 - Each fixture needs its own exact approval; era framing never inherits
   field support.
 
@@ -112,13 +161,15 @@ agreement, or from personal production projects.
 
 1. Preregister the recipe privately (baseline copy, exact build, tempo and
    PPQ, arrangement count and current arrangement, placements with bar and
-   beat readouts, audio or tempo or meter gestures, expected raw endpoints)
-   before creation or byte inspection. Record the matching FL Studio
-   executable and build provenance privately.
+   beat readouts, the one audio or tempo or meter gesture for a refusal
+   control or none for the pattern-only positive fixture, expected raw
+   endpoints) before creation or byte inspection. Record the matching FL
+   Studio executable and build provenance privately.
 2. Save once through the matching GUI; record GUI facts (arrangement names
    and order, current arrangement, pattern placements per arrangement,
-   audio lane readouts, tempo and meter readouts, PPQ) before saving and
-   before any byte or parser or oracle inspection. Do not play the project.
+   audio lane readouts where a control uses audio, tempo and meter readouts,
+   PPQ) before saving and before any byte or parser or oracle inspection. Do
+   not play the project.
 3. Hash the original. Sanitize only narrowly identified registration and
    project-data fields; prove every retained event byte-identical by
    direct-splice comparison with FLdt correction. Reopen sanitized in the

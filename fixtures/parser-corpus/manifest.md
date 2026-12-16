@@ -545,13 +545,15 @@ Status: **Design preregistration only (2026-12-16); no new FLP, no changed
 bytes, no fixture approval.** Parent design:
 `docs/review/richer-arrangements-duration/README.md` with the fixture
 gate in `docs/review/richer-arrangements-duration/fixture-plan.md`.
-PP-3 slice order follows the owner decision recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): slice 4 is richer arrangements and duration. This section
-only records the candidacy of already-approved files for that slice.
-No multi-arrangement, audio-clip, tempo-change, or alternate-meter
-expectation exists in the corpus, so no existing file qualifies a richer
-arrangement or rendered-duration assertion.
+PP-3 slice 4 follows the owner-set order from the 2026-12-16 11:47 BRT
+voice call, recorded in the pending owner-decisions packet
+(`docs/review/owner-decisions-20261216.md` in
+[PR #545](https://github.com/guilhermebmichelin-create/fruitboard/pull/545),
+not yet merged on main). This section only records the candidacy of
+already-approved files for that slice. No multi-arrangement, audio-clip,
+tempo-change, or alternate-meter expectation exists in the corpus, so no
+existing file qualifies a richer arrangement or rendered-duration
+assertion.
 
 Candidate framing, distinction, and refusal controls (all hashes
 recomputed from the committed bytes and unchanged by this PR):
@@ -587,7 +589,7 @@ Independent GUI expectations (frozen, hash-pinned, unchanged by this PR):
 - `fl2026-automation-expectations.json` (5,942 bytes,
   `f59bee2a0f2860cb5fc1739b7381113c2eb0db6d6aec5dc4b3356c1f972b64a9`).
 - `cross-build-399-expectations.json` (4,063 bytes,
-  `34f062c9dab1f45238b3e633c78ba2d5a4f7832c133c63c78bcd0c9dd19386c0`).
+  `34f062c9dab1f45238a4f81543e633c78ba8022d9aaf300197ddda93512386c0`).
 
 Limits of these candidates: one single-arrangement layout; one build and
 PPQ; one meter and one constant tempo per file; no audio clip; no tempo or
@@ -596,22 +598,33 @@ no track-token normalization; no tail, marker, or mute rule; no
 extracted-zero semantics. They supply framing, distinction, and refusal
 controls, not the slice-4 grammar.
 
-Still needed (pending the separate FL20 through FL23 owner-inventory
-thread; do not re-search the PC for `.flp` files): per era that supports
-Playlist arrangements (at minimum FL20, FL21 through FL23 and FL2024
-through FL2025 representatives, plus any second 26.x representative the
-inventory surfaces), one arrangement-varied genuine save (two pattern
-arrangements with distinct placements, one audio-clip placement where the
-GUI can demonstrate it, one tempo change, one alternate meter) plus one
-untouched-arrangement control, each under the same genuine-fixture rules.
-The inventory reported 2,938 owner files with FL20 632, FL21 853, FL2024
-675, FL2025 455, FL2026 289 and FL12 34, and no FL22 or FL23 saves because
-Image-Line skipped those numbers. Era representatives inherit era framing
-for event 172, text, and playlist stride but gain no field support until
-their own per-field gate passes. No era fixture is claimed, hashed, or
-approved by this PR. Each future fixture needs its own preregistered
-recipe, matching-build GUI oracle, sanitation and digest review, and exact
-owner approval under
+Required first-qualification positive fixture (not generated, hashed, or
+approved here): in the initial qualified profile (`26.1.0.5530`, FL2026,
+format 0, 96 PPQ, 4/4, one constant base tempo), two pattern-only
+arrangements with distinct endpoints and a GUI-recorded current arrangement,
+with no audio clip, tempo change or meter change. Audio-clip, tempo-change
+and alternate-meter cases are separate refusal controls, not part of that
+positive fixture. The preregistered recipe and expectations are in
+[fixture-plan.md](../../docs/review/richer-arrangements-duration/fixture-plan.md);
+no filename, hash, byte size or expectation for these new fixtures is
+registered by this PR.
+
+Still needed for later era expansion (pending the separate FL20 through FL23
+owner-inventory thread; do not re-search the PC for `.flp` files): per era
+that supports Playlist arrangements (at minimum FL20, FL21 through FL23 and
+FL2024 through FL2025 representatives, plus any second 26.x representative
+the inventory surfaces), one positive multi-arrangement pattern-only save
+(two pattern-only arrangements with distinct placements, constant tempo,
+4/4, and a GUI-recorded current arrangement), one untouched-arrangement
+control, and separate audio-clip, tempo-change and alternate-meter refusal
+controls, each under the same genuine-fixture rules. The inventory reported
+2,938 owner files with FL20 632, FL21 853, FL2024 675, FL2025 455, FL2026
+289 and FL12 34, and no FL22 or FL23 saves because Image-Line skipped those
+numbers. Era representatives inherit era framing for event 172, text, and
+playlist stride but gain no field support until their own per-field gate
+passes. No era fixture is claimed, hashed, or approved by this PR. Each
+future fixture needs its own preregistered recipe, matching-build GUI
+oracle, sanitation and digest review, and exact owner approval under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 
