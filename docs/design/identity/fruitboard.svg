@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <title>Fruitboard</title>
+  <g stroke="#142e50" stroke-width="5" stroke-linejoin="round">
+    <path fill="#f6f6f2" d="M16 4h96l12 12v96l-12 12H16L4 112V16Z"/>
+    <path fill="#2e62d6" d="M31 100a44 44 0 1 1 62-62l6 6a44 44 0 0 1-62 62Z"/>
+    <circle cx="62" cy="69" r="44" fill="#ff672b"/>
+    <ellipse cx="62" cy="69" rx="20" ry="44" stroke-width="4"/>
+    <path d="M18 69c0 23 88 23 88 0" stroke-width="4"/>
+    <path d="M18 69c0-23 88-23 88 0" stroke-width="3" stroke-dasharray="6 5"/>
+    <path d="M62 26Q68 7 97 12Q90 33 62 26Z" fill="#73e0bc"/>
+    <path d="M12 69h12m76 0h15M62 106v13"/>
+  </g>
+  <circle cx="62" cy="86" r="5" fill="#142e50"/>
+</svg>
