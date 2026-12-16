@@ -7891,3 +7891,150 @@ button.library-status-chip {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Selected-root scan bar: one 2px inset summary before search. */
+.library-scan-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: var(--radius-module);
+  background: var(--inset);
+}
+
+.library-scan-bar__summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+  flex: 1 1 16rem;
+}
+
+.library-scan-bar__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.library-scan-bar__facts > div {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.library-scan-bar__facts dt {
+  color: var(--secondary);
+  font-size: var(--font-size-key);
+  font-weight: var(--font-weight-key);
+  letter-spacing: var(--letter-spacing-key);
+}
+
+.library-scan-bar__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.library-progress__segments {
+  display: flex;
+  gap: 0.1875rem;
+  flex: 1 1 10rem;
+  min-inline-size: 6rem;
+}
+
+.library-progress__segment {
+  flex: 1 1 0;
+  block-size: 0.875rem;
+  border: var(--border-width-division) solid var(--ink);
+  border-radius: var(--radius-segment);
+  background: transparent;
+}
+
+.library-progress__segment--filled {
+  background: var(--ink);
+}
+
+/* Routed Detail figures: orange 02a tempo beside the shared fact frame. */
+.project-detail-section {
+  padding: 1rem 1.25rem;
+}
+
+.project-detail-tempo-figure {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: var(--radius-module);
+  background: var(--action);
+  color: var(--ink);
+  box-shadow: 0 0.25rem 0 var(--ink);
+}
+
+.project-detail-tempo-figure figcaption {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono-seal);
+  font-weight: var(--font-weight-mono-seal);
+  letter-spacing: var(--letter-spacing-mono-seal);
+}
+
+.project-detail-tempo-figure__value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0.25rem 0 0;
+}
+
+.project-detail-tempo-figure__digits {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-mono-tempo);
+  font-weight: var(--font-weight-mono-tempo);
+  line-height: var(--line-height-mono-tempo);
+  letter-spacing: var(--letter-spacing-mono-tempo);
+  font-variant-numeric: tabular-nums;
+}
+
+.project-detail-count-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+
+/* Preferences: one inset row per scan root; stage rows join into one frame. */
+.scan-roots-item {
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: 0.6875rem;
+  background: var(--inset);
+}
+
+.scan-roots-item__icon {
+  flex: none;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+}
+
+.scan-roots-toggle {
+  min-block-size: var(--control-size-compact);
+}
+
+.board-stages-list {
+  gap: 0;
+  border: var(--border-width-outline) solid var(--ink);
+  border-radius: var(--radius-module);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.board-stages-list .scan-roots-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.board-stages-list .scan-roots-item + .scan-roots-item {
+  border-block-start: var(--border-width-guide) solid var(--seam);
+}

@@ -39,6 +39,15 @@ import {
   type ProjectDetails,
 } from "../library/projectDetails";
 import { ExportAssociationsPanel } from "../exports/ExportAssociationsPanel";
+import { DetailGroup } from "../library/ProjectDetailsSections";
+import { ProjectChannels } from "../library/ProjectChannels";
+import { ProjectPatterns } from "../library/SavedPatterns";
+import { SavedMixerInserts } from "../library/SavedMixerInserts";
+import {
+  ChannelsFrameIcon,
+  MixerFrameIcon,
+  PatternsFrameIcon,
+} from "../library/icons";
 import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SamplePresenceControls } from "../library/SamplePresenceControls";
 import { useSamplePresence } from "../library/useSamplePresence";
@@ -1067,6 +1076,18 @@ function ProjectDetailSections({
   );
 }
 
+/** Opens a figure group in place, scrolls to it and focuses its summary. */
+function jumpToGroup(id: string): void {
+  const group = document.getElementById(id);
+  if (group instanceof HTMLDetailsElement) {
+    group.open = true;
+  }
+  if (typeof group?.scrollIntoView === "function") {
+    group.scrollIntoView({ block: "start" });
+  }
+  group?.querySelector<HTMLElement>("summary")?.focus();
+}
+
 function MetadataSection({
   currentEntry,
   data,
@@ -1093,6 +1114,11 @@ function MetadataSection({
       ? noteState.note
       : null;
   const stage = data.stages.find((entry) => entry.id === data.project.stageId);
+  const availableDetails =
+    details !== null && details.state === "available" ? details : null;
+  const tempoFact = availableDetails?.facts.find(
+    (fact) => fact.key === "baseTempoBpm",
+  );
 
   return (
     <SectionFrame glyph="metadata" id="metadata" title="metadata">
@@ -1166,6 +1192,40 @@ function MetadataSection({
               trusted facts.
             </p>
           )}
+          <figure className="project-detail-tempo-figure">
+            <figcaption>02a · base tempo</figcaption>
+            {tempoFact !== undefined &&
+            tempoFact.value !== null &&
+            tempoFact.value !== undefined ? (
+              <p className="project-detail-tempo-figure__value">
+                <span className="project-detail-tempo-figure__digits">
+                  {tempoFact.value}
+                </span>{" "}
+                <span className="project-detail-tempo-figure__unit">
+                  BPM
+                  <span className="library-visually-hidden">
+                    {" "}
+                    beats per minute
+                  </span>
+                </span>{" "}
+                <span
+                  className={`project-details__badge project-details__badge--${tempoFact.status}`}
+                >
+                  {tempoFact.status}
+                </span>
+              </p>
+            ) : (
+              <p className="project-detail-tempo-figure__value">
+                <span aria-hidden="true">—</span>
+                <span className="library-visually-hidden">
+                  no verified tempo
+                </span>{" "}
+                <span className="project-details__badge project-details__badge--unavailable">
+                  unverified
+                </span>
+              </p>
+            )}
+          </figure>
         </>
       )}
       <dl className="project-detail-facts">
@@ -1235,7 +1295,7 @@ function MetadataSection({
                 <bdi>
                   {note.title.trim() === "" ? "untitled note" : note.title}
                 </bdi>{" "}
-                <span className="project-details__badge project-details__badge--extracted">
+                <span className="project-details__badge project-details__badge--manual">
                   manual
                 </span>
                 {note.body.trim() !== "" && (
@@ -1249,6 +1309,67 @@ function MetadataSection({
         </div>
         <ManualFact label="current file" value={currentEntry.fileName} />
       </dl>
+      {availableDetails !== null && (
+        <>
+          <div className="project-detail-count-jumps">
+            <button
+              className="shallow-key"
+              onClick={() => jumpToGroup("project-detail-channels")}
+              type="button"
+            >
+              channels {availableDetails.channels.length}
+            </button>
+            <button
+              className="shallow-key"
+              onClick={() => jumpToGroup("project-detail-patterns")}
+              type="button"
+            >
+              patterns{" "}
+              {availableDetails.patterns?.state === "available"
+                ? availableDetails.patterns.count
+                : "no verified count"}
+            </button>
+            <button
+              className="shallow-key"
+              onClick={() => jumpToGroup("project-detail-mixer-inserts")}
+              type="button"
+            >
+              mixer inserts{" "}
+              {availableDetails.mixerInserts?.state === "available"
+                ? availableDetails.mixerInserts.count
+                : "no verified count"}
+            </button>
+          </div>
+          <div className="project-sections">
+            <DetailGroup
+              icon={ChannelsFrameIcon}
+              id="project-detail-channels"
+              label="02b · channels and instruments"
+              value={String(availableDetails.channels.length)}
+            >
+              <ProjectChannels channels={availableDetails.channels} />
+            </DetailGroup>
+            <DetailGroup
+              icon={PatternsFrameIcon}
+              id="project-detail-patterns"
+              label="02c · patterns and notes"
+              value={
+                availableDetails.patterns?.state === "available"
+                  ? String(availableDetails.patterns.count)
+                  : "no verified count"
+              }
+            >
+              <ProjectPatterns
+                key={`patterns:${availableDetails.snapshotId}`}
+                patterns={availableDetails.patterns}
+                notes={availableDetails.patternNoteCounts}
+                sequences={availableDetails.patternNoteSequences}
+                channels={availableDetails.channels}
+              />
+            </DetailGroup>
+          </div>
+        </>
+      )}
       {details !== null &&
         details.state === "available" &&
         libraryAdapter !== undefined && (
@@ -1344,7 +1465,6 @@ function VersionsSection({
           );
         })}
       </ul>
-      <p className="project-detail-suggestions">no pending suggestions.</p>
     </SectionFrame>
   );
 }
@@ -1558,6 +1678,24 @@ function DependenciesSection({
                 )}
             </>
           )}
+          <div className="project-sections">
+            <DetailGroup
+              icon={MixerFrameIcon}
+              id="project-detail-mixer-inserts"
+              label="02e · mixer inserts"
+              tone="mixer"
+              value={
+                details.mixerInserts?.state === "available"
+                  ? String(details.mixerInserts.count)
+                  : "no verified count"
+              }
+            >
+              <SavedMixerInserts
+                key={`mixer:${details.snapshotId}`}
+                mixer={details.mixerInserts}
+              />
+            </DetailGroup>
+          </div>
         </>
       )}
     </SectionFrame>

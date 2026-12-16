@@ -58,7 +58,7 @@ describe("saved note sequence view", () => {
     await user.click(screen.getByText("saved note sequence for pattern 1"));
     expect(screen.getAllByRole("listitem")).toHaveLength(64);
     const control = screen.getByRole("button", {
-      name: "show more notes for pattern 1",
+      name: "show next 64 notes for pattern 1",
     });
     control.focus();
     await user.keyboard("{Enter}");

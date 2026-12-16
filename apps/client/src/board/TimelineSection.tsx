@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { History } from "lucide-react";
 import { AppIcon } from "../app/AppIcon";
 import { describeTimelineEvent, type TimelineReader } from "./timeline";
@@ -13,23 +13,26 @@ import { usePagedTimeline } from "./usePagedTimeline";
 export function TimelineSection({
   reader,
   projectFileId,
+  locationId,
   fileName,
   stageNameOf,
 }: {
   readonly reader: TimelineReader;
   readonly projectFileId: string;
+  /** Scopes the section id per card instance; aliases share the file id. */
+  readonly locationId?: string;
   readonly fileName: string;
   readonly stageNameOf: (stageId: string) => string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const timeline = usePagedTimeline(reader, projectFileId);
   const { state } = timeline;
-  const sectionId = `board-timeline-${projectFileId}`;
+  const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const sectionId = `board-timeline-${locationId ?? `${projectFileId}-${instanceId}`}`;
 
   if (!expanded) {
     return (
       <button
-        aria-controls={sectionId}
         aria-expanded={false}
         className="board-timeline__toggle"
         type="button"

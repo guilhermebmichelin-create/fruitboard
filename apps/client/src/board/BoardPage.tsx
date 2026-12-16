@@ -1991,6 +1991,7 @@ function BoardCard({
         <TimelineSection
           reader={timelineReader}
           projectFileId={project.projectFileId}
+          locationId={project.locationId}
           fileName={project.fileName}
           stageNameOf={stageNameOf}
         />

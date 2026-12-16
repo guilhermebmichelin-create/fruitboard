@@ -203,21 +203,23 @@ export function ProjectFutureSections() {
   );
 }
 
-function DetailGroup({
+export function DetailGroup({
   label,
   value,
   icon: Icon,
   tone,
+  id,
   children,
 }: {
   readonly label: string;
   readonly value: string;
   readonly icon: (props: LibraryIconProps) => ReactNode;
   readonly tone?: "automation" | "mixer";
+  readonly id?: string;
   readonly children: ReactNode;
 }) {
   return (
-    <details className="project-group" data-tone={tone}>
+    <details className="project-group" data-tone={tone} id={id}>
       <summary>
         <Icon className="project-group__icon" />
         <strong>{label}</strong>
