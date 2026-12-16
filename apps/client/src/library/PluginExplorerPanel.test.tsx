@@ -141,7 +141,9 @@ describe("saved plugin explorer", () => {
     const fill = bar.querySelector<HTMLElement>(".plugin-usage-bar__fill");
     expect(fill?.style.inlineSize).toBe("25%");
     expect(screen.getByText("2 of 8 current entries")).toBeTruthy();
-    expect(screen.getByText(/7 saved references · of 8 current entries/)).toBeTruthy();
+    expect(
+      screen.getByText(/7 saved references · of 8 current entries/),
+    ).toBeTruthy();
     const user = userEvent.setup();
     await user.type(screen.getByRole("searchbox"), "3x");
     expect(

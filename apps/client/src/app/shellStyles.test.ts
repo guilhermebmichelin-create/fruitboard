@@ -68,7 +68,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     }
     expect(tokens).toMatch(/--easing-tab:/);
     expect(styles).toContain(".index-tab__fin");
-    expect(styles).toContain("repeating-linear-gradient");
+    expect(styles).toContain("data:image/svg+xml");
     expect(styles).toContain("--prism-face");
     expect(styles).toContain("drop-shadow(");
   });

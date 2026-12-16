@@ -558,9 +558,7 @@ export function parseRecord(value: unknown): PublishedFileLocation {
     byteSize,
     modifiedAt,
     presence,
-    ...(validatedCompactFacts
-      ? { compactFacts: validatedCompactFacts }
-      : {}),
+    ...(validatedCompactFacts ? { compactFacts: validatedCompactFacts } : {}),
   };
 }
 

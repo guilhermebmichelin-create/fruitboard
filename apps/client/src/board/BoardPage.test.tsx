@@ -948,7 +948,9 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     const link = await screen.findByRole("link", { name: "open project" });
-    expect(link.getAttribute("href")).toBe("/project/done?location=location-done");
+    expect(link.getAttribute("href")).toBe(
+      "/project/done?location=location-done",
+    );
     // The single destination carries the board-action focus hook so focus
     // restored after advancing into the terminal stage still resolves.
     expect(link.getAttribute("data-board-action")).toBe("location-done");
@@ -2241,9 +2243,9 @@ describe("BoardPage", () => {
       ),
     );
     expect(document.activeElement?.textContent).toBe("open project");
-    expect(
-      screen.getAllByRole("link", { name: "open project" }),
-    ).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "open project" })).toHaveLength(
+      1,
+    );
     expect(screen.queryByRole("button", { name: /advance to/i })).toBeNull();
   });
 

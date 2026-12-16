@@ -2067,8 +2067,7 @@ function SelectedRootScanBar({
             ref={(button) => {
               if (button === null)
                 cancelButtonReferences.current.delete(status.root.id);
-              else
-                cancelButtonReferences.current.set(status.root.id, button);
+              else cancelButtonReferences.current.set(status.root.id, button);
             }}
             type="button"
           >
@@ -2084,8 +2083,7 @@ function SelectedRootScanBar({
             ref={(button) => {
               if (button === null)
                 retryButtonReferences.current.delete(status.root.id);
-              else
-                retryButtonReferences.current.set(status.root.id, button);
+              else retryButtonReferences.current.set(status.root.id, button);
             }}
             type="button"
           >
@@ -2364,9 +2362,10 @@ function ScanStatusCard({
             <strong>
               {status.state === "completed" ? "committed" : "progress counters"}
             </strong>
-            {status.state !== "completed" && knownScanProgress(status) === null && (
-              <span>total work unknown</span>
-            )}
+            {status.state !== "completed" &&
+              knownScanProgress(status) === null && (
+                <span>total work unknown</span>
+              )}
           </div>
           <ScanProgressSegments status={status} />
           <dl className="library-progress__facts">

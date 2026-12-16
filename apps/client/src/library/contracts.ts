@@ -189,10 +189,7 @@ export interface PublishedFileLocation {
 }
 
 export type CompactFactStatus =
-  | "extracted"
-  | "inferred"
-  | "unavailable"
-  | "unsupported";
+  "extracted" | "inferred" | "unavailable" | "unsupported";
 
 export interface SavedCompactFacts {
   readonly baseTempoBpm?: number;
@@ -203,11 +200,7 @@ export interface SavedCompactFacts {
   readonly mixerInsertCount?: number;
   readonly mixerStatus?: CompactFactStatus;
   readonly snapshotOutcome?:
-    | "complete"
-    | "partial"
-    | "unsupported"
-    | "failed"
-    | "rejected";
+    "complete" | "partial" | "unsupported" | "failed" | "rejected";
   readonly provenanceState?: "unverified-partial";
 }
 
@@ -344,9 +337,7 @@ export function validateSavedCompactFacts(
     ...(tempoStatus !== undefined ? { baseTempoStatus: tempoStatus } : {}),
     ...(typeof channels === "number" ? { channelCount: channels } : {}),
     ...(typeof patterns === "number" ? { patternCount: patterns } : {}),
-    ...(patternsStatus !== undefined
-      ? { patternsStatus }
-      : {}),
+    ...(patternsStatus !== undefined ? { patternsStatus } : {}),
     ...(typeof mixer === "number" ? { mixerInsertCount: mixer } : {}),
     ...(mixerStatus !== undefined ? { mixerStatus } : {}),
     ...(typeof outcome === "string"

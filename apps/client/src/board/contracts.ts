@@ -484,9 +484,7 @@ export function parseBoardProject(value: unknown): BoardProject {
     tags: [...tagList],
     bpm,
     flTimeMs,
-    ...(validatedCompactFacts
-      ? { compactFacts: validatedCompactFacts }
-      : {}),
+    ...(validatedCompactFacts ? { compactFacts: validatedCompactFacts } : {}),
   };
 }
 

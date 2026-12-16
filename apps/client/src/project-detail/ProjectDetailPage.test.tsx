@@ -1102,9 +1102,7 @@ describe("ProjectDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "channels 3" }));
     expect(channelsGroup).toHaveProperty("open", true);
     expect(document.activeElement?.tagName).toBe("SUMMARY");
-    expect(
-      screen.getByRole("button", { name: /mixer inserts/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /mixer inserts/ })).toBeTruthy();
   });
 
   it("distinguishes unavailable dependency groups from verified empty ones", async () => {

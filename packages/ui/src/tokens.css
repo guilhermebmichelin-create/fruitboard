@@ -117,6 +117,21 @@
   --line-height-mono-count: 1.25rem;
   --letter-spacing-mono-count: normal;
 
+  --font-size-index: 0.8125rem;
+  --font-weight-index: 550;
+  --line-height-index: 1.25rem;
+  --letter-spacing-index: normal;
+
+  --font-size-fl-time: 0.6875rem;
+  --font-weight-fl-time: 400;
+  --line-height-fl-time: 1.25rem;
+  --letter-spacing-fl-time: normal;
+
+  --font-size-mono-path-fine: 0.71875rem;
+  --font-weight-mono-path-fine: 400;
+  --line-height-mono-path-fine: 1.5;
+  --letter-spacing-mono-path-fine: normal;
+
   --font-size-mono-seal: 0.625rem;
   --font-weight-mono-seal: 500;
   --line-height-mono-seal: 1;
