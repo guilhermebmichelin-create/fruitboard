@@ -506,18 +506,19 @@ for the brighter line colors in §6. Keep the original stage fills on the
 Board. Retain labels and omit dotted details, stock icons and emoji.
 
 Headless Chromium 151.0.7922.34 captured the sheet from
-`b0341f1580c99573055f776f54759c72c2ab53f6` at device scale 1 after
+`dcb9cc278193f1731f9186fbfa86e9ee5c624103` at device scale 1 after
 fonts and images loaded. The six layouts at 1280, 390 and 320px with
 100% and 200% root text passed image, overlap, clipping and page width
-checks. Both prints match `65247134` pixel for pixel outside the seven
-app icon samples and their former 3px light surrounds. This includes
-all 32 labels, 192 control images, the live wordmark and six tabs.
+checks. Both prints match `6e881207` pixel for pixel outside the 32px
+fruit beside the name. The lettering, suffix, seven icon samples,
+32 labels, 192 control images and six tabs are unchanged. The wordmark
+fruit and the 32px app icon render identically at the same coordinates.
 Installed rendering, interaction and accessibility checks remain separate.
 
 | Full-page print | SHA-256 |
 | --- | --- |
-| 1280x1685 | `0087d856baf216a3d439fd79ee44b1129cea050e0a6eec6e8b2478caf60e8b89` |
-| 390x3123 | `669bfe13913f6d80bd427d66cd892879b886625f5df5a6c8b68c51cfb76a7f11` |
+| 1280x1685 | `730061ef70fbd2fd1c231171097fdffdddc9e6c8032e52ca9fbebbb8f1aa6f8f` |
+| 390x3123 | `4f383dcce6b87402492245f78614b66d3a09a1addc4e151c868e92c6c0803a19` |
 
 | Inventory | Replacement |
 | --- | --- |
