@@ -8,23 +8,26 @@ Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`c4830299e09f04ef0d042b80e84d8cc7e4c5af9d` (PR #552,
-`docs(pp3): slice-5 generator names spec and fixture preregistration`).
-Earlier baselines: `6c877538` (#545), `2bd67e61` (#543), `5b8a1413` (#549),
+`8c18ec0aefe7f9105a40ce38a84b4489d84e0a0b` (PR #554,
+`docs: clarify Phase 2 warm-scanner p95 upper bound only`).
+Earlier baselines: `c4830299` (#552), `6c877538` (#545), `2bd67e61` (#543),
+`5b8a1413` (#549),
 `d3bcd4ca` (#547),
 `4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
 `54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
 `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
-PR #552 is docs-only: it adds the PP-3 slice-5 generator names spec and
-fixture preregistration (`docs/review/generator-names/README.md`,
-`fixture-plan.md`, and a preregistration section in
-`fixtures/parser-corpus/manifest.md`; spec-only, no parser implementation,
-no new FLP bytes, no fixture approval). It changes no phase status; a merge
-alone is never owner acceptance. Earlier records remain on `main`: PR #545
-(`6c877538`) applying the 2026-12-16 owner decisions across repository docs,
-PR #543 ADR-009, PR #549 AU-3 measurement, PR #547/#548/#550/#551 PP-3
-slice-1 to slice-4 specs, PR #544 PP-4 design, and PR #538 RM-6 license
-record (P0-C legal review pending). Phase 7 remains `working-ahead` (entry
+PR #554 is docs-only scanner wording: it records the 2026-12-16
+12:44/12:45 BRT RM-4 clarification (pass = warm-scanner p95 <= 11,000 ms, no
+lower bound; re-measured p95 6,719 ms, median 6,268 ms, n=10) across the
+owner decisions, Phase 2 plan and evidence docs, scanner target tables, and
+historical packets, leaving scanner code, code thresholds, test
+expectations, and raw evidence untouched. It changes no phase status; a
+merge alone is never owner acceptance. Earlier records remain on `main`:
+PR #552 (`c4830299`) PP-3 slice-5 spec, PR #545 (`6c877538`) applying the
+2026-12-16 owner decisions across repository docs, PR #543 ADR-009,
+PR #549 AU-3 measurement, PR #547/#548/#550/#551 PP-3 slice-1 to slice-4
+specs, PR #544 PP-4 design, and PR #538 RM-6 license record (P0-C legal
+review pending). Phase 7 remains `working-ahead` (entry
 gate accepted 2026-12-15; no exit acceptance), Phase 3 remains accepted
 with backlog, and Phase 5 acceptance still waits on the notes implementation
 landing after PR #539's docs-only plan.
@@ -88,7 +91,7 @@ label after `->`; no phase status changed.
 | -------------------------------------------- | ------ | ----------------------------------------------- | --------- | ------------------ | --------------- |
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
-| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
+| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval) | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
@@ -107,12 +110,13 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `c4830299e09f04ef0d042b80e84d8cc7e4c5af9d` (PR #552 merged, docs-only: adds
-  the PP-3 slice-5 generator names spec and fixture preregistration in
-  `docs/review/generator-names/README.md`, `fixture-plan.md`, and a
-  preregistration section in `fixtures/parser-corpus/manifest.md`; spec-only,
-  no parser implementation, no new FLP bytes, no fixture approval; no phase
-  status change; a merge alone is not owner acceptance and Phase 3
+  `8c18ec0aefe7f9105a40ce38a84b4489d84e0a0b` (PR #554 merged, docs-only
+  scanner wording: records the RM-4 upper-bound-only clarification - pass =
+  warm-scanner p95 <= 11,000 ms, no lower bound; re-measured p95 6,719 ms,
+  median 6,268 ms, n=10 - across the owner decisions, Phase 2 plan and
+  evidence docs, scanner target tables, and historical packets; scanner
+  code, thresholds, test expectations, and raw evidence untouched; no phase
+  status change; a merge alone is not owner acceptance and Phase 2/3
   acceptance stands as recorded). Earlier baselines during the day:
   `3895d94c` (#531),
   `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
@@ -126,9 +130,11 @@ label after `->`; no phase status changed.
   `d3bcd4ca` (#547 docs-only PP-3 slice-1 spec/fixture preregistration),
   `5b8a1413` (#549 measurement-only AU-3 audio streaming record and scripts),
   `2bd67e61` (#543 docs-only AU-5 ADR-009 record),
-  `6c877538` (#545 owner-decisions application across repository docs).
-  PR #552, #543, #547, #550, #548, #551, #544, #538, #535, #539, #541, #536,
-  and #537 are docs-only; PR #549 is measurement tooling plus record; PR #545
+  `6c877538` (#545 owner-decisions application across repository docs),
+  `c4830299` (#552 docs-only PP-3 slice-5 spec/fixture preregistration).
+  PR #554, #552, #543, #547, #550, #548, #551, #544, #538, #535, #539, #541,
+  #536, and #537 are docs-only; PR #549 is measurement tooling plus record;
+  PR #545
   applies decision docs plus test-expectation wording, with no application
   behavior change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
@@ -156,8 +162,9 @@ label after `->`; no phase status changed.
   fixture preregistration, the PP-3 slice-3 mixer effects/routing/nested
   plugins spec and fixture preregistration, the PP-3 slice-1 automation
   targets/curves/placement spec and fixture preregistration, the PP-3
-  slice-5 generator names spec and fixture preregistration, Phase 3
-  checkpoint/readiness/budget records, the
+  slice-5 generator names spec and fixture preregistration, the #554
+  Phase 2 p95 upper-bound-only clarification across the Phase 2 plan and
+  evidence docs, Phase 3 checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
   dedicated Rust-protocol audio transport, the
@@ -256,10 +263,10 @@ label after `->`; no phase status changed.
   - **Gap 2 / F2 (warm scanner p95) - CLOSED as met (owner decision 2026-12-16,
     12:44 BRT, clarified 12:45 BRT).** The old target was `<=10,000 ms` warm
     reconciliation p95
-    ([PHASE_2_EXECUTION_PLAN.md](../PHASE_2_EXECUTION_PLAN.md) lines 314,
-    328, 499; [qualification-evidence-20260913.md](phase-2-integration/qualification-evidence-20260913.md)
-    line 20; acceptance record line 33/58: "Warm nearest-rank p95 `10,173 ms`
-    versus the unchanged `10,000 ms` target"). The owner replaced the exact
+    ([PHASE_2_EXECUTION_PLAN.md](../PHASE_2_EXECUTION_PLAN.md) lines 318,
+    332, 506; [qualification-evidence-20260913.md](phase-2-integration/qualification-evidence-20260913.md)
+    line 27; acceptance record line 42/67: "Warm nearest-rank p95 `10,173 ms`
+    versus the then-current `10,000 ms` target"). The owner replaced the exact
     10,000 ms target with an acceptance range of 9,000-11,000 ms, then decided
     at 12:44 BRT (clarified 12:45 BRT) that **any warm p95 below 9,000 ms is
     ok - only the 11,000 ms upper bound applies**; the acceptance range keeps
@@ -267,9 +274,13 @@ label after `->`; no phase status changed.
     (median 6,268 ms, n=10, main `04d6a4c6`) and morning p95 **8,800 ms**;
     the earlier 10,173 ms result also falls under the 11,000 ms upper bound.
     The gap and F2 are closed as met. PR #545 (`6c877538`) added RM-4 owner
-    annotations to the plan and acceptance records, though they still use the
-    earlier 9,000-11,000 ms range wording; updating that wording to the
-    11,000 ms upper-bound-only decision is follow-up work.
+    annotations to the plan and acceptance records; PR #554 (`8c18ec0a`,
+    2026-12-16 19:34 BRT) then clarified those docs to the upper-bound-only
+    criterion (pass = warm-scanner p95 <= 11,000 ms, no lower bound;
+    re-measured p95 6,719 ms, median 6,268 ms, n=10) across the owner
+    decisions, Phase 2 plan and evidence docs, scanner target tables, and
+    historical packets, leaving scanner code, code thresholds, test
+    expectations, and raw evidence untouched; no phase status change.
   - **F1 - DECIDED.** `custom-9995` (exactly 10,000 observations, seed 0,
     owner-approved; already used for qualification) is the documented standard
     baseline fixture. The 10,000-FLP-named fixture's quirk (10,005 observations
@@ -550,8 +561,8 @@ label after `->`; no phase status changed.
     Image-Line skipped those numbers (21 -> 2024), and projects from that
     period are FL21 saves; PR #545 instead records the 11:44 BRT voice call
     as "FL20, FL21, FL22, FL23 in use" with FL20-23 coverage approved
-    (`owner-open-questions-20261215.md:1151`;
-    `owner-decisions-20261216.md:242-245`). Neither era list is treated as
+    (`owner-open-questions-20261215.md:1159`;
+    `owner-decisions-20261216.md:245-248`). Neither era list is treated as
     settled here; see the named follow-up in C7. Era inventory 2026-12-16:
     **2,938 owner `.flp` files, FL21 853** (inventory thread `mcp:2ecbebc9`).
     His old `.flp` files can serve as fixtures; parser tests need only the
@@ -866,7 +877,7 @@ label after `->`; no phase status changed.
   Astra decides / will evaluate the best color palette for the application.
 - **DS-8b - DEFERRED to Astra batch (item 13):** whether the installed app
   icon stays the Split Fruit icon or is redesigned is **not decided here**
-  (`owner-open-questions-20261215.md:1573`: "DEFERRED to the Astra batch.
+  (`owner-open-questions-20261215.md:1581`: "DEFERRED to the Astra batch.
   Not decided here."). The icon question goes to the Astra batch as
   **item 13**; no redesign mandate or override of the doc recommendation to
   keep the Split Fruit icon is recorded as decided.
@@ -880,7 +891,7 @@ label after `->`; no phase status changed.
   `docs/design` filenames.
 - **DS-9 - DECIDED (2026-12-16):** **one theme only for the foreseeable
   future - dark-only, no light mode scheduled**
-  (`owner-decisions-20261216.md:302-303`). This differs from the
+  (`owner-decisions-20261216.md:305-306`). This differs from the
   recommendation, which kept dark mode deferred as a separate future theme.
   Code follow-up flagged in Section 8 (C6): `packages/ui/src/tokens.css:2`
   still ships `color-scheme: light` at the stamped baseline.
@@ -962,8 +973,9 @@ label after `->`; no phase status changed.
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
     `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appeared at lines 4, 10, 72,
     524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538` (unchanged at
-    `c4830299`) #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810,
-    832, 838, 850;
+    `c4830299`) #518 appeared at lines 4, 10, 72, 566, 572, 589, 804, 810,
+    832, 838, 850; at baseline `8c18ec0a` (#554 RM-4 clarification) #518
+    appears at lines 4, 10, 72, 574, 580, 597, 812, 818, 840, 846, 858;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
@@ -1140,7 +1152,7 @@ label after `->`; no phase status changed.
     stage carrying readiness semantics and no way to restore one.
   - **BW-4 - DEFERRED to Astra batch (item 3):** how a user browses beyond
     the 100-card lane cap is **not decided here** - do not mark decided
-    (`owner-open-questions-20261215.md:409`). Whether pagination, a
+    (`owner-open-questions-20261215.md:417`). Whether pagination, a
     show-more style control, or another approach is used, and the exact
     pagination contract, are the design work in the Astra design batch
     (item 3) per the Kanban filter plan.
@@ -1167,7 +1179,7 @@ label after `->`; no phase status changed.
     interaction decision itself is now made.
   - **RL-1 - DEFERRED to Astra batch (item 4):** where releases/albums live
     in navigation and what the first release views are is **not decided
-    here** (`owner-open-questions-20261215.md:647`: "DEFERRED to the Astra
+    here** (`owner-open-questions-20261215.md:655`: "DEFERRED to the Astra
     batch. Not decided here."). The Releases tab placement/design question
     becomes Astra batch item 4, together with the other batch items (BW-5
     item 1, LP-4 item 2, BW-4 item 3, DS-1 item 5, DS-3a item 6, DS-3b item
@@ -1327,7 +1339,7 @@ Phase 13 here. **Next checkpoint:** none.
 The six RM-2 deferrals are assigned to the **Phase 3 backlog** as follow-up
 slices, one field at a time with preregistered genuine fixtures (owner
 decision 2026-12-16; table in Phase 3 section). PP-3 in
-`owner-open-questions-20261215.md:1171-1192` (recommendation at 1190-1192;
+`owner-open-questions-20261215.md:1179-1200` (recommendation at 1198-1200;
 annotated by PR #545 `6c877538`) recommended tying remaining fields to the
 Phase 3 exit and picking one field-backed slice at a time; the owner decided
 that placement. No later ROADMAP phase other than the former Phase 13
@@ -1523,18 +1535,19 @@ identity stable", "Project workflow stable") and RM-1 next milestone remain
 
 ### C4. Phase 2 open-issue list drift and RM-4 wording (`[OWNER DECISION PENDING]`)
 
-`owner-open-questions-20261215.md:200-207` (RM-4; annotated DECIDED by PR #545 `6c877538`):
+`owner-open-questions-20261215.md:200-208` (RM-4; annotated DECIDED by PR #545 `6c877538`; F2 context clarified by PR #554 `8c18ec0a`):
 
 > Phase 2 was accepted with known gaps on 2026-09-14. P2-08
 > stays Partial with missing typed `unsupported`/`worker_failed`/stable
 > `interrupted` installed presentations; warm scanner p95 measured 10,173 ms
-> against the unchanged 10,000 ms target; F1/F2/F3 remain unresolved and the
+> against the then-current 10,000 ms target (superseded by the 2026-12-16 RM-4
+> decision; see the clarification below); F1/F2/F3 remain unresolved and the
 > 100,000-entry memory target is unmeasured; issue #107 has no defect finding
 > but stays open (`docs/review/phase-2-integration/acceptance-2026-09-14.md`).
 > The accepted local-NTFS scope decision leaves #47/#48 open as unverified
 > markers.
 
-`acceptance-2026-09-14.md:107-119`:
+`acceptance-2026-09-14.md:119-131`:
 
 > ## Issues explicitly left open
 >
@@ -1607,13 +1620,15 @@ Phase 2 acceptance stands as recorded. Disposition remains
   `43e1f840`, unchanged through `2bd67e61`), #518 appeared at lines 4, 10, 72,
   524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538`
   (`6c8775381412faa058bedb51f85f4ef7751b85dc`; unchanged at `c4830299`),
-  #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850.
+  #518 appeared at lines 4, 10, 72, 566, 572, 589, 804, 810, 832, 838, 850;
+  at baseline `8c18ec0a` (#554 RM-4 clarification) #518 appears at lines 4,
+  10, 72, 574, 580, 597, 812, 818, 840, 846, 858.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
 ### C6. DS-9 dark-only decision vs shipped light-token baseline (open code follow-up)
 
-`owner-decisions-20261216.md:302-303`:
+`owner-decisions-20261216.md:305-306`:
 
 > - DS-9: ONE theme only for the foreseeable future, dark-only. No light
 >   mode is scheduled.
@@ -1622,7 +1637,7 @@ Phase 2 acceptance stands as recorded. Disposition remains
 dark-only; no light mode scheduled; the earlier "deliberate future theme"
 wording is kept as historical record).
 
-`packages/ui/src/tokens.css:2` at baseline `c4830299` (unchanged since
+`packages/ui/src/tokens.css:2` at baseline `8c18ec0a` (unchanged since
 `6c877538`):
 
 > color-scheme: light;
@@ -1637,14 +1652,14 @@ application source and does not claim that follow-up is done.
 
 ### C7. PP-2 era premise: FL22/FL23 saves contradiction (unresolved)
 
-`owner-open-questions-20261215.md:1151` (PR #545 `6c877538` annotation):
+`owner-open-questions-20261215.md:1159` (PR #545 `6c877538` annotation):
 
 > **Owner decision 2026-12-16: DECIDED (voice call 11:44 BRT).** Older FL
 > versions DO matter to the owner's real projects (FL20, FL21, FL22, FL23
 > in use); era coverage investment for FL20-23 plus pending 25.2.4.5242
 > and 26.1.1.5547 representatives is approved...
 
-`owner-decisions-20261216.md:242-245` records the same voice call: older FL
+`owner-decisions-20261216.md:245-248` records the same voice call: older FL
 versions matter to the owner's real projects "(FL20, FL21, FL22, FL23 in
 use)", with era coverage investment for FL20-23 approved.
 
@@ -1661,8 +1676,8 @@ The agreed PP-2 core is unchanged (older FL versions matter; do not guess
 pre-11.5 encoding; collect 25.2.4.5242 and 26.1.1.5547 before promoting
 their eras; existing files may serve as fixtures; no old FL install), but
 the era list in use (FL20/FL21 only vs FL20, FL21, FL22, FL23) differs
-between records at PR #545 baseline `6c877538` (both source records
-unchanged at `c4830299`).
+between records at PR #545 baseline `6c877538` (PP-2 wording unchanged at
+`8c18ec0a`, line-shifted only by the #554 RM-4 clarification).
 **Named follow-up `PP-2 era-label reconciliation`:** the owner confirms
 whether any saves carry FL22/FL23 saved-version labels (or whether those
 labels refer to FL21/FL2024-era files), and the 2,938-file inventory is
@@ -1696,9 +1711,11 @@ repository docs):**
    bound applies, so the range keeps its upper bound only. Evidence: warm p95
    6,719 ms (median 6,268 ms, n=10, main `04d6a4c6`) and morning 8,800 ms
    p95; 10,173 ms also falls under the upper bound. Gap/F2 closed as met;
-   PR #545 annotated Phase 2 records while retaining earlier 9,000-11,000 ms
-   range wording, so updating that wording to 11,000 ms upper-bound-only is
-   follow-up.
+   PR #545 annotated Phase 2 records; PR #554 (`8c18ec0a`, 2026-12-16
+   19:34 BRT) then clarified them to the 11,000 ms upper-bound-only wording
+   across the owner decisions, Phase 2 plan/evidence docs, and scanner
+   target tables (docs-only; no code/threshold change; no phase status
+   change).
 6. F1: `custom-9995` (exactly 10,000 observations, seed 0) is documented
    standard baseline fixture; 10,000-file fixture's 10,005-observation/
    `ResourceLimit` quirk is recorded known limitation, not fixed now.
@@ -1812,7 +1829,7 @@ repository docs):**
 23. BW-4 browsing beyond the 100-card lane cap: **DEFERRED to Astra batch
     (item 3).** How a user browses beyond the 100-card lane cap is not
     decided here - do not mark decided
-    (`owner-open-questions-20261215.md:409`). Whether pagination, a
+    (`owner-open-questions-20261215.md:417`). Whether pagination, a
     show-more style control, or another approach is used, and the exact
     pagination contract, are design work in the Astra design batch
     (item 3) per the Kanban filter plan.
@@ -1905,8 +1922,9 @@ repository docs):**
     `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
     `d3bcd4ca`, `5b8a1413`, and `2bd67e61`), #518 appeared at lines 4, 10, 72,
     524, 541, 740, 766, 778; after PR #545 annotations, at baseline `6c877538` (unchanged at
-    `c4830299`) #518 appears at lines 4, 10, 72, 566, 572, 589, 804, 810,
-    832, 838, 850;
+    `c4830299`) #518 appeared at lines 4, 10, 72, 566, 572, 589, 804, 810,
+    832, 838, 850; at baseline `8c18ec0a` (#554 RM-4 clarification) #518
+    appears at lines 4, 10, 72, 574, 580, 597, 812, 818, 840, 846, 858;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
@@ -1930,7 +1948,7 @@ repository docs):**
     owned-copy project artwork).
 36. RL-1 Releases destination: **DEFERRED to Astra batch (item 4).** Where
     releases/albums live in navigation and what the first release views are
-    is not decided here (`owner-open-questions-20261215.md:647`:
+    is not decided here (`owner-open-questions-20261215.md:655`:
     "DEFERRED to the Astra batch. Not decided here."). The Releases tab
     placement/design question becomes Astra batch item 4, together with the
     other batch items: (1) BW-5 touch interaction on narrow layouts, (2)
@@ -2088,8 +2106,8 @@ repository docs):**
     - Image-Line skipped those numbers (21 -> 2024), and projects from that
     period are FL21 saves; PR #545 instead records the 11:44 BRT voice call
     as "FL20, FL21, FL22, FL23 in use" with FL20-23 coverage approved
-    (`owner-open-questions-20261215.md:1151`;
-    `owner-decisions-20261216.md:242-245`). Neither era list is treated as
+    (`owner-open-questions-20261215.md:1159`;
+    `owner-decisions-20261216.md:245-248`). Neither era list is treated as
     settled here; see the named follow-up in C7. Era inventory 2026-12-16:
     2,938 owner `.flp` files, FL21 853 (inventory thread `mcp:2ecbebc9`);
     his old `.flp` files can serve as fixtures; parser tests need only the
@@ -2218,7 +2236,7 @@ repository docs):**
 80. DS-8b installed app icon: **DEFERRED to Astra batch (item 13).**
     Whether the installed app icon stays the Split Fruit icon or is
     redesigned is not decided here
-    (`owner-open-questions-20261215.md:1573`: "DEFERRED to the Astra batch.
+    (`owner-open-questions-20261215.md:1581`: "DEFERRED to the Astra batch.
     Not decided here."). The icon question goes to the Astra batch as
     item 13; no redesign mandate or override of the doc recommendation to
     keep the Split Fruit icon is recorded as decided.
@@ -2232,7 +2250,7 @@ repository docs):**
     (15) DS-13 `docs/design` filenames.
 82. DS-9 dark mode: **DECIDED (2026-12-16).** One theme only for the
     foreseeable future - **dark-only, no light mode scheduled**
-    (`owner-decisions-20261216.md:302-303`). This differs from the
+    (`owner-decisions-20261216.md:305-306`). This differs from the
     recommendation, which kept dark mode deferred as a separate future
     theme. Code follow-up flagged in Section 8 (C6):
     `packages/ui/src/tokens.css:2` still ships `color-scheme: light` at the
