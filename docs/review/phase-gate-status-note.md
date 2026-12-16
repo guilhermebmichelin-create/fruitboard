@@ -8,25 +8,26 @@ Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`d3bcd4cae47bd01a4ce7f6ef55f78324764f5482` (PR #547,
-`docs(pp3): slice-1 automation targets/curves/placement spec and fixture preregistration`).
-Earlier baselines: `4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551),
-`51f29858` (#544), `54df8bda` (#538), `9740d7da` (#535, F3 design
-approved/merged, closing F3), `35ce6c05` (#539), `43e1f840` (#541), and
+`5b8a141335223c69cf1e9ed406f014076a4a26e6` (PR #549,
+`docs: record Phase 7 audio streaming measurement (AU-3)`).
+Earlier baselines: `d3bcd4ca` (#547), `4b4df4bc` (#550), `656bdbb5` (#548),
+`3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538), `9740d7da` (#535, F3
+design approved/merged, closing F3), `35ce6c05` (#539), `43e1f840` (#541), and
 `04d6a4c6` (#536).
-PR #547 is docs-only: it adds the PP-3 slice-1 automation
-targets/curves/placement spec and fixture preregistration
-(`docs/review/automation-targets-curves-placement/README.md`, `fixture-plan.md`,
-and a preregistration section in `fixtures/parser-corpus/manifest.md`;
-spec-only, no parser implementation, no new FLP bytes, no fixture approval).
-It changes no phase status; a merge alone is never owner acceptance. Earlier
-docs records remain on `main`: PP-3 slice-3 spec #550 (`4b4df4bc`), slice-2
-spec #548 (`656bdbb5`), slice-4 spec #551 (`3ba27e03`), PP-4 inventory
-design #544 (`51f29858`), and RM-6 license record #538 (`54df8bda`, with
-P0-C legal review pending before any public binary or installer). Phase 3 acceptance
-stands as recorded (accepted with Phase 3 backlog), and Phase 5 acceptance
-still waits on the notes implementation landing after PR #539's docs-only
-plan.
+PR #549 is measurement-only: it adds the Phase 7 audio streaming measurement
+record for AU-3 (`docs/review/phase7-audio-streaming-measurement-20261216/README.md`)
+and measurement scripts (`scripts/lib/synthetic-audio-masters.mjs`,
+`scripts/generate-synthetic-audio-masters.mjs`,
+`scripts/measure-phase7-audio-streaming.mjs`); no application source,
+acceptance wording, or numeric budget changed. Final A5/AU-3 numeric limits
+remain an owner decision, and Phase 7 remains `working-ahead` (entry gate
+accepted 2026-12-15; no exit acceptance). It changes no phase status; a merge
+alone is never owner acceptance. Earlier records remain on `main` (#547 slice-1
+spec, #550 slice-3 spec, #548 slice-2 spec, #551 slice-4 spec, #544 PP-4
+inventory design, #538 RM-6 license record with P0-C legal review pending
+before any public binary or installer). Phase 3 acceptance stands as recorded
+(accepted with Phase 3 backlog), and Phase 5 acceptance still waits on the
+notes implementation landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -91,7 +92,7 @@ with the decided future number in parentheses.
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase (decided after Phase 6 / before current Phase 7) | `not started` | Decision recorded 2026-12-16; no `ROADMAP.md` renumbering yet | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending; renumbering follow-up | New phase checkpoint; renumber current 7-13 to 8-14 |
-| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024 | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await synthetic master measurements per AU-3; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
+| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
 | 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
 | 9 Analytics -> 10 | `not started` | None; no issues/PRs/design | None | Roadmap outline only; entry gate "Reliable source data" not met; earlier gates unresolved | No checkpoint; RM-1 next-milestone pending |
 | 10 Work-Time Tracking -> 11 | `not started` | None; no issues/PRs/design | None | Needs Windows FL process/window signal spike; entry gate "Signals validated on Windows" not met | No checkpoint |
@@ -104,24 +105,24 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `d3bcd4cae47bd01a4ce7f6ef55f78324764f5482` (PR #547 merged, docs-only: adds
-  the PP-3 slice-1 automation targets/curves/placement spec and fixture
-  preregistration in
-  `docs/review/automation-targets-curves-placement/README.md`,
-  `fixture-plan.md`, and `fixtures/parser-corpus/manifest.md`; spec-only, no
-  parser implementation, no new FLP bytes, no fixture approval; no phase
-  status change; a merge alone is not owner acceptance and Phase 3 acceptance
-  stands as recorded). Earlier baselines during the day: `3895d94c` (#531),
-  `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
-  `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs +
-  LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535
-  F3 design approved/merged, closing F3), `54df8bda` (#538 docs-only RM-6
-  license record), `51f29858` (#544 docs-only PP-4 inventory design record),
-  `3ba27e03` (#551 docs-only PP-3 slice-4 spec/fixture preregistration),
-  `656bdbb5` (#548 docs-only PP-3 slice-2 spec/fixture preregistration),
-  `4b4df4bc` (#550 docs-only PP-3 slice-3 spec/fixture preregistration).
-  PR #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537
-  are docs-only.
+  `5b8a141335223c69cf1e9ed406f014076a4a26e6` (PR #549 merged,
+  measurement-only: adds the Phase 7 audio streaming measurement record and
+  scripts, no application source, acceptance wording, or numeric budget
+  change; final A5/AU-3 numeric limits remain an owner decision; no phase
+  status change; a merge alone is not owner acceptance and Phase 7 remains
+  `working-ahead` as recorded). Earlier baselines during the day: `3895d94c`
+  (#531), `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3
+  measurement), `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale
+  #518 refs + LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan),
+  `9740d7da` (#535 F3 design approved/merged, closing F3), `54df8bda` (#538
+  docs-only RM-6 license record), `51f29858` (#544 docs-only PP-4 inventory
+  design record), `3ba27e03` (#551 docs-only PP-3 slice-4 spec/fixture
+  preregistration), `656bdbb5` (#548 docs-only PP-3 slice-2 spec/fixture
+  preregistration), `4b4df4bc` (#550 docs-only PP-3 slice-3 spec/fixture
+  preregistration), `d3bcd4ca` (#547 docs-only PP-3 slice-1 spec/fixture
+  preregistration). PR #547, #550, #548, #551, #544, #538, #535, #539, #541,
+  #536, and #537 are docs-only; PR #549 is measurement tooling plus record
+  with no application source or acceptance change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -149,7 +150,8 @@ with the decided future number in parentheses.
   targets/curves/placement spec and fixture preregistration, Phase 3
   checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
-  records, the Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
+  records, the Phase 7 audio streaming measurement record (PR #549), the
+  Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
   migrations 001-024, and relevant client/native/parser source for the
   P2-08 finding. Live `gh` state was checked for the merged PR list, all
   listed issues, and the open PR list; every PR/SHA cited below was verified
@@ -917,8 +919,9 @@ with the decided future number in parentheses.
     updated - pre-#541 stale "open PR #518" references (lines 8, 67, 529, 721,
     747) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
-    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`, and
-    `d3bcd4ca`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778;
+    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
+    `d3bcd4ca`, and `5b8a1413`), #518 appears at lines 4, 10, 72, 524, 541,
+    740, 766, 778;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
@@ -956,6 +959,17 @@ with the decided future number in parentheses.
     `90c3df57e5360444e55c4c077275d1c2918000fd`.
   - Review records exist under `docs/review/phase7-*` for issues #503-#508;
     issues #504, #505, #506, #507, #508 are CLOSED COMPLETED on live GitHub.
+  - AU-3 audio streaming measurement record: #549
+    `5b8a141335223c69cf1e9ed406f014076a4a26e6`
+    (`docs: record Phase 7 audio streaming measurement (AU-3)`) adds
+    `docs/review/phase7-audio-streaming-measurement-20261216/README.md` plus
+    measurement-only scripts (`scripts/lib/synthetic-audio-masters.mjs`,
+    `scripts/generate-synthetic-audio-masters.mjs`,
+    `scripts/measure-phase7-audio-streaming.mjs`); records synthetic
+    WAV/MP3/FLAC master streaming/seeking/session measurements and a
+    47-variant decoder-limit matrix; no application source, acceptance
+    wording, or numeric budget change; final A5/AU-3 numeric limits remain an
+    owner decision.
 - **Accepted:** entry gate only (2026-12-15). No Phase 7 exit checkpoint or
   exit acceptance was found (`[OWNER DECISION PENDING]`).
 - **Missing/blocking:**
@@ -972,16 +986,22 @@ with the decided future number in parentheses.
     with no new numeric limits and the 4 GiB exclusion kept; AU-3 accepted
     one-global-stream + bounded single-range principles now, with final
     numbers set only after representative synthetic master measurements and
-    browser-decoder limits documented. Threat model text still says numeric
-    limits "remain unaccepted until measured" (lines 496-525, 905-907,
-    1009-1014); final numbers/measurements remain pending.
+    browser-decoder limits documented. **Measurement record merged 2026-12-16
+    via PR #549 `5b8a141335223c69cf1e9ed406f014076a4a26e6`**
+    (`docs/review/phase7-audio-streaming-measurement-20261216/README.md`;
+    synthetic-master streaming, seek, session/revocation, and 47-variant
+    decoder-limit measurements). Threat model text still says numeric limits
+    "remain unaccepted until measured" (lines 496-525, 905-907, 1009-1014);
+    measurement is now recorded, while final numeric limits remain an owner
+    decision.
   - Live issue #503 remains OPEN even though PR #510 merged; no disposition
     comment was recorded. Open questions AU-1..AU-8 in
     `owner-open-questions-20261215.md` were all decided on 2026-12-16 (AU-1
     last at 11:25 BRT: keep v1 selected local NTFS roots with explicit
     media-read grants; external export folders a separate reviewed expansion;
-    AU-2..AU-8 as recorded above). A5 final numeric numbers still await
-    representative synthetic master measurements per AU-3.
+    AU-2..AU-8 as recorded above). A5 final numeric numbers await the owner's
+    decision after the synthetic master measurements recorded via PR #549
+    (AU-3).
   - **AU-2 - DECIDED (2026-12-16):** format-based only - the allowlist is
     **WAV PCM, MP3, FLAC** by file format; **no new numeric limits** for size,
     duration, sample rate, or channel count. The existing **4 GiB exclusion
@@ -991,7 +1011,10 @@ with the decided future number in parentheses.
   - **AU-3 - DECIDED (2026-12-16):** follow the doc recommendation - accept
     the **one-global-stream** and **bounded single-range** principles now;
     set final numbers only after representative synthetic master measurements,
-    and document what the browser decoder cannot enforce.
+    and document what the browser decoder cannot enforce. **Measurement record
+    merged 2026-12-16 (17:06 BRT) via PR #549**
+    `5b8a141335223c69cf1e9ed406f014076a4a26e6` (measurement only; final numeric
+    limits remain an owner decision; no Phase 7 exit acceptance).
   - **AU-4 - DECIDED (2026-12-16):** follow the doc recommendation - explicit
     per-root audio-read toggle, **off by default for new and existing roots**,
     with a clear explanation and a one-time prompt on first audio use;
@@ -1210,7 +1233,7 @@ an exploration item, with no phase number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
 acceptance and all implementation; SP-1..SP-5 are decided (the source
 `owner-open-questions-20261215.md` section 8 still has unannotated questions
-at baseline `d3bcd4ca` - stale source, not open decisions); exploration-item
+at baseline `5b8a1413` - stale source, not open decisions); exploration-item
 placement pending. **Next checkpoint:** none.
 
 ### Phase 12 - PWA (`not started`; renumbers to 13)
@@ -1511,8 +1534,8 @@ Phase 2 acceptance stands as recorded. Disposition remains
   stale references (lines 8, 67, 529, 721, 747), recorded the FC profile
   summary, and recorded LP-8's decisions. At baseline `43e1f840` (unchanged
   at `35ce6c05`, `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`,
-  `4b4df4bc`, and `d3bcd4ca`), #518 appears at lines 4, 10, 72, 524, 541, 740,
-  766, 778.
+  `4b4df4bc`, `d3bcd4ca`, and `5b8a1413`), #518 appears at lines 4, 10, 72,
+  524, 541, 740, 766, 778.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
@@ -1741,8 +1764,9 @@ not yet updated except where an item notes a merged PR):**
     was updated: pre-#541 stale "open PR #518" references (lines 8, 67, 529,
     721, 747) corrected to merged PR #518 (`6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
-    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`, and
-    `d3bcd4ca`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778;
+    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, `4b4df4bc`,
+    `d3bcd4ca`, and `5b8a1413`), #518 appears at lines 4, 10, 72, 524, 541,
+    740, 766, 778;
     FC profile summary recorded in LP-8, and LP-8 narrowed to the owner
     decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
@@ -1844,7 +1868,11 @@ not yet updated except where an item notes a merged PR):**
     the doc recommendation - accept the **one-global-stream** and **bounded
     single-range** principles now; set final numbers only after representative
     synthetic master measurements, and document what the browser decoder
-    cannot enforce.
+    cannot enforce. **Measurement record merged 2026-12-16 via PR #549**
+    `5b8a141335223c69cf1e9ed406f014076a4a26e6` (measurement-only;
+    synthetic-master streaming/seek/session record and 47-variant decoder-limit
+    matrix; final numeric limits remain an owner decision; no phase status
+    change).
 48. AU-4 per-root media-read authority: **DECIDED (2026-12-16).** Follow the
     doc recommendation - explicit per-root audio-read toggle, **off by default
     for new and existing roots**, with a clear explanation and a one-time
@@ -2188,8 +2216,9 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    blocking follow-ups; Phase 6 checkpoint/acceptance; Phase 7 exit acceptance
    and A5 numeric/codec limits (AU-2 decided format-only allowlist WAV
    PCM/MP3/FLAC, no new numeric limits, 4 GiB exclusion stays; AU-3 decided
-   one-global-stream + bounded single-range principles now, final numbers
-   after representative synthetic master measurements, document decoder limits;
+   one-global-stream + bounded single-range principles now; measurement
+   recorded via PR #549 `5b8a1413` (measurement only), final numeric limits
+   remain owner decision, decoder limits documented;
    AU-4 decided explicit per-root audio-read toggle off by default for new and
    existing roots, one-time first-use prompt, revoke stops playback but keeps
    rows/history; AU-5 decided dedicated Rust-protocol ADR + opaque-query
