@@ -829,10 +829,12 @@ Status: **Design preregistration only (2026-12-16); no new FLP, no changed
 bytes, no fixture approval.** Parent design:
 `docs/review/generator-names/README.md` with the fixture gate in
 `docs/review/generator-names/fixture-plan.md`. PP-3 slice order follows
-the owner decision recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): 1. automation targets/curves/placement, 2. MIDI summaries,
-3. mixer effects/routing/nested plugins, 4. richer arrangements/duration,
+the 2026-12-16 11:47 BRT owner voice call, recorded with PP-2 in the
+pending owner-decision update of PR #545 (unmerged;
+`docs/review/owner-decisions-20261216.md` PP-3) and not yet in
+`docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1. automation
+targets/curves/placement, 2. MIDI summaries, 3. mixer
+effects/routing/nested plugins, 4. richer arrangements/duration,
 5. generator names for other eras. PP-2 (11:44/11:45 BRT) approves era
 coverage investment for FL20-23 within the guardrails: do not guess
 pre-11.5 encoding, and existing owner FL20-23 files can serve as era
@@ -900,8 +902,11 @@ SHA-256 exists; recheck allocation before use):
 | F52 `FIX-FL21-GENERATOR.flp` | FL 21 owner-existing genuine save under PP-2, no old install; includes projects colloquially called FL22/FL23 | Same owner-approved collection and assertion rules as F51; no FL22 or FL23 slot exists because those saves do not exist; no value preclaimed |
 
 Limits of these candidates: FL 2026 only exact `26.1.0.5530` is currently
-qualified for `Sampler` inferred and `3x Osc` extracted; other classes,
-wrapper hosted names, clip/audio defaults, labels and plugin state remain
+qualified for `Sampler` inferred and `3x Osc` extracted; its existing
+type-2 `Fruity Wrapper` hosted-name path (one recognized event 213 wrapper
+record validated against saved plugin references, constructed tests only)
+is preserved unchanged. Other classes, wrapper hosted names outside that
+exact-build path, clip/audio defaults, labels and plugin state remain
 unqualified. FL 2024 and FL 2025 have only Sampler controls; their proposed
 positive fixtures are not created or approved here. FL 20 and FL 21 have no
 committed genuine save; F02 and F03 remain owner-recorded `not covered` for

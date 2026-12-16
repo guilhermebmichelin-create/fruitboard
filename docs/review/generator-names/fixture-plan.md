@@ -10,10 +10,13 @@ expectation files; this plan only records their candidacy and future roles
 for slice 5. No existing expectation is rewritten here.
 
 Owner decisions of 2026-12-16 apply (PP-2 and PP-3; PP-2 voice calls 11:44
-and 11:45 BRT, PP-3 11:47 BRT). Older FL versions matter to the owner's
-real projects; existing owner FL 20-23 files can serve as era fixtures
-without installing old FL Studio because parser tests read only the FLP
-file with a test-time PyFLP oracle. No new save is generated in FL 20/21.
+and 11:45 BRT, PP-3 11:47 BRT), recorded in the pending owner-decision
+update of PR #545 (unmerged; `docs/review/owner-decisions-20261216.md`).
+That update is not yet in `docs/review/owner-open-questions-20261215.md`
+on `main`. Older FL versions matter to the owner's real projects; existing
+owner FL 20-23 files can serve as era fixtures without installing old FL
+Studio because parser tests read only the FLP file with a test-time PyFLP
+oracle. No new save is generated in FL 20/21.
 FL 22 and FL 23 version numbers were skipped by Image-Line (21 to 2024),
 so no FL 22/FL 23 saves exist; the owner's projects from that period are
 FL 21 saves and belong in the FL 21 row only. Do not fabricate FL 22 or
@@ -79,12 +82,15 @@ approval packet.
 | F52 `FIX-FL21-GENERATOR.flp` | FL 21 (actual major 21 saved version; including owner projects colloquially called FL 22/FL 23); no old install and no new save generated | Same PP-2 owner-existing collection and privacy/expectation rules as F51, for a genuine FL 21 save. No FL 22 or FL 23 slot exists because those version numbers were skipped and no such saves exist. Prefer one default Sampler channel and one non-Sampler native generator channel with stored class distinct from label; freeze owner facts and independent test-time oracle differential corroboration before implementation. | After exact owner approval and FL 21 gate: only observed/qualified stored native class text as `extracted` and qualified default `Sampler` as `inferred`; all other classes/types, wrappers and unverified FL 21-23 builds stay unsupported. No named value is claimed by this PR. |
 
 FL 2026 exact `26.1.0.5530` needs no new proposed slot: F14 and the listed
-controls are already approved. Pending representative `25.2.4.5242` (FL
-2025 family) and `26.1.1.5547` (FL 2026 family) remain unqualified and are
-not preregistered by hash here; a genuine save for either needs a later
-preregistration and its own gate before expansion. Other generator classes
-beyond observed `3x Osc` and the literal Sampler default are likewise not
-preregistered by this design.
+controls are already approved. Its existing type-2 `Fruity Wrapper`
+hosted-name path (checked event 213 wrapper metadata validated against
+saved plugin references; constructed tests only) is preserved unchanged
+without a new genuine wrapper fixture. Pending representative `25.2.4.5242`
+(FL 2025 family) and `26.1.1.5547` (FL 2026 family) remain unqualified and
+are not preregistered by hash here; a genuine save for either needs a
+later preregistration and its own gate before expansion. Other generator
+classes beyond observed `3x Osc` and the literal Sampler default are
+likewise not preregistered by this design.
 
 ## Per-era permitted names after qualification
 
@@ -94,7 +100,7 @@ preregistered by this design.
 | FL 21 | None (`unsupported`) | Only classes observed and frozen in an approved F52-equivalent file; inferred `Sampler` only if verified type-0 empty class is observed | Same as FL 20; no FL 22/FL 23 fixtures or names |
 | FL 2024 | None (`unsupported`) | Inferred literal `Sampler` for verified type-0 empty class; extracted `3x Osc` only after F49 confirms it | Other native classes, wrapper names, labels, sample/pattern/mixer text |
 | FL 2025 | None (`unsupported`) | Inferred literal `Sampler` for verified type-0 empty class; extracted `3x Osc` only after F50 confirms it | Other native classes, wrapper names, labels, sample/pattern/mixer text, 25.2.4 claims |
-| FL 2026 | `Sampler` inferred; `3x Osc` extracted for exact `26.1.0.5530` | Exact 26.1.0.5530 unchanged; other exact profiles only after their own future gate | Other native classes, wrapper hosted names, clip/audio defaults, unverified 26.x inference, labels |
+| FL 2026 | `Sampler` inferred; `3x Osc` extracted; preserved existing wrapper-hosted path for exact `26.1.0.5530` | Exact 26.1.0.5530 unchanged, including the existing wrapper-hosted path; other exact profiles only after their own future gate | Other native classes, wrapper hosted names outside the preserved exact-build path, clip/audio defaults, unverified 26.x inference, labels |
 
 ## Exact bytes and hashes (recomputed from committed files, unchanged)
 
@@ -214,8 +220,10 @@ editable labels; unapproved native classes; wrapper class with missing,
 duplicate, malformed or oversized event 213 metadata; approved class plus
 unapproved sibling; zero channels; wrong saved build/era/PPQ/header count;
 pre-11.5 single-byte text; unknown era; oversized text and list ceilings;
-and familiar-but-unqualified saves refused as non-zero. They verify refusal
-defenses; they never qualify a layout, class, binding, era, or default rule.
+and familiar-but-unqualified saves refused as non-zero. The preserved
+exact-26.1.0.5530 wrapper-hosted positive path remains covered by its
+existing constructed project-facts tests. They verify refusal defenses;
+they never qualify a layout, class, binding, era, or default rule.
 
 ## Checks and storage boundary
 

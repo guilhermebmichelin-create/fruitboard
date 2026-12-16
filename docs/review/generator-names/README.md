@@ -1,11 +1,14 @@
 # PP-3 slice 5 design: generator names for other eras
 
 Status: **Spec for review; no parser implementation and no new fixture
-approval.** This is PP-3 slice 5 of the owner-ordered list recorded in
-`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
-voice call): 1. automation targets/curves/placement, 2. MIDI summaries,
-3. mixer effects/routing/nested plugins, 4. richer arrangements/duration,
-5. generator names for other eras. One field-backed slice at a time with
+approval.** This is PP-3 slice 5 of the owner-ordered list set by the
+2026-12-16 11:47 BRT voice call, recorded in the pending owner-decision
+update of PR #545 (unmerged; `docs/review/owner-decisions-20261216.md`
+PP-3). That decision is not yet in
+`docs/review/owner-open-questions-20261215.md` PP-3 on `main`: 1. automation
+targets/curves/placement, 2. MIDI summaries, 3. mixer
+effects/routing/nested plugins, 4. richer arrangements/duration, 5.
+generator names for other eras. One field-backed slice at a time with
 preregistered genuine fixtures (RM-2). Planning source: `35ce6c05`.
 Slices 1, 2, 3 and 4 are specced separately and are not edited here.
 Related issue: [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399).
@@ -33,10 +36,11 @@ FL20-23 files can serve as era fixtures; parser tests need only the FLP
 file (parser plus test-time PyFLP oracle read it directly), so no old FL
 Studio install is required. FL Studio would only be needed to generate a
 new save in that version, which the owner will not install. PP-3 (11:47
-BRT) makes generator names for other eras slice 5. The owner decision
-record is also carried in the 2026-12-16 owner-decision update to
-`docs/review/owner-open-questions-20261215.md`; where this source still
-shows the pre-decision question text, that dated decision governs.
+BRT) makes generator names for other eras slice 5. Those decisions are
+recorded in the pending owner-decision update of PR #545 (unmerged;
+`docs/review/owner-decisions-20261216.md`), which is not yet in
+`docs/review/owner-open-questions-20261215.md` on `main`; where that file
+still shows the pre-decision question text, that dated decision governs.
 
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a
@@ -59,8 +63,9 @@ Library display separately.
 Slice 5 covers **saved per-channel generator/instrument names only**
 (`channelGeneratorNames`) for the FL 20, FL 21, FL 2024, FL 2025 and FL 2026
 saved-version families. It keeps the existing exact-build qualified profile
-for 26.1.0.5530 unchanged and defines the evidence needed before any other
-era may report a generator name.
+for 26.1.0.5530 unchanged, including the existing `Fruity Wrapper`
+hosted-name extraction path described below, and defines the evidence
+needed before any other era may report a generator name.
 
 Covered aspects (saved name identity only):
 
@@ -71,9 +76,10 @@ Covered aspects (saved name identity only):
   confidence, and never as extracted text.
 - The boundary between generator names and adjacent channel labels:
   `channelNames` (editable labels, including its existing Sampler-label
-  inference), wrapper-hosted metadata, mixer/effect records, pattern and
-  playlist names, sample references and plugin references remain separate
-  fields.
+  inference), mixer/effect records, pattern and playlist names, sample
+  references and plugin references remain separate fields; wrapper-hosted
+  names use only the existing exact-26.1.0.5530 path and stay gated
+  separately everywhere else.
 - Per-era fixture preregistration and exact qualification gates, including
   the explicit absence of FL 22 and FL 23 saves.
 
@@ -84,10 +90,12 @@ Out of scope for this slice, remaining `unsupported`/`unavailable`:
   in a separate reviewed implementation slice.
 - New fixture bytes, owner PC searches, fixture approval or changes to the
   existing corpus. No proposed fixture below is created or approved here.
-- Wrapper-hosted external plugin identities, installed-plugin inventory,
-  alias merging, VST classification, loading plugins or their saved state
-  (PP-4 and [plugin references](../../research/parser-project-facts-232.md)).
-  Event 213 plugin state stays opaque.
+- New wrapper-hosted external plugin identities beyond the existing
+  exact-26.1.0.5530 hosted-name path, installed-plugin inventory, alias
+  merging, VST classification, loading plugins or their saved state (PP-4
+  and [plugin references](../../research/parser-project-facts-232.md)).
+  Raw event 213 plugin state stays opaque outside the existing bounded
+  wrapper metadata walk.
 - Mixer slots/effects/routing/sends/nesting, automation targets/curves/
   placement, MIDI summaries, richer arrangements/duration, pattern note
   decoding, sample resolution and rendered audio.
@@ -145,10 +153,17 @@ nothing here is a general FLP specification.
   Under PP-2's nuance, existing FL 20/FL 21 owner files need no old install;
   their expectations must still come from owner-confirmed project facts and
   frozen independent reads, with oracle output as corroboration only.
-- Plugin state (event 213, decimal 0xD5) stays opaque by design, skipped by
-  checked lengths. A bounded wrapper metadata walk exists for top-level
-  plugin references, but it does not qualify a generator name for this
-  slice. Event 213 bytes are never allocated as generator-name text.
+- Plugin state (event 213, decimal 0xD5) stays opaque by design and is
+  skipped by checked lengths, except for the existing bounded wrapper
+  metadata walk that reads only checked name/vendor text subrecords for
+  top-level plugin references. Raw event 213 bytes are never allocated or
+  decoded as generator-name text. On exact saved build 26.1.0.5530, the
+  current parser's existing wrapper path exposes a type-2 `Fruity Wrapper`
+  channel's hosted name as `extracted` when one recognized wrapper record
+  belongs to the same channel and the name is present in validated saved
+  plugin references; slice 5 preserves that exact-build contract unchanged.
+  Other builds, eras and wrapper fixtures stay unsupported until their own
+  genuine wrapper fixture passes its gate.
 
 ### Qualified exact FL 2026 baseline (current parser)
 
@@ -204,9 +219,12 @@ What is **not** established by the current baseline:
   allocation; owner-existing FL 20/FL 21 files are potential future era
   fixtures under PP-2, not committed fixtures.
 - No approved genuine save exercises a `Fruity Wrapper` hosted generator.
-  The wrapper metadata path has constructed tests only; it is not a
-  genuine-fixture qualification and must not be counted as extracted
-  generator evidence here.
+  The existing exact-26.1.0.5530 wrapper path has constructed tests only (a
+  type-2 `Fruity Wrapper` channel with one recognized event 213 wrapper
+  record and a matching saved plugin reference); it is preserved unchanged
+  but is not a genuine-fixture qualification and must not be counted as
+  genuine-fixture evidence for expanding wrapper-hosted names to other
+  eras or profiles.
 - Event 201/event 21 type semantics, empty class meaning, class string
   spellings, wrapper behavior and channel labels in older eras are not
   established by era framing or by F14 in FL 2026. No class such as
@@ -227,13 +245,18 @@ refusal controls. Era framing, version-string mapping, parser agreement,
 oracle agreement alone and constructed byte tests never create
 qualification.
 
+The existing exact-26.1.0.5530 `Fruity Wrapper` hosted-name path described
+above is a preserved current-parser contract, not a newly qualified
+expansion: it is limited to that exact build, has constructed tests only,
+and does not qualify wrapper-hosted names for any other era or profile.
+
 | Saved evidence | Role | Required treatment |
 | --- | --- | --- |
 | Nonempty event 201 class text on a qualified type-2 channel | Stored native generator class | `extracted` only for a class explicitly qualified in that exact profile; never copied from event 203, filename, mixer slot or plugin inventory |
 | Empty event 201 on a qualified type-0 Sampler | Built-in Sampler default marker | `inferred` literal `Sampler` with method `sampler-generator-default-for-known-build` and explicit confidence; never `extracted` |
 | Nonempty event 203 channel text | Editable channel label | Belongs to `channelNames` only; never a generator name, even when the strings match |
 | Event 201 empty on type-4 audio clip, type-5 automation clip or other non-Sampler type | Clip/other class marker | Not Sampler inference; `unsupported` with a fixed reason |
-| Event 201 `Fruity Wrapper` plus event 213 wrapper metadata | Wrapper container and hosted-name candidate | Not a qualified generator name until a genuine wrapper fixture passes its own gate; `pluginReferences` stays separate |
+| Event 201 `Fruity Wrapper` plus event 213 wrapper metadata | Wrapper container and hosted-name candidate | Preserved exact-26.1.0.5530 parser contract: a type-2 wrapper with one recognized wrapper record and a hosted name matching validated saved plugin references yields `extracted` (constructed tests only; no genuine wrapper fixture yet). Every other build/era and future wrapper fixture stays not qualified until its own genuine wrapper fixture passes its gate; `pluginReferences` stays separate |
 | Missing event 201, missing channel type, duplicate/contradictory types or classes, malformed UTF-16 | Unqualified/absent shape | `unsupported` or `unavailable` with fixed reason; never inferred and never extracted |
 | Pre-11.5 text, unknown era or unverified build | Unverified text/profile | Not decoded by guess; `unsupported`/`unavailable`; never extracted or inferred as a stored fact |
 | Pattern, mixer, automation, sample, plugin or file names | Other field scopes | Never a generator-name source |
@@ -247,19 +270,27 @@ qualification.
   verified type-0 channel with an explicitly stored empty event 201 in a
   qualified exact profile, reported as `inferred` with its method and
   confidence.
+- For exact 26.1.0.5530 only, the preserved existing wrapper-hosted path:
+  a type-2 `Fruity Wrapper` channel with one recognized event 213 wrapper
+  record whose checked hosted name matches validated saved plugin
+  references. This is current-parser behavior with constructed tests only,
+  not a new slice-5 qualification and not evidence for other eras.
 
 ### What is NOT generator-name data
 
 - Editable labels, pattern names, playlist clip labels, mixer insert
-  names, effect names, plugin wrapper metadata, sample paths, filenames,
-  comments, project metadata or installed plugin inventory.
+  names, effect names, sample paths, filenames, comments, project metadata
+  or installed plugin inventory.
+- Raw plugin wrapper metadata or event 213 bytes other than the checked
+  hosted-name subrecord used by the preserved exact-26.1.0.5530 path.
 - A default name inferred merely from a channel position, a saved numeric
   ID, a GUI label, an absent record, zero channels, an automation clip,
   an audio clip, an empty mixer slot or a generic "Sampler" string found
   elsewhere.
-- An arbitrary native class string, external VST hosted name, wrapper
-  class name or pre-11.5 text that is not in a qualified profile's
-  evidence. Constructed examples are not genuine class qualification.
+- An arbitrary native class string, an external VST hosted name outside the
+  preserved exact-26.1.0.5530 path, the `Fruity Wrapper` class name itself
+  or pre-11.5 text that is not in a qualified profile's evidence.
+  Constructed examples are not genuine class qualification.
 - Any inferred or calculated value presented as `extracted`.
 
 ## Per-era coverage and permitted reporting
@@ -274,16 +305,18 @@ checklist (PP-1). No era gains generator-name support from this design PR.
 | FL 21 (major 21; projects sometimes called FL 22/FL 23 are FL 21 saves) | `FL21_TO_23` (no major 22 or 23 saves exist) | No committed genuine save; F03 historical `not covered`; owner has genuine FL 21 files (PP-2) | Generator names `unsupported`; no name decoded from empty class or label | No name is preclaimed here. After owner-approved existing-save fixture(s) pass the FL 21 gate, only observed/qualified stored native class text as `extracted` and a qualified default `Sampler` as `inferred`; no FL 22/23 fixture row |
 | FL 2024 (major 24; corpus build 24.1.0.4225) | `FL2024_TO_2025` | F01, F04, F05: one built-in Sampler with stored label `Sampler` and empty event 201; F07-F10 derived robustness controls | Generator names `unsupported` (`GENERATOR_NAMES_UNVERIFIED_BUILD`); channel labels remain their separate field | Proposed F49 positive fixture required. After approval/gate: inferred `Sampler` from verified type-0 empty class; extracted observed native class `3x Osc` only if F49 confirms it; all other classes unsupported |
 | FL 2025 (major 25; corpus build 25.1.3.4922; pending 25.2.4.5242) | `FL2024_TO_2025` | F06, F22 (three cloned empty classes), FB4922-B/N/S/T: Sampler-only controls; stored labels in FB files; F22 labels inferred; no native generator class | Generator names `unsupported` (`GENERATOR_NAMES_UNVERIFIED_BUILD`); channel label inference is separate | Proposed F50 positive fixture required. After approval/gate: inferred `Sampler` from verified type-0 empty class; extracted observed native class `3x Osc` only if F50 confirms it; pending 25.2.4.5242 remains unsupported with its own future gate |
-| FL 2026 (major 26; qualified corpus build 26.1.0.5530; pending 26.1.1.5547) | `FL2026` | F14 primary positive (Sampler inferred plus `3x Osc` extracted, label separate); F11/F12/F13/F15/F16/F17/F48 Sampler inferred controls; F23 clip refusal; FB5530-Plugin second channel `3x Osc`; other approved FL 2026 rows | Exact 26.1.0.5530 qualified: only `Sampler` inferred default and observed `3x Osc` extracted; all other classes/types unsupported; no wrapper qualification | Exact 26.1.0.5530 remains unchanged. Other FL 2026-era builds including 26.1.1.5547 stay `unsupported` until separately preregistered, approved and qualified; no inferred default on unverified builds |
+| FL 2026 (major 26; qualified corpus build 26.1.0.5530; pending 26.1.1.5547) | `FL2026` | F14 primary positive (Sampler inferred plus `3x Osc` extracted, label separate); F11/F12/F13/F15/F16/F17/F48 Sampler inferred controls; F23 clip refusal; FB5530-Plugin second channel `3x Osc`; other approved FL 2026 rows | Exact 26.1.0.5530 current contract unchanged: `Sampler` inferred default, observed `3x Osc` extracted, plus the existing type-2 `Fruity Wrapper` hosted-name path (one recognized event 213 wrapper record validated against saved plugin references; constructed tests only); all other classes/types unsupported | Exact 26.1.0.5530 remains unchanged, including the existing wrapper-hosted path. Other FL 2026-era builds including 26.1.1.5547 stay `unsupported` until separately preregistered, approved and qualified; no inferred default on unverified builds |
 | FL 1-11.4 and UNKNOWN | earlier/unknown eras | None; pre-11.5 encoding undecided | Not decoded by guess; text/generator fields unavailable or unsupported | No pre-11.5 guessing; remains unsupported outside named eras |
 
 No existing or proposed era may report unqualified class strings as
 extracted. For example, a FL 20/FL 21 owner project containing an
 unapproved third-party class, a FL 2024/FL 2025 class other than the
-observed and approved one, or a wrapper-hosted name stays `unsupported`
-even after the same file's Sampler default is inferred. The current
-qualified FL 2026 class list is `3x Osc` plus the literal Sampler default;
-unknown classes are not promoted by this design.
+observed and approved one, or a wrapper-hosted name outside the preserved
+exact-26.1.0.5530 path stays `unsupported` even after the same file's
+Sampler default is inferred. The current qualified FL 2026 class list is
+`3x Osc` plus the literal Sampler default, with the existing exact-build
+wrapper-hosted path preserved separately; unknown classes are not promoted
+by this design.
 
 ## Extraction rules (for the later implementation, not this PR)
 
@@ -294,13 +327,17 @@ unknown classes are not promoted by this design.
    observed in that profile's evidence. Unverified builds/eras return
    `unsupported` with fixed reasons such as
    `GENERATOR_NAMES_UNVERIFIED_BUILD`; basic metadata stays readable.
-2. Keep provenance separate. Read stored class text only from event 201 in
-   the same channel context. Never derive a generator name from event 203,
-   channel labels, `channelNames` inference, sample paths, pattern/mixer
-   names, plugin references, filenames or saved ID values. A wrapper
-   container class (`Fruity Wrapper`) is not an instrument; hosted names
-   remain unsupported until a separate genuine wrapper fixture qualifies
-   them.
+2. Keep provenance separate. For every profile other than the preserved
+   exact-26.1.0.5530 contract, read stored class text only from event 201
+   in the same channel context. Never derive a generator name from event
+   203, channel labels, `channelNames` inference, sample paths,
+   pattern/mixer names, plugin references, filenames or saved ID values.
+   The exact-26.1.0.5530 contract is unchanged: a wrapper container class
+   (`Fruity Wrapper`) is not itself an instrument, and its hosted name is
+   exposed only through the existing bounded event 213 wrapper metadata
+   path validated against saved plugin references. All other builds, eras
+   and future wrapper fixtures keep hosted names unsupported until a
+   separate genuine wrapper fixture passes its own gate.
 3. Apply the status rules strictly:
    - `extracted` only for stored class text in the profile's approved
      class evidence, with no label substitution.
@@ -329,10 +366,12 @@ unknown classes are not promoted by this design.
    never becomes `extracted` and never produces a guessed default. Text
    bounds follow the existing 4095 UTF-16 unit / 8192 byte limit and
    response ceilings; class counts and lists are bounded.
-6. Keep event 213 opaque and length-skipped. Wrapper metadata reading for
-   `pluginReferences` remains its existing top-level saved-reference
-   behavior and is never promoted into qualified generator names by this
-   slice. No plugin state bytes are decoded, logged, displayed or synced.
+6. Keep event 213 opaque and length-skipped outside the existing bounded
+   wrapper metadata walk for `pluginReferences`. On exact 26.1.0.5530 that
+   walk's checked hosted name also feeds the preserved type-2 `Fruity
+   Wrapper` generator-name path; no other profile promotes wrapper
+   metadata into qualified generator names in this slice. No raw plugin
+   state bytes are decoded, logged, displayed or synced.
 7. Pre-11.5 and unknown-era text is never decoded by guess
    (`GENERATOR_NAME_ENCODING_UNVERIFIED` / `TEXT_ENCODING_UNVERIFIED`).
    Unverified FL 2026-era or other-era builds do not inherit the
@@ -340,8 +379,9 @@ unknown classes are not promoted by this design.
    an explicit versioned capability/checklist and fixture gate, not an
    environment flag.
 8. Preserve compatibility and privacy: existing qualified FL 2026 outputs
-   and immutable older snapshots are unchanged; new profile rules use an
-   adapter-version bump under protocol 1/schema 2 when implemented. Names
+   (including the exact-26.1.0.5530 wrapper-hosted path) and immutable
+   older snapshots are unchanged; new profile rules use an adapter-version
+   bump under protocol 1/schema 2 when implemented. Names
    remain inert local text and carry no file, plugin, process or sync
    authority.
 
@@ -373,6 +413,14 @@ continues; the current qualified FL 2026 F14 result is:
   ]
 }
 ```
+
+The preserved exact-26.1.0.5530 wrapper path is unchanged: a type-2
+`Fruity Wrapper` channel with one recognized event 213 wrapper record and
+a hosted name matching validated saved plugin references appears as an
+`extracted` item (aggregate `extracted` when no item is inferred), while a
+wrapper class with missing, malformed or duplicate metadata stays
+`unsupported` with `GENERATOR_CLASS_UNVERIFIED`. No new wire field is
+proposed.
 
 Unqualified profiles must not emit names as extracted. For FL 2024,
 FL 2025, pending builds and unverified eras the current shape remains:
@@ -414,17 +462,20 @@ authorize any value for those eras before their fixtures are approved.
 3. Strict recognition review: the candidate rule is evaluated for exact
    profile/build/era, header/channel agreement, unique channel
    declarations, event 201/type-0/type-2 scoping, approved class list,
-   label separation, wrapper refusal, encoding checks and bounded sizes.
+   label separation, the preserved exact-build wrapper path, wrapper
+   refusal outside that path, encoding checks and bounded sizes.
    Constructed rejection cases cover missing/duplicate/malformed class
    records, contradictory labels, empty class on clip/audio/unknown types,
-   unknown classes, wrapper metadata mismatches, wrong builds/eras/PPQs,
-   zero channels, pre-11.5 text and limit failures.
+   unknown classes, wrapper metadata mismatches (including the preserved
+   exact-build path), wrong builds/eras/PPQs, zero channels, pre-11.5 text
+   and limit failures.
 4. No-guess contract: unqualified or unobserved names never become
    `extracted`; default Sampler is always `inferred` with method and
    confidence; labels never become generator names; wrapper hosted names
-   stay unsupported until their own genuine fixture; older snapshots are
-   never rewritten; pre-11.5 text is never guessed; opaque state never
-   enters logs, display or sync payloads.
+   outside the preserved exact-26.1.0.5530 path stay unsupported until
+   their own genuine fixture; older snapshots are never rewritten; pre-11.5
+   text is never guessed; opaque state never enters logs, display or sync
+   payloads.
 5. Docs-only checks for this PR (no local build or cache needed):
    repository privacy, Markdown lint, script syntax/lint, Node tests and
    normal updated-head CI. Implementation, storage/display, installed and
@@ -464,8 +515,9 @@ authorize any value for those eras before their fixtures are approved.
 - Preregistration before creation or byte inspection must record the
   intended build/executable provenance, baseline copy and hash, exact GUI
   gestures, expected channel labels, expected generator identities, empty
-  versus explicit class separation, expected wrapper/clip refusal if
-  included, and expected saved-version family. Parser output or oracle
+  versus explicit class separation, expected wrapper refusal outside the
+  preserved exact-build path and clip refusal if included, and expected
+  saved-version family. Parser output or oracle
   output never sets expectations.
 - Reopened matching-build files must retain all registered facts and
   unchanged hashes without saving or playback. Sanitation removes only
