@@ -207,6 +207,73 @@ function provenanceText(item: ExportAssociationSummary): string | null {
   return `${actionLabel(provenance.action)} at ${formatUtc(item.manualOverrideAtMs)}`;
 }
 
+function isValidReconfirmationOf(
+  candidate: ExportAssociationSummary,
+  anchor: ExportAssociationSummary,
+): boolean {
+  const provenance = candidate.manualProvenance;
+  return (
+    candidate.state === "confirmed" &&
+    provenance?.action === "replacement_reconfirm" &&
+    candidate.replacesAssociationId === anchor.id &&
+    provenance.replacesAssociationId === anchor.id &&
+    provenance.previousFingerprint === anchor.fingerprint &&
+    provenance.replacementFingerprint === candidate.fingerprint
+  );
+}
+
+function replacementChainOrder(
+  left: ExportAssociationSummary,
+  right: ExportAssociationSummary,
+): number {
+  return (
+    left.createdAtMs - right.createdAtMs ||
+    (left.manualOverrideAtMs ?? Number.MAX_SAFE_INTEGER) -
+      (right.manualOverrideAtMs ?? Number.MAX_SAFE_INTEGER) ||
+    left.updatedAtMs - right.updatedAtMs ||
+    left.id.localeCompare(right.id)
+  );
+}
+
+/**
+ * Storage only accepts re-confirmation from the last valid confirmed
+ * ancestor for a replacement target. Pending intermediate confirmations
+ * share that target but are not valid anchors, so only the resolved anchor
+ * (and only while it is still pending) gets an actionable card; other
+ * predecessors fall through to the historical group. Successor associations
+ * are created after their asset exists, so creation order follows the
+ * replacement chain.
+ */
+function actionableReconfirmationIds(
+  items: readonly ExportAssociationSummary[],
+): ReadonlySet<string> {
+  const predecessorsByTarget = new Map<string, ExportAssociationSummary[]>();
+  for (const item of items) {
+    if (item.state !== "confirmed" || item.replacement === null) continue;
+    const targetId = item.replacement.replacementExportedAudioId;
+    const group = predecessorsByTarget.get(targetId) ?? [];
+    group.push(item);
+    predecessorsByTarget.set(targetId, group);
+  }
+  const actionable = new Set<string>();
+  for (const predecessors of predecessorsByTarget.values()) {
+    const ordered = [...predecessors].sort(replacementChainOrder);
+    let anchor: ExportAssociationSummary | undefined;
+    for (const candidate of ordered) {
+      if (anchor === undefined || isValidReconfirmationOf(candidate, anchor)) {
+        anchor = candidate;
+      }
+    }
+    if (
+      anchor !== undefined &&
+      anchor.replacement?.reconfirmedByAssociationId === null
+    ) {
+      actionable.add(anchor.id);
+    }
+  }
+  return actionable;
+}
+
 export function ExportAssociationsPanel({
   adapter,
   projectFileId,
@@ -596,11 +663,9 @@ export function ExportAssociationsPanel({
 
   const disabled = actionState.kind === "working";
   const items = state.kind === "ready" ? state.page.items : [];
-  const needsReconfirmation = items.filter(
-    (item) =>
-      item.state === "confirmed" &&
-      item.replacement !== null &&
-      item.replacement.reconfirmedByAssociationId === null,
+  const reconfirmationAnchors = actionableReconfirmationIds(items);
+  const needsReconfirmation = items.filter((item) =>
+    reconfirmationAnchors.has(item.id),
   );
   const confirmed = items.filter(
     (item) => item.state === "confirmed" && item.replacement === null,
@@ -611,11 +676,7 @@ export function ExportAssociationsPanel({
   const historical = items.filter(
     (item) =>
       item.state === "rejected" ||
-      (item.replacement !== null &&
-        !(
-          item.state === "confirmed" &&
-          item.replacement.reconfirmedByAssociationId === null
-        )),
+      (item.replacement !== null && !reconfirmationAnchors.has(item.id)),
   );
   const selectedCandidate =
     pickerState.kind === "ready"

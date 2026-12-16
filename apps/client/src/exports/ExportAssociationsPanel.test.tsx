@@ -569,6 +569,112 @@ describe("ExportAssociationsPanel", () => {
     ).toBe("assoc-c");
   });
 
+  it("does not show a dead re-confirmation card for a pending intermediate replacement", async () => {
+    const fingerprintC = "c".repeat(64);
+    const anchor = makeAssociation({
+      id: "assoc-a",
+      projectFileId: projectId,
+      exportedAudioId: "audio-a",
+      state: "confirmed",
+      exportDisplayFilename: "Song.wav",
+      fingerprint: TEST_FINGERPRINT_A,
+      createdAtMs: 1_700_000_000_000,
+      manualOverrideAtMs: 1_700_000_001_000,
+      replacement: makeReplacement({
+        replacementExportedAudioId: "audio-c",
+        replacementDisplayFilename: "Song.wav",
+        previousFingerprint: TEST_FINGERPRINT_A,
+        replacementFingerprint: fingerprintC,
+        replacementPresence: "present",
+        replacementRetired: false,
+        reconfirmedByAssociationId: null,
+      }),
+      playbackGate: "replacement_reconfirmation_required",
+    });
+    const pendingIntermediate = makeAssociation({
+      id: "assoc-b",
+      projectFileId: projectId,
+      exportedAudioId: "audio-b",
+      state: "confirmed",
+      exportDisplayFilename: "Song.wav",
+      fingerprint: TEST_FINGERPRINT_B,
+      createdAtMs: 1_700_000_010_000,
+      manualOverrideAtMs: 1_700_000_020_000,
+      replacement: makeReplacement({
+        replacementExportedAudioId: "audio-c",
+        replacementDisplayFilename: "Song.wav",
+        previousFingerprint: TEST_FINGERPRINT_B,
+        replacementFingerprint: fingerprintC,
+        replacementPresence: "present",
+        replacementRetired: false,
+        reconfirmedByAssociationId: null,
+      }),
+      playbackGate: "replacement_reconfirmation_required",
+    });
+    const suggestionC = makeAssociation({
+      id: "assoc-c",
+      projectFileId: projectId,
+      exportedAudioId: "audio-c",
+      exportDisplayFilename: "Song.wav",
+      fingerprint: fingerprintC,
+      createdAtMs: 1_700_000_030_000,
+    });
+    const base = createFakeExportAssociationsAdapter({
+      projectDisplayFilename: "Song.flp",
+      associations: [anchor, pendingIntermediate, suggestionC],
+    });
+    const adapter = spyAdapter(base);
+    const user = userEvent.setup();
+    renderPanel(adapter);
+
+    const section = (
+      await screen.findByRole("heading", {
+        name: "Replacement re-confirmation required",
+      })
+    ).closest("section") as HTMLElement;
+    const reconfirmButtons = within(section).getAllByRole("button", {
+      name: "Re-confirm replacement Song.wav",
+    });
+    expect(reconfirmButtons).toHaveLength(1);
+    expect(
+      screen.getByRole("heading", {
+        name: "Rejected and historical associations (1)",
+      }),
+    ).toBeTruthy();
+    expect(adapter.reconfirmReplacedExport).not.toHaveBeenCalled();
+
+    await user.click(reconfirmButtons[0] as HTMLElement);
+    await waitFor(() =>
+      expect(adapter.reconfirmReplacedExport).toHaveBeenCalledTimes(1),
+    );
+    expect(adapter.reconfirmReplacedExport).toHaveBeenCalledWith(
+      "assoc-a",
+      TEST_FINGERPRINT_A,
+      "audio-c",
+      fingerprintC,
+    );
+    expect(adapter.reconfirmReplacedExport).not.toHaveBeenCalledWith(
+      "assoc-b",
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", {
+          name: "Replacement re-confirmation required",
+        }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryAllByRole("button", {
+        name: "Re-confirm replacement Song.wav",
+      }),
+    ).toHaveLength(0);
+    expect(adapter.reconfirmReplacedExport).toHaveBeenCalledTimes(1);
+  });
+
   it("covers loading, empty, error, offline and picker states with fixed copy", async () => {
     let resolvePage!: (page: ExportAssociationPage) => void;
     const pending: ExportAssociationsAdapter = {
