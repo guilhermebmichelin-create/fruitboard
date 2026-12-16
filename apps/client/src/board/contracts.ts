@@ -1,3 +1,7 @@
+import {
+  validateSavedCompactFacts,
+  type SavedCompactFacts,
+} from "../library/contracts";
 import type { TimelineCursor, TimelinePage } from "./timeline";
 
 export type BoardPresence = "present" | "missing";
@@ -98,7 +102,15 @@ export interface BoardProject {
   readonly tags: readonly string[];
   readonly bpm: number | null;
   readonly flTimeMs: string | null;
+  /**
+   * Bounded projection of already-saved compact facts for this file.
+   * Optional so older payloads keep parsing; absence is unverified
+   * evidence, never zero.
+   */
+  readonly compactFacts?: SavedCompactFacts;
 }
+
+export type { SavedCompactFacts };
 
 /**
  * Applies only file-level shared fields from an updated board entry onto a
@@ -122,6 +134,9 @@ export function mergeSharedBoardFields(
     tags: [...updated.tags],
     bpm: updated.bpm,
     flTimeMs: updated.flTimeMs,
+    ...(updated.compactFacts !== undefined
+      ? { compactFacts: updated.compactFacts }
+      : {}),
   };
 }
 
@@ -442,6 +457,14 @@ export function parseBoardProject(value: unknown): BoardProject {
   ) {
     throw new BoardAdapterError("internal");
   }
+  const compactFacts: unknown = value["compactFacts"];
+  const validatedCompactFacts =
+    compactFacts === undefined
+      ? undefined
+      : validateSavedCompactFacts(compactFacts);
+  if (compactFacts !== undefined && validatedCompactFacts === null) {
+    throw new BoardAdapterError("internal");
+  }
   return {
     locationId,
     projectFileId,
@@ -461,6 +484,9 @@ export function parseBoardProject(value: unknown): BoardProject {
     tags: [...tagList],
     bpm,
     flTimeMs,
+    ...(validatedCompactFacts
+      ? { compactFacts: validatedCompactFacts }
+      : {}),
   };
 }
 

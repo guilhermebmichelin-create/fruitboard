@@ -10,6 +10,11 @@ import {
   type ScrollSnapshot,
 } from "../app/shellSession";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
+import {
+  ProjectStrip,
+  stripQualifier,
+  stripReadings,
+} from "./ProjectStrip";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
 import {
   AlertFrameIcon,
@@ -1729,9 +1734,12 @@ function ConnectedLibraryPage({
             aria-label="committed library file locations"
             className="library-record-list"
           >
-            {page.records.map((record) => (
+            {page.records.map((record, recordIndex) => (
               <LibraryRecord
                 adapter={adapter}
+                ordinal={String(
+                  cursorHistory.length * LIBRARY_PAGE_LIMIT + recordIndex + 1,
+                ).padStart(2, "0")}
                 sourceSnapshotId={page.snapshotId}
                 sourceEligible={statuses.some(
                   (status) =>
@@ -2238,6 +2246,7 @@ function findRecordLink(locationId: string): HTMLElement | null {
 
 function LibraryRecord({
   adapter,
+  ordinal,
   sourceSnapshotId,
   sourceEligible,
   duplicateDisplayNames,
@@ -2245,6 +2254,7 @@ function LibraryRecord({
   record,
 }: {
   readonly adapter: LibraryScanAdapter;
+  readonly ordinal: string;
   readonly sourceSnapshotId: string;
   readonly sourceEligible: boolean;
   readonly duplicateDisplayNames: ReadonlySet<string>;
@@ -2274,6 +2284,12 @@ function LibraryRecord({
             </p>
           </div>
         </div>
+        <ProjectStrip
+          ordinal={ordinal}
+          qualifier={stripQualifier(record.compactFacts)}
+          readings={stripReadings(record.compactFacts)}
+          variant="row"
+        />
         <span
           className={`library-presence library-presence--${record.presence}`}
         >

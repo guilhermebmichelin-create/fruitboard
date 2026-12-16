@@ -8,7 +8,9 @@ import {
   formatByteSizeDecimal,
   groupDecimalDigits,
   validateByteSizeDecimal,
+  validateSavedCompactFacts,
 } from "./contracts";
+import { stripQualifier, stripReadings } from "./ProjectStrip";
 
 describe("decimal-string byte sizes", () => {
   it("accepts canonical values up to the SQLite bound", () => {
@@ -137,5 +139,124 @@ describe("RFC 3339 nanosecond timestamps", () => {
     ]) {
       expect(extractModifiedAtFraction(timestamp)).toBeNull();
     }
+  });
+});
+
+describe("saved compact facts projection", () => {
+  it("accepts extracted values with their statuses and drops unknowns", () => {
+    expect(
+      validateSavedCompactFacts({
+        baseTempoBpm: 140,
+        baseTempoStatus: "extracted",
+        channelCount: 12,
+        patternCount: 7,
+        patternsStatus: "extracted",
+        mixerInsertCount: 16,
+        mixerStatus: "extracted",
+        snapshotOutcome: "partial",
+        provenanceState: "unverified-partial",
+        somethingElse: true,
+      }),
+    ).toEqual({
+      baseTempoBpm: 140,
+      baseTempoStatus: "extracted",
+      channelCount: 12,
+      patternCount: 7,
+      patternsStatus: "extracted",
+      mixerInsertCount: 16,
+      mixerStatus: "extracted",
+      snapshotOutcome: "partial",
+      provenanceState: "unverified-partial",
+    });
+  });
+
+  it("accepts unavailable and unsupported statuses without values", () => {
+    expect(
+      validateSavedCompactFacts({
+        baseTempoStatus: "unavailable",
+        patternsStatus: "unsupported",
+        mixerStatus: "unavailable",
+      }),
+    ).toEqual({
+      baseTempoStatus: "unavailable",
+      patternsStatus: "unsupported",
+      mixerStatus: "unavailable",
+    });
+  });
+
+  it("rejects malformed supplied data instead of guessing", () => {
+    for (const invalid of [
+      null,
+      [],
+      "facts",
+      { baseTempoBpm: 140 },
+      { baseTempoStatus: "extracted" },
+      { baseTempoBpm: 140, baseTempoStatus: "unavailable" },
+      { baseTempoBpm: 0, baseTempoStatus: "extracted" },
+      { baseTempoBpm: 1000, baseTempoStatus: "extracted" },
+      { channelCount: -1 },
+      { channelCount: 257 },
+      { channelCount: 1.5 },
+      { patternCount: 7 },
+      { patternCount: 7, patternsStatus: "guessed" },
+      { mixerInsertCount: "16", mixerStatus: "extracted" },
+      { snapshotOutcome: "done" },
+      { provenanceState: "verified" },
+    ]) {
+      expect(validateSavedCompactFacts(invalid)).toBeNull();
+    }
+  });
+
+  it("reads the same readings in all three hosts with honest seals", () => {
+    const facts = validateSavedCompactFacts({
+      baseTempoBpm: 140,
+      baseTempoStatus: "extracted",
+      channelCount: 12,
+      patternCount: 7,
+      patternsStatus: "extracted",
+      mixerInsertCount: 16,
+      mixerStatus: "extracted",
+      snapshotOutcome: "partial",
+      provenanceState: "unverified-partial",
+    })!;
+    const readings = stripReadings(facts, 128);
+    expect(readings.map((item) => [item.label, item.value, item.seal])).toEqual(
+      [
+        ["base tempo", 140, "extracted"],
+        ["channels", 12, "extracted"],
+        ["patterns", 7, "extracted"],
+        ["mixer inserts", 16, "extracted"],
+      ],
+    );
+    expect(stripQualifier(facts)).toBe("unverified build");
+  });
+
+  it("never upgrades unverified evidence or absent facts to a value", () => {
+    const facts = validateSavedCompactFacts({
+      baseTempoStatus: "unavailable",
+      patternsStatus: "unsupported",
+    })!;
+    const readings = stripReadings(facts, 128);
+    expect(readings[0]).toMatchObject({
+      value: null,
+      seal: "unverified",
+      statusWord: "unavailable",
+    });
+    expect(readings[1]).toMatchObject({ value: null, seal: "unverified" });
+    expect(readings[2]).toMatchObject({
+      value: null,
+      seal: "unverified",
+      statusWord: "unsupported",
+    });
+    // Without any projection, Board's legacy saved bpm still reads, and
+    // everything else stays unverified rather than becoming zero.
+    const legacy = stripReadings(undefined, 128);
+    expect(legacy[0]).toMatchObject({ value: 128, seal: "extracted" });
+    expect(legacy[1]).toMatchObject({ value: null, seal: "unverified" });
+    expect(stripReadings(undefined, null)[0]).toMatchObject({
+      value: null,
+      seal: "unverified",
+    });
+    expect(stripQualifier(undefined)).toBeUndefined();
   });
 });

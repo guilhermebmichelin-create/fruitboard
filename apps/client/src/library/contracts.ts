@@ -180,6 +180,184 @@ export interface PublishedFileLocation {
   /** UTC RFC 3339 with nanosecond precision retained. */
   readonly modifiedAt: string;
   readonly presence: LibraryFilePresence;
+  /**
+   * Bounded projection of already-saved compact facts from the file's
+   * current metadata snapshot. Optional so older payloads keep parsing;
+   * absence means unverified evidence, never zero.
+   */
+  readonly compactFacts?: SavedCompactFacts;
+}
+
+export type CompactFactStatus =
+  | "extracted"
+  | "inferred"
+  | "unavailable"
+  | "unsupported";
+
+export interface SavedCompactFacts {
+  readonly baseTempoBpm?: number;
+  readonly baseTempoStatus?: CompactFactStatus;
+  readonly channelCount?: number;
+  readonly patternCount?: number;
+  readonly patternsStatus?: CompactFactStatus;
+  readonly mixerInsertCount?: number;
+  readonly mixerStatus?: CompactFactStatus;
+  readonly snapshotOutcome?:
+    | "complete"
+    | "partial"
+    | "unsupported"
+    | "failed"
+    | "rejected";
+  readonly provenanceState?: "unverified-partial";
+}
+
+const COMPACT_FACT_STATUSES: readonly CompactFactStatus[] = [
+  "extracted",
+  "inferred",
+  "unavailable",
+  "unsupported",
+];
+
+/**
+ * Validates an optional compact-facts projection. Returns the allowlisted
+ * facts, or `null` when supplied data is malformed (callers reject the
+ * payload). A value without its status, or an extracted/inferred status
+ * without its value, is malformed; channel count carries no saved status.
+ */
+export function validateSavedCompactFacts(
+  value: unknown,
+): SavedCompactFacts | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Readonly<Record<string, unknown>>;
+  const status = (key: string): CompactFactStatus | undefined | null => {
+    const raw: unknown = record[key];
+    if (raw === undefined) return undefined;
+    return typeof raw === "string" &&
+      (COMPACT_FACT_STATUSES as readonly string[]).includes(raw)
+      ? (raw as CompactFactStatus)
+      : null;
+  };
+  const tempo = record["baseTempoBpm"];
+  const tempoStatus = status("baseTempoStatus");
+  if (tempoStatus === null) return null;
+  if (
+    tempo !== undefined &&
+    (typeof tempo !== "number" ||
+      !Number.isFinite(tempo) ||
+      tempo < 1 ||
+      tempo > 999)
+  ) {
+    return null;
+  }
+  if (tempo !== undefined && tempoStatus === undefined) return null;
+  if (
+    (tempoStatus === "extracted" || tempoStatus === "inferred") &&
+    tempo === undefined
+  ) {
+    return null;
+  }
+  if (
+    (tempoStatus === "unavailable" || tempoStatus === "unsupported") &&
+    tempo !== undefined
+  ) {
+    return null;
+  }
+  const channels = record["channelCount"];
+  if (
+    channels !== undefined &&
+    (typeof channels !== "number" ||
+      !Number.isInteger(channels) ||
+      channels < 0 ||
+      channels > 256)
+  ) {
+    return null;
+  }
+  const patterns = record["patternCount"];
+  const patternsStatus = status("patternsStatus");
+  if (patternsStatus === null) return null;
+  if (
+    patterns !== undefined &&
+    (typeof patterns !== "number" ||
+      !Number.isInteger(patterns) ||
+      patterns < 0 ||
+      patterns > 1024)
+  ) {
+    return null;
+  }
+  if (patterns !== undefined && patternsStatus === undefined) return null;
+  if (
+    (patternsStatus === "extracted" || patternsStatus === "inferred") &&
+    patterns === undefined
+  ) {
+    return null;
+  }
+  if (
+    (patternsStatus === "unavailable" || patternsStatus === "unsupported") &&
+    patterns !== undefined
+  ) {
+    return null;
+  }
+  const mixer = record["mixerInsertCount"];
+  const mixerStatus = status("mixerStatus");
+  if (mixerStatus === null) return null;
+  if (
+    mixer !== undefined &&
+    (typeof mixer !== "number" ||
+      !Number.isInteger(mixer) ||
+      mixer < 0 ||
+      mixer > 1024)
+  ) {
+    return null;
+  }
+  if (mixer !== undefined && mixerStatus === undefined) return null;
+  if (
+    (mixerStatus === "extracted" || mixerStatus === "inferred") &&
+    mixer === undefined
+  ) {
+    return null;
+  }
+  if (
+    (mixerStatus === "unavailable" || mixerStatus === "unsupported") &&
+    mixer !== undefined
+  ) {
+    return null;
+  }
+  const outcome = record["snapshotOutcome"];
+  if (
+    outcome !== undefined &&
+    outcome !== "complete" &&
+    outcome !== "partial" &&
+    outcome !== "unsupported" &&
+    outcome !== "failed" &&
+    outcome !== "rejected"
+  ) {
+    return null;
+  }
+  const provenance = record["provenanceState"];
+  if (provenance !== undefined && provenance !== "unverified-partial") {
+    return null;
+  }
+  return {
+    ...(typeof tempo === "number" ? { baseTempoBpm: tempo } : {}),
+    ...(tempoStatus !== undefined ? { baseTempoStatus: tempoStatus } : {}),
+    ...(typeof channels === "number" ? { channelCount: channels } : {}),
+    ...(typeof patterns === "number" ? { patternCount: patterns } : {}),
+    ...(patternsStatus !== undefined
+      ? { patternsStatus }
+      : {}),
+    ...(typeof mixer === "number" ? { mixerInsertCount: mixer } : {}),
+    ...(mixerStatus !== undefined ? { mixerStatus } : {}),
+    ...(typeof outcome === "string"
+      ? {
+          snapshotOutcome: outcome as NonNullable<
+            SavedCompactFacts["snapshotOutcome"]
+          >,
+        }
+      : {}),
+    ...(provenance !== undefined ? { provenanceState: provenance } : {}),
+  };
 }
 
 export type LibrarySort = "path" | "name" | "newest" | "oldest" | "largest";

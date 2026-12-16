@@ -13,6 +13,7 @@ import {
   LIBRARY_PAGE_LIMIT,
   extractModifiedAtFraction,
   validateByteSizeDecimal,
+  validateSavedCompactFacts,
   type CancelScanResult,
   type LibraryErrorCode,
   type LibraryPage,
@@ -538,6 +539,14 @@ export function parseRecord(value: unknown): PublishedFileLocation {
   if (presence !== "present" && presence !== "missing") {
     throw new LibraryAdapterError("internal");
   }
+  const compactFacts: unknown = value["compactFacts"];
+  const validatedCompactFacts =
+    compactFacts === undefined
+      ? undefined
+      : validateSavedCompactFacts(compactFacts);
+  if (compactFacts !== undefined && validatedCompactFacts === null) {
+    throw new LibraryAdapterError("internal");
+  }
   return {
     ...(typeof projectFileId === "string" ? { projectFileId } : {}),
     locationId,
@@ -549,6 +558,9 @@ export function parseRecord(value: unknown): PublishedFileLocation {
     byteSize,
     modifiedAt,
     presence,
+    ...(validatedCompactFacts
+      ? { compactFacts: validatedCompactFacts }
+      : {}),
   };
 }
 

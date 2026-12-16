@@ -27,6 +27,11 @@ import {
   type PublishedFileLocation,
 } from "../library/contracts";
 import { openActionErrorMessage } from "../library/openActions";
+import {
+  ProjectStrip,
+  stripQualifier,
+  stripReadings,
+} from "../library/ProjectStrip";
 import { ProjectAnalysisAction } from "../library/ProjectAnalysisAction";
 import {
   FACT_LABELS,
@@ -140,6 +145,9 @@ function libraryRecordFor(project: BoardProject): PublishedFileLocation {
     byteSize: project.byteSize,
     modifiedAt: project.modifiedAt,
     presence: project.presence,
+    ...(project.compactFacts !== undefined
+      ? { compactFacts: project.compactFacts }
+      : {}),
   };
 }
 
@@ -737,6 +745,14 @@ function ProjectDetailHeader({
           <span> · selected for this view</span>
         )}
       </p>
+      <p className="project-detail-header__location">
+        <bdi>{currentEntry.relativePath}</bdi>
+      </p>
+      <ProjectStrip
+        qualifier={stripQualifier(currentEntry.compactFacts)}
+        readings={stripReadings(currentEntry.compactFacts, currentEntry.bpm)}
+        variant="expanded"
+      />
       <div
         className="project-detail-progress"
         role="img"

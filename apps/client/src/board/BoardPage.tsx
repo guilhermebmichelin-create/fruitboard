@@ -10,6 +10,11 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { AppIcon } from "../app/AppIcon";
+import {
+  ProjectStrip,
+  stripQualifier,
+  stripReadings,
+} from "../library/ProjectStrip";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import {
   captureScrollSnapshot,
@@ -1742,7 +1747,6 @@ function BoardCard({
     setTagError(null);
     onTags(tags);
   };
-  const bpmText = project.bpm === null ? "—" : `${project.bpm}`;
   const flText =
     project.flTimeMs === null ? "—" : formatFlTime(project.flTimeMs);
 
@@ -1768,18 +1772,23 @@ function BoardCard({
             <bdi>{duplicateLocationLine(project)}</bdi>
           </p>
         )}
-        <p className="board-card__meta" title={formatBoardMeta(project)}>
-          <span className="board-card__meta-field">{bpmText} BPM</span>
-          <span aria-hidden="true" className="board-card__meta-field">
-            ·
-          </span>
-          <span className="board-card__meta-field">
-            <span className="library-visually-hidden">
-              time spent in FL Studio:{" "}
+        <ProjectStrip
+          qualifier={stripQualifier(project.compactFacts)}
+          readings={stripReadings(project.compactFacts, project.bpm)}
+          secondary={
+            <span className="project-strip__reading">
+              <span className="project-strip__label">time in FL Studio</span>{" "}
+              <span className="project-strip__value">
+                <span className="library-visually-hidden">
+                  time spent in FL Studio:{" "}
+                </span>
+                FL {flText}
+              </span>
             </span>
-            FL {flText}
-          </span>
-        </p>
+          }
+          title={formatBoardMeta(project)}
+          variant="folded"
+        />
         <p className="board-card__presence">
           <span
             className={
