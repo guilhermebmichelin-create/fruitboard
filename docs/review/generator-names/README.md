@@ -340,7 +340,8 @@ by this design.
    separate genuine wrapper fixture passes its own gate.
 3. Apply the status rules strictly:
    - `extracted` only for stored class text in the profile's approved
-     class evidence, with no label substitution.
+     class evidence, or the preserved exact-26.1.0.5530 wrapper-hosted
+     path, with no label substitution.
    - `inferred` only for the literal built-in `Sampler` default on a
      verified type-0 channel with an explicit empty event 201 in a
      qualified profile, using `sampler-generator-default-for-known-build`
