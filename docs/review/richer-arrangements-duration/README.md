@@ -5,10 +5,10 @@ approval.** This is PP-3 slice 4 of the owner-ordered list set on the
 2026-12-16 11:47 BRT voice call and recorded in the pending owner-decisions
 packet ([PR #545](https://github.com/guilhermebmichelin-create/fruitboard/pull/545),
 `docs/review/owner-decisions-20261216.md`, not yet merged on main):
-1. automation targets/curves/placement, 2. MIDI summaries, 3. mixer
-effects/routing/nested plugins, 4. richer arrangements/duration, 5. generator
-names for other eras. One field-backed slice at a time with preregistered
-genuine fixtures. Planning source: `35ce6c05`.
+(1) automation targets/curves/placement, (2) MIDI summaries, (3) mixer
+effects/routing/nested plugins, (4) richer arrangements/duration, (5)
+generator names for other eras. One field-backed slice at a time with
+preregistered genuine fixtures. Planning source: `35ce6c05`.
 Related issue: [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399).
 Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliability.md),
 [gap ledger](../flp-intelligence-readiness/gap-ledger.md) (G3/G6),
