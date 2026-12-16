@@ -242,11 +242,17 @@ function replacementChainOrder(
  * (and only while it is still pending) gets an actionable card; other
  * predecessors fall through to the historical group. Successor associations
  * are created after their asset exists, so creation order follows the
- * replacement chain.
+ * replacement chain. The association list is paged by ID, not by lineage, so
+ * a partial list may omit the anchor entirely: only resolve an anchor when
+ * every association for the project is loaded, and never offer
+ * re-confirmation from a partial list.
  */
 function actionableReconfirmationIds(
   items: readonly ExportAssociationSummary[],
+  lineageComplete: boolean,
 ): ReadonlySet<string> {
+  const actionable = new Set<string>();
+  if (!lineageComplete) return actionable;
   const predecessorsByTarget = new Map<string, ExportAssociationSummary[]>();
   for (const item of items) {
     if (item.state !== "confirmed" || item.replacement === null) continue;
@@ -255,7 +261,6 @@ function actionableReconfirmationIds(
     group.push(item);
     predecessorsByTarget.set(targetId, group);
   }
-  const actionable = new Set<string>();
   for (const predecessors of predecessorsByTarget.values()) {
     const ordered = [...predecessors].sort(replacementChainOrder);
     let anchor: ExportAssociationSummary | undefined;
@@ -663,7 +668,10 @@ export function ExportAssociationsPanel({
 
   const disabled = actionState.kind === "working";
   const items = state.kind === "ready" ? state.page.items : [];
-  const reconfirmationAnchors = actionableReconfirmationIds(items);
+  const reconfirmationAnchors = actionableReconfirmationIds(
+    items,
+    state.kind === "ready" && !state.page.hasMore,
+  );
   const needsReconfirmation = items.filter((item) =>
     reconfirmationAnchors.has(item.id),
   );
