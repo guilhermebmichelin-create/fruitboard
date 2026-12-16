@@ -225,55 +225,98 @@ era, a build, a class or a field. Existing F07-F10 robustness derivatives keep
 their existing roles for their represented build; they are not new-era
 evidence.
 
+## Decided 2026-12-16 (owner, per proposal recommendation)
+
+Gui decided on 2026-12-16 20:28 BRT to use the proposal's recommendation for
+the seven owner decisions:
+
+1. **D1 scope:** Slice 6 is era support only. Sample resolution is deferred to
+   separate later slices, one expansion per explicit grant and design review
+   under PP-5.
+2. **D2 promotion model:** Approved as proposed: a versioned capability with a
+   written per-era checklist. Promoted results replace the experimental
+   environment-flag path; provenance, warnings and older immutable snapshots
+   are presented per PP-6. The flag stays off until the gate passes. No
+   production activation, release distribution or Phase 3 acceptance is
+   implied.
+3. **D3 FL 20/FL 21 route:** Owner-existing genuine saves, no old FL Studio
+   install; owner-confirmed facts plus frozen independent PyFLP/flpkit reads.
+   The GUI-expectation equivalence question remains **OPEN**, and the slice-6
+   design PR must present it explicitly.
+4. **D4 representatives:** Owner-supplied existing saves are preferred per
+   Gui's standing no-install rule. Matching-build acquisition/install is **NOT**
+   authorized by this decision. The design PR must first check whether Gui's
+   collection holds 25.2.4.5242 / 26.1.1.5547 saves. FL 22/FL 23 remain FL 21
+   saves; no fabricated slots.
+5. **D5 first promotion set:** Decided after fixture gates pass. PP-6 wording
+   and display treatment are approved as proposed (manual data visually
+   distinct; no extracted seal on an inference). Unqualified layout fields
+   stay unsupported.
+6. **D6 boundary:** No sample-resolution expansion is granted by slice 6.
+   ADR-007/ADR-008 and the ephemeral/non-authoritative reports stay unchanged.
+   Each future expansion needs its own explicit grant plus design review.
+   FL Studio resolver semantics are never claimed.
+7. **D7 evidence authorization:** Procedural authorization is granted in
+   principle for future matching-build GUI windows, subject to the 30 GiB free
+   reserve, explicit single cache ownership, preflight and evidence-retention
+   rules. Each window is still scheduled explicitly.
+
 ## Owner grants and decisions still needed
 
-The proposal does not fill any of these decisions in. Owner confirmation is
-required before a full slice-6 design/implementation or fixture PR proceeds:
+All seven items below were decided or deferred by the owner on 2026-12-16; see
+[Decided 2026-12-16 (owner, per proposal recommendation)](#decided-2026-12-16-owner-per-proposal-recommendation).
+The original request text is retained below, each marked with its decision or
+deferral pointer:
 
-1. **Scope and order:** confirm slice 6 covers era support only and sample
-   resolution is deferred to separate later slice(s), one expansion per
-   explicit grant and design review under PP-5. If the owner prefers sample
-   resolution first, that is a different scope decision and still requires the
-   separate expansion grant/design review.
-2. **PP-1 promotion model:** approve the versioned capability and written
-   per-era checklist shape, including how promoted results replace the
-   experimental environment flag and how per-field provenance, warnings and
-   older immutable snapshots are presented. Confirm the flag remains off until
-   the gate passes and promotion does not itself activate production parsing,
-   release distribution or Phase 3 acceptance.
-3. **PP-1/PP-2 expectation standard for FL 20/FL 21:** decide whether
+1. **Scope and order — decided (see D1 above):** confirm slice 6 covers
+   era support only and sample resolution is deferred to separate later
+   slice(s), one expansion per explicit grant and design review under PP-5.
+   If the owner prefers sample resolution first, that is a different scope
+   decision and still requires the separate expansion grant/design review.
+2. **PP-1 promotion model — decided (see D2 above):** approve the versioned
+   capability and written per-era checklist shape, including how promoted
+   results replace the experimental environment flag and how per-field
+   provenance, warnings and older immutable snapshots are presented. Confirm
+   the flag remains off until the gate passes and promotion does not itself
+   activate production parsing, release distribution or Phase 3 acceptance.
+3. **PP-1/PP-2 expectation standard for FL 20/FL 21 — route decided;
+   GUI-expectation equivalence remains OPEN (see D3 above):** decide whether
    owner-confirmed saved facts plus frozen independent test-time
    PyFLP/flpkit reads satisfy PP-1's "GUI expectations" when no old FL Studio
    install is available and the owner will not install one, or whether FL 20
    and FL 21 stay unpromoted until matching-build GUI evidence exists. Also
    approve which owner-existing candidate(s), exact files or sanitized
    derivatives may be used and their privacy scope.
-4. **PP-2 pending representatives:** decide how genuine saves for 25.2.4.5242
-   and 26.1.1.5547 are obtained (matching-build acquisition/install and GUI
-   window versus owner-supplied existing genuine saves from those exact
-   builds), authorize any needed acquisition/installation and matching-build
-   evidence storage, and confirm FL 22/FL 23 remain FL 21 saves with no
-   fabricated slots.
-5. **First promotion set and checklist content:** after the fixture gates
-   pass, approve which era profiles and which existing fields are promoted
-   first, confirm unqualified layout fields stay unsupported, and approve the
-   (PP-6) status/provenance/confidence wording and display treatment for
-   promoted, partial, unverified and inferred values. Manual data stays visually
+4. **PP-2 pending representatives — decided (see D4 above):** decide how
+   genuine saves for 25.2.4.5242 and 26.1.1.5547 are obtained (matching-build
+   acquisition/install and GUI window versus owner-supplied existing genuine
+   saves from those exact builds), authorize any needed
+   acquisition/installation and matching-build evidence storage, and confirm
+   FL 22/FL 23 remain FL 21 saves with no fabricated slots.
+5. **First promotion set and checklist content — first promotion set deferred
+   until after fixture gates pass; PP-6 wording/display treatment approved as
+   proposed (see D5 above):** after the fixture gates pass, approve which era
+   profiles and which existing fields are promoted first, confirm unqualified
+   layout fields stay unsupported, and approve the (PP-6)
+   status/provenance/confidence wording and display treatment for promoted,
+   partial, unverified and inferred values. Manual data stays visually
    distinct; no extracted seal is placed on an inference.
-6. **PP-5 sample-resolution boundary:** confirm no sample-resolution
-   expansion is granted by slice 6, ADR-007/ADR-008 and the current
-   ephemeral/non-authoritative reports remain unchanged, and any future
-   expansion (placeholder/environment mapping, external-folder grants,
+6. **PP-5 sample-resolution boundary — decided (see D6 above):** confirm no
+   sample-resolution expansion is granted by slice 6, ADR-007/ADR-008 and the
+   current ephemeral/non-authoritative reports remain unchanged, and any
+   future expansion (placeholder/environment mapping, external-folder grants,
    cloud/Drive resolution, search fallback, complete dependency availability
    or report persistence) needs its own explicit grant plus design review.
    Confirm the owner will never have FL Studio resolver semantics claimed, and
    choose later which single expansion, if any, receives the next separate
    grant/design review.
-7. **Evidence and exclusive-window authorization:** authorize the
-   matching-build GUI window(s) for any new fixture creation/reopen and the private evidence
-   location, subject to the 30 GiB free reserve, explicit single cache
-   ownership, preflight and evidence-retention rules. This is a procedural
-   grant for future fixture work, not needed for this documentation PR.
+7. **Evidence and exclusive-window authorization — decided in principle; each
+   window is still scheduled explicitly (see D7 above):** authorize the
+   matching-build GUI window(s) for any new fixture creation/reopen and the
+   private evidence location, subject to the 30 GiB free reserve, explicit
+   single cache ownership, preflight and evidence-retention rules. This is a
+   procedural grant for future fixture work, not needed for this documentation
+   PR.
 
 ## Sample resolution deferred boundary and future prerequisites
 
