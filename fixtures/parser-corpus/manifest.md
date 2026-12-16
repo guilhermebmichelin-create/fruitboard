@@ -628,6 +628,67 @@ oracle, sanitation and digest review, and exact owner approval under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 
+## PP-3 slice 2 preregistration: MIDI summaries
+
+Status: **Design preregistration only (2026-12-16); no new FLP, no changed
+bytes, no fixture approval.** Parent design:
+`docs/review/midi-summaries/README.md` with the fixture
+gate in `docs/review/midi-summaries/fixture-plan.md`.
+PP-3 slice order follows the owner decision recorded in
+`docs/review/owner-open-questions-20261215.md` PP-3 (2026-12-16 11:47 BRT
+voice call): slice 2 is MIDI summaries. This section
+only records the candidacy of already-approved files for that slice.
+
+No existing corpus file carries GUI-registered MIDI-controller expectations,
+so no existing file qualifies a positive or an extracted-zero MIDI
+assertion. The preregistered files below are framing inputs,
+refusal-behavior inputs and notes-vs-MIDI distinction controls only (exact
+bytes and hashes recorded in their sections above, unchanged by this PR):
+
+- F11 `FIX-FL2026-MIN.flp`: empty-project framing input; no extracted MIDI
+  summary until a qualified empty-controller-set rule exists.
+- F17 `FIX-FL2026-NAMED-EMPTY.flp`: absent payload stays `unavailable`,
+  never extracted zero; MIDI absence follows the same rule.
+- F16 `FIX-FL2026-NOTES.flp`: ordinary/slide/step records never become
+  controller tallies; the slide record never counts as pitch bend.
+- F24-F30 ordinary-note differentials: single-property changes never become
+  MIDI mappings; saved channel words never become MIDI channels.
+- F31-F38 pilot (six clean cases, N09/N15 negative controls): N09 refuses
+  velocity conversion; N15 refuses the whole pattern; neither byte becomes
+  pressure, CC or pitch data.
+- F13 `FIX-FL2026-PATTERNS.flp`: Playlist reuse never multiplies tallies.
+- F07-F10 robustness derivatives: typed failure/partial discipline that
+  controller and SysEx length handling must follow.
+- F23/F39-F48 automation series and F18-F21 mixer records: automation and
+  mixer bytes are never MIDI controller sources.
+- FB supplements (`FB4922-*`, `FB5530-*`): era-framing context for
+  25.1.3.4922 and 26.1.0.5530 with five-field GUI observations only; no MIDI
+  assertions.
+
+Independent GUI expectations (frozen, hash-pinned, unchanged by this PR)
+that bound the distinction controls: `pattern-note-expectations.json`,
+`note-sequence-expectations.json`,
+`ordinary-note-coverage-expectations.json` and
+`cross-build-399-expectations.json`.
+
+Limits of these candidates: no MIDI controller class payload, no decoded
+controller value, no SysEx framing beyond the generic TLV length rule, no
+controller-to-channel or controller-to-pattern binding, no other
+builds/eras/PPQs, and no extracted-zero semantics. They supply
+distinction/refusal controls, not the slice-2 grammar.
+
+Still needed (pending the separate FL20-23 owner-inventory thread; do not
+re-search the PC for `.flp` files): per controller class (CC, pitch bend,
+channel pressure, program change, SysEx presence), one positive genuine save
+plus one empty-controller control per era that supports the class (at
+minimum FL20, FL21-23 and FL2024-2025 representatives, plus any second 26.x
+representative the inventory surfaces). No era
+fixture is claimed, hashed or approved by this PR. Each future fixture needs
+its own preregistered recipe, matching-build GUI oracle, sanitation/digest
+review and exact owner approval under
+[the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
+corpus addition.
+
 ## Corpus boundary
 
 F02 and F03 are explicitly owner-recorded `not covered`; no absent-tempo or zero-channel behavior has been tested for those versions. F12 contains one explicit path to the generated silent sample; the other genuine saves have no sample reference. The merged parser spike PR #169 parsed the original nine fixtures read-only. After fixture PR #170 merged, the [F12 follow-up](../../docs/research/parser-spike-138-f12-result-20260928.md) parsed all ten with SHA-256 checked before and after every run. PR #185 added F13; PR #201 added F14; PR #268 added F15; PR291 added F16/F17; PR299 added F18-F21. Issue #322 adds F23's GUI-observed automation case with conservative current-parser refusal. The supervised corpus is configured to exercise forty-six files, including F24-F30, F31-F38, F39-F42, F43-F45 and F46-F48; updated-head CI must verify these inputs. PR320 integrates the approved F22 three-Sampler fixture while retaining F23. Recheck each SHA-256 before and after future parser runs, keep the original bytes read-only, and name the coverage gaps in the result. Tests must never enumerate the owner's real project roots.
