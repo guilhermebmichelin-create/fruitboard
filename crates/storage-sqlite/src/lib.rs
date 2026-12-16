@@ -81,8 +81,8 @@ use migrations::{MIGRATIONS, Migration};
 pub use publication::{
     EncodedIdentity, FilePresence, LibraryCursor, LibraryPage, LibraryQuery, LibrarySnapshot,
     LibrarySort, LibraryView, MAX_LIBRARY_PAGE_SIZE, MAX_STAGED_BATCH_RECORDS,
-    MAX_STAGED_PATH_BYTES, MAX_STAGED_RECORDS, PublishedLocation, ScanObservation, ScanPublication,
-    ScanRootPublication, ScanStageState, ScanStaging,
+    MAX_STAGED_PATH_BYTES, MAX_STAGED_RECORDS, PublishedLocation, SavedCompactFacts,
+    ScanObservation, ScanPublication, ScanRootPublication, ScanStageState, ScanStaging,
 };
 use rusqlite::{
     Connection, OpenFlags, TransactionBehavior,
