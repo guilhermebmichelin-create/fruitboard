@@ -32,7 +32,7 @@ pub use associations::{
     ExportAssociationDecisionProjection, ExportAssociationDecisionRecord, ExportAssociationOrigin,
     ExportAssociationPage, ExportAssociationPlaybackGate, ExportAssociationReplacement,
     ExportAssociationState, ExportAssociationSuggestion, ExportAssociationSummary,
-    MANUAL_ASSOCIATION_ALGORITHM_VERSION, MAX_EXPORT_ASSOCIATION_DECISIONS,
+    ExportPlaybackSubject, MANUAL_ASSOCIATION_ALGORITHM_VERSION, MAX_EXPORT_ASSOCIATION_DECISIONS,
     MAX_EXPORT_ASSOCIATION_PAGE_SIZE, ManualDecisionAction, ManualDecisionProvenance,
     ManualDecisionSource, REPLACEMENT_RECONFIRMATION_ALGORITHM_VERSION,
 };
@@ -48,6 +48,7 @@ pub use fruitboard_export_matcher::{
     MatchPresentation, MatchReviewState,
 };
 mod journal;
+mod media;
 pub use journal::{
     JOURNAL_DOCUMENT_VERSION, JournalEntry, JournalHistory, JournalList, JournalRevision,
     MAX_JOURNAL_BODY_CHARS, MAX_JOURNAL_ENTRIES_PER_LIST, MAX_JOURNAL_REVISIONS_PER_READ,
@@ -338,8 +339,11 @@ impl Database {
 
     pub fn list_scan_roots(&self) -> Result<Vec<ScanRoot>> {
         let mut statement = self.connection.prepare(
-            "SELECT id, display_name, canonical_path, enabled, availability, last_error_code, mode
-             FROM scan_root ORDER BY rowid",
+            "SELECT sr.id, sr.display_name, sr.canonical_path, sr.enabled,
+                    sr.availability, sr.last_error_code, sr.mode, g.granted_at_ms
+             FROM scan_root AS sr
+             LEFT JOIN scan_root_media_grant AS g ON g.scan_root_id = sr.id
+             ORDER BY sr.rowid",
         )?;
         let rows = statement
             .query_map([], |row| {
@@ -351,6 +355,7 @@ impl Database {
                     row.get::<_, String>(4)?,
                     row.get::<_, Option<String>>(5)?,
                     row.get::<_, String>(6)?,
+                    row.get::<_, Option<i64>>(7)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -379,6 +384,8 @@ impl Database {
                 enabled: true,
                 availability: ScanRootAvailability::Available,
                 last_error_code: None,
+                media_read_granted: false,
+                media_read_granted_at_ms: None,
             };
             transaction
                 .execute(
@@ -398,9 +405,27 @@ impl Database {
         })
     }
     fn scan_root_from_tuple(
-        row: (String, String, String, i64, String, Option<String>, String),
+        row: (
+            String,
+            String,
+            String,
+            i64,
+            String,
+            Option<String>,
+            String,
+            Option<i64>,
+        ),
     ) -> Result<ScanRoot> {
-        let (id, display_name, canonical_path, enabled, availability, last_error_code, mode) = row;
+        let (
+            id,
+            display_name,
+            canonical_path,
+            enabled,
+            availability,
+            last_error_code,
+            mode,
+            media_read_granted_at_ms,
+        ) = row;
         Ok(ScanRoot {
             id,
             display_name,
@@ -409,14 +434,19 @@ impl Database {
             enabled: enabled == 1,
             availability: ScanRootAvailability::parse(&availability)?,
             last_error_code,
+            media_read_granted: media_read_granted_at_ms.is_some(),
+            media_read_granted_at_ms,
         })
     }
 
     fn select_scan_root(transaction: &rusqlite::Transaction<'_>, id: &str) -> Result<ScanRoot> {
         let row = transaction
             .query_row(
-                "SELECT id, display_name, canonical_path, enabled, availability, last_error_code, mode
-                 FROM scan_root WHERE id = ?1",
+                "SELECT sr.id, sr.display_name, sr.canonical_path, sr.enabled,
+                        sr.availability, sr.last_error_code, sr.mode, g.granted_at_ms
+                 FROM scan_root AS sr
+                 LEFT JOIN scan_root_media_grant AS g ON g.scan_root_id = sr.id
+                 WHERE sr.id = ?1",
                 [id],
                 |row| {
                     Ok((
@@ -427,6 +457,7 @@ impl Database {
                         row.get::<_, String>(4)?,
                         row.get::<_, Option<String>>(5)?,
                         row.get::<_, String>(6)?,
+                        row.get::<_, Option<i64>>(7)?,
                     ))
                 },
             )
@@ -546,6 +577,11 @@ pub struct ScanRoot {
     pub enabled: bool,
     pub availability: ScanRootAvailability,
     pub last_error_code: Option<String>,
+    /// A1 (issue #506): explicit media-read authority is separate from
+    /// scanner configuration. Existing roots have no grant until the owner
+    /// records one; the grant has no effect while the root is disabled.
+    pub media_read_granted: bool,
+    pub media_read_granted_at_ms: Option<i64>,
 }
 
 #[cfg(test)]
