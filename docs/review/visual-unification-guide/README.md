@@ -485,6 +485,18 @@ sizes of the installed mark and the in-app lockup before merge. Keep these
 sources out of production until approved. Integration still needs installed
 evidence. No existing screenshot proves a new drawing.
 
+**Drawing evidence / DS-7b, 2026-12-16.** Luna 6 max captured the static
+review sheet in headless Chrome 147 at device scale 1 after fonts and images
+loaded. The HTML and 34 SVGs match commit `d0c8e84c61dd65f84c25fbf4361cfa415b7f647c`
+based on `04d6a4c635d5620c72f66703970baeb95d8d6cd5`. Open the full-page
+[desktop capture](drawings-1280.png) (1280x800 viewport) and
+[phone capture](drawings-390.png) (390x844 viewport) at actual size.
+Both show all 32 labeled controls at 16 and 32px, seven app icon sizes,
+the lockup and six tab faces. No broken or clipped drawings were observed.
+The sheet also fit at 320px, including 200% text, without horizontal overflow.
+These captures support Gui's pending review of items 11, 13 and 14.
+Installed rendering, interaction and accessibility checks remain separate.
+
 Use one set of original SVGs following §6 of the system reference. Draw on
 `0 0 24 24` with `currentColor`, normally 2px strokes with round caps and
 joins. The newer shared grid supersedes the earlier 16-unit Board grid.
