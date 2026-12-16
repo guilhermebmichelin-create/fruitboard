@@ -1803,11 +1803,11 @@
       #review h3 { font: 500 .8125rem var(--mono); letter-spacing: .04em; }
       .proof-panel {
         background: var(--surface);
-        border: 2px solid;
-        border-radius: 12px;
+        border: 1px solid;
+        border-radius: 4px;
         padding: clamp(12px, 2vw, 24px);
-        box-shadow: 3px 3px var(--ink);
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 16px;
       }
       .proof-line, .proof-lockup, .proof-scale {
@@ -1817,8 +1817,45 @@
         gap: 8px;
       }
       .proof-line { justify-content: space-between; gap: 16px; }
-      .proof-lockup { font: 600 1.375rem/1 Archivo, Arial, sans-serif; letter-spacing: -.04em; }
-      .proof-lockup small { color: var(--brand); font: 500 .75rem var(--mono); letter-spacing: .04em; }
+      .proof-lockup {
+        max-width: 100%;
+        padding: 8px;
+        font: 600 1.375rem/1 Archivo, Arial, sans-serif;
+        letter-spacing: -.04em;
+        color: #142e50;
+      }
+      .proof-lockup small {
+        color: var(--brand);
+        font: 500 .75rem/1.5 var(--mono);
+        letter-spacing: .04em;
+        padding-inline: 4px;
+        border-block: 1px solid;
+        position: relative;
+      }
+      .proof-lockup small::before, .proof-lockup small::after {
+        content: "";
+        position: absolute;
+        inset: -4px auto auto 0;
+        height: 7px;
+        border-left: 1px solid;
+      }
+      .proof-lockup small::after { inset: auto 0 -4px auto; }
+      .proof-identity {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 24px;
+      }
+      .proof-identity figure { display: grid; gap: 12px; max-width: 100%; }
+      .proof-identity figcaption { color: var(--secondary); }
+      .proof-registration {
+        padding: 8px 16px;
+        border-block: 1px dashed var(--seam);
+        border-inline: 1px solid var(--seam);
+        display: flex;
+        justify-content: center;
+      }
       .proof-scale { align-items: end; gap: 16px; }
       .proof-scale span { display: grid; gap: 4px; justify-items: center; }
       .proof-tabs, .proof-grid {
@@ -1847,25 +1884,30 @@
         font-weight: 550;
       }
       .proof-tabs .ico { width: 21px; height: 21px; }
+      .proof-tabs .ico, .proof-tabs .ico * { stroke-width: 1.05; fill: none; }
       .proof-tabs small { display: block; font: 500 .6875rem/1.5 var(--mono); }
       .proof-tabs li:first-child { box-shadow: 0 4px var(--ink); }
       .proof-tabs li:first-child small { color: var(--library); }
       .proof-grid {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
-        gap: 0;
-        border: 1.5px solid;
-        background: var(--surface);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+        gap: 1px;
+        border: 1px solid var(--seam);
+        background: var(--seam);
       }
       .proof-grid li {
-        border: 1px dashed var(--seam);
+        background: var(--surface);
         display: grid;
-        grid-template-columns: auto auto;
+        grid-template-columns: 16px 32px 56px;
         align-items: end;
         justify-content: center;
-        gap: 8px 12px;
-        padding: 12px 4px;
+        gap: 12px;
+        padding: 16px 4px 12px;
       }
       .proof-grid span { grid-column: 1 / -1; text-align: center; font: 500 .75rem var(--mono); }
+      @media (width >= 72rem) {
+        #export-proof { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        #release-proof { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      }
       @media (width < 72rem) {
         .proof-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       }
@@ -1909,23 +1951,7 @@
       </header>
       <div class="mast spread">
         <div class="flex logotype">
-          <svg
-            class="mark"
-            viewBox="0 0 110 110"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="55" cy="63" r="39" fill="currentColor" />
-            <circle cx="51" cy="59" r="39" fill="var(--action)" stroke-width="2.6" />
-            <ellipse cx="51" cy="59" rx="19" ry="39" stroke-width="1.35" />
-            <ellipse cx="51" cy="59" rx="39" ry="14" stroke-width="1.35" />
-            <path d="M51 14v91M4 59h94" stroke-dasharray="3 4" stroke-width="1.2" />
-            <path d="M51 20Q55 1 84 3Q80 19 51 20Z" fill="currentColor" />
-            <circle cx="51" cy="59" r="3" fill="currentColor" />
-            <path d="M92 16h14m-7-7v14M4 99h14m-7-7v14" stroke-width="1.5" />
-          </svg>
+          <img class="mark" src="identity/fruitboard.svg" alt="" />
           <h1>fruitboard</h1>
         </div>
         <div class="idblock">
@@ -2412,20 +2438,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <span class="mono">2026-12-16 / DS-7b / awaiting Gui's screenshot approval</span>
           </div>
           <div class="proof-panel">
-            <div class="proof-line">
-              <div class="proof-lockup">
-                <img src="identity/fruitboard.svg" width="32" height="32" alt="" />
-                fruitboard <small>fb-01</small>
-              </div>
-              <div class="proof-scale mono" aria-label="App icon sizes in pixels">
-                <span><img src="identity/fruitboard-small.svg" alt="" width="16" height="16" />16</span>
-                <span><img src="identity/fruitboard-small.svg" alt="" width="20" height="20" />20</span>
-                <span><img src="identity/fruitboard-small.svg" alt="" width="24" height="24" />24</span>
-                <span><img src="identity/fruitboard.svg" alt="" width="32" height="32" />32</span>
-                <span><img src="identity/fruitboard.svg" alt="" width="48" height="48" />48</span>
-                <span><img src="identity/fruitboard.svg" alt="" width="64" height="64" />64</span>
-                <span><img src="identity/fruitboard.svg" alt="" width="96" height="96" />96</span>
-              </div>
+            <div class="proof-identity">
+              <figure>
+                <figcaption class="mono">DS-8c / in-app lockup</figcaption>
+                <div class="proof-registration">
+                  <div class="proof-lockup">
+                    <img src="identity/fruitboard.svg" width="32" height="32" alt="" />
+                    <span>fruitboard</span>
+                    <small>fb-01</small>
+                  </div>
+                </div>
+              </figure>
+              <figure>
+                <figcaption class="mono">DS-8b / installed app icon / px</figcaption>
+                <div class="proof-scale mono">
+                  <span><img src="identity/fruitboard-small.svg" alt="" width="16" height="16" />16</span>
+                  <span><img src="identity/fruitboard-small.svg" alt="" width="20" height="20" />20</span>
+                  <span><img src="identity/fruitboard-small.svg" alt="" width="24" height="24" />24</span>
+                  <span><img src="identity/fruitboard.svg" alt="" width="32" height="32" />32</span>
+                  <span><img src="identity/fruitboard.svg" alt="" width="48" height="48" />48</span>
+                  <span><img src="identity/fruitboard.svg" alt="" width="64" height="64" />64</span>
+                  <span><img src="identity/fruitboard.svg" alt="" width="96" height="96" />96</span>
+                </div>
+              </figure>
             </div>
             <h3>01 / DS-2 + DS-8 / tab faces and identity / static specimen</h3>
             <ol class="proof-tabs">
@@ -2437,9 +2472,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <li style="--fin: var(--release)"><img src="icons/releases.svg" alt="" width="21" height="21" /><span>releases/<wbr>albums<small>06 / sequence</small></span></li>
             </ol>
           </div>
-          <h3>02 / DS-7a / export review and playback / 16 and 32 px</h3>
+          <h3>02 / DS-7a / export review and playback / 16, 32 and 56 px</h3>
           <ul class="proof-grid" id="export-proof"></ul>
-          <h3>03 / DS-7a + BW-5 / releases, filters and card move / 16 and 32 px</h3>
+          <h3>03 / DS-7a + BW-5 / releases, filters and card move / 16, 32 and 56 px</h3>
           <ul class="proof-grid" id="release-proof"></ul>
           <p class="note">
             These are drawings for review. The app still uses its packaged icon.
@@ -2493,7 +2528,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       function drawProof(id, files) {
         $(id).innerHTML = files.map((name) =>
           `<li><img src="icons/${name}.svg" alt="" width="16" height="16" />` +
-          `<img src="icons/${name}.svg" alt="" width="32" height="32" /><span>${name}</span></li>`
+          `<img src="icons/${name}.svg" alt="" width="32" height="32" />` +
+          `<img src="icons/${name}.svg" alt="" width="56" height="56" /><span>${name}</span></li>`
         ).join("");
       }
       drawProof("#export-proof", [

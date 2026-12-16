@@ -1,14 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none"
+     stroke="#142e50" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <title>Fruitboard</title>
-  <g stroke="#142e50" stroke-width="5" stroke-linejoin="round">
-    <path fill="#f6f6f2" d="M16 4h96l12 12v96l-12 12H16L4 112V16Z"/>
-    <path fill="#2e62d6" d="M31 100a44 44 0 1 1 62-62l6 6a44 44 0 0 1-62 62Z"/>
-    <circle cx="62" cy="69" r="44" fill="#ff672b"/>
-    <ellipse cx="62" cy="69" rx="20" ry="44" stroke-width="4"/>
-    <path d="M18 69c0 23 88 23 88 0" stroke-width="4"/>
-    <path d="M18 69c0-23 88-23 88 0" stroke-width="3" stroke-dasharray="6 5"/>
-    <path d="M62 26Q68 7 97 12Q90 33 62 26Z" fill="#73e0bc"/>
-    <path d="M12 69h12m76 0h15M62 106v13"/>
+  <path stroke-width="2" d="M5 24V13l8-8h11 M104 5h11l8 8v11 M123 104v11l-8 8h-11 M24 123H13l-8-8v-11"/>
+  <g transform="translate(62 72) rotate(12)">
+    <path stroke="#2e62d6" stroke-width="2" stroke-linecap="butt" stroke-dasharray="5 4"
+          d="M-46 0a46 16.46 0 0 1 92 0 M-38.68-23.27a39.84 14.25 0 0 1 77.36 0 M0-48v96"/>
+    <path stroke="#ff672b" d="M-38.68-23.27a39.84 14.25 0 1 0 77.36 0
+             M-46 0a46 16.46 0 0 0 92 0 M-38.68 23.27a39.84 14.25 0 0 0 77.36 0"/>
+    <path d="M0-39.73C-13.85-34.09-25.95-16.89-29.4 2.07S-26.79 36.95-14.66 40.76
+             M0-39.73C13.85-34.09 25.95-16.89 29.4 2.07S26.79 36.95 14.66 40.76 M0-39.73V43"/>
+    <ellipse rx="46" ry="43"/>
+    <path stroke-width="2" d="M-55 0h14 M41 0h14 M0 43v8"/>
   </g>
-  <circle cx="62" cy="86" r="5" fill="#142e50"/>
+  <path d="M70.26 33.14Q70 20 58 12 M68 23Q75 4 102 7 91 26 68 23Z"/>
+  <path stroke="#2e62d6" stroke-width="2" d="M68 23Q82 13 95 10"/>
 </svg>
