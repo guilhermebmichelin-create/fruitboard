@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none"
      stroke="#142e50" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <title>Fruitboard</title>
-  <path stroke-width="2" d="M5 24V13l8-8h11 M104 5h11l8 8v11 M123 104v11l-8 8h-11 M24 123H13l-8-8v-11"/>
+  <path stroke-width="2" d="M5 21v-8l8-8h8 M107 5h8l8 8v8 M123 107v8l-8 8h-8 M21 123h-8l-8-8v-8"/>
   <g transform="translate(62 72) rotate(12)">
     <path stroke="#2e62d6" stroke-width="2" stroke-linecap="butt" stroke-dasharray="5 4"
-          d="M-46 0a46 16.46 0 0 1 92 0 M-38.68-23.27a39.84 14.25 0 0 1 77.36 0 M0-48v96"/>
+          d="M-46 0a46 16.46 0 0 1 92 0 M-38.68-23.27a39.84 14.25 0 0 1 77.36 0"/>
     <path stroke="#ff672b" d="M-38.68-23.27a39.84 14.25 0 1 0 77.36 0
              M-46 0a46 16.46 0 0 0 92 0 M-38.68 23.27a39.84 14.25 0 0 0 77.36 0"/>
     <path d="M0-39.73C-13.85-34.09-25.95-16.89-29.4 2.07S-26.79 36.95-14.66 40.76
@@ -12,6 +12,6 @@
     <ellipse rx="46" ry="43"/>
     <path stroke-width="2" d="M-55 0h14 M41 0h14 M0 43v8"/>
   </g>
-  <path d="M70.26 33.14Q70 20 58 12 M68 23Q75 4 102 7 91 26 68 23Z"/>
-  <path stroke="#2e62d6" stroke-width="2" d="M68 23Q82 13 95 10"/>
+  <path d="M70.26 33.14Q70 20 58 12 M68 23Q75 4 100 7 90 26 68 23Z"/>
+  <path stroke="#2e62d6" stroke-width="2" d="M68 23Q82 13 93 10"/>
 </svg>
