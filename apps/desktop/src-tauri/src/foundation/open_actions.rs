@@ -239,6 +239,21 @@ where
         .map_err(|_| AppError::new(ErrorCode::Unavailable, DiagnosticCode::OsOpenFailed))
 }
 
+/// Spawn with one raw command-line tail. Used only for Explorer's
+/// `/select,"<path>"` syntax, which must not be re-quoted as a whole.
+#[cfg(windows)]
+fn spawn_fixed_raw(program: &Path, arg: &std::ffi::OsStr) -> Result<(), AppError> {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new(program)
+        .raw_arg(arg)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|_| AppError::new(ErrorCode::Unavailable, DiagnosticCode::OsOpenFailed))
+}
+
 /// Parse the default (`REG_SZ`) value out of `reg.exe query /ve` output. The
 /// type token is not localized; only a non-empty value on that line is read.
 #[cfg(windows)]
@@ -331,11 +346,15 @@ fn fl_studio_launch(exe: &Path, file: &Path) -> (PathBuf, Vec<PathBuf>) {
 }
 
 #[cfg(windows)]
-fn explorer_reveal_launch(file: &Path) -> (PathBuf, Vec<String>) {
-    (
-        windows_root().join("explorer.exe"),
-        vec![format!("/select,{}", file.display())],
-    )
+fn explorer_reveal_launch(file: &Path) -> (PathBuf, std::ffi::OsString) {
+    // Explorer expects `/select,"<path>"`. Passing `/select,<path>` through
+    // Rust's normal argument encoder makes it quote the whole token when the
+    // path contains spaces (`"/select,C:\My Music\song.flp"`), so Explorer
+    // misses the switch and opens its default folder (Documents).
+    let mut arg = std::ffi::OsString::from("/select,\"");
+    arg.push(file.as_os_str());
+    arg.push("\"");
+    (windows_root().join("explorer.exe"), arg)
 }
 
 #[cfg(windows)]
@@ -352,8 +371,8 @@ impl OsLauncher for SystemLauncher {
     }
 
     fn reveal_in_explorer(&self, file: &Path) -> Result<(), AppError> {
-        let (program, args) = explorer_reveal_launch(file);
-        spawn_fixed(&program, args)
+        let (program, arg) = explorer_reveal_launch(file);
+        spawn_fixed_raw(&program, &arg)
     }
 }
 
@@ -890,8 +909,30 @@ mod tests {
         assert_eq!(program, exe);
         assert_eq!(args, vec![file.clone()]);
 
-        let (program, args) = explorer_reveal_launch(&file);
+        let (program, arg) = explorer_reveal_launch(&file);
         assert_eq!(program, windows_root().join("explorer.exe"));
-        assert_eq!(args, vec![format!("/select,{}", file.display())]);
+        assert_eq!(
+            arg,
+            std::ffi::OsString::from(r#"/select,"C:\Music\proj ect.flp""#)
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn explorer_reveal_keeps_the_select_switch_outside_the_path_quotes() {
+        for (path, expected) in [
+            (
+                r"C:\Music\Afterglow Demo\Afterglow Demo.flp",
+                r#"/select,"C:\Music\Afterglow Demo\Afterglow Demo.flp""#,
+            ),
+            (r"C:\Music\project.flp", r#"/select,"C:\Music\project.flp""#),
+        ] {
+            let (program, arg) = explorer_reveal_launch(Path::new(path));
+            assert_eq!(program, windows_root().join("explorer.exe"));
+            assert_eq!(arg, std::ffi::OsString::from(expected));
+            // The switch itself must stay unquoted; only the path is quoted.
+            assert!(arg.to_string_lossy().starts_with("/select,\""));
+            assert!(arg.to_string_lossy().ends_with('"'));
+        }
     }
 }
