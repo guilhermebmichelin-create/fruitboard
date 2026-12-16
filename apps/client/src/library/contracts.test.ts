@@ -228,7 +228,32 @@ describe("saved compact facts projection", () => {
         ["mixer inserts", 16, "extracted"],
       ],
     );
-    expect(stripQualifier(facts)).toBe("unverified build");
+    expect(stripQualifier(facts)).toBe("partial coverage · unverified build");
+  });
+
+  it("preserves partial coverage without the unverified-build qualifier", () => {
+    const facts = validateSavedCompactFacts({
+      baseTempoBpm: 140,
+      baseTempoStatus: "extracted",
+      channelCount: 12,
+      patternsStatus: "unavailable",
+      snapshotOutcome: "partial",
+    })!;
+    // The strip as a whole says coverage was partial, while fields that
+    // were genuinely extracted keep their extracted seals.
+    expect(stripQualifier(facts)).toBe("partial coverage");
+    expect(stripReadings(facts).map((item) => item.seal)).toEqual([
+      "extracted",
+      "extracted",
+      "unverified",
+      "unverified",
+    ]);
+    const complete = validateSavedCompactFacts({
+      baseTempoBpm: 140,
+      baseTempoStatus: "extracted",
+      snapshotOutcome: "complete",
+    })!;
+    expect(stripQualifier(complete)).toBeUndefined();
   });
 
   it("never upgrades unverified evidence or absent facts to a value", () => {

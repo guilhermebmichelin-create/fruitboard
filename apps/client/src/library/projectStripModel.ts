@@ -91,12 +91,21 @@ export function stripReadings(
   ];
 }
 
-/** Qualifier preserved from the saved snapshot, if the read carries one. */
+/**
+ * Qualifiers preserved from the saved snapshot, if the read carries any.
+ * Partial coverage and unverified build are distinct labels: a partial
+ * snapshot from a known build still says so here, while genuinely
+ * extracted fields keep their own seals in the readings.
+ */
 export function stripQualifier(
   facts: SavedCompactFacts | undefined,
 ): string | undefined {
-  if (facts?.provenanceState === "unverified-partial") {
-    return "unverified build";
+  const labels: string[] = [];
+  if (facts?.snapshotOutcome === "partial") {
+    labels.push("partial coverage");
   }
-  return undefined;
+  if (facts?.provenanceState === "unverified-partial") {
+    labels.push("unverified build");
+  }
+  return labels.length > 0 ? labels.join(" · ") : undefined;
 }
