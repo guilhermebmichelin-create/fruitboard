@@ -20,9 +20,9 @@ from PR #544 (`51f298586527ed8a3aed2be9d9d974a01e3cad77`). Planning authority:
   [`plugin-explorer-254/README.md`](plugin-explorer-254/README.md), which stays
   behaviorally unchanged by this plan.
 
-This plan does not accept the design packet's consequential decisions by
-itself. Slice 1 records accepted owner decisions in an ADR before
-implementation relies on them.
+Section 6 settles the ten delegated MVP decisions. Slice 1 still records
+accepted architectural decisions in an ADR before implementation relies on
+them. Alias merging and saved-reference linkage remain open.
 
 ## 1. MVP scope and explicit non-goals
 
@@ -35,8 +35,8 @@ saved-reference grouping.
 In scope:
 
 1. Read-only inventory refresh over standard Windows VST3, VST2, and CLAP
-   locations plus validated allowlisted registry/environment hints and optional
-   user-added folders.
+   locations, validated allowlisted registry/environment hints enabled by
+   default on explicit refresh, and optional user-added folders.
 2. Explicit, on-demand refresh with one bounded worker, cooperative
    cancellation, and stale-generation fencing.
 3. Complete-only transactional publication; non-authoritative outcomes keep the
@@ -72,16 +72,16 @@ resolving ownership or rebasing after they land.
 
 ### Slice 1: Owner decisions, ADR, and contract lock
 
-Purpose: settle the decisions implementation cannot invent and record the
-accepted consequential architecture choices in `docs/adr/`, rather than
-treating the design packet as approval.
+Purpose: carry the decisions in section 6 into the implementation contract
+and record accepted architectural choices in `docs/adr/`. The design packet
+alone does not confer approval.
 
 File targets:
 
 - new `docs/adr/010-installed-plugin-inventory-boundary.md` (number at slice
   time; update `docs/adr/README.md`);
 - new `docs/review/plugin-explorer-mvp-decisions-20261216.md` recording the
-  owner's answers and remaining deferrals without rewriting the design packet
+  delegated decisions and remaining deferrals without rewriting the design packet
   or existing owner-question records.
 
 Decisions to record before dependent slices:
@@ -89,11 +89,10 @@ Decisions to record before dependent slices:
 - the no-binary-read/loading boundary and read-only source list;
 - separate device-local inventory tables excluded from sync and saved FLP
   reference model;
-- explicit-refresh v1 trigger, complete-only commit, and conservative
-  reparse-point skip default;
-- whether registry/environment hints are default-on or opt-in;
-- whether user-added plugin search folders ship in the first implementation;
-- presentation copy for unverified filename-only VST2/CLAP candidates;
+- explicit refresh only, complete-only commit, the cooperative deadline and
+  no link following;
+- default-on validated hints and optional native-picker folders in v1;
+- section 6 copy, filters, clear scope, placement and duplicate indicators;
 - explicit statement that alias merging/saved-reference linkage remains open.
 
 Tests/checks: docs-only. Run `pnpm.cmd lint:docs`, `pnpm.cmd privacy:check`,
@@ -123,7 +122,8 @@ Implementation requirements:
   artifact kind, and normalization/inventory versions.
 - Budgets from design section 4.3: active roots, depth, visited entries,
   candidate artifacts, path lengths, sidecar size, declared classes, display
-  string byte/UTF-16 limits, and renderer page size.
+  string byte/UTF-16 limits, and renderer page size. Add the 60-second
+  cooperative discovery deadline from section 6, decision 10.
 - Injected ports for directory metadata, allowlisted sidecar reads, opened
   directory/file identity, cancellation, and monotonic time; no concrete
   filesystem or registry access in this slice.
@@ -149,8 +149,8 @@ Tests/checks:
 - Injected-port unit tests for valid/legacy/malformed/oversized/changed/
   unreadable/ambiguous `moduleinfo.json`, VST2/CLAP filename-only candidates,
   missing roots, hint/path validation, reparse/junction/cycle and budget
-  outcomes, cancellation boundaries, class-count/string bounds, canonical UID
-  normalization, and no-partial-result rules.
+  outcomes, fake-clock deadline and cancellation boundaries, class-count/string
+  bounds, canonical UID normalization, and no-partial-result rules.
 - Boundary tests proving the crate exposes no binary-open, dynamic-loading,
   process, shell, network, or write API and that test fixtures are synthetic
   metadata-only inputs (no committed plugin binaries, no real user plugin
@@ -247,17 +247,19 @@ Implementation requirements:
   still-present root was authoritatively scanned completely. Partial, denied,
   offline, replaced, over-budget, cancelled, or stale-generation inputs commit
   nothing and leave prior committed inventory/presence intact.
-- Auto-discovered roots are recomputed on each complete refresh; user-folder
-  removal deletes only its configuration/derived observations; clear/reset
-  deletes only application-owned inventory rows and never plugin files,
-  registry entries, saved snapshots, or other tables.
+- Recompute auto-discovered roots on each complete refresh. Removing a user
+  folder deletes only its configuration and derived observations. Clear/reset
+  removes observations, artifacts, classes and refresh history/outcomes. Keep
+  user-folder configuration, plugin files, registry entries and saved data.
 - Query indexes for the MVP read paths: deterministic keyset ordering over
   artifacts/presence/format and opaque IDs, artifact lookup by source root and
   file identity, class lookup by artifact and canonical UID, root/source-kind
   ordering, and latest-refresh lookup. Return at most 100 items per page (query
   limit + 1 for continuation), with bounded response bytes and generation-aware
   cursors that reject malformed, expired, or replaced-generation cursors. No
-  FTS/alias/search table in the MVP.
+  FTS/alias/search table in the MVP. Apply format and presence filters before
+  paging. Derive shared-class flags across the committed inventory by indexed
+  UID lookup, independent of filters and page boundaries.
 - Audit the existing saved-reference `read_plugin_explorer` query plan; add an
   index only if existing query-plan evidence justifies it and without changing
   saved-reference semantics.
@@ -315,10 +317,11 @@ widening inputs):
   request/generation identity; no silent scan on open/startup;
 - `cancel_plugin_inventory_refresh`: cancels matching active refresh by opaque
   identity;
-- `clear_plugin_inventory`: app-owned rows only;
-- `add_plugin_search_folder` / `remove_plugin_search_folder` only if the owner
-  includes user folders (Q2): the add command opens the native folder picker in
-  Rust, validates and stores the path natively, and returns only an opaque root
+- `clear_plugin_inventory`: reset inventory per Slice 4 after confirmation,
+  invalidating stale cursors and preventing late refreshes from repopulating it;
+- `add_plugin_search_folder` / `remove_plugin_search_folder` (Q2 in v1):
+  the add command opens the native folder picker in Rust, validates and stores
+  the path natively, and returns only an opaque root
   ID/derived label, never a path string. Do not reuse `pick_scan_root` because
   it returns a path to the renderer.
 
@@ -328,8 +331,9 @@ Implementation requirements:
   enums; reject paths, registry values, extensions, oversized payloads, and
   noncanonical identities before I/O.
 - One worker/job with cooperative cancellation, single admission, late-reply
-  discard, shutdown handling, and generation fencing; release the SQLite guard
-  during filesystem I/O; run blocking work off the command/main path.
+  discard, deadline checks before publication, shutdown handling, and
+  generation fencing. Release the SQLite guard during filesystem I/O and run
+  blocking work off the command/main path.
 - Default builds return fixed disabled/unavailable envelopes; the enabled
   feature performs the bounded flow. No startup/screen-open auto-refresh,
   watcher, timer, elevation request, or global filesystem/dialog/shell/sql/
@@ -383,12 +387,13 @@ Implementation requirements:
 
 - Explicit `refresh`/`cancel` actions; never scan on mount/open. Show never
   refreshed, last refresh time, outcome/coverage gaps/reason copy, counts, and
-  clear/reset (with accessible confirmation if implemented).
+  clear/reset with accessible inline confirmation. Include folder add/remove
+  controls and fixed format and presence filters.
 - Render installed inventory separately from the existing saved-reference
   explorer; headings/copy must say they are independent, that installation is
   not verified, and that inventory does not match or alias saved references.
-- Label `filename_only` VST2/CLAP and metadata-gap entries as unverified
-  candidates, not confirmed working plugins; show declared vendor/version/kind
+- Use the exact unverified labels and per-artifact shared-class indicator
+  in section 6. Show declared vendor/version/kind
   only when metadata-backed; show present/missing honestly; page at 20 shown
   items from 100-item native pages with accessible show-more controls.
 - Never render paths, registry values, or device identities. Render untrusted
@@ -406,7 +411,8 @@ Tests/checks:
   keys/states, broken totals/relationships, invalid cursors, oversized
   responses, path-like fields, and hostile metadata/control/bidi text.
 - Component/fake tests for all states, refresh/cancel/late-reply races, paging,
-  unverified labeling, clear confirmation, and saved-reference explorer
+  filters, shared classes across pages, unverified labeling, folder changes,
+  clear confirmation/cancellation, and saved-reference explorer
   non-regression.
 - Accessibility tests require zero axe violations/incomplete results plus
   keyboard/focus/live-region assertions; rendered desktop/narrow/200% states
@@ -438,8 +444,8 @@ Validation/evidence:
   plugin binaries; never use or expose the owner's real plugin folders,
   registry, or profile in committed evidence.
 - Exercise complete refresh, no-folder normal absence, missing root, denied/
-  offline/recall/reparse/over-budget/cancelled/stale outcomes keeping previous
-  state, restart/reinstall inventory persistence, clear/reset, rollback leaving
+  offline/recall/reparse/over-budget/timeout/cancelled/stale outcomes keeping
+  previous state, restart/reinstall inventory persistence, clear/reset, rollback leaving
   schema intact without deleting files, and default-build disabled behavior.
 - Installer/package check on Windows with the feature enabled in a fresh
   profile; existing CI applies only to unchanged code and updated heads require
@@ -504,11 +510,9 @@ no local native build, writable cache, or fixture generation was performed.
 
 ## 5. Risks and mitigations
 
-1. **Open owner decisions block scope.** Alias merging is undecided; user
-   folders, default-on hints, refresh triggers, reparse opt-in, and unverified
-   presentation remain open in PP-4 section 10. Mitigation: Slice 1 records
-   decisions; Slices 2-4 keep policy configurable and storage neutral; user
-   folder UI stays gated behind Q2; alias/linkage stays out of every slice.
+1. **Scope drift from the design packet.** Section 6 resolves the delegated
+   MVP questions from PP-4 and this plan. Slice 1 records those decisions.
+   Keep alias merging and saved-reference linkage out of every slice.
 2. **JSON5 parsing and dependency supply chain.** No JSON5 parser is currently
    in the workspace; a new exact-pinned crate needs license/audit/review, while
    an in-house parser risks subtle JSON5 gaps. Mitigation: choose and record
@@ -522,10 +526,10 @@ no local native build, writable cache, or fixture generation was performed.
    boundary tests, and injected registry/folder ports for deterministic tests.
 4. **Reparse, cloud-placeholder, and offline filesystem behavior varies.**
    Symlinks/junctions and recall files can be environment-sensitive.
-   Mitigation: conservative skip default, opened-handle identity checks and
+   Mitigation: skip links without opt-in, opened-handle identity checks and
    visited cycles, non-authoritative outcome on skipped links, synthetic and
    Windows fixture tests, and user guidance to add the real target folder
-   explicitly (if user folders ship).
+   explicitly. Adding the target does not make a skipped subtree complete.
 5. **Query budgets and large inventories.** Up to 100,000 visited entries and
    10,000 artifacts can make naive reads or UI rendering slow. Mitigation:
    bounded traversal budgets, single-worker off-command-path execution,
@@ -553,42 +557,169 @@ no local native build, writable cache, or fixture generation was performed.
    capability additions, keep default builds disabled, and require final-head
    CI for every changed slice.
 
-## 6. Open questions for owner decision or slice review
+## 6. Delegated MVP decisions
+
+These decisions apply to v1 under the merged PP-4 design, the
+[owner decisions](owner-decisions-20261216.md) and the
+[visual unification guide](visual-unification-guide/README.md).
+Slice 1 records all ten. The slice notes below identify where to implement
+and verify each choice.
 
 1. **User-added search folders (PP-4 Q2).** Include native-picker-managed
    plugin folders in the first implementation, or defer after standard/
-   registry/environment sources? Recommendation: include them, but keep Slice
-   5/6 user-folder UI gated until decided.
+   registry/environment sources?
+
+   **Include optional folders in v1.** VST2 has no single install location,
+   and registry hints can miss a custom collection. Choosing the real folder
+   lets the user fill that gap without authorizing a whole-drive search.
+
+   Slices 3–6 validate and deduplicate roots, keep paths on the device and
+   expose native picker add and opaque-ID removal. Apply the same bounds to
+   every root. Removing a folder leaves its files untouched.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 2. **Default-on registry/environment hints (PP-4 Q3).** Enable bounded
    read-only VST2/FL Studio registry hints and `CLAP_PATH` by default, or require
    opt-in? If enabled, unresolved FL Studio placeholders should surface as
    fixed coverage gaps rather than guesses.
+
+   **Enable these hints by default only during an explicit refresh.**
+   Existing host settings can locate plugins outside standard folders without
+   asking users to enter those locations again. An unresolved placeholder
+   gives no reliable location to scan.
+
+   Slices 2–3 accept only verified, allowlisted keys and bounded local paths.
+   Slices 5–6 disclose the sources before refresh and report unresolved hints
+   as fixed coverage gaps without exposing their values. Missing optional keys
+   are normal. Default builds keep the inventory feature disabled.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 3. **Refresh triggers (PP-4 Q4).** Confirm explicit-only v1 refresh versus
-   startup/screen-open auto-refresh or staleness reminders. This plan assumes
-   explicit-only; automatic refresh would need separate I/O/privacy review.
+   startup/screen-open auto-refresh or staleness reminders.
+
+   **Only “Refresh inventory” starts discovery.** Opening Plugins should be
+   quick and predictable. A last-refresh time gives the user enough context
+   to decide when to look again without guessing when the list is stale.
+
+   Slices 5–7 show “Never refreshed” or the last result, offer Cancel and
+   test that startup, opening the view, editing folders and refreshing saved
+   references never start discovery. No scheduled scans or staleness reminders.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 4. **Reparse-point handling (PP-4 Q6).** Confirm conservative skip default
-   versus explicit opt-in to follow links within standard roots. This plan
-   assumes skip and record a coverage gap/non-authoritative outcome.
+   versus explicit opt-in to follow links within standard roots.
+
+   **Skip symlinks and junctions with no opt-in. Never resolve shortcuts.**
+   Links can cross folder boundaries or loop. Skipping a subtree leaves its
+   contents unknown, so the refresh cannot establish that a file disappeared.
+
+   Slices 2–5 and 7 test that a skipped subtree reports a gap and commits
+   nothing. A reparse on the sidecar path alone makes that metadata unavailable.
+   Slice 6 suggests adding the real folder directly without promising that
+   this resolves the skipped link in the original root.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 5. **Unverified entry presentation (PP-4 Q8).** Approve exact user-facing copy
    for filename-only VST2/CLAP candidates and metadata coverage gaps; avoid
    implying a confirmed working plugin.
+
+   **Use “Unverified · Filename only” for VST2 and CLAP and
+   “Unverified · Metadata unavailable” for VST3 metadata gaps.**
+   A helper DLL can look like a plugin. Even valid metadata declares a class
+   without proving it loads. PP-6 requires that distinction to be visible.
+
+   Slices 5–7 map fixed statuses to these labels and test them with the
+   explanation “Fruitboard lists files and folders. It never loads or tests
+   plugins.” Keep presence separate. Use text and the open-ended unverified
+   mark, with no success seal.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 6. **MVP inventory search/filter scope.** Should the first UI include free-text
    search or filters over declared names/vendors/categories, or only bounded
-   paging/list plus outcome/gap summaries? This plan keeps MVP queries to
-   bounded keyset pages/fixed filters; saved-reference matching is excluded.
+   paging/list plus outcome/gap summaries?
+
+   **Ship paged lists, format and presence filters, and coverage summaries.**
+   Defer free text and name, vendor and category filters. Those fields are
+   often missing, and searching only the visible page could falsely suggest
+   there were no matches elsewhere.
+
+   Slices 4–6 apply fixed filters to the full inventory before paging, restart
+   paging on filter changes and test matches beyond the first page. Keep
+   saved-reference search independent and unchanged.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 7. **Clear/reset behavior.** Confirm whether `clear_plugin_inventory` needs an
    explicit confirmation dialog and whether it clears refresh history/outcomes
    as well as artifacts/classes while keeping user-folder configuration.
+
+   **Require inline confirmation with Cancel, without a modal dialog.**
+   The list can be rebuilt, but clearing also loses its history. BR-4 calls
+   for a clear explanation of what will be deleted. Folder choices are user
+   settings and should survive.
+
+   Slices 4–7 test “Clear inventory and refresh history? Your search folders,
+   plugin files and saved references will stay.” Focus Cancel first, let
+   Escape cancel and restore focus. On “Clear inventory”, remove all inventory
+   observations, artifacts, classes and refresh outcomes, return to “Never
+   refreshed” and reject stale results.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 8. **Placement and copy.** Confirm installed inventory stays inside the current
    Plugins view for MVP rather than a separate tab/route or six-tab navigation
    redesign (DS-2 is a separate design/implementation decision).
+
+   **Keep “Saved references” and “On this device” in the existing Plugins
+   view.** The first describes the selected Library root. The second covers
+   configured plugin locations. Separate counts and actions prevent a file
+   from looking like a match for a project. DS-2 already assigns one Plugin tab.
+
+   Slices 6–7 preserve the route and root context and verify keyboard and
+   narrow layouts. Show “These lists are independent. Fruitboard does not
+   match files to saved references.” Each element combines a restrained
+   Teenage Engineering face, blueprint ticks and 3D wireframe depth in the
+   single dark theme. Use English, approved custom drawings and no emoji.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 9. **Duplicate declared class presentation.** Design records multiple
    artifacts declaring the same VST3 CID without merging; decide whether MVP
    UI groups them visually by canonical CID or simply lists artifacts with
    duplicate-class indicators. No stored alias merge is implied either way.
+
+   **List each artifact separately. Show “Shared VST3 class” on present
+   artifacts that declare the same canonical CID.**
+   One bundle may declare several classes. Grouping by just one
+   could hide a copy or suggest the entire bundles are interchangeable.
+
+   Slices 4–6 compute a flag across distinct present artifacts, test it across
+   pages and filters and render it beside each qualifying row. Never infer
+   duplicates from names or merge aliases.
+
+   Decided by Astra, delegated by Gui 2026-12-16
+
 10. **Inventory time deadline.** Design budgets count entries/bytes but not
     elapsed time; decide whether cooperative cancellation and count budgets are
     sufficient for v1 or a wall-clock deadline/fixed timeout reason is needed.
+
+    **Give discovery 60 seconds per refresh, enforced cooperatively.**
+    Count limits miss slow I/O. One minute gives an explicit scan room to
+    work while limiting further work on a slow device. This is an initial
+    safety limit, with no performance claim under RM-3.
+
+    Slices 2–5 check monotonic elapsed time from worker start between I/O
+    operations and before publication. At or beyond 60 seconds return
+    `limited` with reason `time_limit` and keep the previous inventory intact.
+    An in-flight OS call may finish later. Test the boundary with a fake clock
+    and verify timeout feedback and retry in Slices 6–7.
+
+    Decided by Astra, delegated by Gui 2026-12-16
 
 ## 7. Completion boundary
 
