@@ -92,7 +92,11 @@ inside Phase 3. No later-phase work is authorized by these deliveries.
 - **G7/G8:** activation, license, and distribution decisions remain open.
   Phase 2 scanner failures and unverified DriveFS/FAT32 behavior remain
   separate from Phase 3 metadata results; retain the historical 10,173 ms p95
-  against the unchanged 10,000 ms scanner target.
+  against the then-current 10,000 ms scanner target. Owner decision 2026-12-16
+  (RM-4, clarified 12:44/12:45 BRT) supersedes that target: pass =
+  warm-scanner p95 <= 11,000 ms, with no lower bound; re-measured p95 6,719 ms
+  (median 6,268 ms, n=10) and the 10,173 ms result are inside, and F2 is
+  closed as met.
 
 ## Next bounded step
 

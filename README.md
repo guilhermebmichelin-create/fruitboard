@@ -51,10 +51,13 @@ record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
   entries with a p95 of 161.96 ms against the proposed 200 ms target.
   Installed checks verified the 2,001-entry limit and a 64 MiB analysis
   job. Startup and whole-app resource qualification remain open.
-  Separately, the scanner's historical warm p95 remains 10,173 ms against
-  its 10,000 ms target.
-  Owner decision 2026-12-16 (RM-4): F2 acceptance range is 9,000-11,000 ms;
-  the 10,173 ms measurement sits inside it and the gap is closed as met. F1
+  Separately, the scanner's historical warm p95 was 10,173 ms against its
+  original 10,000 ms target.
+  Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT): the earlier
+  9,000-11,000 ms range was replaced by an upper-bound-only criterion -
+  pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor). The
+  10,173 ms measurement and the re-measured 6,719 ms p95 (median 6,268 ms,
+  n=10) are inside it, and the gap is closed as met. F1
   `custom-9995` is the documented standard baseline (its 10,005-observation
   ResourceLimit quirk is a known limitation, not fixed now); F3 100k was
   measured in merged #537 (failed ResourceLimit, peak 264.6 MiB vs 128 MiB

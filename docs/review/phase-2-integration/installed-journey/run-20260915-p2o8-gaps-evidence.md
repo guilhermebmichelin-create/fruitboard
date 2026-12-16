@@ -129,7 +129,11 @@ unchanged 10,000-observation bound.
 <!-- markdownlint-enable MD060 -->
 
 The 10,000-observation contract, the `custom-9995`/seed `0` qualification
-fixture, and the `10,000 ms` target are unchanged.
+fixture, and the then-current `10,000 ms` target were unchanged at the time
+of this run. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT)
+supersedes the warm-p95 target: pass = warm-scanner p95 <= 11,000 ms, with no
+lower bound; re-measured p95 6,719 ms (median 6,268 ms, n=10) and the 10,173 ms
+result are inside, and F2 is closed as met.
 
 ### `unsupported` - still open (not produced)
 

@@ -53,8 +53,11 @@ where a path still carries it.
   dedicated performance phase AFTER Phase 6, BEFORE current Phase 7; old
   Phases 7-13 renumber to 8-14 (see the table above).
 - RM-4: Phase 2 carried gaps are dispositioned as follows. Scanner
-  target/F2 acceptance range is 9,000-11,000 ms (the September 10,173 ms
-  measurement sits inside it; the gap is closed as met). F1: custom-9995 is
+  target/F2 criterion (clarified 2026-12-16 12:44/12:45 BRT): the earlier
+  9,000-11,000 ms range was replaced by an upper-bound-only criterion; pass =
+  warm-scanner p95 <= 11,000 ms, with no lower bound (no floor). Re-measured
+  p95 6,719 ms (median 6,268 ms, n=10) and the September 10,173 ms measurement
+  are inside it; the gap is closed as met. F1: custom-9995 is
   the documented standard baseline; its 10,005-observation ResourceLimit
   quirk is a known limitation, not fixed now. F3: 100k measured (merged
   #537, failed ResourceLimit, peak 264.6 MiB vs 128 MiB limit); design PR

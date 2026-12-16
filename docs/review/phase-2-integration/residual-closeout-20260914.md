@@ -114,10 +114,14 @@ violations, for later work and not as a claimed accessibility defect.
 ## F1/F2/F3 and performance state carried forward
 
 No performance qualification, budget, quota, fixture, or target change
-follows from this packet. F1/F2/F3 and the warm p95 `10,173 ms` versus the
-unchanged `10,000 ms` target remain exactly as recorded in
-[acceptance-2026-09-14.md](acceptance-2026-09-14.md); performance remains
-unqualified. Production scanning is not activated.
+followed from this packet. At that time F1/F2/F3 and the warm p95 `10,173 ms`
+versus the then-current `10,000 ms` target remained exactly as recorded in
+[acceptance-2026-09-14.md](acceptance-2026-09-14.md); remaining performance
+qualification stays open. Owner decision 2026-12-16 (RM-4, clarified
+12:44/12:45 BRT) supersedes the warm-p95 target: pass = warm-scanner p95
+<= 11,000 ms, with no lower bound; re-measured p95 6,719 ms (median 6,268 ms,
+n=10) and the 10,173 ms result are inside, and F2 is closed as met. Production
+scanning is not activated by this packet.
 
 ## What this packet does not close or decide
 
@@ -128,8 +132,10 @@ unqualified. Production scanning is not activated.
   scope exclusion is applied.
 - Issues #36 through #40 are not closed and their acceptance disposition is
   not decided here.
-- F1/F2/F3 are not resolved; no budget, quota, fixture, or target is
-  amended, and performance is not qualified.
+- F1/F2/F3 were not resolved at the time of this packet; no budget, quota,
+  fixture, or target was amended here, and remaining performance qualification
+  stays open. F2 is later closed as met by the 2026-12-16 RM-4 upper-bound-only
+  criterion (pass = warm-scanner p95 <= 11,000 ms, no lower bound).
 - The bounded Rust-parser spike is the stated next step in the acceptance
   record but is not started here; no Phase 3 issue or code is started.
 - No GitHub issue or pull request is commented on, edited, labeled, closed,

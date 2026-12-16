@@ -1,5 +1,14 @@
 # Phase 2 status reconciliation - 2026-09-08 (refreshed 2026-09-09, third wave)
 
+Historical record note (2026-12-16): the warm-scanner p95 target cited in this
+dated report is superseded by owner decision RM-4 (clarified 12:44/12:45 BRT):
+pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor); the
+earlier 9,000-11,000 ms range and exact 10,000 ms target were replaced.
+Re-measured p95 6,719 ms (median 6,268 ms, n=10) and the recorded 10,173 ms
+result are inside, and F2 is closed as met. Measurements and outcomes below
+remain as recorded. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
+
 Status: **evidence reconciliation only; Phase 2 is not accepted.** This report
 audits the current status documents against the fetched `origin/main`,
 live GitHub PR/issue/CI records, merged source and tests, the benchmark re-run,

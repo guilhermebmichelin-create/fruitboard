@@ -51,8 +51,11 @@ the change is noted, not re-adjudicated.
 
 The scanner timing is unchanged: no merge after measured source
 `69f27f64f26aa657182a9260cc8e78f28a5838fb` reran the qualification, so the
-non-qualifying warm p95 `10,173 ms` against the unchanged `10,000 ms` target
-still stands.
+then-non-qualifying warm p95 `10,173 ms` against the then-current `10,000 ms`
+target still stood at the time of this draft. Owner decision 2026-12-16 (RM-4,
+clarified 12:44/12:45 BRT) supersedes the target: pass = warm-scanner p95
+<= 11,000 ms, with no lower bound; re-measured p95 6,719 ms (median 6,268 ms,
+n=10) and the 10,173 ms result are inside, and F2 is closed as met.
 
 ## Per-issue recommended disposition
 
@@ -179,9 +182,11 @@ no critical or serious violations.
 
 ## No scope, budget, or target change proposed
 
-- F1/F2/F3 are unchanged; the 10,000-entry contract and the `10,000 ms`
-  warm-p95 target are unchanged, and the 100,000-entry F3 scale remains an
-  unmeasured proposal (not an approved design).
+- F1/F3 are unchanged; the 10,000-entry contract stands, the warm-p95 target
+  is superseded by the 2026-12-16 RM-4 upper-bound-only criterion (pass =
+  warm-scanner p95 <= 11,000 ms, no lower bound; F2 closed as met), and the
+  100,000-entry F3 scale remains an unmeasured proposal (not an approved
+  design).
 - `custom-9995`/seed `0` and `repository-minimum` remain the approved, used
   fixture/profile; no historical strict-profile or A/B rerun is requested.
 - #47/#48 remain open with no scope exclusion for DriveFS, FAT32, or
@@ -197,7 +202,9 @@ Recorded only; not re-litigated.
 - #119 is now **MERGED** (`58538cd`). The acceptance record had recorded it as an
   open draft with owner disposition pending. Its feature-gated diagnostics
   remain diagnostic-only: they do not qualify performance or explain the
-  historical Partial, and the `10,173 ms` non-qualifying warm p95 is unchanged.
+  historical Partial; the `10,173 ms` warm p95 was non-qualifying under the
+  then-current target and is inside the 2026-12-16 RM-4 upper-bound-only
+  criterion (pass = p95 <= 11,000 ms, no lower bound; F2 closed as met).
 - #107 is now **CLOSED COMPLETED** (2026-09-15T01:46:45Z); the record had
   recorded it as staying open. Per task, this is not re-adjudicated.
 - `origin/main` advanced to `23547c34` through documentation and dependency

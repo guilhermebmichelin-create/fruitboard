@@ -191,7 +191,7 @@ unmet cases explicitly.
 
 ### RM-4. What happens to the Phase 2 carried gaps and scanner performance target?
 
-**Owner decision 2026-12-16: DECIDED.** Scanner target/F2 range 9,000-11,000 ms (10,173 ms inside; gap closed as met); F1 custom-9995 baseline with known ResourceLimit quirk (not fixed now); F3 100k measured with open design PR #535; #107 closed 2026-09-15, never a defect; #47/#48 closed 2026-12-16 as NOT_PLANNED. See [owner-decisions-20261216](owner-decisions-20261216.md).
+**Owner decision 2026-12-16: DECIDED.** Scanner target/F2 criterion (clarified 2026-12-16 12:44/12:45 BRT): the earlier 9,000-11,000 ms range was replaced by an upper-bound-only criterion - pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor); re-measured p95 6,719 ms (median 6,268 ms, n=10) and the historical 10,173 ms measurement are inside; gap closed as met. F1 custom-9995 baseline with known ResourceLimit quirk (not fixed now); F3 100k measured with open design PR #535; #107 closed 2026-09-15, never a defect; #47/#48 closed 2026-12-16 as NOT_PLANNED. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want the remaining Phase 2 Partial evidence gaps and
 the missed scanner performance target left as accepted known gaps, revised,
@@ -200,7 +200,8 @@ or closed by further work?
 **Context:** Phase 2 was accepted with known gaps on 2026-09-14. P2-08
 stays Partial with missing typed `unsupported`/`worker_failed`/stable
 `interrupted` installed presentations; warm scanner p95 measured 10,173 ms
-against the unchanged 10,000 ms target; F1/F2/F3 remain unresolved and the
+against the then-current 10,000 ms target (superseded by the 2026-12-16 RM-4
+decision; see the clarification below); F1/F2/F3 remain unresolved and the
 100,000-entry memory target is unmeasured; issue #107 has no defect finding
 but stays open (`docs/review/phase-2-integration/acceptance-2026-09-14.md`).
 The accepted local-NTFS scope decision leaves #47/#48 open as unverified
@@ -222,6 +223,13 @@ Section 5.5 -- same job stayed `interrupted 1/4` after 120 s; successor complete
 `1/4` with rows intact. The RM-4 sentence above citing the 2026-09-14
 acceptance ("issue #107 ... stays open") is therefore stale for #107 only;
 all other RM-4 gaps are unchanged.
+
+**F2 criterion clarification (owner voice, 2026-12-16 12:44/12:45 BRT):** the
+earlier 9,000-11,000 ms range was replaced by an upper-bound-only criterion;
+pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor). Any
+warm-scanner p95 value below 9,000 ms is fine; only the 11,000 ms upper bound
+applies. Re-measured warm p95 is 6,719 ms (median 6,268 ms, n=10), inside the
+criterion; the earlier 10,173 ms result is also inside. F2 is closed as met.
 
 ### RM-5. When should the default desktop activate scanning, analysis, and media features?
 

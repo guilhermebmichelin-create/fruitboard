@@ -3,6 +3,15 @@
 Status: **Accepted by the owner with known gaps on 2026-09-14; the bounded
 Rust-parser spike is the next step.**
 
+Post-acceptance owner decision (2026-12-16, RM-4, clarified 12:44/12:45 BRT):
+F2 is closed as met under an upper-bound-only criterion - the earlier
+9,000-11,000 ms range and exact 10,000 ms target were replaced by pass =
+warm-scanner p95 <= 11,000 ms, with no lower bound (no floor). Re-measured p95
+is 6,719 ms (median 6,268 ms, n=10), and the recorded 10,173 ms result is also
+inside. The dated 2026-09-14 dispositions below are preserved as the historical
+acceptance record; where they state the then-current 10,000 ms target or carry
+performance non-qualification forward, this decision supersedes them for F2.
+
 The owner closed the Phase 2 evidence aggregator
 [#41](https://github.com/guilhermebmichelin-create/fruitboard/issues/41) as
 COMPLETED on 2026-09-14 and recorded Phase 2 as accepted with known gaps:
@@ -30,7 +39,7 @@ fixture, or scope, activate production scanning, or start Phase 3.
 | Merged advances         | #117 `9ebcc9ffcdd94300b9ad2af22281be4ec8c187db`; #121 `13c0ba2af88673746a96e787fae315d2eca920a0`; #120 `fea3a8763d039c9855a368f7072a4f41acef8d85`; #122 `3fcaa4ade3099105594b48eadc785731608c2824`; #123 `c73fc1e548364795dc0b94e96c4cb6cbd2d134da` (all documentation/evidence merges after the #118 boundary `adab234`) |
 | Measured scanner source | `69f27f64f26aa657182a9260cc8e78f28a5838fb`; unchanged, and no timing was rerun after the documentation-only advances                                                                                                                                                                                                      |
 | P2-08 installed run     | Executed once on installed `adab234b9b17b45f87d30460fa643818161e7cf3`; published by merged #121                                                                                                                                                                                                                           |
-| Qualification result    | Warm nearest-rank p95 `10,173 ms` versus the unchanged `10,000 ms` target; non-qualifying ([dated evidence](qualification-evidence-20260913.md))                                                                                                                                                                          |
+| Qualification result    | Warm nearest-rank p95 `10,173 ms` versus the then-current `10,000 ms` target; non-qualifying at that time ([dated evidence](qualification-evidence-20260913.md)); superseded for F2 by the 2026-12-16 RM-4 upper-bound-only decision (`<=11,000 ms`, no lower bound)                                                      |
 
 <!-- markdownlint-enable MD060 -->
 
@@ -55,7 +64,7 @@ performance, platform, or accessibility claim.
 | P2-08 | **Partial**                                                 | D2/D3 converged on the installed current head and the typed `cancelled`/`unavailable` presentation was revalidated, but the full Scan/Cancel/Retry and Library criterion remains unproven and unpromoted. See the narrowed gaps below.                                                                                                     |
 | P2-09 | Accepted                                                    | Watcher/coalescing/generation/reconnect #68/#69/#71/#81/#82; #97 burst/coverage-loss/fence counts; #92 follow-ups and #106 isolated burst convergence. Carried boundary: no controlled OS-buffer overflow/timing record and no DriveFS watcher evidence; #47 stays open.                                                                   |
 | P2-10 | Accepted                                                    | Static no-parser/no-content-I/O guards and fixture equality #81; dependency/privacy checks, static guards, and source-byte preservation. No runtime content-read spy is claimed; that optional evidence-strength choice is not reopened here.                                                                                              |
-| P2-11 | Accepted with performance non-qualification carried forward | Benchmark/validator work #67/#72/#86/#93/#94/#98/#114; the current-only qualification measured source `69f27f6` with 10/10 authoritative scans but warm p95 `10,173 ms` against the unchanged `10,000 ms` target. F1/F2/F3 remain as recorded below; no budget change follows.                                                             |
+| P2-11 | Accepted with performance non-qualification carried forward | Benchmark/validator work #67/#72/#86/#93/#94/#98/#114; the current-only qualification measured source `69f27f6` with 10/10 authoritative scans but warm p95 `10,173 ms` against the then-current `10,000 ms` target. F1/F2/F3 remained as recorded below at acceptance; no budget change followed from that acceptance. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT) closes F2 as met under pass = warm-scanner p95 <= 11,000 ms, with no lower bound.                                                             |
 | P2-12 | Accepted as the phase checkpoint                            | Merged implementation/CI map #80 and the ten required checks on the #116 boundary (CI provenance only), plus the installed records in the dated ledger. No single current-head installed journey covers every criterion; the gaps in this record are carried forward.                                                                      |
 
 <!-- markdownlint-enable MD060 -->
@@ -94,10 +103,13 @@ accessibility defect.
   observations, seed `0`) was used for the qualification run. The plan's
   fixture/quota wording is not amended by this record.
 - F2: the current-only qualification returned `non-qualifying` with warm
-  nearest-rank p95 `10,173 ms` versus the unchanged `10,000 ms` target,
+  nearest-rank p95 `10,173 ms` versus the then-current `10,000 ms` target,
   measured from source `69f27f6` under the owner-approved
   `repository-minimum` profile. No historical strict-profile or A/B rerun is
-  requested.
+  requested. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT)
+  supersedes the target with pass = warm-scanner p95 <= 11,000 ms, no lower
+  bound; re-measured p95 6,719 ms (median 6,268 ms, n=10) and the 10,173 ms
+  result are inside, and F2 is closed as met.
 - F3: the 100,000-entry qualification set and its provisional `<=128 MiB`
   working-memory target remain unmeasured; merged #96's bounded
   chunked-snapshot work is proposal history, not an approved scale design.

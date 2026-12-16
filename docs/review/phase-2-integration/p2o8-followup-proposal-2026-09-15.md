@@ -91,7 +91,11 @@ false-missing rows or partial publication; and the capture carries source/build
 provenance. Candidate producers named by the #121 run are the NTFS ACL denial,
 the overflow case against the unchanged 10,000-observation bound, and a
 malformed/unsupported fixture. The 10,000-observation contract and the
-`10,000 ms` target are unchanged.
+then-current `10,000 ms` target were unchanged at the time of this proposal.
+Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT) supersedes the
+warm-p95 target: pass = warm-scanner p95 <= 11,000 ms, with no lower bound;
+re-measured p95 6,719 ms (median 6,268 ms, n=10) and the 10,173 ms result are
+inside, and F2 is closed as met.
 
 ### Gap 2 - keyboard and axe evidence for the transient states
 
@@ -117,9 +121,11 @@ cannot be produced by an agent or by CI.
 
 ## Non-goals and deferrals
 
-- No change to the 10,000-observation contract, the `10,000 ms` warm-p95
-  target, the `custom-9995`/seed `0` fixture, or the `repository-minimum`
-  profile. F1/F2/F3 are unchanged and performance remains unqualified.
+- No change to the 10,000-observation contract, the `custom-9995`/seed `0`
+  fixture, or the `repository-minimum` profile. The warm-p95 target is
+  superseded by the 2026-12-16 RM-4 upper-bound-only criterion (pass =
+  warm-scanner p95 <= 11,000 ms, no lower bound); F2 is closed as met, F1/F3
+  are unchanged, and remaining performance qualification stays open.
 - No production activation: production scanning stays hidden.
 - No scope exclusion for #47 (DriveFS) or #48 (FAT32/cross-volume). Local NTFS
   remains the accepted platform scope for this issue.
@@ -186,9 +192,11 @@ accessibility defect.
 
 ## Non-goals of this proposal
 
-- No budget, quota, fixture, target, or scope change. The 10,000-observation
-  contract and the `10,000 ms` warm-p95 target are unchanged, and the
-  100,000-entry scale remains an unmeasured proposal.
+- No budget, quota, fixture, or scope change. The 10,000-observation contract
+  stands; the warm-p95 target is superseded by the 2026-12-16 RM-4
+  upper-bound-only criterion (pass = warm-scanner p95 <= 11,000 ms, no lower
+  bound; F2 closed as met), and the 100,000-entry scale remains an unmeasured
+  proposal.
 - No production activation; production scanning stays hidden.
 - No promotion of P2-08 and no closure, edit, label, or comment on any issue or
   pull request.
