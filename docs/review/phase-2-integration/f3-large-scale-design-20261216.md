@@ -80,9 +80,14 @@ Every design choice below is grounded in the current implementation:
   publication; it must not be mistaken for the bounded planning mechanism.
 - **Measured evidence**: ~53 MiB incremental working set on the 10,000-set
   (`benchmark-2026-09-07.md`); 10/10 authoritative but warm p95 10,173 ms
-  vs the unchanged 10,000 ms target on measured source `69f27f6`
-  (`qualification-evidence-20260913.md`). F1/F2/F3 remain as recorded in
-  the acceptance record; no budget, quota, fixture, or target changes here.
+  vs the then-current 10,000 ms target on measured source `69f27f6`
+  (`qualification-evidence-20260913.md`). Owner decision 2026-12-16 (RM-4,
+  clarified 12:44/12:45 BRT) replaced the old range and target with an
+  upper-bound-only criterion: pass = warm-scanner p95 <= 11,000 ms, with no
+  lower bound; re-measured p95 6,719 ms (median 6,268 ms, n=10) and the
+  10,173 ms result are inside, and F2 is closed as met. F1/F3 remain as
+  recorded in the acceptance record; no budget, quota, fixture, or target
+  changes here.
 
 What changed since #96 (September) that this design accounts for:
 
@@ -119,8 +124,9 @@ Non-goals (explicitly out of this design):
   macOS work.
 - No DriveFS (#47), FAT32/cross-volume identity (#48), or watcher-overflow
   timing work; local-NTFS scope is carried forward unchanged.
-- No latency-target change: the 10 s warm-p95 question (F2) is separate and
-  is not re-budgeted here.
+- No latency-target change: F2 is closed as met under the owner-decided
+  upper-bound-only criterion (pass = warm-scanner p95 <= 11,000 ms, no lower
+  bound); this design does not re-budget it.
 - No WAL / multi-connection redesign: Section 2.9 items 4-5 already scope that as
   a separate proposal. This design measures the single-transaction lock
   first and documents the decision rule (Section 6).
@@ -505,8 +511,9 @@ implementing Sections 2-5:
   lock-hold miss -> owner chooses accept-as-cost (explicit
   sign-off, never silent), dated deferral, or a separate WAL /
   multi-connection proposal -- never a split transaction; quota/correctness
-  miss -> implementation defect, not a budget change. F1/F2 dispositions
-  stay with the owner and are not folded into F3 qualification.
+  miss -> implementation defect, not a budget change. F2 is closed as met
+  under the owner-decided upper-bound-only criterion; the F1 disposition stays
+  with the owner; neither is folded into F3 qualification.
 - **What the landed PR #537 baseline provides**: its peak/failure-path
   numbers (264.6 MiB incremental peak, 9,728 staged in 19x512 batches,
   1,275,034 path bytes) are the pre-design baseline row in the

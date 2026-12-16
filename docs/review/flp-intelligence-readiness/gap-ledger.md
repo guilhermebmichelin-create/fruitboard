@@ -50,8 +50,12 @@ G8 carries the [accepted Phase 2 record](../phase-2-integration/acceptance-2026-
 and later [scanner recovery evidence](../phase-2-integration/installed-journey/run-20260930-scanner-recovery.md).
 The latter narrows some earlier workflow gaps; it does not accept the old scanner
 performance failures, 100,000-entry scale target, DriveFS host behavior or
-FAT32/cross-volume identity. Preserve F1/F2/F3 and the previously recorded
-non-qualifying 10,173 ms warm p95 versus the unchanged 10,000 ms target.
+FAT32/cross-volume identity. Preserve F1/F3 and the previously recorded
+10,173 ms warm p95 versus the then-current 10,000 ms target. Owner decision
+2026-12-16 (RM-4, clarified 12:44/12:45 BRT) supersedes that target: pass =
+warm-scanner p95 <= 11,000 ms, with no lower bound; re-measured p95 6,719 ms
+(median 6,268 ms, n=10) and the 10,173 ms result are inside, and F2 is closed
+as met.
 Issues [#47](https://github.com/guilhermebmichelin-create/fruitboard/issues/47),
 [#48](https://github.com/guilhermebmichelin-create/fruitboard/issues/48)
 and [#40](https://github.com/guilhermebmichelin-create/fruitboard/issues/40)

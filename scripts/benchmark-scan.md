@@ -146,7 +146,7 @@ not results:
 | Area              | Proposed target                                                                              | Failure behavior / measurement                                                                               |
 | ----------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Baseline fixture  | 10,000 FLP-named synthetic files across 1,000 directories; qualification set 100,000 entries | No private projects; no parser; include Unicode, long paths and aliases in correctness sets                  |
-| NTFS scan latency | Baseline first discovery <=30 s; unchanged warm reconciliation p95 <=10 s                    | Measure enumerate + stage + final apply; investigate misses, never skip safety checks                        |
+| NTFS scan latency | Baseline first discovery <=30 s; unchanged warm reconciliation p95 <=11,000 ms, no floor     | Measure enumerate + stage + final apply; investigate misses, never skip safety checks                        |
 | Cancellation      | UI acknowledgement <=250 ms; cooperative worker stop p95 <=1 s between responsive I/O calls  | Blocking OS calls may exceed this; invalidate publication immediately, report observed stop latency honestly |
 | Working memory    | Scanner incremental private memory <=128 MiB on the 100,000-entry set                        | Measure against idle app; bounded streaming, no full-tree in-memory accumulation                             |
 | Batch/staging     | <=512 records per batch; <=256 MiB staging per run                                           | Enforced quota failure retains prior results; benchmark disk use and cleanup                                 |
@@ -154,6 +154,13 @@ not results:
 | Retry budget      | Three automatic retries at 1/2/4 s, bounded jitter <=20%; then explicit retry                | Persist attempts; no tight loops on disconnected roots                                                       |
 | Progress/list     | <=4 progress updates/s; <=200 records/page; baseline query p95 <=200 ms                      | Test throttling and page order; measure IPC query separately from rendering                                  |
 | Root budget       | Initially qualify <=100 configured roots                                                     | Validate budget before claiming larger scale; never silently ignore excess roots                             |
+
+Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT): the earlier
+9,000-11,000 ms range and the earlier exact 10,000 ms target were replaced by
+an upper-bound-only criterion for warm-scanner p95. Pass = p95 <= 11,000 ms,
+with no lower bound (no floor); the re-measured 6,719 ms p95 (median 6,268 ms,
+n=10) and the historical 10,173 ms result are inside, and F2 is closed as met.
+See [owner-decisions-20261216](../docs/review/owner-decisions-20261216.md).
 
 CI correctness tests use deterministic clocks and invariants, never
 hardware-sensitive absolute timing assertions, per the accepted plan.

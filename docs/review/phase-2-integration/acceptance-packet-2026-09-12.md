@@ -1,5 +1,14 @@
 # Phase 2 closeout acceptance packet - 2026-09-12
 
+Historical record note (2026-12-16): the warm-scanner p95 target cited in this
+dated packet is superseded by owner decision RM-4 (clarified 12:44/12:45 BRT):
+pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor); the
+earlier 9,000-11,000 ms range and exact 10,000 ms target were replaced.
+Re-measured p95 6,719 ms (median 6,268 ms, n=10) and the recorded 10,173 ms
+result are inside, and F2 is closed as met. Measurements and outcomes below
+remain as recorded. Full record:
+[owner-decisions-20261216](../owner-decisions-20261216.md).
+
 Status: **current acceptance-gap refresh on 2026-09-13; Phase 2 is not
 accepted.** This file keeps its dated 2026-09-12 packet name so the historical
 record remains addressable. It is coordination and decision input only. It does
@@ -23,7 +32,10 @@ and used: `custom-9995`, seed `0`, exactly 10,000 scanner observations, and the
 not request those choices again or reinstate the historical strict-profile/A/B
 requirements. The [sanitized qualification evidence](qualification-evidence-20260913.md)
 records 10/10 authoritative scans, warm nearest-rank p95 `10,173 ms` against
-the unchanged `10,000 ms` target, and the resulting non-qualifying disposition.
+the then-current `10,000 ms` target, and the resulting non-qualifying
+disposition at that time (superseded for F2 by the 2026-12-16 RM-4
+upper-bound-only decision: pass = warm-scanner p95 <= 11,000 ms, no lower
+bound; F2 closed as met).
 
 ## Source review and document authority
 
@@ -261,7 +273,7 @@ owner decision column is not an acceptance made by this packet.
 | P2-08 (Partial) | #73/#77/#78/#81/#82 UI/native lifecycle and supervision, #95 alignment, #111 diagnostic presentation | Feature-on CI, typed IPC/client/native, lifecycle/recovery, axe, keyboard/narrow fake-adapter, diagnostic-mapping tests | [#92 journey](installed-journey/run-20260908.md), [#106 validation](installed-journey/run-20260909-fixed-validation.md), and [#110 queued/restart](installed-journey/run-20260912-queued-restart.md)                | Explicit Retry did not converge after cancellation or exhausted unavailable-root retry; merged #111 presentation has no current-head installed revalidation; fake-adapter captures are not installed-native proof; full owner acceptance is absent. | Decide whether the recorded Retry failures require a product fix and whether this evidence boundary is sufficient. Do not promote P2-08 here. |
 | P2-09           | #68/#69/#71/#81/#82 watcher, coalescing, generation, reconnect                                       | #97 synthetic burst/coverage-loss/fence counts and watcher tests                                                        | #92 follow-ups and #106 isolated burst convergence; no real overflow timing                                                                                                                                         | No controlled OS-buffer overflow/timing record and no DriveFS watcher evidence exist. Installed burst convergence is not timing qualification.                                                                                                      | Accept deterministic/local-NTFS watcher scope, or authorize the separate overflow/timing and #47 runs.                                        |
 | P2-10           | #81 static no-parser/no-content-I/O guards and fixture equality                                      | Dependency/privacy checks, static guards, and source-byte preservation tests                                            | Native adapter independence was observed; no runtime content-read spy was run                                                                                                                                       | Static evidence does not observe every integrated runtime file-open call. A runtime spy is an optional evidence-strength choice.                                                                                                                    | Recommended scope decision: accept static guards plus byte equality. Alternative: require a runtime spy, which is technical test work.        |
-| P2-11           | #67/#72/#86/#93/#94/#98/#114 benchmark and validator work                                            | Harness, validator, resource-limit, and benchmark diagnostics                                                           | [Current-only qualification](qualification-evidence-20260913.md) measured source `69f27f6`; 10/10 scans authoritative, warm nearest-rank p95 `10,173 ms` versus `10,000 ms`; no installed performance qualification | F2 is non-qualifying; F3/100,000-entry memory is unmeasured. The approved fixture/profile are not pending selections.                                                                                                                               | Decide how to treat the 100,000-entry proposal and the existing 10,000-entry contract; no strict-profile or A/B rerun is requested.           |
+| P2-11           | #67/#72/#86/#93/#94/#98/#114 benchmark and validator work                                            | Harness, validator, resource-limit, and benchmark diagnostics                                                           | [Current-only qualification](qualification-evidence-20260913.md) measured source `69f27f6`; 10/10 scans authoritative, warm nearest-rank p95 `10,173 ms` versus `10,000 ms`; no installed performance qualification | F2 was non-qualifying under the then-current target; F3/100,000-entry memory is unmeasured. The approved fixture/profile are not pending selections. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT): F2 is closed as met under pass = warm-scanner p95 <= 11,000 ms, no lower bound; re-measured 6,719 ms (median 6,268 ms, n=10) and 10,173 ms are inside. | F2 closed as met under the upper-bound-only criterion; decide how to treat the 100,000-entry proposal and the existing 10,000-entry contract; no strict-profile or A/B rerun is requested. |
 | P2-12           | #80 checkpoint and merged implementation/CI map                                                      | PR #116’s ten required checks passed; CI provenance only                                                                | #92/#106/#110 records retain tested-source provenance                                                                                                                                                               | No single current-head installed journey covers every criterion; P2-08, platform scope, P2-10, performance, and owner acceptance remain open.                                                                                                       | Review the rows and record explicit owner acceptance for P2-01 through P2-12; keep production scanning hidden.                                |
 
 <!-- markdownlint-enable MD060 -->

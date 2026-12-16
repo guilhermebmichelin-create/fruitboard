@@ -1,7 +1,14 @@
 # P2-11 scanner performance qualification evidence — 2026-09-13
 
-Status: **executed once; non-qualifying for the unchanged warm-reconciliation
-target.** This is a focused current-main scanner measurement. It is not an
+Status: **executed once on 2026-09-13; historically non-qualifying for the
+then-current warm-reconciliation target.** Owner decision 2026-12-16 (RM-4,
+clarified 12:44/12:45 BRT) supersedes that target wording: the earlier
+9,000-11,000 ms range and exact 10,000 ms target were replaced by an
+upper-bound-only criterion - pass = warm-scanner p95 <= 11,000 ms, with no
+lower bound (no floor). Re-measured warm p95 is 6,719 ms (median 6,268 ms,
+n=10), and the recorded 10,173 ms result is also inside; F2 is closed as met.
+The measurement, validator output, and historical disposition below remain as
+recorded. This is a focused current-main scanner measurement. It is not an
 acceptance of Phase 2, the installed desktop UI, DriveFS, FAT32/cross-volume
 identity, or the 100,000-entry private-memory target.
 
@@ -17,7 +24,7 @@ during execution:
 | Source | Current merged `main` only; exact measured SHA `69f27f64f26aa657182a9260cc8e78f28a5838fb` |
 | Host profile | `repository-minimum` |
 | Window/protocol | Dedicated idle window; one warm-up, 10 measured scans, and 3 cancellation measurements |
-| Targets | Unchanged: first discovery `<=30,000 ms`, warm p95 `<=10,000 ms`, cooperative-stop p95 `<=1,000 ms`, working-memory observation `<=128 MiB` on this bounded set |
+| Targets | Historical targets at execution: first discovery `<=30,000 ms`, warm p95 `<=10,000 ms`, cooperative-stop p95 `<=1,000 ms`, working-memory observation `<=128 MiB` on this bounded set. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT) supersedes the warm-p95 target: pass = `<=11,000 ms`, no lower bound |
 | Historical experiments | No historical A/B or candidate replay; #108/#112 records remain history |
 
 The decision record is separate from the measured source pin: the decision
@@ -155,11 +162,13 @@ included in the measured scan sample.
 | Budget | Derived result | Disposition |
 | --- | ---: | --- |
 | First discovery | 9,813 ms (`<=30,000`) | PASS |
-| Warm reconciliation nearest-rank p95 | 10,173 ms (`>10,000`); median 10,014 ms, max 10,173 ms | FAIL |
+| Warm reconciliation nearest-rank p95 | 10,173 ms (`>10,000`); median 10,014 ms, max 10,173 ms | FAIL under the then-current target; PASS under the 2026-12-16 RM-4 upper-bound-only criterion (`<=11,000 ms`, no lower bound); F2 closed as met |
 | Cooperative-stop nearest-rank p95 | 8 ms (`<=1,000`) | PASS |
 | Incremental working-set observation | 53.3 MiB (`<=128 MiB`) on 10,000 observations | PASS; not a 100,000-entry qualification |
 
-The corrected validator returned exit `1` with:
+The corrected validator returned exit `1` at the measurement boundary (the
+historical validator threshold was 10,000 ms; the printed message below is
+retained as recorded):
 
 ```text
 disposition: non-qualifying

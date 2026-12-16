@@ -36,7 +36,7 @@ characterization into a pass. No row is approved merely by merging this packet.
 | G5 broader dependency resolution | Design for relative/placeholder/external-folder/cloud references and any required grants                              | ADR-007's existing within-root metadata authority is not expanded implicitly    |
 | G6 richer intelligence           | Choose a narrow automation/MIDI, effects/nested-plugin or richer-arrangement slice and qualify its real saved records | Notes and ordinary mixer names do not establish these fields                    |
 | G7 release                       | Explicit activation/license/distribution decisions and corresponding implementation/evidence                          | Unsigned development testing is not a public release                            |
-| G8 Scanner MVP residuals         | Existing scanner-specific work/decisions, unchanged targets and retained failures                                     | Preserve Phase 2 known gaps, including historical 10,173 ms versus 10,000 ms    |
+| G8 Scanner MVP residuals         | Existing scanner-specific work/decisions; F2 closed as met under 2026-12-16 RM-4 upper-bound-only criterion           | F2 closed as met: p95 <= 11,000 ms, no lower bound; 6,719 ms re-measured        |
 
 The [maintained gap ledger](../flp-intelligence-readiness/gap-ledger.md) retains
 the detailed evidence map. Phase 3 scope may be revised by the owner, but a

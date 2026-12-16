@@ -1,6 +1,6 @@
 # Next scanner performance qualification runbook (2026-09-13)
 
-Status: **executed once on 2026-09-13; non-qualifying for the unchanged warm-
+Status: **executed once on 2026-09-13; historically non-qualifying for the then-current warm-
 reconciliation target**. This is one bounded P2-11 run for the current merged
 scanner implementation on the unchanged local-NTFS target. It does not amend a
 budget, limit, fixture definition, platform scope, or acceptance criterion. It
@@ -691,8 +691,8 @@ that differs from those derived values is inconsistent and makes the run
 non-qualifying. Budget checks use the derived measurements, not an unverified
 summary. A failed attempt, missing bounded/fixed diagnostic, missing
 cancellation metric, or missing memory metric remains non-qualifying even if
-a successful subset's p95 is under 10,000 ms; failed records and their
-dispositions remain in the summary.
+a successful subset's p95 is under the applicable warm-p95 bound; failed
+records and their dispositions remain in the summary.
 
 ## Pass/fail disposition
 
@@ -704,9 +704,12 @@ The run is qualified only if all of the following hold:
 - all 10 measured records are `Published` / `Complete` / authoritative with
   10,000 locations, driver `exitCode: 0`, and valid timings (`n=10`);
 - the warm-up scan time is `<=30,000 ms`;
-- measured nearest-rank warm p95 is `<=10,000 ms` (with `n=10`, this is the
-  maximum; report median and maximum too), and all reported scan aggregates
-  match the derived values;
+- measured nearest-rank warm p95 is `<=11,000 ms` with no lower bound (owner
+  decision 2026-12-16 RM-4, clarified 12:44/12:45 BRT; with `n=10`, this is
+  the maximum; report median and maximum too), and all reported scan
+  aggregates match the derived values. The historical validator code in
+  `scripts/validate-qualification-report.mjs` still enforces the earlier
+  10,000 ms threshold and was not changed by this docs-only update;
 - all 3 cancellation records are terminal `Cancelled` with valid stop latency
   and driver `exitCode: 0`, with cancellation p95 `<=1,000 ms` derived from
   `stopLatencyMs` rather than scan duration;
@@ -749,12 +752,16 @@ this proposed 10,000-observation qualification.
 ## Recorded owner decision and execution outcome
 
 The owner-approved `custom-9995`, seed `0`, current-only protocol,
-`repository-minimum` profile, dedicated idle window, and unchanged targets were
-recorded before timing and used without substitution. The quiescence
+`repository-minimum` profile, dedicated idle window, and then-current targets
+were recorded before timing and used without substitution. The quiescence
 attestations were set only after the explicit process/lock audit; they were not
-inferred from setup approval alone. The run completed once and is
-non-qualifying solely because the derived warm-reconciliation nearest-rank p95
-was 10,173 ms against the unchanged 10,000 ms target. See
+inferred from setup approval alone. The run completed once and was
+non-qualifying at that time solely because the derived warm-reconciliation
+nearest-rank p95 was 10,173 ms against the then-current 10,000 ms target.
+Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT) supersedes that
+criterion with an upper-bound-only bound: pass = warm-scanner p95 <= 11,000 ms,
+with no lower bound; re-measured p95 6,719 ms (median 6,268 ms, n=10) and the
+10,173 ms result are inside, and F2 is closed as met. See
 [the sanitized qualification evidence](qualification-evidence-20260913.md) for
 the attempts, validator output, hashes, and limitations. Historical strict /
 A/B recommendations remain history and were not re-run.

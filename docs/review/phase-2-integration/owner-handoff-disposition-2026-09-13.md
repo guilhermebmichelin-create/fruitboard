@@ -1,9 +1,13 @@
 # Phase 2 owner-ready disposition - 2026-09-13
 
 Status: **qualification executed once; Phase 2 is not accepted.** The dated
-current-only run is non-qualifying on the unchanged warm-reconciliation target.
-This handoff does not authorize issue comments or closures, a budget/scope/
-fixture change, production scanning, or Phase 3 work.
+current-only run was non-qualifying on the then-current warm-reconciliation
+target. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT) supersedes
+that target: pass = warm-scanner p95 <= 11,000 ms, with no lower bound;
+re-measured p95 6,719 ms (median 6,268 ms, n=10) and the 10,173 ms result are
+inside, and F2 is closed as met. This handoff does not authorize issue comments
+or closures, a budget/scope/fixture change, production scanning, or Phase 3
+work.
 
 ## Independently verified measurement-boundary state
 
@@ -37,7 +41,7 @@ The owner-approved fixture/profile decision is now recorded and executed in
 unchanged targets. The run retained 10/10 authoritative measured attempts and
 3/3 terminal cancellations. The corrected validator returned
 `non-qualifying` because warm nearest-rank p95 was 10,173 ms versus the
-10,000 ms target. No historical A/B was repeated, and the decision is separate
+then-current 10,000 ms target. No historical A/B was repeated, and the decision is separate
 from the exact measured source pin `69f27f64f26aa657182a9260cc8e78f28a5838fb`.
 
 ## Preserved evidence boundaries

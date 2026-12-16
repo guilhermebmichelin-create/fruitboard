@@ -25,8 +25,12 @@ historical record.
   `scan-console`), and the Library list are implemented. Production scanning
   stays inactive by default until an explicit owner action. Kanban, search,
   project workflow, Google Drive sync, and the PWA are not implemented.
-- **Performance**: unqualified; the measured warm nearest-rank p95 was
-  10,173 ms against a 10,000 ms target on source `69f27f6`.
+- **Performance**: unqualified at that time; the measured warm nearest-rank
+  p95 was 10,173 ms against the then-current 10,000 ms target on source
+  `69f27f6`. Owner decision 2026-12-16 (RM-4, clarified 12:44/12:45 BRT)
+  supersedes that target: pass = warm-scanner p95 <= 11,000 ms, with no lower
+  bound; re-measured p95 6,719 ms (median 6,268 ms, n=10) and the 10,173 ms
+  result are inside, and F2 is closed as met.
 - **Repository**: public since 2026-09-07 (visibility re-verified 2026-09-29),
   branch protection with ten required checks, and the GitHub-native security
   products activated 2026-09-29: secret scanning, push protection, and

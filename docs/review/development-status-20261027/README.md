@@ -47,7 +47,11 @@ project-management phases remain unfinished.
 These are dated source and tracker observations, not new installed or
 performance evidence. Historical measurements keep their original sources,
 corpora and failures, including the unexplained close timeout and scanner
-10,173 ms p95 against its unchanged 10,000 ms target.
+10,173 ms p95 against its then-current 10,000 ms target. Owner decision
+2026-12-16 (RM-4, clarified 12:44/12:45 BRT) supersedes that scanner target:
+pass = warm-scanner p95 <= 11,000 ms, with no lower bound; re-measured p95
+6,719 ms (median 6,268 ms, n=10) and the 10,173 ms result are inside, and F2
+is closed as met.
 
 ## Next bounded step: unblock the existing sample feature
 
