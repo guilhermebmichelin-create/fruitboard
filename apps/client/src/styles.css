@@ -7782,6 +7782,39 @@ button.library-status-chip {
   border-block-start: var(--border-width-guide) solid var(--seam);
 }
 
+/* Library record rows: the shared strip takes its own full-width row
+   between the identity row and the inline details panel. */
+.library-record-item article {
+  grid-template-areas:
+    "file presence facts action"
+    "strip strip strip strip"
+    "details details details details";
+}
+
+.library-record-item .library-file {
+  grid-area: file;
+}
+
+.library-record-item .project-strip {
+  grid-area: strip;
+}
+
+.library-record-item .library-presence {
+  grid-area: presence;
+}
+
+.library-record-item .library-record-facts {
+  grid-area: facts;
+}
+
+.library-record-item [data-return-location] {
+  grid-area: action;
+}
+
+.library-record-item .project-details {
+  grid-area: details;
+}
+
 /* Board lanes join into one 2px frame with dashed internal divisions;
    cards carry a 10px radius, 2px ink outline and hard 3px shadow. */
 .board-columns {
