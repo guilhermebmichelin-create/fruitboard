@@ -8,12 +8,6 @@ import {
   type MouseEvent,
 } from "react";
 import {
-  ChevronLeft,
-  CircleAlert,
-  LoaderCircle,
-  SlidersHorizontal,
-} from "lucide-react";
-import {
   Link,
   Outlet,
   useLocation,
@@ -44,6 +38,89 @@ import {
 } from "./shellSession";
 import { useCompactShell } from "./useCompactShell";
 
+// Original shell glyphs drawn on a 24-unit grid with round caps and joins in
+// `currentColor`. Each drawing owns its stroke weight (normally 2px), so the
+// shared AppIcon wrapper cannot flatten them. See
+// docs/design/fruitboard-design-system-reference.md §6.
+interface ShellIconProps {
+  readonly className?: string | undefined;
+  readonly strokeWidth?: number | string | undefined;
+  readonly focusable?: number | string | boolean | undefined;
+  readonly "aria-hidden"?: boolean | "true" | "false" | undefined;
+}
+
+function ShellSvg({
+  className,
+  strokeWidth,
+  children,
+}: {
+  readonly className?: string | undefined;
+  readonly strokeWidth?: number | undefined;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth ?? 2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Back mark: a left chevron. */
+function BackChevronIcon({ className }: ShellIconProps) {
+  return (
+    <ShellSvg className={className} strokeWidth={2.4}>
+      <path d="M14.5 5 8 12l6.5 7" />
+    </ShellSvg>
+  );
+}
+
+/** Setup mark: three horizontal sliders with ring handles. */
+function SetupSlidersIcon({ className }: ShellIconProps) {
+  return (
+    <ShellSvg className={className}>
+      <path d="M3 6h5.4" />
+      <circle cx="11" cy="6" r="2.6" />
+      <path d="M13.6 6H21" />
+      <path d="M3 12h9.4" />
+      <circle cx="15" cy="12" r="2.6" />
+      <path d="M17.6 12H21" />
+      <path d="M3 18h2.4" />
+      <circle cx="8" cy="18" r="2.6" />
+      <path d="M10.6 18H21" />
+    </ShellSvg>
+  );
+}
+
+/** Connecting mark: an open ring that turns while the shell connects. */
+function ConnectingArcIcon({ className }: ShellIconProps) {
+  return (
+    <ShellSvg className={className}>
+      <path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5" />
+    </ShellSvg>
+  );
+}
+
+/** Alert mark: a triangle with a stem and a solid dot. */
+function AlertTriangleIcon({ className }: ShellIconProps) {
+  return (
+    <ShellSvg className={className}>
+      <path d="M12 3.5 21 20H3Z" />
+      <path d="M12 9.5v4.5" />
+      <circle cx="12" cy="16.8" r="1.2" fill="currentColor" stroke="none" />
+    </ShellSvg>
+  );
+}
+
 interface FruitboardAppProps {
   readonly platform: PlatformPort;
   readonly session?: ShellSession;
@@ -65,7 +142,7 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
           data-shell-state="loading"
           role="status"
         >
-          <AppIcon icon={LoaderCircle} size="small" />
+          <AppIcon icon={ConnectingArcIcon} size="small" />
           <span>connecting...</span>
         </div>
       )}
@@ -96,7 +173,7 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
           data-shell-state="error"
           role="status"
         >
-          <AppIcon icon={CircleAlert} size="small" />
+          <AppIcon icon={AlertTriangleIcon} size="small" />
           <span>offline</span>
         </div>
       )}
@@ -547,7 +624,7 @@ export function FruitboardApp({
                       className={`rail-key${preferencesCurrent ? " rail-key--current" : ""}`}
                       to="/preferences"
                     >
-                      <AppIcon icon={SlidersHorizontal} size="small" />
+                      <AppIcon icon={SetupSlidersIcon} size="small" />
                       <span>preferences</span>
                     </Link>
                   </li>
@@ -580,7 +657,7 @@ export function FruitboardApp({
                           onClick={goBack}
                           type="button"
                         >
-                          <AppIcon icon={ChevronLeft} size="small" />
+                          <AppIcon icon={BackChevronIcon} size="small" />
                           <span>{activePageMeta?.backLabel ?? "back"}</span>
                         </button>
                       )}

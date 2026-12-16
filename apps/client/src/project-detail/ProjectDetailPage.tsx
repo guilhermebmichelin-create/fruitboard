@@ -232,7 +232,9 @@ function ConnectedProjectDetailPage({
       setPageMeta(null);
       return;
     }
-    setPageMeta({ title: readyFileName });
+    // Once loaded the filename is the heading, so suppress the generic
+    // route description ("inspect one project…") in the screen head.
+    setPageMeta({ title: readyFileName, description: "" });
     return () => setPageMeta(null);
   }, [readyFileName, setPageMeta]);
 
@@ -627,6 +629,16 @@ function ProjectDetailHeader({
           : null;
   const openDisabled =
     openDisabledReason !== null || currentOpenState.kind === "pending";
+  // The filename already heads the screen, so only repeat it here when it
+  // distinguishes the current file (another name, another location, or more
+  // than one location). Presence and the alternate-selection note always stay.
+  const showCurrentFileName =
+    data.versions.length > 1 ||
+    currentEntry.locationId !== project.locationId ||
+    currentEntry.fileName !== project.fileName;
+  // A bare filename repeats the heading or the current-file line; only a
+  // relative path with folders adds distinguishing information.
+  const showLocationPath = currentEntry.relativePath !== currentEntry.fileName;
 
   const submitOpen = async (action: ProjectOpenAction) => {
     if (openDisabledReason !== null || libraryAdapter === undefined) return;
@@ -734,14 +746,22 @@ function ProjectDetailHeader({
         {position !== null && (
           <span className="project-detail-header__position">{position}</span>
         )}{" "}
-        <span>
+        <span
+          className="project-details__badge project-detail-header__marker"
+          style={{ borderColor: "var(--stage-color)" }}
+        >
           <bdi>{stageName}</bdi>
         </span>
         <span aria-hidden="true"> · </span>
         <span>{presenceSummary(data.versions)}</span>
       </p>
       <p className="project-detail-header__current">
-        current file: <bdi>{currentEntry.fileName}</bdi>{" "}
+        current file:{" "}
+        {showCurrentFileName && (
+          <>
+            <bdi>{currentEntry.fileName}</bdi>{" "}
+          </>
+        )}
         <span
           className={`library-presence library-presence--${currentEntry.presence}`}
         >
@@ -751,9 +771,11 @@ function ProjectDetailHeader({
           <span> · selected for this view</span>
         )}
       </p>
-      <p className="project-detail-header__location">
-        <bdi>{currentEntry.relativePath}</bdi>
-      </p>
+      {showLocationPath && (
+        <p className="project-detail-header__location">
+          <bdi>{currentEntry.relativePath}</bdi>
+        </p>
+      )}
       <ProjectStrip
         qualifier={stripQualifier(currentEntry.compactFacts)}
         readings={stripReadings(currentEntry.compactFacts, currentEntry.bpm)}
@@ -788,6 +810,9 @@ function ProjectDetailHeader({
       <div className="project-detail-header__actions">
         <button
           aria-label={`open in FL Studio ${currentEntry.fileName}`}
+          aria-describedby={
+            openDisabledReason !== null ? "project-detail-open-hint" : undefined
+          }
           className="library-button library-button--primary"
           disabled={openDisabled}
           onClick={() => void submitOpen("flStudio")}
@@ -800,6 +825,9 @@ function ProjectDetailHeader({
         </button>
         <button
           aria-label={`open folder ${currentEntry.fileName}`}
+          aria-describedby={
+            openDisabledReason !== null ? "project-detail-open-hint" : undefined
+          }
           className="library-button library-button--secondary"
           disabled={openDisabled}
           onClick={() => void submitOpen("containingFolder")}
@@ -810,6 +838,18 @@ function ProjectDetailHeader({
             ? "opening…"
             : "open folder"}
         </button>
+        {openDisabledReason !== null && (
+          <p
+            className="project-detail-header__open-hint"
+            id="project-detail-open-hint"
+          >
+            {openDisabledReason === "missing"
+              ? "the project file is missing, so it cannot be opened. the library record is kept until a later scan finds the file again."
+              : openDisabledReason === "ineligible"
+                ? "open actions are available when this project comes from an enabled scan root."
+                : "open actions are unavailable in this version of Fruitboard."}
+          </p>
+        )}
         {stage?.isTerminal === true || nextStage === undefined ? (
           <Link
             className="library-button library-button--secondary"
@@ -835,21 +875,6 @@ function ProjectDetailHeader({
           </button>
         )}
       </div>
-      {openDisabledReason === "missing" && (
-        <p>
-          the project file is missing, so it cannot be opened. the library
-          record is kept until a later scan finds the file again.
-        </p>
-      )}
-      {openDisabledReason === "ineligible" && (
-        <p>
-          open actions are available when this project comes from an enabled
-          scan root.
-        </p>
-      )}
-      {openDisabledReason === "unavailable" && (
-        <p>open actions are unavailable in this version of Fruitboard.</p>
-      )}
       {currentOpenState.kind === "pending" && <p role="status">opening…</p>}
       {currentOpenState.kind === "done" && (
         <p role="status">
@@ -889,7 +914,7 @@ function ProjectDetailHeader({
       <nav aria-label="project sections" className="project-detail-shortcuts">
         {SECTION_IDS.map((id) => (
           <button
-            className="library-button library-button--secondary"
+            className="shallow-key"
             key={id}
             onClick={() => focusSection(id)}
             type="button"
