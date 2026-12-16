@@ -1,14 +1,15 @@
 # Proposal 4 · One visual system and complete accessibility
 
 **Owner decision record / 2026-12-16.** Gui settled DS-2, DS-6b, DS-7b,
-the DS-8b redesign requirement, DS-9, DS-10 and DS-12a/b. Astra defines
+the DS-8b app icon, DS-9, DS-10 and DS-12a/b. Astra defines
 the delegated interactions and drawings below and in the
 [system reference](../../design/fruitboard-design-system-reference.md).
 The dated annotations override conflicting text in this earlier guide.
 The original source table and line numbers are historical. Use component
 names on the implementation head. No phase advances on design evidence.
 
-**Owner DS-9 and DS-6b / 2026-12-16.** One light theme. No theme selector.
+**Owner DS-9 and DS-6b / 2026-12-16.** One dark theme on black. No light
+mode, theme selector or automatic switching. Respect system forced colors.
 One app window in v1, including playback, editing and recovery. Preserve
 native system pickers. One restrained Teenage Engineering face, blueprint
 ticks and 3D wireframe depth form each element together. No style switches,
@@ -110,14 +111,14 @@ or chassis shortcut bank. Place each action beside its scope.
 
 Start in [tokens.css](../../../packages/ui/src/tokens.css) and
 [FruitboardApp](../../../apps/client/src/app/FruitboardApp.tsx). Change the
-shared palette and all foreground/background pairs together. A pale frame
-with the former light lettering is a failed intermediate state.
+shared palette and all foreground/background pairs together. Keep light ink
+on dark surfaces and switch to dark labels and glyphs on bright keys.
 
 | Current source and gap | Target treatment |
 | --- | --- |
-| `packages/ui/src/tokens.css:2-19,33-96`, CSS:46-108,169-328,348-375. Dark scheme, graphite plane, mint accent, soft navigation shadow, 12rem sidebar. | Set a light scheme. Enclosure `#e7e7e2`, seam `#d0d0c8`, surface `#f6f6f2`, recessed fields `#ecece6`, ink `#151513`, secondary `#55554f`, action `#ff4d00`, focus `#2e62d6`. Map the remaining role triplets from §3 in shared tokens. Black `#0d0d0c` belongs inside data figures. Reserve reverse fill for selected keys. Remove blur, gloss and gradients. |
+| `packages/ui/src/tokens.css:2-19,33-96`, CSS:46-108,169-328,348-375. Dark scheme, graphite plane, mint accent, soft navigation shadow, 12rem sidebar. | Set `color-scheme: dark`. Enclosure `#000000`, seam `#353538`, surface `#141416`, inset `#0b0b0d`, ink `#f0f0ea`, secondary `#b9b9b0`, action `#ff804d`, on-accent `#101012`, focus `#9dceff`. Map the remaining roles from §3. Reserve reverse fill for selected keys. Remove blur, gloss and gradients. |
 | CSS:94-145,175-318,1415-1524,4816-4859. Header sits outside main, narrow navigation follows the content visually and precedes it in the DOM. | Use the 4px grid, 26px enclosure, 14px bezel, 7px screen, 13px joined modules, 2px outlines, 1.5px divisions and 1px guides. Put the DS-8c wordmark and green `fb-01` suffix by real connection text and version. Use a 2px screen-head rule, left title, secondary metadata and trailing status. Keep one scrolling content area, 72rem cap and 44rem prose limit. |
-| `app/navigation.ts:13-70`, `app/router.tsx:29-62`, `app/FruitboardApp.tsx:119-164`. Home, Library, Board and Preferences only. Project borrows Board identity. | Use rectangular index tabs in order **library** (01 · collection, blue), **project** (02 · detail, green `#1d9e63`), **board** (03 · production, orange), **plugins** (04 · explorer, grey `#9a9a94`). Keep Home reachable by a named brand link and Preferences by a setup key. Preserve startup choices and hash routing. Keep one set of focusable destinations. |
+| `app/navigation.ts:13-70`, `app/router.tsx:29-62`, `app/FruitboardApp.tsx:119-164`. Home, Library, Board and Preferences only. Project borrows Board identity. | Use the six rectangular links and fin colors in §7.1 of the reference. Keep Detail contextual. Preserve startup choices and hash routing. Keep one set of focusable destinations. |
 | Library:1133-1155,1474-1486, `PluginExplorerPanel.tsx:13-69`. Explorer is a collapsed, root-scoped panel. Detail requires an ID. | Recommended mapping for the existing routes: Plugins opens the same Explorer expanded in a Library subview (e.g. `#/library?view=plugins`), focusing its heading. Reuse the selected root and snapshot, preserve the Library return entry, offer root selection or setup when absent. The Library jump uses this same path. Mark only Plugins current there. Project reopens the selected file and location. Until selection, show a disabled tab with “choose a project in library or board”. Never guess the first file. |
 | `app/FruitboardApp.tsx:18-80,110-164`, Detail:622-635, Library:244-269,438-521,831-855. Two headings on Detail, local list state disappears on departure. | Put one focusable `h1` inside `main`, name main with it, update document title and focus the heading on forward navigation. On ready Detail use the selected filename. Keep the skip link first. Provide a shallow Back key in Detail and Preferences. Preserve originating history entry, root, view, query, filters, sort, cursor stack, snapshot, location, scroll and focus in session memory, including Board lane/card context. |
 | `app/pages.tsx:18-59,77-97`, CSS:382-517. Separate Home cards and generic error panel. `app/StartupRouter.tsx:119-169`, `app/AppErrorBoundary.tsx:11-27`, CSS:519-587. | Join Home's folder setup and inspection guidance on one ruled plane with one primary Library action and secondary manage-folders key. Replace foundation wording with a plain unknown-page explanation and Home link. Startup loading, connection unavailable, startup retry/Home and fatal restart instructions use static frames with a projected corner, heading, text and the actual available recovery actions. |
@@ -241,8 +242,8 @@ with a short end tick and wireframe 3D depth in **one contour**. No
 alternative finishes, modes, layers or perspective. Recess fields and
 give interactive faces a 4px cut corner, narrow up-left top, solid
 down-right wall, dashed hidden edge clipped to the wall and hard shadow.
-Use §4.3 triplets including neutral `#fbfbf8/#c8c8bf/#ffffff` and action
-`#ff4d00/#d63e00/#ff6a2b`. Only the painted face moves.
+Use §4.3 triplets including neutral `#202023/#45454b/#606067` and action
+`#ff804d/#c34b1b/#ffab85`. Only the painted face moves.
 
 | Part | Target and states |
 | --- | --- |
@@ -476,42 +477,45 @@ a per-card network/native read.
 
 ## 5. Step 4 · Custom icons
 
-**DS-7a/b and DS-8b/c / 2026-12-16.** The original instruction to keep
-the packaged artwork is superseded as design direction. Use the
-[proposed drawings](../../design/fruitboard-visual-reference.html#review)
+**DS-7a/b and DS-8b/c / 2026-12-16.** Gui chose to keep the 32 redo #2
+controls, six tab faces and [wordmark fruit](../../design/identity/fruitboard.svg).
+The [app icon](../../design/identity/fruitboard-small.svg) is a separate
+drawing. It matches the earlier `7455c957` SVG byte for byte, including
+the round ends of the orange band. Use this single drawing at all seven
+sizes. The light backing in the sheet keeps the original navy visible.
+See the [drawing review](../../design/fruitboard-visual-reference.html#review)
 and [assignment list](../../design/fruitboard-design-system-reference.md#6-custom-pictograms).
-Gui must personally sign off from screenshots on each new icon, both optical
-sizes of the installed mark and the in-app lockup before merge. Keep these
-sources out of production until approved. Integration still needs installed
-evidence. No existing screenshot proves a new drawing.
 
-**Drawing evidence / DS-7b, 2026-12-16.** Open the full-page
+**Visual sign-off pending.** Keep the PR in draft until Gui has checked
+the screenshots and recorded each decision. This gates review. Leave
+the installed app and shared inventory unchanged until approval.
+
+**Dark prints / DS-7b, 2026-12-16.** Open the full-page
 [desktop print](drawings-1280.png) (1280x800 viewport) or
 [phone print](drawings-390.png) (390x844 viewport) at actual size.
-Each row shows the same control at 16 and 32px in ink and two DS-8a colors.
-Both prints include all 32 labels, the app icon at seven sizes, the live
-wordmark and six tab faces. The smallest colored strokes are faint against
-black. Judge those pairs at 100% before approving individual drawings.
+Check the orange band and navy ends at 16, 20 and 24px, then compare
+the small colored strokes with the light monochrome drawings on black.
+Each print includes all 32 labels, 192 control images, the app icon at
+seven sizes, the live wordmark and six tabs.
 
-An independent capture used headless Chromium 151.0.7922.34 at device
-scale 1 after fonts and images loaded. The HTML and 34 SVGs match
-`e3cdea1a04d4a6d309d5055ef7c6a2881def9602`. All 192 control images per
-layout rendered at the indicated sizes and colors. Checks at 1280, 390
-and 320px with 100% and 200% root text found no overlap, clipping or
-horizontal overflow. Gui's decisions on items 11, 13 and 14 remain open.
-Installed rendering, interaction and accessibility checks remain separate.
+The control paths and tab shapes match `93b348db`. A 1.25px non-scaling
+stroke keeps the 16px and 32px lines equally thick. Use the plain URL
+for light ink. Append `#idea`, `#sketch`, `#arrangement`, `#mix` or `#finalized`
+for the brighter line colors in §6. Keep the original stage fills on the
+Board. Retain labels and omit dotted details, stock icons and emoji.
+
+Headless Chromium 151.0.7922.34 captured the sheet from
+`8ca6598313ab8415e0438c583aa57dc44e333643` at device scale 1 after
+fonts and images loaded. The six layouts at 1280, 390 and 320px with
+100% and 200% root text passed image, overlap, clipping and page width
+checks. A separate pixel check covered all 384 combinations of 32
+controls, six colors and two sizes. Installed rendering, interaction
+and accessibility checks remain separate.
 
 | Full-page print | SHA-256 |
 | --- | --- |
-| 1280x1683 | `32ac3f61abfc4369b38eb0238c81b8891949febbb4446bda6372ace446f85d32` |
-| 390x3147 | `cd5965b8407b1052ecd7060ab86097b001516b3b4108028fc1f66adea7aff00a` |
-
-Follow section 6 of the system reference for these original SVGs. Use one
-solid 0.5-unit stroke on `0 0 24 24` with round caps and joins. Keep a fold
-or projection in the contour and omit dotted or dashed detail. The plain
-URL gives ink. Append `#idea`, `#sketch`, `#arrangement`, `#mix` or `#finalized`
-for the five DS-8a colors on drawing black. Keep the visible label beside
-the drawing. No emoji, icon fonts, stock icons or borrowed logos.
+| 1280x1685 | `2327f17cc46f94c8e00b9f297dae3cb84ccfcd8a6fb4aaacd781db3c00d8f95c` |
+| 390x3123 | `69240a3f7858c895838880f090bf42247835dc5d4f8521d9cfc51d97caab9d69` |
 
 | Inventory | Replacement |
 | --- | --- |
@@ -571,7 +575,7 @@ Do not close the audit on a count of passing component tests.
 | A11Y-13 · partial | CSS:1679-1689,1764-1772,3602-3613 | Explorer search still has the weak border. Library jumps already gain the strong override. Consolidate both on the shared field/key edge, measure ≥3:1 against adjacent surfaces in every applicable state. |
 | A11Y-14 · coverage open | CSS:1653-1662,270-273,1242-1245 | Keep the global reduction and test `matchMedia` plus real reduced motion. Disable JS motion, blinking, spin, sweep and travel. Icons and readings appear complete, real progress and status still update. |
 | A11Y-15 · open, also Board | `ProjectDetailsPanel.tsx:103-124`, `PluginExplorerPanel.tsx:37-54,311-321`, P Board:1799-1829,2490-2511, P `board/TimelineSection.tsx:27-55` | Keep an empty hidden target mounted or omit `aria-controls` while absent. Keep triggers stable and `aria-expanded` accurate. Scope DOM IDs by instance/location, including history for two aliases of one file. Exercise collapse, reopen and two simultaneous expansions without eager reads. |
-| A11Y-16 · coverage open | `app/accessibility.test.tsx:44-52`, `LibraryPage.accessibility.test.tsx:53-72`, `board/BoardPage.test.tsx:1178-1190`, `tests/workspace-policy.test.mjs:118-185` | Extend axe across all routed states and token tests across new pairs, resolving aliases. Verify rendered contrast separately under §7. Classify every incomplete result. Old graphite ratios cannot certify pale surfaces. |
+| A11Y-16 · coverage open | `app/accessibility.test.tsx:44-52`, `LibraryPage.accessibility.test.tsx:53-72`, `board/BoardPage.test.tsx:1178-1190`, `tests/workspace-policy.test.mjs:118-185` | Extend axe across all routed states and token tests across new pairs, resolving aliases. Verify rendered contrast separately under §7. Classify every incomplete result. Recheck the new dark palette, including bright keys and small glyphs. |
 | A11Y-17 · open | `board/BoardSettings.tsx:356-367,526-573` | Give the deletion warning an ID, announce stage, affected count and replacement requirement before confirmation. Describe the select and confirm action with it. Verify nonempty, empty, cancel, failure, successful migration and focus return. |
 | A11Y-18 · open | `app/ScanRootsManager.tsx:490-534` | Keep both add buttons' names stable. Put the actual working action in the persistent status. Rename, remove, toggle and virtual add must never rename local add. |
 | A11Y-19 · open | Library:831-841,1305-1343,1403-1416 | Resolve pagination focus on populated, empty, no-match or error heading/retry after commit. Consume stale intent. Test an empty next page, snapshot reset and a later unrelated refresh. |
@@ -617,7 +621,7 @@ includes the unrouted harness and cannot sign off the routed journey.
    cues. Fail on clipped labels, obstructed focus or horizontal page scroll.
 3. Run axe with contrast enabled on rendered screens, plus manual readings
    for text ≥4.5:1 and meaningful graphics, boundaries and focus ≥3:1.
-   Check ink on orange, tags, badges, stages, LED outlines, empty cells,
+   Check dark labels on orange, tags, badges, stages, LED outlines, empty cells,
    ring against each adjacent surface and black figures. Preserve exact
    stage fills and add contrasting ink boundaries where needed. Require
    zero unresolved violations and review incomplete checks.
