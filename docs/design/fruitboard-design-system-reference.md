@@ -243,7 +243,7 @@ English only, including captions, stage names, specimen labels and accessible na
 | Screen title | Sans | 34–52 / 500 | −0.035em |
 | Drawing reading | Mono | 44 / 400 | −0.03em |
 | Documentation heading and lead | Sans | 30–46 / 500 and 18–26 / 400 | −0.035em and −0.02em |
-| Fact and wordmark | Sans | 23 / 500 and 22 / 600 | −0.03em and −0.04em |
+| Fact and wordmark | Sans | 23 / 500 and 22 / 450 | −0.03em and −0.04em |
 | Drawing and panel titles | Sans | 21 / 450 and 19 / 500 | −0.02em and −0.03em |
 | Project name and column title | Sans | 17 / 550 and 16 / 500 | −0.02em |
 | Tab and row reading | Sans and mono | 15 / 550 and 15 / 500 | −0.01em |
@@ -283,7 +283,27 @@ Use existing add, previous, next, up/down, search, back and history drawings
 for shared actions. Use words alone for save, cancel, remove cover, unarchive,
 validation, counts and time. Avoid separate glyphs for every status.
 
-Draw on `0 0 24 24` in `currentColor` with circles, rectangles, triangles and open paths. Use one stroke weight per icon, normally 2 px with round caps and joins. No emojis, stock library glyphs or brand assets. Mark icons beside labels `aria-hidden`. Supply an English `aria-label` for icon-only controls.
+**DS-7a and DS-8a / revised drawing rules, 2026-12-16.** Use a single solid
+0.5-unit stroke on `0 0 24 24` with round caps and joins. This scales to
+one third of a CSS pixel at 16px and two thirds at 32px. Leave the interior
+open. Let one fold, sloping edge or curved overlap show depth where useful.
+For instance, the two slanted planes are the pause bars. Omit dots, dashes,
+hidden edges, fills and ornamental ticks throughout the icons and identity.
+Keep the label visible and mark adjacent images decorative. Avoid stock
+glyphs, emoji and borrowed logos.
+
+Each control has one path. The plain filename uses monochrome `currentColor`.
+For color, append the stage fragment to the image URL, for example
+`icons/play.svg#mix`. The SVG selects a stroke without changing the shape.
+All 32 support Idea gold (`#idea`, `#f2b705`), Sketch blue (`#sketch`, `#8dbbff`),
+Arrangement orange (`#arrangement`, `#ff4d00`), Mix green (`#mix`, `#35d07f`)
+and Finalized violet (`#finalized`, `#b7aaff`). Compare ink on a pale face
+with two color options per row on drawing black. The hues demonstrate the
+palette and convey no project state. Check the labels and actual rendered
+edges again before integration, especially at 16px and in forced colors.
+
+The table below records the original sheet's glyphs. Its weights and fills
+are historical. Use the revised rules above for the review drawings.
 
 | Set | Construction |
 | --- | --- |
@@ -458,13 +478,11 @@ For a control specimen, separate face, wall, shadow, construction copy and dimen
 **DS-8b / owner redesign mandate, 2026-12-16.** Retire the colorful Split
 Fruit direction for the installed app. Astra's new
 [master](identity/fruitboard.svg) and [small-size drawing](identity/fruitboard-small.svg)
-are one mark. A chamfered ceramic tile holds a tangerine fruit. A measured
-equator, meridian and center tick describe its curvature. The cobalt return
-makes the volume visible without shading. Use porcelain `#f6f6f2`, technical
-ink `#142e50`, tangerine `#ff672b`, cobalt `#2e62d6` and leaf `#73e0bc`.
-Keep these identity colors separate from workflow signals. The 16px grid drops
-the rear dashes and node for legibility at 16, 20 and 24px. Use the 128-unit
-master from 32px up. No lettering, shadow filter or alternate finish.
+share the 24-unit grid and 0.5-unit stroke. A single green leaf meets the
+violet fruit. One sloping arc describes the front of the fruit at 16, 20 and
+24px. The master adds a curved meridian from 32px up. Use Finalized violet
+and Mix green on drawing black, or append `#mono` to either filename for
+ink on a pale surface. Neither color indicates a project stage here.
 
 After Gui's DS-7b review, use both optical sizes for the appropriate ICO
 entries and PNGs, including 48 and 256px. Check the installed shortcut,
@@ -473,9 +491,10 @@ release. This drawing handoff leaves the packaged icon unchanged.
 
 **DS-8c / Astra, 2026-12-16.** See the
 [live-text lockup](fruitboard-visual-reference.html#review). Align a 32px
-master, lowercase `fruitboard` in Archivo 22/600 at -0.04em and `fb-01` in
-Plex Mono 12/500 on center, with 8px gaps and 8px clear space. The suffix
-uses burnt orange `#ae3600` (5.09:1 on enclosure). It identifies the model.
+master, lowercase `fruitboard` in Archivo 22/450 at -0.04em and `fb-01` in
+Plex Mono 12/500 on center, with 8px gaps and 8px clear space. On drawing
+black use drawing ink for `fruit`, Finalized violet for `board` and Mix green
+for the model suffix. Keep the name together as a single word.
 Keep actual version and connection text separate. On narrow layouts wrap
 the suffix first, then the name as a unit. No ellipsis or duplicate Home
 link. Hide decorative imagery from speech and read the name once.
@@ -492,7 +511,7 @@ Use [Home activity](../review/visual-unification-guide/README.md#home-activity)
 for LP-4 and the [album index and sequence](../review/visual-unification-guide/README.md#releases-and-albums)
 for RL-1.
 
-Frame fixed working panels with `fruitboard fb-01`, orange model suffix, ready LED and a strip showing model, mode, root and version. In the enclosure specimen, inset 16 px screws 12 px from each corner with 2 px secondary rings, slots at 38° and 75% opacity. The grille uses 9 × 3 dots of 7 px with 6 px gaps at 28% ink. Neither responds to input.
+The historical enclosure specimen includes screws, a grille and an orange model suffix. Use the DS-8c wordmark and the revised shell layout for new work.
 
 | Screen | Reading order |
 | --- | --- |

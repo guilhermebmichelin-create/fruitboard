@@ -1,17 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none"
-     stroke="#142e50" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round">
   <title>Fruitboard</title>
-  <path stroke-width="2" d="M5 21v-8l8-8h8 M107 5h8l8 8v8 M123 107v8l-8 8h-8 M21 123h-8l-8-8v-8"/>
-  <g transform="translate(62 72) rotate(12)">
-    <path stroke="#2e62d6" stroke-width="2" stroke-linecap="butt" stroke-dasharray="5 4"
-          d="M-46 0a46 16.46 0 0 1 92 0 M-38.68-23.27a39.84 14.25 0 0 1 77.36 0"/>
-    <path stroke="#ff672b" d="M-38.68-23.27a39.84 14.25 0 1 0 77.36 0
-             M-46 0a46 16.46 0 0 0 92 0 M-38.68 23.27a39.84 14.25 0 0 0 77.36 0"/>
-    <path d="M0-39.73C-13.85-34.09-25.95-16.89-29.4 2.07S-26.79 36.95-14.66 40.76
-             M0-39.73C13.85-34.09 25.95-16.89 29.4 2.07S26.79 36.95 14.66 40.76 M0-39.73V43"/>
-    <ellipse rx="46" ry="43"/>
-    <path stroke-width="2" d="M-55 0h14 M41 0h14 M0 43v8"/>
+  <style>
+    .fruit { color: #b7aaff }
+    .leaf { color: #35d07f }
+    #mono:target > * { color: inherit }
+  </style>
+  <g id="mono">
+    <g class="fruit" transform="rotate(-16 12 14)">
+      <ellipse cx="12" cy="14" rx="9.5" ry="8.25"/>
+      <path d="M2.5 14c0 4.5 19 4.5 19 0 M12 5.75c6 2.25 6 14.25 0 16.5"/>
+    </g>
+    <path class="leaf" d="M9.75 6C11.5 2 15.5 1 20 1.75 17 5.75 14 6.5 9.75 6Z"/>
   </g>
-  <path d="M70.26 33.14Q70 20 58 12 M68 23Q75 4 100 7 90 26 68 23Z"/>
-  <path stroke="#2e62d6" stroke-width="2" d="M68 23Q82 13 93 10"/>
 </svg>

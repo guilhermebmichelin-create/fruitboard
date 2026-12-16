@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-     stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round">
-  <path opacity=".4" stroke-dasharray="1.3 1.6" stroke-linecap="butt" d="M2 11h6 M16 11h6 M8 20l3-2h5 M13 13l3-2"/>
-  <path d="M2 13h6 M16 13h6 M8 6h5v14H8z M8 6l3-2h5v14l-3 2 M13 6l3-2 M8 13h5"/>
-  <path d="M2 16v2 M5 16v1 M19 16v1 M22 16v2"/>
+     stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    #idea:target ~ path { stroke: #f2b705 }
+    #sketch:target ~ path { stroke: #8dbbff }
+    #arrangement:target ~ path { stroke: #ff4d00 }
+    #mix:target ~ path { stroke: #35d07f }
+    #finalized:target ~ path { stroke: #b7aaff }
+  </style>
+  <view id="idea"/><view id="sketch"/><view id="arrangement"/><view id="mix"/><view id="finalized"/>
+  <path d="M2 12.75h9.25m3 0H22 M11.25 20.25V6l3-2.25v14.5l-3 2"/>
 </svg>
