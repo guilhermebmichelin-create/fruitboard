@@ -764,6 +764,65 @@ review and exact owner approval under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 
+## PP-3 slice 1 preregistration: automation targets, curves and placement
+
+Status: **Design preregistration only (2026-12-16); no new FLP, no changed
+bytes, no fixture approval.** Parent design:
+`docs/review/automation-targets-curves-placement/README.md` with the fixture
+gate in `docs/review/automation-targets-curves-placement/fixture-plan.md`.
+PP-3 slice order follows the owner decision recorded in open PR #545
+(commit `8947cc38`): `docs/review/owner-decisions-20261216.md` PP-3 and its
+annotated `docs/review/owner-open-questions-20261215.md` PP-3 at line 1151
+(2026-12-16 11:47 BRT voice call). Slice 1 is automation
+targets/curves/placement. This section only records the candidacy of
+already-approved files for that slice.
+
+Candidate genuine fixtures (all exact build 26.1.0.5530, 130 BPM, 96 PPQ,
+owner-controlled synthetic content, hashes unchanged by this PR):
+
+| Slot / exact committed file | Slice-1 role | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| F11 `FIX-FL2026-MIN.flp` | Empty-layout no-clip control | 46589 | `e0471d55032b7dfaa8bbcd496c487147149b9ce18e0b250882cc6f67f47480ee` |
+| F23 `FIX-FL2026-AUTOMATION.flp` | Baseline: 1 object / 1 placement / 3 points | 47788 | `23b764e4220fc5e48ffbd4a99c602bda092c032ef35b9b2d5b785250b622cf7f` |
+| F39 `FIX-FL2026-AUTO-2POINT.flp` | Two-point curve | 47764 | `4d8d08360702daa0620f55c309fbec671919b6160db36244d795add565b393d0` |
+| F40 `FIX-FL2026-AUTO-4POINT.flp` | Four-point curve | 47812 | `415d194563f9a01823483c91c9830e0162471b4a4cf14d1e17006cc524450a52` |
+| F41 `FIX-FL2026-AUTO-REPEATED.flp` | Repeated placement: 1 / 2 / 3 | 47877 | `3711c9052417a1f7866027256d75f428b00f25cbf2570e29afccd7416fd6197e` |
+| F42 `FIX-FL2026-AUTO-UNPLACED.flp` | Unplaced object: 1 / 0 / 3 | 47700 | `0af2da3f0dcc80c5380a7e75838ac905819a6504f7a6f55faa5939d92ec5e6b0` |
+| F43 `FIX-FL2026-AUTO-MOVED.flp` | Same-count moved-point content | 47788 | `10a12a7b942844b461eeebcae8295855910abe4c0d8c985132adef01ac087f29` |
+| F44 `FIX-FL2026-AUTO-TWO-OBJECTS.flp` | Two objects: 2 / 2 / 6 (2 + 4) | 48966 | `7df2d97b49f1381ef56fa531aa8670206d6c62bcbddec5d7d9ea41a26b17447f` |
+| F45 `FIX-FL2026-AUTO-1POINT.flp` | One-point edge; placement unqualified (`null`, not zero) | 47740 | `095db65915329afe4b9f94a5d65e73663d7b27e127177c846ee5da24c55dc442` |
+| F46 `FIX-FL2026-AUTO-REORDERED.flp` | Reorder: names follow curves, saved IDs reassign | 48966 | `d184654f1243dfbfedf643f00e561d79dafc15eb9a3f9e01a4c0a84a88f5c58d` |
+| F47 `FIX-FL2026-AUTO-4POINT-ONLY.flp` | Surviving four-point object | 47818 | `ed0f990f1b9ec31731c50111c84491bd1e4db4f2a8e8a3c4737de7381d1b9e14` |
+| F48 `FIX-FL2026-AUTO-REMOVED.flp` | Controlled empty native clip set | 46593 | `99411e15d5004a24e0566fb9562a748797df749e1ed146a3950a241f3c043c0b` |
+
+Independent GUI expectations (frozen, hash-pinned, unchanged by this PR):
+
+- `fl2026-automation-expectations.json` (5,942 bytes,
+  `f59bee2a0f2860cb5fc1739b7381113c2eb0db6d6aec5dc4b3356c1f972b64a9`).
+- `automation-differential-expectations.json` (5,977 bytes,
+  `a09f62bbe3a432dcec27649c4f469ce073f253734a7995b5e33ce1f68ed81162`).
+- `automation-object-expectations.json` (6,777 bytes,
+  `c206b82e18abdaf11aa8fbc32c3a695e603824bd0c69f4b84421f43f4bc6dfd7`).
+- `automation-enumeration-expectations.json` (5,942 bytes,
+  `1e9978b757073e885e55659a371a0ea15a1e9ff30525d3733ccb33ad0988831c`).
+
+Limits of these candidates: one target type only (Sampler channel volume,
+including the `#2` variant); one build/PPQ; LFO always disabled; no event
+automation or MIDI; no qualified point time/value, tension, placement
+tick/track, or parameter-binding bytes; F45 placement unqualified. They
+supply count/binding controls, not the full slice-1 grammar.
+
+Still needed (pending the separate FL20-23 owner-inventory thread; do not
+re-search the PC for `.flp` files): one automation-bearing genuine save plus
+one empty-automation control per era that supports native Automation Clips
+(at minimum FL20, FL21-23 and FL2024-2025 representatives), plus at least one
+additional qualified target type if the inventory contains one. No era
+fixture is claimed, hashed or approved by this PR. Each future fixture needs
+its own preregistered recipe, matching-build GUI oracle, sanitation/digest
+review and exact owner approval under
+[the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
+corpus addition.
+
 ## Corpus boundary
 
 F02 and F03 are explicitly owner-recorded `not covered`; no absent-tempo or zero-channel behavior has been tested for those versions. F12 contains one explicit path to the generated silent sample; the other genuine saves have no sample reference. The merged parser spike PR #169 parsed the original nine fixtures read-only. After fixture PR #170 merged, the [F12 follow-up](../../docs/research/parser-spike-138-f12-result-20260928.md) parsed all ten with SHA-256 checked before and after every run. PR #185 added F13; PR #201 added F14; PR #268 added F15; PR291 added F16/F17; PR299 added F18-F21. Issue #322 adds F23's GUI-observed automation case with conservative current-parser refusal. The supervised corpus is configured to exercise forty-six files, including F24-F30, F31-F38, F39-F42, F43-F45 and F46-F48; updated-head CI must verify these inputs. PR320 integrates the approved F22 three-Sampler fixture while retaining F23. Recheck each SHA-256 before and after future parser runs, keep the original bytes read-only, and name the coverage gaps in the result. Tests must never enumerate the owner's real project roots.
