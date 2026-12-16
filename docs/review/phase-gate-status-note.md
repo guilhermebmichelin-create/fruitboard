@@ -8,22 +8,23 @@ Gui's exact-wording confirmation before it is applied. This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
-`656bdbb596fb339e8095fbb9b415b21c4a71fccb` (PR #548,
-`docs(pp3): slice-2 MIDI summaries spec and fixture preregistration`).
-Earlier baselines: `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538),
-`9740d7da` (#535, F3 design approved/merged, closing F3), `35ce6c05` (#539),
-`43e1f840` (#541), and `04d6a4c6` (#536).
-PR #548 is docs-only: it adds the PP-3 slice-2 MIDI summaries spec and fixture
-preregistration (`docs/review/midi-summaries/README.md`, `fixture-plan.md`,
+`4b4df4bc20deb149acaf68582102847770112aa2` (PR #550,
+`docs(pp3): slice-3 mixer effects/routing/nested plugins spec and fixture preregistration`).
+Earlier baselines: `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
+`54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
+`35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #550 is docs-only: it adds the PP-3 slice-3 mixer effects/routing/nested
+plugins spec and fixture preregistration
+(`docs/review/mixer-effects-routing-nested-plugins/README.md`, `fixture-plan.md`,
 and a preregistration section in `fixtures/parser-corpus/manifest.md`;
 spec-only, no parser implementation, no new FLP bytes, no fixture approval).
 It changes no phase status; a merge alone is never owner acceptance. Earlier
-docs records remain on `main`: PP-3 slice-4 spec #551 (`3ba27e03`), PP-4
-inventory design #544 (`51f29858`), and RM-6 license record #538 (`54df8bda`,
-with P0-C legal review pending before any public binary or installer). Phase 3
-acceptance stands as recorded (accepted with Phase 3 backlog), and Phase 5
-acceptance still waits on the notes implementation landing after PR #539's
-docs-only plan.
+docs records remain on `main`: PP-3 slice-2 spec #548 (`656bdbb5`), PP-3
+slice-4 spec #551 (`3ba27e03`), PP-4 inventory design #544 (`51f29858`), and
+RM-6 license record #538 (`54df8bda`, with P0-C legal review pending before
+any public binary or installer). Phase 3 acceptance stands as recorded
+(accepted with Phase 3 backlog), and Phase 5 acceptance still waits on the
+notes implementation landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -83,7 +84,7 @@ with the decided future number in parentheses.
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
-| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval) | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval) | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541 | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; artwork design only | No checkpoint document; RM-1 gate sequence pending |
@@ -101,20 +102,23 @@ with the decided future number in parentheses.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-16 against `origin/main`
-  `656bdbb596fb339e8095fbb9b415b21c4a71fccb` (PR #548 merged, docs-only: adds
-  the PP-3 slice-2 MIDI summaries spec and fixture preregistration in
-  `docs/review/midi-summaries/README.md`, `fixture-plan.md`, and
-  `fixtures/parser-corpus/manifest.md`; spec-only, no parser implementation,
-  no new FLP bytes, no fixture approval; no phase status change; a merge alone
-  is not owner acceptance and Phase 3 acceptance stands as recorded). Earlier
-  baselines during the day: `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa`
-  (#534), `b066849f` (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107
-  annotation), `43e1f840` (#541 stale #518 refs + LP-8 decisions), `35ce6c05`
-  (#539 docs-only Phase 5 plan), `9740d7da` (#535 F3 design approved/merged,
-  closing F3), `54df8bda` (#538 docs-only RM-6 license record), `51f29858`
-  (#544 docs-only PP-4 inventory design record), `3ba27e03` (#551 docs-only
-  PP-3 slice-4 spec/fixture preregistration). PR #548, #551, #544, #538, #535,
-  #539, #541, #536, and #537 are docs-only.
+  `4b4df4bc20deb149acaf68582102847770112aa2` (PR #550 merged, docs-only: adds
+  the PP-3 slice-3 mixer effects/routing/nested plugins spec and fixture
+  preregistration in
+  `docs/review/mixer-effects-routing-nested-plugins/README.md`,
+  `fixture-plan.md`, and `fixtures/parser-corpus/manifest.md`; spec-only, no
+  parser implementation, no new FLP bytes, no fixture approval; no phase
+  status change; a merge alone is not owner acceptance and Phase 3 acceptance
+  stands as recorded). Earlier baselines during the day: `3895d94c` (#531),
+  `e77b7040` (#533), `d62ef5aa` (#534), `b066849f` (#537 F3 measurement),
+  `04d6a4c6` (#536 RM-4 #107 annotation), `43e1f840` (#541 stale #518 refs +
+  LP-8 decisions), `35ce6c05` (#539 docs-only Phase 5 plan), `9740d7da` (#535
+  F3 design approved/merged, closing F3), `54df8bda` (#538 docs-only RM-6
+  license record), `51f29858` (#544 docs-only PP-4 inventory design record),
+  `3ba27e03` (#551 docs-only PP-3 slice-4 spec/fixture preregistration),
+  `656bdbb5` (#548 docs-only PP-3 slice-2 spec/fixture preregistration).
+  PR #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537 are
+  docs-only.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -137,7 +141,8 @@ with the decided future number in parentheses.
   and qualification records, the F3 design record, `LICENSE_INTENT.md`, the
   PP-4 inventory design record, the PP-3 slice-4 richer arrangements/duration
   spec and fixture preregistration, the PP-3 slice-2 MIDI summaries spec and
-  fixture preregistration, Phase 3
+  fixture preregistration, the PP-3 slice-3 mixer effects/routing/nested
+  plugins spec and fixture preregistration, Phase 3
   checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh, the Phase 7 threat-model and slice review
   records, the Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
@@ -431,6 +436,13 @@ with the decided future number in parentheses.
     preregistration section in `fixtures/parser-corpus/manifest.md`; spec-only,
     no parser implementation, no new FLP bytes, no fixture approval; no phase
     status change.
+  - PP-3 slice-3 spec and fixture preregistration: #550
+    `4b4df4bc20deb149acaf68582102847770112aa2`
+    (`docs(pp3): slice-3 mixer effects/routing/nested plugins spec and fixture preregistration`)
+    adds `docs/review/mixer-effects-routing-nested-plugins/README.md`,
+    `fixture-plan.md`, and a preregistration section in
+    `fixtures/parser-corpus/manifest.md`; spec-only, no parser implementation,
+    no new FLP bytes, no fixture approval; no phase status change.
 - **Accepted (2026-12-16 owner decisions, recorded here):**
   - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
     framing (generic event walker + era detection, fail soft on unknown
@@ -519,7 +531,15 @@ with the decided future number in parentheses.
     `docs/review/midi-summaries/README.md`, `fixture-plan.md`, and a
     preregistration section in `fixtures/parser-corpus/manifest.md`
     (spec-only; no parser implementation, no new FLP bytes, no fixture
-    approval; MIDI fixtures still needed). **Slice-4
+    approval; MIDI fixtures still needed). **Slice-3 mixer
+    effects/routing/nested plugins spec/fixture preregistration merged
+    2026-12-16 (16:17 BRT) via PR #550**
+    `4b4df4bc20deb149acaf68582102847770112aa2`: adds
+    `docs/review/mixer-effects-routing-nested-plugins/README.md`,
+    `fixture-plan.md`, and a preregistration section in
+    `fixtures/parser-corpus/manifest.md` (spec-only; no parser implementation,
+    no new FLP bytes, no fixture approval; mixer fixtures still needed).
+    **Slice-4
     spec/fixture preregistration merged 2026-12-16 (15:27 BRT) via PR #551**
     `3ba27e0319d59721c7c9192a4e122c3b6dabfb96`: adds
     `docs/review/richer-arrangements-duration/README.md`, `fixture-plan.md`,
@@ -879,8 +899,8 @@ with the decided future number in parentheses.
     updated - pre-#541 stale "open PR #518" references (lines 8, 67, 529, 721,
     747) corrected to merged PR #518 (SHA `6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
-    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, and `656bdbb5`), #518 appears
-    at lines 4, 10, 72, 524, 541, 740, 766, 778; FC profile summary recorded in LP-8, and LP-8 narrowed to
+    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, and `4b4df4bc`),
+    #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778; FC profile summary recorded in LP-8, and LP-8 narrowed to
     the owner decision. **LP-8 shared image-asset policy - DECIDED 2026-12-16:**
     project artwork follows the **same policy** as the release cover - one
     shared image-asset policy (FC-1..FC-9 profile from merged PR #518) for
@@ -1171,7 +1191,7 @@ an exploration item, with no phase number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
 acceptance and all implementation; SP-1..SP-5 are decided (the source
 `owner-open-questions-20261215.md` section 8 still has unannotated questions
-at baseline `656bdbb5` - stale source, not open decisions); exploration-item
+at baseline `4b4df4bc` - stale source, not open decisions); exploration-item
 placement pending. **Next checkpoint:** none.
 
 ### Phase 12 - PWA (`not started`; renumbers to 13)
@@ -1471,8 +1491,8 @@ Phase 2 acceptance stands as recorded. Disposition remains
   **Resolved by merged PR #541 `43e1f840`**, which corrected the pre-#541
   stale references (lines 8, 67, 529, 721, 747), recorded the FC profile
   summary, and recorded LP-8's decisions. At baseline `43e1f840` (unchanged
-  at `35ce6c05`, `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, and
-  `656bdbb5`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778.
+  at `35ce6c05`, `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`,
+  and `4b4df4bc`), #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778.
   The album-cover standards research is on `main`
   (`docs/review/phase8-grouping-release-rules/streaming-album-cover-standards.md`).
 
@@ -1701,8 +1721,8 @@ not yet updated except where an item notes a merged PR):**
     was updated: pre-#541 stale "open PR #518" references (lines 8, 67, 529,
     721, 747) corrected to merged PR #518 (`6c9e4186`) with a link to the
     standards doc; at baseline `43e1f840` (unchanged at `35ce6c05`,
-    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, and `656bdbb5`), #518 appears
-    at lines 4, 10, 72, 524, 541, 740, 766, 778; FC profile summary recorded in LP-8, and LP-8 narrowed to
+    `9740d7da`, `54df8bda`, `51f29858`, `3ba27e03`, `656bdbb5`, and `4b4df4bc`),
+    #518 appears at lines 4, 10, 72, 524, 541, 740, 766, 778; FC profile summary recorded in LP-8, and LP-8 narrowed to
     the owner decision.
 33. LP-8 shared image-asset policy and Library artwork: **FULLY DECIDED
     (2026-12-16).** (1) Project artwork follows the **same policy** as the
@@ -1885,6 +1905,10 @@ not yet updated except where an item notes a merged PR):**
     **Slice-2 MIDI summaries spec and fixture preregistration merged
     2026-12-16 via PR #548**
     `656bdbb596fb339e8095fbb9b415b21c4a71fccb` (spec-only; no parser
+    implementation, new FLP bytes, or fixture approval; no phase status
+    change). **Slice-3 mixer effects/routing/nested plugins spec and fixture
+    preregistration merged 2026-12-16 via PR #550**
+    `4b4df4bc20deb149acaf68582102847770112aa2` (spec-only; no parser
     implementation, new FLP bytes, or fixture approval; no phase status
     change). **Slice-4 richer arrangements/duration spec and fixture
     preregistration merged 2026-12-16 via PR #551**
@@ -2098,7 +2122,10 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    generator names for other eras; order does not matter; slice-1 automation
    spec+fixtures thread `mcp:20742d77` running; PP-3 slice-2 MIDI summaries
    spec and fixture preregistration merged via PR #548 `656bdbb5` (spec only;
-   no implementation or fixture approval); PP-3 slice-4 richer
+   no implementation or fixture approval); PP-3 slice-3 mixer
+   effects/routing/nested plugins spec and fixture preregistration merged via
+   PR #550 `4b4df4bc` (spec only; no implementation or fixture approval);
+   PP-3 slice-4 richer
    arrangements/duration spec and fixture preregistration merged via PR #551
    `3ba27e03` (spec only; no implementation or fixture approval)); PP-4 decided wants
    installed-plugin discovery, inventory-based without loading VST/native
@@ -2211,8 +2238,10 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    MIDI, mixer effects/routing/nested plugins, arrangements/duration,
    generator names for other eras; slice-1 automation spec+fixtures running;
    slice-2 MIDI summaries spec and fixture preregistration merged via PR #548
-   `656bdbb5`; slice-4 richer arrangements/duration spec and fixture
-   preregistration merged via PR #551 `3ba27e03`; item 60). No walkthrough
+   `656bdbb5`; slice-3 mixer effects/routing/nested plugins spec and fixture
+   preregistration merged via PR #550 `4b4df4bc`; slice-4 richer
+   arrangements/duration spec and fixture preregistration merged via PR #551
+   `3ba27e03`; item 60). No walkthrough
    loose ends remain.
    RL-1 decided a Releases tab
    (item 36); RL-2a decided first
