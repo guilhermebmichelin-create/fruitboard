@@ -148,8 +148,9 @@ Tests/checks:
 
 - Injected-port unit tests for valid/legacy/malformed/oversized/changed/
   unreadable/ambiguous `moduleinfo.json`, VST2/CLAP filename-only candidates,
-  missing roots, hint/path validation, reparse/junction/cycle and budget
-  outcomes, fake-clock deadline and cancellation boundaries, class-count/string
+  missing roots, hint/path validation, deduplication of standard, hinted and
+  user-added roots with the same opened identity, reparse/junction/cycle and
+  budget outcomes, fake-clock deadline and cancellation boundaries, class-count/string
   bounds, canonical UID normalization, and no-partial-result rules.
 - Boundary tests proving the crate exposes no binary-open, dynamic-loading,
   process, shell, network, or write API and that test fixtures are synthetic
@@ -258,8 +259,9 @@ Implementation requirements:
   limit + 1 for continuation), with bounded response bytes and generation-aware
   cursors that reject malformed, expired, or replaced-generation cursors. No
   FTS/alias/search table in the MVP. Apply format and presence filters before
-  paging. Derive shared-class flags across the committed inventory by indexed
-  UID lookup, independent of filters and page boundaries.
+  paging. Use indexed UID lookup across the committed inventory before
+  filtering or paging. Flag only distinct present artifacts sharing a class.
+  Missing rows neither trigger nor receive the flag.
 - Audit the existing saved-reference `read_plugin_explorer` query plan; add an
   index only if existing query-plan evidence justifies it and without changing
   saved-reference semantics.
@@ -270,7 +272,8 @@ Tests/checks:
   migration, backup/recovery, and schema constraint/version tests.
 - Complete-only commit and rollback tests for every non-authoritative outcome;
   missing-only-on-authoritative-present-root tests; duplicate class UID kept as
-  separate artifacts; root identity reconciliation; clear/reset and user-folder
+  separate artifacts, with no flag for a present/missing pair;
+  root identity reconciliation; clear/reset and user-folder
   removal preserve other tables/files; read-model path/privacy assertions.
 - Query-index tests: keyset paging determinism, 100-item cap, limit + 1
   continuation, malformed/stale cursor rejection, no N+1/table-scan query plan
@@ -312,7 +315,9 @@ Commands (vocabulary fixed here; names may be finalized in the slice PR without
 widening inputs):
 
 - `get_plugin_inventory`: schema-versioned opaque cursor/filter enums only;
-  returns path-free bounded pages/status/outcomes/coverage counts;
+  successful reads return bounded pages, status, outcomes and coverage counts
+  under the display-field rules below. Expose source types as fixed enums for
+  pre-refresh disclosure without scanning or reading hint values;
 - `refresh_plugin_inventory`: explicit refresh start/status with opaque
   request/generation identity; no silent scan on open/startup;
 - `cancel_plugin_inventory_refresh`: cancels matching active refresh by opaque
@@ -338,9 +343,16 @@ Implementation requirements:
   feature performs the bounded flow. No startup/screen-open auto-refresh,
   watcher, timer, elevation request, or global filesystem/dialog/shell/sql/
   process capability.
-- Fixed operation/error/diagnostic codes only; no paths, filenames, plugin/
-  vendor names, registry values, file identities, or raw OS errors in logs or
-  envelopes. Inventory data stays excluded from sync.
+- **Successful reads.** Alongside opaque IDs/cursors, fixed enums, flags and
+  counts, allow only bounded display labels (including names) and declared
+  vendor, version, category and kind where available. Slice 6 treats display
+  text as untrusted and renders it inertly. No response may expose paths,
+  registry values, file identities, raw metadata or raw OS errors.
+- **Errors and diagnostics.** Use fixed operation, error and diagnostic codes.
+  Keep filenames, plugin/vendor names and all other display text out of error
+  envelopes and logs. Exclude all inventory data from sync projections. See
+  [PP-4 section 7](installed-plugin-inventory-design-20261216.md#7-metadata-recorded)
+  and [section 11](installed-plugin-inventory-design-20261216.md#11-validation-expectations-for-a-later-implementation).
 
 Tests/checks:
 
@@ -352,9 +364,13 @@ Tests/checks:
   artifacts preserved, clear/reset and folder removal touch only inventory
   rows, busy/cancel/shutdown/late-reply/stale-generation races, and no scan on
   open/startup.
-- Privacy/logging tests for no path/name/raw-error leakage; capability/
-  permission alignment and no broad dialog/fs/shell/sql/process permissions;
-  boundary tests for no binary loading/writing; off-command-path check.
+- Success tests verify allowed display fields and their bounds, and reject
+  paths, registry values, file identities, raw metadata and raw OS errors.
+- Separate failure tests inject the same names and private values and verify
+  only safe codes reach error envelopes and logs. Check logs on success too
+  and verify sync projections omit inventory in both cases.
+- Check capability/permission alignment and no broad dialog/fs/shell/sql/
+  process permissions, no binary loading/writing and off-command-path work.
 - `pnpm.cmd check` plus feature-enabled native tests and warning-denied Clippy
   (`--features plugin-inventory`), and the existing feature suites touched.
 
@@ -388,7 +404,9 @@ Implementation requirements:
 - Explicit `refresh`/`cancel` actions; never scan on mount/open. Show never
   refreshed, last refresh time, outcome/coverage gaps/reason copy, counts, and
   clear/reset with accessible inline confirmation. Include folder add/remove
-  controls and fixed format and presence filters.
+  controls and fixed format and presence filters. Before refresh, disclose
+  standard locations, VST2/FL Studio registry hints, `CLAP_PATH` and user-added
+  folders by source type only.
 - Render installed inventory separately from the existing saved-reference
   explorer; headings/copy must say they are independent, that installation is
   not verified, and that inventory does not match or alias saved references.
@@ -410,6 +428,8 @@ Tests/checks:
 - Strict decoder tests reject missing/future/malformed envelopes, unknown
   keys/states, broken totals/relationships, invalid cursors, oversized
   responses, path-like fields, and hostile metadata/control/bidi text.
+- Verify the source disclosure appears before the first refresh without
+  starting discovery or exposing paths, registry or environment values.
 - Component/fake tests for all states, refresh/cancel/late-reply races, paging,
   filters, shared classes across pages, unverified labeling, folder changes,
   clear confirmation/cancellation, and saved-reference explorer
@@ -573,9 +593,10 @@ and verify each choice.
    and registry hints can miss a custom collection. Choosing the real folder
    lets the user fill that gap without authorizing a whole-drive search.
 
-   Slices 3–6 validate and deduplicate roots, keep paths on the device and
-   expose native picker add and opaque-ID removal. Apply the same bounds to
-   every root. Removing a folder leaves its files untouched.
+   Slices 2-3 validate and deduplicate roots by opened identity. Slices 4-6
+   keep paths on the device and expose native picker add and opaque-ID removal.
+   Apply the same bounds to every root. Removing a folder leaves its files
+   untouched.
 
    Decided by Astra, delegated by Gui 2026-12-16
 
@@ -589,8 +610,8 @@ and verify each choice.
    asking users to enter those locations again. An unresolved placeholder
    gives no reliable location to scan.
 
-   Slices 2–3 accept only verified, allowlisted keys and bounded local paths.
-   Slices 5–6 disclose the sources before refresh and report unresolved hints
+   Slices 2-3 accept only verified, allowlisted keys and bounded local paths.
+   Slices 5-6 disclose the sources before refresh and report unresolved hints
    as fixed coverage gaps without exposing their values. Missing optional keys
    are normal. Default builds keep the inventory feature disabled.
 
@@ -599,11 +620,11 @@ and verify each choice.
 3. **Refresh triggers (PP-4 Q4).** Confirm explicit-only v1 refresh versus
    startup/screen-open auto-refresh or staleness reminders.
 
-   **Only “Refresh inventory” starts discovery.** Opening Plugins should be
+   **Only "Refresh inventory" starts discovery.** Opening Plugins should be
    quick and predictable. A last-refresh time gives the user enough context
    to decide when to look again without guessing when the list is stale.
 
-   Slices 5–7 show “Never refreshed” or the last result, offer Cancel and
+   Slices 5-7 show "Never refreshed" or the last result, offer Cancel and
    test that startup, opening the view, editing folders and refreshing saved
    references never start discovery. No scheduled scans or staleness reminders.
 
@@ -616,7 +637,7 @@ and verify each choice.
    Links can cross folder boundaries or loop. Skipping a subtree leaves its
    contents unknown, so the refresh cannot establish that a file disappeared.
 
-   Slices 2–5 and 7 test that a skipped subtree reports a gap and commits
+   Slices 2-5 and 7 test that a skipped subtree reports a gap and commits
    nothing. A reparse on the sidecar path alone makes that metadata unavailable.
    Slice 6 suggests adding the real folder directly without promising that
    this resolves the skipped link in the original root.
@@ -627,14 +648,15 @@ and verify each choice.
    for filename-only VST2/CLAP candidates and metadata coverage gaps; avoid
    implying a confirmed working plugin.
 
-   **Use “Unverified · Filename only” for VST2 and CLAP and
-   “Unverified · Metadata unavailable” for VST3 metadata gaps.**
+   **Use "Unverified &#x00B7; Filename only" for VST2 and CLAP and
+   "Unverified &#x00B7; Metadata unavailable" for VST3 metadata gaps.**
+   Both labels use a single middle dot (`U+00B7`) between spaces.
    A helper DLL can look like a plugin. Even valid metadata declares a class
    without proving it loads. PP-6 requires that distinction to be visible.
 
-   Slices 5–7 map fixed statuses to these labels and test them with the
-   explanation “Fruitboard lists files and folders. It never loads or tests
-   plugins.” Keep presence separate. Use text and the open-ended unverified
+   Slices 5-7 map fixed statuses to these labels and test them with the
+   explanation "Fruitboard lists files and folders. It never loads or tests
+   plugins." Keep presence separate. Use text and the open-ended unverified
    mark, with no success seal.
 
    Decided by Astra, delegated by Gui 2026-12-16
@@ -648,7 +670,7 @@ and verify each choice.
    often missing, and searching only the visible page could falsely suggest
    there were no matches elsewhere.
 
-   Slices 4–6 apply fixed filters to the full inventory before paging, restart
+   Slices 4-6 apply fixed filters to the full inventory before paging, restart
    paging on filter changes and test matches beyond the first page. Keep
    saved-reference search independent and unchanged.
 
@@ -663,11 +685,11 @@ and verify each choice.
    for a clear explanation of what will be deleted. Folder choices are user
    settings and should survive.
 
-   Slices 4–7 test “Clear inventory and refresh history? Your search folders,
-   plugin files and saved references will stay.” Focus Cancel first, let
-   Escape cancel and restore focus. On “Clear inventory”, remove all inventory
-   observations, artifacts, classes and refresh outcomes, return to “Never
-   refreshed” and reject stale results.
+   Slices 4-7 test "Clear inventory and refresh history? Your search folders,
+   plugin files and saved references will stay." Focus Cancel first, let
+   Escape cancel and restore focus. On "Clear inventory", remove all inventory
+   observations, artifacts, classes and refresh outcomes, return to "Never
+   refreshed" and reject stale results.
 
    Decided by Astra, delegated by Gui 2026-12-16
 
@@ -675,14 +697,14 @@ and verify each choice.
    Plugins view for MVP rather than a separate tab/route or six-tab navigation
    redesign (DS-2 is a separate design/implementation decision).
 
-   **Keep “Saved references” and “On this device” in the existing Plugins
+   **Keep "Saved references" and "On this device" in the existing Plugins
    view.** The first describes the selected Library root. The second covers
    configured plugin locations. Separate counts and actions prevent a file
    from looking like a match for a project. DS-2 already assigns one Plugin tab.
 
-   Slices 6–7 preserve the route and root context and verify keyboard and
-   narrow layouts. Show “These lists are independent. Fruitboard does not
-   match files to saved references.” Each element combines a restrained
+   Slices 6-7 preserve the route and root context and verify keyboard and
+   narrow layouts. Show "These lists are independent. Fruitboard does not
+   match files to saved references." Each element combines a restrained
    Teenage Engineering face, blueprint ticks and 3D wireframe depth in the
    single dark theme. Use English, approved custom drawings and no emoji.
 
@@ -693,12 +715,12 @@ and verify each choice.
    UI groups them visually by canonical CID or simply lists artifacts with
    duplicate-class indicators. No stored alias merge is implied either way.
 
-   **List each artifact separately. Show “Shared VST3 class” on present
+   **List each artifact separately. Show "Shared VST3 class" on present
    artifacts that declare the same canonical CID.**
    One bundle may declare several classes. Grouping by just one
    could hide a copy or suggest the entire bundles are interchangeable.
 
-   Slices 4–6 compute a flag across distinct present artifacts, test it across
+   Slices 4-6 compute a flag across distinct present artifacts, test it across
    pages and filters and render it beside each qualifying row. Never infer
    duplicates from names or merge aliases.
 
@@ -713,11 +735,11 @@ and verify each choice.
     work while limiting further work on a slow device. This is an initial
     safety limit, with no performance claim under RM-3.
 
-    Slices 2–5 check monotonic elapsed time from worker start between I/O
+    Slices 2-5 check monotonic elapsed time from worker start between I/O
     operations and before publication. At or beyond 60 seconds return
     `limited` with reason `time_limit` and keep the previous inventory intact.
     An in-flight OS call may finish later. Test the boundary with a fake clock
-    and verify timeout feedback and retry in Slices 6–7.
+    and verify timeout feedback and retry in Slices 6-7.
 
     Decided by Astra, delegated by Gui 2026-12-16
 
