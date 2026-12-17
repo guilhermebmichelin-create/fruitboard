@@ -916,6 +916,32 @@ describe("BoardPage", () => {
     expect(screen.queryByText(/filters search listed cards only/)).toBeNull();
   });
 
+  it("keeps clear filters available after an invalid query follows zero matches", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song",
+          fileName: "Song.flp",
+          relativePath: "Song.flp",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song.flp" });
+    await user.type(screen.getByLabelText("find a project"), "no-match");
+    await screen.findByText("no matching projects");
+    await user.type(screen.getByRole("textbox", { name: /^query/ }), 'name:"');
+    await screen.findByText(/filters could not be applied/);
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await screen.findByRole("heading", { name: "Song.flp" });
+    expect(screen.getByRole("textbox", { name: /^query/ })).toHaveProperty(
+      "value",
+      "",
+    );
+    expect(screen.getByLabelText("find a project")).toHaveProperty("value", "");
+  });
+
   it("moves a card to another lane with pointer drag-and-drop", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [

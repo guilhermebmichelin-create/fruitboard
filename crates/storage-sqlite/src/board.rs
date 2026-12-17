@@ -220,13 +220,13 @@ pub(crate) fn board_filter_predicate(
     let mut values = Vec::<rusqlite::types::Value>::new();
     let term = filters.search.trim().replace('\\', "/").to_lowercase();
     if !term.is_empty() {
-        conditions.push("instr(lower(replace(fl.relative_path, char(92), '/')), ?) > 0".into());
+        conditions.push("instr(fb_search_path(fl.relative_path), ?) > 0".into());
         values.push(term.into());
     }
     for (field, value) in parse_board_query(&filters.query).ok_or(StorageError::InvalidCursor)? {
         let expression = match field.as_str() {
-        "" | "path" => "instr(lower(replace(fl.relative_path, char(92), '/')), ?) > 0".to_owned(),
-        "name" => "EXISTS (WITH RECURSIVE parts(rest) AS (SELECT replace(fl.relative_path, char(92), '/') UNION ALL SELECT substr(rest, instr(rest, '/') + 1) FROM parts WHERE instr(rest, '/') > 0) SELECT 1 FROM parts WHERE instr(rest, '/') = 0 AND instr(lower(rest), ?) > 0)".to_owned(),
+        "" | "path" => "instr(fb_search_path(fl.relative_path), ?) > 0".to_owned(),
+        "name" => "instr(fb_file_name(fl.relative_path), ?) > 0".to_owned(),
         "tag" => "EXISTS (SELECT 1 FROM project_file_tag ft JOIN tag t ON t.id = ft.tag_id WHERE ft.project_file_id = fl.project_file_id AND t.normalized_name = ?)".to_owned(),
         "stage" => "lower(ws.name) = ?".to_owned(),
         "presence" => "fl.presence = ?".to_owned(),
@@ -2038,7 +2038,19 @@ mod tests {
         let segments = path
             .replace('\\', "/")
             .split('/')
-            .map(|segment| format!("i:{segment}"))
+            .map(|segment| {
+                let encoded = segment
+                    .bytes()
+                    .map(|byte| {
+                        if byte.is_ascii() {
+                            char::from(byte).to_string()
+                        } else {
+                            format!("%{byte:02X}")
+                        }
+                    })
+                    .collect::<String>();
+                format!("i:{encoded}")
+            })
             .collect::<Vec<_>>();
         format!("v1:{}", segments.join("/"))
     }
@@ -2487,6 +2499,65 @@ mod tests {
         assert_eq!(
             database.get_project_board_state(&project_file_id).unwrap(),
             ("ws_finished".to_owned(), Some(40))
+        );
+    }
+
+    #[test]
+    fn board_search_matches_unicode_capitals_in_names_and_paths() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(
+            &mut database,
+            &root.id,
+            &[
+                ("PASTAS/MÚSICA/AÇÃO.flp", 10, 1),
+                ("outros/song.flp", 10, 2),
+            ],
+        );
+
+        for filters in [
+            BoardFilters {
+                search: "ação".into(),
+                ..BoardFilters::default()
+            },
+            BoardFilters {
+                query: "ação".into(),
+                ..BoardFilters::default()
+            },
+            BoardFilters {
+                query: "name:ação".into(),
+                ..BoardFilters::default()
+            },
+            BoardFilters {
+                query: "path:pastas".into(),
+                ..BoardFilters::default()
+            },
+            BoardFilters {
+                query: "path:ação".into(),
+                ..BoardFilters::default()
+            },
+            BoardFilters {
+                query: "path:música".into(),
+                ..BoardFilters::default()
+            },
+        ] {
+            let read = database.read_board_filtered(&filters).unwrap();
+            assert_eq!(read.total_projects, 1, "{filters:?}");
+            assert_eq!(read.entries[0].file_name, "AÇÃO.flp");
+        }
+        let name_only = BoardFilters {
+            query: "name:pastas".into(),
+            ..BoardFilters::default()
+        };
+        assert_eq!(
+            database
+                .read_board_filtered(&name_only)
+                .unwrap()
+                .total_projects,
+            0
         );
     }
 

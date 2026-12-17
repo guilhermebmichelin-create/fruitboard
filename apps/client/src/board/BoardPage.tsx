@@ -1459,7 +1459,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               </>
             )}
           </p>
-          {isFiltered && !missed && (
+          {isFiltered && (!missed || filterError) && (
             <button
               className="board-clear"
               type="button"
