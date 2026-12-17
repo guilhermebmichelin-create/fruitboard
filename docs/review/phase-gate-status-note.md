@@ -7,7 +7,10 @@ Re-verification ACTIVE: the watch-job body wording update was applied on
 is active in the general watch and reads the Last verified stamp live from
 this note (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
-call; it decides nothing else.**
+call plus the 2026-12-17 PR scope call; it decides nothing else. Owner scope
+decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
+APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
+is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-17** against `origin/main` at
 `b7a0ebc3b30f913d1268373e3925468b3bfcc684` (PR #564,
 `feat(plugin-inventory): implement PP-4 Slice 3 Windows read-only source adapter`).
