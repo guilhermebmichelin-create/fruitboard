@@ -47,7 +47,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 22 (migrations 001-022). Migration 005 is the shared Phase 2
+The executable schema is version 27 (migrations 001-027; migration 027 is file-numbered 027 because live `main` held 001-024 and open PRs #567/#566 claimed 025/026 when PP-4 Slice 4 was prepared). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -142,6 +142,11 @@ migrations.
 | `export_association`          | One state per project/export pair (`suggested`/`confirmed`/`rejected`), origin (`suggestion`/`manual_association`/`replacement_reconfirmation`), `0..=100` score, bounded rule version, bounded text evidence JSON, manual timestamp, bounded deterministic provenance JSON, optional replacement link; manual decisions authoritative; no path field                            | Device-local suggestion/decision (sync projection metadata only)                 |
 | `export_association_decision` | Immutable manual decision history per association revision: action (`confirm`/`reject`/`manual_associate`/`replacement_reconfirm`), previous state/origin/score/algorithm version/evidence SHA-256, decision timestamp, bounded provenance JSON; cascades only when the association row is explicitly removed                                                                    | Device-local decision provenance history                                         |
 | `export_replacement`          | Device-local replacement lineage when enumeration retires an old active location and inserts a new asset at the same root locator with changed identity/fingerprint: previous/replacement asset and location IDs, stored path-free previous/replacement SHA-256 fingerprints, identity-changed flag, detected timestamp; preserves history and requires explicit re-confirmation | Device-local historical replacement lineage                                      |
+| `plugin_inventory_state`      | Singleton row holding the monotonic committed inventory generation used by stale-generation fences and generation-aware cursors (migration 027)                                                                                                                                                                                                                                  | Device-local inventory generation fence                                          |
+| `plugin_inventory_root`       | Opaque root ID, fixed source kind, device-local path, derived bounded display label, nullable opened directory volume/file identity, active flag, nullable last root outcome; user-folder rows survive clear/reset as configuration while derived identity/outcome clear                                                                                                         | Device-local configured/observed root (never synced or exposed with paths)       |
+| `plugin_inventory_refresh`    | Opaque refresh ID, generation, fixed outcome/reason code, started/completed timestamps, bounded count fields, budget-exceeded flag, inventory/normalization version; complete rows uniquely own their generation; explicit latest-order index                                                                                                                                    | Device-local refresh outcome/coverage history (never synced)                     |
+| `plugin_inventory_artifact`   | Opaque artifact ID, source root FK, format, file/bundle kind, bounded display label, device-local relative path, volume/file identity, size/mtime, verification/metadata status, present/missing presence, first/last seen generation; unique root+identity lookup and page indexes                                                                                              | Device-local observed artifact (never synced or exposed with paths/identities)   |
+| `plugin_inventory_class`      | Opaque class ID, artifact FK, format constrained to `vst3`, canonical `vst3:<32 uppercase hex>` UID, optional bounded display name/vendor/version, category, bounded sub-category JSON, fixed kind, metadata source, inventory/normalization version; unique artifact+UID and UID+artifact indexes                                                                               | Device-local declared class (never synced; not saved-reference identity)         |
 
 Migration 012 adds the five seeded Board lanes and the manual stage/progress
 cell. Those seeds originally stored the legacy Portuguese labels (`ideia`,
@@ -363,6 +368,69 @@ Filesystem/parser work releases the shared database mutex; held Windows source
 and ancestor handles cover independent observation through commit. See the
 [worker documentation](crates/analysis-execution/README.md). Metadata UI,
 retry controls, production activation and performance qualification remain open.
+
+### Implemented device-local installed-plugin inventory storage (PP-4 Slice 4)
+
+Migration 027 adds additive device-local `plugin_inventory_*` tables for
+installed VST2/VST3/CLAP inventory observations and query indexes. It is a
+storage-only slice: no desktop command, UI, scanner wiring, binary open/load,
+registry read, sync projection, or saved-reference linkage is activated.
+Inventory rows are independent from the logical saved-reference `plugin` /
+`plugin_alias` / `snapshot_plugin` model and from
+`read_plugin_explorer` grouping.
+
+The tables store only bounded display text and fixed enum/status values:
+opaque IDs, root source kind/path/opened identity/active/outcome, refresh
+outcome/reason/counts/versions, artifact format/kind/display label/relative
+path/identity/size/mtime/verification/metadata status/presence/first-last-seen
+generation, and declared VST3 classes with canonical UID, bounded metadata
+fields, category/sub-categories JSON, kind, and source/version. No binary
+bytes or hashes, raw `moduleinfo.json`, raw registry/OS diagnostics, URLs,
+e-mails, preset paths, or saved-reference mappings are stored. The same
+`normalization_version` and `inventory_version` (`1`) are enforced by SQL
+checks.
+
+Complete-only publication is enforced in one IMMEDIATE transaction keyed by
+the expected committed generation. A complete refresh validates that every
+configured user folder is present, reconciles auto-discovered roots by source
+kind/opened identity (preserving opaque IDs and removing auto roots absent from
+the recomputed source set with their derived observations), upserts artifacts
+by root and opened file identity, keeps duplicate class UIDs on separate
+artifacts, preserves declared classes when an artifact becomes missing, and
+marks previously present artifacts `missing` only for roots that were
+authoritatively scanned in that complete refresh. Partial, limited, cancelled,
+failed, or stale-generation commit inputs leave roots/artifacts/classes/
+presence/generations/history untouched; non-authoritative outcome history is
+recorded through a separate fenced path that never mutates committed
+inventory or advances the generation.
+
+Adding a user folder writes only its configuration and advances the generation
+in the same transaction so cursors and pending results from the previous
+configuration are fenced while already-published inventory remains intact.
+Removing a user folder deletes only that configuration and its derived
+observations/classes and advances the generation. Clear/reset deletes
+auto-discovered roots, artifacts, declared classes, and refresh history, keeps
+configured user-folder rows with derived identity/outcome cleared, advances the
+generation so stale cursors and late refreshes fail closed, and leaves plugin
+files, registry entries, scan roots, preferences, and saved project data
+untouched.
+
+Renderer read models are path-free and bounded: opaque IDs, fixed enums,
+bounded labels, counts, and flags only. Query indexes cover the deterministic
+keyset order `(presence, format, id)`, artifact lookup by root/file identity,
+declared-class lookup by artifact/canonical UID, root/source-kind ordering, and
+latest-refresh lookup. Pages return at most 100 items (queries fetch limit + 1
+for continuation), apply format/presence filters before paging, enforce a
+serialized page ceiling, and issue generation/shape-bound opaque cursors that
+reject malformed, different-query, and stale-generation cursors.
+
+The existing saved-reference `read_plugin_explorer` query plan was audited
+against the migration-027 schema with `EXPLAIN QUERY PLAN`: both its
+root-scoped location query and its entry query already use
+`SEARCH file_location USING INDEX file_location_active_locator (scan_root_id=?)`
+plus primary-key searches for roots, files, locations, and snapshots, with no
+table scan or temporary sort. No new saved-reference index was justified, and
+saved-reference semantics remain unchanged.
 
 ### Implemented persistent project note
 

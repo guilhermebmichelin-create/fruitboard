@@ -147,6 +147,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "026_project_note_revision",
         sql: include_str!("../migrations/026_project_note_revision.sql"),
     },
+    // Numbered 027: live origin/main held 001-024 and open PR #567 held 025,
+    // open PR #566 held 026 when this slice was prepared on 2026-12-17; see
+    // the header of 027_plugin_inventory.sql. It stays last positionally
+    // after 024 until those predecessor migrations land.
+    Migration {
+        name: "027_plugin_inventory",
+        sql: include_str!("../migrations/027_plugin_inventory.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]
