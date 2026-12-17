@@ -1,10 +1,12 @@
 # Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase 8) gate-readiness audit - 2026-12-17
 
-Status: **Read-only audit and docs-only report.** No application code was
-changed, no issue was closed, and `docs/review/phase-gate-status-note.md` was
-not edited (the RM-1 thread owns it).
+Status: **Read-only audit and docs-only report.** Amended on 2026-12-17 to
+record two post-audit owner developments (filter-model classification and
+DS-10 evidence collection). No application code was changed, no issue was
+closed, and `docs/review/phase-gate-status-note.md` was not edited (the RM-1
+thread owns it).
 
-Audit boundary: live `origin/main` at
+Audit boundary: initial audit on live `origin/main` at
 `456306a67b99306435a529762f89d0057b7ece3d` (PR #567,
 `feat(journal): implement Phase 5 notes slice 1 journal deletion history`,
 merged 2026-12-17T19:10:49Z). Two PRs landed after the phase-gate status
@@ -12,7 +14,30 @@ note's last-verified baseline `5980d88c12cf63c3b182798de353d376a8f40954`
 (PR #561): PR #542 `bc2b38692a4db6efa177928bdf5247cdea406671` (adds the
 status note) and PR #567 `456306a67b99306435a529762f89d0057b7ece3d`
 (journal deletion/history slice). Merged state and open PR state were checked
-with `gh` and git ancestry on 2026-12-17.
+with `gh` and git ancestry on 2026-12-17. At the time of this amendment, live
+`origin/main` is `763e5a38580780b47d61a0a5b9dfebfafa44e2a8` (PR #569,
+docs-only borderless-surface/action-button design; no application code or
+phase-status change), so the code and document evidence references below
+remain pinned to the initial audit boundary `456306a6`.
+
+**Post-audit owner developments (2026-12-17):**
+
+- **Filter-model classification decided - blocking work.** Gui decided in
+  main chat on 2026-12-17 at 17:12 BRT that completing the partial filter
+  model is **BLOCKING work**, not deferred to Phase 9. A Terra implementation
+  thread (`mcp:a7458011`) is implementing the expanded model now: Board -
+  album/release, genre, rating, priority, disposition, free search, AND/OR
+  tags, whole-library filtering; Library - all the same filters plus a
+  project creation-date filter and sort options. No implementation commit has
+  landed on `origin/main` yet, so the implementation work and blocker 5 remain
+  **STILL OPEN**; only the classification question is closed.
+- **DS-10 installed-app evidence ordered - owner path is collect, not
+  accept-or-defer.** Gui ordered Luna (`mcp:8630f2a8`, running since
+  2026-12-17 17:17 BRT) to collect the DS-10 installed-app evidence: build +
+  install + run the app, axe/contrast on the real screen, keyboard/focus,
+  forced-colors, reduced-motion, and NVDA if installed. No evidence has landed
+  on `origin/main` yet, so blocker 6 remains **STILL OPEN** until that
+  evidence is collected and recorded.
 
 Scope and phase-label note: this report evaluates **Phase 5 checkpoint items
 and Releases preparation (Phase 9, formerly Phase 8)**, as requested; it does
@@ -23,8 +48,11 @@ preparation is Phase 9, formerly Phase 8 (`ROADMAP.md:31,506-511`), with
 directory names left unchanged. The future album/release and genre filters
 described in the Board filter requirement (`ROADMAP.md:427-441`) are Phase 9
 Releases delivery work; they are not, by themselves, blockers of the current
-Phase 8 Audio Exports gate. The six items below are Phase 5 checkpoint gaps
-and Releases-preparation readiness items from the Phase 5 checkpoint and the
+Phase 8 Audio Exports gate. Per the 2026-12-17 owner decision above, however,
+completing the partial Board/Library filter model is blocking work for the
+Phase 5 / Releases-preparation readiness gate and is being implemented now,
+not deferred to Phase 9. The six items below are Phase 5 checkpoint gaps and
+Releases-preparation readiness items from the Phase 5 checkpoint and the
 former Phase 8 prep chain.
 
 ## Verdict summary
@@ -33,14 +61,14 @@ Verdicts for the six Phase 5 checkpoint items and Releases preparation
 (Phase 9, formerly Phase 8) blockers; future album/genre filters are not by
 themselves blockers of the current Phase 8 Audio Exports gate.
 
-| #   | Blocker                                                 | Verdict           | One-line evidence                                                                                                                                  |
-| --- | ------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Phase 5 acceptance                                      | **STILL OPEN**    | RM-10 hold remains; PR #567 merged only notes slice 1 (journal deletion) at `456306a6`; slices 2-4 are not merged and PR #566 is open              |
-| 2   | RM-1 phase-status note                                  | **PARTIALLY MET** | Accepted and merged via PR #542 at `bc2b3869`, but its stamp is `5980d88c` against live `456306a6` and its Phase 5 text is stale after #567        |
-| 3   | One-click Board editing                                 | **STILL OPEN**    | Move/progress editing is still behind `<details><summary>edit project</summary>` at `BoardPage.tsx:1975-2004` on `456306a6`                        |
-| 4   | Accessibility gate blockers (A11Y-01/03/08/09/15/16/17) | **STILL OPEN**    | Re-audit at `5980d88c` keeps 01/08 PARTIAL and 03/09/15/16/17 OPEN; source checks on `456306a6` confirm no closure                                 |
-| 5   | Filter-model classification                             | **STILL OPEN**    | Owner classification decision is still pending; expanded filter model is only partial on `456306a6` (some progress: session persistence from #517) |
-| 6   | Installed-app/GUI evidence or owner decision            | **STILL OPEN**    | DS-10 rendered/installed evidence remains unexecuted (`5980d88c`); #567 states no installed-app evidence; no waiver/owner decision recorded        |
+| #   | Blocker                                                 | Verdict           | One-line evidence                                                                                                                                                                  |
+| --- | ------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Phase 5 acceptance                                      | **STILL OPEN**    | RM-10 hold remains; PR #567 merged only notes slice 1 (journal deletion) at `456306a6`; slices 2-4 are not merged and PR #566 is open                                              |
+| 2   | RM-1 phase-status note                                  | **PARTIALLY MET** | Accepted and merged via PR #542 at `bc2b3869`, but its stamp is `5980d88c` against live `456306a6` and its Phase 5 text is stale after #567                                        |
+| 3   | One-click Board editing                                 | **STILL OPEN**    | Move/progress editing is still behind `<details><summary>edit project</summary>` at `BoardPage.tsx:1975-2004` on `456306a6`                                                        |
+| 4   | Accessibility gate blockers (A11Y-01/03/08/09/15/16/17) | **STILL OPEN**    | Re-audit at `5980d88c` keeps 01/08 PARTIAL and 03/09/15/16/17 OPEN; source checks on `456306a6` confirm no closure                                                                 |
+| 5   | Filter-model classification                             | **STILL OPEN**    | Gui decided 2026-12-17 17:12 BRT: completing partial filter model is BLOCKING work, not deferred to Phase 9; Terra thread implementing now; no implementation merged on `456306a6` |
+| 6   | Installed-app/GUI evidence or owner decision            | **STILL OPEN**    | Gui ordered Luna (`mcp:8630f2a8`, since 17:17 BRT) to collect DS-10 installed-app evidence; owner path is collect, not accept-or-defer; evidence not yet on main                   |
 
 ## 1. Phase 5 acceptance - STILL OPEN
 
@@ -181,13 +209,24 @@ none is closed, and the DS-10 rendered/installed bar also remains open.
     `docs/review/phase-gate-status-note.md:1262-1265` on `bc2b3869` and
     lists the unresolved decision as "which remaining checkpoint gaps #3-#7
     are accepted deferrals vs blocking follow-ups" at `:3483-3492`.
+    Those documents predate the 2026-12-17 owner decision below.
   - `docs/review/owner-decisions-20261216.md` on `456306a6` contains no
     classification decision for the remaining filter-model work; RM-10 only
     pulls the notes improvements into scope. The required filter behavior
     and full-store read contract remain recorded in
     `docs/review/phase8-grouping-release-rules/README.md:677-717,819-822,1230-1237`
     and `ROADMAP.md:402-470` on `6c877538`.
-- Current implementation on `456306a6` is still partial:
+  - **Owner decision recorded 2026-12-17 at 17:12 BRT (Gui, main chat;
+    reported for this amendment):** completing the partial filter model is
+    **BLOCKING work**, not deferred to Phase 9. A Terra implementation thread
+    (`mcp:a7458011`) is implementing the expanded model now: Board -
+    album/release, genre, rating, priority, disposition, free search, AND/OR
+    tags, whole-library filtering; Library - all the same filters plus a
+    project creation-date filter and sort options. No implementation commit
+    has landed on `origin/main` yet, so the implementation work and blocker
+    remain open.
+- Current implementation on `456306a6` is still partial (pre-implementation
+  baseline):
   - `apps/client/src/board/contracts.ts:200-206` defines `BoardFilters` with
     only `search`, `presence`, `stageId`, `favoritesOnly`, and `tags`; there
     is no album/release, genre, rating, priority, disposition, or free-form
@@ -206,13 +245,16 @@ none is closed, and the DS-10 rendered/installed bar also remains open.
     from PR #517 `4ea7f7aa525dddb4cac227ca89fa24ba94b3fa1d`, resetting on
     app close/restart. This makes the status note's "no session persistence"
     wording stale, but does not close the expanded filter model.
-- **Verdict: still open** - the owner classification decision (Phase 5
-  checkpoint blocking work vs Phase 9 Releases delivery scope) is not
-  recorded, and the underlying filter model remains partial; the only newly
-  verified improvement is session-scoped persistence of the existing
-  filters. The future album/release and genre filters are Phase 9 Releases
-  delivery work and are not by themselves blockers of the current Phase 8
-  Audio Exports gate.
+- **Verdict: still open** - the classification question is now decided:
+  completing the partial filter model is blocking work, not deferred to
+  Phase 9. The expanded Board/Library filter model is not yet implemented or
+  merged on audited main `456306a6`; implementation is in progress in Terra
+  thread `mcp:a7458011`, and the only verified improvement on main remains
+  session-scoped persistence of the existing filters. The future
+  album/release and genre filters are not by themselves blockers of the
+  current Phase 8 Audio Exports gate, but per the owner decision the
+  remaining partial filter model is blocking work for the Phase 5 /
+  Releases-preparation readiness gate.
 
 ## 6. Installed-app/GUI evidence or owner decision - STILL OPEN
 
@@ -234,7 +276,16 @@ none is closed, and the DS-10 rendered/installed bar also remains open.
   accepting a deferral for Phase 8 was found; the status note still lists
   the gate decisions as pending at
   `docs/review/phase-gate-status-note.md:3367-3371,3483-3502,3536-3538` on
-  `bc2b3869`.
+  `bc2b3869`. Those pending statements predate the 2026-12-17 owner
+  direction below.
+- **Owner direction recorded 2026-12-17 at 17:17 BRT (Gui, main chat;
+  reported for this amendment):** the owner path is **collect the
+  evidence**, not accept-or-defer. Gui ordered Luna (`mcp:8630f2a8`, session
+  running since 17:17 BRT) to build + install + run the app, run axe/contrast
+  on the real screen, keyboard/focus, forced-colors, reduced-motion, and
+  NVDA if installed. No installed-app evidence has landed on `origin/main`
+  yet (post-audit main `763e5a38` is the docs-only PR #569 design change),
+  so blocker 6 remains open pending that collection.
 - Post-re-audit merged work adds no installed evidence: PR #562 and #565
   report local headless-Chromium measurements only and leave Luna capture
   pending (`docs/review/phase-gate-status-note.md:1546-1566` on `bc2b3869`);
@@ -242,8 +293,10 @@ none is closed, and the DS-10 rendered/installed bar also remains open.
   was captured for this slice" at `docs/review/journal/README.md:158-160` on
   `456306a6`. Only PR #542 (docs) and PR #567 (code/docs) landed after
   `5980d88c`.
-- **Verdict: still open** - neither installed-app/GUI evidence nor an owner
-  decision accepting the gap exists on `origin/main`.
+- **Verdict: still open** - the owner path is now to collect the DS-10
+  installed-app evidence via the running Luna session (`mcp:8630f2a8`),
+  not to accept-or-defer the gap; that evidence has not yet landed on
+  `origin/main`.
 
 ## Local docs checks
 
