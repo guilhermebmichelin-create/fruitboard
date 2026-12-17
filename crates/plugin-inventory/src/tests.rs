@@ -931,6 +931,14 @@ fn root_path_and_clap_path_hint_validation_is_strict_and_os_free() {
         SYNTHETIC_ROOT
     );
     assert_eq!(RootPath::parse(r"C:\").unwrap().as_str(), r"C:\");
+    assert_eq!(
+        RootPath::parse(r"C:\Synthetic\100%").unwrap().as_str(),
+        r"C:\Synthetic\100%"
+    );
+    assert_eq!(
+        RootPath::parse(r"C:\Synthetic\$PLUGINS").unwrap().as_str(),
+        r"C:\Synthetic\$PLUGINS"
+    );
     assert!(RootPath::parse(r"c:\Synthetic\Lower").is_ok());
 
     let rejected = [
@@ -971,7 +979,7 @@ fn root_path_and_clap_path_hint_validation_is_strict_and_os_free() {
             PathRejection::UnresolvedPlaceholder,
         ),
         (
-            r"C:\Synthetic\$PLUGINS",
+            r"C:\Synthetic\%ProgramFiles(x86)%\Plugins",
             PathRejection::UnresolvedPlaceholder,
         ),
         (r"C:\Synthetic\CON", PathRejection::InvalidComponent),
@@ -995,6 +1003,10 @@ fn root_path_and_clap_path_hint_validation_is_strict_and_os_free() {
     let parsed = parse_clap_path_hint(r"C:\Synthetic\One;C:\Synthetic\Two").unwrap();
     assert_eq!(parsed.len(), 2);
     assert_eq!(parsed[1].as_str(), r"C:\Synthetic\Two");
+    let literal_hint = parse_clap_path_hint(r"C:\Synthetic\100%;C:\Synthetic\$Two").unwrap();
+    assert_eq!(literal_hint.len(), 2);
+    assert_eq!(literal_hint[0].as_str(), r"C:\Synthetic\100%");
+    assert_eq!(literal_hint[1].as_str(), r"C:\Synthetic\$Two");
     assert!(parse_clap_path_hint("").unwrap().is_empty());
     assert_eq!(
         parse_clap_path_hint(r"C:\Synthetic\One;;C:\Synthetic\Two"),
@@ -1060,6 +1072,94 @@ fn roots_are_deduplicated_by_opened_identity_and_each_handle_is_closed() {
         3
     );
     h.assert_handles_closed();
+}
+
+#[test]
+fn overlapping_parent_and_child_roots_are_duplicate_coverage_not_cycles_in_either_order() {
+    const CHILD_ROOT: &str = r"C:\Synthetic\Plugins\Sub";
+
+    let build = || {
+        let mut h = Harness::new();
+        h.port.create_dir(1, FileIdentity::new(1, 10));
+        h.port.create_dir(2, FileIdentity::new(1, 20));
+        h.port.add_root(SYNTHETIC_ROOT, 1);
+        h.port.add_root(CHILD_ROOT, 2);
+        h.port.add_entry(1, file_entry("Root.dll", 31));
+        h.port.add_entry(1, dir_entry("Sub", 20));
+        h.port.add_child(1, "Sub", 2);
+        h.port.add_entry(2, file_entry("Child.clap", 32));
+        h
+    };
+
+    // Parent root scanned first, child root second: child root is duplicate
+    // coverage already witnessed under root 0.
+    let mut parent_first = build();
+    let report = parent_first.run(&[
+        root(RootSourceKind::Vst2Standard, SYNTHETIC_ROOT),
+        root(RootSourceKind::UserFolder, CHILD_ROOT),
+    ]);
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    assert_eq!(report.reason(), None);
+    assert_eq!(report.artifacts().len(), 2);
+    assert_eq!(report.roots().len(), 2);
+    assert_eq!(report.roots()[0].status, RootStatus::Scanned);
+    assert_eq!(
+        report.roots()[1].status,
+        RootStatus::Deduplicated { first_index: 0 }
+    );
+    let root_artifact = report
+        .artifacts()
+        .iter()
+        .find(|artifact| artifact.display_label().as_str() == "Root")
+        .unwrap();
+    assert_eq!(root_artifact.root_index(), 0);
+    assert_eq!(root_artifact.relative_path(), "Root.dll");
+    let child_artifact = report
+        .artifacts()
+        .iter()
+        .find(|artifact| artifact.display_label().as_str() == "Child")
+        .unwrap();
+    assert_eq!(child_artifact.root_index(), 0);
+    assert_eq!(child_artifact.relative_path(), r"Sub\Child.clap");
+    assert_eq!(report.counts().roots_scanned, 1);
+    assert_eq!(report.counts().roots_deduplicated, 1);
+    assert_eq!(report.counts().visited_entries, 3);
+    assert_eq!(report.counts().candidate_artifacts, 2);
+    parent_first.assert_handles_closed();
+
+    // Child root scanned first, parent root second: parent reaches the child
+    // directory identity as duplicate coverage, skips only that subtree, and
+    // keeps its own sibling artifacts; the child subtree is attributed to root 0.
+    let mut child_first = build();
+    let report = child_first.run(&[
+        root(RootSourceKind::UserFolder, CHILD_ROOT),
+        root(RootSourceKind::Vst2Standard, SYNTHETIC_ROOT),
+    ]);
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    assert_eq!(report.reason(), None);
+    assert_eq!(report.artifacts().len(), 2);
+    assert_eq!(report.roots().len(), 2);
+    assert_eq!(report.roots()[0].status, RootStatus::Scanned);
+    assert_eq!(report.roots()[1].status, RootStatus::Scanned);
+    let child_artifact = report
+        .artifacts()
+        .iter()
+        .find(|artifact| artifact.display_label().as_str() == "Child")
+        .unwrap();
+    assert_eq!(child_artifact.root_index(), 0);
+    assert_eq!(child_artifact.relative_path(), "Child.clap");
+    let root_artifact = report
+        .artifacts()
+        .iter()
+        .find(|artifact| artifact.display_label().as_str() == "Root")
+        .unwrap();
+    assert_eq!(root_artifact.root_index(), 1);
+    assert_eq!(root_artifact.relative_path(), "Root.dll");
+    assert_eq!(report.counts().roots_scanned, 2);
+    assert_eq!(report.counts().roots_deduplicated, 0);
+    assert_eq!(report.counts().visited_entries, 3);
+    assert_eq!(report.counts().candidate_artifacts, 2);
+    child_first.assert_handles_closed();
 }
 
 #[test]
@@ -1759,6 +1859,21 @@ fn json5_parser_rejects_non_finite_numbers_and_enforces_hard_bounds() {
     );
     assert_eq!(
         parse_json5("{\"a\":\"\\u00e9\\u00e9\\u00e9\"}", &string_budgets),
+        Err(ModuleInfoError::StringLimit)
+    );
+    // Unquoted identifier keys obey the same decoded string bound.
+    assert!(parse_json5("{abcd:1}", &string_budgets).is_ok());
+    assert_eq!(
+        parse_json5("{abcde:1}", &string_budgets),
+        Err(ModuleInfoError::StringLimit)
+    );
+    assert_eq!(
+        parse_json5("{abcd\\u0065:1}", &string_budgets),
+        Err(ModuleInfoError::StringLimit)
+    );
+    let long_identifier_document = format!("{{{}:1}}", "a".repeat(JSON5_MAX_STRING_BYTES + 1));
+    assert_eq!(
+        parse_json5(&long_identifier_document, &defaults),
         Err(ModuleInfoError::StringLimit)
     );
 

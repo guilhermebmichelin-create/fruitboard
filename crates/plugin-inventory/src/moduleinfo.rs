@@ -509,14 +509,14 @@ impl Parser<'_> {
                     } else if !is_identifier_continue(character) {
                         return Err(ModuleInfoError::InvalidSyntax);
                     }
-                    output.push(character);
+                    self.push_bounded_char(&mut output, character)?;
                 }
                 Some(character)
                     if (first && is_identifier_start(character))
                         || (!first && is_identifier_continue(character)) =>
                 {
                     self.position += 1;
-                    output.push(character);
+                    self.push_bounded_char(&mut output, character)?;
                     first = false;
                 }
                 _ => break,

@@ -5,7 +5,10 @@ PP-4 Slice 2 implementation (plan
 design
 [`docs/review/installed-plugin-inventory-design-20261216.md`](../../docs/review/installed-plugin-inventory-design-20261216.md)).
 This crate is the platform-independent policy for a read-only,
-metadata-only inventory of installed VST2, VST3, and CLAP plugins.
+metadata-only inventory of installed VST2, VST3, and CLAP plugins. The
+prerequisite Slice 1 records are
+[ADR-010](../../docs/adr/010-installed-plugin-inventory-boundary.md) and the
+[ten delegated decisions](../../docs/review/plugin-explorer-mvp-decisions-20261216.md).
 
 **Inactive boundary.** This slice adds no OS adapter, filesystem/registry
 access, storage schema, native command, sync projection, telemetry, or UI.
@@ -27,7 +30,12 @@ Slice 5; UI is Slice 6.
   never opened.
 - Reparse-point, offline, and cloud-recall entries are refused. Root identity
   is deduplicated by the opened directory identity returned by the port, not by
-  path spelling. Visited directory identities prevent cycles.
+  path spelling. Overlapping parent/child roots are duplicate coverage, not
+  cycles: a root already covered as a descendant is marked deduplicated, and a
+  later parent root skips an already-covered subtree while keeping its own
+  sibling coverage; artifacts stay attributed to the first root that covered
+  them. Only a directory identity on the current descent's ancestor path is
+  `cycle_detected`.
 - Only a complete traversal is authoritative. Reparse/offline/recall refusal,
   denied/unreadable/changed entries, missing required user roots, cancellation,
   the 60-second cooperative deadline, or any budget breach returns a fixed
@@ -63,6 +71,21 @@ explicit exact-case VST3 `Sub Categories` entries (`Instrument`/`Synth` ->
 `escape_inert_text` makes control/bidi characters visible as lowercase
 `\uXXXX` escapes (C0, DEL, C1, U+061C, U+200E..=U+200F, U+2028..=U+202E,
 U+2066..=U+2069), matching the existing client display helper.
+
+## Root and hint path validation
+
+`RootPath` accepts absolute local drive-letter paths with backslash separators
+and rejects UNC/device namespaces, relative or drive-relative paths, alternate
+separators, alternate data streams, control/bidi characters, reserved device
+names, short-name `~` spelling, trailing dot/space components, and overlong
+paths. A component containing percent-delimited placeholder-shaped syntax
+(for example `%FLPath%` or `%ProgramFiles(x86)%`: ASCII alphabetic after `%`,
+then alphanumeric/`_`/`()` until a closing `%`) is rejected as
+`unresolved_placeholder`. Literal `%` outside such a pair (for example
+`100%`) and literal `$` components (for example `$PLUGINS`) are ordinary
+folder-name text and are accepted. No variable expansion occurs in this crate;
+the Slice 3 adapter resolves allowlisted hints and revalidates the resulting
+absolute local path.
 
 ## Budgets
 

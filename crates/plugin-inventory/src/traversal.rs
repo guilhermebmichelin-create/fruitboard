@@ -22,7 +22,7 @@ use crate::ports::{
     CancellationPort, DirectoryEntry, DirectoryHandle, DirectoryOpen, EntryKind, FileIdentity,
     InventoryPort, MonotonicClock, NextEntry, PortError, SidecarRead,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fmt;
 
 /// Rejection reason for untrusted root/hint path syntax.
@@ -51,9 +51,12 @@ impl RootPath {
     /// Validate an absolute local drive path with backslash separators.
     ///
     /// UNC/device prefixes, relative paths, alternate separators, alternate
-    /// data streams, control/bidi characters, unresolved placeholders,
-    /// reserved device names, short-name `~` spelling, trailing dot/space
-    /// components, and overlong paths are rejected. A single trailing
+    /// data streams, control/bidi characters, environment-placeholder-shaped
+    /// `%NAME%` components (for example `%FLPath%`), reserved device names,
+    /// short-name `~` spelling, trailing dot/space components, and overlong
+    /// paths are rejected. Literal `%` outside a paired placeholder form (for
+    /// example `100%`) and literal `$` components are ordinary path text and
+    /// are accepted; this crate never expands variables. A single trailing
     /// backslash is canonicalized away except for a drive root such as `C:\`.
     pub fn parse(value: &str) -> Result<Self, PathRejection> {
         if value.is_empty() {
@@ -71,7 +74,7 @@ impl RootPath {
         if value.contains('/') {
             return Err(PathRejection::AlternateSeparator);
         }
-        if value.contains('%') || value.split('\\').any(|part| part.starts_with('$')) {
+        if value.split('\\').any(has_percent_placeholder) {
             return Err(PathRejection::UnresolvedPlaceholder);
         }
         let bytes = value.as_bytes();
@@ -106,9 +109,6 @@ impl RootPath {
                     || is_reserved_name(component)
                 {
                     return Err(PathRejection::InvalidComponent);
-                }
-                if component.starts_with('$') {
-                    return Err(PathRejection::UnresolvedPlaceholder);
                 }
             }
         }
@@ -177,6 +177,37 @@ pub enum PathListError {
     InvalidPath(PathRejection),
 }
 
+/// Recognize unresolved `%NAME%`-shaped Windows environment/FL Studio
+/// placeholder syntax in one path component. Literal percent characters outside
+/// a paired placeholder form remain valid folder-name text, and this crate
+/// never expands variables.
+fn has_percent_placeholder(component: &str) -> bool {
+    let characters: Vec<char> = component.chars().collect();
+    let mut index = 0usize;
+    while index < characters.len() {
+        if characters[index] == '%' {
+            let start = index + 1;
+            if let Some(&first) = characters.get(start)
+                && first.is_ascii_alphabetic()
+            {
+                let mut cursor = start + 1;
+                while let Some(&character) = characters.get(cursor) {
+                    if character == '%' {
+                        return true;
+                    }
+                    if character.is_ascii_alphanumeric() || matches!(character, '_' | '(' | ')') {
+                        cursor += 1;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        index += 1;
+    }
+    false
+}
+
 /// Parse and validate a bounded `CLAP_PATH` value as semicolon-separated local
 /// paths. Empty input means no hint roots. No environment expansion is done
 /// here; placeholders remain rejected until a reviewed adapter resolves them.
@@ -233,8 +264,7 @@ where
         started_ms,
         last_now_ms: started_ms,
         counts: RefreshCounts::default(),
-        root_first: HashMap::new(),
-        visited_directories: HashSet::new(),
+        covered_by_root: HashMap::new(),
         root_outcomes: Vec::new(),
         artifacts: Vec::new(),
     };
@@ -275,8 +305,11 @@ struct Traversal<'a, P, C, K> {
     started_ms: u64,
     last_now_ms: u64,
     counts: RefreshCounts,
-    root_first: HashMap<FileIdentity, usize>,
-    visited_directories: HashSet<FileIdentity>,
+    /// First root index that covered each opened directory identity. Root
+    /// deduplication and overlapping parent/child roots use this attribution;
+    /// it is not a cycle set. Cycles are detected only against the current
+    /// ancestor path while descending one root.
+    covered_by_root: HashMap<FileIdentity, usize>,
     root_outcomes: Vec<RootOutcome>,
     artifacts: Vec<ArtifactObservation>,
 }
@@ -327,7 +360,7 @@ where
                         return Err(stop_value);
                     }
                     let identity = directory.identity();
-                    if let Some(first_index) = self.root_first.get(&identity).copied() {
+                    if let Some(first_index) = self.covered_by_root.get(&identity).copied() {
                         self.port.close_directory(directory.handle());
                         self.counts.roots_deduplicated += 1;
                         self.root_outcomes.push(RootOutcome {
@@ -337,12 +370,7 @@ where
                         });
                         continue;
                     }
-                    if self.visited_directories.contains(&identity) {
-                        self.port.close_directory(directory.handle());
-                        return Err(stop(RefreshOutcome::Partial, ReasonCode::CycleDetected));
-                    }
-                    self.root_first.insert(identity, index);
-                    self.visited_directories.insert(identity);
+                    self.covered_by_root.insert(identity, index);
                     self.counts.roots_scanned += 1;
                     self.root_outcomes.push(RootOutcome {
                         index,
@@ -356,11 +384,13 @@ where
                         prefix_utf16: path_utf16 + usize::from(!root_ends_with_separator),
                     };
                     let mut relative_components = Vec::new();
+                    let mut ancestors = vec![identity];
                     let scan_result = self.scan_directory(
                         directory.handle(),
                         0,
                         context,
                         &mut relative_components,
+                        &mut ancestors,
                         0,
                     );
                     self.port.close_directory(directory.handle());
@@ -378,6 +408,7 @@ where
         depth: usize,
         context: RootContext,
         relative_components: &mut Vec<String>,
+        ancestors: &mut Vec<FileIdentity>,
         relative_utf16_len: usize,
     ) -> Result<(), Stop> {
         loop {
@@ -467,23 +498,34 @@ where
                                             ReasonCode::Replaced,
                                         ));
                                     }
-                                    if self.visited_directories.contains(&child.identity()) {
+                                    let child_identity = child.identity();
+                                    if ancestors.contains(&child_identity) {
                                         self.port.close_directory(child.handle());
                                         return Err(stop(
                                             RefreshOutcome::Partial,
                                             ReasonCode::CycleDetected,
                                         ));
                                     }
-                                    self.visited_directories.insert(child.identity());
+                                    if self.covered_by_root.contains_key(&child_identity) {
+                                        // The same directory was already covered by another
+                                        // scan root (overlapping parent/child roots). Its
+                                        // subtree was already observed; skip duplicate work.
+                                        self.port.close_directory(child.handle());
+                                        continue;
+                                    }
+                                    self.covered_by_root.insert(child_identity, context.index);
+                                    ancestors.push(child_identity);
                                     relative_components.push(name.to_owned());
                                     let result = self.scan_directory(
                                         child.handle(),
                                         depth + 1,
                                         context,
                                         relative_components,
+                                        ancestors,
                                         relative_entry_len,
                                     );
                                     relative_components.pop();
+                                    ancestors.pop();
                                     self.port.close_directory(child.handle());
                                     result?;
                                 }
