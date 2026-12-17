@@ -103,6 +103,7 @@ const boardData: BoardData = {
     { stageId: "ws_finished", totalCount: 0 },
   ],
   totalProjects: 1,
+  matchedProjects: 1,
   truncated: false,
   freshness: {
     generatedAt: "2026-01-02T00:00:00Z",
@@ -203,6 +204,7 @@ describe("createNativeBoardAdapter", () => {
       projects: [],
       counts: [{ stageId: "ws_custom_1", totalCount: 0 }],
       totalProjects: 0,
+      matchedProjects: 0,
       truncated: false,
       freshness: {
         generatedAt: "2026-01-02T00:00:00Z",

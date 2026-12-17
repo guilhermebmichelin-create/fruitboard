@@ -14,10 +14,10 @@ use super::scan_console::{CompactFactsResponse, to_compact_facts_response};
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
-    BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardFieldUpdate,
+    BOARD_CARDS_PER_COLUMN_LIMIT, BoardEntry, BoardFieldUpdate, BoardFilters, BoardRead,
     BoardScanFreshness, Database, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
     MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, ProjectNoteHistory,
-    ProjectNoteRevision, StorageError, WorkflowStage, normalize_tag_name,
+    ProjectNoteRevision, StorageError, WorkflowStage, normalize_tag_name, parse_board_query,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -26,6 +26,8 @@ use std::sync::{Arc, Mutex};
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct GetBoardRequest {
     schema_version: u64,
+    #[serde(default)]
+    filters: BoardFilters,
 }
 
 #[derive(Deserialize)]
@@ -224,6 +226,7 @@ pub(crate) struct BoardResponse {
     projects: Vec<BoardProjectResponse>,
     counts: Vec<BoardStageCountResponse>,
     total_projects: i64,
+    matched_projects: i64,
     truncated: bool,
     freshness: BoardFreshnessResponse,
 }
@@ -292,21 +295,25 @@ impl BoardService {
         Self { database, clock }
     }
 
-    fn get_board(&self) -> Result<BoardResponse, AppError> {
+    fn get_board(&self, filters: &BoardFilters) -> Result<BoardResponse, AppError> {
         let database = self.database.lock().map_err(|_| storage_failed())?;
         // The database mutex owns the read window, so a publication cannot
         // interleave with this snapshot. `generatedAt` is the snapshot instant,
         // not a claim that the filesystem still matches it.
         let generated_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
         let stages = database.list_workflow_stages().map_err(map_storage_error)?;
-        let board = database.read_board().map_err(map_storage_error)?;
+        let board = database
+            .read_board_filtered(filters)
+            .map_err(map_storage_error)?;
+        let total_projects = database
+            .read_board()
+            .map_err(map_storage_error)?
+            .total_projects;
         let freshness = database.board_scan_freshness().map_err(map_storage_error)?;
         Ok(to_board_response(
             &stages,
-            &board.entries,
-            &board.columns,
-            board.total_projects,
-            board.truncated,
+            &board,
+            total_projects,
             &freshness,
             generated_at_ms,
         ))
@@ -818,28 +825,28 @@ fn to_note_history_response(history: &ProjectNoteHistory) -> ProjectNoteHistoryR
 
 fn to_board_response(
     stages: &[WorkflowStage],
-    entries: &[BoardEntry],
-    columns: &[BoardColumnCount],
+    board: &BoardRead,
     total_projects: i64,
-    truncated: bool,
     freshness: &BoardScanFreshness,
     generated_at_ms: i64,
 ) -> BoardResponse {
     BoardResponse {
         stages: stages.iter().map(to_board_stage).collect(),
-        projects: entries.iter().map(to_board_project).collect(),
+        projects: board.entries.iter().map(to_board_project).collect(),
         counts: stages
             .iter()
             .map(|stage| BoardStageCountResponse {
                 stage_id: stage.id.clone(),
-                total_count: columns
+                total_count: board
+                    .columns
                     .iter()
                     .find(|column| column.stage_id == stage.id)
                     .map_or(0, |column| column.total_count),
             })
             .collect(),
         total_projects,
-        truncated,
+        matched_projects: board.total_projects,
+        truncated: board.truncated,
         freshness: to_board_freshness(freshness, generated_at_ms),
     }
 }
@@ -878,7 +885,10 @@ pub(crate) fn handle_get_board(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        board.get_board()
+        if parse_board_query(&request.filters.query).is_none() {
+            return Err(invalid_request());
+        }
+        board.get_board(&request.filters)
     })
 }
 

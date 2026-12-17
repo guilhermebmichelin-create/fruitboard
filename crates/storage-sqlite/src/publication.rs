@@ -298,6 +298,8 @@ pub enum LibrarySort {
     Newest,
     Oldest,
     Largest,
+    CreatedNewest,
+    CreatedOldest,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -306,6 +308,12 @@ pub struct LibraryView {
     pub search: String,
     pub presence: Option<FilePresence>,
     pub sort: LibrarySort,
+    #[serde(default)]
+    pub filters: Option<crate::board::BoardFilters>,
+    #[serde(default)]
+    pub created_from: Option<String>,
+    #[serde(default)]
+    pub created_to: Option<String>,
 }
 
 pub(crate) fn register_library_functions(
@@ -2056,12 +2064,65 @@ impl Database {
             LibrarySort::Newest => ("file_location.modified_at_ns", "<", "DESC"),
             LibrarySort::Oldest => ("file_location.modified_at_ns", ">", "ASC"),
             LibrarySort::Largest => ("file_location.byte_size", "<", "DESC"),
+            LibrarySort::CreatedNewest => (
+                "COALESCE((SELECT CASE WHEN json_extract(m.payload_json, '$.projectCreatedLocal.status') = 'extracted' THEN json_extract(m.payload_json, '$.projectCreatedLocal.value') END FROM project_file p JOIN metadata_snapshot m ON m.id = p.current_metadata_snapshot_id WHERE p.id = file_location.project_file_id), '')",
+                "<",
+                "DESC",
+            ),
+            LibrarySort::CreatedOldest => (
+                "COALESCE((SELECT CASE WHEN json_extract(m.payload_json, '$.projectCreatedLocal.status') = 'extracted' THEN json_extract(m.payload_json, '$.projectCreatedLocal.value') END FROM project_file p JOIN metadata_snapshot m ON m.id = p.current_metadata_snapshot_id WHERE p.id = file_location.project_file_id), '')",
+                ">",
+                "ASC",
+            ),
         };
         let presence = view.presence.map(|presence| match presence {
             FilePresence::Present => "present",
             FilePresence::Missing => "missing",
         });
         let search = view.search.trim().replace('\\', "/").to_lowercase();
+        let placeholder = "CASE WHEN ws.id IS NULL THEN (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1) ELSE ws.id END";
+        let (predicate, filter_values) = crate::board::board_filter_predicate(
+            view.filters
+                .as_ref()
+                .unwrap_or(&crate::board::BoardFilters::default()),
+            placeholder,
+        )?;
+        let mut next_parameter = 6;
+        let mut numbered_predicate = String::new();
+        for c in predicate.chars() {
+            if c == '?' {
+                numbered_predicate.push_str(&format!("?{next_parameter}"));
+                next_parameter += 1;
+            } else {
+                numbered_predicate.push(c);
+            }
+        }
+        let mut values: Vec<rusqlite::types::Value> = vec![
+            query.scan_root_id.clone().into(),
+            presence.map(str::to_owned).into(),
+            search.into(),
+            cursor_id.map(str::to_owned).into(),
+            limit.into(),
+        ];
+        values.extend(filter_values);
+        for (date, op) in [(&view.created_from, ">="), (&view.created_to, "<=")] {
+            if let Some(date) = date {
+                if date.len() != 10
+                    || !date.chars().enumerate().all(|(i, c)| {
+                        if i == 4 || i == 7 {
+                            c == '-'
+                        } else {
+                            c.is_ascii_digit()
+                        }
+                    })
+                {
+                    return Err(StorageError::InvalidSchema);
+                }
+                numbered_predicate.push_str(&format!(" AND json_extract(ms.payload_json, '$.projectCreatedLocal.status') = 'extracted' AND substr(json_extract(ms.payload_json, '$.projectCreatedLocal.value'), 1, 10) {op} ?{next_parameter}"));
+                next_parameter += 1;
+                values.push(date.clone().into());
+            }
+        }
         let mut statement = transaction.prepare(&format!(
             "SELECT file_location.id, file_location.project_file_id,
                     file_location.scan_root_id, file_location.detached_scan_root_id,
@@ -2072,6 +2133,9 @@ impl Database {
                     file_location.last_seen_at_ms,
                     {COMPACT_FACTS_COLUMNS}
              FROM file_location
+             JOIN file_location AS fl ON fl.id = file_location.id
+             LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+             LEFT JOIN workflow_stage AS ws ON ws.id = COALESCE(bs.workflow_stage_id, (SELECT id FROM workflow_stage WHERE id = 'ws_idea'), (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
              LEFT JOIN project_file AS pf ON pf.id = file_location.project_file_id
              LEFT JOIN metadata_snapshot AS ms
                     ON ms.id = pf.current_metadata_snapshot_id
@@ -2080,12 +2144,13 @@ impl Database {
                AND (?3 = '' OR instr(fb_search_path(file_location.relative_path), ?3) > 0)
                AND (?4 IS NULL OR ({key}, file_location.id) {comparison}
                     (SELECT {key}, id FROM file_location WHERE id = ?4))
+               {numbered_predicate}
              ORDER BY {key} {direction}, file_location.id {direction}
              LIMIT ?5"
         ))?;
         let mut locations = statement
             .query_map(
-                params![&query.scan_root_id, presence, search, cursor_id, limit],
+                rusqlite::params_from_iter(values.iter()),
                 published_location_with_compact_from_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;

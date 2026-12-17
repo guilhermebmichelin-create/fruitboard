@@ -8,6 +8,7 @@ import {
   PROJECT_NOTE_TITLE_MAX_LENGTH,
   PROJECT_TASK_NOTES_MAX_LENGTH,
   PROJECT_TASK_TITLE_MAX_LENGTH,
+  applyBoardFilters,
   normalizeBoardTag,
   validateBoardTags,
   type BoardData,
@@ -500,21 +501,49 @@ export function createFakeBoardAdapter(
         freshness: { ...freshness },
       };
     },
-    async getBoard() {
+    async getBoard(filters) {
       await Promise.resolve();
       getBoardCalls += 1;
-      const counts = currentCounts();
+      const active =
+        filters !== undefined &&
+        (filters.search.trim() !== "" ||
+          (filters.query ?? "").trim() !== "" ||
+          filters.presence !== null ||
+          filters.stageId !== null ||
+          filters.favoritesOnly ||
+          filters.tags.length > 0 ||
+          (filters.albums?.length ?? 0) > 0 ||
+          (filters.genres?.length ?? 0) > 0 ||
+          filters.rating != null ||
+          filters.priority != null ||
+          filters.disposition != null);
+      const matching = active
+        ? applyBoardFilters(projects, filters, stages)
+        : projects;
+      const counts = active
+        ? stages.map((stage) => ({
+            stageId: stage.id,
+            totalCount: matching.filter(
+              (project) => project.stageId === stage.id,
+            ).length,
+          }))
+        : currentCounts();
       const totalProjects =
         fixedTotalProjects ??
-        counts.reduce((total, count) => total + count.totalCount, 0);
+        currentCounts().reduce((total, count) => total + count.totalCount, 0);
+      const matchedProjects = counts.reduce(
+        (total, count) => total + count.totalCount,
+        0,
+      );
       const truncated =
-        fixedTruncated ??
+        (active ? undefined : fixedTruncated) ??
         counts.some((count) => count.totalCount > freshness.cardLimit);
       return {
         stages: orderedStages(),
-        projects: [...projects],
+        projects: [...matching],
         counts: [...counts],
         totalProjects,
+        matchedProjects,
         truncated,
         freshness: { ...freshness },
       };

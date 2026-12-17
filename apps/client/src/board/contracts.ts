@@ -203,6 +203,15 @@ export interface BoardFilters {
   readonly stageId: string | null;
   readonly favoritesOnly: boolean;
   readonly tags: readonly string[];
+  readonly query?: string;
+  readonly rating?: number | null;
+  readonly priority?: BoardPriority | null;
+  readonly disposition?: BoardDisposition | null;
+  readonly tagMode?: "and" | "or";
+  readonly albums?: readonly string[];
+  readonly albumMode?: "and" | "or";
+  readonly genres?: readonly string[];
+  readonly genreMode?: "and" | "or";
 }
 
 export interface BoardData {
@@ -210,6 +219,7 @@ export interface BoardData {
   readonly projects: readonly BoardProject[];
   readonly counts: readonly BoardStageCount[];
   readonly totalProjects: number;
+  readonly matchedProjects: number;
   readonly truncated: boolean;
   readonly freshness: BoardFreshness;
 }
@@ -281,7 +291,7 @@ export interface ProjectDetailData {
 }
 
 export interface BoardAdapter {
-  getBoard(): Promise<BoardData>;
+  getBoard(filters?: BoardFilters): Promise<BoardData>;
   /**
    * Optional single-project composed read. Adapters without it fall back to
    * locating the project in the bounded Board snapshot.
@@ -849,8 +859,15 @@ export function parseBoardFreshness(value: unknown): BoardFreshness {
 
 export function parseBoardData(value: unknown): BoardData {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
-  const { stages, projects, counts, totalProjects, truncated, freshness } =
-    value;
+  const {
+    stages,
+    projects,
+    counts,
+    totalProjects,
+    matchedProjects,
+    truncated,
+    freshness,
+  } = value;
   if (
     !Array.isArray(stages) ||
     !Array.isArray(projects) ||
@@ -858,6 +875,10 @@ export function parseBoardData(value: unknown): BoardData {
     typeof totalProjects !== "number" ||
     !Number.isSafeInteger(totalProjects) ||
     totalProjects < 0 ||
+    typeof matchedProjects !== "number" ||
+    !Number.isSafeInteger(matchedProjects) ||
+    matchedProjects < 0 ||
+    matchedProjects > totalProjects ||
     typeof truncated !== "boolean"
   ) {
     throw new BoardAdapterError("internal");
@@ -885,7 +906,7 @@ export function parseBoardData(value: unknown): BoardData {
       throw new BoardAdapterError("internal");
     }
   }
-  if (summed !== totalProjects) {
+  if (summed !== matchedProjects) {
     throw new BoardAdapterError("internal");
   }
   if (
@@ -899,6 +920,7 @@ export function parseBoardData(value: unknown): BoardData {
     projects: parsedProjects,
     counts: parsedCounts,
     totalProjects,
+    matchedProjects,
     truncated,
     freshness: parsedFreshness,
   };
@@ -1045,12 +1067,71 @@ export const EMPTY_BOARD_FILTERS: BoardFilters = {
   stageId: null,
   favoritesOnly: false,
   tags: [],
+  query: "",
+  rating: null,
+  priority: null,
+  disposition: null,
+  tagMode: "and",
+  albums: [],
+  albumMode: "and",
+  genres: [],
+  genreMode: "and",
 };
 
 export function applyBoardFilters(
   projects: readonly BoardProject[],
   filters: BoardFilters,
+  stages: readonly BoardStage[] = [],
 ): readonly BoardProject[] {
+  const query = filters.query?.trim() ?? "";
+  const terms: Array<{ field: string; value: string }> = [];
+  const tokens: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (const character of query) {
+    if (character === '"') quoted = !quoted;
+    else if (/\s/u.test(character) && !quoted) {
+      if (current !== "") tokens.push(current);
+      current = "";
+    } else if (/\p{Cc}/u.test(character))
+      throw new BoardAdapterError("validation");
+    else current += character;
+  }
+  if (quoted) throw new BoardAdapterError("validation");
+  if (current !== "") tokens.push(current);
+  for (const token of tokens) {
+    const colon = token.indexOf(":");
+    const field = colon < 0 ? "" : token.slice(0, colon);
+    const raw = colon < 0 ? token : token.slice(colon + 1);
+    if (
+      !raw ||
+      ![
+        "",
+        "name",
+        "path",
+        "tag",
+        "stage",
+        "presence",
+        "rating",
+        "priority",
+        "disposition",
+        "favorite",
+      ].includes(field)
+    )
+      throw new BoardAdapterError("validation");
+    if (
+      (field === "rating" && !/^[1-5]$/.test(raw)) ||
+      (field === "presence" && !["present", "missing"].includes(raw)) ||
+      (field === "priority" &&
+        !["none", "low", "medium", "high"].includes(raw)) ||
+      (field === "disposition" &&
+        !["normal", "abandoned", "deprecated"].includes(raw)) ||
+      (field === "favorite" && !["true", "false"].includes(raw))
+    )
+      throw new BoardAdapterError("validation");
+    const value = raw.toLowerCase().replaceAll("\\", "/");
+    terms.push({ field, value });
+  }
   const term = filters.search.trim().toLowerCase().replaceAll("\\", "/");
   const wantedTags = filters.tags
     .map((tag) => tag.trim().toLowerCase())
@@ -1063,17 +1144,63 @@ export function applyBoardFilters(
       return false;
     }
     if (filters.favoritesOnly && !project.isFavorite) return false;
+    if (filters.rating != null && project.rating !== filters.rating)
+      return false;
+    if (filters.priority != null && project.priority !== filters.priority)
+      return false;
+    if (
+      filters.disposition != null &&
+      project.disposition !== filters.disposition
+    )
+      return false;
+    // Release and genre flags are not stored yet; selected values cannot match.
+    if ((filters.albums?.length ?? 0) > 0 || (filters.genres?.length ?? 0) > 0)
+      return false;
     if (wantedTags.length > 0) {
       const owned = new Set(
         project.tags.map((tag) => tag.trim().toLowerCase()),
       );
-      if (!wantedTags.every((tag) => owned.has(tag))) return false;
+      if (
+        !(filters.tagMode === "or"
+          ? wantedTags.some((tag) => owned.has(tag))
+          : wantedTags.every((tag) => owned.has(tag)))
+      )
+        return false;
     }
-    if (term === "") return true;
-    return (
-      project.fileName.toLowerCase().includes(term) ||
-      project.relativePath.replaceAll("\\", "/").toLowerCase().includes(term)
-    );
+    const name = project.fileName.toLowerCase();
+    const path = project.relativePath.replaceAll("\\", "/").toLowerCase();
+    if (term !== "" && !name.includes(term) && !path.includes(term))
+      return false;
+    return terms.every(({ field, value }) => {
+      switch (field) {
+        case "":
+          return path.includes(value);
+        case "name":
+          return name.includes(value);
+        case "path":
+          return path.includes(value.replaceAll("\\", "/"));
+        case "tag":
+          return project.tags.some((tag) => tag.toLowerCase() === value);
+        case "stage":
+          return stages.some(
+            (stage) =>
+              stage.id === project.stageId &&
+              stage.name.toLowerCase() === value,
+          );
+        case "presence":
+          return project.presence === value;
+        case "rating":
+          return project.rating === Number(value);
+        case "priority":
+          return project.priority === value;
+        case "disposition":
+          return project.disposition === value;
+        case "favorite":
+          return project.isFavorite === (value === "true");
+        default:
+          return false;
+      }
+    });
   });
 }
 

@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { LibraryView } from "../library/contracts";
 import type {
+  BoardFilters,
   BoardPresence,
   BoardSortDirection,
   BoardSortKey,
@@ -42,6 +43,7 @@ export interface LibrarySessionState {
 }
 
 export interface BoardSessionState {
+  readonly filters?: BoardFilters;
   readonly searchDraft: string;
   readonly presence: BoardPresence | null;
   readonly stageFilter: string | null;

@@ -145,6 +145,156 @@ pub struct BoardRead {
     pub truncated: bool,
 }
 
+/// Filter values supplied by the Board. Categories compose with AND.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct BoardFilters {
+    pub search: String,
+    pub query: String,
+    pub presence: Option<String>,
+    pub stage_id: Option<String>,
+    pub favorites_only: bool,
+    pub tags: Vec<String>,
+    pub tag_mode: String,
+    pub rating: Option<i64>,
+    pub priority: Option<String>,
+    pub disposition: Option<String>,
+    pub albums: Vec<String>,
+    pub album_mode: String,
+    pub genres: Vec<String>,
+    pub genre_mode: String,
+}
+
+/// Parse a conjunction of quoted or unquoted terms and field:value clauses.
+/// Quoted values can contain whitespace; malformed and unknown fields fail.
+pub fn parse_board_query(query: &str) -> Option<Vec<(String, String)>> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    for ch in query.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            c if c.is_whitespace() && !quoted => {
+                if !current.is_empty() {
+                    tokens.push(std::mem::take(&mut current));
+                }
+            }
+            c if c.is_control() => return None,
+            c => current.push(c),
+        }
+    }
+    if quoted {
+        return None;
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    let mut clauses = Vec::new();
+    for token in tokens {
+        let (field, value) = token.split_once(':').unwrap_or(("", &token));
+        if value.is_empty() {
+            return None;
+        }
+        match field {
+            "" | "name" | "path" | "tag" | "stage" => {}
+            "presence" if matches!(value, "present" | "missing") => {}
+            "rating" if matches!(value, "1" | "2" | "3" | "4" | "5") => {}
+            "priority" if valid_priority(value) => {}
+            "disposition" if valid_disposition(value) => {}
+            "favorite" if matches!(value, "true" | "false") => {}
+            _ => return None,
+        }
+        clauses.push((field.to_owned(), value.to_lowercase()));
+    }
+    Some(clauses)
+}
+
+/// SQL predicate shared by Board and Library; both queries use fl/bs/ws aliases.
+pub(crate) fn board_filter_predicate(
+    filters: &BoardFilters,
+    placeholder: &str,
+) -> Result<(String, Vec<rusqlite::types::Value>)> {
+    // Bind all user values. Filtering belongs inside the ranked query so
+    // a matching card beyond the per-lane limit remains visible.
+    let mut conditions = Vec::<String>::new();
+    let mut values = Vec::<rusqlite::types::Value>::new();
+    let term = filters.search.trim().replace('\\', "/").to_lowercase();
+    if !term.is_empty() {
+        conditions.push("instr(lower(replace(fl.relative_path, char(92), '/')), ?) > 0".into());
+        values.push(term.into());
+    }
+    for (field, value) in parse_board_query(&filters.query).ok_or(StorageError::InvalidCursor)? {
+        let expression = match field.as_str() {
+        "" | "path" => "instr(lower(replace(fl.relative_path, char(92), '/')), ?) > 0".to_owned(),
+        "name" => "EXISTS (WITH RECURSIVE parts(rest) AS (SELECT replace(fl.relative_path, char(92), '/') UNION ALL SELECT substr(rest, instr(rest, '/') + 1) FROM parts WHERE instr(rest, '/') > 0) SELECT 1 FROM parts WHERE instr(rest, '/') = 0 AND instr(lower(rest), ?) > 0)".to_owned(),
+        "tag" => "EXISTS (SELECT 1 FROM project_file_tag ft JOIN tag t ON t.id = ft.tag_id WHERE ft.project_file_id = fl.project_file_id AND t.normalized_name = ?)".to_owned(),
+        "stage" => "lower(ws.name) = ?".to_owned(),
+        "presence" => "fl.presence = ?".to_owned(),
+        "rating" => "bs.rating = CAST(? AS INTEGER)".to_owned(),
+        "priority" => "COALESCE(bs.priority, 'none') = ?".to_owned(),
+        "disposition" => "COALESCE(bs.disposition, 'normal') = ?".to_owned(),
+        "favorite" => "COALESCE(bs.is_favorite, 0) = CASE ? WHEN 'true' THEN 1 ELSE 0 END".to_owned(),
+        _ => unreachable!(),
+        };
+        conditions.push(expression);
+        values.push(value.replace('\\', "/").into());
+    }
+    if let Some(presence) = &filters.presence {
+        conditions.push("fl.presence = ?".into());
+        values.push(presence.clone().into());
+    }
+    if let Some(stage) = &filters.stage_id {
+        conditions.push(format!("{placeholder} = ?"));
+        values.push(stage.clone().into());
+    }
+    if filters.favorites_only {
+        conditions.push("COALESCE(bs.is_favorite, 0) = 1".into());
+    }
+    if let Some(rating) = filters.rating {
+        conditions.push("bs.rating = ?".into());
+        values.push(rating.into());
+    }
+    if let Some(priority) = &filters.priority {
+        conditions.push("COALESCE(bs.priority, 'none') = ?".into());
+        values.push(priority.clone().into());
+    }
+    if let Some(disposition) = &filters.disposition {
+        conditions.push("COALESCE(bs.disposition, 'normal') = ?".into());
+        values.push(disposition.clone().into());
+    }
+    let tags: Vec<_> = filters
+        .tags
+        .iter()
+        .map(|tag| normalize_tag_name(tag).unwrap_or_else(|| tag.trim().to_lowercase()))
+        .collect();
+    if !tags.is_empty() {
+        let mut clauses = Vec::new();
+        for tag in tags {
+            clauses.push("EXISTS (SELECT 1 FROM project_file_tag ft JOIN tag t ON t.id = ft.tag_id WHERE ft.project_file_id = fl.project_file_id AND t.normalized_name = ?)");
+            values.push(tag.into());
+        }
+        conditions.push(format!(
+            "({})",
+            clauses.join(if filters.tag_mode == "or" {
+                " OR "
+            } else {
+                " AND "
+            })
+        ));
+    }
+    // Releases and genre allocations have no storage model yet. An
+    // explicit selection cannot truthfully match any current project.
+    if !filters.albums.is_empty() || !filters.genres.is_empty() {
+        conditions.push("0".into());
+    }
+    let predicate = if conditions.is_empty() {
+        String::new()
+    } else {
+        format!(" AND {}", conditions.join(" AND "))
+    };
+    Ok((predicate, values))
+}
+
 /// Latest successful publication reflected by the committed read model. When
 /// several roots have been scanned, the newest successful root wins; ties are
 /// resolved by root ID so the marker is deterministic.
@@ -1175,9 +1325,14 @@ impl Database {
     /// Detached history (root removed) is excluded, mirroring the
     /// Library per-root read model.
     pub fn read_board(&self) -> Result<BoardRead> {
+        self.read_board_filtered(&BoardFilters::default())
+    }
+
+    pub fn read_board_filtered(&self, filters: &BoardFilters) -> Result<BoardRead> {
         let placeholder = "CASE WHEN ws.id IS NULL THEN \
              (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1) \
              ELSE ws.id END";
+        let (predicate, values) = board_filter_predicate(filters, placeholder)?;
         let entries_sql = format!(
             "WITH ranked AS (
                  SELECT fl.id AS location_id, fl.project_file_id, fl.scan_root_id,
@@ -1207,7 +1362,7 @@ impl Database {
                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
                  LEFT JOIN metadata_snapshot AS ms
                         ON ms.id = pf.current_metadata_snapshot_id
-                 WHERE fl.scan_root_id IS NOT NULL
+                 WHERE fl.scan_root_id IS NOT NULL {predicate}
              )
              SELECT location_id, project_file_id, scan_root_id,
                     display_name, canonical_path, relative_path, byte_size,
@@ -1218,11 +1373,11 @@ impl Database {
                      compact_channels, compact_patterns, compact_patterns_status,
                      compact_mixer, compact_mixer_status, compact_provenance
              FROM ranked
-             WHERE column_rank <= ?1
+             WHERE column_rank <= {BOARD_CARDS_PER_COLUMN_LIMIT}
              ORDER BY stage_id, relative_path COLLATE BINARY, location_id"
         );
         let mut statement = self.connection.prepare(&entries_sql)?;
-        let rows = statement.query_map([BOARD_CARDS_PER_COLUMN_LIMIT], |row| {
+        let rows = statement.query_map(rusqlite::params_from_iter(values.iter()), |row| {
             let relative_path: String = row.get(5)?;
             Ok(BoardEntry {
                 location_id: row.get(0)?,
@@ -1265,13 +1420,13 @@ impl Database {
                             bs.workflow_stage_id,
                             (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
-             WHERE fl.scan_root_id IS NOT NULL
+             WHERE fl.scan_root_id IS NOT NULL {predicate}
              GROUP BY stage_id
              ORDER BY stage_id"
         );
         let mut statement = self.connection.prepare(&counts_sql)?;
         let columns = statement
-            .query_map([], |row| {
+            .query_map(rusqlite::params_from_iter(values.iter()), |row| {
                 Ok(BoardColumnCount {
                     stage_id: row.get(0)?,
                     total_count: row.get(1)?,
@@ -2383,6 +2538,39 @@ mod tests {
         let single = database.get_board_entry(&project_file_id).unwrap();
         assert_eq!(single.relative_path, "song-100.flp");
         assert_eq!(single.file_name, "song-100.flp");
+        database
+            .set_project_tags(&project_file_id, &["Demo".into(), "Live".into()])
+            .unwrap();
+        let filters = BoardFilters {
+            tags: vec!["demo".into(), "missing".into()],
+            tag_mode: "or".into(),
+            ..BoardFilters::default()
+        };
+        let matched = database.read_board_filtered(&filters).unwrap();
+        assert_eq!(matched.total_projects, 1);
+        assert_eq!(matched.entries[0].project_file_id, project_file_id);
+        assert!(!matched.truncated);
+        let all_tags = BoardFilters {
+            tag_mode: "and".into(),
+            ..filters
+        };
+        assert_eq!(
+            database
+                .read_board_filtered(&all_tags)
+                .unwrap()
+                .total_projects,
+            0
+        );
+        let query = BoardFilters {
+            query: "tag:demo name:song-100 rating:5".into(),
+            ..BoardFilters::default()
+        };
+        assert_eq!(
+            database.read_board_filtered(&query).unwrap().total_projects,
+            0
+        );
+        assert!(parse_board_query("name:\"unterminated").is_none());
+        assert!(parse_board_query("unknown:value").is_none());
     }
 
     #[test]

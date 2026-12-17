@@ -21,6 +21,7 @@ import {
   type BoardAdapter,
   type BoardData,
   type BoardFieldPatch,
+  type BoardFilters,
   type BoardProject,
   type BoardStage,
   type JournalEntry,
@@ -204,10 +205,17 @@ export function createNativeBoardAdapter(
         (value) => parseProjectDetailData(value, projectFileId),
       );
     },
-    async getBoard(): Promise<BoardData> {
+    async getBoard(filters?: BoardFilters): Promise<BoardData> {
       return execute(
         GET_BOARD_COMMAND,
-        GET_BOARD_ARGUMENTS as unknown as Record<string, unknown>,
+        filters === undefined
+          ? (GET_BOARD_ARGUMENTS as unknown as Record<string, unknown>)
+          : {
+              request: {
+                schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+                filters,
+              },
+            },
         parseBoardData,
       );
     },

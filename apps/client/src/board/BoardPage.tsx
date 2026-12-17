@@ -30,8 +30,8 @@ import {
   SteppedFolderIcon,
 } from "./icons";
 import {
-  applyBoardFilters,
   availableBoardTags,
+  EMPTY_BOARD_FILTERS,
   displayBoardStageLabel,
   displayBoardStageName,
   formatBoardMeta,
@@ -231,6 +231,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     savedBoard?.favoritesOnly ?? false,
   );
   const [tagDraft, setTagDraft] = useState(savedBoard?.tagDraft ?? "");
+  const [extraFilters, setExtraFilters] = useState<BoardFilters>(
+    savedBoard?.filters ?? EMPTY_BOARD_FILTERS,
+  );
   const [sortKey, setSortKey] = useState<BoardSortKey>(
     savedBoard?.sortKey ?? "name",
   );
@@ -255,6 +258,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const restoredScrollApplied = useRef(false);
   const latestBoardState = useRef<BoardSessionState | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [filterError, setFilterError] = useState(false);
+  const [filterPending, setFilterPending] = useState(false);
+  const lastAppliedFilters = useRef<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [movePending, setMovePending] = useState<ReadonlySet<string>>(
@@ -273,11 +279,31 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   >(null);
   const { prepareFocus } = useFocusAfterCommit();
 
+  const filters: BoardFilters = useMemo(
+    () => ({
+      ...extraFilters,
+      search: searchDraft,
+      presence,
+      stageId: stageFilter,
+      favoritesOnly,
+      tags: parseTagDraft(tagDraft),
+    }),
+    [extraFilters, searchDraft, presence, stageFilter, favoritesOnly, tagDraft],
+  );
+
   useEffect(() => {
     let active = true;
-    void adapter.getBoard().then(
+    queueMicrotask(() => {
+      if (active) {
+        setFilterPending(true);
+        setFilterError(false);
+      }
+    });
+    void adapter.getBoard(filters).then(
       (data) => {
         if (active) {
+          lastAppliedFilters.current = JSON.stringify(filters);
+          setFilterPending(false);
           setBoardState({
             kind: "ready",
             data,
@@ -288,6 +314,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       },
       () => {
         if (active) {
+          setFilterPending(false);
+          setFilterError(
+            lastAppliedFilters.current !== JSON.stringify(filters),
+          );
           setBoardState((current) =>
             current.kind === "ready"
               ? { ...current, refreshing: false, refreshError: true }
@@ -299,7 +329,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     return () => {
       active = false;
     };
-  }, [adapter, attempt]);
+  }, [adapter, attempt, filters]);
 
   useEffect(() => {
     return adapter.subscribe?.(() => {
@@ -327,17 +357,6 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     }
   }, [boardState]);
 
-  const filters: BoardFilters = useMemo(
-    () => ({
-      search: searchDraft,
-      presence,
-      stageId: stageFilter,
-      favoritesOnly,
-      tags: parseTagDraft(tagDraft),
-    }),
-    [searchDraft, presence, stageFilter, favoritesOnly, tagDraft],
-  );
-
   const unfilteredGrouped = useMemo(() => {
     if (boardState.kind !== "ready") return null;
     return groupBoardProjects(boardState.data.stages, boardState.data.projects);
@@ -350,14 +369,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
 
   const filtered = useMemo(() => {
     if (boardState.kind !== "ready") return null;
-    const matching = applyBoardFilters(boardState.data.projects, filters);
     return sortBoardProjects(
-      matching,
+      boardState.data.projects,
       boardState.data.stages,
       sortKey,
       sortDirection,
     );
-  }, [boardState, filters, sortKey, sortDirection]);
+  }, [boardState, sortKey, sortDirection]);
 
   const grouped = useMemo(() => {
     if (boardState.kind !== "ready" || filtered === null) return null;
@@ -372,7 +390,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     presence !== null ||
     stageFilter !== null ||
     favoritesOnly ||
-    parseTagDraft(tagDraft).length > 0;
+    parseTagDraft(tagDraft).length > 0 ||
+    (extraFilters.query?.trim() ?? "") !== "" ||
+    extraFilters.rating != null ||
+    extraFilters.priority != null ||
+    extraFilters.disposition != null ||
+    (extraFilters.albums?.length ?? 0) > 0 ||
+    (extraFilters.genres?.length ?? 0) > 0;
   const totalProjects =
     boardState.kind === "ready" ? boardState.data.totalProjects : 0;
   const stageCounts = useMemo(() => {
@@ -884,6 +908,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     setStageFilter(null);
     setFavoritesOnly(false);
     setTagDraft("");
+    setExtraFilters(EMPTY_BOARD_FILTERS);
   };
 
   const clearFiltersAndFocusSearch = () => {
@@ -921,6 +946,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       stageFilter,
       favoritesOnly,
       tagDraft,
+      filters,
       sortKey,
       sortDirection,
       scroll: latestScrollRef.current,
@@ -936,6 +962,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     });
   }, [
     favoritesOnly,
+    filters,
     presence,
     searchDraft,
     shellSession,
@@ -1091,7 +1118,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         <h2 id="board-error-title" tabIndex={-1}>
           board unavailable
         </h2>
-        <p role="alert">the board could not be read. no projects were moved.</p>
+        <p role="alert">
+          the board could not be read. Check the query or clear filters and try
+          again. no projects were moved.
+        </p>
+        <button type="button" onClick={clearFilters}>
+          clear filters
+        </button>
         <button
           className="library-button library-button--primary"
           onClick={() => {
@@ -1174,13 +1207,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     return displayBoardStageLabel(stage, stages);
   };
   const cardLimit = boardState.data.freshness.cardLimit;
-  const matchCount = filtered?.length ?? 0;
-  const missed = filtered !== null && filtered.length === 0;
-  const partialData = stages.some(
-    (stage) =>
-      (unfilteredGrouped?.get(stage.id)?.length ?? 0) <
-      (stageCounts.get(stage.id) ?? 0),
-  );
+  const matchCount = boardState.data.matchedProjects;
+  const missed = isFiltered && matchCount === 0;
 
   return (
     <div className="board-page" data-board-state="populated">
@@ -1262,6 +1290,113 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               ))}
             </datalist>
           </label>
+          <label className="index-field" htmlFor="board-tag-mode">
+            <span>match tags</span>
+            <select
+              id="board-tag-mode"
+              value={extraFilters.tagMode ?? "and"}
+              onChange={(event) =>
+                setExtraFilters({
+                  ...extraFilters,
+                  tagMode: event.target.value as "and" | "or",
+                })
+              }
+            >
+              <option value="and">all tags</option>
+              <option value="or">any tag</option>
+            </select>
+          </label>
+          <label className="index-field" htmlFor="board-rating-filter">
+            <span>rating</span>
+            <select
+              id="board-rating-filter"
+              value={extraFilters.rating ?? ""}
+              onChange={(event) =>
+                setExtraFilters({
+                  ...extraFilters,
+                  rating:
+                    event.target.value === ""
+                      ? null
+                      : Number(event.target.value),
+                })
+              }
+            >
+              <option value="">all ratings</option>
+              {[1, 2, 3, 4, 5].map((rating) => (
+                <option key={rating} value={rating}>
+                  {rating}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="index-field" htmlFor="board-priority-filter">
+            <span>priority</span>
+            <select
+              id="board-priority-filter"
+              value={extraFilters.priority ?? ""}
+              onChange={(event) =>
+                setExtraFilters({
+                  ...extraFilters,
+                  priority: (event.target.value as BoardPriority | "") || null,
+                })
+              }
+            >
+              <option value="">all priorities</option>
+              {PRIORITY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="index-field" htmlFor="board-disposition-filter">
+            <span>disposition</span>
+            <select
+              id="board-disposition-filter"
+              value={extraFilters.disposition ?? ""}
+              onChange={(event) =>
+                setExtraFilters({
+                  ...extraFilters,
+                  disposition:
+                    (event.target.value as BoardDisposition | "") || null,
+                })
+              }
+            >
+              <option value="">all dispositions</option>
+              {DISPOSITION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="index-field" htmlFor="board-album-filter">
+            <span>album</span>
+            <select id="board-album-filter" disabled>
+              <option>all albums</option>
+            </select>
+          </label>
+          <label className="index-field" htmlFor="board-genre-filter">
+            <span>genre</span>
+            <select id="board-genre-filter" disabled>
+              <option>all genres</option>
+            </select>
+          </label>
+          <label className="index-field" htmlFor="board-query-filter">
+            <span>query</span>
+            <input
+              id="board-query-filter"
+              value={extraFilters.query ?? ""}
+              onChange={(event) =>
+                setExtraFilters({ ...extraFilters, query: event.target.value })
+              }
+              aria-describedby="board-query-help"
+            />
+            <small id="board-query-help">
+              Terms match together. Use quotes for phrases or fields such as
+              tag:demo, priority:high, or name:"my song".
+            </small>
+          </label>
           <label className="index-field" htmlFor="board-sort">
             <span>sort by</span>
             <select
@@ -1302,14 +1437,17 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           </label>
         </div>
         <div className="board-summary">
-          <p className="board-hint">
-            {isFiltered ? (
+          <p className="board-hint" aria-live="polite">
+            {filterPending ? (
+              "updating results?"
+            ) : filterError ? (
+              "filters could not be applied; check your query and try again."
+            ) : isFiltered ? (
               <>
                 {matchCount} {matchCount === 1 ? "match" : "matches"}
                 {" · "}
                 {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
                 on the board
-                {partialData ? " · filters search listed cards only" : ""}
               </>
             ) : (
               <>
@@ -1347,7 +1485,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         </p>
       )}
 
-      {missed ? (
+      {filterPending || filterError ? null : missed ? (
         <section
           aria-labelledby="board-no-matches"
           className="board-miss board-state-panel"
@@ -1355,20 +1493,13 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           <div className="board-miss__icon" aria-hidden="true">
             <AppIcon icon={SearchFrameIcon} size="large" />
           </div>
-          <h2 id="board-no-matches">
-            {partialData
-              ? "no matches in listed cards"
-              : "no matching projects"}
-          </h2>
+          <h2 id="board-no-matches">no matching projects</h2>
           <p>
             {searchDraft.trim() !== ""
               ? `no matches for “${searchDraft.trim()}”. `
               : ""}
-            {partialData
-              ? "search covers only the listed cards. "
-              : "try another name, stage, favorite, or tag filter. "}
-            {totalProjects} {totalProjects === 1 ? "project" : "projects"} on
-            the board.
+            try another filter. {totalProjects}{" "}
+            {totalProjects === 1 ? "project" : "projects"} on the board.
           </p>
           <button
             className="library-button library-button--secondary"
@@ -1399,12 +1530,11 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               const cards = grouped?.get(stage.id) ?? [];
               const stageLabel = displayBoardStageLabel(stage, stages);
               const total = stageCounts.get(stage.id) ?? cards.length;
-              const listed = isFiltered
-                ? cards.length
-                : (unfilteredGrouped?.get(stage.id)?.length ?? cards.length);
+              const listed =
+                unfilteredGrouped?.get(stage.id)?.length ?? cards.length;
               const bounded = listed < total;
               const countLabel = isFiltered
-                ? `${cards.length} ${cards.length === 1 ? "match" : "matches"} in ${stageLabel}`
+                ? `${total} ${total === 1 ? "match" : "matches"} in ${stageLabel}`
                 : bounded
                   ? `${total} projects in ${stageLabel}; showing ${listed} in this view`
                   : `${total} projects in ${stageLabel}`;
@@ -1439,7 +1569,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                       title={countLabel}
                     >
                       {isFiltered
-                        ? `${cards.length} ${cards.length === 1 ? "match" : "matches"}`
+                        ? `${total} ${total === 1 ? "match" : "matches"}`
                         : bounded
                           ? `${listed}/${total}`
                           : total}

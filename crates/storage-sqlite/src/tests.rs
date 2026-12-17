@@ -4244,6 +4244,7 @@ fn library_view_filters_and_sorts_before_paging() {
         sort: LibrarySort::Largest,
         presence: Some(FilePresence::Present),
         search: "ZZZ".into(),
+        ..Default::default()
     };
     let first = db.browse_library(&query, &view).unwrap();
     assert_eq!(first.locations[0].byte_size, 100);
@@ -4271,6 +4272,45 @@ fn library_view_filters_and_sorts_before_paging() {
         db.browse_library(&query, &missing).unwrap().locations[0].relative_path,
         rows[0].relative_path
     );
+    let all = db
+        .browse_library(
+            &LibraryQuery {
+                page_size: 10,
+                ..query.clone()
+            },
+            &LibraryView::default(),
+        )
+        .unwrap();
+    for location in all
+        .locations
+        .iter()
+        .filter(|location| location.relative_path.starts_with("zzz/"))
+    {
+        db.set_project_rating(&location.project_file_id, Some(4))
+            .unwrap();
+    }
+    let rating_view = LibraryView {
+        filters: Some(crate::board::BoardFilters {
+            rating: Some(4),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let first = db.browse_library(&query, &rating_view).unwrap();
+    assert_eq!(first.locations[0].relative_path, rows[2].relative_path);
+    assert!(first.has_more);
+    let second = db
+        .browse_library(
+            &LibraryQuery {
+                cursor: first.next_cursor,
+                snapshot: Some(first.snapshot),
+                ..query.clone()
+            },
+            &rating_view,
+        )
+        .unwrap();
+    assert_eq!(second.locations[0].relative_path, rows[1].relative_path);
+    assert!(!second.has_more);
 }
 
 #[test]
@@ -4320,6 +4360,7 @@ fn library_and_board_reads_project_saved_compact_facts_with_status_gating() {
     // Alpha: complete-ish partial snapshot with extracted saved values.
     let alpha_payload = serde_json::json!({
         "projectionVersion": 1,
+        "projectCreatedLocal": {"status": "extracted", "value": "2026-03-31T12:00:00.000"},
         "baseTempoBpm": {"status": "extracted", "value": 140.0},
         "channelCount": 12,
         "patterns": {"status": "extracted", "count": 7, "items": []},
@@ -4377,6 +4418,15 @@ fn library_and_board_reads_project_saved_compact_facts_with_status_gating() {
             .unwrap();
     }
     let page = db.browse_library(&query, &LibraryView::default()).unwrap();
+    let creation_view = LibraryView {
+        created_from: Some("2026-03-01".into()),
+        created_to: Some("2026-03-31".into()),
+        sort: LibrarySort::CreatedNewest,
+        ..Default::default()
+    };
+    let filtered = db.browse_library(&query, &creation_view).unwrap();
+    assert_eq!(filtered.locations.len(), 1);
+    assert_eq!(filtered.locations[0].relative_path, "alpha.flp");
     let alpha = page
         .locations
         .iter()
