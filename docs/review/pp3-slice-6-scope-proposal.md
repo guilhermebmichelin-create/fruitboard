@@ -268,18 +268,18 @@ All seven items below were decided or deferred by the owner on 2026-12-16; see
 The original request text is retained below, each marked with its decision or
 deferral pointer:
 
-1. **Scope and order — decided (see D1 above):** confirm slice 6 covers
+1. **Scope and order - decided (see D1 above):** confirm slice 6 covers
    era support only and sample resolution is deferred to separate later
    slice(s), one expansion per explicit grant and design review under PP-5.
    If the owner prefers sample resolution first, that is a different scope
    decision and still requires the separate expansion grant/design review.
-2. **PP-1 promotion model — decided (see D2 above):** approve the versioned
+2. **PP-1 promotion model - decided (see D2 above):** approve the versioned
    capability and written per-era checklist shape, including how promoted
    results replace the experimental environment flag and how per-field
    provenance, warnings and older immutable snapshots are presented. Confirm
    the flag remains off until the gate passes and promotion does not itself
    activate production parsing, release distribution or Phase 3 acceptance.
-3. **PP-1/PP-2 expectation standard for FL 20/FL 21 — route decided;
+3. **PP-1/PP-2 expectation standard for FL 20/FL 21 - route decided;
    GUI-expectation equivalence remains OPEN (see D3 above):** decide whether
    owner-confirmed saved facts plus frozen independent test-time
    PyFLP/flpkit reads satisfy PP-1's "GUI expectations" when no old FL Studio
@@ -287,13 +287,13 @@ deferral pointer:
    and FL 21 stay unpromoted until matching-build GUI evidence exists. Also
    approve which owner-existing candidate(s), exact files or sanitized
    derivatives may be used and their privacy scope.
-4. **PP-2 pending representatives — decided (see D4 above):** decide how
+4. **PP-2 pending representatives - decided (see D4 above):** decide how
    genuine saves for 25.2.4.5242 and 26.1.1.5547 are obtained (matching-build
    acquisition/install and GUI window versus owner-supplied existing genuine
    saves from those exact builds), authorize any needed
    acquisition/installation and matching-build evidence storage, and confirm
    FL 22/FL 23 remain FL 21 saves with no fabricated slots.
-5. **First promotion set and checklist content — first promotion set deferred
+5. **First promotion set and checklist content - first promotion set deferred
    until after fixture gates pass; PP-6 wording/display treatment approved as
    proposed (see D5 above):** after the fixture gates pass, approve which era
    profiles and which existing fields are promoted first, confirm unqualified
@@ -301,7 +301,7 @@ deferral pointer:
    status/provenance/confidence wording and display treatment for promoted,
    partial, unverified and inferred values. Manual data stays visually
    distinct; no extracted seal is placed on an inference.
-6. **PP-5 sample-resolution boundary — decided (see D6 above):** confirm no
+6. **PP-5 sample-resolution boundary - decided (see D6 above):** confirm no
    sample-resolution expansion is granted by slice 6, ADR-007/ADR-008 and the
    current ephemeral/non-authoritative reports remain unchanged, and any
    future expansion (placeholder/environment mapping, external-folder grants,
@@ -310,7 +310,7 @@ deferral pointer:
    Confirm the owner will never have FL Studio resolver semantics claimed, and
    choose later which single expansion, if any, receives the next separate
    grant/design review.
-7. **Evidence and exclusive-window authorization — decided in principle; each
+7. **Evidence and exclusive-window authorization - decided in principle; each
    window is still scheduled explicitly (see D7 above):** authorize the
    matching-build GUI window(s) for any new fixture creation/reopen and the
    private evidence location, subject to the 30 GiB free reserve, explicit
