@@ -277,10 +277,13 @@ UI convention for note history.
   file row cascades history.
 - Saves compare the new title/body/document with current state; identical
   saves append nothing and return the existing state. Restoring an old version
-  appends a new revision if the state changes (NQ-8). Reads are bounded
-  with newest-first pages, a 500-row ceiling and exact totals.
-  Backfill the current note as revision 1 in the migration so history starts
-  from a known point.
+  appends a new revision if the state changes (NQ-8). Reads return
+  newest-first pages with an exact total and a per-read page ceiling of 500
+  rows; the ceiling bounds one response only, never accessible history, so
+  older pages remain reachable by cursor and every retained version can be
+  opened and restored (clarified in slice 2 for Dots comment 7801675028 on
+  PR #563). Backfill the current note as revision 1 in the migration so
+  history starts from a known point.
 - Trade-offs: simple, auditable, easy to reconstruct any version and to test
   against the existing journal pattern. Storage is `O(number of saves)`: a
   typical 2 KB note saved 1,000 times is about 2 MB; worst-case 20,000-char

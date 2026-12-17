@@ -112,6 +112,10 @@ pub(crate) enum DiagnosticCode {
     /// editing a deleted entry, purging an active entry, or removing the
     /// current revision).
     JournalEntryConflict,
+    /// A project note revision snapshot does not exist.
+    UnknownProjectNoteRevision,
+    /// A project note save, clear, or restore carried a stale base revision.
+    ProjectNoteRevisionConflict,
     /// Export enumeration commands are compiled out in default builds.
     #[cfg_attr(feature = "media-enumeration", allow(dead_code))]
     MediaEnumerationDisabled,
@@ -204,6 +208,8 @@ impl DiagnosticCode {
             Self::BoardStageConflict => "board_stage_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",
             Self::JournalEntryConflict => "journal_entry_conflict",
+            Self::UnknownProjectNoteRevision => "unknown_project_note_revision",
+            Self::ProjectNoteRevisionConflict => "project_note_revision_conflict",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
             Self::MediaEnumerationDisabled => "media_enumeration_disabled",
             Self::MediaEnumerationBusy => "media_enumeration_busy",

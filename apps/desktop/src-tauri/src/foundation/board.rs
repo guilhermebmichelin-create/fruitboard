@@ -16,8 +16,8 @@ use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BoardColumnCount, BoardEntry, BoardFieldUpdate,
     BoardScanFreshness, Database, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
-    MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, StorageError,
-    WorkflowStage, normalize_tag_name,
+    MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, ProjectNoteHistory,
+    ProjectNoteRevision, StorageError, WorkflowStage, normalize_tag_name,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -124,6 +124,25 @@ struct SetProjectNoteRequest {
     project_file_id: String,
     title: String,
     body: String,
+    base_revision: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GetProjectNoteHistoryRequest {
+    schema_version: u64,
+    project_file_id: String,
+    #[serde(default)]
+    before_revision: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RestoreProjectNoteRevisionRequest {
+    schema_version: u64,
+    project_file_id: String,
+    revision_number: i64,
+    base_revision: i64,
 }
 
 #[derive(Deserialize)]
@@ -222,9 +241,10 @@ pub(crate) struct ProjectDetailResponse {
     freshness: BoardFreshnessResponse,
 }
 
-/// One project file's persistent structured note (heading plus body).
-/// `updated_at_ms` is null exactly when no note is stored yet (or the note
-/// was cleared by saving a blank heading and body).
+/// One project file's persistent structured note (heading plus body) and its
+/// latest revision metadata. `updated_at_ms` is null exactly when the note
+/// was never saved (`revision_number` 0); a cleared note keeps its clear
+/// revision number and timestamp with empty title/body.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProjectNoteResponse {
@@ -232,6 +252,34 @@ pub(crate) struct ProjectNoteResponse {
     title: String,
     body: String,
     updated_at_ms: Option<i64>,
+    revision_number: i64,
+    document_version: i64,
+}
+
+/// One immutable project note revision snapshot in a history page.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProjectNoteRevisionResponse {
+    id: String,
+    project_file_id: String,
+    revision_number: i64,
+    title: String,
+    body: String,
+    document_version: i64,
+    created_at_ms: i64,
+}
+
+/// One newest-first page of note revision history with the exact total.
+/// `has_more`/`next_before_revision` continue paging; the 500-row ceiling is
+/// per read, never a cap on accessible history.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProjectNoteHistoryResponse {
+    note: ProjectNoteResponse,
+    revisions: Vec<ProjectNoteRevisionResponse>,
+    total_revisions: i64,
+    has_more: bool,
+    next_before_revision: Option<i64>,
 }
 
 pub(crate) struct BoardService {
@@ -457,6 +505,7 @@ impl BoardService {
         project_file_id: String,
         title: String,
         body: String,
+        base_revision: i64,
         updated_at_ms: i64,
     ) -> Result<ProjectNoteResponse, AppError> {
         if project_file_id.is_empty()
@@ -465,13 +514,65 @@ impl BoardService {
             || body.contains('\0')
             || title.chars().count() > MAX_PROJECT_NOTE_TITLE_CHARS
             || body.chars().count() > MAX_PROJECT_NOTE_BODY_CHARS
+            || base_revision < 0
             || updated_at_ms < 0
         {
             return Err(invalid_request());
         }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
-            .set_project_note(&project_file_id, &title, &body, updated_at_ms)
+            .set_project_note(
+                &project_file_id,
+                &title,
+                &body,
+                base_revision,
+                updated_at_ms,
+            )
+            .map(|note| to_note_response(&note))
+            .map_err(map_note_error)
+    }
+
+    fn get_note_history(
+        &self,
+        project_file_id: String,
+        before_revision: Option<i64>,
+    ) -> Result<ProjectNoteHistoryResponse, AppError> {
+        if project_file_id.is_empty()
+            || project_file_id.contains('\0')
+            || before_revision.is_some_and(|before| before < 1)
+        {
+            return Err(invalid_request());
+        }
+        let database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .get_project_note_history(&project_file_id, before_revision)
+            .map(|history| to_note_history_response(&history))
+            .map_err(map_note_error)
+    }
+
+    fn restore_note_revision(
+        &self,
+        project_file_id: String,
+        revision_number: i64,
+        base_revision: i64,
+        updated_at_ms: i64,
+    ) -> Result<ProjectNoteResponse, AppError> {
+        if project_file_id.is_empty()
+            || project_file_id.contains('\0')
+            || revision_number < 1
+            || base_revision < 0
+            || updated_at_ms < 0
+        {
+            return Err(invalid_request());
+        }
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .restore_project_note_revision(
+                &project_file_id,
+                revision_number,
+                base_revision,
+                updated_at_ms,
+            )
             .map(|note| to_note_response(&note))
             .map_err(map_note_error)
     }
@@ -645,6 +746,16 @@ fn map_note_error(error: fruitboard_storage::StorageError) -> AppError {
         fruitboard_storage::StorageError::NotFound => {
             AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
         }
+        fruitboard_storage::StorageError::RevisionNotFound => AppError::new(
+            ErrorCode::NotFound,
+            DiagnosticCode::UnknownProjectNoteRevision,
+        ),
+        // A stale base revision is a conflict, not an invalid request: the
+        // client keeps the draft and offers explicit reload/reapply actions.
+        fruitboard_storage::StorageError::StaleRevision => AppError::new(
+            ErrorCode::Conflict,
+            DiagnosticCode::ProjectNoteRevisionConflict,
+        ),
         // The storage writer repeats the bounds; a conflict there is the
         // same fixed invalid-request surface the command validates first.
         fruitboard_storage::StorageError::Conflict => invalid_request(),
@@ -674,6 +785,34 @@ fn to_note_response(note: &ProjectNote) -> ProjectNoteResponse {
         title: note.title.clone(),
         body: note.body.clone(),
         updated_at_ms: note.updated_at_ms,
+        revision_number: note.revision_number,
+        document_version: note.document_version,
+    }
+}
+
+fn to_note_revision_response(revision: &ProjectNoteRevision) -> ProjectNoteRevisionResponse {
+    ProjectNoteRevisionResponse {
+        id: revision.id.clone(),
+        project_file_id: revision.project_file_id.clone(),
+        revision_number: revision.revision_number,
+        title: revision.title.clone(),
+        body: revision.body.clone(),
+        document_version: revision.document_version,
+        created_at_ms: revision.created_at_ms,
+    }
+}
+
+fn to_note_history_response(history: &ProjectNoteHistory) -> ProjectNoteHistoryResponse {
+    ProjectNoteHistoryResponse {
+        note: to_note_response(&history.note),
+        revisions: history
+            .revisions
+            .iter()
+            .map(to_note_revision_response)
+            .collect(),
+        total_revisions: history.total_revisions,
+        has_more: history.has_more,
+        next_before_revision: history.next_before_revision,
     }
 }
 
@@ -872,6 +1011,41 @@ pub(crate) fn handle_set_project_note(
             request.project_file_id,
             request.title,
             request.body,
+            request.base_revision,
+            updated_at_ms,
+        )
+    })
+}
+
+pub(crate) fn handle_get_project_note_history(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectNoteHistoryResponse> {
+    commands.execute("get_project_note_history", move || {
+        let request: GetProjectNoteHistoryRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        board.get_note_history(request.project_file_id, request.before_revision)
+    })
+}
+
+pub(crate) fn handle_restore_project_note_revision(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    commands.execute("restore_project_note_revision", move || {
+        let request: RestoreProjectNoteRevisionRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        let updated_at_ms = i64::try_from(commands.now_millis()).map_err(|_| storage_failed())?;
+        board.restore_note_revision(
+            request.project_file_id,
+            request.revision_number,
+            request.base_revision,
             updated_at_ms,
         )
     })
@@ -1475,13 +1649,19 @@ mod tests {
     }
 
     #[test]
-    fn project_note_get_set_clear_roundtrip_with_fixed_diagnostics() {
+    fn project_note_get_set_clear_history_restore_roundtrip_with_fixed_diagnostics() {
         let directory = TestDirectory::new();
         let board = test_service(&directory);
         let project_file_id = seed_scan(&board);
+        let logs = Arc::new(RecordingLogSink::default());
+        let commands = CommandRuntime::new(
+            Arc::new(FakeClock::new(1_234)),
+            Arc::new(FakeIdGenerator::new(1)),
+            logs.clone(),
+        );
 
-        // A known file with no note yet reads as the empty note.
-        let (commands, _) = runtime();
+        // A known file with no note yet reads as never saved: revision 0,
+        // document version 1, null timestamp.
         let empty = serde_json::to_value(handle_get_project_note(
             &commands,
             &board,
@@ -1495,9 +1675,11 @@ mod tests {
         assert_eq!(empty["data"]["title"], "");
         assert_eq!(empty["data"]["body"], "");
         assert!(empty["data"]["updatedAtMs"].is_null());
+        assert_eq!(empty["data"]["revisionNumber"], 0);
+        assert_eq!(empty["data"]["documentVersion"], 1);
 
-        // The fake clock stamps the save deterministically.
-        let (commands, _) = runtime();
+        // The fake clock stamps the save deterministically and baseRevision 0
+        // creates revision 1.
         let saved = serde_json::to_value(handle_set_project_note(
             &commands,
             &board,
@@ -1506,14 +1688,16 @@ mod tests {
                 "projectFileId": project_file_id,
                 "title": "Bassline ideas",
                 "body": "Second bar needs a shorter tail.",
+                "baseRevision": 0,
             })),
         ))
         .unwrap();
         assert_eq!(saved["status"], "ok");
         assert_eq!(saved["data"]["title"], "Bassline ideas");
         assert_eq!(saved["data"]["updatedAtMs"], 1_234);
+        assert_eq!(saved["data"]["revisionNumber"], 1);
+        assert_eq!(saved["data"]["documentVersion"], 1);
 
-        let (commands, _) = runtime();
         let loaded = serde_json::to_value(handle_get_project_note(
             &commands,
             &board,
@@ -1525,8 +1709,48 @@ mod tests {
         .unwrap();
         assert_eq!(loaded["data"]["body"], "Second bar needs a shorter tail.");
 
-        // Saving a blank heading and body clears the stored note.
-        let (commands, _) = runtime();
+        // History page carries the current note, full snapshot, and version.
+        let history = serde_json::to_value(handle_get_project_note_history(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(history["status"], "ok");
+        assert_eq!(history["data"]["note"], saved["data"]);
+        assert_eq!(history["data"]["totalRevisions"], 1);
+        assert_eq!(history["data"]["hasMore"], false);
+        assert!(history["data"]["nextBeforeRevision"].is_null());
+        assert_eq!(history["data"]["revisions"][0]["revisionNumber"], 1);
+        assert_eq!(history["data"]["revisions"][0]["title"], "Bassline ideas");
+        assert_eq!(
+            history["data"]["revisions"][0]["body"],
+            "Second bar needs a shorter tail."
+        );
+        assert_eq!(history["data"]["revisions"][0]["documentVersion"], 1);
+        assert_eq!(history["data"]["revisions"][0]["createdAtMs"], 1_234);
+
+        // A second save appends revision 2.
+        let second = serde_json::to_value(handle_set_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Bassline ideas",
+                "body": "Second bar needs a shorter tail. Keep the closure.",
+                "baseRevision": 1,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(second["status"], "ok");
+        assert_eq!(second["data"]["revisionNumber"], 2);
+
+        // Saving a blank heading and body clears the current row but keeps the
+        // clear revision with a timestamp, distinct from never saved.
         let cleared = serde_json::to_value(handle_set_project_note(
             &commands,
             &board,
@@ -1535,16 +1759,150 @@ mod tests {
                 "projectFileId": project_file_id,
                 "title": "",
                 "body": "",
+                "baseRevision": 2,
             })),
         ))
         .unwrap();
         assert_eq!(cleared["status"], "ok");
-        assert!(cleared["data"]["updatedAtMs"].is_null());
+        assert_eq!(cleared["data"]["title"], "");
+        assert_eq!(cleared["data"]["body"], "");
+        assert_eq!(cleared["data"]["updatedAtMs"], 1_234);
+        assert_eq!(cleared["data"]["revisionNumber"], 3);
+        assert_eq!(cleared["data"]["documentVersion"], 1);
 
-        // Unknown files are the fixed not_found envelope on both commands.
+        // Restore revision 1 as a new revision 4.
+        let restored = serde_json::to_value(handle_restore_project_note_revision(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "revisionNumber": 1,
+                "baseRevision": 3,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(restored["status"], "ok");
+        assert_eq!(restored["data"]["title"], "Bassline ideas");
+        assert_eq!(restored["data"]["body"], "Second bar needs a shorter tail.");
+        assert_eq!(restored["data"]["revisionNumber"], 4);
+        assert_eq!(restored["data"]["updatedAtMs"], 1_234);
+
+        // A continuation cursor returns the older page with the exact total.
+        let older = serde_json::to_value(handle_get_project_note_history(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "beforeRevision": 3,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(older["status"], "ok");
+        assert_eq!(older["data"]["totalRevisions"], 4);
+        assert_eq!(older["data"]["hasMore"], false);
+        assert_eq!(
+            older["data"]["revisions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|revision| revision["revisionNumber"].as_i64().unwrap())
+                .collect::<Vec<_>>(),
+            vec![2, 1]
+        );
+
+        // Stale saves, clears, and restores reject with a conflict envelope
+        // and fixed diagnostic, leaving the latest note untouched.
+        for (handler, request) in [
+            (
+                "set",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "title": "Stale draft",
+                    "body": "Should not persist",
+                    "baseRevision": 3,
+                }),
+            ),
+            (
+                "clear",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "title": "",
+                    "body": "",
+                    "baseRevision": 2,
+                }),
+            ),
+            (
+                "restore",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "revisionNumber": 2,
+                    "baseRevision": 2,
+                }),
+            ),
+        ] {
+            let envelope = match handler {
+                "set" => {
+                    serde_json::to_value(handle_set_project_note(&commands, &board, Some(request)))
+                }
+                "clear" => {
+                    serde_json::to_value(handle_set_project_note(&commands, &board, Some(request)))
+                }
+                _ => serde_json::to_value(handle_restore_project_note_revision(
+                    &commands,
+                    &board,
+                    Some(request),
+                )),
+            }
+            .unwrap();
+            assert_eq!(envelope["error"]["code"], "conflict", "{handler}");
+        }
+        let stale_error = board
+            .set_note(
+                project_file_id.clone(),
+                "Stale".to_owned(),
+                "Draft".to_owned(),
+                3,
+                2_000,
+            )
+            .unwrap_err();
+        assert_eq!(
+            stale_error.diagnostic().diagnostic_code.as_str(),
+            "project_note_revision_conflict"
+        );
+        assert_eq!(
+            board
+                .get_note(project_file_id.clone())
+                .unwrap()
+                .revision_number,
+            4
+        );
+        let unknown_revision = board
+            .restore_note_revision(project_file_id.clone(), 99, 4, 2_000)
+            .unwrap_err();
+        assert_eq!(unknown_revision.user().code, ErrorCode::NotFound);
+        assert_eq!(
+            unknown_revision.diagnostic().diagnostic_code.as_str(),
+            "unknown_project_note_revision"
+        );
+
+        // Unknown files are the fixed not_found envelope on all note commands.
         for envelope in [
             serde_json::to_value(handle_get_project_note(
-                &runtime().0,
+                &commands,
+                &board,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "missing-file",
+                })),
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_get_project_note_history(
+                &commands,
                 &board,
                 Some(json!({
                     "schemaVersion": 1,
@@ -1553,13 +1911,25 @@ mod tests {
             ))
             .unwrap(),
             serde_json::to_value(handle_set_project_note(
-                &runtime().0,
+                &commands,
                 &board,
                 Some(json!({
                     "schemaVersion": 1,
                     "projectFileId": "missing-file",
                     "title": "T",
                     "body": "B",
+                    "baseRevision": 0,
+                })),
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_restore_project_note_revision(
+                &commands,
+                &board,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "missing-file",
+                    "revisionNumber": 1,
+                    "baseRevision": 0,
                 })),
             ))
             .unwrap(),
@@ -1567,39 +1937,110 @@ mod tests {
             assert_eq!(envelope["error"]["code"], "not_found");
         }
 
-        // Oversize text, unknown fields, and a wrong schema version are
-        // invalid_request and never reach the note text in a diagnostic.
+        // Oversize text, missing/negative base revisions, unknown fields, and
+        // wrong schema versions are invalid_request and never log note text.
         let oversize_body = "x".repeat(MAX_PROJECT_NOTE_BODY_CHARS + 1);
-        let (commands, _) = runtime();
-        let oversize = serde_json::to_value(handle_set_project_note(
-            &commands,
-            &board,
-            Some(json!({
+        for request in [
+            json!({
                 "schemaVersion": 1,
                 "projectFileId": project_file_id,
                 "title": "T",
                 "body": oversize_body,
-            })),
-        ))
-        .unwrap();
-        assert_eq!(oversize["error"]["code"], "invalid_request");
-
-        let (commands, _) = runtime();
-        let malformed = serde_json::to_value(handle_set_project_note(
-            &commands,
-            &board,
-            Some(json!({
+                "baseRevision": 4,
+            }),
+            json!({
                 "schemaVersion": 1,
                 "projectFileId": project_file_id,
                 "title": "T",
                 "body": "B",
+                "baseRevision": -1,
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "T",
+                "body": "B",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Secret note text",
+                "body": "B",
+                "baseRevision": 4,
                 "extra": true,
-            })),
-        ))
-        .unwrap();
-        assert_eq!(malformed["error"]["code"], "invalid_request");
-
-        let (commands, _) = runtime();
+            }),
+            json!({
+                "schemaVersion": 2,
+                "projectFileId": project_file_id,
+                "title": "T",
+                "body": "B",
+                "baseRevision": 4,
+            }),
+        ] {
+            let rejected =
+                serde_json::to_value(handle_set_project_note(&commands, &board, Some(request)))
+                    .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+        for request in [
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "beforeRevision": 0,
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "extra": true,
+            }),
+            json!({
+                "schemaVersion": 2,
+                "projectFileId": project_file_id,
+            }),
+        ] {
+            let rejected = serde_json::to_value(handle_get_project_note_history(
+                &commands,
+                &board,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+        for request in [
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "revisionNumber": 0,
+                "baseRevision": 4,
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "revisionNumber": 1,
+                "baseRevision": -1,
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "revisionNumber": 1,
+                "baseRevision": 4,
+                "extra": true,
+            }),
+            json!({
+                "schemaVersion": 2,
+                "projectFileId": project_file_id,
+                "revisionNumber": 1,
+                "baseRevision": 4,
+            }),
+        ] {
+            let rejected = serde_json::to_value(handle_restore_project_note_revision(
+                &commands,
+                &board,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
         let wrong_version = serde_json::to_value(handle_get_project_note(
             &commands,
             &board,
@@ -1610,6 +2051,13 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(wrong_version["error"]["code"], "invalid_request");
+
+        // User note text never reaches diagnostic/log records.
+        let events = format!("{:?}", logs.events());
+        assert!(!events.contains("Bassline ideas"));
+        assert!(!events.contains("Second bar needs a shorter tail"));
+        assert!(!events.contains("Secret note text"));
+        assert!(!events.contains("Should not persist"));
     }
 
     #[test]

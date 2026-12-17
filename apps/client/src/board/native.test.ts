@@ -23,6 +23,8 @@ import {
   createNativeBoardAdapter,
   GET_BOARD_COMMAND,
   GET_PROJECT_NOTE_COMMAND,
+  GET_PROJECT_NOTE_HISTORY_COMMAND,
+  RESTORE_PROJECT_NOTE_REVISION_COMMAND,
   SET_BOARD_FIELDS_COMMAND,
   SET_BOARD_PROGRESS_COMMAND,
   SET_BOARD_TAGS_COMMAND,
@@ -416,6 +418,8 @@ describe("createNativeBoardAdapter", () => {
       title: "Bassline ideas",
       body: "Second bar needs a shorter tail.",
       updatedAtMs: 1_700_000_000_000,
+      revisionNumber: 1,
+      documentVersion: 1,
     };
     const invoke = vi.fn().mockResolvedValue({
       status: "ok",
@@ -429,7 +433,7 @@ describe("createNativeBoardAdapter", () => {
       request: { schemaVersion: 1, projectFileId: "file-1" },
     });
     await expect(
-      adapter.setProjectNote("file-1", "Bassline ideas", "Updated body."),
+      adapter.setProjectNote("file-1", "Bassline ideas", "Updated body.", 1),
     ).resolves.toEqual(note);
     expect(invoke).toHaveBeenCalledWith(SET_PROJECT_NOTE_COMMAND, {
       request: {
@@ -437,8 +441,108 @@ describe("createNativeBoardAdapter", () => {
         projectFileId: "file-1",
         title: "Bassline ideas",
         body: "Updated body.",
+        baseRevision: 1,
       },
     });
+  });
+
+  it("reads note history pages and restores a revision with base checking", async () => {
+    const note = {
+      projectFileId: "file-1",
+      title: "Bassline ideas",
+      body: "Second bar needs a shorter tail.",
+      updatedAtMs: 1_700_000_002_000,
+      revisionNumber: 2,
+      documentVersion: 1,
+    };
+    const revision = {
+      id: "revision-2",
+      projectFileId: "file-1",
+      revisionNumber: 2,
+      title: "Bassline ideas",
+      body: "Second bar needs a shorter tail.",
+      documentVersion: 1,
+      createdAtMs: 1_700_000_002_000,
+    };
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: {
+        note,
+        revisions: [revision],
+        totalRevisions: 2,
+        hasMore: true,
+        nextBeforeRevision: 2,
+      },
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(adapter.getProjectNoteHistory("file-1")).resolves.toEqual({
+      note,
+      revisions: [revision],
+      totalRevisions: 2,
+      hasMore: true,
+      nextBeforeRevision: 2,
+    });
+    expect(invoke).toHaveBeenCalledWith(GET_PROJECT_NOTE_HISTORY_COMMAND, {
+      request: { schemaVersion: 1, projectFileId: "file-1" },
+    });
+    await adapter.getProjectNoteHistory("file-1", 2);
+    expect(invoke).toHaveBeenLastCalledWith(GET_PROJECT_NOTE_HISTORY_COMMAND, {
+      request: { schemaVersion: 1, projectFileId: "file-1", beforeRevision: 2 },
+    });
+
+    const restoreInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: note,
+    });
+    const restoreAdapter = createNativeBoardAdapter({ invoke: restoreInvoke });
+    await expect(
+      restoreAdapter.restoreProjectNoteRevision("file-1", 1, 2),
+    ).resolves.toEqual(note);
+    expect(restoreInvoke).toHaveBeenCalledWith(
+      RESTORE_PROJECT_NOTE_REVISION_COMMAND,
+      {
+        request: {
+          schemaVersion: 1,
+          projectFileId: "file-1",
+          revisionNumber: 1,
+          baseRevision: 2,
+        },
+      },
+    );
+    await expect(
+      restoreAdapter.restoreProjectNoteRevision("file-1", 0, 2),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(
+      restoreAdapter.getProjectNoteHistory("file-1", 0),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(
+      restoreAdapter.restoreProjectNoteRevision("", 1, 2),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("maps stale note revision conflicts to conflict errors", async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      status: "error",
+      schemaVersion: 1,
+      correlationId,
+      error: {
+        code: "conflict",
+        message:
+          "The request could not be completed because its state changed.",
+        retryable: true,
+      },
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    await expect(
+      adapter.setProjectNote("file-1", "Draft", "body", 1),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(
+      adapter.restoreProjectNoteRevision("file-1", 1, 1),
+    ).rejects.toMatchObject({ code: "conflict" });
   });
 
   it("rejects oversize note edits and malformed note payloads locally", async () => {
@@ -453,7 +557,10 @@ describe("createNativeBoardAdapter", () => {
       code: "internal",
     });
     await expect(
-      adapter.setProjectNote("file-1", "", "x".repeat(20_001)),
+      adapter.setProjectNote("file-1", "", "x".repeat(20_001), 0),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(
+      adapter.setProjectNote("file-1", "Title", "Body", -1),
     ).rejects.toMatchObject({ code: "internal" });
     // The oversize edit never reached the transport.
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -461,6 +568,68 @@ describe("createNativeBoardAdapter", () => {
       code: "not_found",
     });
     expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects malformed note history pages", async () => {
+    const note = {
+      projectFileId: "file-1",
+      title: "T",
+      body: "B",
+      updatedAtMs: 10,
+      revisionNumber: 2,
+      documentVersion: 1,
+    };
+    const revision = {
+      id: "revision-1",
+      projectFileId: "file-1",
+      revisionNumber: 1,
+      title: "T",
+      body: "B",
+      documentVersion: 1,
+      createdAtMs: 10,
+    };
+    for (const data of [
+      {
+        note,
+        revisions: [revision],
+        totalRevisions: 2,
+        hasMore: true,
+        nextBeforeRevision: null,
+      },
+      {
+        note,
+        revisions: [revision],
+        totalRevisions: 1,
+        hasMore: false,
+        nextBeforeRevision: 1,
+      },
+      {
+        note,
+        revisions: [{ ...revision, documentVersion: 2 }],
+        totalRevisions: 1,
+        hasMore: false,
+        nextBeforeRevision: null,
+      },
+      {
+        note: { ...note, revisionNumber: 1, updatedAtMs: null },
+        revisions: [],
+        totalRevisions: 0,
+        hasMore: false,
+        nextBeforeRevision: null,
+      },
+    ]) {
+      const adapter = createNativeBoardAdapter({
+        invoke: vi.fn().mockResolvedValue({
+          status: "ok",
+          schemaVersion: 1,
+          correlationId,
+          data,
+        }),
+      });
+      await expect(
+        adapter.getProjectNoteHistory("file-1"),
+      ).rejects.toMatchObject({ code: "internal" });
+    }
   });
 
   it("reads and mutates the journal with typed commands and schema version", async () => {

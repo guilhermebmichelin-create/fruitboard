@@ -65,7 +65,10 @@ import {
   type JournalEntry,
   type JournalList,
   type JournalRevision,
+  type ProjectNote,
 } from "./contracts";
+import { ProjectNoteHistoryPanel } from "./ProjectNoteHistory";
+import { formatProjectNoteDate, isClearedProjectNote } from "./projectNote";
 import { ProjectTaskChecklist } from "./ProjectTaskChecklist";
 import type { TimelineReader } from "./timeline";
 import { TimelineSection } from "./TimelineSection";
@@ -2189,10 +2192,42 @@ function ProgressEditor({
 
 type NoteLoadState = "loading" | "error" | "ready";
 
-function formatNoteSavedDate(updatedAtMs: number | null): string | null {
-  if (updatedAtMs === null) return null;
-  const date = new Date(updatedAtMs);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+type NoteSaveConflict =
+  | { readonly kind: "ready"; readonly latest: ProjectNote }
+  | { readonly kind: "error" };
+
+function NoteLatestPreview({
+  note,
+  label,
+}: {
+  readonly note: ProjectNote;
+  readonly label: string;
+}) {
+  const cleared = isClearedProjectNote(note);
+  const date = formatProjectNoteDate(note.updatedAtMs);
+  return (
+    <div className="note-history__state" aria-label={label}>
+      <p className="board-card__journal-meta">
+        latest saved revision {note.revisionNumber}
+        {date === null ? "" : ` · saved ${date}`}
+        {cleared ? " · cleared" : ""}
+      </p>
+      {cleared ? (
+        <p className="board-hint">the latest saved version is cleared.</p>
+      ) : (
+        <>
+          <p className="note-history__title">
+            <bdi>{note.title.trim() === "" ? "untitled note" : note.title}</bdi>
+          </p>
+          {note.body.trim() !== "" && (
+            <p className="note-history__body">
+              <bdi>{note.body}</bdi>
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 function ProjectNoteEditor({
@@ -2206,21 +2241,36 @@ function ProjectNoteEditor({
 }) {
   const [loadState, setLoadState] = useState<NoteLoadState>("loading");
   const [attempt, setAttempt] = useState(0);
+  const [savedNote, setSavedNote] = useState<ProjectNote | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [updatedAtMs, setUpdatedAtMs] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [saveConflict, setSaveConflict] = useState<NoteSaveConflict | null>(
+    null,
+  );
+  const [conflictLoading, setConflictLoading] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
+  const latestDraft = useRef({ savedNote, title, body });
+  useLayoutEffect(() => {
+    latestDraft.current = { savedNote, title, body };
+  });
+
+  const applyLoadedNote = (note: ProjectNote) => {
+    setSavedNote(note);
+    setTitle(note.title);
+    setBody(note.body);
+    setRestoredDraftNotice(false);
+  };
 
   useEffect(() => {
     let active = true;
     void adapter.getProjectNote(project.projectFileId).then(
       (note) => {
         if (!active) return;
-        setTitle(note.title);
-        setBody(note.body);
-        setUpdatedAtMs(note.updatedAtMs);
+        applyLoadedNote(note);
         setLoadState("ready");
       },
       () => {
@@ -2232,33 +2282,52 @@ function ProjectNoteEditor({
     };
   }, [adapter, attempt, project.projectFileId]);
 
+  const loadLatestForConflict = async () => {
+    setConflictLoading(true);
+    try {
+      const latest = await adapter.getProjectNote(project.projectFileId);
+      setSaveConflict({ kind: "ready", latest });
+    } catch {
+      setSaveConflict({ kind: "error" });
+    } finally {
+      setConflictLoading(false);
+    }
+  };
+
   const save = async (event: { preventDefault(): void }) => {
     event.preventDefault();
     setSaving(true);
     setSaveError(false);
     setSavedMessage(null);
+    setSaveConflict(null);
     try {
       const saved = await adapter.setProjectNote(
         project.projectFileId,
         title,
         body,
+        savedNote?.revisionNumber ?? 0,
       );
-      setTitle(saved.title);
-      setBody(saved.body);
-      setUpdatedAtMs(saved.updatedAtMs);
+      applyLoadedNote(saved);
       setSavedMessage(
-        saved.updatedAtMs === null ? "note cleared." : "note saved.",
+        isClearedProjectNote(saved) ? "note cleared." : "note saved.",
       );
-    } catch {
-      setSaveError(true);
+    } catch (error) {
+      if (getAdapterErrorCode(error) === "conflict") {
+        await loadLatestForConflict();
+      } else {
+        setSaveError(true);
+      }
     } finally {
       setSaving(false);
     }
   };
 
-  const savedDate = formatNoteSavedDate(updatedAtMs);
+  const savedDate =
+    savedNote === null ? null : formatProjectNoteDate(savedNote.updatedAtMs);
   const titleId = `board-note-title-${project.locationId}`;
   const bodyId = `board-note-body-${project.locationId}`;
+  const historyId = `board-note-history-${project.locationId}`;
+  const cleared = savedNote !== null && isClearedProjectNote(savedNote);
 
   return (
     <section
@@ -2284,47 +2353,187 @@ function ProjectNoteEditor({
           </button>
         </>
       )}
-      {loadState === "ready" && (
-        <form onSubmit={(event) => void save(event)}>
-          <label className="index-field" htmlFor={titleId}>
-            <span>note heading</span>
-            <input
-              id={titleId}
-              maxLength={PROJECT_NOTE_TITLE_MAX_LENGTH}
-              placeholder="give this project a heading"
-              type="text"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="index-field" htmlFor={bodyId}>
-            <span>note body</span>
-            <textarea
-              id={bodyId}
-              maxLength={PROJECT_NOTE_BODY_MAX_LENGTH}
-              placeholder="bassline ideas, references, next steps"
-              rows={5}
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-            />
-          </label>
-          {savedDate !== null && (
-            <p className="board-card__note-saved">last saved {savedDate}</p>
+      {loadState === "ready" && savedNote !== null && (
+        <>
+          <form onSubmit={(event) => void save(event)}>
+            <label className="index-field" htmlFor={titleId}>
+              <span>note heading</span>
+              <input
+                id={titleId}
+                maxLength={PROJECT_NOTE_TITLE_MAX_LENGTH}
+                placeholder="give this project a heading"
+                type="text"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </label>
+            <label className="index-field" htmlFor={bodyId}>
+              <span>note body</span>
+              <textarea
+                id={bodyId}
+                maxLength={PROJECT_NOTE_BODY_MAX_LENGTH}
+                placeholder="bassline ideas, references, next steps"
+                rows={5}
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+              />
+            </label>
+            {cleared && (
+              <p className="board-hint">
+                this note is cleared. earlier versions stay in history.
+              </p>
+            )}
+            {savedDate !== null && (
+              <p className="board-card__note-saved">last saved {savedDate}</p>
+            )}
+            {savedMessage !== null && <p role="status">{savedMessage}</p>}
+            {!saveConflict && saveError && (
+              <p className="library-inline-error" role="alert">
+                the note could not be saved. try again.
+              </p>
+            )}
+            <button
+              className="library-button library-button--primary board-card__note-save"
+              disabled={saving}
+              type="submit"
+            >
+              {saving ? "saving…" : "save note"}
+            </button>
+          </form>
+          {saveConflict !== null && (
+            <div className="note-history__conflict" role="alert">
+              <p>
+                this note changed since you loaded it. nothing was saved and
+                your draft is still here.
+              </p>
+              {saveConflict.kind === "ready" ? (
+                <>
+                  <NoteLatestPreview
+                    label="latest saved version"
+                    note={saveConflict.latest}
+                  />
+                  <div className="note-history__actions">
+                    <button
+                      className="library-button library-button--secondary"
+                      disabled={saving}
+                      type="button"
+                      onClick={() => {
+                        applyLoadedNote(saveConflict.latest);
+                        setSaveConflict(null);
+                        setSavedMessage("latest saved version loaded.");
+                      }}
+                    >
+                      reload latest saved version
+                    </button>
+                    <button
+                      className="library-button library-button--primary"
+                      disabled={saving}
+                      type="button"
+                      onClick={() => {
+                        setSavedNote(saveConflict.latest);
+                        setSaveConflict(null);
+                        setRestoredDraftNotice(false);
+                        setSavedMessage(
+                          "your draft is ready to save again on the latest version.",
+                        );
+                      }}
+                    >
+                      reapply my draft to latest
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="library-inline-error">
+                    the latest saved version could not be loaded. your draft is
+                    still here.
+                  </p>
+                  <button
+                    className="library-button library-button--secondary"
+                    disabled={conflictLoading}
+                    type="button"
+                    onClick={() => void loadLatestForConflict()}
+                  >
+                    {conflictLoading
+                      ? "loading latest saved version…"
+                      : "load latest saved version"}
+                  </button>
+                </>
+              )}
+            </div>
           )}
-          {savedMessage !== null && <p role="status">{savedMessage}</p>}
-          {saveError && (
-            <p className="library-inline-error" role="alert">
-              the note could not be saved. try again.
-            </p>
+          {restoredDraftNotice && (
+            <div className="note-history__notice">
+              <p role="status">
+                your unsaved draft is still here. the restored note is saved as
+                revision {savedNote.revisionNumber}.
+              </p>
+              <div className="note-history__actions">
+                <button
+                  className="library-button library-button--primary"
+                  type="button"
+                  onClick={() => setRestoredDraftNotice(false)}
+                >
+                  keep my draft
+                </button>
+                <button
+                  className="library-button library-button--secondary"
+                  type="button"
+                  onClick={() => {
+                    applyLoadedNote(savedNote);
+                    setSavedMessage("restored revision loaded.");
+                  }}
+                >
+                  discard draft and load restored revision
+                </button>
+              </div>
+            </div>
           )}
           <button
-            className="library-button library-button--primary board-card__note-save"
-            disabled={saving}
-            type="submit"
+            aria-controls={historyId}
+            aria-expanded={historyOpen}
+            className="library-button library-button--secondary board-card__note-history-toggle"
+            type="button"
+            onClick={() => setHistoryOpen((open) => !open)}
           >
-            {saving ? "saving…" : "save note"}
+            note history
           </button>
-        </form>
+          {historyOpen && (
+            <ProjectNoteHistoryPanel
+              adapter={adapter}
+              currentNote={savedNote}
+              historyId={historyId}
+              projectFileId={project.projectFileId}
+              onLatestLoaded={(note) => {
+                applyLoadedNote(note);
+                setSaveConflict(null);
+                setSavedMessage("latest saved version loaded.");
+              }}
+              onRestored={(note) => {
+                const draft = latestDraft.current;
+                setSaveConflict(null);
+                setSaveError(false);
+                setSavedMessage(null);
+                if (draft.savedNote === null) {
+                  applyLoadedNote(note);
+                  return;
+                }
+                if (note.revisionNumber === draft.savedNote.revisionNumber) {
+                  return;
+                }
+                if (
+                  draft.title !== draft.savedNote.title ||
+                  draft.body !== draft.savedNote.body
+                ) {
+                  setSavedNote(note);
+                  setRestoredDraftNotice(true);
+                  return;
+                }
+                applyLoadedNote(note);
+              }}
+            />
+          )}
+        </>
       )}
     </section>
   );

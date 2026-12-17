@@ -47,8 +47,18 @@ commands.allow = ["get_project_note"]
 
 [[permission]]
 identifier = "allow-set-project-note"
-description = "Allows the local main window to save a Board project's persistent note."
+description = "Allows the local main window to save a Board project's persistent note with a base revision check."
 commands.allow = ["set_project_note"]
+
+[[permission]]
+identifier = "allow-get-project-note-history"
+description = "Allows the local main window to read a page of a Board project note's revision history."
+commands.allow = ["get_project_note_history"]
+
+[[permission]]
+identifier = "allow-restore-project-note-revision"
+description = "Allows the local main window to restore an earlier project note revision as a new revision."
+commands.allow = ["restore_project_note_revision"]
 
 [[permission]]
 identifier = "allow-get-journal"
