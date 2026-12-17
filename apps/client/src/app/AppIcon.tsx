@@ -1,27 +1,14 @@
 import type { ComponentType } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { PictogramProps } from "../icons";
 
-export type AppIconValue =
-  | LucideIcon
-  | ComponentType<{
-      readonly className?: string;
-      readonly strokeWidth?: number | string;
-      readonly focusable?: number | string | boolean;
-      readonly "aria-hidden"?: boolean | "true" | "false";
-    }>;
+export type AppIconValue = ComponentType<PictogramProps>;
 
 interface AppIconProps {
   readonly icon: AppIconValue;
   readonly size?: "small" | "medium" | "large";
 }
 
+/** The approved drawings own their 1.25px non-scaling stroke weight. */
 export function AppIcon({ icon: Icon, size = "medium" }: AppIconProps) {
-  return (
-    <Icon
-      aria-hidden="true"
-      className={`app-icon app-icon--${size}`}
-      focusable="false"
-      strokeWidth={1.8}
-    />
-  );
+  return <Icon className={`app-icon app-icon--${size}`} />;
 }

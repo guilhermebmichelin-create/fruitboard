@@ -1,4 +1,3 @@
-import { Star } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -24,8 +23,9 @@ import {
 import {
   AdvanceShaftIcon,
   FreshnessTicksIcon,
-  MissingTickIcon,
   SearchFrameIcon,
+  StarFilledIcon,
+  StarIcon,
   SteppedFolderIcon,
 } from "./icons";
 import {
@@ -1785,14 +1785,19 @@ function BoardCard({
                 : "board-presence board-presence--missing"
             }
           >
-            {project.presence === "missing" && (
-              <AppIcon icon={MissingTickIcon} size="small" />
-            )}
+            <span
+              aria-hidden="true"
+              className={
+                project.presence === "present"
+                  ? "presence-led"
+                  : "presence-led presence-led--missing"
+              }
+            />
             {project.presence === "present" ? "present" : "missing"}
           </span>
           {project.isFavorite ? (
             <span className="board-card__favorite" aria-label="favorite">
-              <AppIcon icon={Star} size="small" />
+              <AppIcon icon={StarFilledIcon} size="small" />
               <span aria-hidden="true">favorite</span>
             </span>
           ) : null}
@@ -1856,7 +1861,14 @@ function BoardCard({
                 disabled={updatingFields}
                 onClick={() => onFields({ rating: value })}
               >
-                <AppIcon icon={Star} size="small" />
+                <AppIcon
+                  icon={
+                    project.rating !== null && value <= project.rating
+                      ? StarFilledIcon
+                      : StarIcon
+                  }
+                  size="small"
+                />
               </button>
             ))}
             {project.rating !== null && (
@@ -1922,7 +1934,10 @@ function BoardCard({
                 : `mark ${project.fileName} as favorite`
             }
           >
-            <AppIcon icon={Star} size="small" />
+            <AppIcon
+              icon={project.isFavorite ? StarFilledIcon : StarIcon}
+              size="small"
+            />
             {project.isFavorite ? "favorited" : "favorite"}
           </button>
 

@@ -1,5 +1,7 @@
 :root {
-  color-scheme: light;
+  /* DS-9 / 2026-12-16: dark is the single application theme. There is no
+     light mode, theme selector or automatic switch. */
+  color-scheme: dark;
   font-synthesis: none;
 
   /* Typography roles at a 16px root. Approved Archivo and IBM Plex Mono faces
@@ -165,46 +167,62 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
-  /* One pale instrument enclosure. Color identifies a destination, state or
-     measurement; black is reserved for data figures. */
-  --enclosure: #e7e7e2;
-  --seam: #d0d0c8;
-  --surface: #f6f6f2;
-  --inset: #ecece6;
-  --ink: #151513;
-  --secondary: #55554f;
-  --action: #ff4d00;
-  --action-text: #ae3600;
-  --nav-library: #2e62d6;
-  --nav-project: #1d9e63;
-  --nav-board: #ff4d00;
+  /* DS-9 / 2026-12-16: one black enclosure, dark instrument faces and warm
+     ink. Color identifies a destination, state or measurement; black drawing
+     surfaces stay confined to genuine data figures. */
+  --enclosure: #000000;
+  --seam: #353538;
+  --surface: #141416;
+  --inset: #0b0b0d;
+  --ink: #f0f0ea;
+  --secondary: #b9b9b0;
+  --on-accent: #101012;
+  --action: #ff804d;
+  --action-text: #ff804d;
+  --nav-library: #8dbbff;
+  --nav-project: #50daa0;
+  --nav-home: #50daa0;
+  --nav-board: #ff804d;
   --nav-plugins: #9a9a94;
-  --focus: #2e62d6;
-  --present: #1d9e63;
-  --working: #ff4d00;
+  --nav-preferences: #b9b9b0;
+  --nav-releases: #b7aaff;
+  --focus: #9dceff;
+  --present: #50daa0;
+  --working: #ff804d;
   --warning: #f2b705;
-  --missing: #e0311d;
-  --reverse: #151513;
+  --missing: #ff8278;
+  --reverse: #f0f0ea;
+
+  /* DS-8a / DS-8c approved identity colors. The wordmark fruit stays on the
+     drawing ink; `board` uses the blue outline of the 32px fruit and the
+     model suffix uses Mix green. Five brighter icon tones keep the Board
+     stage hues legible at 16 and 32px. */
+  --wordmark-blue: #62a9ed;
+  --icon-idea: #ffda63;
+  --icon-sketch: #97cbff;
+  --icon-arrangement: #ff9866;
+  --icon-mix: #68e9a8;
+  --icon-finalized: #c7b5ff;
 
   /* Step 3 prism triplets: one contour per element combines a matte face, a
      solid down-right wall and a narrow up-left top. Only the painted face
      travels; hit area, layout and focus stay still. */
-  --face: #fbfbf8;
-  --wall: #c8c8bf;
-  --top: #ffffff;
-  --action-wall: #d63e00;
-  --action-top: #ff6a2b;
-  --action-hover-top: #ff7a3d;
-  --reverse-wall: #0d0d0c;
-  --reverse-top: #55554f;
+  --face: #202023;
+  --wall: #45454b;
+  --top: #606067;
+  --action-wall: #c34b1b;
+  --action-top: #ffab85;
+  --action-hover-top: #ffc8ad;
+  --reverse-wall: #000000;
+  --reverse-top: #b9b9b0;
 
   /* Black drawing surfaces, confined to genuine data figures. */
-  --drawing: #0d0d0c;
+  --drawing: #000000;
   --drawing-ink: #f0f0ea;
-  --drawing-note: #a9a9a0;
-  --drawing-header: #ff6a2b;
+  --drawing-note: #b9b9b0;
+  --drawing-header: #ff804d;
   --figure: #f2b705;
-  --reading: #2fbf82;
+  --reading: #7fd08a;
   --construction: #6fd8d8;
 
   /* Board stages keep their exact published fills. */
@@ -216,21 +234,21 @@
   --stage-custom: #9a9a94;
 
   /* Shared semantic aliases consumed by existing views. Every foreground and
-     background pair moved to the light scheme together. */
-  --color-canvas: #e7e7e2;
-  --color-surface: #f6f6f2;
-  --color-surface-subtle: #ecece6;
-  --color-surface-strong: #d0d0c8;
-  --color-sidebar: #e7e7e2;
-  --color-sidebar-raised: #ecece6;
-  --color-text: #151513;
-  --color-text-muted: #55554f;
-  --color-text-on-dark: #151513;
-  --color-text-on-dark-muted: #55554f;
-  --color-accent: #ff4d00;
-  --color-accent-strong: #151513;
-  --color-accent-soft: #ecece6;
-  --color-text-on-accent: #151513;
+     background pair follows the dark scheme together. */
+  --color-canvas: #000000;
+  --color-surface: #141416;
+  --color-surface-subtle: #0b0b0d;
+  --color-surface-strong: #353538;
+  --color-sidebar: #000000;
+  --color-sidebar-raised: #0b0b0d;
+  --color-text: #f0f0ea;
+  --color-text-muted: #b9b9b0;
+  --color-text-on-dark: #f0f0ea;
+  --color-text-on-dark-muted: #b9b9b0;
+  --color-accent: #ff804d;
+  --color-accent-strong: #f0f0ea;
+  --color-accent-soft: #0b0b0d;
+  --color-text-on-accent: #101012;
   --color-note: #b7aaff;
   --color-stage-idea: #f2b705;
   --color-stage-sketch: #8dbbff;
@@ -238,19 +256,19 @@
   --color-stage-mix: #35d07f;
   --color-stage-finalized: #b7aaff;
   --color-stage-custom: #9a9a94;
-  --color-automation: #a33d6f;
-  --color-mixer: #2e62d6;
-  --color-border: #d0d0c8;
-  --color-border-strong: #55554f;
-  --color-focus: #2e62d6;
+  --color-automation: #ff99c6;
+  --color-mixer: #8dbbff;
+  --color-border: #353538;
+  --color-border-strong: #b9b9b0;
+  --color-focus: #9dceff;
   --color-focus-halo: transparent;
-  --color-success: #35d07f;
-  --color-success-indicator: #1d9e63;
-  --color-warning: #6b4500;
-  --color-danger: #9f1d16;
-  --color-danger-border: #9f1d16;
-  --color-danger-on-dark: #9f1d16;
-  --color-danger-soft: #f8e2de;
+  --color-success: #50daa0;
+  --color-success-indicator: #50daa0;
+  --color-warning: #f2b705;
+  --color-danger: #ff8278;
+  --color-danger-border: #ff8278;
+  --color-danger-on-dark: #ff8278;
+  --color-danger-soft: #2a1512;
   --border-width-standard: 0.0625rem;
   --border-width-guide: 0.0625rem;
   --border-width-division: 0.09375rem;

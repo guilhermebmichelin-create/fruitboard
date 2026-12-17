@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PauseIcon, PlayIcon, StopIcon, VolumeIcon } from "../icons";
 import { channelLabel } from "../library/projectDetails";
 import type { ExportAssociationSummary, PlaybackSession } from "./contracts";
 
@@ -47,69 +48,6 @@ function formatMediaClock(seconds: number): string {
     return `${hours}:${String(minutes).padStart(2, "0")}:${secondsText}`;
   }
   return `${minutes}:${secondsText}`;
-}
-
-function PlayIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      height="16"
-      viewBox="0 0 16 16"
-      width="16"
-    >
-      <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
-    </svg>
-  );
-}
-
-function PauseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      height="16"
-      viewBox="0 0 16 16"
-      width="16"
-    >
-      <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" fill="currentColor" />
-    </svg>
-  );
-}
-
-function StopIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      height="16"
-      viewBox="0 0 16 16"
-      width="16"
-    >
-      <rect fill="currentColor" height="9" rx="1" width="9" x="3.5" y="3.5" />
-    </svg>
-  );
-}
-
-function VolumeIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      fill="none"
-      focusable="false"
-      height="16"
-      viewBox="0 0 16 16"
-      width="16"
-    >
-      <path d="M2 6v4h3l4 3.5v-11L5 6H2z" fill="currentColor" />
-      <path
-        d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 4a6 6 0 0 1 0 8"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.4"
-      />
-    </svg>
-  );
 }
 
 /**
@@ -331,7 +269,11 @@ export function ExportPlaybackPlayer({
           onClick={() => void togglePlayback()}
           type="button"
         >
-          {status === "playing" ? <PauseIcon /> : <PlayIcon />}
+          {status === "playing" ? (
+            <PauseIcon className="export-player__icon" />
+          ) : (
+            <PlayIcon className="export-player__icon" />
+          )}
           <span>{toggleText}</span>
         </button>
         <button
@@ -340,7 +282,7 @@ export function ExportPlaybackPlayer({
           onClick={stopPlayback}
           type="button"
         >
-          <StopIcon />
+          <StopIcon className="export-player__icon" />
           <span>Stop playback</span>
         </button>
       </div>
@@ -395,7 +337,7 @@ export function ExportPlaybackPlayer({
         </span>
       </div>
       <div className="export-player__volume">
-        <VolumeIcon />
+        <VolumeIcon className="export-player__icon" />
         <label
           className="export-player__field"
           htmlFor={`export-player-volume-${target.id}`}

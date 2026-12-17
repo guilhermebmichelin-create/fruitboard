@@ -2014,7 +2014,6 @@
     color: var(--color-text-muted);
     width: var(--icon-size-large);
     flex: none;
-    stroke-width: 1.4;
   }
   .library-file__identity,
   .library-file__identity h3,
@@ -3599,6 +3598,8 @@
   .project-detail-icon {
     color: var(--color-text-muted);
     flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
   }
 
   .project-detail-facts {
@@ -5908,7 +5909,7 @@
     flex-wrap: nowrap;
     align-items: flex-start;
     min-block-size: 2.75rem;
-    gap: 0.25rem;
+    gap: 0.5rem;
     padding: 0.5rem;
     border: var(--border-width-division) solid transparent;
     border-radius: var(--radius-small);
@@ -5933,10 +5934,16 @@
     color: var(--surface);
   }
 
+  .rail-home-link.rail-key--current .rail-wordmark__fruit,
+  .rail-home-link.rail-key--current .rail-wordmark__board {
+    color: var(--surface);
+  }
+
   .rail-fruit-icon {
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
+    inline-size: 2rem;
+    block-size: 2rem;
     flex: none;
+    border-radius: 0;
   }
 
   .rail-wordmark {
@@ -5947,8 +5954,16 @@
     white-space: nowrap;
   }
 
+  .rail-wordmark__fruit {
+    color: var(--ink);
+  }
+
+  .rail-wordmark__board {
+    color: var(--wordmark-blue);
+  }
+
   .rail-model {
-    color: var(--action-text);
+    color: var(--stage-mix);
     font-family: var(--font-family-mono);
     font-size: var(--font-size-mono-unit);
     font-weight: var(--font-weight-mono-unit);
@@ -6410,7 +6425,7 @@
     border: var(--border-width-outline) solid var(--ink);
     border-radius: var(--radius-small);
     background: var(--action);
-    color: var(--ink);
+    color: var(--on-accent);
     font-family: var(--font-family-sans);
     font-size: var(--font-size-action);
     font-weight: var(--font-weight-action);
@@ -7016,7 +7031,7 @@ button.library-status-chip:active,
   --prism-face: var(--action);
   --prism-wall: var(--action-wall);
   --prism-top: var(--action-top);
-  color: var(--ink);
+  color: var(--on-accent);
 }
 
 .library-button--primary:hover:not(:disabled),
@@ -7481,6 +7496,30 @@ button.library-status-chip {
   }
 }
 
+.pictogram {
+  flex: none;
+  overflow: visible;
+}
+
+.presence-led {
+  display: inline-block;
+  flex: none;
+  inline-size: 0.5625rem;
+  block-size: 0.5625rem;
+  border-radius: var(--radius-pill);
+  background: var(--present);
+}
+
+.presence-led--missing {
+  background: var(--missing);
+}
+
+.export-player__icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
 /* Shared project strip: one ordered readings row for Library, Detail and
    Board. Expanded Detail readings use four aligned columns that become four
    aligned rows in compact shells; each value stays beside its seal. */
@@ -7792,8 +7831,13 @@ button.library-status-chip {
   border: var(--border-width-outline) solid var(--ink);
   border-radius: var(--radius-module);
   background: var(--action);
-  color: var(--ink);
+  color: var(--on-accent);
   box-shadow: 0 0.25rem 0 var(--ink);
+}
+
+.project-detail-tempo-figure .project-details__badge {
+  border-color: var(--on-accent);
+  color: var(--on-accent);
 }
 
 .project-detail-tempo-figure figcaption {
