@@ -1,0 +1,53 @@
+Fruitboard PR #562: thin dark-theme strokes / hairline capture
+Capture date: 2026-12-17 (America/Sao_Paulo)
+Evidence branch: t3/capture-main-ui-screenshots
+
+Source and build
+- origin/main was verified at capture start as 4a3a0e9b49b1ed7eb46c6f11feaddc15b951a1b1 with git ls-remote.
+- Source checkout: C:\Users\guilh\.t3\worktrees\fruitboard\t3-7d9b2c9e-387607d8563943da
+- Source HEAD verified with git rev-parse before build: 4a3a0e9b49b1ed7eb46c6f11feaddc15b951a1b1.
+- Source worktree was clean before build; no application source files were changed.
+- Locked dependencies installed with: pnpm.cmd install --frozen-lockfile (295 packages; 295 reused, none downloaded).
+- Build command: pnpm.cmd --filter @fruitboard/desktop tauri build --no-bundle --features analysis-jobs
+- Build result: succeeded; release profile completed in 2m48s.
+- Build completion recorded from executable LastWriteTime: 2026-12-17 09:15:51 -03:00.
+- Toolchains: Node 24.20.0; pnpm 11.25.0; Rust/Cargo 1.98.1 MSVC.
+- CARGO_TARGET_DIR: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable
+- Cache owner for this capture: Codex, Fruitboard PR #562 visual capture session. Exclusive write window ended after the app was closed.
+- Built executable: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable\release\fruitboard-desktop.exe
+- Executable size: 13,029,888 bytes. SHA-256: 28AAA91C5397040AB57F717BC4379BF0489F311D444876B307A5127FC08E9025
+- The executable was launched directly from this build output. No other Fruitboard process was running at launch.
+- The frontend build emitted Vite's advisory that one minified JS chunk exceeds 500 kB; the build still succeeded.
+- Automated tests were not run; this task requested a build and live visual capture.
+
+Storage and cache
+- C: free before inspection: 39.27 GiB.
+- Before the build, storage preflight passed with 38.98 GiB free and a 6 GiB estimated output, leaving 32.98 GiB above the 30 GiB reserve. The empty validation cache passed hardlink isolation.
+- C: free after build and capture: 37.51 GiB.
+- The primary cache C:\Users\guilh\fruitboard\target was not used because preflight found hardlink aliases; it was left untouched.
+- After the build, a read-only preflight found 3,600 regular files in the validation cache and hardlink aliases, so that cache is not currently certified as isolated for another build. No cleanup was performed.
+- Retained compiler output remains at the CARGO_TARGET_DIR above. The installed node_modules and generated apps/client/dist remain ignored in the source worktree for reuse.
+
+Live capture method
+- The screenshots are genuine captures of the running Tauri app's webview client area, using user32.dll window sizing/input and System.Drawing Graphics.CopyFromScreen. No mockup or staged image was used.
+- The monitor ran at 120 DPI (125%). A per-monitor-aware automation thread set each physical client area to the requested PNG dimensions before capture; the PNGs are not cropped from a larger window.
+- Library was opened with the primary Library tab at 1280x800 and with Board's in-page “open library” control at 400x844. Board was opened with its primary tab at 1280x800 and remained selected after resizing to 400x844.
+- The compact captures show the current navigation placement without changing application code. The primary tab navigation is below the initial 400x844 viewport.
+
+Visual review
+- The structural outlines and thin detail strokes appear crisp at both sizes; no obvious blur or double-stroke was visible.
+- No unexpected Library jump was observed: the Library heading appeared at the top of the page after opening it from Board.
+- At 400x844, the Library status value “never” wraps as “neve” followed by “r”. The page content and primary tab navigation continue below the initial viewport.
+- Board shows the empty state (“no projects on the board yet”) for the available empty root.
+- The open Home tab-navigation fix in PR #565 was not changed in this capture.
+
+Branch state at handoff
+- Before this capture commit, t3/capture-main-ui-screenshots pointed to 66919031e959afc5528a422335d2f8cb8ce0b2e3, with two existing capture commits; the branch was 8 commits behind remote main and 2 commits ahead.
+- origin/main was observed at a0358131a0adaabec10124219721996711f52a4e after the build and screenshots were complete. This capture intentionally records the exact requested source HEAD 4a3a0e9b49b1ed7eb46c6f11feaddc15b951a1b1.
+- Existing published capture history is preserved; this task adds only screenshot/provenance evidence and does not merge or rebase main.
+
+PNG evidence (dimensions and SHA-256)
+- library-1280x800.png — 1280x800 — 66,112 bytes — 816244B581595C2CB761C54A5ABE55CFD7D0A3E24050C572F8DFB466072537D2
+- library-400x844.png — 400x844 — 42,097 bytes — F940223A723047CBBD8C31A6524B2BB2D7BC0CAEDD5B92EDCB4BD9AE8B8B631D
+- board-1280x800.png — 1280x800 — 64,158 bytes — F1B6711E8E817F272DB01A3E6C0110C92BD828C99D13982417BA24017448AA1A
+- board-400x844.png — 400x844 — 42,697 bytes — C5DF4FCE8C53B8331AF168123F8E0074354F6084A18AC764FBF24EBA6EC1C20C
