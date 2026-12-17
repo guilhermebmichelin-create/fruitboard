@@ -230,7 +230,7 @@ requests #6–#9. After architecture acceptance, Phase 1 was created as epic #10
 with issues #11–#18; the authoritative scope remains in
 [ROADMAP.md](ROADMAP.md). Phase 1 was accepted on 2026-09-06, epic #10 is
 closed. Phase 2 was accepted with known gaps on 2026-09-14 under epic #33
-(issues #34–#41 and spikes #42 (P0-D) and #43 (P0-E)); Phase 3 FLP
+(issues #34-#41 and spikes #42 (P0-D) and #43 (P0-E)); Phase 3 FLP
 Intelligence is active.
 
 ## Toolchain
@@ -629,15 +629,18 @@ platform-specific assumptions accumulate.
 It runs on every pull request to `main`, on a monthly schedule, and by manual
 dispatch. The single Windows job has read-only repository permission, immutable
 action SHAs, no secrets, and no artifact upload. It first runs the locked
-`packaging-smoke` desktop tests and warning-denied Clippy, then uses
-`pnpm.cmd smoke:windows:foundation:hosted` to exercise package, signature,
+`packaging-smoke` desktop tests and warning-denied Clippy, then runs both hosted
+modes: `pnpm.cmd smoke:windows:foundation:hosted` to exercise package, signature,
 install, native launch/exit, sidecar, data-preservation, reinstall, and uninstall
-behavior, plus `pnpm.cmd smoke:windows:foundation:hosted -AnalysisJobs` for
+behavior, and `pnpm.cmd smoke:windows:foundation:hosted -AnalysisJobs` for
 installed native analysis and snapshot preservation, without claiming an
-interactive desktop. The complete local equivalent is
-`pnpm.cmd smoke:windows:foundation` (optionally with `-AnalysisJobs`), which
+interactive desktop. The default local equivalent is
+`pnpm.cmd smoke:windows:foundation`, which covers the package cycle and
 additionally proves WebView2 inspection, audio capability signals, timings, and
-graceful window close. Of
+graceful window close; it does not create the analysis fixture or check
+`analysisSnapshotPreservedAcrossReinstall`. Run
+`pnpm.cmd smoke:windows:foundation -AnalysisJobs` as well (or that mode alone)
+to reproduce the hosted native-analysis and snapshot-preservation checks. Of
 the ten always-present Foundation CI jobs, all ten plus this smoke are the
 eleven checks required by the working agreement and restored branch
 protection. Owner decision 2026-12-16 (RM-9): `flp-parser-portable` is a
