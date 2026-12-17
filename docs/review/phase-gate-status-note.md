@@ -9,14 +9,37 @@ this note (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-17** against `origin/main` at
-`1c004cef7050f886fd99bf8420c6ca71671f65a6` (PR #558,
-`feat(ui): apply dark-only theme and approved icon set`).
-Earlier baselines: `19398bdb` (#555), `3e74e5ed` (#556), `cbc3c33f` (#546),
+`f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b` (PR #557,
+`docs(pp3): design slice-6 era-profile promotion contract and fixtures`).
+Earlier baselines: `1c004cef` (#558), `19398bdb` (#555), `3e74e5ed` (#556),
+`cbc3c33f` (#546),
 `1860d2b0` (#553), `8c18ec0a` (#554), `c4830299` (#552), `6c877538` (#545),
 `2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547), `4b4df4bc` (#550),
 `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538),
 `9740d7da` (#535, F3 design approved/merged, closing F3), `35ce6c05` (#539),
 `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #557 is docs-only: it adds `docs/review/pp3-slice-6-era-support-design.md`,
+the PP-3 slice-6 era-profile promotion design and fixture preregistration
+following merged #556 scope proposal and owner decisions D1-D7. It records
+the versioned `era-profile-promotion-v1` contract, written per-era checklist
+C1-C14, current unpromoted status for FL 20, FL 21, FL 2024, FL 2025, FL 2026,
+FL 11.5-19 and FL 1-11.4/UNKNOWN, and preregistered genuine era-representative
+fixture requirements under PP-1/PP-2; only the one new document is added, with
+no code, fixture, manifest, CI, privacy-allowlist or existing-doc change. D3
+GUI-expectation equivalence for FL 20/FL 21 is explicitly OPEN with options
+A/B/C and neither era is promoted; the D4 collection check records zero
+`25.2.4.5242` saves and zero `26.1.1.5547` saves among the 2,938 owner files
+(all 455 FL 2025-family saves are `25.1.3.4922`; all 289 FL 2026-family saves
+are `26.1.0.5530`), matching-build acquisition/install is NOT authorized, both
+representatives remain uncollected, and no era profile, fixture or field is
+approved or promoted. The Dots audit correction (comment 7787912337 on #556)
+is adopted in the contract: `extracted` applies to stored and qualified
+numeric and text values, UTF-16LE applies only to text, estimates/defaults
+remain `inferred`, and absent/unqualified values stay
+`unavailable`/`unsupported`. No parser implementation, fixture approval, era
+promotion, experimental-flag change, sample-resolution grant or Phase 3
+acceptance is included; no phase status changed and a merge alone is not owner
+acceptance.
 PR #558 is application code and tests only: it applies the DS-9 dark-only
 theme (`color-scheme: dark` in `packages/ui/src/tokens.css` and
 `apps/client/index.html`, removing the light theme values/fallback), replaces
@@ -49,10 +72,11 @@ ADR-009, PR #549 AU-3 measurement, PR #547/#548/#550/#551 PP-3 slice-1 to
 slice-4 specs, PR #544 PP-4 design, and PR #538 RM-6 license record (P0-C
 legal review pending).
 Phase 7 remains `working-ahead` (entry gate accepted 2026-12-15; no exit
-acceptance), Phase 3 remains accepted with backlog, Phase 6 remains
-`working-ahead` with no checkpoint (#558 is code only and not acceptance), and
-Phase 5 acceptance still waits on the notes implementation landing after
-PR #539's docs-only plan.
+acceptance), Phase 3 remains accepted with backlog (#557 is docs-only
+design/preregistration and status-neutral), Phase 6 remains `working-ahead`
+with no checkpoint (#558 is code only and not acceptance), and Phase 5
+acceptance still waits on the notes implementation landing after PR #539's
+docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -114,7 +138,7 @@ label after `->`; no phase status changed.
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
-| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change) | Phase 3 backlog slices open; RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent | No checkpoint document; RM-1 gate sequence pending |
@@ -132,25 +156,23 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-17 against `origin/main`
-  `1c004cef7050f886fd99bf8420c6ca71671f65a6` (PR #558 merged, application
-  code and tests only: applies the DS-9 dark-only theme in
-  `packages/ui/src/tokens.css` and `apps/client/index.html`, removes the
-  light theme values/fallback, applies the 32 owner-approved control
-  pictograms plus tab/shared shapes and removes `lucide-react`, and updates
-  client/desktop identity assets and the packaged ICO from the #546 DS-8b/DS-8c
-  direction; Gui's personal visual sign-off for the DS-8b app icon and revised
-  DS-8c wordmark and installed WebView2/ICO captures remain pending; keeps the
-  shipped four-tab rectangular navigation and bundled fonts unchanged; no docs
-  changes and no phase status change; a merge alone is not owner acceptance).
-  Also merged since the previous baseline: PR #555
-  `19398bdb362471231f63d18416a6f183029c8cfb` (docs-only: adds
-  `docs/review/plugin-explorer-mvp-implementation-plan-20261216.md`, a draft
-  implementation plan for owner review with seven ordered slices and ten
-  Astra-delegated v1 decisions in Section 6; no app code, migration,
-  dependency, fixture, manifest, existing-doc rewrite, or issue closure; alias
-  merging and saved-reference matching remain undecided; no phase status
-  change). Earlier baselines: `3e74e5ed` (#556 docs-only PP-3 slice-6 scope
-  proposal), `3895d94c` (#531), `e77b7040` (#533), `d62ef5aa` (#534),
+  `f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b` (PR #557 merged, docs-only:
+  adds `docs/review/pp3-slice-6-era-support-design.md` only; records the
+  `era-profile-promotion-v1` contract, per-era checklist C1-C14, all era
+  profiles unpromoted, preregistered fixture requirements, and the Dots audit
+  provenance correction; D3 GUI-expectation equivalence for FL20/FL21 remains
+  OPEN with options A/B/C; D5 first promotion set deferred until fixture gates
+  pass; D4 collection check finds zero `25.2.4.5242` and zero `26.1.1.5547`
+  saves among 2,938 owner files and matching-build acquisition/install is NOT
+  authorized, both representatives uncollected; no parser implementation,
+  fixture approval, era promotion, experimental-flag change,
+  sample-resolution grant, or Phase 3 acceptance; no phase status change; a
+  merge alone is not owner acceptance). Earlier baselines: `1c004cef` (#558
+  application code/tests only: DS-9 dark-only theme and approved custom icon
+  set; Gui visual sign-off for DS-8b/DS-8c and installed captures pending),
+  `19398bdb` (#555 docs-only Plugin Explorer MVP implementation plan),
+  `3e74e5ed` (#556 docs-only PP-3 slice-6 scope proposal), `3895d94c` (#531),
+  `e77b7040` (#533), `d62ef5aa` (#534),
   `b066849f` (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107 annotation),
   `43e1f840` (#541 stale #518 refs + LP-8 decisions), `35ce6c05` (#539 docs-only
   Phase 5 plan), `9740d7da` (#535 F3 design approved/merged, closing F3),
@@ -166,8 +188,8 @@ label after `->`; no phase status changed.
   `8c18ec0a` (#554 docs-only Phase 2 p95 clarification), `1860d2b0` (#553
   docs-only parser license-wording update), `cbc3c33f` (#546 docs-only design
   decisions and DS-7b icon set).
-  PR #556, #555, #546, #553, #554, #552, #543, #547, #550, #548, #551, #544, #538,
-  #535, #539, #541, #536, and #537 are docs-only; PR #549 is measurement
+  PR #557, #556, #555, #546, #553, #554, #552, #543, #547, #550, #548, #551,
+  #544, #538, #535, #539, #541, #536, and #537 are docs-only; PR #549 is measurement
   tooling plus record; PR #545 applies decision docs plus test-expectation
   wording, with no application behavior change; PR #558 is application code
   and tests only (tokens, client/desktop assets and sources, lockfile, and
@@ -207,7 +229,8 @@ label after `->`; no phase status changed.
   targets/curves/placement spec and fixture preregistration, the PP-3
   slice-5 generator names spec and fixture preregistration, the PP-3
   slice-6 era-support scope proposal and its recorded owner decisions D1-D7,
-  the #554
+  the #557 PP-3 slice-6 era-support design and fixture preregistration
+  (`docs/review/pp3-slice-6-era-support-design.md`), the #554
   Phase 2 p95 upper-bound-only clarification across the Phase 2 plan and
   evidence docs, the #553 parser license-wording update in `FLP_PARSER.md`
   and ADR-002, the #546 DS-7b icon set and design-system/visual-guide
@@ -566,6 +589,28 @@ label after `->`; no phase status changed.
     existing-doc rewrite, or issue closure; alias merging and saved-reference
     matching remain undecided; the plan does not accept Phase 3 checkpoint
     item 9 or phase exit; no phase status change.
+  - PP-3 slice-6 era-profile promotion design and fixture preregistration: #557
+    `f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b`
+    (`docs(pp3): design slice-6 era-profile promotion contract and fixtures`)
+    adds `docs/review/pp3-slice-6-era-support-design.md` only; docs-only
+    design/preregistration following #556 D1-D7: the versioned
+    `era-profile-promotion-v1` contract, written per-era checklist C1-C14,
+    all era profiles unpromoted (FL 20, FL 21, FL 2024, FL 2025, FL 2026,
+    FL 11.5-19, FL 1-11.4/UNKNOWN), prerequisite genuine era-representative
+    fixture requirements under PP-1/PP-2, and the Dots audit correction
+    (`extracted` applies to stored and qualified numeric and text values;
+    UTF-16LE applies only to text; estimates/defaults remain `inferred`;
+    absent/unqualified values stay without a value). D3 GUI-expectation
+    equivalence for FL 20/FL 21 is explicitly OPEN with options A/B/C; D5
+    first promotion set remains deferred until fixture gates pass; the D4
+    collection check records zero `25.2.4.5242` and zero `26.1.1.5547` saves
+    among the 2,938 owner `.flp` files (all 455 FL 2025-family saves are
+    `25.1.3.4922`; all 289 FL 2026-family saves are `26.1.0.5530`),
+    matching-build acquisition/install is NOT authorized, and both
+    representatives remain uncollected; zero FL 22/FL 23 saves exist (no
+    fabricated slots). No parser implementation, fixture approval, era
+    promotion, experimental-flag change, sample-resolution grant, or Phase 3
+    acceptance; no phase status change.
 - **Accepted (2026-12-16 owner decisions, recorded here):**
   - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
     framing (generic event walker + era detection, fail soft on unknown
@@ -646,11 +691,18 @@ label after `->`; no phase status changed.
     use" with FL20-23 coverage approved (`owner-open-questions-20261215.md:1159`;
     `owner-decisions-20261216.md:245-248`), while PR #556 D4 (2026-12-16
     20:28 BRT) records "FL 22/FL 23 remain FL 21 saves; no fabricated slots"
-    and no FL22/FL23 fixture slot is invented. The inventory saved-version
-    recheck remains the named follow-up in C7. Era inventory 2026-12-16:
-    **2,938 owner `.flp` files, FL21 853** (inventory thread `mcp:2ecbebc9`).
-    His old `.flp` files can serve as fixtures; parser tests need only the
-    file, no old FL install; he will **NOT** install old FL versions.
+    and no FL22/FL23 fixture slot is invented. **Saved-version recheck
+    recorded by #557 (`f4921ddf`, 2026-12-17 06:51 BRT) section 5:** the
+    2,938-file inventory was checked by exact saved-version event; zero
+    FL 22/FL 23 saves exist, zero `25.2.4.5242` saves (455 FL 2025-family
+    saves all `25.1.3.4922`), and zero `26.1.1.5547` saves (289 FL 2026-family
+    saves all `26.1.0.5530`). D4 matching-build acquisition/install is NOT
+    authorized, both pending representatives stay uncollected, FL 20/FL 21
+    stay unpromoted pending D3 GUI-expectation equivalence (OPEN), and the
+    era inventory 2026-12-16 remains **2,938 owner `.flp` files, FL21 853**
+    (inventory thread `mcp:2ecbebc9`). His old `.flp` files can serve as
+    fixtures; parser tests need only the file, no old FL install; he will
+    **NOT** install old FL versions.
   - **PP-3 - DECIDED (2026-12-16; slice order decided 11:47 BRT voice
     call):** follow the doc recommendation - tie to the Phase 3 exit decision
     (already taken in RM-2: deferrals stay as Phase 3 backlog slices) and
@@ -702,8 +754,21 @@ label after `->`; no phase status changed.
     under PP-5; records owner decisions D1-D7 at 20:28 BRT; D3 GUI-expectation
     equivalence still open; D5 first promotion set deferred until fixture
     gates pass; no parser implementation, no new fixture approval, no era
-    promotion, no sample-resolution grant, no Phase 3 acceptance). Phase 3
-    status is unchanged.
+    promotion, no sample-resolution grant, no Phase 3 acceptance). **Slice-6
+    era-profile promotion design and fixture preregistration merged 2026-12-17
+    (06:51 BRT) via PR #557**
+    `f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b`: adds
+    `docs/review/pp3-slice-6-era-support-design.md` (design/preregistration
+    only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era
+    profiles unpromoted, PP-1/PP-2 fixture requirements, Dots audit correction
+    on `extracted` numeric/text provenance; D3 GUI-expectation equivalence for
+    FL 20/FL 21 remains OPEN with options A/B/C; D5 first promotion set
+    pending fixture gates; D4 collection check finds zero `25.2.4.5242` and
+    zero `26.1.1.5547` saves among the 2,938 owner files, matching-build
+    acquisition/install NOT authorized, both representatives uncollected; no
+    parser implementation, fixture approval, era promotion, experimental-flag
+    change, sample-resolution grant, or Phase 3 acceptance). Phase 3 status
+    is unchanged.
   - **PP-4 - DECIDED (2026-12-16):** the owner wants **installed-plugin
     discovery**. This **overrides** the doc recommendation to keep exact
     saved-reference groups. Constraints that still stand: `SECURITY.md`
@@ -734,7 +799,10 @@ label after `->`; no phase status changed.
     a value is shown; keep manual data visually distinct from extracted and
     **never put an extracted seal on an inference**. Block 7 (Parser) is now
     complete.
-- **Missing/blocking:** Phase 3 backlog slices open; RM-6 license is recorded
+- **Missing/blocking:** Phase 3 backlog slices open (PP-3 slice-6 D3
+  GUI-expectation equivalence for FL20/FL21 open; `25.2.4.5242` and
+  `26.1.1.5547` representatives uncollected, matching-build
+  acquisition/install not authorized); RM-6 license is recorded
   on main via merged PR #538 `54df8bda` (LICENSE/LICENSE_INTENT/ROADMAP docs),
   and P0-C legal review remains pending before any public binary/installer;
   RM-5 first-run guided setup implementation pending; quiet-host resource
@@ -1795,7 +1863,7 @@ role tokens and the light theme values/fallback removed;
 `color-scheme`. No open code follow-up remains for DS-9 tokens; the merge
 is not Phase 6 acceptance, and installed captures remain pending.
 
-### C7. PP-2 era premise: FL22/FL23 saves (clarified by #556 D4; historical #545 wording retained)
+### C7. PP-2 era premise: FL22/FL23 saves (clarified by #556 D4; saved-version recheck recorded by #557 section 5; historical #545 wording retained)
 
 `owner-open-questions-20261215.md:1159` (PR #545 `6c877538` annotation):
 
@@ -1825,11 +1893,20 @@ older "FL20, FL21, FL22, FL23 in use" wording remains retained as
 historical record. The agreed PP-2 core is unchanged (older FL versions
 matter; do not guess pre-11.5 encoding; collect 25.2.4.5242 and 26.1.1.5547
 before promoting their eras; existing files may serve as fixtures; no old FL
-install). **Named follow-up `PP-2 era-label reconciliation`:** recheck the
-2,938-file inventory by saved-version string rather than filename/era
-shorthand before any fixture plan or era promotion relies on an FL22/FL23
-era; do not invent an FL22/FL23 fixture slot. Until then, cite the
-clarification and #556 D4 wherever the era list matters.
+install). **Saved-version follow-up `PP-2 era-label reconciliation` completed
+by merged PR #557 (`f4921ddf`) design section 5:** the existing 2026-12-16
+inventory of 2,938 valid owner `.flp` files was checked by exact saved-version
+event (not filename/era shorthand): 632 `20.0.1.451`; 557 `21.2.2.3914` plus
+296 `21.2.3.4004` (FL21 853); 675 `24.1.0.4225`; 455 `25.1.3.4922`; 0
+`25.2.4.5242`; 289 `26.1.0.5530`; 0 `26.1.1.5547`; 34 `12.1.2`. Zero FL22/
+FL23 saved versions exist and no FL22/FL23 fixture slot is fabricated. The
+D4 check for the two pending representatives is complete with a negative
+result: all 455 FL 2025-family saves are `25.1.3.4922`, all 289 FL 2026-family
+saves are `26.1.0.5530`, matching-build acquisition/install is NOT authorized,
+and both representatives remain uncollected/unpromoted. Cite #556 D4 and #557
+section 5 wherever the era list matters; FL 20/FL 21 remain unpromoted pending
+the still-OPEN D3 GUI-expectation equivalence decision (options A/B/C in #557
+section 4).
 
 ### C8. DS-8b/DS-8c visual sign-off gate and packaging hold vs merged #558 code (`[OWNER DECISION PENDING]`)
 
@@ -2297,11 +2374,16 @@ repository docs):**
     (`owner-open-questions-20261215.md:1159`;
     `owner-decisions-20261216.md:245-248`), while PR #556 D4 (2026-12-16
     20:28 BRT) records "FL 22/FL 23 remain FL 21 saves; no fabricated slots"
-    and no FL22/FL23 fixture slot is invented. Inventory saved-version
-    recheck remains the named follow-up in C7. Era inventory 2026-12-16:
-    2,938 owner `.flp` files, FL21 853 (inventory thread `mcp:2ecbebc9`);
-    his old `.flp` files can serve as fixtures; parser tests need only the
-    file, no old FL install; he will NOT install old FL versions.
+    and no FL22/FL23 fixture slot is invented. **Saved-version recheck
+    recorded by #557 (`f4921ddf`, 2026-12-17 06:51 BRT) section 5:** 2,938
+    inventory files checked by exact saved-version event; zero FL22/FL23
+    saves, zero `25.2.4.5242` saves (all 455 FL 2025-family saves
+    `25.1.3.4922`), zero `26.1.1.5547` saves (all 289 FL 2026-family saves
+    `26.1.0.5530`); acquisition/install NOT authorized, both representatives
+    uncollected, FL20/21 unpromoted pending D3 (OPEN). Era inventory
+    2026-12-16: 2,938 owner `.flp` files, FL21 853 (inventory thread
+    `mcp:2ecbebc9`); his old `.flp` files can serve as fixtures; parser tests
+    need only the file, no old FL install; he will NOT install old FL versions.
 60. PP-3 remaining FLP field prioritization: **DECIDED (2026-12-16; slice
     order 11:47 BRT voice call).** Follow the doc recommendation - tie to the
     Phase 3 exit decision (already taken in RM-2: deferrals stay as Phase 3
@@ -2339,6 +2421,19 @@ repository docs):**
     equivalence open; D5 first promotion set deferred until fixture gates
     pass; no parser implementation, no new fixture approval, no era promotion,
     no sample-resolution grant, no Phase 3 acceptance; no phase status change).
+    **Slice-6 era-profile promotion design and fixture preregistration merged
+    2026-12-17 (06:51 BRT) via PR #557**
+    `f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b` adds
+    `docs/review/pp3-slice-6-era-support-design.md` (design/preregistration
+    only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era
+    profiles unpromoted, PP-1/PP-2 fixture requirements, Dots audit correction
+    on `extracted` numeric/text provenance; D3 GUI-expectation equivalence for
+    FL20/FL21 OPEN with options A/B/C; D5 first promotion set pending fixture
+    gates; D4 collection check finds zero `25.2.4.5242` and zero `26.1.1.5547`
+    saves among 2,938 owner files, matching-build acquisition/install NOT
+    authorized, both representatives uncollected; no parser implementation,
+    fixture approval, era promotion, experimental-flag change,
+    sample-resolution grant, or Phase 3 acceptance; no phase status change).
 61. PP-4 plugin identity: **DECIDED (2026-12-16).** The owner wants
     **installed-plugin discovery**, overriding the doc recommendation to keep
     exact saved-reference groups. Constraints that still stand: `SECURITY.md`
@@ -2529,7 +2624,16 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #558 is merged
+**Implementation status (not done in this note):** PR #557 is merged
+(`f4921ddf`, 2026-12-17 06:51 BRT), docs-only: adds the PP-3 slice-6
+era-profile promotion design and fixture preregistration; records the
+`era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles
+unpromoted, D3 FL20/FL21 GUI-expectation equivalence OPEN, D5 pending
+fixture gates, D4 collection check zero pending representatives with
+matching-build acquisition/install NOT authorized, and the Dots audit
+provenance correction; no parser implementation, fixture approval, era
+promotion, experimental-flag change, sample-resolution grant or Phase 3
+acceptance; no phase status change. PR #558 is merged
 (`1c004cef`, 2026-12-17 01:18 BRT), application code and tests only: it
 applies the DS-9 dark-only theme and the 32 owner-approved custom icon set in
 app code, updates client/desktop identity assets and the packaged ICO pending
@@ -2581,10 +2685,13 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    saves exist - Image-Line skipped those numbers 21 -> 2024, projects from
    that period are FL21 saves; PR #545 records older "FL20, FL21, FL22, FL23
    in use" / FL20-23 coverage approved; PR #556 D4 records "FL 22/FL 23
-   remain FL 21 saves; no fabricated slots"; inventory saved-version recheck
-   remains follow-up; era inventory 2026-12-16: 2,938 owner .flp files, FL21
-   853 via `mcp:2ecbebc9`; old .flp files may serve as fixtures; no old FL
-   install); PP-3 decided field slice order (1 automation
+   remain FL 21 saves; no fabricated slots"; PR #557 design section 5 records
+   the saved-version recheck of the 2,938 owner .flp files: zero FL22/FL23
+   saves, zero 25.2.4.5242 saves, zero 26.1.1.5547 saves, acquisition/install
+   NOT authorized, both representatives uncollected; D3 GUI-expectation
+   equivalence for FL20/FL21 remains OPEN; era inventory 2026-12-16: 2,938
+   owner .flp files, FL21 853 via `mcp:2ecbebc9`; old .flp files may serve as
+   fixtures; no old FL install); PP-3 decided field slice order (1 automation
    targets/curves/placement, 2 MIDI summaries, 3 mixer
    effects/routing/nested plugins, 4 richer arrangements/duration, 5
    generator names for other eras; order does not matter; PP-3 slice-1
@@ -2604,7 +2711,17 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    (scope proposal + owner decisions D1-D7; era support only, sample
    resolution deferred; D3 GUI-expectation equivalence and D5 first
    promotion set choice remain open; no implementation, fixture approval, era
-   promotion, sample-resolution grant, or Phase 3 acceptance)); PP-4 decided wants
+   promotion, sample-resolution grant, or Phase 3 acceptance); PP-3 slice-6
+   era-profile promotion design and fixture preregistration merged via PR #557
+   `f4921ddf` (docs-only design: era-profile-promotion-v1 contract, C1-C14
+   checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements,
+   Dots audit provenance correction; D3 GUI-expectation equivalence for
+   FL20/FL21 remains OPEN; D5 first promotion set pending fixture gates; D4
+   collection check found zero 25.2.4.5242 and zero 26.1.1.5547 saves among
+   2,938 owner files, matching-build acquisition/install NOT authorized, both
+   representatives uncollected; no implementation, fixture approval, era
+   promotion, experimental-flag change, sample-resolution grant, or Phase 3
+   acceptance; no phase status change)); PP-4 decided wants
    installed-plugin discovery, inventory-based without loading VST/native
    DLLs, separate reviewed normalization/inventory design; its design record
    merged via PR #544 `51f29858` (design only; alias merging still NOT
@@ -2630,10 +2747,13 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    content scope = Drive-synced subset refining SP-4; block 8 complete; next
    block 9 DS-1), and Phase 3 backlog execution (slice-1..5 specs and fixture
    preregistrations merged, implementation pending; PP-3 slice-6 era-support
-   scope proposal merged via PR #556 `3e74e5ed` with owner decisions D1-D7;
-   sample resolution deferred; older-FL inventory recorded 2026-12-16: 2,938
-   owner .flp files, FL21 853); RM-3 additional budget items and proposed
-   split/homes.
+   scope proposal merged via PR #556 `3e74e5ed` with owner decisions D1-D7,
+   and its era-profile promotion design/fixture preregistration merged via
+   PR #557 `f4921ddf` (all era profiles unpromoted; D3 GUI-expectation
+   equivalence for FL20/FL21 OPEN; D4 collection check zero pending
+   representatives and acquisition/install NOT authorized); sample resolution
+   deferred; older-FL inventory recorded 2026-12-16: 2,938 owner .flp files,
+   FL21 853); RM-3 additional budget items and proposed split/homes.
 4. Phase 5 acceptance held pending the notes improvements pulled into scope by
    RM-10 (rich formatting, FTS inside notes, note revision history, journal
    delete); PR #539 docs-only improvement plan is merged 2026-12-16
@@ -2726,8 +2846,11 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    says FL20/FL21 era coverage approved and no FL22/FL23 saves exist -
    Image-Line skipped those numbers 21 -> 2024; PR #545 records older "FL20,
    FL21, FL22, FL23 in use" / FL20-23 approved; PR #556 D4 records "FL 22/FL
-   23 remain FL 21 saves; no fabricated slots"; inventory saved-version
-   recheck remains follow-up; era inventory 2026-12-16:
+   23 remain FL 21 saves; no fabricated slots"; PR #557 design section 5
+   records the saved-version recheck of the 2,938 owner files: zero FL22/FL23
+   saves, zero 25.2.4.5242 saves, zero 26.1.1.5547 saves, acquisition/install
+   NOT authorized, both representatives uncollected; D3 GUI-expectation
+   equivalence for FL20/FL21 remains OPEN; era inventory 2026-12-16:
    2,938 owner .flp files, FL21 853; old .flp fixtures allowed, no old FL
    install; item 59); PP-3 slice order decided (automation,
    MIDI, mixer effects/routing/nested plugins, arrangements/duration,
@@ -2741,7 +2864,13 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    merged via PR #552 `c4830299`; slice-6 era-support scope proposal merged
    via PR #556 `3e74e5ed` (owner decisions D1-D7; era support only, sample
    resolution deferred; no implementation/fixture approval/era promotion);
-   item 60). No walkthrough loose ends remain.
+   slice-6 era-profile promotion design/fixture preregistration merged via
+   PR #557 `f4921ddf` (era-profile-promotion-v1 contract, C1-C14 checklist,
+   all era profiles unpromoted; D3 FL20/FL21 GUI-expectation equivalence
+   OPEN; D5 first promotion set pending; D4 representatives uncollected and
+   acquisition/install NOT authorized; Dots audit provenance correction; no
+   implementation/fixture approval/era promotion); item 60). No walkthrough
+   loose ends remain.
    RL-1 deferred to Astra (Releases tab placement/design; item 36);
    RL-2a decided first
    slice title + kind only (item 37); RL-2b decided plain-text release notes
