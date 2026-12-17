@@ -2,6 +2,13 @@
 
 Owner review · 2026-12-14 · drawing 001 · fb-01
 
+**Revision 004 · 2026-12-17 · proposed for Gui's review.** The
+[material tokens](#31-surfaces-and-signals), [key states](#43-every-pressable-face)
+and [application inventory](../review/visual-unification-guide/README.md#surface-migration)
+replace earlier paint instructions, including the HTML specimens and
+historical checklist. Keep the interaction, copy and evidence contracts.
+This is a design change only. The captured build still uses #562 hairlines.
+
 **Revision 003 / 2026-12-16.** Gui's owner decisions and the design definitions
 delegated to Astra appear beside the original proposals. Dated text takes
 precedence. It describes the target, without claiming implementation or phase
@@ -12,7 +19,7 @@ and [drawing review](fruitboard-visual-reference.html#review).
 dark only. The black workspace replaces the earlier light proposal. There is
 no light mode, theme selector or automatic switch. Use a single contour in
 every element. Give a restrained
-Teenage Engineering instrument face a measured blueprint edge and a projected
+Teenage Engineering instrument face measured blueprint alignment and a projected
 3D wireframe return. Never split these into layers, finishes or modes.
 Rectangular tabs only, custom drawings only, no emoji. All app-authored copy,
 including spoken messages, is English. Preserve user text and system forced colors.
@@ -38,7 +45,7 @@ This sheet specifies the proposed design. Feature status follows the supplied br
 
 ## 1. One object, two distances
 
-From across the desk, see a black instrument with a row of colored index tabs, one orange action and a clear tempo reading. Up close, see how it was built. A cut corner exposes a solid side wall. A dashed edge shows where the wall ends. A fine rule connects a reading to the part it describes.
+From across the desk, see a black instrument with a row of colored index tabs, one ivory action and a clear tempo reading. Up close, see how it was built. A cut corner exposes a solid side wall. Aligned readings and matching figure numbers connect each value to the part it describes.
 
 Draw each element once. Teenage Engineering supplies the scale and restraint, technical drawing supplies the labels and evidence, and a flat wireframe prism supplies depth. All three belong to the same object. No finish picker, wireframe mode, perspective or rotary controls.
 
@@ -54,69 +61,100 @@ This example shows the reading order. On screen, each value carries its §8.6 se
 
 In Library, align readings vertically so the eye can follow one column down the list. Open a row and its strip becomes the head of the drawing. The tempo enlarges. The three counts become an index into the detail sections. Return to the same row, keyboard focus, filter and scroll position. On a narrow card, wrap whole value-and-seal pairs below the name in the same order.
 
-On detail only, print the destination figure above each count. Hover or focus `18 ch` and a 1 px construction line joins it to `fig. 02b`. Activate it to bring the channels into view and focus their heading. Pair patterns with 02c and inserts with 02e. When a route would cross text or leave the viewport, highlight the matching figure numbers instead. Use shallow key geometry for these links. Keep the Library row a single target.
+On detail only, print the destination figure above each count. Hover or focus `18 ch` and highlight its number and `fig. 02b` together. Activate it to bring the channels into view and focus their heading. Pair patterns with 02c and inserts with 02e. Use shallow key geometry for these links. Keep the Library row a single target.
 
 **Design test.** Cover the project name. The real readings, missing-file status and saved pattern should still help someone recognize the track. Never generate decorative waveforms or plausible project numbers to fill space.
 
 ## 2. Drawing language
 
-| Mark | Meaning and placement |
-| --- | --- |
-| Solid data edge | A value read directly from the file. Pair with `extracted`. |
-| Dashed data edge | A derived value or temporary preview. Pair with `inferred`. |
-| Open space and `unverified` | Evidence is missing. Never substitute zero. |
-| Fine dashed line | Construction, hidden edge, projection or leader. Keep it off the data baseline. |
-| Ticked dimension | A measured extent with a number and unit. Use time, bars or counts for projects and pixels for specimens. |
-| Figure number | Reading order within the drawing. Cut the label through the top rule on a patch of the local surface. |
-| Colored fin | Identifies a destination. A stage marker identifies a Board lane. Neither proves a fact. |
-
-**Callouts.** Use one 1 px dashed leader per part, a 45° elbow and a 2 px anchor dot on the part. Set the label in 10 px mono, secondary ink on panels and construction ink on black drawings. If the line crosses other drawing detail, use a 1.5 px outlined box with a 4 px chamfer and 4 × 8 px padding. Name a real part or reading. Keep leaders clear of type and each other.
+Align labels, units and figure numbers on the same 4px grid. In the app
+use adjacency and matching emphasis for callouts, solid destination fins
+and stage blocks for identity, and written provenance per §8.6. Omit
+ornamental construction marks. Use actual measured extents, time or counts
+only where supported by data. Dimension lines and exploded views belong
+to documentation specimens.
 
 **Title block.** Put the figure number at top left and the drawing identity at top right. Use 10 px mono. A full drawing can read `fig. 02 · night bus`, `no. 001 · fb-01`, `scale 1:1 · unit: bars`, `rev. 2026-12-14`. State a scale only when the drawing supports it. Small sections need only their figure and name.
 
 ## 3. Color and material
 
-Use role tokens throughout. Matte controls sit on black. Raise panels and key faces with small steps in brightness and distinguish technical figures with their grid. No gradient, gloss, grain, glass, translucent control or blurred control shadow.
+Use role tokens throughout. Place matte controls on dark planes and reserve black drawing areas for measured data. No gradient, gloss, grain, glass, translucent control or blurred control shadow.
 
 ### 3.1 Surfaces and signals
 
-**DS-8a and DS-9 / 2026-12-16.** Use the six fins in §7.1 across cards,
-filters and Detail. Preserve the five Board fills in §3.2. Thin lines need
-brighter versions of those hues at small sizes. See §6 for the icon palette.
+**Proposed token specification · 2026-12-17.** Gui's “remove all white lines” covers **all decorative lines, not focus
+indicators**. Remove the drawn perimeter, seam, divider and highlight in
+every app state, including faint, dashed, tinted and animated versions.
+Do not substitute a darker stroke. Keep text, functional icon paths, actual
+data marks, the caret, accessible link cues and system accessibility paint.
+The [surface inventory](../review/visual-unification-guide/README.md#surface-migration)
+maps these roles to the application. This revision governs app paint even
+where older specimens show rules, grids, light edges or orange keys.
+
+#### Opaque dark planes
+
+Use these sRGB values in the one dark theme. A step names a purpose.
+Skip steps where there is no corresponding container. Never lighten
+recursively or mix transparent white over an unknown parent.
+
+| Plane | Shared token and alias | Before (#565) | Target and use |
+| --- | --- | --- | --- |
+| 0 | `--enclosure`, `--color-canvas`, `--drawing` | `#000000` | `#000000` outside the work area, gutters and real data figures |
+| 1 | `--inset`, `--color-surface-subtle`, `--color-sidebar-raised` | `#0b0b0d` | `#0b0b0d` wells, lanes and recessed readouts |
+| 1 | `--color-sidebar` | `#000000` | `#0b0b0d` desktop rail and compact header |
+| 2 | `--surface`, `--color-surface` | `#141416` | `#141416` scrolling screen and heading |
+| 3 | `--panel` | No distinct role, often `#141416` | `#1a1a1d` grouped tools, sections and state panels |
+| 4 | `--card`, `--face` | No card role, neutral face `#202023` | `#202023` cards, rows, menus and resting tabs |
+| 5 | `--color-surface-strong`, `--tab-current` | `#353538`, no current face role | `#353538` current or hovered tab, passive tag, hovered row or drop target |
+
+**Placement.** Light text on these planes uses `--ink #f0f0ea` or
+`--secondary #b9b9b0`. The steps provide grouping only. Place enabled
+buttons, fields, switches and tracks on planes 0–4. Keep their parent
+plane steady during row hover, including a padded recess on plane 4 if
+needed. Plane 5 is too light for the slate control boundary. Use a 4px
+grid, 8px within a group, 12px between cards, 16px panel padding and
+20px between sections. Compact layouts can use 12px padding and 16px
+section gaps. Count each gap once. A plain heading and aligned labels
+separate related content inside one plane. Avoid nested identical boxes.
+
+#### Stroke retirement and retained color
+
+All pixel equivalents here assume a 16px root. Specify lengths in rem.
+
+| Role | Before (#562 through #565) | Target |
+| --- | --- | --- |
+| `--border-width-outline`, `--border-width-standard` | `0.0625rem` (1px) each | 0 each for application chrome |
+| `--border-width-division`, `--border-width-guide` | `0.03125rem` (0.5px) each | 0 each, including pseudo-elements |
+| `--seam`, `--color-border`, `--color-border-strong`, `--color-danger-border` | `#353538`, `#353538`, `#b9b9b0`, `#ff8278` | Retire decorative use. No painted border. Keep the underlying colors for fills, text and signals |
+| `--wall`, `--top`, `--action-wall`, `--action-top`, `--action-hover-top`, `--reverse-wall`, `--reverse-top` | `#45454b`, `#606067`, `#c34b1b`, `#ffab85`, `#ffc8ad`, `#000000`, `#b9b9b0` | Unbind from controls. No highlight, edge shadow, side stroke or full-width bottom strip |
+| `--shadow-small`, `--shadow-medium`, `--shadow-navigation` | none | none, including local decorative inset shadows |
+| `--focus` / `--color-focus`, `--focus-outline-width`, `--focus-outline-offset` | `#9dceff`, `0.1875rem`, `0.125rem` | Unchanged, independent of all four widths above |
+
+Move functional consumers off shared decorative widths **before** zeroing
+them. Audit literal lengths, SVGs, masks, pseudo-elements, images and
+component overrides too. Keep necessary forced-color boundaries on their
+own system rules. A token-only substitution leaves visible joints and can
+erase controls in high contrast.
+
+**DS-8a stays intact.** No identity color, icon path, stroke weight, stage
+fill, fin or signal changes. New neutrals below are material roles.
+`--action`, `--action-text` and `--working` stay `#ff804d` for emphasis,
+readings and status. Remove orange as a button background. Keep
+`--on-accent #101012` on light faces, `--reverse #f0f0ea` available for
+existing readings and `--present #50daa0` for confirmed presence. Use
+the destination assignments in §7.1, `--nav-project #50daa0` for the
+existing Project tab while present, §3.2 for Board and §6 for glyphs.
 
 | Role | Assignment | Required second cue |
 | --- | --- | --- |
 | Release, album membership | `--nav-releases #b7aaff` | Sleeve or album flag and album name |
-| Genre, ordinary tag, custom stage, artwork frame | Inset and secondary ink, custom stage marker `#9a9a94` | Labeled group, text and ink perimeter. Keep cover pixels unmodified. |
+| Genre, ordinary tag, custom stage, artwork frame | Inset and secondary ink, custom stage marker `#9a9a94` | Labeled group, text and solid marker. Keep cover pixels unmodified. |
 | Note, automation, mixer on panels | `--color-note #b7aaff`, `--color-automation #ff99c6`, `--color-mixer #8dbbff` | Labeled marks. For technical figures use §3.3. |
-| Audio, timeline and analytics | Ink tracks, Library blue for measured position, action for the primary key | Elapsed time, date and event kind, or value with unit. No genre rainbow. |
-| Suggested, confirmed, unavailable | Warning, presence, missing for proven absence only | Words and outlined markers. Offline is neutral. Readiness and file presence stay separate. |
+| Audio, timeline and analytics | Ink tracks, Library blue for measured position, ivory for the primary key | Elapsed time, date and event kind, or value with unit. No genre rainbow. |
+| Suggested, confirmed, unavailable | Warning, presence, missing for proven absence only | Words and filled markers. Offline is neutral. Readiness and file presence stay separate. |
 | Warning and error copy | `#f2b705` and `#ff8278` on surface | Named condition and recovery action |
 
-**Contrast check.** Opaque sRGB ratios are 18.36:1 for ink on black, 8.23:1
-for secondary on a key, 7.65:1 for dark type on orange and 5.74:1 for the
-grey Plugin fin on a key. A 2px dark gap separates bright faces from the
-3px focus ring (12.71:1 on black). Use Highlight in forced colors. Seams
-are decorative. Use ink or secondary for essential boundaries. Verify actual
-adjacent pairs at render time, including 4.5:1 for text and 3:1 for meaningful
-edges and graphics.
-
-| Token | Value | Use |
-| --- | --- | --- |
-| `--enclosure` / `--seam` | `#000000` / `#353538` | Frame and 1 px module joints |
-| `--surface` / `--inset` | `#141416` / `#0b0b0d` | Working plane and recessed fields |
-| `--face` / `--wall` / `--top` | `#202023` / `#45454b` / `#606067` | Neutral key prism |
-| `--ink` / `--secondary` | `#f0f0ea` / `#b9b9b0` | Text, structure and secondary copy |
-| `--on-accent` | `#101012` | Labels and glyphs on orange, yellow and reverse faces |
-| `--action` / `--action-wall` / `--action-top` | `#ff804d` / `#c34b1b` / `#ffab85` | Primary face, wall and top |
-| `--nav-library` / `--focus` | `#8dbbff` / `#9dceff` | Library fin and keyboard focus |
-| `--nav-home` / `--present` | `#50daa0` | Home fin and confirmed presence |
-| `--nav-board` / `--working` | `#ff804d` | Board fin and work in progress |
-| `--nav-plugins` | `#9a9a94` | Plugins fin |
-| `--warning` / `--missing` | `#f2b705` / `#ff8278` | Concept or warning fill and missing markers |
-| `--reverse` / `--reverse-wall` / `--reverse-top` | `#f0f0ea` / `#000000` / `#b9b9b0` | Selected key or transport face, wall and top |
-
-Use light ink on dark faces and `--on-accent` on bright faces. Pair every status color with words or a distinct mark. Keep small missing counts in ink next to a red mark.
+Use the [contrast budget](#ds-10-and-a11y-13-contrast-budget) for placement.
 
 ### 3.2 Board stages
 
@@ -128,7 +166,7 @@ Use light ink on dark faces and `--on-accent` on bright faces. Pair every status
 | Mix | `--stage-mix` | `#35d07f` |
 | Finalized | `--stage-finalized` | `#b7aaff` |
 
-Use the color on the lane edge and its marker. Keep the name in ink. Sketch and Mix have their own values even where a navigation color looks similar.
+Use the color on a solid block beside the lane name. Keep the name in ink. Sketch and Mix have their own values even where a navigation color looks similar.
 
 ### 3.3 Black drawing surfaces
 
@@ -140,52 +178,118 @@ Use the color on the lane edge and its marker. Keep the name in ink. Sketch and 
 | `--playlist` / `--rack` / `--mixer` | `#2fbf82` / `#8dbbff` / `#ff804d` | Project linework |
 | `--display` / `--phosphor` | `#101010` / `#7fd08a` | Recessed readout table only |
 
-Confine the NERV console language to technical drawings. Use mono readings, horizontal scanlines at 6% behind the marks, a 28 px white grid at 5.5% and 1 px construction guides in drawing ink at 45%, dash pattern `4 5`. Cyan marks construction only. Put yellow figure numbers beside orange titles on black.
+Keep real readings and meaningful marks on black, with yellow figure
+numbers beside orange titles. No decorative grid, scanlines or guide strokes.
 
 ## 4. Construction and motion
 
 ### 4.1 Frame
 
-Use a 4 px spacing grid with steps 4, 8, 12, 16, 20, 24, 28, 32, 40, 48 and 64. Use 2 px structural outlines, 1.5 px secondary divisions and 1 px drawing guides. Related sections share one outline and one internal rule. Use dashed 1.5 px construction dividers for fact cells, detail sections and Board lanes.
+Use a 4 px spacing grid with steps 4, 8, 12, 16, 20, 24, 28, 32, 40, 48 and 64. Use §3.1 gaps and opaque planes for all grouping.
 
-Corner radii are 26 px for the enclosure, 14 for the bezel, 7 for the inner screen, 13 for joined panels, 11 for the scan and root housings, 10 for cards and black figures, 9 for inputs, 5 for tracks and steps, 4 for seals and 2 for meter segments. Cut pressable corners by 4 px. Round only passive pills, LEDs and the sliding root switch fully.
+Corner radii are 26 px for the enclosure, 14 for the bezel, 7 for the inner screen, 13 for joined panels, 11 for the scan and root housings, 10 for cards and black figures, 9 for inputs, 5 for tracks and steps, 4 for seals and 2 for meter segments. See §4.3 for pressable corners. Round only passive pills, LEDs and the sliding root switch fully.
 
 ### 4.2 Dimensions that fit
 
-Keep construction dimensions in specimens and real project measurements in drawings. A button in the app never grows a ruler on hover.
+These dimension rules apply only to documentation. Keep construction dimensions in specimens and real project measurements in drawings. A button in the app never grows a ruler on hover.
 
 1. Project both measured endpoints outward with perpendicular 1 px dashed extension lines at 55% opacity. Leave a 4 px break at the object. Extend each line 2 px past the dimension rule.
 2. Put the 1 px dashed rule outside the entire painted object, including maximum travel, wall, shadow and focus ring. Start its centerline at least 8 px beyond that envelope. Center a perpendicular 3 px tick at each end.
-3. Center a 10 px mono label in a break in the rule with 4 px clear on each side. If it cannot fit between ticks, keep the ticks at true scale and extend a leader to the label beyond the nearer end. For a 3 px wall, the label always goes outside.
+3. Center a 10 px mono label in a break in the rule with 4 px clear on each side. If it cannot fit between ticks, keep the ticks at true scale and extend a leader to the label beyond the nearer end. For a 3 px facet, the label always goes outside.
 4. Reserve layout space for the union of extensions, strokes, ticks, leader and actual text bounds, plus 4 px on every side. Keep at least 4 px between text and object. Shift the rule farther out as needed. Expand the figure or move the annotation to a free edge before clipping. Include this space in the SVG viewBox and parent layout.
 
-Check all four edges at enlarged text size. The `3 px` label measures the resting wall. A live specimen showing a 4 px hover wall must read `4 px`.
+Check all four edges at enlarged text size. Label the 2px resting facet and 3px hover facet by their actual depth.
 
 ### 4.3 Every pressable face
 
-Draw the face, a solid down-right wall and a narrow up-left top with flat paths or pseudo-elements. Bind `--prism-face`, `--prism-side` and `--prism-top` to a §3.1 triplet. Set `--prism-extrude` to the current wall depth. Clip the white 55% dashed 1 px hidden edge to the wall. Mark the four cuts with 2 px ink dots at 60% on full-size faces. Omit dots on shallow and compact faces. All shadows are hard ink offsets with zero blur.
+**Revision 004 · 2026-12-17.** A key has one matte face, a measured
+corner and a short solid return. Teenage Engineering supplies the quiet
+shape and clear label, blueprint the alignment and exact cut, wireframe
+3D the projected corner. The silhouette carries all three. Never trace it.
 
-Each triple below reads **rest / hover / pressed** in pixels. Face travel is vertical, positive downward. Top and shadow give visible top width and downward shadow offset.
+- Replace the four 4px chamfers with a rectangle, 4px radius on three
+  corners and a single 45° cut at bottom right. Cut 8px on the primary
+  and 4px on supporting keys and tabs. Keep the hit box rectangular.
+  Use a solid `--key-return` (`--inset #0b0b0d`) facet only in the cut,
+  between the diagonal and its parallel copy displaced 2px down at rest,
+  3px on hover and 0 on press. No continuous ledge, dots, ticks, hatching,
+  top face, stroke, glow, gradient or shadow. No cut through content.
+- Full and compact keys replace #562's 0/−0.5/+0.5px travel and 1/1.5/0px
+  wall (shallow keys 0/0/+0.5 and 0.5/0.5/0) with **0/−1/+1px** painted
+  travel and the local facet above. Keep the face and legend together.
+  Hold layout, hit box and focus still. Use `--duration-press` 140ms for
+  travel, immediate color swaps to keep contrast, no movement during drag.
+  Reduced motion changes fill and facet immediately with zero travel.
+- Center the English verb and any existing 16px icon, 8px gap,
+  8px vertical and 16px horizontal padding, Archivo action role
+  13.5px/550, 1.2 line height, 0.02em tracking. Compact rows may use
+  12px horizontal padding. Use `--control-size-compact` 40px minimum
+  and `--control-size-touch` 48px minimum on narrow or coarse input,
+  both axes. Grow with text. Keep tab sizing in §7.1.
 
-| Control | Face | Travel | Wall | Top | Shadow |
-| --- | --- | --- | --- | --- | --- |
-| Screen tab | Neutral with destination fin | 0 / −1 / 2 | 3 / 4 / 1 | 2 / 2 / 0 | 3 / 3 / 1 |
-| Compact tab | Neutral with destination fin | 0 / −1 / 1 | 2 / 3 / 1 | 1 / 1 / 0 | 2 / 2 / 1 |
-| Action, pager, verify, play or stop | Action, neutral or reverse | 0 / −1 / 2 | 3 / 4 / 1 | 2 / 2 / 0 | 3 / 3 / 1 |
-| Board advance | Neutral, reverse on hover | 0 / −1 / 1 | 2 / 3 / 1 | 1 / 1 / 0 | 2 / 2 / 1 |
-| Rail, back, figure and chassis keys | Neutral, action for scan | 0 / 0 / 1 | 1 / 1 / 0 | 1 / 1 / 0 | 1 / 1 / 0 |
-| Chip, segment and Field choice | Neutral, reverse when selected | 0 / 0 / 1 | 1 / 1 / 0 | 1 / 1 / 0 | 1 / 1 / 0 |
-| Rocker, per half | Neutral | 0 / 0 / 2 | 1 / 1 / 0 | 1 / 1 / 0 | 1 / 1 / 0 |
-| Project row | Surface with neutral edges | 0 / 0 / 1 | 1 / 1 / 0 | 1 / 1 / 0 | 1 / 1 / 0 |
+| Role | Rest | Hover (hover-capable pointer) | Held down (pointer or keyboard) |
+| --- | --- | --- | --- |
+| Primary, at most one next action per view | `--key-primary #d6d6cf` | `--key-primary-hover #f0f0ea` | `--key-primary-press #b9b9b0` |
+| Secondary, including Back, rail, jump, pager, disclosure, retry, advance and quiet actions | `--key-secondary #686b75` | `--key-secondary-hover #516f91` | `--key-secondary-press #9a9a94` |
+| Persistent selection, including checked filters | `--key-selected #b9b9b0` | `#d6d6cf` | `#9a9a94` |
+| Disabled or temporarily unavailable, either hierarchy | `--key-disabled #141416` | unchanged | unchanged |
 
-Shallow neutral and surface faces use inset fill on hover. The shallow scan key brightens its top like the primary action. Selected chips, segments, rail keys and rocker halves hold pressed geometry after release. Keep selected fill on hover. The rocker adds a hard 1 px inset seam on its sunk side. Tabs indicate selection independently of momentary travel. Recessed inputs, sliding tracks and pattern cells have their own direct interactions.
+Use `--on-accent` on ivory, selected and pressed button faces. Use `--ink` on
+slate and blue-slate. Existing glyphs follow the same foreground where
+they inherit color. Keep fixed-color identity art on its approved dark
+ground. A destructive action stays secondary with a specific verb, visible
+consequence and separate warning in context. Never assign priority by
+element type or give every link the primary treatment.
 
 ### 4.4 State and label contract
 
-- Apply focus-visible to every interactive target, including rows, steps and drawing links. Keep it visible through hover, press and selection. Reserve 5 px outside the target. Move only the painted face during a press.
-- Disabled wins over hover and press. Use 40% opacity, default cursor, no extrusion, dots, shadow, movement or activation. Keep progress and provenance outside the dimmed control.
-- Minimum single-line width equals both borders, both horizontal paddings, all fixed marks, 8 px per gap and the widest complete label across states in the rendered font. For a 16 px icon action this is **60 px + label width**. Measure stacked labels by their widest line. Reserve both `verify presence` and `verifying…`.
-- Wrap the group first. If one control still exceeds its container, wrap words inside it, grow the height and keep the icon fixed. The minimum wrapped width uses the longest word in the same formula. Break an oversized word only as a last resort. Never clip, ellipsize, shrink type or hide the label. Recheck after fonts load and at 200% text size.
+1. **Focus is independent.** “Remove all white lines” covers decorative
+   lines, not focus indicators. Keep the solid 3px `#9dceff` outline at
+   2px offset on the stationary target through hover, press, selection
+   and any focusable disabled state. Leave the gap and at least 5px of
+   clearance on the surrounding dark plane. Do not place the ring against
+   a bright face, fin or adjacent key. Keep inset focus on scroll containers
+   where an outer ring would clip. Scroll the entire indicator into view.
+   In forced colors use Highlight, restore system ButtonText/CanvasText
+   boundaries independently of the zero tokens and allow native scrollbars.
+2. **Disabled wins**, then held, hover, rest. Restore the appropriate
+   state on release, cancellation or leaving. Disabled uses `--secondary`
+   at full opacity on the disabled plane. Remove the old 40% dimming,
+   motion and facet. Suppress activation and expose the reason visibly
+   and by description. During work retain the action name and footprint,
+   guard repeat activation and show the working LED plus English progress
+   in the existing live status. Hold the LED steady under reduced motion.
+3. **Persistent state** uses the selected row of the table, no travel or
+   return and a visible state word or existing checked glyph. Keep the
+   correct native state, `aria-pressed` for toggles, `aria-expanded` for
+   disclosures and `aria-current="page"` for routes. A press alone does
+   not imply selection. Retain keyboard operation and focus restoration.
+4. **Fit** the widest entire label across states plus fixed marks, gaps
+   and padding. A full key with one 16px icon needs **56px + label**
+   (32 + 16 + 8, zero border). Wrap the group, then words, then a single
+   oversized token as a last resort. Grow height. Never shrink, ellipsize
+   or hide the label. Recheck loaded and fallback faces at 200% text.
+
+#### DS-10 and A11Y-13 contrast budget
+
+Calculated from opaque sRGB relative luminance, light plus 0.05 divided
+by dark plus 0.05. Values rounded to two decimals for reporting only.
+
+| Check | Foreground against background | Ratio |
+| --- | --- | --- |
+| Text on primary and selected keys | `#101012` on `#d6d6cf` / `#f0f0ea` / `#b9b9b0` | 13.01 / 16.61 / 9.62 to 1 |
+| Secondary and field text | `#f0f0ea` on `#686b75` / `#516f91`, then `#101012` on `#9a9a94` | 4.65 / 4.55 / 6.72 to 1 |
+| Quietest general copy, disabled reason | `#b9b9b0` on `#353538` / `#141416` | 6.19 / 9.31 to 1 |
+| Weakest enabled key or field boundary | `#686b75` / `#516f91` against `#202023` | 3.06 / 3.12 to 1 |
+| Focus against planes 0–5 | `#9dceff` against black, inset, surface, panel, card and current | 12.71 / 11.90 / 11.13 / 10.51 / 9.83 / 7.40 to 1 |
+| Least contrasting destination marker | `#9a9a94` on `#353538` | 4.32 to 1 |
+
+Require **≥4.5:1** for text and **≥3:1** for meaningful graphics,
+control boundaries and focus on both adjacent colors. Focus directly
+against ivory would be only 1.13:1. The dark gap is essential. Preserve
+DS-2 labels, icons, reasons and current marker at full size and contrast.
+Recheck actual adjacent pixels in WebView2. Calculations cannot close
+the [rendered audit](../review/visual-unification-guide/README.md#6-step-5--close-all-19-accessibility-findings).
 
 ### 4.5 Motion
 
@@ -194,20 +298,19 @@ Shallow neutral and surface faces use inset fill on hover. The shallow scan key 
 | `--spring-press` | 0.8 | 550 | 30 | ~140 ms | Press, sink and release |
 | `--spring-tab` | 1 | 300 | 28 | ~200 ms | Fin growth and diagram separation |
 
-Clamp overshoot at rest. CSS fallback is `cubic-bezier(0.2, 0.9, 0.25, 1)` at the same durations. Ease screen entry over 220 ms with a fade and 5 px rise. Tab color and switch travel take 180 ms. Step the silent playhead at `60000 / bpm / 4` ms without smoothing.
+Clamp overshoot at rest. CSS fallback is `cubic-bezier(0.2, 0.9, 0.25, 1)` at the same durations. Ease screen entry over 220 ms with a fade and 5 px rise. Switch travel takes 180 ms. Step the silent playhead at `60000 / bpm / 4` ms without smoothing.
 
-On a drawing's first mount, reveal paths up to 120 px in 300 ms, up to 320 px in 500 ms and longer paths in 800 ms. Stagger by 60 ms with `ease-in-out`. Draw dashed construction last. Overlap starts to finish within 1.2 s. Never replay on hover or rerender.
+On a drawing's first mount, reveal paths up to 120 px in 300 ms, up to 320 px in 500 ms and longer paths in 800 ms. Stagger by 60 ms with `ease-in-out`. Overlap starts to finish within 1.2 s. Never replay on hover or rerender.
 
 | Effect | Single home and trigger |
 | --- | --- |
 | `split-flap` | Tempo digits that change, 180 ms each |
 | `dot-matrix` | Black figure readout display, static after paint |
 | `scanline` | One horizontal sweep down the scan meter in 1.6 s linear, repeated only during scanning |
-| `marching-border` | Concept panel perimeter, 1.2 s per cycle while marked concept |
 | `outline-draw` | First paint of custom icons, path timings capped at 400 ms per icon |
 | `extrude-text` | Documentation hero wordmark only, static 3 px down-right ink extrusion |
 
-Allow one animated treatment per region. The status LED and meter occupy separate regions. Pause decorative motion during dragging or painting. With reduced motion, jump to final geometry, show solid icons and complete paths, swap digits instantly, hide the sweep, hold concept dashes still and keep working LEDs steadily lit. Preserve the stepped playhead and real progress updates.
+Allow one animated treatment per region. The status LED and meter occupy separate regions. Pause decorative motion during dragging or painting. With reduced motion, jump to final geometry, show solid icons and complete paths, swap digits instantly, hide the sweep and keep working LEDs steadily lit. Preserve the stepped playhead and real progress updates.
 
 ## 5. Typography and copy
 
@@ -335,7 +438,7 @@ Use §§4.3–4.5 for travel, hover, press, release, selection, focus, disabled 
 **Owner DS-2 / 2026-12-16.** Replace the four entries, number bindings and
 duplicate rail in the historical examples below with exactly six links in
 this order. The indices are figure labels. Show one current destination via
-`aria-current="page"`, filled target and projected fin. Do not use toggle
+`aria-current="page"`, filled target and wider solid fin. Do not use toggle
 semantics for routes.
 
 | Index | Destination | Subtitle and fin | Opens |
@@ -360,27 +463,32 @@ a separate contract. No dead routes before their feature lands.
 | 3 | board | `03 · production` | `--nav-board` |
 | 4 | plugins | `04 · explorer` | `--nav-plugins` |
 
-Minimum height 58 px, padding 8 × 16 px, 1.5 px outline. Place the icon before the stacked name and subtitle. Cut a 5 px colored fin into the left edge with 45° hatching at 60%. Project it down-left 3 px at rest, 4 on hover, 1 during press and 5 when selected. Use `--spring-tab` on selection. Keep the face neutral.
-
-At right, draw a 9 px target with 1 px ticks at top and right. Inactive ring 22%, empty center. Hover strengthens the ring. Selected (`aria-pressed="true"`) lights the ring and 4 px center steadily. Compact specimens use 40 px minimum height, 13 px label, 4 px fin and 2 px resting projection. Ignore number shortcuts while typing.
+Keep a 58px minimum height on full tabs and 48px on compact tabs.
+Preserve the icon, readable destination, space for a solid fin and the
+current dot. See the [tab states](../review/visual-unification-guide/README.md#surface-migration).
+The historical four entries above describe the captured destinations
+only. This paint pass does not activate new routes or shortcuts.
 
 ### 7.2 Rail and back key
 
-Use a 158 px rail with fruit and wordmark, then 44 px minimum keys with 13.5 px/500 labels and mono indices 01–05. Repeat the tabs and add Preferences. Current page uses `aria-current="page"` and reverse fill. Footer shows the root LED and two 11.5 px lines for root, format and last scan. The back key uses a chevron, 13 px/550 label, 0.06em tracking and 38 px minimum height.
+Preserve current navigation behavior during this pass. Apply §4.3 secondary
+keys to Back and rail actions, with the selected state for current setup.
+Use 44px minimum rail keys, 48px on narrow or coarse input. Preserve the
+Back chevron, 13px/550 label and 0.06em tracking.
 
 ### 7.3 Actions
 
-Use 40 px minimum height, 16 px horizontal padding, 2 px outline and 8 px icon gap. Reserve action fill for one primary task per view, such as `scan now` or `add folder`. Use neutral for paging and verification, reverse for the silent playhead. On primary hover brighten the top to `--action-hover-top` (`#ffc8ad`). Keep the front fill steady. Disable scan and verify during work and show `scanning…` or `verifying…` with a separate orange LED blinking at 1 s `steps(2)` per §8.2.
+Use §§4.3–4.4. Pick the next task by screen state. Keep scan and verify
+unavailable while running with progress in the adjacent status region.
+See [action assignments](../review/visual-unification-guide/README.md#action-priority).
 
 ### 7.4 Chassis key specimen
 
 **DS-3a / Astra, 2026-12-16.** Omit the six-key bank, all corner screws and
 the grille from the app at every width. The old examples here and in section 9
 are specimen-only. Put scan, search, missing and paging in Library, setup in
-Preferences. Keep the shallow projected contour and tick on working keys.
+Preferences. Use the same corner as other keys.
 Keep the exploded drawing in documentation only.
-
-Minimum height 48 px, outline 2 px, 10 px secondary mono sublabel. Map six keys to real operations. Scan opens Library and scans the current root. Previous and next move within the filtered projects. Search opens Library and focuses search. Missing toggles the missing-only filter. Setup opens Preferences. Disable unavailable actions. Shipping this row remains open.
 
 ### 7.5 Selection, switches and Fields
 
@@ -389,13 +497,22 @@ Minimum height 48 px, outline 2 px, 10 px secondary mono sublabel. Map six keys 
 The Preferences keyboard guide reflects implemented commands and native
 control behavior. Static key faces below cannot define bindings.
 
-- **Chips** use 38 px minimum height, 16 px horizontal padding, 2 px outline and `aria-pressed`. Use for all/present/missing, pattern selection and startup choice. Joined segments share a 2 px outline and dividers, 36 px minimum height, 12 px/550 type and 0.08em tracking.
-- **Root switch** uses a 54 × 30 px track, 2 px outline and 22 px ink thumb. Hover strengthens the outline from secondary to ink. Press toggles `aria-checked`. On moves a dark thumb right over presence fill. Use `role="switch"` and the root name. The entire Switch Field activates once.
-- **Rocker** uses a 54 × 30 px split key with 2 px outline. Press either side to sink it and raise the other. Use for hardware binary choices such as missing-only. Name both positions and expose the checked state.
-- **Search and sort** use recessed 42 px minimum fields with 2 px secondary outlines that turn ink on hover. Press focuses search or opens sort. Use a secondary placeholder, 13.5 px/550 select text and the shared focus ring. Sort by most recent, name a–z, path, largest or oldest.
-- **Settings** occupy one inset row each, name first, value last, 1 px seam between rows. Parameter supports type, step and scrub with units and precision. Slider fills to value and supports horizontal drag and arrow steps. Choice sinks the selected segment. Switch toggles across the row. Select opens a menu. Use input states for editable surfaces and shallow key states for pressable parts. Never make a saved project fact settable.
-- **Advance** spans the card, minimum height 36 px, 1.5 px outline, 12 px/550 type. Show the next stage with the advance arrow. Finalized shows `open project`.
-- **Shortcut specimens** use 12 px mono inside a 1.5 px outline with a 3 px bottom edge. They are static legends.
+- **Chips, segments and rockers** use secondary and persistent selected
+  states. Keep labels on both choices, correct pressed or checked semantics
+  and 8px gaps. Use 12px/550 type and 0.08em tracking for segments.
+- **Root switch** retains a 54 × 30px track and 22px thumb. Use slate
+  with an ink thumb on the left when off and presence with a surface thumb
+  on the right when on. Keep the named switch, full row target and a
+  single activation. Keep native choices operable.
+- **Search, select and editing** use a 42px minimum height, 9px radius,
+  secondary rest and hover colors with ink values, glyphs and placeholders.
+  Keep the label above, the caret visible and the shared focus ring.
+  Preserve native input, menu, selection, text editing and keyboard behavior.
+- **Settings** use inset rows with spaced name and value. Keep units,
+  precision, arrow steps and native control behavior. Keep facts read-only.
+- **Advance** spans the card. Name the next stage or offer `open project`
+  at the end. Use a secondary face even on hover.
+- **Shortcut legends** are static 12px mono on an inset plane.
 
 ## 8. Components
 
@@ -405,51 +522,53 @@ control behavior. Static key faces below cannot define bindings.
 root-relative path allowed by the [guide](../review/visual-unification-guide/README.md).
 Never request an absolute device path for this heading.
 
-Use a 2 px bottom rule, lowercase screen title, 13.5 px secondary metadata with mono counts and right-aligned status tags. Under a project title, show the full path in 12.5 px mono.
+Use a 20px section gap, lowercase screen title, 13.5 px secondary metadata with mono counts and right-aligned status tags. Under a project title, show the full path in 12.5 px mono.
 
 ### 8.2 Tags and LEDs
 
-Tags are passive pills, minimum height 24 px, 1.5 px outline, padding 2 × 12 px. Outline for metadata, reverse for outcome, yellow for `concept · phase 5` and `analytics · phase 9`, red outline for missing, presence or Library marker for `exists today`. Keep text visible alongside the marker.
+Tags are passive pills, minimum height 24 px, padding 2 × 12 px. Inset for metadata, strong fill for outcome, yellow for `concept · phase 5` and `analytics · phase 9`, red marker for missing, presence or Library marker for `exists today`. Keep text visible alongside the marker.
 
-Every status LED is a 9 px circle. Off uses secondary ink at 35%. Lit uses its own signal with an 8 px halo at 55%. **Working always blinks orange at 1 s `steps(2)` while work runs**, including the header, rail, tags, scan and verification. Reduced motion holds orange steady with the progress text. Complete and present are steady green, missing steady red. Destination and stage markers never signal work.
+Every status LED is a 9 px circle. Off uses a slate fill with a visible status word. Lit uses its own signal without a halo. **Working always blinks orange at 1 s `steps(2)` while work runs**, including the header, rail, tags, scan and verification. Reduced motion holds orange steady with the progress text. Complete and present are steady green, missing steady red. Destination and stage markers never signal work.
 
 ### 8.3 Library rows
 
-Use full-width project strips with 58 px minimum height and 1.5 px shared rules. Set the 13 px index and 11.5 px path, size and modified time in secondary mono. Place a missing-samples tag by the name if needed. Right-align values over 10 px keys. End with presence LED and text. Open on activation. Never mix roots.
+Use full-width project strips with 58 px minimum height with 8px gaps. Set the 13 px index and 11.5 px path, size and modified time in secondary mono. Place a missing-samples tag by the name if needed. Right-align values over 10 px keys. End with presence LED and text. Open on activation. Never mix roots.
 
 Center a 19 px title and 15 px explanation in an empty list. Below results, show mono range, cursor-pagination note and previous/next actions. Disable each unavailable direction.
 
 ### 8.4 Scan and level meters
 
-Group working LED (§8.2), 13 px status, 12 px secondary counts, meter and scan action in a 2 px inset frame. During scan, blink at 1 s `steps(2)`, update counts and disable the action. Completion holds green and fills the meter.
+Group working LED (§8.2), 13 px status, 12 px secondary counts, meter and scan action on an inset plane. During scan, blink at 1 s `steps(2)`, update counts and disable the action. Completion holds green and fills the meter.
 
-Use 18 segments 14 px tall, 3 px gaps, wall fill when off, presence fill when lit and action fill for the final three hot segments. On falling levels, hold the highest segment for 1.5 s with a 2 px marker in its color and a 1 px dashed tick above, then drop to the real level. Omit peak hold on Board progress.
+Use 18 segments 14 px tall, 3 px gaps, inset fill when off, presence fill when lit and action fill for the final three hot segments. On falling levels, hold the highest segment for 1.5 s with a 2 px marker in its color, then drop to the real level. Omit peak hold on Board progress.
 
 ### 8.5 Tempo and facts
 
-Set a 76 px fixed-width mono reading beneath `base tempo` with its unit and seal. Keep the digit slots stable. Use action fill, `--on-accent` type, 2 px ink outline, 13 px radius, hard shadow `0 4px 0`, 24 px grid in white at 16% and a cropped white circle at top right. Keep grid and circle clear of numerals.
+Set a 76 px fixed-width mono reading beneath `base tempo` with its unit and seal. Keep the digit slots stable. Use action fill, `--on-accent` type, 13 px radius and no overlay.
 
-Share one 2 px fact frame. Pair each 10.5 px key with its seal, 23 px value and optional 12.5 px unit. Show FL version in 17 px mono, channels, patterns, mixer inserts, automation clips and points, time in FL, span, duration and creation date. Span and duration are inferred. Bind every other seal to actual evidence.
+Share one recessed fact group. Pair each 10.5 px key with its seal, 23 px value and optional 12.5 px unit. Show FL version in 17 px mono, channels, patterns, mixer inserts, automation clips and points, time in FL, span, duration and creation date. Span and duration are inferred. Bind every other seal to actual evidence.
 
 ### 8.6 Provenance seals
 
-Set seals in 10 px mono with a 1.5 px edge, 4 px radius and 4 px horizontal padding. Place one beside each fact and channel row, including compact readings. Keep it visible through selection, wrapping and focus.
-
-| Seal | Edge | Condition |
-| --- | --- | --- |
-| `extracted` | Solid | Read directly from the saved file |
-| `inferred` | Dashed | Calculated, estimated or changed in a preview |
-| `unverified` | Open ends | No confirmed value or check |
-
-Never put a solid data line or an extracted seal on an inference. A frame outlines a module. It cannot establish the provenance of its contents. A file can be present while its tempo remains unverified.
+Set seals in 10px mono on an inset fill with 4px radius and 4px
+horizontal padding. Keep the full label beside each fact through wrapping,
+focus and selection. Use `extracted` only for directly saved values,
+`inferred` for derived values or previews, `unverified` for missing
+evidence and `manual` for user entries. Preserve partial and unsupported
+wording. No solid, dashed or open perimeter. File presence alone cannot
+verify tempo.
 
 ### 8.7 Detail sections
 
-Use 16 × 20 px padding, a panel title and optional count. Punch the figure label through the top edge. List rows are at least 40 px tall with a 1.5 px rule except after the last row. Reserve 26 px for a 12 px mono position. Use 14 px/550 names, 12.5 px subtext and trailing seals. Samples lead with presence and a 13 px mono filename. Pair insert numbers with names and show plugins in outline tags.
+Use 16 × 20px padding, aligned figure number, panel title and optional
+count. Group 40px minimum rows with 8px gaps. Reserve 26px for a 12px
+mono position. Keep 14px/550 names, 12.5px subtext and trailing seals.
+Samples lead with presence and a 13px mono filename. Pair insert numbers
+with names and show plugins in filled tags.
 
 ### 8.8 Pattern preview
 
-Show pattern choices above four rows of 16 steps. Use a 64 px label column, 11 px/550 labels tracked 0.10em, 26 px cells and 4 px gaps. Empty cells use wall fill and every fourth uses top fill. Lit kick, snare, hat and bass use action, Library, warning and presence fills respectively. Hover outlines the cell in secondary ink. Focus uses §4.4. Use a 2.5 px inset playhead ring in ink on empty cells or `--on-accent` on lit cells. Disable its clock when tempo is unavailable.
+Show pattern choices above four rows of 16 steps. Use a 64 px label column, 11 px/550 labels tracked 0.10em, 26 px cells and 4 px gaps. Group empty cells in fours with wider spacing. Lit kick, snare, hat and bass use action, Library, warning and presence fills respectively. Hover raises the cell. Focus uses §4.4. Mark the current position with a filled dot and step number. Disable its clock when tempo is unavailable.
 
 Play and stop move only the visual cursor. Click or Space toggles a step on a **preview copy**. Arrows move focus. Capture the pointer on press, toggle the first cell and paint its resulting state across each entered cell in that row. Ignore vertical crossings. Keep the clock running and show painted steps on the next pass. Release retains the preview locally. Mark it `preview · inferred` from the first change. Escape or `discard preview` restores the saved pattern and its original seals. Never write back.
 
@@ -461,25 +580,25 @@ Use ranked, editable stages, per-lane pages and card-only movement in the
 Advance follows the actual next stage. Keep the direct edit key available.
 The shipped Board has no concept tag.
 
-Use five joined inset lanes in §3.2 order, minimum height 300 px, 2 px shared frame, 16 px/500 headers, colored stage markers and mono counts. Each surface card has a 2 px outline, hard `0 3px 0` shadow, 14.5 px/550 name, folded project strip, 11 px mono time in FL, ten 8 px progress segments and an advance action. Progress represents workflow only.
+Use five spaced inset lanes in §3.2 order, minimum height 300 px, 16 px/500 headers, colored stage markers and mono counts. Each surface card has a 10px radius, 14.5 px/550 name, folded project strip, 11 px mono time in FL, ten 8 px progress segments and an advance action. Progress represents workflow only.
 
 ### 8.10 Usage and distribution
 
-Plugin rows use a 150 px name column at 14 px/550, an 18 px track with a 2 px outline, and 12.5 px mono count. Cycle Library, action, presence and warning fills. Histogram bars rise from a 2 px baseline, top corners 4 px, ink fill, highest bucket in action color and 10.5 px mono bucket labels. No decorative chart furniture.
+Plugin rows use a 150 px name column at 14 px/550, an 18 px inset track, and 12.5 px mono count. Cycle Library, action, presence and warning fills. Histogram bars rise from a shared origin, top corners 4 px, ink fill, highest bucket in action color and 10.5 px mono bucket labels. No decorative chart furniture.
 
 ### 8.11 Preferences
 
-Open inside the screen with the screen-entry motion. Back returns to the prior view. Each root row has a 2 px outline, 22 px folder, medium-weight name, 11.5 px mono path, format and status, count tag and root switch. Mark the active count with presence color. Include `add folder`, startup Choice Field and this footnote.
+Open inside the screen with the screen-entry motion. Back returns to the prior view. Each root row has an inset fill, 22 px folder, medium-weight name, 11.5 px mono path, format and status, count tag and root switch. Mark the active count with presence color. Include `add folder`, startup Choice Field and this footnote.
 
 > Removing a folder from Fruitboard leaves your files in place. Everything stays on this device. No account or telemetry.
 
 ### 8.12 Drawing and Anatomy
 
-On the black figure, set the number top left, title beside it, scale opposite and a 1 px white rule at 35% below. Draw playlist, channel rack and mixer in §3.3 inks with 1.4 px strokes, flat clip rectangles, dashed guides and mono layer names tracked 3 px. Place the interaction hint bottom left and the recessed BPM/CH/PAT/MIX table bottom right. Use dashed row rules and an 11 px legend for evidence and dimensions.
+On the black figure, set the number top left, title beside it, scale opposite and 12px space below. Draw playlist, channel rack and mixer in §3.3 inks with 1.4 px strokes, flat clip rectangles and mono layer names tracked 3 px. Place the interaction hint bottom left and the recessed BPM/CH/PAT/MIX table bottom right. Use 8px row gaps and an 11 px legend for evidence and dimensions.
 
 **One model drives both views.** Bind each number, layer label and callout to the same value and provenance. Hover or focus either a row or its part to highlight both. Activation toggles assembled and separated views on `--spring-tab`. Keep the figure static when no corresponding data exists.
 
-For a control specimen, separate face, wall, shadow, construction copy and dimensions along one vertical axis. Join corresponding vertices with 1 px dashed guides. Label each part once and dimension it in red (`--redline` aliases `--missing`) using §4.2. Show rest, hover, pressed and disabled beside it. Keep every face parallel to the screen.
+For a documentation specimen, separate face, corner facet, construction copy and dimensions along one vertical axis. Join corresponding vertices with 1 px dashed guides. Label each part once and dimension it in red (`--redline` aliases `--missing`) using §4.2. Show rest, hover, pressed and disabled beside it. Keep every face parallel to the screen.
 
 ## 9. Screen composition
 
