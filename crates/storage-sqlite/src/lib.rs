@@ -23,6 +23,7 @@ pub use metadata::{
 mod board;
 #[cfg(feature = "parser-metadata")]
 mod plugin_explorer;
+mod plugin_inventory;
 pub use activity::{
     ActivityActor, ActivityCursor, ActivityEvent, ActivityEventType, ActivityPage,
     MAX_ACTIVITY_PAGE_SIZE, MAX_ACTIVITY_PAYLOAD_BYTES,
@@ -47,6 +48,23 @@ pub use fruitboard_export_matcher::{
     EXPORT_MATCH_ALGORITHM_VERSION, ExportMatcher, MatchAmbiguity, MatchEvidence,
     MatchEvidenceClause, MatchEvidenceCode, MatchLimits, MatchNameClassification, MatchOutcome,
     MatchPresentation, MatchReviewState,
+};
+pub use plugin_inventory::{
+    MAX_PLUGIN_INVENTORY_ARTIFACTS, MAX_PLUGIN_INVENTORY_CLASSES_PER_MODULE,
+    MAX_PLUGIN_INVENTORY_DISPLAY_BYTES, MAX_PLUGIN_INVENTORY_DISPLAY_UTF16,
+    MAX_PLUGIN_INVENTORY_PAGE_SIZE, MAX_PLUGIN_INVENTORY_RELATIVE_PATH_UTF16,
+    MAX_PLUGIN_INVENTORY_RESPONSE_BYTES, MAX_PLUGIN_INVENTORY_ROOT_PATH_UTF16,
+    MAX_PLUGIN_INVENTORY_ROOTS, MAX_PLUGIN_INVENTORY_SUB_CATEGORIES,
+    MAX_PLUGIN_INVENTORY_SUB_CATEGORIES_JSON_BYTES, PLUGIN_INVENTORY_NORMALIZATION_VERSION,
+    PLUGIN_INVENTORY_VERSION, PluginInventoryArtifactKind, PluginInventoryArtifactObservation,
+    PluginInventoryArtifactSummary, PluginInventoryClassPage, PluginInventoryClassQuery,
+    PluginInventoryClassView, PluginInventoryDeclaredClassObservation, PluginInventoryFileIdentity,
+    PluginInventoryFormat, PluginInventoryKind, PluginInventoryMetadataStatus,
+    PluginInventoryModuleInfoSource, PluginInventoryOutcome, PluginInventoryOutcomeInput,
+    PluginInventoryPage, PluginInventoryPresence, PluginInventoryQuery, PluginInventoryReasonCode,
+    PluginInventoryRefreshCommit, PluginInventoryRefreshCommitResult, PluginInventoryRefreshCounts,
+    PluginInventoryRefreshSummary, PluginInventoryRootObservation, PluginInventoryRootSourceKind,
+    PluginInventoryRootStatus, PluginInventoryRootSummary, PluginInventoryVerification,
 };
 mod journal;
 mod media;
