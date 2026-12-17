@@ -12,6 +12,7 @@ members = [
   "crates/sample-presence",
   "crates/media-enumeration",
   "crates/export-matcher",
+  "crates/plugin-inventory",
 ]
 resolver = "3"
 
