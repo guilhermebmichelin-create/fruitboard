@@ -1,9 +1,12 @@
 # Phase 5 notes and journal improvement plan
 
-Status: **Draft plan for owner review and decisions. Docs-only; no product code,
-migration, or existing-doc rewrite is included.**
+Status: **NQ-1 through NQ-13 decided by delegation on 2026-12-17.
+Plan only. Phase 5 acceptance remains on hold under RM-10.**
 
-Date: 2026-12-16.
+Original plan dated 2026-12-16 (PR #539). Gui delegated the follow-up
+decisions to Astra. [Section 6](#6-original-owner-questions) preserves each
+question and links to its answer in [section 7](#7-delegated-decisions).
+The choices there govern the alternatives in sections 1 through 4.
 
 ## Scope and authority
 
@@ -40,9 +43,14 @@ detail rail and readings (#534)`, 2026-12-16).
 
 - **LP-5 journal deletion (2026-12-16, 09:52 BRT voice call):** Gui decided
   that journal entries CAN be deleted. Revision history is kept for the user,
-  and the user can also choose to delete from the history. This settles the
-  deletable-versus-editable-only part of LP-5; NQ-10 below remains open only
-  for the retention/backup part and its confirmation-copy implications.
+  and the user can also choose to delete from the history. NQ-10 covers
+  retention, recovery and the scope of removal.
+- The [owner walkthrough](owner-open-questions-20261215.md) and
+  [decision record](owner-decisions-20261216.md) govern the scope. Project
+  Detail is the main editor and Board offers a shortcut (LP-3). Keep one
+  Library root at a time (LP-6), 50 timeline items per page and the 500-row
+  journal read bound (LP-9). Use the single dark theme, English-only UI
+  copy and the existing accessibility requirements (DS-9, DS-10).
 
 ### What exists on the baseline
 
@@ -67,12 +75,11 @@ plain text. The client never renders markup or HTML, and the derived
 rich-note document format and requires any adopted format to support
 deterministic sanitization and conflict copies.
 
-### Formatting options (owner decision required)
+### Formatting options
 
-These options are alternatives for the owner to choose; the plan does not pick
-one. All three keep content bounded, forbid raw HTML/inline scripts, and derive
-`plain_text` natively from the stored document so search never trusts a
-client-supplied plain-text projection.
+NQ-1 selects F1. All three bound content, forbid rendering raw HTML or
+inline scripts and derive `plain_text` natively from the stored document.
+Search never trusts a client-supplied plain-text projection.
 
 #### Option F1: Markdown subset stored as canonical source text
 
@@ -130,36 +137,33 @@ client-supplied plain-text projection.
 
 ### Shared storage and migration work for any formatting choice
 
-- Bump the note format to `document_version = 2` (or the chosen version) and
+- Bump the note format to `document_version = 2` and
   retain read compatibility for version 1 rows. Because migration 014 puts
   `CHECK (document_version = 1)` on `project_note`, a version-2 write requires
   a forward table-rebuild migration (create new table, copy rows, validate,
   swap inside the migration transaction, relying on the existing automatic
   pre-migration backup). The migration must preserve `project_file_id` keys,
   cascade behavior, and existing `updated_at_ms` values.
-- Keep the current heading/body shape (`title` plus body) unless the owner
-  chooses to fold the title into the formatted document; keeping `title`
-  separate minimizes product change and preserves existing bounds. Bounds for
+- Keep the plain `title` separate from the formatted body (NQ-3). Bounds for
   the v2 body must be re-stated in chars/bytes and enforced in SQL, storage,
   desktop command, and client adapter. `plain_text` remains bounded and
   derived by one native version-aware routine; the client never writes
   `plain_text`.
 - Sanitization/serialization must be deterministic so future conflict copies
   and revision hashes are stable. State the exact allowed node/mark set and
-  URL policy in `DATA_MODEL.md` and the implementation review note when chosen.
-- Rendering surfaces: Board card editor and Project Detail read view must
-  render the same document. Rendering is React-element based from validated
-  nodes; no stored HTML, script, event handler, or remote image fetch comes
-  from note content. Links (if allowed) need an explicit safe-open policy and
-  accessible labeling.
+  link restrictions in `DATA_MODEL.md` and the implementation review note.
+- Use the same validated React elements in the Project Detail preview,
+  saved view and revision preview. Board links to that editor (LP-3).
+  Never render stored HTML, execute scripts or event handlers, open links
+  or fetch remote images from note content.
 - Accessible editing: toolbar buttons need names, keyboard shortcuts, focus
   preservation, and status announcements that do not depend on conditionally
   mounted live regions. Existing a11y findings for note/journal panels
   (A11Y-03, A11Y-15) should not be expanded by the new controls.
 - Existing notes remain readable before any migration; after migration they
   must render with the same visible text and line breaks as v1. Revision
-  history, if shipped before formatting, should record the formatting upgrade
-  as a new revision rather than rewriting old rows.
+  history records the formatting upgrade as a new revision and preserves
+  every v1 snapshot.
 
 ## 2. Full-text search inside notes
 
@@ -180,6 +184,8 @@ probe currently only verifies the SQLite version floor), and the index must
 stay rebuildable from source tables.
 
 ### Search approach options
+
+NQ-4 through NQ-6 select S2 and define the search behavior.
 
 #### Option S1: Bounded scan over `plain_text` (`instr`/`LIKE`) with no index
 
@@ -215,7 +221,7 @@ stay rebuildable from source tables.
   but not arbitrary mid-word substrings; the `trigram` tokenizer supports
   substring matching for three or more characters at the cost of a much larger
   index and different short-query handling. The tokenizer/query semantics are
-  an owner-visible behavior choice (see owner questions).
+  settled in NQ-6.
 
 #### Option S3: Unified `project_search` FTS5 document now
 
@@ -223,16 +229,16 @@ stay rebuildable from source tables.
   and text plus journal entries, tasks, tags, project/file names, and later
   metadata/release fields, with one row per project/file and source-aware
   updates. This is the eventual cross-feature target, but it depends on the
-  logical project spine/Phase 8 release fields and on deciding which surfaces
-  expose global search; building it before the note scope is settled risks
-  schema/ranking churn. A note-only table (S2) can be shaped so it later folds
+  logical project spine/Phase 9 release fields and on deciding which surfaces
+  expose global search. Building it now risks reworking both the schema
+  and ranking. A note-only table (S2) can be shaped so it later folds
   into or is superseded by `project_search` without changing stored note data.
 
 ### Performance and consistency notes
 
 - Index updates must happen in the same transaction as `set_project_note`
-  (including blank/clear and future soft-delete/restore paths); add invariant
-  tests that force an index/table mismatch and verify rebuild/repair.
+  (including clear and restore). Test rebuild and repair by forcing an
+  index/table mismatch.
 - Keep search reads bounded (result limit and snippet length) and return
   exact totals only when cheap; do not load all matching note bodies into the
   renderer. Query tokens/limits are fixed-size and validated in native code;
@@ -244,7 +250,7 @@ stay rebuildable from source tables.
   implementation review note; these rough numbers are planning estimates, not
   measurements.
 - The index is derived, device-local data: it is not synced and can be dropped
-  and rebuilt; sync/outbox classification remains Phase 11 work.
+  and rebuilt; sync/outbox classification remains Phase 12 work.
 
 ## 3. Revision and version history for project notes
 
@@ -260,7 +266,7 @@ UI convention for note history.
 
 ### Storage design options
 
-#### Option R1: Append-only `project_note_revision` table with full snapshots (recommended baseline for evaluation, not an owner decision)
+#### Option R1: Append-only `project_note_revision` table with full snapshots (selected in NQ-7)
 
 - One immutable row per content-changing save: stable revision ID, note key
   (`project_file_id` or the future `project_id`), monotonic per-note
@@ -271,9 +277,8 @@ UI convention for note history.
   file row cascades history.
 - Saves compare the new title/body/document with current state; identical
   saves append nothing and return the existing state. Restoring an old version
-  appends a new revision (history is never rewritten) unless the owner chooses
-  destructive restore. Reads are bounded (for example newest-first pages with
-  a 500-row ceiling mirroring the journal) and exact total/truncation flags.
+  appends a new revision if the state changes (NQ-8). Reads are bounded
+  with newest-first pages, a 500-row ceiling and exact totals.
   Backfill the current note as revision 1 in the migration so history starts
   from a known point.
 - Trade-offs: simple, auditable, easy to reconstruct any version and to test
@@ -304,26 +309,12 @@ UI convention for note history.
   over-engineering for local notes unless measurements show snapshot storage
   is a real burden; could be considered later behind the same read API.
 
-### Revision semantics and conflict behavior to settle
+### Revision semantics and conflict behavior
 
-- Revision trigger: any saved change to title, body document, or formatting
-  (including a formatting-only edit) creates a revision; identical saves are
-  no-ops; clear/delete behavior is an owner question below.
-- Conflict detection is currently absent everywhere (`set_project_note`,
-  `update_journal_entry` are last-write-wins; `DATA_MODEL.md` defers
-  base-revision conflict detection until a second writer exists). Even with
-  revision history, two stale editors would overwrite the current row while
-  preserving the overwritten version in history. Options are: (a) add an
-  optimistic base revision token now and reject stale saves with a typed
-  conflict/conflict-copy flow; or (b) keep last-write-wins locally and design
-  conflict copies in Phase 11 sync. Option (a) is more work and needs UI
-  behavior; option (b) risks silent overwrite if two local surfaces edit the
-  same note before sync. This is flagged as an owner decision; the schema
-  should at least carry monotonic revision numbers so either path is possible.
-- History reading/restoration UI: at minimum list versions with saved date and
-  preview; whether to offer side-by-side diff and restore is an owner choice.
-  Restoring must be append-only in history storage to avoid destroying the
-  audit trail.
+NQ-7 through NQ-9 select full snapshots and a base revision check for
+project notes. The shipped last-write-wins behavior in `DATA_MODEL.md`
+describes v1. Update that contract with the revision slice. Journal editing
+and future cross-device conflict handling are separate concerns.
 
 ## 4. Journal entry deletion
 
@@ -340,6 +331,9 @@ current journal entries with immutable activity events client-side
 
 ### Delete behavior options
 
+NQ-10 selects J3 with both stages available in Phase 5. J2 alone would
+lose the user-visible history required by LP-5.
+
 #### Option J1: Soft delete with a restorable tombstone
 
 - Add a nullable deletion stamp (for example `deleted_at_ms`) to
@@ -348,7 +342,7 @@ current journal entries with immutable activity events client-side
   hide edits/history unless a restore path exists. A future sync tombstone can
   reuse this state; restore can clear the stamp.
 - Trade-offs: reversible immediately, supports undo or a recycle-bin UI and
-  later Phase 11 tombstones; deleted content remains on disk (privacy and
+  later Phase 12 tombstones; deleted content remains on disk (privacy and
   storage-retention question) and every query/write must consistently filter
   deleted rows. Requires deciding whether tombstones are ever pruned or
   purged by an explicit action.
@@ -375,98 +369,49 @@ current journal entries with immutable activity events client-side
 
 - Soft delete initially and expose an explicit "delete permanently" action or
   retention filter later. Same migration/query work as J1 plus a purge policy;
-  most flexible but more UI/retention scope than a first slice. Could be
-  deferred if J1/J2 ships with its own contract.
+  most flexible but more UI/retention scope than J1 alone.
 - Purging removes the entry and its revisions from the active database with no
   UI undo, but even a "delete permanently" action does NOT erase earlier
   schema backups: restoring a pre-deletion `.backup.db` restores the entry and
   its revisions. Any purge confirmation copy must state this active-database
   scope and promise no UI undo without claiming that earlier backups are gone.
-  No backup-purge implementation is requested by this plan; NQ-10 keeps the
-  retention/backup decision open.
+  NQ-10 limits purge to the active database and leaves backups intact.
 
-### Interaction and timeline questions
+### Interaction and timeline constraints
 
-- Confirmation/undo: existing patterns in the codebase include a two-step
-  inline delete in the task checklist (`ProjectTaskChecklist.tsx`) and
-  confirm/cancel stage deletion in Board settings. Options include inline
-  two-step confirm, a dialog, or immediate delete with an undo status/toast
-  (requires soft delete or a pending-undo buffer). The choice is an owner
-  decision and must cover keyboard focus placement, persistent status
-  announcements (not conditionally mounted live regions, per A11Y-03), and
-  accessible confirmation copy (A11Y-17).
-- Activity timeline effect: on the current baseline, deleting a journal entry
-  removes it from the merged Project Detail Timeline because the journal
-  portion is read live from `get_journal`; no existing `activity_event` rows
-  change (there are none for journal entries). If implementation chooses to
-  record journal create/edit/delete as new activity events, the activity event
-  vocabulary is closed and payloads must stay path-free and text-free; a
-  deletion event would need its own event type and an owner decision on whether
-  deletions appear in the timeline. Otherwise a deleted entry simply vanishes
-  from the merged feed. Soft-deleted entries must not leak through timeline
-  merges or list totals.
-- Desktop/storage contract when implemented: a delete command (for example
-  `delete_journal_entry`, schema version 1, `deny_unknown_fields`, fixed
-  diagnostics such as `not_found`/`unknown_journal_entry`; permission in
-  `board.toml` and `main` capability; client adapter/fake and boundary tests).
-  Decide whether deleting an already-deleted/unknown entry is idempotent or
-  `NotFound`, and how restore (if J1) is exposed. Keep list totals exact and
-  bounded at the existing 500-row read limit.
+- Follow the task checklist's two-step inline pattern
+  (`ProjectTaskChecklist.tsx`) with accessible confirmation and persistent
+  announcements (A11Y-03, A11Y-17). NQ-11 specifies focus and recovery.
+- Filter deleted entries before counting, limiting and merging the journal
+  feed. Refresh the merged Timeline after deletion or restoration (NQ-12).
+- Keep desktop commands narrowly scoped with `deny_unknown_fields`, fixed
+  diagnostics, explicit permissions and adapter/fake boundary tests.
+  Reject edits to deleted entries. A missing target returns `NotFound`.
+  Only an explicit restore can return a deleted entry to the journal.
 
-## 5. Rough sequencing
+## 5. Implementation sequence
 
-The sequence below is a proposal for owner approval, not a merged schedule.
-Ordering assumes each implementation slice stays a focused PR with its own
-migration number assigned from the next free number at implementation time
-(the current ledger ends at 024; do not pre-assign a number in this plan).
-Existing CI/backup/migration rules apply to every slice.
+NQ-13 sets the following order after plan review. Each slice needs its own
+review, checks and backup coverage. Assign migration numbers from the next
+free ledger slot at implementation time. Keep the interim `project_file_id`
+key until the Phase 4 rekey lands.
 
-1. **Owner decisions and plan acceptance (this PR).** Resolve the owner
-   questions below that block the selected slice. No implementation slice
-   should silently choose a product behavior listed as open.
-2. **Journal entry delete (smallest, independent).** Once delete durability,
-   confirmation/undo, and timeline behavior are decided, implement storage +
-   desktop command/permission + Board UI + tests. It has no dependency on note
-   formatting or note history, so it can land first and be verified
-   independently. If soft delete is chosen, include the migration and
-   upgrade/cascade tests; if hard delete is chosen, include command/UI/tests
-   and still verify no activity/timeline leaks.
-3. **Project note revision history foundation.** Add the append-only snapshot
-   table/storage reads/write behavior, backfill current notes as revision 1,
-   desktop command/permission, and history UI (read/list first, restore/diff
-   only if selected). Doing this before rich formatting means every later
-   formatting save and the format upgrade itself can be captured as revisions
-   with the pre-format v1 note preserved. It can be implemented with v1 body
-   storage and extended by formatting without schema redesign if
-   `document_version` and document payload are stored per revision.
-4. **Rich formatting in notes.** After the owner chooses F1, F2, or F3 and the
-   formatting scope (note only vs other surfaces), add document v2 +
-   migration/table rebuild, deterministic sanitization and native `plain_text`
-   derivation, client editor/renderer for Board and Project Detail, migration
-   of existing notes, and revision capture of the upgrade/edit. This is the
-   largest UI/accessibility and dependency-risk slice.
-5. **Full-text search over notes.** Implement the chosen approach (recommend
-   evaluating S2 FTS5 over notes), FTS5 availability/upgrade/rebuild tests,
-   transactional index maintenance, typed query/snippet API, chosen UI
-   surface, and performance measurements. Landing it after formatting avoids
-   two plain-text/index backfills and lets the index be benchmarked against
-   the final document/plain-text derivation. If the owner prioritizes search
-   sooner, it can land over v1 `plain_text` first with a planned rebuild in
-   the formatting migration.
+1. **Journal deletion.** Deliver both stages, restore, history controls and
+   timeline filtering together in Project Detail (NQ-10 through NQ-12).
+2. **Project note revisions.** Backfill v1 snapshots, then support history,
+   restore, clear and stale-save checks (NQ-7 through NQ-9). Store the
+   document version with each snapshot.
+3. **Rich formatting.** Add the v2 editor, preview, literal-preserving
+   upgrade and native plain-text derivation (NQ-1 through NQ-3).
+4. **Full-text search.** Index the final projection, add the Library search
+   and verify transactional updates, rebuilds and cost (NQ-4 through NQ-6).
 
-Dependencies: slices 2 and 3 are independent of each other and could be
-prepared in parallel worktrees with coordinated migration numbering; slice 4
-depends on the formatting decision and benefits from slice 3; slice 5 depends
-on the search decisions and is cheapest after slice 4 (or explicitly plans a
-rebuild if earlier). No slice depends on the Phase 4 logical `project_id`
-rekey, which remains deferred as documented.
+## 6. Original owner questions
 
-## 6. Owner questions (explicit decisions left open)
-
-Each question is a product decision for the owner; recommendations are
-non-binding notes only. Existing open questions in
-`docs/review/owner-open-questions-20261215.md` remain in that document and are
-referenced, not rewritten.
+All 13 are decided. The original wording below reflects the draft, including
+references to then-open questions and the former Phase 11 sync label (now
+Phase 12 under RM-3). In NQ-10 the sentence about removal with no undo applies
+only to the final purge from history.
 
 ### Formatting
 
@@ -477,15 +422,18 @@ referenced, not rewritten.
   elements are required (for example bold, italic, bullet/numbered lists,
   headings/sections, links, inline code/code blocks, blockquote, checklists)
   and whether links are allowed at all. Trade-offs are in section 1.
+  **[DECIDED - NQ-1. Formatting](#nq-1-formatting)**
 - **NQ-2. Does rich formatting apply only to the main project note, or also to
   journal entries, task notes, and future release notes?** This plan scopes
   formatting work to the project note; journal entries and tasks are currently
   plain-text v1 and release notes are separately open under RL-2b. Applying it
   more broadly expands migration, editor, revision, and search scope.
+  **[DECIDED - NQ-2. Scope](#nq-2-scope)**
 - **NQ-3. Should the note heading remain a separate plain heading field, or
   become part of the formatted document?** Keeping it separate preserves the
   existing title/body model and bounds; folding it in changes the editor and
   revision format.
+  **[DECIDED - NQ-3. Heading](#nq-3-heading)**
 
 ### Full-text search
 
@@ -494,16 +442,19 @@ referenced, not rewritten.
   other project metadata under the unified `project_search` plan)? The choice
   determines whether the first index is note-only (S2) or a broader search
   document (S3).
+  **[DECIDED - NQ-4. Search coverage](#nq-4-search-coverage)**
 - **NQ-5. Where should the user run search and see results?** For example
   inside the open note editor, from a Board-wide note search, from Project
   Detail, or from a Library/global search surface. Related open questions
   LP-3 (editing location) and LP-6 (Library root scope) remain open; a
   global/All-roots scope would be new work.
+  **[DECIDED - NQ-5. Search location](#nq-5-search-location)**
 - **NQ-6. What matching behavior is expected?** Choose word/prefix search with
   diacritic/case options (FTS5 `unicode61`) versus exact substring matching
   (FTS5 trigram or scan fallback for short terms), and decide whether results
   need ranking and highlighted snippets. These affect index size, query
   behavior, and accessibility/output format.
+  **[DECIDED - NQ-6. Matching and results](#nq-6-matching-and-results)**
 
 ### Revision history
 
@@ -511,16 +462,19 @@ referenced, not rewritten.
   indefinitely (like journal history today), or cap/prune by count, age, or
   storage size? Retention affects storage growth, migration/backup size, and
   whether old versions are guaranteed restorable.
+  **[DECIDED - NQ-7. Revision retention](#nq-7-revision-retention)**
 - **NQ-8. What should users be able to do with old note versions?** View a
   read-only history list, preview an old version, compare/diff versions, and/or
   restore an old version as a new revision. Also decide whether clearing a
   note (currently a blank save deletes the row) must preserve recoverable
   history or permanently clear the note and its history.
+  **[DECIDED - NQ-8. History and clearing](#nq-8-history-and-clearing)**
 - **NQ-9. What should happen when a save is based on a stale version?** Keep
   local last-write-wins until Phase 11 sync, or add base-revision conflict
   detection now (reject the stale save and show reload/conflict-copy options)?
   `DATA_MODEL.md` asks that conflict copies have deterministic sanitization
   before adoption.
+  **[DECIDED - NQ-9. Stale saves](#nq-9-stale-saves)**
 
 ### Journal deletion
 
@@ -537,64 +491,184 @@ referenced, not rewritten.
   restorable in the UI, and confirmation-copy wording that truthfully
   distinguishes active-database deletion from earlier schema backups. No
   backup-purge implementation is requested by this plan.
+  **[DECIDED - NQ-10. Journal retention and backups](#nq-10-journal-retention-and-backups)**
 - **NQ-11. What confirmation and undo behavior should deletion use?** Choose
   inline two-step confirm, dialog confirmation, immediate delete with undo
   toast, or no confirmation; specify whether undo is available and how long it
   lasts. The choice must include accessible focus/status behavior.
+  **[DECIDED - NQ-11. Confirmation and recovery](#nq-11-confirmation-and-recovery)**
 - **NQ-12. Should journal deletion affect or appear in the activity timeline?**
   On the current baseline, deleted entries simply disappear from the merged
   journal/timeline read and no activity event exists. Decide whether journal
   actions (especially deletion) should emit activity events or remain absent
   from `activity_event`; do not store entry text in any event payload.
+  **[DECIDED - NQ-12. Activity timeline](#nq-12-activity-timeline)**
 - **NQ-13. Do you approve the proposed implementation sequence in section 5?**
   In particular, do you want journal delete first, note revisions before rich
   formatting, and full-text search after formatting, or a different priority
   order?
+  **[DECIDED - NQ-13. Delivery order](#nq-13-delivery-order)**
 
-## 7. What this plan does not decide
+## 7. Delegated decisions
 
-- It does not choose any formatting option/subset, editor dependency, search
-  scope/surface/query semantics, revision retention/restore/conflict behavior,
-  or journal delete durability/confirmation/timeline behavior; those are
-  NQ-1 through NQ-13.
-- It does not implement product code, dependencies, migrations, IPC commands,
-  permissions, UI, or tests, and does not change `DATA_MODEL.md` or any
-  existing review/decision document wording.
-- It does not resolve the existing open questions LP-3 (where note/journal/
-  task editing lives), LP-4 (global activity feed), LP-6 (all-roots Library),
-  LP-9 (timeline/journal read bounds), RL-2b (release note format), or other
-  Phase 5/6/8 gaps; it only records where they touch this work.
-- It does not pull the Phase 4 logical `project_id` rekey into scope: all
-  designs keep the current interim `project_file_id` keying until that slice
-  lands.
-- It does not decide Phase 11 sync conflict-copy architecture, outbox
-  semantics, tombstone retention, or whether note/journal/activity data sync;
-  the plan only keeps revision/tombstone/FTS choices compatible with that
-  future work and notes that FTS is derived device-local data.
-- It does not decide whether rich formatting, revision history, or search
-  should also extend to tasks, journal formatting (beyond delete), release
-  notes, artwork, or other later-phase entities.
-- It does not authorize a schema migration number or merge; implementation
-  PRs must be separately reviewed, tested, and approved, with migration
-  numbers assigned from the next free ledger slot at implementation time.
+### NQ-1. Formatting
 
-## 8. Implementation evidence expectations (when slices are authorized)
+Choose **F1**. Edit Markdown in a textarea with a keyboard-accessible toolbar
+and formatted preview. Support paragraphs, line breaks, one section heading
+level (`##`), bold, italic and flat bulleted and numbered lists. Treat all
+other syntax as literal text, including links, bare URLs, images and HTML.
+No active links, code, quotes, nested lists or checklists. This covers
+session notes and mix instructions with the familiar text control. The
+toolbar helps users who do not know the syntax. F1 avoids maintaining a
+rich-text editor and testing conversions between editor and storage formats.
+Escape v1 text on upgrade so a literal `##` stays visible.
 
-No local build or cache is needed for this docs-only plan. For each future
-implementation PR:
+### NQ-2. Scope
 
-- storage migration tests from every supported prior schema (including the
-  current v24 boundary), backup/restore rollback, cascade, bounds, and
-  no-op/revision invariants; FTS rebuild/consistency tests and measured
-  synthetic-corpus query/write/index-size numbers for the search slice;
-- desktop command schema/deny-unknown-fields/diagnostic tests and
-  `tests/desktop-boundary.test.mjs` permission coverage for each new command;
-- client component, keyboard, focus/live-region, and axe tests across loading,
-  empty, error, saved/cleared, history, and delete states; Board and Project
-  Detail rendering parity for formatted notes;
-- documentation updates shipped with the code (`DATA_MODEL.md`,
-  `docs/review/project-note/README.md`, `docs/review/journal/README.md`, and
-  relevant status/decision notes), privacy checks, and no user note/journal
-  content in logs, diagnostics, or path-bearing payloads;
-- a pre-implementation check for any new editor/parser dependency (exact
-  version pin, lockfile, advisory/security review) before implementation.
+Format **only the main project note body**. Journal entries, task text and
+release notes stay plain text. This meets RM-10 without expanding three
+other editing and migration paths, and respects RL-2b for releases.
+
+### NQ-3. Heading
+
+Keep the **separate plain title** with its 200-character limit. Save and
+restore it with the body. A stable title labels search results and revisions
+even when a body has several sections or none.
+
+### NQ-4. Search coverage
+
+Choose **S2**, a rebuildable local FTS5 index of the current saved project
+note title and visible body text. Exclude syntax, drafts, cleared notes,
+old revisions, journals, tasks, releases and other metadata. This avoids
+scanning every body per query and keeps search independent of the future
+unified project schema. Update the index atomically on save, clear and restore.
+
+### NQ-5. Search location
+
+Add a **notes search mode in Library** for the selected root and current
+active or Archive view (LP-6, BW-1b). Search all eligible notes before
+paging, including projects outside the loaded page. Open a result at the
+note in Project Detail. This reuses Library scope and LP-3 navigation
+without relying on the Board's limited card snapshot or adding a tab.
+
+### NQ-6. Matching and results
+
+Use **word and prefix matches** for every term, in any order, with FTS5
+`unicode61` case folding and `remove_diacritics 2` for Latin accents.
+For example, `mix voc` finds "Vocal mix" but `ocal` alone does not. Treat
+input as words, with no user query operators. Rank by BM25 with stable
+file ID ties. Show a short plain-text excerpt and highlight matches in
+the title or excerpt using text ranges readable without color. This helps
+users recognize a hit while typing and avoids a larger substring index.
+
+### NQ-7. Revision retention
+
+Choose **R1**. Keep full snapshots indefinitely for the life of the owning
+project file, with no automatic age, count or size pruning. Record each
+changed save, including formatting-only changes, and skip identical saves.
+Page reads so every version stays reachable. This follows the journal's
+snapshot model and makes recovery independent of a chain of patches. Measure
+storage and backup growth before considering a limit.
+
+### NQ-8. History and clearing
+
+Offer a dated, read-only list, preview and **restore as a new revision**.
+Defer a comparison view to keep the first history UI small. A blank save
+after a populated note appends a cleared state, removes the search hit and
+keeps history accessible from the empty editor. Restore a v1 body as literal
+text in v2. Restoring unchanged content is a no-op. A mistaken clear or
+restore is recoverable without rewriting earlier snapshots.
+
+### NQ-9. Stale saves
+
+**Check the base revision now** for note saves, clears and restores.
+Distinguish a never-saved note from a cleared one by keeping the clear
+revision. On mismatch, reject the write atomically and keep the draft
+available as a local copy in the editor. Show the latest
+saved version and let the user reload explicitly or reapply edits to that
+version and save again. Never silently retry over newer work. R1 supplies
+the revision number cheaply, and history alone would leave a stale
+overwrite for the user to discover.
+
+### NQ-10. Journal retention and backups
+
+Choose **J3**. Keep deleted entries and their revisions in a separate
+section of journal history until the user restores or removes them.
+Restore preserves the journal date and retained revisions. This gives
+the user both recovery and control over retained text under LP-5.
+
+From history, allow removal of an individual older revision without
+renumbering the others or changing the current snapshot. To remove the
+last saved text, purge the deleted entry and all remaining revisions
+together. Both history removals apply only to the active database, with
+no undo. Earlier backups stay intact and can bring removed text back
+on restore (BR-1, BR-2). Use separate prompts for the two stages.
+
+- "move this entry to history? you can restore it later."
+- "remove this entry and all its revisions from this database? this cannot
+  be undone here. restoring an earlier backup may bring them back."
+
+For one revision, name only that revision in the second prompt and keep
+the same backup warning.
+
+### NQ-11. Confirmation and recovery
+
+Use **two-step inline confirmation** for deletion and each removal from
+history, following the task checklist. Focus cancel first. On cancel,
+return focus to the trigger. On success, focus the next available entry
+or the list heading. Announce success or failure in a persistent live
+region and keep failed actions retryable. Restore is available until
+purge, with no timed undo. This gives keyboard and screen-reader users
+time to act without racing a disappearing message.
+
+### NQ-12. Activity timeline
+
+**Remove the entry from the merged timeline and active totals** on delete.
+Restore returns it at its journal date. Emit no journal activity events
+for create, edit, delete, history removal or restore. The timeline already
+reads current journal entries, so this avoids duplicate events and leaves
+no deleted text in immutable activity history.
+
+### NQ-13. Delivery order
+
+Adopt [section 5](#5-implementation-sequence) in order. **Journal deletion,
+note revisions, formatting, then search.** Deletion can ship independently.
+Revisions protect the original text before conversion, and indexing the
+final plain text avoids a second search backfill.
+
+## 8. Remaining boundaries
+
+- No code, migration, dependency, command, permission or UI ships with this
+  plan. Parser selection, precise v2 storage bounds and performance
+  measurements belong to the implementation PRs. No migration number,
+  implementation start, merge or phase acceptance is authorized here.
+- The global feed (LP-4), exact release note limit (RL-2b), Phase 4 rekey
+  and future search across other entities remain outside this plan.
+- Phase 12 owns sync classification, cross-device conflicts, outbox and
+  tombstone retention (SP-2, SP-3). Local history removal makes no promise
+  about other devices. The search index stays device-local.
+
+## 9. Implementation evidence expectations (when slices are authorized)
+
+No local build or cache is needed for this docs-only plan. Future
+implementation PRs need the following evidence as applicable.
+
+- Test storage migrations from every supported prior schema (including the
+  original v24 boundary), backup, restore, rollback, cascade, bounds and
+  no-op/revision invariants. For search, verify FTS rebuild and consistency
+  and measure query time, write cost and index size on synthetic notes.
+- Verify that maximum-length v1 notes with punctuation and line breaks
+  round-trip without truncation, including on restore. Cover competing saves
+  across clear/recreate, search after restore, deleted entries absent from
+  totals, individual history removal, purge and recovery from older backups.
+- Test desktop command schemas, unknown field rejection and diagnostics.
+  Cover each new permission in `tests/desktop-boundary.test.mjs`.
+- Run client component, keyboard, focus/live-region and axe tests across loading,
+  empty, error, saved/cleared, history, stale draft and delete states.
+  Verify Board shortcuts, Project Detail preview parity, Library scope,
+  rendered contrast and installed WebView2/NVDA behavior under DS-10.
+- Update `DATA_MODEL.md`, the project note and journal review records and
+  relevant status notes with the code. Check that user text and search
+  queries stay out of logs, diagnostics and path-bearing payloads.
+- Check exact version pins, lockfile changes and security advisories before
+  adopting any editor or parser dependency.
