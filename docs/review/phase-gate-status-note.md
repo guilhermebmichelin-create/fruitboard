@@ -9,15 +9,30 @@ this note (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-17** against `origin/main` at
-`4a3a0e9b49b1ed7eb46c6f11feaddc15b951a1b1` (PR #562,
-`feat(ui): thin dark-theme strokes and reduce prism depth`).
-Earlier baselines: `be2b6bab` (#563), `c2e6307c` (#559), `f4921ddf` (#557),
-`1c004cef` (#558), `19398bdb` (#555), `3e74e5ed` (#556), `cbc3c33f` (#546),
-`1860d2b0` (#553), `8c18ec0a` (#554), `c4830299` (#552), `6c877538` (#545),
-`2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547), `4b4df4bc` (#550),
-`656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538),
-`9740d7da` (#535, F3 design approved/merged, closing F3), `35ce6c05` (#539),
-`43e1f840` (#541), and `04d6a4c6` (#536).
+`a0358131a0adaabec10124219721996711f52a4e` (PR #560,
+`docs: sync DEVELOPMENT.md with current main and #545 status notes`).
+Earlier baselines: `4a3a0e9b` (#562), `be2b6bab` (#563), `c2e6307c` (#559),
+`f4921ddf` (#557), `1c004cef` (#558), `19398bdb` (#555), `3e74e5ed` (#556),
+`cbc3c33f` (#546), `1860d2b0` (#553), `8c18ec0a` (#554), `c4830299` (#552),
+`6c877538` (#545), `2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547),
+`4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
+`54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
+`35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #560 is docs-only: it syncs `DEVELOPMENT.md` with current main and corrects
+remaining #545-sweep status notes, touching only `DEVELOPMENT.md`, `README.md`,
+`docs/PHASE_2_EXECUTION_PLAN.md`, `docs/review/owner-decisions-20261216.md`
+and `docs/review/owner-open-questions-20261215.md`. It updates
+`DEVELOPMENT.md` status lines (line 3 and 232-234 now say Phase 3 FLP
+Intelligence active - a stale phase-status contradiction recorded in C11),
+Foundation CI table scopes/rows (lines 566-577), local pre-merge gate wording
+(lines 579-581), and packaging-smoke wording (lines 631-649, separating
+hosted, default local and `-AnalysisJobs` modes and addressing Dots's PR #560
+audit comment); it marks #535/#539 merged in `README.md:64`,
+`docs/PHASE_2_EXECUTION_PLAN.md` lines 45/128/318/345/463/564,
+`docs/review/owner-decisions-20261216.md:64,94` and
+`docs/review/owner-open-questions-20261215.md:194,324`. No app source, tests,
+workflow, migration, or phase acceptance changed; no phase status changed, and
+a merge alone is not owner acceptance.
 PR #562 is application code and tests only (Phase 6 UI stroke/shape polish):
 it thins shared dark-theme border tokens (`--border-width-outline` 2px -> 1px,
 `--border-width-division` 1.5px -> 0.5px, `--border-width-guide` 1px ->
@@ -135,7 +150,9 @@ remains `working-ahead` with no checkpoint (#558 and #562 are code only and
 not acceptance), and Phase 5 acceptance still waits on the notes implementation
 landing after PR #539's docs-only plan (updated by PR #563 with the NQ-1
 through NQ-13 delegated plan decisions; still plan-only and not owner
-acceptance).
+acceptance). PR #560 is a docs-only sync and status-neutral; its "Phase 3
+FLP Intelligence active" status wording is recorded in C11, not a status
+change.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -215,20 +232,19 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-17 against `origin/main`
-  `4a3a0e9b49b1ed7eb46c6f11feaddc15b951a1b1` (PR #562 merged, application
-  code and tests only: thins `--border-width-outline` 2px -> 1px,
-  `--border-width-division` 1.5px -> 0.5px and `--border-width-guide` 1px ->
-  0.5px (`--border-width-standard` stays 1px; focus 3px/2px unchanged),
-  updates shell/prism/Board/Library/Preferences/Detail stroke weights and
-  responsive/forced-colors rules, reduces prism depth/travel, removes white
-  prism drop-shadow filters and white `.board-card`/`.project-detail-tempo-
-  figure` box-shadows, and updates `shellStyles.test.ts`; no color palette,
-  icon artwork, typography, docs or phase status change; status-neutral, a
-  merge alone is not owner acceptance, native/populated visual verification
-  and Luna capture remain pending, and Dots's audit comment flags Library
-  shortcut border contrast 1.93:1 vs A11Y-13 3:1 (C10, unresolved)). Earlier
-  baselines: `be2b6bab` (#563 docs-only Phase 5 plan updated, NQ-1 through
-  NQ-13 settled by delegation), `c2e6307c` (#559 code+docs/tests PP-4 Slice 1
+  `a0358131a0adaabec10124219721996711f52a4e` (PR #560 merged, docs-only:
+  syncs `DEVELOPMENT.md` with current main and #545 status notes across five
+  docs; updates status lines 3 and 232-234 to "Phase 3 FLP Intelligence
+  active" (stale wording recorded C11), Foundation check scopes/table rows
+  566-577, pre-merge gate lines 579-581, and packaging-smoke lines 631-649
+  separating hosted/default local/`-AnalysisJobs` modes; marks #535/#539
+  merged in README/PHASE_2_EXECUTION_PLAN/owner docs; no code, tests,
+  workflow, migration, or phase acceptance change; status-neutral and a
+  merge alone is not owner acceptance). Earlier baselines: `4a3a0e9b` (#562
+  application code/tests only: hairline stroke/prism-depth CSS and token
+  changes; Dots A11Y-13 Library-shortcut contrast finding unresolved C10 and
+  Luna capture pending), `be2b6bab` (#563 docs-only Phase 5 plan updated,
+  NQ-1 through NQ-13 settled by delegation), `c2e6307c` (#559 code+docs/tests PP-4 Slice 1
   records and Slice 2 pure policy crate), `f4921ddf` (#557 docs-only PP-3
   slice-6 era-profile promotion design/fixture preregistration), `1c004cef`
   (#558 application code/tests only: DS-9 dark-only theme and approved custom
@@ -252,8 +268,9 @@ label after `->`; no phase status changed.
   `8c18ec0a` (#554 docs-only Phase 2 p95 clarification), `1860d2b0` (#553
   docs-only parser license-wording update), `cbc3c33f` (#546 docs-only design
   decisions and DS-7b icon set).
-  PR #563, #557, #556, #555, #546, #553, #554, #552, #543, #547, #550, #548,
-  #551, #544, #538, #535, #539, #541, #536, and #537 are docs-only; PR #549 is measurement
+  PR #560, #563, #557, #556, #555, #546, #553, #554, #552, #543, #547, #550,
+  #548, #551, #544, #538, #535, #539, #541, #536, and #537 are docs-only;
+  PR #549 is measurement
   tooling plus record; PR #545 applies decision docs plus test-expectation
   wording, with no application behavior change; PR #558 is application code
   and tests only (tokens, client/desktop assets and sources, lockfile, and
@@ -315,7 +332,9 @@ label after `->`; no phase status changed.
   review
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
   dedicated Rust-protocol audio transport, the
-  Phase 8 prep/cover standards, `owner-open-questions-20261215.md`,
+  Phase 8 prep/cover standards, the #560 docs sync (`DEVELOPMENT.md`,
+  `README.md`, `docs/PHASE_2_EXECUTION_PLAN.md`, owner decisions/questions,
+  PR body and Dots comment), `owner-open-questions-20261215.md`,
   `owner-decisions-20261216.md`,
   migrations 001-024, and relevant client/native/parser source for the
   P2-08 finding. Live `gh` state was checked on 2026-12-17 for the merged
@@ -2022,10 +2041,22 @@ Phase 2 acceptance stands as recorded. Disposition remains
 - Phase 2/3 records retain `10,000 ms` warm-target and old three-build wording;
   PR #545 (`6c877538`) annotated `PHASE_2_EXECUTION_PLAN.md` and the Phase 3
   checkpoint/qualification records with the 2026-12-16 decisions while
-  retaining original wording as historical record.
+  retaining original wording as historical record. PR #560 (`a0358131`,
+  2026-12-17 09:25 BRT) later marked #535/#539 merged where stale in
+  `README.md:64`, `docs/PHASE_2_EXECUTION_PLAN.md` lines
+  45/128/318/345/463/564, `owner-decisions-20261216.md:64,94` and
+  `owner-open-questions-20261215.md:194,324`; no phase acceptance changed.
 - `DEVELOPMENT.md` was updated by PR #545 (`6c877538`) to document RM-9:
-  `flp-parser-portable` is a required check on `main` (lines 557-559 and
-  638-641), matching the implemented 11 required contexts (`strict: true`).
+  `flp-parser-portable` is a required check on `main` (now lines 557-560 and
+  644-649), matching the implemented 11 required contexts (`strict: true`).
+  PR #560 (`a0358131`, docs-only, 2026-12-17 09:25 BRT) then synced
+  `DEVELOPMENT.md` with current main: status lines 3 and 232-234 now say
+  Phase 3 FLP Intelligence active (recorded as stale wording in C11),
+  Foundation check scopes/table rows 566-577 are updated, pre-merge gate
+  lines 579-581 are updated, and packaging-smoke lines 631-649 distinguish
+  hosted, default local and `-AnalysisJobs` modes (addressing Dots's PR #560
+  audit comment); no code, tests, workflow, migration or phase acceptance
+  changed.
 - `owner-open-questions-20261215.md` had called #518 an "open PR" with head
   `f93fe4c2`; live GitHub showed #518 merged `6c9e4186` (checked 2026-12-16).
   **Resolved by merged PR #541 `43e1f840`**, which corrected the pre-#541
@@ -2047,7 +2078,7 @@ Phase 2 acceptance stands as recorded. Disposition remains
 > - DS-9: ONE theme only for the foreseeable future, dark-only. No light
 >   mode is scheduled.
 
-`DEVELOPMENT.md:329-333` records the same 2026-12-16 decision (DS-9:
+`DEVELOPMENT.md:330-334` records the same 2026-12-16 decision (DS-9:
 dark-only; no light mode scheduled; the earlier "deliberate future theme"
 wording is kept as historical record).
 
@@ -2216,6 +2247,34 @@ bottom outline/drop shadow; there is no author reply or review resolution on
 the PR. Label: the A11Y-13 finding remains open against the merged hairline
 code; no Phase 6 acceptance or owner acceptance of #562 is recorded, and the
 planned Luna capture/populated Library verification must cover it.
+
+### C11. PR #560 DEVELOPMENT.md sync says Phase 3 FLP Intelligence active vs Phase 3 accepted with backlog (stale phase-status wording)
+
+`DEVELOPMENT.md:3` (changed by PR #560 `a0358131`, 2026-12-17 09:25 BRT):
+
+> Status: **Active workflow; Phase 0-2 accepted (Phase 2 with known gaps); Phase 3 FLP Intelligence active**
+
+`DEVELOPMENT.md:232-234`:
+
+> closed. Phase 2 was accepted with known gaps on 2026-09-14 under epic #33
+> (issues #34-#41 and spikes #42 (P0-D) and #43 (P0-E)); Phase 3 FLP
+> Intelligence is active.
+
+Against the recorded owner decisions: RM-2 (2026-12-16) made the
+generic-parser contract the Phase 3 exit criterion and accepted the Phase 3
+exit with backlog, so this note's table records Phase 3 as `accepted`
+(`owner-decisions-20261216.md`; note Sections 2 and 4). `ROADMAP.md:314-315`
+also still says "Resource budgets and the full Phase 3 exit remain
+unaccepted" despite the PR #545 annotation at `ROADMAP.md:344-352` (see C3).
+PR #560 calls itself a sync of `DEVELOPMENT.md` with current main (audit
+baseline `1c004cef`) but added/retained the non-vocabulary "active" wording
+for Phase 3 and did not mark Phase 3 accepted; no owner decision reopened
+Phase 3 or changed its `accepted` status.
+
+Label: stale phase-status wording in `DEVELOPMENT.md` (and existing stale
+`ROADMAP.md:314-315` wording); Phase 3 remains `accepted` with backlog as
+recorded, this note does not resolve the wording, and a docs merge is not
+owner acceptance.
 
 ## 9. Owner decisions status and remaining pending list
 
@@ -2913,8 +2972,18 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #562 is merged
-(`4a3a0e9b`, 2026-12-17 08:53 BRT), application code and tests only: thins
+**Implementation status (not done in this note):** PR #560 is merged
+(`a0358131`, 2026-12-17 09:25 BRT), docs-only: syncs `DEVELOPMENT.md` with
+current main and #545 status notes across five docs (status lines 3 and
+232-234 now say Phase 3 FLP Intelligence active - stale wording recorded in
+C11; Foundation check scopes/table rows 566-577, pre-merge gate lines 579-581
+and packaging-smoke lines 631-649 updated); marks #535/#539 merged in
+README.md:64, docs/PHASE_2_EXECUTION_PLAN.md lines 45/128/318/345/463/564,
+owner-decisions-20261216.md:64,94 and
+owner-open-questions-20261215.md:194,324; no code, tests, workflow,
+migration or phase acceptance change; status-neutral (Phase 2 remains
+accepted with known gaps; Phase 3 remains accepted with backlog). PR #562 is
+merged (`4a3a0e9b`, 2026-12-17 08:53 BRT), application code and tests only: thins
 shared border-width tokens (outline 2px -> 1px, division 1.5px -> 0.5px,
 guide 1px -> 0.5px; standard stays 1px; focus unchanged), updates client
 shell/prism/Board/Library/Preferences/Detail stroke weights and responsive/
