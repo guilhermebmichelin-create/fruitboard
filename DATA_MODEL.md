@@ -404,6 +404,9 @@ presence/generations/history untouched; non-authoritative outcome history is
 recorded through a separate fenced path that never mutates committed
 inventory or advances the generation.
 
+Adding a user folder writes only its configuration and advances the generation
+in the same transaction so cursors and pending results from the previous
+configuration are fenced while already-published inventory remains intact.
 Removing a user folder deletes only that configuration and its derived
 observations/classes and advances the generation. Clear/reset deletes
 auto-discovered roots, artifacts, declared classes, and refresh history, keeps

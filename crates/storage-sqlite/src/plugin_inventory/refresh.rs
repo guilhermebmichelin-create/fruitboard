@@ -778,6 +778,9 @@ impl Database {
 
     /// Add an optional user-managed plugin search folder. Configuration is
     /// device-local and survives clear/reset; the path is never returned.
+    /// The generation advances in the same transaction so cursors and late
+    /// results started before this configuration change are fenced, while
+    /// already-published inventory remains intact.
     pub fn add_plugin_inventory_user_folder(
         &mut self,
         path: &str,
@@ -818,6 +821,15 @@ impl Database {
                     Some(rusqlite::ErrorCode::ConstraintViolation) => StorageError::Conflict,
                     _ => error.into(),
                 })?;
+            let generation = read_state_generation(transaction)?;
+            let next = generation.checked_add(1).ok_or(StorageError::Conflict)?;
+            let updated = transaction.execute(
+                "UPDATE plugin_inventory_state SET generation = ?1 WHERE singleton = 1",
+                [next],
+            )?;
+            if updated != 1 {
+                return Err(StorageError::InvalidSchema);
+            }
             Ok(super::PluginInventoryRootSummary {
                 id,
                 source_kind: PluginInventoryRootSourceKind::UserFolder,

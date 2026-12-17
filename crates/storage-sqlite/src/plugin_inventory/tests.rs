@@ -609,6 +609,7 @@ fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_rea
     );
     assert_eq!(user_folder.display_label, "UserPlugins");
     assert_eq!(user_folder.last_outcome, None);
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 1);
 
     let roots = vec![
         scanned_root(
@@ -659,18 +660,18 @@ fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_rea
         ),
         filename_artifact(4, PluginInventoryFormat::Clap, "Clap", "Clap.clap", 1, 300),
     ];
-    let summary = commit_complete(&mut database, 0, roots, artifacts);
-    assert_eq!(summary.generation, 1);
+    let summary = commit_complete(&mut database, 1, roots, artifacts);
+    assert_eq!(summary.generation, 2);
     assert_eq!(summary.outcome, PluginInventoryOutcome::Complete);
     assert!(!summary.budget_exceeded);
     assert_eq!(summary.counts.candidate_artifacts, 3);
     assert_eq!(summary.counts.declared_classes, 1);
-    assert_eq!(database.plugin_inventory_generation().unwrap(), 1);
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 2);
     assert_eq!(
         database.latest_plugin_inventory_refresh().unwrap().unwrap(),
         summary
     );
-    assert_eq!(row_counts(&database), (5, 1, 3, 1, 1));
+    assert_eq!(row_counts(&database), (5, 1, 3, 1, 2));
 
     let roots_view = database.list_plugin_inventory_roots().unwrap();
     assert_eq!(roots_view.len(), 5);
@@ -1297,7 +1298,7 @@ fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
         filename_artifact(0, PluginInventoryFormat::Clap, "One", "One.clap", 9, 100),
         filename_artifact(1, PluginInventoryFormat::Clap, "Two", "Two.clap", 9, 200),
     ];
-    commit_complete(&mut database, 0, roots, artifacts);
+    commit_complete(&mut database, 1, roots, artifacts);
     let roots_first = database.list_plugin_inventory_roots().unwrap();
     let auto_id = roots_first
         .iter()
@@ -1328,7 +1329,7 @@ fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
 
     commit_complete(
         &mut database,
-        1,
+        2,
         vec![
             scanned_root(
                 PluginInventoryRootSourceKind::Vst3Standard,
@@ -1399,7 +1400,7 @@ fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
     // derived observations; the user-folder row and its artifact survive.
     commit_complete(
         &mut database,
-        2,
+        3,
         vec![scanned_root(
             PluginInventoryRootSourceKind::UserFolder,
             "C:\\Synthetic\\User",
@@ -1620,7 +1621,7 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
 
     commit_complete(
         &mut database,
-        0,
+        2,
         vec![
             scanned_root(
                 PluginInventoryRootSourceKind::Vst3Standard,
@@ -1669,7 +1670,7 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
     database
         .remove_plugin_inventory_user_folder(&user_a.id)
         .unwrap();
-    assert_eq!(database.plugin_inventory_generation().unwrap(), 2);
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 4);
     assert!(matches!(
         database.list_plugin_inventory(
             &PluginInventoryQuery {
@@ -1699,14 +1700,14 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
     assert_eq!(row_counts(&database).1, 1);
 
     database.clear_plugin_inventory().unwrap();
-    assert_eq!(database.plugin_inventory_generation().unwrap(), 3);
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 5);
     let roots_after_clear = database.list_plugin_inventory_roots().unwrap();
     assert_eq!(roots_after_clear.len(), 1);
     assert_eq!(roots_after_clear[0].id, user_b.id);
     assert_eq!(roots_after_clear[0].display_label, "UserB");
     assert!(roots_after_clear[0].active);
     assert_eq!(roots_after_clear[0].last_outcome, None);
-    assert_eq!(row_counts(&database), (1, 0, 0, 0, 3));
+    assert_eq!(row_counts(&database), (1, 0, 0, 0, 5));
     assert!(
         database
             .latest_plugin_inventory_refresh()
@@ -1739,7 +1740,7 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
 
     let summary = commit_complete(
         &mut database,
-        3,
+        5,
         vec![scanned_root(
             PluginInventoryRootSourceKind::UserFolder,
             "C:\\Synthetic\\UserB",
@@ -1755,10 +1756,135 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
             300,
         )],
     );
-    assert_eq!(summary.generation, 4);
-    assert_eq!(row_counts(&database), (1, 1, 1, 0, 4));
+    assert_eq!(summary.generation, 6);
+    assert_eq!(row_counts(&database), (1, 1, 1, 0, 6));
     database.clear_plugin_inventory().unwrap();
-    assert_eq!(database.plugin_inventory_generation().unwrap(), 5);
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 7);
+}
+
+#[test]
+fn adding_a_user_folder_advances_generation_and_fences_pending_previous_config_results() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let user_a = database
+        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserA")
+        .unwrap();
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 1);
+    let root_a = scanned_root(
+        PluginInventoryRootSourceKind::UserFolder,
+        "C:\\Synthetic\\UserA",
+        1,
+        20,
+    );
+    let summary = commit_complete(
+        &mut database,
+        1,
+        vec![root_a.clone()],
+        vec![
+            filename_artifact(0, PluginInventoryFormat::Clap, "One", "One.clap", 1, 100),
+            filename_artifact(0, PluginInventoryFormat::Clap, "Two", "Two.clap", 1, 101),
+        ],
+    );
+    assert_eq!(summary.generation, 2);
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 2);
+    let query = PluginInventoryQuery {
+        format: None,
+        presence: None,
+        page_size: 1,
+    };
+    let cursor = database
+        .list_plugin_inventory(&query, None)
+        .unwrap()
+        .next_cursor
+        .unwrap();
+    assert_eq!(row_counts(&database), (1, 1, 2, 0, 2));
+
+    // A pending result captured generation 2 before the configuration change.
+    let pending_generation = database.plugin_inventory_generation().unwrap();
+    let user_b = database
+        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserB")
+        .unwrap();
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 3);
+    assert_eq!(row_counts(&database), (2, 1, 2, 0, 3));
+    let roots = database.list_plugin_inventory_roots().unwrap();
+    assert_eq!(roots.len(), 2);
+    let saved_a = roots.iter().find(|root| root.id == user_a.id).unwrap();
+    assert_eq!(
+        saved_a.last_outcome,
+        Some(PluginInventoryRootStatus::Scanned)
+    );
+    let saved_b = roots.iter().find(|root| root.id == user_b.id).unwrap();
+    assert_eq!(saved_b.last_outcome, None);
+    assert!(saved_b.active);
+    assert_eq!(
+        database
+            .latest_plugin_inventory_refresh()
+            .unwrap()
+            .unwrap()
+            .generation,
+        2
+    );
+    assert_eq!(
+        all_items(&database, &query)
+            .iter()
+            .map(|item| item.display_label.as_str())
+            .collect::<std::collections::BTreeSet<_>>(),
+        ["One", "Two"].into_iter().collect()
+    );
+    assert!(matches!(
+        database.list_plugin_inventory(&query, Some(&cursor)),
+        Err(StorageError::StaleCursor)
+    ));
+
+    let stale_outcome = PluginInventoryOutcomeInput {
+        expected_generation: pending_generation,
+        started_at_ms: 300,
+        completed_at_ms: 400,
+        outcome: PluginInventoryOutcome::Cancelled,
+        reason: PluginInventoryReasonCode::Cancelled,
+        counts: PluginInventoryRefreshCounts::default(),
+        inventory_version: 1,
+        normalization_version: 1,
+    };
+    assert!(matches!(
+        database.record_plugin_inventory_refresh_outcome(&stale_outcome),
+        Err(StorageError::Conflict)
+    ));
+    assert_eq!(row_counts(&database), (2, 1, 2, 0, 3));
+    assert_eq!(
+        database
+            .latest_plugin_inventory_refresh()
+            .unwrap()
+            .unwrap()
+            .generation,
+        2
+    );
+
+    let stale_commit = commit_input(pending_generation, vec![root_a], Vec::new());
+    assert!(matches!(
+        database.commit_plugin_inventory_refresh(&stale_commit),
+        Err(StorageError::Conflict)
+    ));
+    assert_eq!(row_counts(&database), (2, 1, 2, 0, 3));
+
+    let recorded = database
+        .record_plugin_inventory_refresh_outcome(&PluginInventoryOutcomeInput {
+            expected_generation: 3,
+            started_at_ms: 500,
+            completed_at_ms: 600,
+            outcome: PluginInventoryOutcome::Partial,
+            reason: PluginInventoryReasonCode::AccessDenied,
+            counts: PluginInventoryRefreshCounts::default(),
+            inventory_version: 1,
+            normalization_version: 1,
+        })
+        .unwrap();
+    assert_eq!(recorded.generation, 3);
+    assert_eq!(
+        database.latest_plugin_inventory_refresh().unwrap().unwrap(),
+        recorded
+    );
+    assert_eq!(row_counts(&database), (2, 2, 2, 0, 3));
 }
 
 #[test]
