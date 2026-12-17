@@ -63,9 +63,13 @@ mod windows_impl {
     const NT_STATUS_NOT_A_DIRECTORY: u32 = 0xC000_0103;
     const NT_STATUS_FILE_IS_A_DIRECTORY: u32 = 0xC000_00BA;
     const NT_STATUS_FILE_IS_OFFLINE: u32 = 0xC000_0267;
-    const NT_STATUS_CLOUD_UNAVAILABLE: u32 = 0xC000_0279;
-    const NT_STATUS_CLOUD_TERMINATED: u32 = 0xC000_0280;
+    const NT_STATUS_IO_REPARSE_TAG_NOT_HANDLED: u32 = 0xC000_0279;
+    const NT_STATUS_REPARSE_POINT_NOT_RESOLVED: u32 = 0xC000_0280;
     const NT_STATUS_REPARSE_POINT_ENCOUNTERED: u32 = 0xC000_050B;
+    const NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING: u32 = 0xC000_CF01;
+    const NT_STATUS_CLOUD_FILE_NOT_IN_SYNC: u32 = 0xC000_CF08;
+    const NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT: u32 = 0xC000_CF11;
+    const NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE: u32 = 0xC000_CF1D;
 
     const WINDOWS_EPOCH_OFFSET_100NS: i128 = 116_444_736_000_000_000;
 
@@ -257,9 +261,14 @@ mod windows_impl {
             NT_STATUS_OBJECT_NAME_INVALID => Failure::Unreadable,
             NT_STATUS_NOT_A_DIRECTORY | NT_STATUS_FILE_IS_A_DIRECTORY => Failure::Replaced,
             NT_STATUS_FILE_IS_OFFLINE
-            | NT_STATUS_CLOUD_UNAVAILABLE
-            | NT_STATUS_CLOUD_TERMINATED => Failure::Offline,
-            NT_STATUS_REPARSE | NT_STATUS_REPARSE_POINT_ENCOUNTERED => Failure::ReparsePoint,
+            | NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING
+            | NT_STATUS_CLOUD_FILE_NOT_IN_SYNC
+            | NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT
+            | NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE => Failure::Offline,
+            NT_STATUS_REPARSE
+            | NT_STATUS_REPARSE_POINT_ENCOUNTERED
+            | NT_STATUS_IO_REPARSE_TAG_NOT_HANDLED
+            | NT_STATUS_REPARSE_POINT_NOT_RESOLVED => Failure::ReparsePoint,
             _ => Failure::Unreadable,
         }
     }
@@ -817,6 +826,49 @@ mod windows_impl {
         assert!(size_of::<DirectoryInfoHeader>() == DIRECTORY_HEADER_BYTES);
         assert!(size_of::<DirectoryInfoHeader>() <= DIRECTORY_BUFFER_BYTES);
     };
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn nt_status_mapping_separates_reparse_points_from_cloud_offline_statuses() {
+            assert_eq!(map_nt_status(0), Failure::Unreadable);
+            assert_eq!(
+                map_nt_status(NT_STATUS_OBJECT_NAME_NOT_FOUND as i32),
+                Failure::Missing
+            );
+            assert_eq!(
+                map_nt_status(NT_STATUS_OBJECT_PATH_NOT_FOUND as i32),
+                Failure::Missing
+            );
+            assert_eq!(
+                map_nt_status(NT_STATUS_ACCESS_DENIED as i32),
+                Failure::AccessDenied
+            );
+            assert_eq!(
+                map_nt_status(NT_STATUS_SHARING_VIOLATION as i32),
+                Failure::AccessDenied
+            );
+            for status in [
+                NT_STATUS_REPARSE,
+                NT_STATUS_REPARSE_POINT_ENCOUNTERED,
+                NT_STATUS_IO_REPARSE_TAG_NOT_HANDLED,
+                NT_STATUS_REPARSE_POINT_NOT_RESOLVED,
+            ] {
+                assert_eq!(map_nt_status(status as i32), Failure::ReparsePoint);
+            }
+            for status in [
+                NT_STATUS_FILE_IS_OFFLINE,
+                NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING,
+                NT_STATUS_CLOUD_FILE_NOT_IN_SYNC,
+                NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT,
+                NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE,
+            ] {
+                assert_eq!(map_nt_status(status as i32), Failure::Offline);
+            }
+        }
+    }
 }
 
 #[cfg(windows)]

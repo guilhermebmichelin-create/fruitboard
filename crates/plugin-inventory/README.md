@@ -65,9 +65,10 @@ personal folders or registry values. The concrete Windows ports are:
   32-bit and 64-bit local-machine views for the VST2 `VSTPluginsPath` value and
   the FL Studio shared plugin-search-path list. Redirected registry paths are
   never hard-coded. Only `REG_SZ` and bounded `REG_EXPAND_SZ` values are
-  accepted; `%FLPath%` resolves only from the allowlisted FL Studio install
-  path value. Invalid or unresolved values become fixed `SourceGap` codes, not
-  roots or diagnostic text.
+  accepted; unsupported value types are skipped without stopping enumeration.
+  `%FLPath%` resolves only from the verified FL Studio `Install path` value.
+  Invalid or unresolved values become fixed `SourceGap` codes, not roots or
+  diagnostic text. The exact allowlist and verification record follow below.
 - `CLAP_PATH` is parsed with the same bounded semicolon-separated local-path
   validator; malformed entries reject the list without partial roots.
 - `WindowsInventoryPort` opens validated roots read-only, traverses with
@@ -80,10 +81,31 @@ personal folders or registry values. The concrete Windows ports are:
   reparse/recall/offline flags, the sidecar is pre-checked and rechecked for
   identity/size after open, and its bytes are read only under the 256 KiB bound.
 - `src/native.rs` contains only injected-port resolution and fixed outcome
-  mapping. No paths, filenames, registry values, plugin metadata, file
-  identities, or raw OS errors leave the adapter; only fixed reason codes and
-  bounded observations do. `NativeAdapterError` is a fixed unavailable/invalid
-  budget vocabulary on non-Windows builds.
+  mapping. Source resolution and traversal share one worker-start monotonic
+  60-second deadline; cooperative cancellation and the deadline are checked
+  before and between source queries and inherited by traversal instead of
+  restarting its clock. No paths, filenames, registry values, plugin metadata,
+  file identities, or raw OS errors leave the adapter; only fixed reason codes
+  and bounded observations do. `NativeAdapterError` is a fixed
+  unavailable/invalid-budget/cancelled/time-limit vocabulary on non-Windows
+  builds.
+
+### Registry hint allowlist verification record
+
+Per the design's "accept only verified allowlisted keys" rule, Slice 3 records
+the exact registry surface and its verification basis here:
+
+| Hint | Hive/key | Value or layout | View(s) | Basis and decision |
+| --- | --- | --- | --- | --- |
+| VST2 default path | `Software\VST` | `VSTPluginsPath` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Named with both local-machine views in design section 3.2; accept `REG_SZ`/bounded `REG_EXPAND_SZ` only, validate as a local path. |
+| FL Studio shared search paths | `Software\Image-Line\Shared\Plugin search paths` | Direct string values, or direct numeric child subkeys with default string values; the fixed `List` child is also checked for its string values or numeric child subkeys | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 lists the shared key and warns that layouts vary across versions. Public FL Studio usage references document numbered search-path entries and the `List` layout (for example Image-Line forum threads 188965/228025 and community `Plugin search paths\List` registry documentation). Decision: enumerate only the fixed parent key and fixed `List` child, at most one numeric subkey level, with fixed entry/count bounds; never recurse through other subkeys or guess unrecognized layouts. |
+| FL Studio install path | `Software\Image-Line\Shared\Paths` | `Install path` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 requires `%FLPath%` to resolve only from a separately allowlisted verified FL Studio path value. Public FL Studio integration notes document `Shared\Paths` → `Install path` as the install directory (for example the LYNX-SHARE `FL_INTEGRATION.md` reference). Decision: substitute `%FLPath%` only from this value, bound expansion and revalidate as a local path; unresolved, invalid, or cyclic values become a fixed `SourceGap`, never a guessed folder. |
+
+All registry tests use injected fixture ports only; no personal registry
+values, real user plugin folders, or binary plugin fixtures are read or
+committed. Unsupported value types are skipped and enumeration continues to the
+bounded end-of-values marker rather than treating the first non-string as the
+end of the list.
 
 ## Fixed value sets
 

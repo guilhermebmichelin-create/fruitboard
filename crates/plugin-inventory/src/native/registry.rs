@@ -6,6 +6,8 @@
 //! 32-bit and 64-bit registry views instead of redirected path strings.
 #![cfg_attr(windows, allow(unsafe_code))]
 
+#[cfg(any(windows, test))]
+use crate::budgets::MAX_ACTIVE_ROOTS;
 use std::fmt;
 
 /// Registry hive for an allowlisted hint query.
@@ -101,10 +103,99 @@ pub trait RegistryPort {
     ) -> Result<Option<RegistryValue>, RegistryError>;
 }
 
+#[cfg(any(windows, test))]
+const MAX_ENUM_SCANNED: u32 = (MAX_ACTIVE_ROOTS as u32) * 4;
+#[cfg(any(windows, test))]
+const MAX_ENUM_VALUES: usize = MAX_ACTIVE_ROOTS;
+
+#[cfg(any(windows, test))]
+#[derive(Clone, Eq, PartialEq)]
+enum EnumStep {
+    Value(RegistryValue),
+    Skip,
+    End,
+}
+
+#[cfg(any(windows, test))]
+fn collect_enumerated_strings(
+    mut fetch: impl FnMut(u32) -> Result<EnumStep, RegistryError>,
+) -> Result<Vec<RegistryValue>, RegistryError> {
+    let mut values = Vec::new();
+    let mut index = 0u32;
+    loop {
+        if index >= MAX_ENUM_SCANNED {
+            return match fetch(index)? {
+                EnumStep::End => Ok(values),
+                EnumStep::Value(_) | EnumStep::Skip => Err(RegistryError::TooLong),
+            };
+        }
+        match fetch(index)? {
+            EnumStep::End => break,
+            EnumStep::Skip => index += 1,
+            EnumStep::Value(value) => {
+                if values.len() >= MAX_ENUM_VALUES {
+                    return Err(RegistryError::TooLong);
+                }
+                values.push(value);
+                index += 1;
+            }
+        }
+    }
+    Ok(values)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsupported_registry_values_are_skipped_without_stopping_enumeration() {
+        let scripted = [
+            EnumStep::Skip,
+            EnumStep::Value(RegistryValue::new(r"C:\Synthetic\First", false)),
+            EnumStep::Skip,
+            EnumStep::Value(RegistryValue::new(r"%SyntheticRoot%\Second", true)),
+            EnumStep::End,
+        ];
+        let mut cursor = 0usize;
+        let values = collect_enumerated_strings(|index| {
+            let step = scripted.get(cursor).cloned().unwrap_or(EnumStep::End);
+            cursor += 1;
+            assert_eq!(index as usize, cursor - 1);
+            Ok(step)
+        })
+        .expect("in-bounds scripted enumeration");
+        assert_eq!(values.len(), 2);
+        assert_eq!(values[0].text(), r"C:\Synthetic\First");
+        assert_eq!(values[1].text(), r"%SyntheticRoot%\Second");
+        assert!(values[1].is_expand_sz());
+
+        let mut emitted = 0usize;
+        let too_many = collect_enumerated_strings(|_| {
+            emitted += 1;
+            Ok(EnumStep::Value(RegistryValue::new(
+                r"C:\Synthetic\Value",
+                false,
+            )))
+        });
+        assert_eq!(too_many, Err(RegistryError::TooLong));
+        assert_eq!(emitted, MAX_ENUM_VALUES + 1);
+
+        let mut scanned = 0u32;
+        let endless_skips = collect_enumerated_strings(|index| {
+            scanned = index;
+            assert!(index <= MAX_ENUM_SCANNED);
+            Ok(EnumStep::Skip)
+        });
+        assert_eq!(endless_skips, Err(RegistryError::TooLong));
+        assert_eq!(scanned, MAX_ENUM_SCANNED);
+    }
+}
+
 #[cfg(windows)]
 mod windows_impl {
     use super::*;
-    use crate::budgets::{MAX_ACTIVE_ROOTS, MAX_ROOT_PATH_UTF16};
+    use crate::budgets::MAX_ROOT_PATH_UTF16;
     use std::ptr::null_mut;
     use windows_sys::Win32::Foundation::{
         ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_PARAMETER, ERROR_LOCK_VIOLATION,
@@ -201,15 +292,20 @@ mod windows_impl {
         }
     }
 
+    enum ParsedValue {
+        Value(RegistryValue),
+        UnsupportedType,
+    }
+
     fn parse_value_data(
         value_type: REG_VALUE_TYPE,
         data: &[u8],
-    ) -> Result<Option<RegistryValue>, RegistryError> {
+    ) -> Result<ParsedValue, RegistryError> {
         let expand = match value_type {
             REG_SZ => false,
             REG_EXPAND_SZ => true,
-            // Unsupported value types are ignored, never expanded or parsed.
-            _ => return Ok(None),
+            // Unsupported value types are skipped, never expanded or parsed.
+            _ => return Ok(ParsedValue::UnsupportedType),
         };
         if data.len() > MAX_VALUE_BYTES {
             return Err(RegistryError::TooLong);
@@ -227,7 +323,7 @@ mod windows_impl {
             return Err(RegistryError::InvalidValue);
         };
         let text = String::from_utf16(&units[..end]).map_err(|_| RegistryError::InvalidValue)?;
-        Ok(Some(RegistryValue::new(text, expand)))
+        Ok(ParsedValue::Value(RegistryValue::new(text, expand)))
     }
 
     fn read_value(
@@ -256,7 +352,10 @@ mod windows_impl {
                 if length > data.len() {
                     return Err(RegistryError::TooLong);
                 }
-                parse_value_data(value_type, &data[..length])
+                match parse_value_data(value_type, &data[..length])? {
+                    ParsedValue::Value(value) => Ok(Some(value)),
+                    ParsedValue::UnsupportedType => Ok(None),
+                }
             }
             ERROR_FILE_NOT_FOUND => Ok(None),
             ERROR_MORE_DATA => Err(RegistryError::TooLong),
@@ -264,10 +363,7 @@ mod windows_impl {
         }
     }
 
-    fn read_enum_value(
-        key: &RegistryKey,
-        index: u32,
-    ) -> Result<Option<RegistryValue>, RegistryError> {
+    fn read_enum_value(key: &RegistryKey, index: u32) -> Result<EnumStep, RegistryError> {
         let mut name = vec![0u16; 256];
         let mut name_len = name.len() as u32;
         let mut data = vec![0u8; MAX_VALUE_BYTES];
@@ -292,9 +388,12 @@ mod windows_impl {
                 if length > data.len() {
                     return Err(RegistryError::TooLong);
                 }
-                parse_value_data(value_type, &data[..length])
+                match parse_value_data(value_type, &data[..length])? {
+                    ParsedValue::Value(value) => Ok(EnumStep::Value(value)),
+                    ParsedValue::UnsupportedType => Ok(EnumStep::Skip),
+                }
             }
-            ERROR_NO_MORE_FILES | ERROR_NO_MORE_ITEMS => Ok(None),
+            ERROR_NO_MORE_FILES | ERROR_NO_MORE_ITEMS => Ok(EnumStep::End),
             ERROR_MORE_DATA => Err(RegistryError::TooLong),
             other => Err(map_registry_error(other)),
         }
@@ -374,15 +473,7 @@ mod windows_impl {
     }
 
     fn read_key_string_values(key: &RegistryKey) -> Result<Vec<RegistryValue>, RegistryError> {
-        let mut values = Vec::new();
-        let mut index = 0u32;
-        while let Some(value) = read_enum_value(key, index)? {
-            if values.len() >= MAX_ENUM_ENTRIES as usize {
-                return Err(RegistryError::TooLong);
-            }
-            values.push(value);
-            index += 1;
-        }
+        let mut values = collect_enumerated_strings(|index| read_enum_value(key, index))?;
         if values.is_empty() {
             values = read_numeric_subkey_values(key)?;
         }

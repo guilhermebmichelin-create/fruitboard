@@ -1,6 +1,7 @@
 use super::*;
 use crate::budgets::{
-    InventoryBudgets, MAX_ACTIVE_ROOTS, MAX_CLAP_PATH_HINT_UTF16, MAX_ROOT_PATH_UTF16,
+    DISCOVERY_DEADLINE_MS, InventoryBudgets, MAX_ACTIVE_ROOTS, MAX_CLAP_PATH_HINT_UTF16,
+    MAX_ROOT_PATH_UTF16,
 };
 use crate::model::{
     ArtifactKind, MetadataStatus, ModuleInfoLocation, PluginFormat, RefreshOutcome,
@@ -10,12 +11,16 @@ use crate::ports::{
     InventoryPort, MonotonicClock, NextEntry, OpenedDirectory, PortError, SidecarRead,
 };
 use crate::traversal::RootSpec;
+use std::cell::Cell;
 use std::collections::{BTreeMap, VecDeque};
+use std::rc::Rc;
 
 #[derive(Default)]
 struct FakeKnownFolders {
     paths: BTreeMap<KnownFolder, Result<Option<String>, KnownFolderError>>,
     calls: Vec<KnownFolder>,
+    clock_pulse: Option<(Rc<Cell<u64>>, u64)>,
+    cancel_pulse: Option<Rc<Cell<bool>>>,
 }
 
 impl FakeKnownFolders {
@@ -26,6 +31,14 @@ impl FakeKnownFolders {
     fn set_error(&mut self, folder: KnownFolder, error: KnownFolderError) {
         self.paths.insert(folder, Err(error));
     }
+
+    fn pulse_clock_after_one_call(&mut self, clock: Rc<Cell<u64>>, delta_ms: u64) {
+        self.clock_pulse = Some((clock, delta_ms));
+    }
+
+    fn pulse_cancel_after_one_call(&mut self, cancelled: Rc<Cell<bool>>) {
+        self.cancel_pulse = Some(cancelled);
+    }
 }
 
 impl KnownFolderPort for FakeKnownFolders {
@@ -34,6 +47,12 @@ impl KnownFolderPort for FakeKnownFolders {
         folder: KnownFolder,
     ) -> Result<Option<String>, KnownFolderError> {
         self.calls.push(folder);
+        if let Some((clock, delta_ms)) = self.clock_pulse.take() {
+            clock.set(clock.get() + delta_ms);
+        }
+        if let Some(cancelled) = self.cancel_pulse.take() {
+            cancelled.set(true);
+        }
         self.paths.get(&folder).cloned().unwrap_or(Ok(None))
     }
 }
@@ -746,6 +765,7 @@ struct ScriptedPort {
     bundle: Result<DirectoryOpen, PortError>,
     sidecar: Result<SidecarRead, PortError>,
     closed: usize,
+    open_root_clock_pulse: Option<(Rc<Cell<u64>>, u64)>,
 }
 
 impl ScriptedPort {
@@ -756,6 +776,7 @@ impl ScriptedPort {
             bundle: Err(PortError::Unreadable),
             sidecar: Err(PortError::Unreadable),
             closed: 0,
+            open_root_clock_pulse: None,
         }
     }
 
@@ -769,6 +790,7 @@ impl ScriptedPort {
             bundle: Err(PortError::Unreadable),
             sidecar: Err(PortError::Unreadable),
             closed: 0,
+            open_root_clock_pulse: None,
         }
     }
 
@@ -791,12 +813,20 @@ impl ScriptedPort {
             ))),
             sidecar,
             closed: 0,
+            open_root_clock_pulse: None,
         }
+    }
+
+    fn pulse_clock_on_open_root(&mut self, clock: Rc<Cell<u64>>, delta_ms: u64) {
+        self.open_root_clock_pulse = Some((clock, delta_ms));
     }
 }
 
 impl InventoryPort for ScriptedPort {
     fn open_root(&mut self, _path: &RootPath) -> Result<DirectoryOpen, PortError> {
+        if let Some((clock, delta_ms)) = self.open_root_clock_pulse.take() {
+            clock.set(clock.get() + delta_ms);
+        }
         self.root
     }
 
@@ -842,6 +872,48 @@ struct NeverCancelled;
 impl CancellationPort for NeverCancelled {
     fn is_cancelled(&self) -> bool {
         false
+    }
+}
+
+#[derive(Clone, Default)]
+struct FakeClock(Rc<Cell<u64>>);
+
+impl FakeClock {
+    fn new(milliseconds: u64) -> Self {
+        Self(Rc::new(Cell::new(milliseconds)))
+    }
+
+    fn handle(&self) -> Rc<Cell<u64>> {
+        Rc::clone(&self.0)
+    }
+}
+
+impl MonotonicClock for FakeClock {
+    fn now_ms(&self) -> u64 {
+        self.0.get()
+    }
+}
+
+#[derive(Clone, Default)]
+struct FakeCancellation(Rc<Cell<bool>>);
+
+impl FakeCancellation {
+    fn handle(&self) -> Rc<Cell<bool>> {
+        Rc::clone(&self.0)
+    }
+}
+
+impl CancellationPort for FakeCancellation {
+    fn is_cancelled(&self) -> bool {
+        self.0.get()
+    }
+}
+
+struct AlwaysCancelled;
+
+impl CancellationPort for AlwaysCancelled {
+    fn is_cancelled(&self) -> bool {
+        true
     }
 }
 
@@ -1073,4 +1145,130 @@ fn fl_install_placeholder_resolution_uses_explicit_local_machine_views() {
             RegistryView::Default
         )));
     }
+}
+
+#[test]
+fn discover_ports_check_cancel_before_and_between_source_queries() {
+    let clock = FakeClock::new(0);
+    let mut known = FakeKnownFolders::default();
+    known.set_path(KnownFolder::ProgramFilesCommon, r"C:\Synthetic\Common");
+    let mut registry = FakeRegistry::default();
+    let mut environment = FakeEnvironment::default();
+    environment.set_clap_path(Some(r"C:\Synthetic\Clap"));
+
+    let direct = resolve_sources_with_control(
+        &mut known,
+        &mut registry,
+        &mut environment,
+        &InventoryBudgets::default(),
+        &AlwaysCancelled,
+        &clock,
+        0,
+    );
+    assert_eq!(direct, Err(ReasonCode::Cancelled));
+    assert!(known.calls.is_empty());
+    assert!(registry.calls.is_empty());
+    assert_eq!(environment.read_calls, 0);
+
+    let mut port = ScriptedPort::root_entries(Vec::new());
+    let report = discover_with_ports(
+        &mut known,
+        &mut registry,
+        &mut environment,
+        &InventoryBudgets::default(),
+        &mut port,
+        &AlwaysCancelled,
+        &clock,
+    );
+    assert_eq!(report.outcome(), RefreshOutcome::Cancelled);
+    assert_eq!(report.reason(), Some(ReasonCode::Cancelled));
+    assert!(known.calls.is_empty());
+    assert!(registry.calls.is_empty());
+    assert_eq!(environment.read_calls, 0);
+    assert_eq!(port.closed, 0);
+
+    let cancellation = FakeCancellation::default();
+    known.pulse_cancel_after_one_call(cancellation.handle());
+    let mut registry_between = FakeRegistry::default();
+    let mut env_between = FakeEnvironment::default();
+    env_between.set_clap_path(Some(r"C:\Synthetic\Clap"));
+    let mut port_between = ScriptedPort::root_entries(Vec::new());
+    let report_between = discover_with_ports(
+        &mut known,
+        &mut registry_between,
+        &mut env_between,
+        &InventoryBudgets::default(),
+        &mut port_between,
+        &cancellation,
+        &clock,
+    );
+    assert_eq!(report_between.outcome(), RefreshOutcome::Cancelled);
+    assert_eq!(report_between.reason(), Some(ReasonCode::Cancelled));
+    assert_eq!(known.calls.len(), 1);
+    assert!(registry_between.calls.is_empty());
+    assert_eq!(env_between.read_calls, 0);
+    assert_eq!(port_between.closed, 0);
+}
+
+#[test]
+fn slow_source_resolution_returns_limited_time_limit_between_queries() {
+    let clock = FakeClock::new(0);
+    let mut known = FakeKnownFolders::default();
+    known.set_path(KnownFolder::ProgramFilesCommon, r"C:\Synthetic\Common");
+    known.pulse_clock_after_one_call(clock.handle(), DISCOVERY_DEADLINE_MS);
+    let mut registry = FakeRegistry::default();
+    let mut environment = FakeEnvironment::default();
+    environment.set_clap_path(Some(r"C:\Synthetic\Clap"));
+    let mut port = ScriptedPort::root_entries(Vec::new());
+
+    let report = discover_with_ports(
+        &mut known,
+        &mut registry,
+        &mut environment,
+        &InventoryBudgets::default(),
+        &mut port,
+        &NeverCancelled,
+        &clock,
+    );
+    assert_eq!(report.outcome(), RefreshOutcome::Limited);
+    assert_eq!(report.reason(), Some(ReasonCode::TimeLimit));
+    assert!(!report.is_authoritative());
+    assert!(report.artifacts().is_empty());
+    assert_eq!(known.calls.len(), 1);
+    assert!(registry.calls.is_empty());
+    assert_eq!(environment.read_calls, 0);
+    assert_eq!(port.closed, 0);
+}
+
+#[test]
+fn traversal_inherits_resolution_start_time_for_one_shared_deadline() {
+    let clock = FakeClock::new(0);
+    let mut known = FakeKnownFolders::default();
+    known.set_path(KnownFolder::ProgramFilesCommon, r"C:\Synthetic\Common");
+    known.pulse_clock_after_one_call(clock.handle(), DISCOVERY_DEADLINE_MS - 1);
+    let mut registry = FakeRegistry::default();
+    let mut environment = FakeEnvironment::default();
+    let mut port = ScriptedPort::root_entries(Vec::new());
+    port.pulse_clock_on_open_root(clock.handle(), 1);
+
+    let report = discover_with_ports(
+        &mut known,
+        &mut registry,
+        &mut environment,
+        &InventoryBudgets::default(),
+        &mut port,
+        &NeverCancelled,
+        &clock,
+    );
+    assert_eq!(report.outcome(), RefreshOutcome::Limited);
+    assert_eq!(report.reason(), Some(ReasonCode::TimeLimit));
+    assert!(!report.is_authoritative());
+    assert!(report.artifacts().is_empty());
+    // Resolution completed all 16 Known Folder lookups and 6 registry queries
+    // under the shared 60-second deadline; the first traversal open pushed the
+    // elapsed time to the boundary and stopped the traversal.
+    assert_eq!(known.calls.len(), 16);
+    assert_eq!(registry.calls.len(), 6);
+    assert_eq!(report.counts().roots_seen, 2);
+    assert_eq!(port.closed, 1);
 }

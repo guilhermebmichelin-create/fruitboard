@@ -256,6 +256,15 @@ test("portable CI exercises parser filesystem authorization on Linux", () => {
   assert.match(portable, /cargo test -p fruitboard-flp-parser --locked/);
 });
 
+test("portable CI covers plugin inventory pure policy and non-Windows adapter", () => {
+  const portable = workflowJob("rust-portable");
+  assert.match(
+    portable,
+    /cargo clippy -p fruitboard-plugin-inventory --all-targets --locked -- -D warnings/,
+  );
+  assert.match(portable, /cargo test -p fruitboard-plugin-inventory --locked/);
+});
+
 test("CodeQL initialization and analysis use the same reviewed release", () => {
   const codeql = readFileSync(
     new URL("../.github/workflows/codeql.yml", import.meta.url),

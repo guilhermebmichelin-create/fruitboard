@@ -37,9 +37,7 @@ pub use fs::UnavailableInventoryPort;
 use crate::budgets::{InventoryBudgets, MAX_ROOT_PATH_UTF16};
 use crate::model::{ReasonCode, RefreshCounts, RefreshOutcome, RefreshReport, RootSourceKind};
 use crate::ports::{CancellationPort, InventoryPort, MonotonicClock};
-use crate::traversal::{
-    PathListError, PathRejection, RootPath, RootSpec, discover, parse_clap_path_hint,
-};
+use crate::traversal::{PathListError, PathRejection, RootPath, RootSpec, parse_clap_path_hint};
 use std::fmt;
 
 /// True only when the concrete Windows source adapter is compiled in.
@@ -50,6 +48,8 @@ pub const NATIVE_ADAPTER_AVAILABLE: bool = cfg!(windows);
 pub enum NativeAdapterError {
     Unavailable,
     InvalidBudget,
+    Cancelled,
+    TimeLimit,
 }
 
 impl NativeAdapterError {
@@ -57,6 +57,18 @@ impl NativeAdapterError {
         match self {
             Self::Unavailable => ReasonCode::Unreadable,
             Self::InvalidBudget => ReasonCode::InvalidBudget,
+            Self::Cancelled => ReasonCode::Cancelled,
+            Self::TimeLimit => ReasonCode::TimeLimit,
+        }
+    }
+
+    #[cfg(windows)]
+    const fn from_resolution_reason(reason: ReasonCode) -> Self {
+        match reason {
+            ReasonCode::InvalidBudget => Self::InvalidBudget,
+            ReasonCode::Cancelled => Self::Cancelled,
+            ReasonCode::TimeLimit => Self::TimeLimit,
+            _ => Self::Unavailable,
         }
     }
 }
@@ -66,6 +78,8 @@ impl fmt::Display for NativeAdapterError {
         formatter.write_str(match self {
             Self::Unavailable => "native inventory adapter unavailable",
             Self::InvalidBudget => "invalid inventory budget",
+            Self::Cancelled => "inventory discovery cancelled",
+            Self::TimeLimit => "inventory discovery deadline exceeded",
         })
     }
 }
@@ -110,6 +124,45 @@ impl fmt::Debug for ResolvedSources {
             .field("root_count", &self.roots.len())
             .field("gaps", &self.gaps)
             .finish()
+    }
+}
+
+struct SourceControl<'a, C: CancellationPort, K: MonotonicClock> {
+    cancellation: &'a C,
+    clock: &'a K,
+    started_ms: u64,
+    deadline_ms: u64,
+}
+
+impl<C: CancellationPort, K: MonotonicClock> SourceControl<'_, C, K> {
+    fn checkpoint(&self) -> Result<(), ReasonCode> {
+        if self.cancellation.is_cancelled() {
+            return Err(ReasonCode::Cancelled);
+        }
+        if self.clock.now_ms().saturating_sub(self.started_ms) >= self.deadline_ms {
+            return Err(ReasonCode::TimeLimit);
+        }
+        Ok(())
+    }
+}
+
+fn is_stop_reason(reason: ReasonCode) -> bool {
+    matches!(reason, ReasonCode::Cancelled | ReasonCode::TimeLimit)
+}
+
+struct SourceNoCancel;
+
+impl CancellationPort for SourceNoCancel {
+    fn is_cancelled(&self) -> bool {
+        false
+    }
+}
+
+struct SourceZeroClock;
+
+impl MonotonicClock for SourceZeroClock {
+    fn now_ms(&self) -> u64 {
+        0
     }
 }
 
@@ -227,14 +280,23 @@ fn resolved_outcome_for_reason(reason: ReasonCode) -> RefreshOutcome {
     }
 }
 
-fn push_known_folder_suffix<K: KnownFolderPort>(
+fn push_known_folder_suffix<K, C, M>(
     collector: &mut RootCollector,
     known_folders: &mut K,
     folder: KnownFolder,
     suffix: &str,
     source_kind: RootSourceKind,
-) {
-    match known_folders.resolve_folder_path(folder) {
+    control: &SourceControl<'_, C, M>,
+) -> Result<(), ReasonCode>
+where
+    K: KnownFolderPort,
+    C: CancellationPort,
+    M: MonotonicClock,
+{
+    control.checkpoint()?;
+    let result = known_folders.resolve_folder_path(folder);
+    control.checkpoint()?;
+    match result {
         Ok(Some(base)) => match RootPath::parse(&base) {
             Ok(base_path) => {
                 let mut joined = String::from(base_path.as_str());
@@ -249,6 +311,7 @@ fn push_known_folder_suffix<K: KnownFolderPort>(
         Ok(None) => {}
         Err(error) => collector.push_gap(source_kind, reason_for_known_folder_error(error)),
     }
+    Ok(())
 }
 
 fn contains_fl_path_placeholder(text: &str) -> bool {
@@ -281,35 +344,61 @@ impl FlInstallResolver {
         Self { cached: None }
     }
 
-    fn resolve<R: RegistryPort, E: EnvironmentPort>(
+    fn resolve<R, E, C, M>(
         &mut self,
         registry: &mut R,
         environment: &mut E,
-    ) -> Result<RootPath, ReasonCode> {
+        control: &SourceControl<'_, C, M>,
+    ) -> Result<RootPath, ReasonCode>
+    where
+        R: RegistryPort,
+        E: EnvironmentPort,
+        C: CancellationPort,
+        M: MonotonicClock,
+    {
         if let Some(cached) = &self.cached {
+            control.checkpoint()?;
             return cached.clone();
         }
-        let result = self.resolve_uncached(registry, environment);
-        self.cached = Some(result.clone());
-        result
+        match self.resolve_uncached(registry, environment, control) {
+            Ok(path) => {
+                self.cached = Some(Ok(path.clone()));
+                Ok(path)
+            }
+            Err(reason) if is_stop_reason(reason) => Err(reason),
+            Err(reason) => {
+                self.cached = Some(Err(reason));
+                Err(reason)
+            }
+        }
     }
 
-    fn resolve_uncached<R: RegistryPort, E: EnvironmentPort>(
+    fn resolve_uncached<R, E, C, M>(
         &mut self,
         registry: &mut R,
         environment: &mut E,
-    ) -> Result<RootPath, ReasonCode> {
+        control: &SourceControl<'_, C, M>,
+    ) -> Result<RootPath, ReasonCode>
+    where
+        R: RegistryPort,
+        E: EnvironmentPort,
+        C: CancellationPort,
+        M: MonotonicClock,
+    {
         for (hive, view) in [
             (RegistryHive::CurrentUser, RegistryView::Default),
             (RegistryHive::LocalMachine, RegistryView::Registry64),
             (RegistryHive::LocalMachine, RegistryView::Registry32),
         ] {
-            match registry.read_fl_studio_install_path(hive, view) {
+            control.checkpoint()?;
+            let result = registry.read_fl_studio_install_path(hive, view);
+            control.checkpoint()?;
+            match result {
                 Ok(Some(value)) => {
                     if contains_fl_path_placeholder(value.text()) {
                         return Err(ReasonCode::InvalidRootPath);
                     }
-                    let text = expand_registry_text(value, environment)?;
+                    let text = expand_registry_text(value, environment, control)?;
                     return RootPath::parse(&text).map_err(reason_for_path_rejection);
                 }
                 Ok(None) => {}
@@ -320,17 +409,24 @@ impl FlInstallResolver {
     }
 }
 
-fn expand_registry_text<E: EnvironmentPort>(
+fn expand_registry_text<E, C, M>(
     value: RegistryValue,
     environment: &mut E,
-) -> Result<String, ReasonCode> {
+    control: &SourceControl<'_, C, M>,
+) -> Result<String, ReasonCode>
+where
+    E: EnvironmentPort,
+    C: CancellationPort,
+    M: MonotonicClock,
+{
     if value.text().encode_utf16().count() > MAX_ROOT_PATH_UTF16 {
         return Err(ReasonCode::PathLimit);
     }
     if value.is_expand_sz() {
-        let expanded = environment
-            .expand_environment(value.text(), MAX_ROOT_PATH_UTF16)
-            .map_err(reason_for_environment_error)?;
+        control.checkpoint()?;
+        let result = environment.expand_environment(value.text(), MAX_ROOT_PATH_UTF16);
+        control.checkpoint()?;
+        let expanded = result.map_err(reason_for_environment_error)?;
         if expanded.encode_utf16().count() > MAX_ROOT_PATH_UTF16 {
             return Err(ReasonCode::PathLimit);
         }
@@ -340,7 +436,8 @@ fn expand_registry_text<E: EnvironmentPort>(
     }
 }
 
-fn push_registry_hint<R: RegistryPort, E: EnvironmentPort>(
+#[allow(clippy::too_many_arguments)]
+fn push_registry_hint<R, E, C, M>(
     collector: &mut RootCollector,
     source_kind: RootSourceKind,
     value: RegistryValue,
@@ -348,55 +445,69 @@ fn push_registry_hint<R: RegistryPort, E: EnvironmentPort>(
     environment: &mut E,
     fl_install: &mut FlInstallResolver,
     allow_fl_placeholder: bool,
-) {
-    let mut text = match value.text().encode_utf16().count() <= MAX_ROOT_PATH_UTF16 {
-        true => value.text().to_owned(),
-        false => {
-            collector.push_gap(source_kind, ReasonCode::PathLimit);
-            return;
-        }
-    };
+    control: &SourceControl<'_, C, M>,
+) -> Result<(), ReasonCode>
+where
+    R: RegistryPort,
+    E: EnvironmentPort,
+    C: CancellationPort,
+    M: MonotonicClock,
+{
+    if value.text().encode_utf16().count() > MAX_ROOT_PATH_UTF16 {
+        collector.push_gap(source_kind, ReasonCode::PathLimit);
+        return Ok(());
+    }
+    let mut text = value.text().to_owned();
     if allow_fl_placeholder && contains_fl_path_placeholder(&text) {
-        match fl_install.resolve(registry, environment) {
+        control.checkpoint()?;
+        let resolved = fl_install.resolve(registry, environment, control);
+        control.checkpoint()?;
+        match resolved {
             Ok(install_path) => {
                 text = replace_fl_path_placeholder(&text, install_path.as_str());
                 if text.encode_utf16().count() > MAX_ROOT_PATH_UTF16 {
                     collector.push_gap(source_kind, ReasonCode::PathLimit);
-                    return;
+                    return Ok(());
                 }
             }
+            Err(reason) if is_stop_reason(reason) => return Err(reason),
             Err(reason) => {
                 collector.push_gap(source_kind, reason);
-                return;
+                return Ok(());
             }
         }
     } else if contains_fl_path_placeholder(&text) {
         // `%FLPath%` is resolved only from the verified FL Studio registry
         // value and never from an incidental environment variable.
         collector.push_gap(source_kind, ReasonCode::InvalidRootPath);
-        return;
+        return Ok(());
     }
     let expanded = if value.is_expand_sz() {
-        match environment.expand_environment(&text, MAX_ROOT_PATH_UTF16) {
+        control.checkpoint()?;
+        let result = environment.expand_environment(&text, MAX_ROOT_PATH_UTF16);
+        control.checkpoint()?;
+        match result {
             Ok(expanded) => {
                 if expanded.encode_utf16().count() > MAX_ROOT_PATH_UTF16 {
                     collector.push_gap(source_kind, ReasonCode::PathLimit);
-                    return;
+                    return Ok(());
                 }
                 expanded
             }
             Err(error) => {
                 collector.push_gap(source_kind, reason_for_environment_error(error));
-                return;
+                return Ok(());
             }
         }
     } else {
         text
     };
     collector.push_parsed_path(source_kind, &expanded);
+    Ok(())
 }
 
-fn push_registry_value_option<R: RegistryPort, E: EnvironmentPort>(
+#[allow(clippy::too_many_arguments)]
+fn push_registry_value_option<R, E, C, M>(
     collector: &mut RootCollector,
     source_kind: RootSourceKind,
     result: Result<Option<RegistryValue>, RegistryError>,
@@ -404,7 +515,14 @@ fn push_registry_value_option<R: RegistryPort, E: EnvironmentPort>(
     environment: &mut E,
     fl_install: &mut FlInstallResolver,
     allow_fl_placeholder: bool,
-) {
+    control: &SourceControl<'_, C, M>,
+) -> Result<(), ReasonCode>
+where
+    R: RegistryPort,
+    E: EnvironmentPort,
+    C: CancellationPort,
+    M: MonotonicClock,
+{
     match result {
         Ok(Some(value)) => push_registry_hint(
             collector,
@@ -414,10 +532,174 @@ fn push_registry_value_option<R: RegistryPort, E: EnvironmentPort>(
             environment,
             fl_install,
             allow_fl_placeholder,
+            control,
         ),
-        Ok(None) => {}
-        Err(error) => collector.push_gap(source_kind, reason_for_registry_error(error)),
+        Ok(None) => Ok(()),
+        Err(error) => {
+            collector.push_gap(source_kind, reason_for_registry_error(error));
+            Ok(())
+        }
     }
+}
+
+fn resolve_sources_inner<K, R, E, C, M>(
+    known_folders: &mut K,
+    registry: &mut R,
+    environment: &mut E,
+    budgets: &InventoryBudgets,
+    control: &SourceControl<'_, C, M>,
+) -> Result<ResolvedSources, ReasonCode>
+where
+    K: KnownFolderPort,
+    R: RegistryPort,
+    E: EnvironmentPort,
+    C: CancellationPort,
+    M: MonotonicClock,
+{
+    control.checkpoint()?;
+    let mut collector = RootCollector::new(budgets.max_active_roots);
+
+    // VST3 standard locations, in spec-priority / FL Studio documented order.
+    for (folder, suffix) in [
+        (KnownFolder::UserProgramFilesCommon, "VST3"),
+        (KnownFolder::ProgramFilesCommon, "VST3"),
+        (KnownFolder::ProgramFilesCommonX86, "VST3"),
+        (KnownFolder::ProgramFiles, "VST3"),
+        (KnownFolder::ProgramFilesX86, "VST3"),
+    ] {
+        push_known_folder_suffix(
+            &mut collector,
+            known_folders,
+            folder,
+            suffix,
+            RootSourceKind::Vst3Standard,
+            control,
+        )?;
+    }
+
+    // VST2 standard locations.
+    for (folder, suffix) in [
+        (KnownFolder::ProgramFiles, r"Common Files\VST2"),
+        (KnownFolder::ProgramFilesX86, r"Common Files\VST2"),
+        (KnownFolder::ProgramFiles, "VSTPlugins"),
+        (KnownFolder::ProgramFilesX86, "VSTPlugins"),
+        (KnownFolder::ProgramFiles, r"Steinberg\VSTPlugins"),
+        (KnownFolder::ProgramFilesX86, r"Steinberg\VSTPlugins"),
+        (KnownFolder::ProgramFiles, r"Common Files\Steinberg\VST2"),
+        (KnownFolder::ProgramFilesX86, r"Common Files\Steinberg\VST2"),
+    ] {
+        push_known_folder_suffix(
+            &mut collector,
+            known_folders,
+            folder,
+            suffix,
+            RootSourceKind::Vst2Standard,
+            control,
+        )?;
+    }
+
+    // CLAP standard locations.
+    for (folder, suffix) in [
+        (KnownFolder::ProgramFilesCommon, "CLAP"),
+        (KnownFolder::ProgramFilesCommonX86, "CLAP"),
+        (KnownFolder::UserProgramFilesCommon, "CLAP"),
+    ] {
+        push_known_folder_suffix(
+            &mut collector,
+            known_folders,
+            folder,
+            suffix,
+            RootSourceKind::ClapStandard,
+            control,
+        )?;
+    }
+
+    let mut fl_install = FlInstallResolver::new();
+
+    // VST2 registry hints: current-user view plus explicit local-machine views.
+    for (hive, view) in [
+        (RegistryHive::CurrentUser, RegistryView::Default),
+        (RegistryHive::LocalMachine, RegistryView::Registry64),
+        (RegistryHive::LocalMachine, RegistryView::Registry32),
+    ] {
+        control.checkpoint()?;
+        let result = registry.read_vst2_path(hive, view);
+        control.checkpoint()?;
+        push_registry_value_option(
+            &mut collector,
+            RootSourceKind::Vst2Registry,
+            result,
+            registry,
+            environment,
+            &mut fl_install,
+            false,
+            control,
+        )?;
+    }
+
+    // FL Studio shared plugin search-path hints with explicit views.
+    for (hive, view) in [
+        (RegistryHive::CurrentUser, RegistryView::Default),
+        (RegistryHive::LocalMachine, RegistryView::Registry64),
+        (RegistryHive::LocalMachine, RegistryView::Registry32),
+    ] {
+        control.checkpoint()?;
+        let result = registry.read_fl_studio_search_paths(hive, view);
+        control.checkpoint()?;
+        match result {
+            Ok(values) => {
+                for value in values {
+                    control.checkpoint()?;
+                    push_registry_hint(
+                        &mut collector,
+                        RootSourceKind::FlStudioRegistry,
+                        value,
+                        registry,
+                        environment,
+                        &mut fl_install,
+                        true,
+                        control,
+                    )?;
+                }
+            }
+            Err(error) => {
+                collector.push_gap(
+                    RootSourceKind::FlStudioRegistry,
+                    reason_for_registry_error(error),
+                );
+            }
+        }
+    }
+
+    // CLAP_PATH is a bounded semicolon-separated local path list.
+    control.checkpoint()?;
+    let clap_result = environment.read_clap_path();
+    control.checkpoint()?;
+    match clap_result {
+        Ok(Some(value)) => match parse_clap_path_hint(&value) {
+            Ok(paths) => {
+                for path in paths {
+                    collector.push_root(RootSourceKind::ClapPathEnv, path);
+                }
+            }
+            Err(error) => {
+                collector.push_gap(RootSourceKind::ClapPathEnv, reason_for_list_error(error));
+            }
+        },
+        Ok(None) => {}
+        Err(error) => {
+            collector.push_gap(
+                RootSourceKind::ClapPathEnv,
+                reason_for_environment_error(error),
+            );
+        }
+    }
+
+    control.checkpoint()?;
+    Ok(ResolvedSources {
+        roots: collector.roots,
+        gaps: collector.gaps,
+    })
 }
 
 /// Resolve standard, registry-hinted, and `CLAP_PATH` roots through injected
@@ -438,172 +720,101 @@ where
     R: RegistryPort,
     E: EnvironmentPort,
 {
+    resolve_sources_with_control(
+        known_folders,
+        registry,
+        environment,
+        budgets,
+        &SourceNoCancel,
+        &SourceZeroClock,
+        0,
+    )
+}
+
+/// Check cooperative cancellation and one shared monotonic deadline before
+/// and between source queries while resolving roots.
+pub fn resolve_sources_with_control<K, R, E, C, M>(
+    known_folders: &mut K,
+    registry: &mut R,
+    environment: &mut E,
+    budgets: &InventoryBudgets,
+    cancellation: &C,
+    clock: &M,
+    started_ms: u64,
+) -> Result<ResolvedSources, ReasonCode>
+where
+    K: KnownFolderPort,
+    R: RegistryPort,
+    E: EnvironmentPort,
+    C: CancellationPort,
+    M: MonotonicClock,
+{
     if !budgets.validate() {
         return Err(ReasonCode::InvalidBudget);
     }
-    let mut collector = RootCollector::new(budgets.max_active_roots);
-
-    // VST3 standard locations, in spec-priority / FL Studio documented order.
-    for (folder, suffix) in [
-        (KnownFolder::UserProgramFilesCommon, "VST3"),
-        (KnownFolder::ProgramFilesCommon, "VST3"),
-        (KnownFolder::ProgramFilesCommonX86, "VST3"),
-        (KnownFolder::ProgramFiles, "VST3"),
-        (KnownFolder::ProgramFilesX86, "VST3"),
-    ] {
-        push_known_folder_suffix(
-            &mut collector,
-            known_folders,
-            folder,
-            suffix,
-            RootSourceKind::Vst3Standard,
-        );
-    }
-
-    // VST2 standard locations.
-    for (folder, suffix) in [
-        (KnownFolder::ProgramFiles, r"Common Files\VST2"),
-        (KnownFolder::ProgramFilesX86, r"Common Files\VST2"),
-        (KnownFolder::ProgramFiles, "VSTPlugins"),
-        (KnownFolder::ProgramFilesX86, "VSTPlugins"),
-        (KnownFolder::ProgramFiles, r"Steinberg\VSTPlugins"),
-        (KnownFolder::ProgramFilesX86, r"Steinberg\VSTPlugins"),
-        (KnownFolder::ProgramFiles, r"Common Files\Steinberg\VST2"),
-        (KnownFolder::ProgramFilesX86, r"Common Files\Steinberg\VST2"),
-    ] {
-        push_known_folder_suffix(
-            &mut collector,
-            known_folders,
-            folder,
-            suffix,
-            RootSourceKind::Vst2Standard,
-        );
-    }
-
-    // CLAP standard locations.
-    for (folder, suffix) in [
-        (KnownFolder::ProgramFilesCommon, "CLAP"),
-        (KnownFolder::ProgramFilesCommonX86, "CLAP"),
-        (KnownFolder::UserProgramFilesCommon, "CLAP"),
-    ] {
-        push_known_folder_suffix(
-            &mut collector,
-            known_folders,
-            folder,
-            suffix,
-            RootSourceKind::ClapStandard,
-        );
-    }
-
-    let mut fl_install = FlInstallResolver::new();
-
-    // VST2 registry hints: current-user view plus explicit local-machine views.
-    for (hive, view) in [
-        (RegistryHive::CurrentUser, RegistryView::Default),
-        (RegistryHive::LocalMachine, RegistryView::Registry64),
-        (RegistryHive::LocalMachine, RegistryView::Registry32),
-    ] {
-        let result = registry.read_vst2_path(hive, view);
-        push_registry_value_option(
-            &mut collector,
-            RootSourceKind::Vst2Registry,
-            result,
-            registry,
-            environment,
-            &mut fl_install,
-            false,
-        );
-    }
-
-    // FL Studio shared plugin search-path hints with explicit views.
-    for (hive, view) in [
-        (RegistryHive::CurrentUser, RegistryView::Default),
-        (RegistryHive::LocalMachine, RegistryView::Registry64),
-        (RegistryHive::LocalMachine, RegistryView::Registry32),
-    ] {
-        match registry.read_fl_studio_search_paths(hive, view) {
-            Ok(values) => {
-                for value in values {
-                    push_registry_hint(
-                        &mut collector,
-                        RootSourceKind::FlStudioRegistry,
-                        value,
-                        registry,
-                        environment,
-                        &mut fl_install,
-                        true,
-                    );
-                }
-            }
-            Err(error) => {
-                collector.push_gap(
-                    RootSourceKind::FlStudioRegistry,
-                    reason_for_registry_error(error),
-                );
-            }
-        }
-    }
-
-    // CLAP_PATH is a bounded semicolon-separated local path list.
-    match environment.read_clap_path() {
-        Ok(Some(value)) => match parse_clap_path_hint(&value) {
-            Ok(paths) => {
-                for path in paths {
-                    collector.push_root(RootSourceKind::ClapPathEnv, path);
-                }
-            }
-            Err(error) => {
-                collector.push_gap(RootSourceKind::ClapPathEnv, reason_for_list_error(error));
-            }
-        },
-        Ok(None) => {}
-        Err(error) => {
-            collector.push_gap(
-                RootSourceKind::ClapPathEnv,
-                reason_for_environment_error(error),
-            );
-        }
-    }
-
-    Ok(ResolvedSources {
-        roots: collector.roots,
-        gaps: collector.gaps,
-    })
+    let control = SourceControl {
+        cancellation,
+        clock,
+        started_ms,
+        deadline_ms: budgets.discovery_deadline_ms,
+    };
+    resolve_sources_inner(known_folders, registry, environment, budgets, &control)
 }
 
-/// Resolve sources with the concrete Windows ports, or return the fixed
-/// unavailable error on non-Windows builds.
-pub fn resolve_native_sources(
+/// Resolve sources with the concrete Windows ports under the shared worker
+/// start time, or return the fixed unavailable error on non-Windows builds.
+pub fn resolve_native_sources<C, M>(
     budgets: &InventoryBudgets,
-) -> Result<ResolvedSources, NativeAdapterError> {
+    cancellation: &C,
+    clock: &M,
+    started_ms: u64,
+) -> Result<ResolvedSources, NativeAdapterError>
+where
+    C: CancellationPort,
+    M: MonotonicClock,
+{
     #[cfg(windows)]
     {
         let mut known_folders = WindowsKnownFolders::new();
         let mut registry = WindowsRegistry::new();
         let mut environment = WindowsEnvironment::new();
-        resolve_sources(&mut known_folders, &mut registry, &mut environment, budgets).map_err(
-            |reason| match reason {
-                ReasonCode::InvalidBudget => NativeAdapterError::InvalidBudget,
-                _ => NativeAdapterError::Unavailable,
-            },
+        resolve_sources_with_control(
+            &mut known_folders,
+            &mut registry,
+            &mut environment,
+            budgets,
+            cancellation,
+            clock,
+            started_ms,
         )
+        .map_err(NativeAdapterError::from_resolution_reason)
     }
     #[cfg(not(windows))]
     {
-        let _ = budgets;
-        Err(NativeAdapterError::Unavailable)
+        let _ = (cancellation, clock, started_ms);
+        if !budgets.validate() {
+            Err(NativeAdapterError::InvalidBudget)
+        } else {
+            Err(NativeAdapterError::Unavailable)
+        }
     }
 }
 
-/// Run one native refresh: resolve sources, return fixed non-authoritative
-/// outcomes for resolution gaps, or delegate to the bounded traversal.
-pub fn discover_native<P, C, K>(
+/// Run one bounded discovery using injected source ports and one shared
+/// worker-start monotonic deadline across source resolution and traversal.
+pub fn discover_with_ports<KF, RG, EN, P, C, K>(
+    known_folders: &mut KF,
+    registry: &mut RG,
+    environment: &mut EN,
     budgets: &InventoryBudgets,
     port: &mut P,
     cancellation: &C,
     clock: &K,
 ) -> RefreshReport
 where
+    KF: KnownFolderPort,
+    RG: RegistryPort,
+    EN: EnvironmentPort,
     P: InventoryPort,
     C: CancellationPort,
     K: MonotonicClock,
@@ -615,12 +826,28 @@ where
             RefreshCounts::default(),
         );
     }
-    let resolved = match resolve_native_sources(budgets) {
+    if cancellation.is_cancelled() {
+        return RefreshReport::non_authoritative(
+            RefreshOutcome::Cancelled,
+            ReasonCode::Cancelled,
+            RefreshCounts::default(),
+        );
+    }
+    let started_ms = clock.now_ms();
+    let resolved = match resolve_sources_with_control(
+        known_folders,
+        registry,
+        environment,
+        budgets,
+        cancellation,
+        clock,
+        started_ms,
+    ) {
         Ok(resolved) => resolved,
-        Err(error) => {
+        Err(reason) => {
             return RefreshReport::non_authoritative(
-                RefreshOutcome::Failed,
-                error.reason_code(),
+                resolved_outcome_for_reason(reason),
+                reason,
                 RefreshCounts::default(),
             );
         }
@@ -636,5 +863,59 @@ where
             counts,
         );
     }
-    discover(resolved.roots(), budgets, port, cancellation, clock)
+    crate::traversal::discover_with_started_ms(
+        resolved.roots(),
+        budgets,
+        port,
+        cancellation,
+        clock,
+        started_ms,
+    )
+}
+
+/// Run one native refresh with the concrete Windows source ports under the
+/// shared deadline, or return the fixed unavailable adapter on non-Windows.
+pub fn discover_native<P, C, K>(
+    budgets: &InventoryBudgets,
+    port: &mut P,
+    cancellation: &C,
+    clock: &K,
+) -> RefreshReport
+where
+    P: InventoryPort,
+    C: CancellationPort,
+    K: MonotonicClock,
+{
+    #[cfg(windows)]
+    {
+        let mut known_folders = WindowsKnownFolders::new();
+        let mut registry = WindowsRegistry::new();
+        let mut environment = WindowsEnvironment::new();
+        discover_with_ports(
+            &mut known_folders,
+            &mut registry,
+            &mut environment,
+            budgets,
+            port,
+            cancellation,
+            clock,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (port, cancellation, clock);
+        if !budgets.validate() {
+            RefreshReport::non_authoritative(
+                RefreshOutcome::Failed,
+                ReasonCode::InvalidBudget,
+                RefreshCounts::default(),
+            )
+        } else {
+            RefreshReport::non_authoritative(
+                RefreshOutcome::Failed,
+                ReasonCode::Unreadable,
+                RefreshCounts::default(),
+            )
+        }
+    }
 }
