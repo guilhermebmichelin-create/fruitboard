@@ -1,0 +1,137 @@
+/* Navigation faces and state cues from the borderless design system. */
+.index-tab {
+  --tab-face: #202023;
+  --fin-width: 0.3125rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.index-tab::before {
+  inset: 0;
+  background: var(--tab-face);
+  border: 0;
+  border-radius: 0.25rem 0.25rem 0 0.25rem;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 0.25rem),
+    calc(100% - 0.25rem) 100%,
+    0 100%
+  );
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+.index-tab::after {
+  inset: auto 0 0 auto;
+  inline-size: 0.25rem;
+  block-size: 0.25rem;
+  background: #0b0b0d;
+  border: 0;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  transform: none;
+  transition: none;
+}
+
+.index-tab:hover,
+.index-tab--current {
+  --tab-face: #353538;
+}
+
+.index-tab:active {
+  --tab-face: #141416;
+}
+
+.index-tab--current {
+  --fin-width: 0.625rem;
+}
+
+.index-tab:active .index-tab__fin {
+  --fin-width: 0.3125rem;
+}
+
+.index-tab--current:active .index-tab__fin {
+  --fin-width: 0.625rem;
+}
+
+.index-tab__fin {
+  inset-inline-start: 0.125rem;
+  background-image: none;
+  transform: none;
+  transition: none;
+}
+
+.index-tab__target {
+  border: 0;
+  opacity: 1;
+  background: transparent;
+}
+
+.index-tab__target::before {
+  inset: 0;
+  opacity: 0;
+}
+
+.index-tab--current .index-tab__target::before {
+  opacity: 1;
+}
+
+.index-tab--disabled,
+.index-tab--disabled::before {
+  opacity: 1;
+}
+
+.index-tab--disabled {
+  --tab-face: #141416;
+  color: #b9b9b0;
+}
+
+.index-tab--disabled:hover {
+  --tab-face: #141416;
+}
+
+.index-tab--disabled .index-tab__subtitle {
+  display: none;
+}
+
+.index-tab--disabled .index-tab__reason {
+  min-inline-size: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+  color: #b9b9b0;
+}
+
+@media (max-width: 47.999rem) {
+  .primary-navigation--bottom .index-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .index-tab {
+    --fin-width: 0.25rem;
+  }
+
+  .index-tab--current,
+  .index-tab--current:active .index-tab__fin {
+    --fin-width: 0.5rem;
+  }
+
+  .index-tab:active .index-tab__fin {
+    --fin-width: 0.25rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .index-tab {
+    border: 1px solid ButtonText;
+  }
+
+  .index-tab__fin,
+  .index-tab--current .index-tab__target::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

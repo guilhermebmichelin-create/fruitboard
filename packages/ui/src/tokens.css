@@ -207,6 +207,22 @@
   /* Step 3 prism triplets: one contour per element combines a matte face, a
      solid down-right wall and a narrow up-left top. Only the painted face
      travels; hit area, layout and focus stay still. */
+  --panel: #1a1a1d;
+  --card: #202023;
+  --tab-current: #353538;
+  --key-primary: #d6d6cf;
+  --key-primary-hover: #f0f0ea;
+  --key-primary-press: #b9b9b0;
+  --key-secondary: #686b75;
+  --key-secondary-hover: #516f91;
+  --key-secondary-press: #9a9a94;
+  --key-selected: #b9b9b0;
+  --key-disabled: #141416;
+  --key-return: #0b0b0d;
+  --scroll-track: #0b0b0d;
+  --scroll-thumb: #686b75;
+  --scroll-thumb-hover: #9a9a94;
+  --scroll-thumb-drag: #b9b9b0;
   --face: #202023;
   --wall: #45454b;
   --top: #606067;
@@ -239,7 +255,7 @@
   --color-surface: #141416;
   --color-surface-subtle: #0b0b0d;
   --color-surface-strong: #353538;
-  --color-sidebar: #000000;
+  --color-sidebar: #0b0b0d;
   --color-sidebar-raised: #0b0b0d;
   --color-text: #f0f0ea;
   --color-text-muted: #b9b9b0;
@@ -269,10 +285,10 @@
   --color-danger-border: #ff8278;
   --color-danger-on-dark: #ff8278;
   --color-danger-soft: #2a1512;
-  --border-width-standard: 0.0625rem;
-  --border-width-guide: 0.03125rem;
-  --border-width-division: 0.03125rem;
-  --border-width-outline: 0.0625rem;
+  --border-width-standard: 0;
+  --border-width-guide: 0;
+  --border-width-division: 0;
+  --border-width-outline: 0;
 
   /* Shape and elevation: matte, flat surfaces with hard edges only. */
   --radius-small: 0.1875rem;

@@ -144,7 +144,7 @@ export function StartupRouter({
           </div>
           <div className="startup-gate__actions">
             <button
-              className="inline-action"
+              className="inline-action inline-action--primary"
               onClick={() => {
                 setState({ kind: "loading" });
                 setAttempt((value) => value + 1);

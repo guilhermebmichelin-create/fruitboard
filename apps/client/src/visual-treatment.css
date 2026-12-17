@@ -1,0 +1,400 @@
+/* Borderless planes and the revision 004 action keys. */
+:root {
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+
+@media (forced-colors: none) {
+  ::-webkit-scrollbar-track {
+    background: var(--scroll-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border: 0;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scroll-thumb-hover);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background: var(--scroll-thumb-drag);
+  }
+
+  :is(
+    .home-plane,
+    .shell-state-frame,
+    .fatal-error__panel,
+    .startup-gate__panel,
+    .projects-state-panel,
+    .library-toolbar,
+    .project-detail-section,
+    .settings-module,
+    .board-settings,
+    .plugin-explorer
+  ) {
+    background-color: var(--panel);
+    box-shadow: none;
+  }
+  :is(.library-record-item, .board-card) {
+    background-color: var(--card);
+    border: 0;
+    box-shadow: none;
+  }
+  .board-columns {
+    gap: var(--space-3);
+    background: transparent;
+  }
+  .board-column {
+    background: var(--inset);
+    border: 0;
+    border-radius: var(--radius-module);
+  }
+  .board-column--drop-target {
+    outline: 0;
+    background: var(--color-surface-strong);
+  }
+  .library-progress__segment {
+    background: var(--card);
+  }
+  .library-progress__segment--filled {
+    background: var(--ink);
+  }
+
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ),
+    select,
+    textarea
+  ) {
+    border: 0;
+    background-color: var(--key-secondary);
+    color: var(--ink);
+  }
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ),
+    select,
+    textarea
+  ):hover {
+    background-color: var(--key-secondary-hover);
+  }
+  :is(input, textarea)::placeholder {
+    color: var(--ink);
+    opacity: 1;
+  }
+}
+
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .home-plane__primary,
+    .shallow-key,
+    .rail-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .board-card__editor > summary,
+    .project-group > summary
+  ) {
+  --prism-face: var(--key-secondary);
+  --key-cut: 0.25rem;
+  --key-depth: 0.125rem;
+  --prism-y: 0;
+  position: relative;
+  isolation: isolate;
+  min-block-size: var(--control-size-compact);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+:root
+  body
+  :is(
+    .library-button--primary,
+    .inline-action--primary,
+    .home-plane__primary,
+    .preference-button:not(.preference-button--secondary)
+  ) {
+  --prism-face: var(--key-primary);
+  --key-cut: 0.5rem;
+  color: var(--on-accent);
+}
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .home-plane__primary,
+    .shallow-key,
+    .rail-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .board-card__editor > summary,
+    .project-group > summary
+  )::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: var(--prism-face);
+  border: 0;
+  border-radius: 0.25rem 0.25rem 0 0.25rem;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--key-cut)),
+    calc(100% - var(--key-cut)) 100%,
+    0 100%
+  );
+  box-shadow: none;
+  transform: translateY(var(--prism-y));
+  transition: transform var(--duration-press) var(--easing-standard);
+  pointer-events: none;
+}
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .home-plane__primary,
+    .shallow-key,
+    .rail-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .board-card__editor > summary,
+    .project-group > summary
+  )::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  content: "";
+  border: 0;
+  background: var(--key-return);
+  clip-path: polygon(
+    100% calc(100% - var(--key-cut)),
+    100% calc(100% - var(--key-cut) + var(--key-depth)),
+    calc(100% - var(--key-cut)) calc(100% + var(--key-depth)),
+    calc(100% - var(--key-cut)) 100%
+  );
+  transform: translateY(var(--prism-y));
+  pointer-events: none;
+}
+@media (hover: hover) {
+  :root
+    body
+    :is(
+      .library-button,
+      .preference-button,
+      .inline-action,
+      .home-plane__primary,
+      .shallow-key,
+      .rail-key,
+      .library-jumps button,
+      .library-jumps__link,
+      .board-shortcuts button,
+      button.library-status-chip,
+      .board-card__editor > summary,
+      .project-group > summary
+    ):hover:not(:active):not(:disabled):not([aria-disabled="true"]) {
+    --prism-face: var(--key-secondary-hover);
+    --prism-y: -0.0625rem;
+    --key-depth: 0.1875rem;
+    color: var(--ink);
+  }
+  :root
+    body
+    :is(
+      .library-button--primary,
+      .inline-action--primary,
+      .home-plane__primary,
+      .preference-button:not(.preference-button--secondary)
+    ):hover:not(:active):not(:disabled):not([aria-disabled="true"]) {
+    --prism-face: var(--key-primary-hover);
+    color: var(--on-accent);
+  }
+}
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .home-plane__primary,
+    .shallow-key,
+    .rail-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .board-card__editor > summary,
+    .project-group > summary
+  ):active:not(:disabled):not([aria-disabled="true"]) {
+  --prism-face: var(--key-secondary-press);
+  --prism-y: 0.0625rem;
+  --key-depth: 0;
+  color: var(--on-accent);
+}
+:root
+  body
+  :is(
+    .library-button--primary,
+    .inline-action--primary,
+    .home-plane__primary,
+    .preference-button:not(.preference-button--secondary)
+  ):active:not(:disabled):not([aria-disabled="true"]) {
+  --prism-face: var(--key-primary-press);
+}
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    button.library-status-chip
+  )[aria-pressed="true"] {
+  --prism-face: var(--key-selected);
+  --prism-y: 0;
+  --key-depth: 0;
+  color: var(--on-accent);
+}
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .rail-key,
+    .library-jumps button,
+    .board-shortcuts button
+  ):is(:disabled, [aria-disabled="true"]) {
+  --prism-face: var(--key-disabled);
+  --prism-y: 0;
+  --key-depth: 0;
+  color: var(--secondary);
+  opacity: 1;
+}
+:root
+  body
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .rail-key,
+    .library-jumps button,
+    .board-shortcuts button
+  ):is(:disabled, [aria-disabled="true"])::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root
+    body
+    :is(
+      .library-button,
+      .preference-button,
+      .inline-action,
+      .home-plane__primary,
+      .shallow-key,
+      .rail-key,
+      .library-jumps button,
+      .library-jumps__link,
+      .board-shortcuts button,
+      button.library-status-chip,
+      .board-card__editor > summary,
+      .project-group > summary
+    ) {
+    --prism-y: 0 !important;
+  }
+}
+@media (forced-colors: active) {
+  :root
+    body
+    :is(
+      .library-button,
+      .preference-button,
+      .inline-action,
+      .home-plane__primary,
+      .shallow-key,
+      .rail-key,
+      .library-jumps button,
+      .library-jumps__link,
+      .board-shortcuts button,
+      button.library-status-chip,
+      .board-card__editor > summary,
+      .project-group > summary
+    ) {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+  :root
+    body
+    :is(
+      .library-button,
+      .preference-button,
+      .inline-action,
+      .home-plane__primary,
+      .shallow-key,
+      .rail-key,
+      .library-jumps button,
+      .library-jumps__link,
+      .board-shortcuts button,
+      button.library-status-chip,
+      .board-card__editor > summary,
+      .project-group > summary
+    )::before {
+    border: 0;
+  }
+  :root
+    body
+    :is(
+      .library-button,
+      .preference-button,
+      .inline-action,
+      .home-plane__primary,
+      .shallow-key,
+      .rail-key,
+      .library-jumps button,
+      .library-jumps__link,
+      .board-shortcuts button,
+      button.library-status-chip,
+      .board-card__editor > summary,
+      .project-group > summary
+    )::after {
+    display: none;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+.export-player .library-button::before {
+  transition: none;
+  transform: none;
+}
+
+/* Native control boundaries must remain visible when system colors replace fills. */
+@media (forced-colors: active) {
+  :root
+    body
+    :is(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+          [type="hidden"]
+        ),
+      select,
+      textarea
+    ) {
+    border: 1px solid ButtonText;
+  }
+}
