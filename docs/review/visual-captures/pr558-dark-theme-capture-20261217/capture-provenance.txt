@@ -1,0 +1,63 @@
+﻿Fruitboard PR #558 dark theme and approved icon capture
+
+Source and final build
+- Fetched origin/main and verified it resolves to 1c004cef7050f886fd99bf8420c6ca71671f65a6, the merged PR #558 commit.
+- Source checkout: C:\Users\guilh\.t3\worktrees\fruitboard\t3-670f95f9-07f8c910b6044b3a
+- Source worktree was clean before and after the capture; no app source changes were made.
+- Final build command: pnpm.cmd --filter @fruitboard/desktop tauri build --no-bundle --features analysis-jobs
+- Build profile: analysis-jobs, the README-documented Windows development profile that enables Library inspection. The default build intentionally disables scanning; its temporary executable was superseded and was not used for the final screenshots.
+- Pinned toolchains: Node 24.20.0, pnpm 11.25.0, Rust 1.98.1.
+- Final executable path during capture: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable\release\fruitboard-desktop.exe
+- Final executable SHA-256: DF16A73376ABBFDAC579CADD74F9B03CD82BCD3F80277FF869FE1F2965524F25
+- Final executable size: 13,029,888 bytes. The executable is not retained; the screenshots and this provenance record are retained.
+
+Build storage and ownership
+- Initial C: free space before checkout inspection: 43.23 GiB.
+- C: free before the final analysis-jobs build: 41.67 GiB; free after build and capture before cleanup: 40.18 GiB.
+- The primary cache and pre-existing validation caches were left untouched because storage preflight found hardlink aliases. The first task-created default-profile cache was also left unwritten after Cargo's build output made it fail the hardlink isolation check.
+- Final build cache: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable
+- Cache owner for this task: Codex Fruitboard capture run; exclusive write window ended after the app closed.
+- Cleanup completed: both task-owned compiler-output caches were removed; the final cache path was recreated empty as the single reusable target path.
+
+Live capture method and app state
+- The freshly built release executable was launched and navigated with PowerShell, user32.dll window resizing/mouse input, and UI Automation.
+- Each PNG is a genuine System.Drawing CopyFromScreen capture of the running app's webview client area at exactly 1280x800 or 400x844 pixels. The mobile icon view is scrolled to the tab navigation so the complete icon set is visible.
+- No mocks, placeholders, simulated app window, or mobile simulator were used. No project folder scan was started and no project data was added; the real Library and Board are empty in the captured local state.
+- No automated test suite was run. The frontend build ran TypeScript's `tsc --noEmit` as part of the requested app build.
+
+Retained screenshots (all from the final analysis-jobs build)
+- home-1280x800.png — Home, wordmark, fruit mark, and desktop navigation icons; SHA-256 50F3E1F6B3B917024694188DFB113636483CCC2C959B0C5EA4039F88434FADAE
+- library-1280x800.png — Library project index and available empty root; SHA-256 E217CF23DDD2B9937562E39C01AF2F31D9479B0EE2761EFED8BE12805851650A
+- board-1280x800.png — empty Board and scan status; SHA-256 1AF9E06C58FF214668A8139568E50B82706720618909D9DE85B299EF7A1B85CC
+- home-400x844.png — compact Home with fruit mark and wordmark; SHA-256 75E255E66D04390A7610A05E0B163FA95E51187C24019C63789AB0317A00255F
+- library-400x844.png — compact Library with available empty root; SHA-256 69F98C6F5C3C819D3527F11D5CC3674DF0B095D9CE1B4489400C4898D09A8A0C
+- board-400x844.png — compact Board with no projects yet; SHA-256 F65599534B7571181537F50BE0D162F810FB603E9130FEBD7F3550C654E43B6B
+- primary-icons-400x844.png — mobile Home scrolled to show the Library, Project, Board, and Plugins tabs; SHA-256 863049B212C8470BF882C47A9806E557C1DDB405798623B8DDF2842AED732CF6
+
+Visual review
+- The dark-only palette, approved fruit mark, blue/white wordmark, and custom navigation icons render consistently in the final build. No light theme or mismatched icon artwork was visible.
+- Responsive issue observed at 400x844: the primary tab navigation sits below the initial Home viewport and requires scrolling to reach. Once visible, its 2x2 cards wrap the disabled Project subtitle and the Plugins label into narrow multi-line text.
+- C: free space after cleanup: 42.98 GiB; measured free-space gain from before cleanup: 2.83 GiB.
+
+Cleanup inventory before removal:
+- Obsolete duplicate screenshot: C:\Users\guilh\fruitboard-evidence\pr558-dark-theme-capture-20261217\library-home-1280x800.png (76328 bytes, SHA-256 50F3E1F6B3B917024694188DFB113636483CCC2C959B0C5EA4039F88434FADAE; identical to retained home-1280x800.png).
+- Task-owned cache: C:\Users\guilh\fruitboard-validation-cache\cargo-reusable-safe, 3512 files, 1.53 GiB logical size; initial default build, superseded.
+- Task-owned cache: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable, 3600 files, 1.59 GiB logical size; final build compiler output.
+- Both caches were created by this capture task; no process was using either path.
+C: free immediately before cleanup: 40.15 GiB.
+
+Cache cleanup completed; obsolete task caches removed and evidence retained.
+Final empty reusable cache path: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable (owner: Fruitboard capture task through handoff; exclusive write window ended).
+C: free after cleanup: 42.98 GiB; measured free-space gain: 2.83 GiB.
+Final source HEAD: 1c004cef7050f886fd99bf8420c6ca71671f65a6.
+Final worktree status: ## t3/capture-dark-theme-screenshots
+Dependencies preserved at C:\Users\guilh\.t3\worktrees\fruitboard\t3-670f95f9-07f8c910b6044b3a\node_modules.
+
+
+Final storage preflight after cleanup: passed with 0 cache files and a 10 GiB output estimate; C: would retain 32.98 GiB, above the 30 GiB reserve.
+
+
+Reusable ignored outputs left in the clean worktree:
+- node_modules: 10,965 files, 219.5 MiB; locked dependencies installed offline and preserved.
+- apps/client/dist: 4 files, 0.8 MiB; generated frontend bundle preserved for reuse.
+
