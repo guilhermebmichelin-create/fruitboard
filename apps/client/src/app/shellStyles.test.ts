@@ -150,6 +150,28 @@ const shellFixture = `
                 <span aria-hidden="true" class="index-tab__target"></span>
               </span>
             </li>
+            <li>
+              <a class="index-tab" href="#board" style="--tab-color: var(--nav-board)">
+                <span aria-hidden="true" class="index-tab__fin"></span>
+                <span class="index-tab__icon"></span>
+                <span class="index-tab__copy">
+                  <span class="index-tab__name">board</span>
+                  <span class="index-tab__subtitle">03 production</span>
+                </span>
+                <span aria-hidden="true" class="index-tab__target"></span>
+              </a>
+            </li>
+            <li>
+              <a class="index-tab" href="#plugins" style="--tab-color: var(--nav-plugins)">
+                <span aria-hidden="true" class="index-tab__fin"></span>
+                <span class="index-tab__icon"></span>
+                <span class="index-tab__copy">
+                  <span class="index-tab__name">plugins</span>
+                  <span class="index-tab__subtitle">04 explorer</span>
+                </span>
+                <span aria-hidden="true" class="index-tab__target"></span>
+              </a>
+            </li>
           </ul>
         </nav>
       </div>
@@ -430,6 +452,39 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       ).not.toBe("none");
     } finally {
       view.dispose();
+    }
+  });
+
+  it("computes four equal top-tab columns at desktop width and a balanced 2x2 grid below", () => {
+    for (const viewport of [
+      { width: 1024, height: 640 },
+      { width: 1280, height: 800 },
+    ]) {
+      const view = mountShellAt(viewport);
+      try {
+        const tabs = view.computed(".index-tabs");
+        expect(tabs.display).toBe("grid");
+        expect(tabs.gridTemplateColumns).toBe("repeat(4, minmax(0px, 1fr))");
+
+        const card = view.computed(".index-tab:not(.index-tab--disabled)");
+        expect(card.columnGap).toBe("8px");
+
+        const reason = view.computed(".index-tab--disabled .index-tab__reason");
+        expect(reason.whiteSpace).toBe("nowrap");
+        expect(reason.overflowX).toBe("hidden");
+        expect(reason.textOverflow).toBe("ellipsis");
+      } finally {
+        view.dispose();
+      }
+    }
+
+    const medium = mountShellAt({ width: 900, height: 600 });
+    try {
+      const tabs = medium.computed(".index-tabs");
+      expect(tabs.display).toBe("grid");
+      expect(tabs.gridTemplateColumns).toBe("repeat(2, minmax(0px, 1fr))");
+    } finally {
+      medium.dispose();
     }
   });
 });
