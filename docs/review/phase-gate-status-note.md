@@ -9,15 +9,32 @@ this note (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-17** against `origin/main` at
-`f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b` (PR #557,
-`docs(pp3): design slice-6 era-profile promotion contract and fixtures`).
-Earlier baselines: `1c004cef` (#558), `19398bdb` (#555), `3e74e5ed` (#556),
-`cbc3c33f` (#546),
+`c2e6307c07ea08c451f40c6cbeaafe74086edb72` (PR #559,
+`feat(plugin-inventory): implement PP-4 Slice 2 bounded policy crate`).
+Earlier baselines: `f4921ddf` (#557), `1c004cef` (#558), `19398bdb` (#555),
+`3e74e5ed` (#556), `cbc3c33f` (#546),
 `1860d2b0` (#553), `8c18ec0a` (#554), `c4830299` (#552), `6c877538` (#545),
 `2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547), `4b4df4bc` (#550),
 `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538),
 `9740d7da` (#535, F3 design approved/merged, closing F3), `35ce6c05` (#539),
 `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #559 is a Phase 3 PP-4 implementation PR (code plus prerequisite docs and
+tests): it adds the Slice 1 records
+`docs/adr/010-installed-plugin-inventory-boundary.md`,
+`docs/review/plugin-explorer-mvp-decisions-20261216.md` and the ADR index row,
+and the pure platform-independent `crates/plugin-inventory/` policy crate
+(`fruitboard-plugin-inventory` workspace member: fixed inventory vocabulary,
+budgets including the 60-second cooperative deadline, injected observation
+ports, bounded metadata-only traversal, bounded in-house JSON5
+`moduleinfo.json` parser, normalization, tests; workspace/Cargo.lock updated;
+zero package dependencies). No OS adapter, storage schema, native command,
+sync projection, telemetry or UI is activated; candidate plugin binaries are
+never opened, loaded, validated or executed; it closes no issue. It is
+status-neutral: Phase 3 remains `accepted` with backlog (PP-4 slices 3-6
+remain, and alias merging/saved-reference linkage stay open), and Phase 4
+Project Identity & Versions remains `not started` because plugin inventory
+is not the project-identity spine; no Phase 3 exit acceptance is implied and
+a merge alone is not owner acceptance.
 PR #557 is docs-only: it adds `docs/review/pp3-slice-6-era-support-design.md`,
 the PP-3 slice-6 era-profile promotion design and fixture preregistration
 following merged #556 scope proposal and owner decisions D1-D7. It records
@@ -72,11 +89,12 @@ ADR-009, PR #549 AU-3 measurement, PR #547/#548/#550/#551 PP-3 slice-1 to
 slice-4 specs, PR #544 PP-4 design, and PR #538 RM-6 license record (P0-C
 legal review pending).
 Phase 7 remains `working-ahead` (entry gate accepted 2026-12-15; no exit
-acceptance), Phase 3 remains accepted with backlog (#557 is docs-only
-design/preregistration and status-neutral), Phase 6 remains `working-ahead`
-with no checkpoint (#558 is code only and not acceptance), and Phase 5
-acceptance still waits on the notes implementation landing after PR #539's
-docs-only plan.
+acceptance), Phase 3 remains accepted with backlog (#557 docs-only design and
+PR #559 PP-4 slice-2 policy crate are status-neutral), Phase 4 remains `not
+started` (#559 plugin inventory is not the project-identity spine), Phase 6
+remains `working-ahead` with no checkpoint (#558 is code only and not
+acceptance), and Phase 5 acceptance still waits on the notes implementation
+landing after PR #539's docs-only plan.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
 
 Prepared for RM-1 in
@@ -138,8 +156,8 @@ label after `->`; no phase status changed.
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
-| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
-| 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc); #559 (PP-4 slices 1-2: ADR-010/decisions records + pure inventory policy crate) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate merged #559 (`c2e6307c`, 2026-12-17 07:19 BRT; adds ADR-010, plugin-explorer MVP decisions record, ADR index row, and `fruitboard-plugin-inventory` crate with fixed vocabulary/budgets/ports/metadata-only traversal/JSON5 moduleinfo parser/normalization/tests; no OS adapter, storage schema, native command, sync, telemetry or UI; binaries never opened/loaded/validated/executed; closes no issue; alias merging/saved-reference linkage still open; Phase 3 remains accepted with backlog; Phase 4 remains not started; no phase status change) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected; PP-4 implementation partial: slice 2 policy crate merged, slices 3-6 pending, alias merging/saved-reference linkage open); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559 plugin-inventory crate is Phase 3 PP-4 slice 2, not the Phase 4 project-identity spine; RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) - plan only, no implementation, and merge alone is not owner acceptance, so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 merged docs-only plan only) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase -> 7 Performance (inserted after Phase 6 / before former Phase 7) | `not started` | Decision recorded 2026-12-16; `ROADMAP.md` renumbered by PR #545 (`6c877538`) | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending | New phase checkpoint; current label Phase 7 Performance |
@@ -156,23 +174,26 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-17 against `origin/main`
-  `f4921ddfd4e2c3f65bb39e2e86edf598b46fff7b` (PR #557 merged, docs-only:
-  adds `docs/review/pp3-slice-6-era-support-design.md` only; records the
-  `era-profile-promotion-v1` contract, per-era checklist C1-C14, all era
-  profiles unpromoted, preregistered fixture requirements, and the Dots audit
-  provenance correction; D3 GUI-expectation equivalence for FL20/FL21 remains
-  OPEN with options A/B/C; D5 first promotion set deferred until fixture gates
-  pass; D4 collection check finds zero `25.2.4.5242` and zero `26.1.1.5547`
-  saves among 2,938 owner files and matching-build acquisition/install is NOT
-  authorized, both representatives uncollected; no parser implementation,
-  fixture approval, era promotion, experimental-flag change,
-  sample-resolution grant, or Phase 3 acceptance; no phase status change; a
-  merge alone is not owner acceptance). Earlier baselines: `1c004cef` (#558
-  application code/tests only: DS-9 dark-only theme and approved custom icon
-  set; Gui visual sign-off for DS-8b/DS-8c and installed captures pending),
-  `19398bdb` (#555 docs-only Plugin Explorer MVP implementation plan),
-  `3e74e5ed` (#556 docs-only PP-3 slice-6 scope proposal), `3895d94c` (#531),
-  `e77b7040` (#533), `d62ef5aa` (#534),
+  `c2e6307c07ea08c451f40c6cbeaafe74086edb72` (PR #559 merged, Phase 3 PP-4
+  implementation with code, prerequisite docs and tests: adds Slice 1 records
+  `docs/adr/010-installed-plugin-inventory-boundary.md`,
+  `docs/review/plugin-explorer-mvp-decisions-20261216.md`, ADR index row, and
+  the pure `crates/plugin-inventory/` `fruitboard-plugin-inventory` policy
+  crate (fixed vocabulary, budgets, injected ports, bounded metadata-only
+  traversal, bounded in-house JSON5 `moduleinfo.json` parser, normalization,
+  tests; workspace/Cargo.lock updated; zero package dependencies); no OS
+  adapter, storage schema, native command, sync projection, telemetry or UI;
+  binaries never opened/loaded/validated/executed; closes no issue;
+  status-neutral: Phase 3 remains accepted with backlog, Phase 4 remains
+  `not started` (plugin inventory is not the project-identity spine), no
+  phase status change, and a merge alone is not owner acceptance). Earlier
+  baselines: `f4921ddf` (#557 docs-only PP-3 slice-6 era-profile promotion
+  design/fixture preregistration), `1c004cef` (#558 application code/tests
+  only: DS-9 dark-only theme and approved custom icon set; Gui visual sign-off
+  for DS-8b/DS-8c and installed captures pending), `19398bdb` (#555 docs-only
+  Plugin Explorer MVP implementation plan), `3e74e5ed` (#556 docs-only PP-3
+  slice-6 scope proposal), `3895d94c` (#531), `e77b7040` (#533),
+  `d62ef5aa` (#534),
   `b066849f` (#537 F3 measurement), `04d6a4c6` (#536 RM-4 #107 annotation),
   `43e1f840` (#541 stale #518 refs + LP-8 decisions), `35ce6c05` (#539 docs-only
   Phase 5 plan), `9740d7da` (#535 F3 design approved/merged, closing F3),
@@ -193,7 +214,11 @@ label after `->`; no phase status changed.
   tooling plus record; PR #545 applies decision docs plus test-expectation
   wording, with no application behavior change; PR #558 is application code
   and tests only (tokens, client/desktop assets and sources, lockfile, and
-  shell/workspace tests) with no docs changes.
+  shell/workspace tests) with no docs changes; PR #559 is code plus
+  documentation/tests only (new pure `fruitboard-plugin-inventory` crate,
+  ADR-010, MVP decisions record, ADR index row, workspace/Cargo.lock, and
+  crate/policy tests; no app/UI/native/storage/sync activation) and closes no
+  issue.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -216,7 +241,9 @@ label after `->`; no phase status changed.
   `docs/PHASE_0_REVIEW.md`, `docs/PHASE_1_REVIEW.md`, the Phase 2 acceptance
   and qualification records, the F3 design record, `LICENSE_INTENT.md`, the
   PP-4 inventory design record, the #555 Plugin Explorer MVP implementation
-  plan, the #558 dark-only token/icon/identity source and tests
+  plan, the #559 ADR-010/plugin-explorer MVP decisions record/ADR index and
+  `crates/plugin-inventory/` crate/README/tests plus `Cargo.toml`/`Cargo.lock`
+  workspace changes, the #558 dark-only token/icon/identity source and tests
   (`packages/ui/src/tokens.css`, `apps/client/index.html`,
   `apps/client/src/icons.tsx`, identity assets,
   `apps/desktop/src-tauri/icons/icon.ico`,
@@ -611,6 +638,25 @@ label after `->`; no phase status changed.
     fabricated slots). No parser implementation, fixture approval, era
     promotion, experimental-flag change, sample-resolution grant, or Phase 3
     acceptance; no phase status change.
+  - PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate: #559
+    `c2e6307c07ea08c451f40c6cbeaafe74086edb72`
+    (`feat(plugin-inventory): implement PP-4 Slice 2 bounded policy crate`)
+    adds `docs/adr/010-installed-plugin-inventory-boundary.md` (Accepted
+    2026-12-16, PP-4), `docs/review/plugin-explorer-mvp-decisions-20261216.md`
+    (the ten delegated decisions carried into the implementation contract
+    without reopening them), and the ADR index row; adds the pure
+    platform-independent `crates/plugin-inventory/` `fruitboard-plugin-inventory`
+    workspace crate (fixed inventory vocabulary, budgets including the
+    60-second cooperative deadline, injected observation ports, bounded
+    metadata-only traversal, bounded in-house JSON5 `moduleinfo.json` parser,
+    normalization, tests; workspace/Cargo.lock updated; zero package
+    dependencies). No OS adapter, storage schema, native command, sync
+    projection, telemetry or UI is activated; candidate plugin binaries are
+    never opened, loaded, validated or executed; no issue is closed. Status is
+    neutral: Phase 3 remains `accepted` with backlog (PP-4 slices 3-6 remain;
+    alias merging and saved-reference linkage stay open) and Phase 4 Project
+    Identity & Versions remains `not started` because plugin inventory is not
+    the project-identity spine; a merge alone is not owner acceptance.
 - **Accepted (2026-12-16 owner decisions, recorded here):**
   - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
     framing (generic event walker + era detection, fail soft on unknown
@@ -788,8 +834,24 @@ label after `->`; no phase status changed.
     docs-only draft implementation plan for owner review (seven slices, ten
     Astra-delegated v1 decisions in Section 6; no implementation or fixture
     approval, and no existing-doc rewrite; alias merging and saved-reference
-    matching remain undecided). It closes no issue. Phase 3 status is
-    unchanged.
+    matching remain undecided). It closes no issue. **Slice 1 prerequisite
+    records and Slice 2 pure policy crate merged 2026-12-17 (07:19 BRT) via
+    PR #559** `c2e6307c07ea08c451f40c6cbeaafe74086edb72`: adds
+    `docs/adr/010-installed-plugin-inventory-boundary.md` (Accepted
+    2026-12-16, PP-4),
+    `docs/review/plugin-explorer-mvp-decisions-20261216.md` (ten delegated
+    decisions carried into the implementation contract without reopening),
+    the ADR index row, and the pure platform-independent
+    `crates/plugin-inventory/` `fruitboard-plugin-inventory` crate (fixed
+    vocabulary, budgets, injected ports, bounded metadata-only traversal,
+    bounded in-house JSON5 `moduleinfo.json` parser, normalization, tests;
+    workspace/Cargo.lock; zero package dependencies). No OS adapter, storage
+    schema, native command, sync projection, telemetry or UI is activated;
+    binaries are never opened/loaded/validated/executed; no issue closed;
+    alias merging and saved-reference linkage remain undecided. Phase 3
+    remains accepted with backlog; Phase 4 remains `not started` (not the
+    project-identity spine); a merge alone is not owner acceptance. Phase 3
+    status is unchanged.
   - **PP-5 - DECIDED (2026-12-16):** follow the doc recommendation (and
     Gabumon's opinion, same) - keep sample reports **ephemeral and
     non-authoritative**; require a separate explicit grant and design review
@@ -802,7 +864,9 @@ label after `->`; no phase status changed.
 - **Missing/blocking:** Phase 3 backlog slices open (PP-3 slice-6 D3
   GUI-expectation equivalence for FL20/FL21 open; `25.2.4.5242` and
   `26.1.1.5547` representatives uncollected, matching-build
-  acquisition/install not authorized); RM-6 license is recorded
+  acquisition/install not authorized; PP-4 implementation partial: Slice 2
+  policy crate merged, slices 3-6 pending, alias merging/saved-reference
+  linkage open); RM-6 license is recorded
   on main via merged PR #538 `54df8bda` (LICENSE/LICENSE_INTENT/ROADMAP docs),
   and P0-C legal review remains pending before any public binary/installer;
   RM-5 first-run guided setup implementation pending; quiet-host resource
@@ -824,6 +888,10 @@ label after `->`; no phase status changed.
   "does not exist yet (Phase 4 grouping is still open)"
   (`crates/storage-sqlite/migrations/017_board_quick_fields.sql:3-8`); manual
   state is keyed by `project_file_id`.
+- **Re-verification check (2026-12-17):** PR #559 (`c2e6307c`) adds the Phase 3
+  PP-4 Slice 1 records and Slice 2 `fruitboard-plugin-inventory` policy crate;
+  plugin inventory is not the project-identity spine. No Phase 4 issue/PR or
+  logical `project` table exists; Phase 4 remains `not started`.
 - **Accepted:** none. G1 minimal logical project spine is decided as Phase 8
   technical direction (P8-D1/P8-D2), not implemented.
 - **Missing/blocking:** no Phase 4 issue set or checkpoint; G1 spine absent;
@@ -2451,6 +2519,23 @@ repository docs):**
     implementation plan for owner review: seven slices and ten
     Astra-delegated v1 decisions in Section 6; no implementation or fixture
     approval; alias merging and saved-reference linkage remain undecided).
+    **Slice 1 prerequisite records and Slice 2 pure policy crate merged
+    2026-12-17 (07:19 BRT) via PR #559**
+    `c2e6307c07ea08c451f40c6cbeaafe74086edb72`: adds
+    `docs/adr/010-installed-plugin-inventory-boundary.md` (Accepted
+    2026-12-16, PP-4),
+    `docs/review/plugin-explorer-mvp-decisions-20261216.md` (ten delegated
+    decisions carried into the implementation contract without reopening),
+    the ADR index row, and the pure platform-independent
+    `crates/plugin-inventory/` `fruitboard-plugin-inventory` policy crate
+    (fixed vocabulary, budgets, injected ports, bounded metadata-only
+    traversal, bounded in-house JSON5 `moduleinfo.json` parser,
+    normalization, tests; workspace/Cargo.lock; zero package dependencies).
+    No OS adapter, storage schema, native command, sync projection, telemetry
+    or UI is activated; binaries are never opened/loaded/validated/executed;
+    no issue closed. Phase 3 remains accepted with backlog; Phase 4 remains
+    `not started` (not the project-identity spine); a merge alone is not
+    owner acceptance.
 62. PP-5 broader sample resolution/persistence: **DECIDED (2026-12-16).**
     Follow the doc recommendation (and Gabumon's opinion, same) - keep sample
     reports ephemeral and non-authoritative; require a separate explicit grant
@@ -2624,7 +2709,18 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #557 is merged
+**Implementation status (not done in this note):** PR #559 is merged
+(`c2e6307c`, 2026-12-17 07:19 BRT), Phase 3 PP-4 implementation with code,
+prerequisite docs and tests: adds ADR-010, the plugin-explorer MVP decisions
+record, ADR index row, and the pure platform-independent
+`fruitboard-plugin-inventory` policy crate (fixed vocabulary, budgets,
+injected ports, bounded metadata-only traversal, in-house JSON5
+`moduleinfo.json` parser, normalization, tests; zero package dependencies);
+no OS adapter, storage schema, native command, sync projection, telemetry or
+UI activated; binaries are never opened/loaded/validated/executed; closes no
+issue; status-neutral (Phase 3 accepted with backlog stands; Phase 4 remains
+`not started` because plugin inventory is not the project-identity spine; no
+phase status change). PR #557 is merged
 (`f4921ddf`, 2026-12-17 06:51 BRT), docs-only: adds the PP-3 slice-6
 era-profile promotion design and fixture preregistration; records the
 `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles
@@ -2728,7 +2824,12 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    decided); its docs-only Plugin Explorer MVP implementation plan merged via
    PR #555 `19398bdb` (draft plan for owner review; seven slices, ten
    Astra-delegated v1 decisions; no implementation; alias merging and
-   saved-reference linkage still undecided); PP-5 decided
+   saved-reference linkage still undecided); its Slice 1 prerequisite records
+   and Slice 2 pure `fruitboard-plugin-inventory` policy crate merged via
+   PR #559 `c2e6307c` (ADR-010, decisions record, ADR index row, pure crate
+   and tests; slices 3-6 pending; no OS adapter/storage/native command/sync/
+   UI; alias merging and saved-reference linkage still undecided; Phase 3
+   remains accepted with backlog; Phase 4 remains `not started`); PP-5 decided
    sample reports stay ephemeral/non-authoritative, separate explicit grant +
    design review per expansion, no FL Studio resolver semantics claim; PP-6
    decided one shared status/provenance/confidence contract shown wherever a
@@ -2751,7 +2852,11 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    and its era-profile promotion design/fixture preregistration merged via
    PR #557 `f4921ddf` (all era profiles unpromoted; D3 GUI-expectation
    equivalence for FL20/FL21 OPEN; D4 collection check zero pending
-   representatives and acquisition/install NOT authorized); sample resolution
+   representatives and acquisition/install NOT authorized); PP-4 slices 1-2
+   (ADR-010/decisions record and pure `fruitboard-plugin-inventory` policy
+   crate) merged via PR #559 `c2e6307c` (slices 3-6 pending; no OS
+   adapter/storage/native command/UI; alias merging and saved-reference
+   linkage undecided; Phase 4 remains not started); sample resolution
    deferred; older-FL inventory recorded 2026-12-16: 2,938 owner .flp files,
    FL21 853); RM-3 additional budget items and proposed split/homes.
 4. Phase 5 acceptance held pending the notes improvements pulled into scope by
