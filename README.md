@@ -61,7 +61,7 @@ record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
   `custom-9995` is the documented standard baseline (its 10,005-observation
   ResourceLimit quirk is a known limitation, not fixed now); F3 100k was
   measured in merged #537 (failed ResourceLimit, peak 264.6 MiB vs 128 MiB
-  limit) and design PR #535 is open. Per RM-3, the resource budgets are
+  limit) and design PR #535 is merged. Per RM-3, the resource budgets are
   targets for future validation, not certification; current measurements are
   characterization only.
   [PR #430](https://github.com/guilhermebmichelin-create/fruitboard/pull/430) ·

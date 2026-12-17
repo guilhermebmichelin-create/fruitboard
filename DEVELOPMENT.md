@@ -1,6 +1,6 @@
 # Development and delivery
 
-Status: **Active workflow; Phase 0-2 accepted (Phase 2 with known gaps)**
+Status: **Active workflow; Phase 0-2 accepted (Phase 2 with known gaps); Phase 3 FLP Intelligence active**
 
 ## Working agreement
 
@@ -229,8 +229,9 @@ The Phase 0 epic is GitHub issue #1, with review units #2–#5 and merged pull
 requests #6–#9. After architecture acceptance, Phase 1 was created as epic #10
 with issues #11–#18; the authoritative scope remains in
 [ROADMAP.md](ROADMAP.md). Phase 1 was accepted on 2026-09-06, epic #10 is
-closed, and Phase 2 proceeds as epic #33 with issues #34–#41 and spikes #42
-(P0-D) and #43 (P0-E).
+closed. Phase 2 was accepted with known gaps on 2026-09-14 under epic #33
+(issues #34–#41 and spikes #42 (P0-D) and #43 (P0-E)); Phase 3 FLP
+Intelligence is active.
 
 ## Toolchain
 
@@ -566,18 +567,18 @@ look like a successful quality signal.
 | ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs-policy`                | Ubuntu  | Markdown, script/policy tests, tracked and unignored-file privacy scan                                                         | `pnpm privacy:check && pnpm lint:docs && pnpm lint:scripts && node --test "tests/*.test.mjs"`                                                                                                                                                                                                                                                 |
 | `client`                     | Ubuntu  | Frozen install, lint, typecheck, component tests, production web build                                                         | `pnpm --recursive --if-present lint && pnpm --recursive --if-present typecheck && pnpm --recursive --if-present test && pnpm --filter @fruitboard/client build`                                                                                                                                                                               |
-| `rust-portable`              | Ubuntu  | Rustfmt, warning-denied Clippy, portable storage and reconciliation tests                                                      | `cargo fmt --all --check; cargo clippy -p fruitboard-storage --all-targets --locked -- -D warnings; cargo test -p fruitboard-storage --locked; cargo clippy -p fruitboard-reconciliation --all-targets --locked -- -D warnings; cargo test -p fruitboard-reconciliation --locked`                                                             |
-| `migration`                  | Ubuntu  | Latest creation, every supported upgrade, killed migration, backup recovery, and the named durable execution/publication tests | `cargo test -p fruitboard-storage --locked` (all storage tests; the job selects the 28 named migration/recovery/execution/publication filters)                                                                                                                                                                                                |
+| `rust-portable`              | Ubuntu  | Rustfmt, warning-denied Clippy, portable storage (default and parser-metadata), analysis-execution, reconciliation, sample-presence, media-enumeration and export-matcher tests, plus Linux parser authorization and compatibility probe | `cargo fmt --all --check; cargo clippy -p fruitboard-storage --all-targets --locked -- -D warnings; cargo test -p fruitboard-storage --locked; cargo clippy -p fruitboard-storage --features parser-metadata --all-targets --locked -- -D warnings; cargo test -p fruitboard-storage --features parser-metadata --locked; cargo clippy -p fruitboard-analysis-execution --all-targets --locked -- -D warnings; cargo test -p fruitboard-analysis-execution --locked; cargo clippy -p fruitboard-reconciliation --all-targets --locked -- -D warnings; cargo test -p fruitboard-reconciliation --locked; cargo clippy -p fruitboard-sample-presence --all-targets --locked -- -D warnings; cargo test -p fruitboard-sample-presence --locked; cargo clippy -p fruitboard-media-enumeration --all-targets --locked -- -D warnings; cargo test -p fruitboard-media-enumeration --locked; cargo clippy -p fruitboard-export-matcher --all-targets --locked -- -D warnings; cargo test -p fruitboard-export-matcher --locked; cargo clippy -p fruitboard-flp-parser --all-targets --locked -- -D warnings; cargo test -p fruitboard-flp-parser --locked; cargo clippy -p fruitboard-flp-parser --features compatibility-research --all-targets --locked -- -D warnings; cargo test -p fruitboard-flp-parser --features compatibility-research --locked; cargo run -p fruitboard-flp-parser --features compatibility-research --example compatibility_probe --locked` |
+| `migration`                  | Ubuntu  | Latest creation, every supported upgrade, killed migration, backup recovery, named durable execution/publication tests, and parser-metadata/analysis-jobs feature-filtered tests | `cargo test -p fruitboard-storage --locked` (all storage tests; the job selects 30 named migration/recovery/execution/publication filters and also runs `cargo test -p fruitboard-storage --features parser-metadata --locked metadata` and `cargo test -p fruitboard-storage --features analysis-jobs --locked analysis`) |
 | `flp-parser-portable`        | Ubuntu  | Rustfmt, warning-denied Clippy, and the bounded FLP parser crate tests                                                         | `cargo fmt --all --check; cargo clippy -p fruitboard-flp-parser --all-targets --locked -- -D warnings; cargo test -p fruitboard-flp-parser --locked`                                                                                                                                                                                          |
-| `windows-foundation`         | Windows | Exact Node/Rust/Python/uv/pnpm/SQLite pins, complete production build, and feature-enabled scan-console tests/Clippy           | `pnpm.cmd check; cargo test -p fruitboard-desktop --features scan-console --locked; cargo clippy -p fruitboard-desktop --features scan-console --all-targets --locked -- -D warnings`                                                                                                                                                         |
-| `security`                   | Ubuntu  | Privacy regressions, moderate-or-higher npm audit, RustSec advisory audit                                                      | `node scripts/verify-repository-privacy.mjs; pnpm audit --audit-level moderate; cargo audit`                                                                                                                                                                                                                                                  |
+| `windows-foundation`         | Windows | Exact Node/Rust/Python/uv/pnpm/SQLite pins, complete production build, parser-metadata storage and sample-presence checks, feature-enabled scan-console/media-enumeration/export-matcher/analysis-jobs tests/Clippy, and the parser-backed native analysis test | `pnpm.cmd check; cargo clippy -p fruitboard-storage --features parser-metadata --all-targets --locked -- -D warnings; cargo test -p fruitboard-storage --features parser-metadata --locked; cargo clippy -p fruitboard-sample-presence --all-targets --locked -- -D warnings; cargo test -p fruitboard-sample-presence --locked; cargo test -p fruitboard-desktop --features scan-console --locked; cargo clippy -p fruitboard-desktop --features scan-console --all-targets --locked -- -D warnings; cargo clippy -p fruitboard-media-enumeration --all-targets --locked -- -D warnings; cargo test -p fruitboard-media-enumeration --locked; cargo test -p fruitboard-desktop --features media-enumeration --locked; cargo clippy -p fruitboard-desktop --features media-enumeration --all-targets --locked -- -D warnings; cargo test -p fruitboard-desktop --features export-matcher --locked; cargo clippy -p fruitboard-desktop --features export-matcher --all-targets --locked -- -D warnings; cargo test -p fruitboard-desktop --features analysis-jobs --locked; cargo clippy -p fruitboard-desktop --features analysis-jobs --all-targets --locked -- -D warnings; cargo build -p fruitboard-flp-parser --locked; $env:FRUITBOARD_ANALYSIS_TEST_PARSER = (Resolve-Path target/debug/fruitboard-flp-parser.exe).Path; cargo test -p fruitboard-analysis-execution --locked native_analysis -- --ignored` |
+| `security`                   | Ubuntu  | Privacy regressions, moderate-or-higher npm audit, RustSec advisory audit, and all-features Windows chrono guard                 | `node scripts/verify-repository-privacy.mjs; pnpm audit --audit-level moderate; cargo tree --locked --workspace --all-features --target x86_64-pc-windows-msvc --prefix none --format '{p}'` (reject any `chrono v` line); `cargo audit --file Cargo.lock` |
 | `filesystem-watcher-windows` | Windows | Filesystem-watcher crate fmt, warning-denied Clippy, and Windows tests                                                         | `cargo fmt --all -- --check; cargo clippy -p fruitboard-filesystem-watcher --all-targets --locked -- -D warnings; cargo test -p fruitboard-filesystem-watcher --locked`                                                                                                                                                                       |
 | `enumeration-windows`        | Windows | Filesystem-enumeration crate fmt, warning-denied Clippy, and Windows tests                                                     | `cargo fmt --all --check; cargo clippy -p fruitboard-filesystem-enumeration --all-targets --locked -- -D warnings; cargo test -p fruitboard-filesystem-enumeration --locked`                                                                                                                                                                  |
 | `scan-execution-windows`     | Windows | Scan-execution crate fmt, warning-denied Clippy, tests, and the opt-in diagnostics feature                                     | `cargo fmt --all --check; cargo clippy -p fruitboard-scan-execution --all-targets --locked -- -D warnings; cargo test -p fruitboard-scan-execution --locked; cargo clippy -p fruitboard-scan-execution --all-targets --features diagnostics --locked -- -D warnings; cargo test -p fruitboard-scan-execution --features diagnostics --locked` |
 
 The complete local pre-merge gate remains `pnpm.cmd check` on Windows with the
-pinned toolchains, plus the feature-enabled scan-console test and Clippy
-commands from the table whenever that surface changes. `cargo audit` requires
+pinned toolchains, plus the feature-enabled and parser-backed commands from
+the table whenever those surfaces change. `cargo audit` requires
 the separately installed RustSec CLI;
 CI installs the exact `cargo-audit` 0.22.2 release and runs it against
 `Cargo.lock`. `.cargo/audit.toml` denies every new RustSec warning. Its explicit
@@ -627,12 +628,16 @@ platform-specific assumptions accumulate.
 `.github/workflows/windows-packaging-smoke.yml` implements that separate smoke.
 It runs on every pull request to `main`, on a monthly schedule, and by manual
 dispatch. The single Windows job has read-only repository permission, immutable
-action SHAs, no secrets, and no artifact upload. The hosted runner uses
+action SHAs, no secrets, and no artifact upload. It first runs the locked
+`packaging-smoke` desktop tests and warning-denied Clippy, then uses
 `pnpm.cmd smoke:windows:foundation:hosted` to exercise package, signature,
 install, native launch/exit, sidecar, data-preservation, reinstall, and uninstall
-behavior without claiming an interactive desktop. The complete local equivalent
-is `pnpm.cmd smoke:windows:foundation`, which additionally proves WebView2
-inspection, audio capability signals, timings, and graceful window close. Of
+behavior, plus `pnpm.cmd smoke:windows:foundation:hosted -AnalysisJobs` for
+installed native analysis and snapshot preservation, without claiming an
+interactive desktop. The complete local equivalent is
+`pnpm.cmd smoke:windows:foundation` (optionally with `-AnalysisJobs`), which
+additionally proves WebView2 inspection, audio capability signals, timings, and
+graceful window close. Of
 the ten always-present Foundation CI jobs, all ten plus this smoke are the
 eleven checks required by the working agreement and restored branch
 protection. Owner decision 2026-12-16 (RM-9): `flp-parser-portable` is a
