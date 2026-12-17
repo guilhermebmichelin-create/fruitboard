@@ -2,13 +2,10 @@
 
 Status: **ACCEPTED by the owner on 2026-12-16 (RM-1): the per-phase status
 table, the closed status vocabulary, and the maintenance rule are accepted.
-Re-verification configuration pending (not complete): the watch's live
-re-verification currently runs from the queue tail only, while the
-watch-job body wording update still awaits Gui's exact-wording confirmation
-before it is applied. Until that update is applied and confirmed, RM-1
-acceptance alone does not make automated re-verification active or
-complete; treat this note's last-verified stamp as stale when it differs
-from live `origin/main` (Section 3). This note records
+Re-verification ACTIVE: the watch-job body wording update was applied on
+2026-12-16 (~20:43 BRT, Gui-approved via cron.update); RM-1 re-verification
+is active in the general watch and reads the Last verified stamp live from
+this note (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-16** against `origin/main` at
@@ -156,11 +153,11 @@ label after `->`; no phase status changed.
   behavior change.
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
-  acceptance includes recurring re-verification in the general watch once
-  its configuration is applied.
-  **Re-verification configuration pending (not complete):** the watch's live
-  re-verification runs from the queue tail, while the watch-job body wording
-  update still awaits Gui's exact-wording confirmation before it is applied.
+  acceptance includes recurring re-verification in the general watch.
+  **Re-verification ACTIVE:** the watch-job body wording update was applied
+  on 2026-12-16 (~20:43 BRT, Gui-approved via cron.update); the watch's live
+  re-verification is active and reads the Last verified stamp live from this
+  note.
 - **When to re-verify:** whenever relevant work lands on `main` - a merge, a
   recorded owner acceptance, a new checkpoint document - re-run the
   verification for phases still pending, update the last-verified date and
@@ -971,10 +968,10 @@ label after `->`; no phase status changed.
   are a separate reviewed expansion. **RM-1 - APPROVED by the owner
   2026-12-16 (11:32 BRT):** both parts accepted - (1) per-phase status table,
   closed vocabulary, and maintenance rule; (2) recurring re-verification
-  accepted into the general watch, with configuration pending: the watch's
-  live re-verification runs from the queue tail, while the watch-job body
-  wording update still awaits Gui's exact-wording confirmation before it is
-  applied. **Walkthrough status:** all 79
+  accepted into the general watch and now ACTIVE: the watch-job body wording
+  update was applied on 2026-12-16 (~20:43 BRT, Gui-approved via
+  cron.update), and live re-verification reads the Last verified stamp live
+  from this note. **Walkthrough status:** all 79
   questions are decided/deferred (RM-1 approved; PP-2 and PP-3 later decided
   2026-12-16 11:44-11:47 BRT). No walkthrough loose ends remain.
 - **Missing/blocking:**
@@ -1295,7 +1292,7 @@ label after `->`; no phase status changed.
   | B5 | Release cover ownership and artwork (prep `:804-814`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
   | B6 | Migration and backup rules (prep `:815-818`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
   | B7 | Board filter read contract (prep `:819-822`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
-  | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted. Re-verification configuration pending: live re-verification runs from the watch queue tail, while the watch-job body wording update still awaits Gui's exact-wording confirmation. |
+  | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted. Re-verification ACTIVE: the watch-job body wording update was applied on 2026-12-16 (~20:43 BRT, Gui-approved via cron.update), and live re-verification reads the Last verified stamp live from this note. |
 
 - **Owner decisions pending:** decide whether the Phase 5/6/7 checkpoints/exit are prerequisites, waived, or
   re-scoped for Phase 8 start; decide P8-D7 scope (per release vs global);
@@ -2345,10 +2342,10 @@ repository docs):**
     (11:32 BRT).** Both parts accepted: (1) the per-phase status table, the
     closed status vocabulary (`not started`, `in progress`, `working-ahead`,
     `blocked`, `accepted`, `complete`), and the maintenance rule are accepted;
-    (2) recurring re-verification is accepted into the general watch, with
-    configuration pending: the watch's live re-verification runs from the
-    queue tail, while the watch-job body wording update still awaits Gui's
-    exact-wording confirmation before it is applied.
+    (2) recurring re-verification is accepted into the general watch and now
+    ACTIVE: the watch-job body wording update was applied on 2026-12-16
+    (~20:43 BRT, Gui-approved via cron.update), and live re-verification
+    reads the Last verified stamp live from this note.
 
 **Implementation status (not done in this note):** PR #538 is merged
 (`54df8bda`, 2026-12-16 13:53 BRT), docs-only: it adds the canonical
@@ -2369,14 +2366,9 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
 
 **Still `[OWNER DECISION PENDING]`:**
 
-1. Re-verification configuration/wording pending: the watch's live
-   re-verification runs from the queue tail, while the watch-job body wording
-   update still awaits Gui's exact-wording confirmation before it is applied
-   (RM-1 note, closed vocabulary, and maintenance rule are already ACCEPTED
-   2026-12-16).
-2. RM-1 next accepted milestone and gate status for Phases 4-8 (including
+1. RM-1 next accepted milestone and gate status for Phases 4-8 (including
    whether Phase 6/7 checkpoints are prerequisites, waived, or re-scoped).
-3. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
+2. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
    #40/epic #33 (RM-4); #107 is recorded closed by owner decision 2026-09-15
    and RM-4 is annotated via #536; #47/#48 are CLOSED as NOT_PLANNED out of
    scope 2026-12-16 (not qualified; local-NTFS scope decision). F3 is CLOSED:
@@ -2385,7 +2377,7 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    (`9740d7da`, 2026-12-16 13:22 BRT); F3 is no longer in progress. PR #535 is
    docs-only and a merge alone is never owner acceptance; Phase 2 acceptance
    stands as recorded 2026-09-14.
-4. Phase 3: RM-6 P0-C legal review before any public binary/installer (license
+3. Phase 3: RM-6 P0-C legal review before any public binary/installer (license
    PolyForm Noncommercial 1.0.0 decided and recorded on main via merged PR #538
    `54df8bda`; P0-C legal review remains pending), RM-5
    first-run guided setup implementation details/activation timing, PP-1
@@ -2441,7 +2433,7 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    preregistrations merged, implementation pending; older-FL inventory
    recorded 2026-12-16: 2,938 owner .flp files, FL21 853); RM-3 additional
    budget items and proposed split/homes.
-5. Phase 5 acceptance held pending the notes improvements pulled into scope by
+4. Phase 5 acceptance held pending the notes improvements pulled into scope by
    RM-10 (rich formatting, FTS inside notes, note revision history, journal
    delete); PR #539 docs-only improvement plan is merged 2026-12-16
    (`35ce6c05`) - plan only: no implementation code yet, and the merge alone is
@@ -2481,13 +2473,13 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    measurements justify a policy, any pruning is a separate reviewed
    maintenance op never rewriting/deleting current good snapshot; block 6
    complete; next block 7, PP-1).
-6. Phase 8 gate prerequisites and P8-D7 scope (per release vs global);
+5. Phase 8 gate prerequisites and P8-D7 scope (per release vs global);
    authorization to start G1 spine/Phase 8 implementation; confirm/revise the
    reconstructed B1-B8 blocker list.
-7. New performance phase detailed scope, entry gate, per-item budget targets,
+6. New performance phase detailed scope, entry gate, per-item budget targets,
    and home assignment (section 7); PR #545 applied ROADMAP/docs renumbering,
    while scope/entry gate/budget targets remain pending.
-8. Future-phase exploration item placement: auto-updates and Google Drive
+7. Future-phase exploration item placement: auto-updates and Google Drive
    folder support (both decided as later-phase exploration items; no phase
    number assigned yet - `[OWNER DECISION PENDING]`). RM-7 has no remaining
    open items: platform decided (Windows-only first release; macOS/Linux
@@ -2522,9 +2514,9 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    media-read grants, external export folders separate reviewed expansion
    (item 89). Walkthrough: all 79 questions decided/deferred; RM-1 approved
    2026-12-16 (item 90: per-phase table, closed vocabulary, maintenance rule
-   accepted; re-verification configuration pending - live re-verification runs
-   from the watch queue tail, while the watch-job body wording update still
-   awaits Gui's exact-wording confirmation before it is applied); PP-2
+   accepted; re-verification ACTIVE - the watch-job body wording update was
+   applied on 2026-12-16 (~20:43 BRT, Gui-approved via cron.update), and live
+   re-verification reads the Last verified stamp live from this note); PP-2
    older-FL scope decided (era-label contradiction unresolved, Section 8
    C7: this record says FL20/FL21 era coverage approved and no FL22/FL23
    saves exist - Image-Line skipped those numbers 21 -> 2024; PR #545
