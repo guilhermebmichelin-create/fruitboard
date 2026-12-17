@@ -12,9 +12,10 @@ decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-17** against `origin/main` at
-`b839827d8828b307eda3052b9573d420f1ee1dbc` (PR #570,
-`feat(plugin-inventory): implement PP-4 Slice 4 device-local inventory storage`).
-Earlier baselines: `6b2ec12ae92bdea85fdbde8e159133d4e97474c1` (#566),
+`dcb7364b668d6b39ef65f1ffc157fffd01bd3067` (PR #571,
+`docs(review): audit Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase 8) gate readiness`).
+Earlier baselines: `b839827d8828b307eda3052b9573d420f1ee1dbc` (#570),
+`6b2ec12ae92bdea85fdbde8e159133d4e97474c1` (#566),
 `763e5a38580780b47d61a0a5b9dfebfafa44e2a8` (#569),
 `456306a67b99306435a529762f89d0057b7ece3d` (#567), `bc2b3869` (#542),
 `5980d88c` (#561), `b7a0ebc3` (#564),
@@ -33,6 +34,44 @@ PR #542 is docs-only: it adds this `docs/review/phase-gate-status-note.md`
 the accepted note on main; it is not phase acceptance, changes no phase
 status, and preserves the owner scope decision (broader note scope; #556
 updates ride with it) recorded above.
+PR #571 is docs-only: it adds `docs/review/phase-8-gate-readiness-20261217.md`
+(325 lines), a read-only audit of the six **Phase 5 checkpoint items and
+Releases preparation (Phase 9, formerly Phase 8)** gate-readiness blockers at
+audit boundary `456306a67b99306435a529762f89d0057b7ece3d` (PR #567; with #542
+the only two merges after the note's old `5980d88c` baseline). It explicitly
+does not evaluate the current Phase 8 Audio Exports gate; future album/release
+and genre filters are not, by themselves, blockers of Audio Exports. Per-blocker
+verdicts at that boundary: (1) Phase 5 acceptance STILL OPEN (RM-10 hold; #567
+only slice 1; #566 was still open then and #566/#570 have since landed without
+owner acceptance); (2) RM-1 status note PARTIALLY MET because the main
+`bc2b3869` copy still had stamp `5980d88c` and pre-#567 Phase 5 text (RM-1
+re-verifications live on the unmerged note branch; this update does not merge
+the note and no Gui go for a note PR exists); (3) one-click Board editing STILL
+OPEN (move/progress behind `<details>`/`<summary>edit project</summary>`);
+(4) accessibility gate blockers STILL OPEN (A11Y-01/08 partial,
+A11Y-03/09/15/16/17 open; no post-re-audit merge closes them); (5) filter-model
+classification STILL OPEN implementation - Gui decided in main chat on
+2026-12-17 17:12 BRT that completing the partial filter model is **BLOCKING
+work**, not deferred to Phase 9, and a Terra thread (`mcp:a7458011`) is
+implementing the expanded Board/Library filter model now in open PR #573
+(Board: album/release, genre, rating, priority, disposition, free search,
+AND/OR tags, whole-library filtering; Library: all the same plus project
+creation-date filter and sort options; no implementation merged on the audited
+main, and PR #573 remains open/unmerged at this verification); the report also
+notes the note's "no session persistence" wording was stale because PR #517
+already added session-scoped in-memory Board filter persistence (resets on app
+close/restart); (6) installed-app/GUI evidence STILL OPEN - Gui ordered Luna
+(`mcp:8630f2a8`, running since 2026-12-17 17:17 BRT) to build/install/run the
+app and collect axe/contrast on the real screen, keyboard/focus,
+forced-colors, reduced-motion and NVDA if installed; owner path is collect, not
+accept-or-defer, and no evidence has landed on main. Dots scope findings
+7818397094/7818618294 were resolved by correcting the report title/summary and
+the PR title/body to separate the Phase 5 checkpoint/Releases preparation
+(Phase 9) items from the current Phase 8 Audio Exports gate. The PR closes no
+issue, changes no code/tests/migrations, and its final head `b57f523d` had
+15/15 green checks; no phase label changed: Phase 5 remains `working-ahead`,
+Phase 8 Releases (current Phase 9) remains `blocked`, and the current Phase 8
+Audio Exports phase remains `working-ahead`.
 PR #570 is Phase 3 PP-4 Slice 4 implementation (code, storage migration 027,
 tests, CI and `DATA_MODEL.md` docs): it adds device-local installed-plugin
 inventory storage with five strict `plugin_inventory_*` tables and explicit
@@ -359,8 +398,16 @@ implementation after PR #539's docs-only plan (updated by PR #563 with the
 NQ-1 through NQ-13 delegated plan decisions), the merged PR #567
 journal-deletion slice and the merged PR #566 note-revision-history slice
 (two of four pulled-in items; rich formatting and FTS inside notes remain
-pending; no owner acceptance).
-PR #560 is a docs-only sync and status-neutral; its "Phase 3
+pending; no owner acceptance). PR #571 is a docs-only gate-readiness audit of
+Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase 8),
+status-neutral: at audit boundary `456306a6` the six blockers remain
+open/partial (#566 and #570 have since landed but do not supply owner
+acceptance), the report records Gui's 2026-12-17 17:12 BRT classification of
+the partial filter model as blocking work (expanded implementation in open,
+unmerged PR #573) and the 17:17 BRT order for Luna (`mcp:8630f2a8`) to collect
+DS-10 installed-app evidence (not yet on main), and it does not evaluate the
+current Phase 8 Audio Exports gate; Releases preparation (Phase 9) remains
+`blocked`. PR #560 is a docs-only sync and status-neutral; its "Phase 3
 FLP Intelligence active" status wording is recorded in C11, not a status
 change.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
@@ -426,11 +473,11 @@ label after `->`; no phase status changed.
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc); #559 (PP-4 slices 1-2: ADR-010/decisions records + pure inventory policy crate); #564 (PP-4 slice-3 Windows read-only source adapter code/tests/CI/docs); #570 (PP-4 slice-4 device-local inventory storage code/tests/CI/docs; migration 027) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate merged #559 (`c2e6307c`, 2026-12-17 07:19 BRT; adds ADR-010, plugin-explorer MVP decisions record, ADR index row, and `fruitboard-plugin-inventory` crate with fixed vocabulary/budgets/ports/metadata-only traversal/JSON5 moduleinfo parser/normalization/tests; no OS adapter, storage schema, native command, sync, telemetry or UI; binaries never opened/loaded/validated/executed; closes no issue; alias merging/saved-reference linkage still open; Phase 3 remains accepted with backlog; Phase 4 remains not started; no phase status change); PP-4 Slice 3 Windows read-only source adapter merged #564 (`b7a0ebc3`, 2026-12-17 12:41 BRT; Windows Known Folder/registry/`CLAP_PATH`/handle-relative source adapter behind Slice 2 injected ports, read-only allowlisted registry views and `%FLPath%` verification, fixed sidecar reads and reparse/recall refusal, never opens candidate plugin binaries for content, non-Windows unavailable adapter; tests/policy checks, target-gated `windows-sys` features, `Cargo.lock`, rust-portable CI + DEVELOPMENT row 570, Slice 3 registry allowlist record and ADR-010/decisions references; no migration; adapter inactive in desktop app/storage/commands/UI; closes no issue; alias merging/saved-reference linkage open; Dots deadline/cancellation comment addressed in final code; Phase 3 remains accepted with backlog, slices 4-7 remained pending at #564; Phase 4 remains not started; no phase status change); PP-4 Slice 4 device-local inventory storage merged #570 (`b839827d`, 2026-12-17 18:57 BRT; adds migration 027 with five strict device-local `plugin_inventory_*` tables and explicit query indexes, complete-only generation-fenced transactional commits, non-authoritative outcomes returning NotCommitted without writing with separately fenced outcome history, user-folder add/remove/clear/reset semantics, bounded path-free query pages with 100-item cap/cursors/indexed class-UID lookup, and saved-reference query-plan audit; storage-only/inactive in apps; final head `65a417a8`, checks 15/15 green; Dots comment 7813034704 addressed via landed 025/026 ledger order and add-folder generation advance with regression test; alias merging/saved-reference linkage open) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected; PP-4 implementation partial: slices 2-4 merged (policy crate + Windows read-only source adapter + device-local inventory storage/query indexes with migration 027; inactive in app/storage/commands/UI), slices 5-7 pending (commands/feature gate, UI, synthetic installed-device qualification and MVP closure), alias merging/saved-reference linkage open); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-027 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559/#564/#570 plugin-inventory work is Phase 3 PP-4, not the Phase 4 project-identity spine (migration 027 is device-local plugin inventory storage); PR #567 migration 025 is Phase 5 journal history and PR #566 migration 026 is Phase 5 note revision history, neither is the project-identity spine; RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
-| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation); #567 (Phase 5 notes slice 1 journal deletion/history; migration 025; code/tests/CI/docs); #566 (Phase 5 notes slice 2 project-note revision history; migration 026; code/tests/CI/docs) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands (journal deletion landed via #567 and note revision history via #566; two notes items still pending; no owner acceptance) | Notes improvements pulled into scope: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only; merge alone is not owner acceptance); PR #567 implements journal deletion/history (migration 025; code/tests/CI/docs; final head Dots concurrency comment addressed; merge alone is not owner acceptance), while rich formatting and FTS inside notes remain pending on main (note revision history landed via #566, migration 026; code/tests/CI/docs; Dots draft-preservation and migration-order findings addressed in final heads; merge alone is not owner acceptance); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held under RM-10 pending remaining notes implementation (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; #567 journal deletion and #566 note revision history landed; rich formatting and FTS pending) |
-| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending); #565 (compact tab nav visible/unwrapped + desktop top-tab grid project fix; code/tests only; Luna capture made/Gui-reviewed leading to #569 spec, Dots label/scroll findings unresolved in code); #561 (DS-10 a11y re-audit doc/status table; source/test closed 02/06/07/12, partial 01/08/13, others open; rendered/installed evidence pending); #569 (borderless-surface/action-button design specification, docs only, closes #568; implementation, new Luna captures and rendered DS-10 evidence pending) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; #561 DS-10 a11y re-audit: source/test CLOSED 02/06/07/12, PARTIAL 01/08/13, OPEN 03/04/05/09/10/11/14/15/16/17/18/19; all seven gate blockers remain not closed; rendered/installed evidence absent; Dots regression gaps for A11Y-07/12 recorded C13; Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flags Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10); #565 Luna capture now exists as #569 Before evidence (Gui reviewed the prints 2026-12-17 13:01 BRT) but captures of the #569 implementation remain pending, and the Dots C12 findings remain code-unresolved (desktop Project reason truncation vs DS-2; `.app-shell` scroll position missing from navigation history; #569 records a separate narrow-Library scroll/wrapping check that removing lines cannot satisfy; Section 8 C12/C16) | No checkpoint document; RM-1 gate sequence pending |
+| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation); #567 (Phase 5 notes slice 1 journal deletion/history; migration 025; code/tests/CI/docs); #566 (Phase 5 notes slice 2 project-note revision history; migration 026; code/tests/CI/docs); #571 (docs-only gate-readiness audit at boundary 456306a6; no status change) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands (journal deletion landed via #567 and note revision history via #566; two notes items still pending; no owner acceptance) | Notes improvements pulled into scope: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only; merge alone is not owner acceptance); PR #567 implements journal deletion/history (migration 025; code/tests/CI/docs; final head Dots concurrency comment addressed; merge alone is not owner acceptance), while rich formatting and FTS inside notes remain pending on main (note revision history landed via #566, migration 026; code/tests/CI/docs; Dots draft-preservation and migration-order findings addressed in final heads; merge alone is not owner acceptance); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); #571 docs-only audit at boundary 456306a6 keeps these readiness blockers open: accessibility seven blockers not closed, filter-model completion classified BLOCKING work by Gui 2026-12-17 17:12 BRT (expanded Board/Library model in open PR #573 unmerged; existing filters have session-scoped in-memory persistence via #517), one-click edit behind details, installed-app DS-10 evidence ordered from Luna `mcp:8630f2a8` (17:17 BRT; not yet on main); state keyed by `project_file_id` | Phase 5 checkpoint acceptance held under RM-10 pending remaining notes implementation (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; #567 journal deletion and #566 note revision history landed; rich formatting and FTS pending; #571 audit keeps acceptance open; filter model blocking work PR #573 unmerged; DS-10 installed evidence collection ordered) |
+| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending); #565 (compact tab nav visible/unwrapped + desktop top-tab grid project fix; code/tests only; Luna capture made/Gui-reviewed leading to #569 spec, Dots label/scroll findings unresolved in code); #561 (DS-10 a11y re-audit doc/status table; source/test closed 02/06/07/12, partial 01/08/13, others open; rendered/installed evidence pending); #569 (borderless-surface/action-button design specification, docs only, closes #568; implementation, new Luna captures and rendered DS-10 evidence pending) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; #561 DS-10 a11y re-audit: source/test CLOSED 02/06/07/12, PARTIAL 01/08/13, OPEN 03/04/05/09/10/11/14/15/16/17/18/19; all seven gate blockers remain not closed; rendered/installed evidence absent (#571 audit at boundary 456306a6 confirms no post-re-audit merge closes them and records Gui's 17:17 BRT order for Luna `mcp:8630f2a8` to collect DS-10 installed-app evidence; not yet on main); Dots regression gaps for A11Y-07/12 recorded C13; Board filter review (expanded model classified blocking work for Phase 5/Releases preparation; PR #573 open unmerged); one-click edit still behind `<details>` (#571 confirmed); project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flags Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10); #565 Luna capture now exists as #569 Before evidence (Gui reviewed the prints 2026-12-17 13:01 BRT) but captures of the #569 implementation remain pending, and the Dots C12 findings remain code-unresolved (desktop Project reason truncation vs DS-2; `.app-shell` scroll position missing from navigation history; #569 records a separate narrow-Library scroll/wrapping check that removing lines cannot satisfy; Section 8 C12/C16) | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase -> 7 Performance (inserted after Phase 6 / before former Phase 7) | `not started` | Decision recorded 2026-12-16; `ROADMAP.md` renumbered by PR #545 (`6c877538`) | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending | New phase checkpoint; current label Phase 7 Performance |
 | 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
-| 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
+| 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); #571 (docs-only gate-readiness audit of Phase 5 checkpoint items and Releases preparation/Phase 9 at boundary 456306a6; no status change); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted; #571 audit keeps six Phase 5 checkpoint/Releases-preparation blockers open/partial at boundary 456306a6 | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; expanded Board/Library filter model classified BLOCKING work by Gui 2026-12-17 17:12 BRT (open PR #573 unmerged); installed-app DS-10 evidence collection ordered via Luna `mcp:8630f2a8` (17:17 BRT; not yet on main); #571 clarifies these are not blockers of the current Phase 8 Audio Exports gate; P8-D7 scope open | Phase 8 (renumbered 9) checkpoint not defined; prerequisite decisions pending |
 | 9 Analytics -> 10 | `not started` | None; no issues/PRs/design | None | Roadmap outline only; entry gate "Reliable source data" not met; earlier gates unresolved | No checkpoint; RM-1 next-milestone pending |
 | 10 Work-Time Tracking -> 11 | `not started` | None; no issues/PRs/design | None | Needs Windows FL process/window signal spike; entry gate "Signals validated on Windows" not met | No checkpoint |
 | 11 Google Drive Sync -> 12 | `not started` | None; no issues/PRs/design; RM-8 and SP-1..SP-5 decisions recorded 2026-12-16 (docs only) | None | RM-8: Drive support is a later-phase exploration item pending placement (no phase number assigned yet); experimental "Add Google Drive virtual drive" action in Preferences is NOT a current supported feature; entry gate protocol/security/encryption ADR not met; all implementation absent; SP-1..SP-5 decided 2026-12-16 and annotated in `owner-open-questions` by PR #545 (`6c877538`) | No checkpoint; item placement `[OWNER DECISION PENDING]` |
@@ -442,6 +489,27 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-17 against `origin/main`
+  `dcb7364b668d6b39ef65f1ffc157fffd01bd3067` (PR #571 merged, docs-only: adds
+  `docs/review/phase-8-gate-readiness-20261217.md`, a read-only audit of six
+  Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase
+  8) gate-readiness blockers at audit boundary `456306a6`, explicitly not the
+  current Phase 8 Audio Exports gate: Phase 5 acceptance STILL OPEN; RM-1 note
+  PARTIALLY MET because the main `bc2b3869` copy still had stamp `5980d88c`
+  and pre-#567 Phase 5 text; one-click Board editing STILL OPEN behind
+  `<details>`/`<summary>edit project</summary>`; accessibility gate blockers
+  STILL OPEN (01/08 partial; 03/09/15/16/17 open); filter-model classification
+  STILL OPEN implementation (Gui decided 2026-12-17 17:12 BRT that completing
+  the partial filter model is BLOCKING work, not deferred to Phase 9; expanded
+  Board/Library filter model in open PR #573 unmerged; existing Board filters
+  have session-scoped in-memory persistence via #517); installed-app/GUI
+  evidence STILL OPEN (Gui ordered Luna `mcp:8630f2a8`, since 17:17 BRT, to
+  collect DS-10 installed-app evidence; owner path collect, not
+  accept-or-defer; evidence not yet on main); Dots scope findings
+  7818397094/7818618294 resolved by report title/summary and PR title/body
+  corrections; final head `b57f523d`, checks 15/15 green; closes no issue;
+  changes no code/tests/migrations and no phase label: Phase 5 remains
+  `working-ahead`, Phase 8 Releases (current Phase 9) remains `blocked`, and
+  current Phase 8 Audio Exports remains `working-ahead`). Earlier baselines:
   `b839827d8828b307eda3052b9573d420f1ee1dbc` (PR #570 merged, Phase 3 PP-4
   Slice 4 device-local installed-plugin inventory storage with code, storage
   migration 027, tests, CI and DATA_MODEL docs: additive `plugin_inventory_*`
@@ -461,7 +529,7 @@ label after `->`; no phase status changed.
   Phase 3 remains `accepted` with backlog, PP-4 slices 1-4 merged and slices
   5-7 pending (commands/feature gate, UI, synthetic installed-device
   qualification and MVP closure), Phase 4 remains `not started`, no owner
-  acceptance). Earlier baselines:
+  acceptance),
   `6b2ec12ae92bdea85fdbde8e159133d4e97474c1` (PR #566 merged, Phase 5 notes
   slice 2 project-note revision history with code, storage migration 026,
   desktop commands, client UI, tests, CI and docs: STRICT append-only
@@ -536,9 +604,10 @@ label after `->`; no phase status changed.
   `8c18ec0a` (#554 docs-only Phase 2 p95 clarification), `1860d2b0` (#553
   docs-only parser license-wording update), `cbc3c33f` (#546 docs-only design
   decisions and DS-7b icon set).
-  PR #569, #542, #561, #560, #563, #557, #556, #555, #546, #553, #554, #552,
-  #543, #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537
-  are docs-only;
+  PR #571, #569, #542, #561, #560, #563, #557, #556, #555, #546, #553, #554,
+  #552, #543,
+  #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537 are
+  docs-only;
   PR #549 is measurement
   tooling plus record; PR #545 applies decision docs plus test-expectation
   wording, with no application behavior change; PR #558 is application code
@@ -604,7 +673,8 @@ label after `->`; no phase status changed.
   027_plugin_inventory.sql`, `crates/storage-sqlite/src/plugin_inventory/`
   `mod.rs`/`refresh.rs`/`query.rs`/`tests.rs`, `crates/storage-sqlite/src/
   lib.rs` and `migrations.rs`, `DATA_MODEL.md`, PR body/comments/checks), the
-  #562
+  #571 gate-readiness audit report (`docs/review/phase-8-gate-readiness-20261217.md`,
+  PR title/body/comments/checks, open PR #573 state), the #562
   hairline/prism source and tests
   (`packages/ui/src/tokens.css`, `apps/client/src/styles.css`,
   `apps/client/src/app/shellStyles.test.ts`, PR body and Dots audit comment),
@@ -668,8 +738,8 @@ label after `->`; no phase status changed.
   `owner-decisions-20261216.md`,
   migrations 001-027, and relevant client/native/parser source for the
   P2-08 finding. Live `gh` state was checked on 2026-12-17 for the merged
-  PR list (including #542, #567, #569, #566 and #570) and issue #568 (closed by
-  #569); every PR/SHA cited
+  PR list (including #542, #567, #569, #566, #570 and #571), open PR #573 and
+  issue #568 (closed by #569); every PR/SHA cited
   below was verified against its live merged commit.
 
 ## 4. Phase detail (0-13, depth on 3-8)
@@ -1630,16 +1700,41 @@ label after `->`; no phase status changed.
     acceptance: rich formatting and FTS inside notes remain unimplemented on
     main, so Phase 5 acceptance remains held under RM-10 and the delegated NQ
     choices govern the remaining implementation.
-  - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16,
-    A11Y-17 remain open/partial; no installed-app/interactive GUI verification
-    in the checkpoint refresh.
-  - Gap #4: Board filter model is partial (search, presence, stage, favorite,
-    tags; no album/release or genre storage/filter; client-side over at most
-    100 cards/lane; no session persistence; no rating/priority/disposition
-    filtering or free-form query parser).
+  - **#571 gate-readiness audit (docs-only, merged 2026-12-17, audit boundary
+    456306a6):** records six Phase 5 checkpoint items and Releases preparation
+    (Phase 9, formerly Phase 8) blockers still open/partially met at that
+    boundary (Phase 5 acceptance open; main RM-1 note copy partially met at
+    `bc2b3869`; one-click edit open; accessibility gate blockers open/partial;
+    filter-model implementation open; installed-app/GUI evidence open). It
+    explicitly does not evaluate the current Phase 8 Audio Exports gate and
+    clarifies future album/release and genre filters are not, by themselves,
+    blockers of Audio Exports. No phase label changes.
+  - Checkpoint gap #2: installed-app/interactive GUI evidence is absent from
+    the 2026-12-15 refresh. #571 records Gui's 2026-12-17 17:17 BRT order to
+    Luna (`mcp:8630f2a8`, running since then) to build, install and run the
+    app and collect rendered axe/contrast, keyboard/focus, forced-colors,
+    reduced-motion and NVDA if installed; the owner path is collect the
+    evidence, not accept-or-defer, and evidence has not landed on main.
+  - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16
+    and A11Y-17 remain open/partial; #571 source checks on boundary `456306a6`
+    confirm A11Y-01 and A11Y-08 partial and A11Y-03/09/15/16/17 open, with no
+    post-re-audit merge closing them.
+  - Gap #4: Board filter model is partial - existing search, presence, stage,
+    favorite and tags; client-side over at most 100 cards/lane; in-memory
+    session-scoped filter persistence across in-app navigation from PR #517
+    resets on app close/restart (not durable); no album/release or genre
+    storage/filter, no rating, priority or disposition filtering, no free-text
+    query parser, no user-selectable AND/OR tags or whole-library/full-store
+    filtered counts, and Library lacks the planned expanded filters plus
+    project creation-date filter and sort options. Gui decided in main chat on
+    2026-12-17 17:12 BRT that completing the partial filter model is
+    **BLOCKING work**, not deferred to Phase 9; implementation is in progress
+    in open PR #573 (Terra thread `mcp:a7458011`; unmerged at verification),
+    so blocker 5 remains open (#571).
   - Gap #5: one-click Board editing is not satisfied; move/progress editing
     still sits behind `<details>` / `<summary>edit project</summary>`
-    (`apps/client/src/board/BoardPage.tsx:1957-1958` at verified main).
+    (`apps/client/src/board/BoardPage.tsx:1978-2007` on verified main
+    `dcb7364b`; #571 confirms open at boundary `456306a6`).
   - Gap #6: desktop progress clear was fixed after the checkpoint by #529, but
     that PR explicitly made "No UI change"; UI clearing remains deferred.
   - Deliberate v1 limits not pulled into scope: plain-text v1 limits remain for
@@ -1654,8 +1749,11 @@ label after `->`; no phase status changed.
   plan, PR #563 updated it settling NQ-1 through NQ-13 by delegation, PR #567
   implemented journal deletion/history and PR #566 implemented project-note
   revision history; rich formatting and FTS inside notes remain pending on
-  main). The plan's delegated choices govern remaining implementation, with
-  Phase 5 acceptance still under the RM-10 hold.
+  main). #571 keeps the six Phase 5 checkpoint/Releases-preparation blockers
+  open/partial; the expanded filter model is blocking work in open PR #573
+  (unmerged), and DS-10 installed-app evidence collection was ordered from
+  Luna (`mcp:8630f2a8`) but has not landed; Phase 5 acceptance remains under
+  the RM-10 hold.
 
 ### Phase 6 - Project Workspace & Polish (`working-ahead`)
 
@@ -1937,12 +2035,20 @@ label after `->`; no phase status changed.
     closed (01/08 partial; 03/09/15/16/17 open); rendered axe with contrast,
     keyboard/focus traces, NVDA, forced-colors, reduced-motion and installed
     Luna evidence were not executed and missing rendered evidence keeps the
-    DS-10 release bar open. Dots's audit comment on PR #561
+    DS-10 release bar open. #571 docs-only audit on boundary `456306a6`
+    confirms no post-re-audit merge closes the seven gate blockers and records
+    Gui's 2026-12-17 17:17 BRT order for Luna (`mcp:8630f2a8`) to collect the
+    DS-10 installed-app evidence (build/install/run, rendered axe/contrast,
+    keyboard/focus, forced-colors, reduced-motion and NVDA if installed); the
+    owner path is collect evidence, not accept-or-defer, and it has not landed
+    on main. Dots's audit comment on PR #561
     (2026-12-17T09:15:48Z) found A11Y-07 and A11Y-12 lack the specific
     regression tests while labeled CLOSED (code/test); merged audit keeps the
     labels with gap notes (C13). No client code/tests or phase acceptance
-    changed. Board filter review in responsive/keyboard/a11y states;
-    one-click Board editing still behind `<details>`.
+    changed. Board filter review in responsive/keyboard/a11y states; #571
+    confirms one-click Board editing remains behind `<details>` and the
+    expanded Board/Library filter model is blocking work in open PR #573
+    (unmerged).
   - **#562 hairline stroke/prism-depth follow-up (merged 2026-12-17, 08:53
     BRT):** the PR reports local headless-Chromium checks only; native Tauri
     launch, populated Library/Board/Project Detail/Export states, final
@@ -2164,12 +2270,20 @@ label after `->`; no phase status changed.
   `e9138e3fed243288af4b5e85766062f6f9a91018`; Kanban filter/Board direction
   #513 `e769116f7660988c20ade9031e4a6258519c2df5`; streaming album-cover
   standards #518 `6c9e4186ee2579a97db9711620bfe95ab5a1d183`; link fix #524
-  `3fbf0668c460f2dc395833f2473eefa279af2004`. All are documentation-only.
+  `3fbf0668c460f2dc395833f2473eefa279af2004`; and #571
+  `dcb7364b668d6b39ef65f1ffc157fffd01bd3067` (docs-only adds
+  `docs/review/phase-8-gate-readiness-20261217.md`, a read-only audit of six
+  Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase
+  8) gate-readiness blockers at audit boundary `456306a6`; explicitly not the
+  current Phase 8 Audio Exports gate; no code/migration/acceptance change).
+  All are documentation-only.
 - **Accepted:** P8-D1 through P8-D17 decisions recorded 2026-12-15; the phase
-  gate itself is not accepted. No release, album, genre, cover, or Board-filter
-  implementation exists on verified main: migrations 001-027 contain no
-  logical `project`, `release`, `release_track`, `artwork`, or genre tables;
-  Board filtering is client-side over at most 100 cards/lane.
+  gate itself is not accepted. No release, album, genre, cover, or full-store
+  Board/Library filter model is implemented on verified main: migrations
+  001-027 contain no logical `project`, `release`, `release_track`, `artwork`,
+  or genre tables; Board filtering remains client-side and partial (gap #4;
+  expanded Board/Library filter model is blocking work in open PR #573,
+  unmerged per #571).
 - **Additional owner decisions (2026-12-16):**
   - **BW-1a - DECIDED:** archived projects disappear from the default active
     Board lanes and go to a separate Archive view - they do not appear in the
@@ -2289,17 +2403,35 @@ label after `->`; no phase status changed.
   | --- | --- | --- |
   | B1 | Phase 7 checkpoint and implementation (prep `:781-789`) | Partly cleared: entry accepted #498; all six implementation slices #510-#531 merged. No Phase 7 exit acceptance; P8-D7 decouples readiness from audio only. Owner decision pending on whether Phase 7 exit is required before Phase 8 implementation. |
   | B2 | Logical project entity / G1 spine (prep `:790-795`; P8-D1/D2) | Open: decided manual-only minimal spine, not implemented; migrations have no logical project table. |
-  | B3 | Existing Board and Phase 5 state preservation (prep `:796-799`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending; checkpoint gaps #4 and #5 remain. |
+  | B3 | Existing Board and Phase 5 state preservation (prep `:796-799`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending (RM-10; #571 audit still open); checkpoint gaps #4 and #5 remain; expanded Board/Library filter model blocking work in open PR #573 (unmerged). |
   | B4 | File-scoped export decisions (prep `:800-803`) | Open: associations exist (migrations 021-022, PRs #515/#522) but are keyed by `project_file_id`; regrouping behavior not implemented. |
   | B5 | Release cover ownership and artwork (prep `:804-814`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
   | B6 | Migration and backup rules (prep `:815-818`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
-  | B7 | Board filter read contract (prep `:819-822`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
+  | B7 | Board filter read contract (prep `:819-822`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented; #571 records Gui 2026-12-17 17:12 BRT classification of completing the partial filter model as BLOCKING work, not deferred to Phase 9; implementation in open PR #573 (unmerged). |
   | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted. Re-verification ACTIVE: the watch-job body wording update was applied on 2026-12-16 (~20:43 BRT, Gui-approved via cron.update), and live re-verification reads the Last verified stamp live from this note. |
 
+- **#571 gate-readiness audit (docs-only, merged 2026-12-17 19:42 BRT, audit
+  boundary 456306a6):** `docs/review/phase-8-gate-readiness-20261217.md`
+  evaluates six Phase 5 checkpoint items and Releases preparation (Phase 9,
+  formerly Phase 8) readiness blockers, not the current Phase 8 Audio Exports
+  gate; all six remain open/partially met at that boundary. Future
+  album/release and genre filters are not by themselves blockers of Audio
+  Exports. Dots scope findings 7818397094/7818618294 were resolved by report
+  title/summary and PR title/body corrections; final head `b57f523d`, checks
+  15/15 green; closes no issue. The report records the owner filter-model
+  blocking decision (expanded Board/Library implementation in open PR #573,
+  unmerged) and the DS-10 installed-app evidence collection order to Luna
+  (`mcp:8630f2a8`, since 17:17 BRT; evidence not yet on main); no phase label
+  changes and Releases remains `blocked`.
 - **Owner decisions pending:** decide whether the Phase 5/6/7 checkpoints/exit are prerequisites, waived, or
-  re-scoped for Phase 8 start; decide P8-D7 scope (per release vs global);
-  authorize or defer Phase 8 implementation and G1 spine
-  (`[OWNER DECISION PENDING]`).
+  re-scoped for Phase 8 (current 9) start; decide P8-D7 scope (per release vs
+  global); authorize or defer Phase 8/Releases preparation implementation and
+  G1 spine; confirm/revise the reconstructed B1-B8 blocker list. Two related
+  post-audit owner directions are recorded in #571 rather than left deferred:
+  completing the partial filter model is blocking work (PR #573 open,
+  unmerged), and DS-10 installed-app evidence is to be collected via Luna
+  (`mcp:8630f2a8`, not yet on main) (`[OWNER DECISION PENDING]` for the
+  remaining prerequisites).
 - **Next checkpoint:** Phase 8 checkpoint is not defined; prerequisite
   decisions must be made first.
 
@@ -3778,7 +3910,45 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #570 is merged
+**Post-audit owner developments recorded in merged PR #571 report
+(2026-12-17; not yet copied into `owner-decisions-20261216.md`):**
+
+- **Filter-model classification (Gui main chat, 2026-12-17 17:12 BRT):**
+  completing the partial filter model is **BLOCKING work**, not deferred to
+  Phase 9. A Terra thread (`mcp:a7458011`) is implementing the expanded
+  Board/Library filter model now in open PR #573 (Board: album/release, genre,
+  rating, priority, disposition, free search, AND/OR tags, whole-library
+  filtering; Library: all the same plus project creation-date filter and sort
+  options). No implementation commit has landed on main at this verification;
+  PR #573 remains open/unmerged. Only the classification question is closed;
+  implementation remains open.
+- **DS-10 installed-app evidence collection (Gui main chat, 2026-12-17 17:17
+  BRT):** Gui ordered Luna (`mcp:8630f2a8`, running since 17:17 BRT) to build,
+  install and run the app, run axe/contrast on the real screen,
+  keyboard/focus, forced-colors, reduced-motion and NVDA if installed. The
+  owner path is **collect the evidence**, not accept-or-defer; no
+  installed-app evidence has landed on main.
+
+**Implementation status (not done in this note):** PR #571 is merged
+(`dcb7364b668d6b39ef65f1ffc157fffd01bd3067`, 2026-12-17 19:42 BRT; final head
+`b57f523d`), docs-only: adds `docs/review/phase-8-gate-readiness-20261217.md`,
+a read-only audit at boundary `456306a6` of six Phase 5 checkpoint items and
+Releases preparation (Phase 9, formerly Phase 8) gate-readiness blockers,
+explicitly not the current Phase 8 Audio Exports gate; at that boundary Phase
+5 acceptance is open, the main RM-1 note copy is partially met (stale
+`5980d88c` stamp/pre-#567 Phase 5 text at `bc2b3869`), one-click Board editing
+is open behind `<details>`, the seven accessibility blockers remain
+open/partial, filter-model implementation remains open with the 17:12 BRT
+blocking decision and open unmerged PR #573, and installed-app DS-10 evidence
+remains open pending Luna collection (`mcp:8630f2a8`, 17:17 BRT); the report
+also records the stale "no session persistence" wording at the `bc2b3869` note
+copy (PR #517 already added session-scoped in-memory Board filter persistence;
+resets on app close/restart). Dots scope findings 7818397094/7818618294 were
+resolved by report title/summary and PR title/body corrections; checks 15/15
+green; closes no issue; no code/tests/migrations were changed and no phase
+label changed: Phase 5 remains `working-ahead`, Phase 8 Releases (current
+Phase 9) remains `blocked`, and current Phase 8 Audio Exports remains
+`working-ahead`. PR #570 is merged
 (`b839827d8828b307eda3052b9573d420f1ee1dbc`, 2026-12-17 18:57 BRT; final head
 `65a417a8`), Phase 3 PP-4 Slice 4 implementation with code, storage migration
 027, tests, CI and `DATA_MODEL.md` docs: additive strict device-local
@@ -3966,6 +4136,11 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
 
 1. RM-1 next accepted milestone and gate status for Phases 4-8 (including
    whether Phase 6/7 checkpoints are prerequisites, waived, or re-scoped).
+   #571 docs-only audit at boundary `456306a6` keeps the six Phase 5
+   checkpoint/Releases-preparation blockers open/partial and records the
+   filter-model blocking decision (open PR #573 unmerged) and DS-10
+   installed-evidence collection order (Luna `mcp:8630f2a8`; not yet on
+   main); no phase label changed.
 2. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
    #40/epic #33 (RM-4); #107 is recorded closed by owner decision 2026-09-15
    and RM-4 is annotated via #536; #47/#48 are CLOSED as NOT_PLANNED out of
@@ -4113,9 +4288,15 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    addressed), but those are two of four items and a merge alone is not owner
    acceptance - rich formatting and FTS inside notes remain pending on main,
    so acceptance still waits on the remaining notes
-   work; the delegated choices govern implementation and which remaining
-   checkpoint gaps #3-#7 are accepted deferrals vs
-   blocking follow-ups; Phase 6 checkpoint/acceptance and pending Gui visual
+   work; the delegated choices govern the remaining notes implementation.
+   #571 docs-only audit at boundary 456306a6 keeps Phase 5 acceptance and
+   six Phase 5 checkpoint/Releases-preparation blockers open/partial:
+   installed-app/GUI evidence ordered collected via Luna (`mcp:8630f2a8`,
+   17:17 BRT; not yet on main), filter-model completion classified BLOCKING
+   work by Gui 2026-12-17 17:12 BRT (expanded Board/Library implementation in
+   open PR #573 unmerged; existing filters have in-memory session persistence
+   via #517), one-click edit remains behind `<details>`, and the seven
+   accessibility blockers remain open/partial. Phase 6 checkpoint/acceptance and pending Gui visual
    sign-off for the DS-8b app icon and revised DS-8c wordmark applied by #558
    (with installed captures pending), plus #562 hairline/prism-depth visual
    verification (native/populated states pending; the later Luna capture of
@@ -4163,9 +4344,16 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    measurements justify a policy, any pruning is a separate reviewed
    maintenance op never rewriting/deleting current good snapshot; block 6
    complete; next block 7, PP-1).
-5. Phase 8 gate prerequisites and P8-D7 scope (per release vs global);
-   authorization to start G1 spine/Phase 8 implementation; confirm/revise the
-   reconstructed B1-B8 blocker list.
+5. Phase 8/Releases preparation (now Phase 9; current Phase 8 is Audio
+   Exports) gate prerequisites and P8-D7 scope (per release vs global);
+   authorization to start G1 spine/Releases preparation implementation;
+   confirm/revise the reconstructed B1-B8 blocker list. #571 docs-only audit
+   (boundary 456306a6) keeps the six Phase 5 checkpoint/Releases-preparation
+   blockers open/partial and clarifies they are not current Phase 8 Audio
+   Exports blockers; filter-model blocking decision (PR #573 open, unmerged)
+   and Luna DS-10 installed-app evidence collection (mcp:8630f2a8, 17:17 BRT;
+   not yet on main) are recorded owner directions, while P8-D7, G1 spine
+   authorization and B1-B8 confirmation remain pending.
 6. New performance phase detailed scope, entry gate, per-item budget targets,
    and home assignment (section 7); PR #545 applied ROADMAP/docs renumbering,
    while scope/entry gate/budget targets remain pending.
