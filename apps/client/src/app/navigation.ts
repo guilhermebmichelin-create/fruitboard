@@ -9,7 +9,7 @@ import type { AppIconValue } from "./AppIcon";
 // Approved custom tab glyphs on the shared 24-unit grid with 1.25px
 // non-scaling linework. They replace the earlier Lucide and local drafts
 // without changing labels, destination fins or prism geometry; see
-// docs/design/fruitboard-design-system-reference.md §6 and §7.1.
+// docs/design/fruitboard-design-system-reference.md sections 6 and 7.1.
 export type PrimaryTabId = "library" | "project" | "board" | "plugins";
 
 export interface NavigationItem {

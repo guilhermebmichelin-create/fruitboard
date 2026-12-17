@@ -523,9 +523,10 @@ export function FruitboardApp({
                 <Link
                   aria-current={homeCurrent ? "page" : undefined}
                   aria-label="fruitboard fb-01 home"
-                  className={`rail-home-link${homeCurrent ? " rail-key--current" : ""}`}
+                  className="rail-home-link"
                   to="/"
                 >
+                  <span aria-hidden="true" className="rail-home-indicator" />
                   <img
                     alt=""
                     className="rail-fruit-icon brand-mark"

@@ -5904,6 +5904,7 @@
   }
 
   .rail-home-link {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex-wrap: nowrap;
@@ -5913,6 +5914,7 @@
     padding: 0.5rem;
     border: var(--border-width-division) solid transparent;
     border-radius: var(--radius-small);
+    background: transparent;
     color: var(--ink);
     text-decoration: none;
     transition:
@@ -5924,19 +5926,26 @@
     background: var(--inset);
   }
 
-  .rail-home-link.rail-key--current {
-    border-color: var(--reverse);
-    background: var(--reverse);
-    color: var(--surface);
+  /* Current Home uses a dedicated indicator on the dark ground; the DS-8c
+     lockup keeps ink fruit, blue board and green model text in every state. */
+  .rail-home-link[aria-current="page"] {
+    border-color: var(--seam);
+    background: var(--inset);
   }
 
-  .rail-home-link.rail-key--current .rail-model {
-    color: var(--surface);
+  .rail-home-indicator {
+    position: absolute;
+    inset-block: 0.5rem;
+    inset-inline-start: 0;
+    inline-size: 0.25rem;
+    background: var(--nav-home);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-standard) var(--easing-standard);
   }
 
-  .rail-home-link.rail-key--current .rail-wordmark__fruit,
-  .rail-home-link.rail-key--current .rail-wordmark__board {
-    color: var(--surface);
+  .rail-home-link[aria-current="page"] .rail-home-indicator {
+    opacity: 1;
   }
 
   .rail-fruit-icon {
@@ -6819,10 +6828,15 @@
   }
 
   .rail-key.rail-key--current,
-  .rail-home-link.rail-key--current {
+  .rail-home-link[aria-current="page"] {
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
+  }
+
+  .rail-home-link[aria-current="page"] .rail-home-indicator {
+    background: HighlightText;
+    opacity: 1;
   }
 
   .rail-footer__led--ready {

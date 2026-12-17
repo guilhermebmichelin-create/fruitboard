@@ -160,6 +160,15 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain(".index-tab::before");
     expect(styles).toContain(".rail-wordmark__board");
     expect(styles).toContain("color: var(--wordmark-blue)");
+    expect(styles).toContain(".rail-home-indicator");
+    expect(styles).toContain('.rail-home-link[aria-current="page"]');
+    expect(styles).not.toContain(".rail-home-link.rail-key--current");
+    expect(appSource).toContain('className="rail-home-link"');
+    expect(appSource).toContain("rail-home-indicator");
+    expect(appSource).not.toContain("rail-home-link${homeCurrent");
+    expect(styles).not.toMatch(
+      /rail-home-link\[aria-current="page"\][^{]*\{[^}]*var\(--reverse\)/,
+    );
   });
 
   it("keeps the wide rail, wrapping tabs and compact bottom navigation geometry", () => {
