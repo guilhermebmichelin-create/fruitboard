@@ -191,7 +191,7 @@ unmet cases explicitly.
 
 ### RM-4. What happens to the Phase 2 carried gaps and scanner performance target?
 
-**Owner decision 2026-12-16: DECIDED.** Scanner target/F2 criterion (clarified 2026-12-16 12:44/12:45 BRT): the earlier 9,000-11,000 ms range was replaced by an upper-bound-only criterion - pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor); re-measured p95 6,719 ms (median 6,268 ms, n=10) and the historical 10,173 ms measurement are inside; gap closed as met. F1 custom-9995 baseline with known ResourceLimit quirk (not fixed now); F3 100k measured with open design PR #535; #107 closed 2026-09-15, never a defect; #47/#48 closed 2026-12-16 as NOT_PLANNED. See [owner-decisions-20261216](owner-decisions-20261216.md).
+**Owner decision 2026-12-16: DECIDED.** Scanner target/F2 criterion (clarified 2026-12-16 12:44/12:45 BRT): the earlier 9,000-11,000 ms range was replaced by an upper-bound-only criterion - pass = warm-scanner p95 <= 11,000 ms, with no lower bound (no floor); re-measured p95 6,719 ms (median 6,268 ms, n=10) and the historical 10,173 ms measurement are inside; gap closed as met. F1 custom-9995 baseline with known ResourceLimit quirk (not fixed now); F3 100k measured with design PR #535 merged; #107 closed 2026-09-15, never a defect; #47/#48 closed 2026-12-16 as NOT_PLANNED. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you want the remaining Phase 2 Partial evidence gaps and
 the missed scanner performance target left as accepted known gaps, revised,
@@ -321,7 +321,7 @@ that is revisited only by explicit owner decision.
 
 ### RM-10. Do you accept the shipped Phase 5 slices with their documented v1 limits?
 
-**Owner decision 2026-12-16: DECIDED in part.** Phase 5 slices are NOT accepted as-is; notes improvements pulled into scope now (rich formatting, full-text search, revision/version history, journal-entry delete); Phase 5 acceptance held until notes work lands (plan PR #539, open); NQ-1..NQ-13 remain owner decisions, not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
+**Owner decision 2026-12-16: DECIDED in part.** Phase 5 slices are NOT accepted as-is; notes improvements pulled into scope now (rich formatting, full-text search, revision/version history, journal-entry delete); Phase 5 acceptance held until notes work lands (plan PR #539 merged as 35ce6c05); NQ-1..NQ-13 remain owner decisions, not decided here. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
 **Question:** Do you accept the shipped project note, journal, tasks,
 activity timeline, quick fields, and drag-and-drop slices as-is with their v1

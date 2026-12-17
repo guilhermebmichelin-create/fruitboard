@@ -61,7 +61,7 @@ where a path still carries it.
   the documented standard baseline; its 10,005-observation ResourceLimit
   quirk is a known limitation, not fixed now. F3: 100k measured (merged
   #537, failed ResourceLimit, peak 264.6 MiB vs 128 MiB limit); design PR
-  #535 is open. Issue #107 was closed 2026-09-15 by the owner under PR #106
+  #535 is merged. Issue #107 was closed 2026-09-15 by the owner under PR #106
   S5 contract; never a defect (annotation merged #536). Issues #47 and #48
   were closed 2026-12-16 as NOT_PLANNED (local-NTFS-only scope); ROADMAP and
   the research-policy test now record them as closed markers, not open work.
@@ -91,7 +91,7 @@ where a path still carries it.
 - RM-10: Phase 5 slices are NOT accepted as-is. The notes improvements are
   pulled into scope NOW: rich formatting, full-text search inside notes,
   revision/version history, journal-entry delete. Phase 5 acceptance is held
-  until the notes work lands (plan PR #539, open at time of writing).
+  until the notes work lands (plan PR #539 merged as 35ce6c05).
   NQ-1..NQ-13 remain OWNER decisions and are not decided here.
 
 ## 2. Board and workflow
