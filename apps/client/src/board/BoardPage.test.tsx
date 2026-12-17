@@ -3659,6 +3659,8 @@ describe("BoardPage", () => {
       "manage folders",
       "open library",
     ]);
+    expect(links[0]?.classList.contains("inline-action--primary")).toBe(true);
+    expect(links[1]?.classList.contains("inline-action--primary")).toBe(false);
     const callsBefore = adapter.calls.getBoard;
     await user.click(screen.getByRole("button", { name: "refresh board" }));
     await waitFor(() =>

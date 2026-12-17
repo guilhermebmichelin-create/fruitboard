@@ -1704,7 +1704,10 @@ function ConnectedLibraryPage({
               </div>
             ) : (
               !rootUnavailable && (
-                <Link className="inline-action" to="/preferences">
+                <Link
+                  className="inline-action inline-action--primary"
+                  to="/preferences"
+                >
                   manage scan roots
                 </Link>
               )

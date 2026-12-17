@@ -1133,7 +1133,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           groupReference={freshnessGroupReference}
         />
         <p className="board-empty-links">
-          <Link className="inline-action" to="/preferences">
+          <Link
+            className="inline-action inline-action--primary"
+            to="/preferences"
+          >
             manage folders
           </Link>{" "}
           <Link className="inline-action" to="/library">

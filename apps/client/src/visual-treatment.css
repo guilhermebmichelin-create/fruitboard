@@ -117,7 +117,7 @@
   body
   :is(
     .library-button--primary,
-    .inline-action,
+    .inline-action--primary,
     .home-plane__primary,
     .preference-button:not(.preference-button--secondary)
   ) {
@@ -207,7 +207,7 @@
       button.library-status-chip,
       .board-card__editor > summary,
       .project-group > summary
-    ):hover:not(:disabled):not([aria-disabled="true"]) {
+    ):hover:not(:active):not(:disabled):not([aria-disabled="true"]) {
     --prism-face: var(--key-secondary-hover);
     --prism-y: -0.0625rem;
     --key-depth: 0.1875rem;
@@ -217,10 +217,10 @@
     body
     :is(
       .library-button--primary,
-      .inline-action,
+      .inline-action--primary,
       .home-plane__primary,
       .preference-button:not(.preference-button--secondary)
-    ):hover:not(:disabled):not([aria-disabled="true"]) {
+    ):hover:not(:active):not(:disabled):not([aria-disabled="true"]) {
     --prism-face: var(--key-primary-hover);
     color: var(--on-accent);
   }
@@ -240,7 +240,7 @@
     button.library-status-chip,
     .board-card__editor > summary,
     .project-group > summary
-  ):active:not(:disabled) {
+  ):active:not(:disabled):not([aria-disabled="true"]) {
   --prism-face: var(--key-secondary-press);
   --prism-y: 0.0625rem;
   --key-depth: 0;
@@ -250,10 +250,10 @@
   body
   :is(
     .library-button--primary,
-    .inline-action,
+    .inline-action--primary,
     .home-plane__primary,
     .preference-button:not(.preference-button--secondary)
-  ):active:not(:disabled) {
+  ):active:not(:disabled):not([aria-disabled="true"]) {
   --prism-face: var(--key-primary-press);
 }
 :root
