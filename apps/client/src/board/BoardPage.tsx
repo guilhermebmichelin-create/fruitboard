@@ -1119,7 +1119,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           board unavailable
         </h2>
         <p role="alert">
-          the board could not be read. Check the query or clear filters and try
+          the board could not be read. check the query or clear filters and try
           again. no projects were moved.
         </p>
         <button type="button" onClick={clearFilters}>
@@ -1439,7 +1439,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         <div className="board-summary">
           <p className="board-hint" aria-live="polite">
             {filterPending ? (
-              "updating results?"
+              "updating results..."
             ) : filterError ? (
               "filters could not be applied; check your query and try again."
             ) : isFiltered ? (
@@ -1587,7 +1587,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                   {cards.length === 0 ? (
                     <p className="board-column__empty">
                       {isFiltered
-                        ? "no matches here"
+                        ? "No matches here"
                         : total > 0
                           ? "no cards listed here"
                           : "no projects here"}

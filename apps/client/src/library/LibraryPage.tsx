@@ -1561,7 +1561,7 @@ function ConnectedLibraryPage({
               </select>
             </label>
             <label className="index-field">
-              Created from
+              created from
               <input
                 type="date"
                 value={view.createdFrom ?? ""}
@@ -1574,7 +1574,7 @@ function ConnectedLibraryPage({
               />
             </label>
             <label className="index-field">
-              Created to
+              created to
               <input
                 type="date"
                 value={view.createdTo ?? ""}
@@ -1584,7 +1584,7 @@ function ConnectedLibraryPage({
               />
             </label>
             <label className="index-field">
-              Query
+              query
               <input
                 value={libraryFilters.query ?? ""}
                 onChange={(event) =>
@@ -1594,7 +1594,7 @@ function ConnectedLibraryPage({
               />
             </label>
             <label className="index-field">
-              Stage ID
+              stage ID
               <input
                 value={libraryFilters.stageId ?? ""}
                 onChange={(event) =>
@@ -1603,7 +1603,7 @@ function ConnectedLibraryPage({
               />
             </label>
             <label className="index-field">
-              Favorites only
+              favorites only
               <input
                 type="checkbox"
                 checked={libraryFilters.favoritesOnly}
@@ -1613,7 +1613,7 @@ function ConnectedLibraryPage({
               />
             </label>
             <label className="index-field">
-              Rating
+              rating
               <select
                 value={libraryFilters.rating ?? ""}
                 onChange={(event) =>
@@ -1624,7 +1624,7 @@ function ConnectedLibraryPage({
                   })
                 }
               >
-                <option value="">All ratings</option>
+                <option value="">all ratings</option>
                 {[1, 2, 3, 4, 5].map((rating) => (
                   <option key={rating} value={rating}>
                     {rating}
@@ -1633,7 +1633,7 @@ function ConnectedLibraryPage({
               </select>
             </label>
             <label className="index-field">
-              Priority
+              priority
               <select
                 value={libraryFilters.priority ?? ""}
                 onChange={(event) =>
@@ -1645,7 +1645,7 @@ function ConnectedLibraryPage({
                   })
                 }
               >
-                <option value="">All priorities</option>
+                <option value="">all priorities</option>
                 {["none", "low", "medium", "high"].map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -1654,7 +1654,7 @@ function ConnectedLibraryPage({
               </select>
             </label>
             <label className="index-field">
-              Disposition
+              disposition
               <select
                 value={libraryFilters.disposition ?? ""}
                 onChange={(event) =>
@@ -1666,7 +1666,7 @@ function ConnectedLibraryPage({
                   })
                 }
               >
-                <option value="">All dispositions</option>
+                <option value="">all dispositions</option>
                 {["normal", "abandoned", "deprecated"].map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -1676,9 +1676,9 @@ function ConnectedLibraryPage({
             </label>
             {(
               [
-                ["tags", "tagMode", "Tags"],
-                ["albums", "albumMode", "Albums"],
-                ["genres", "genreMode", "Genres"],
+                ["tags", "tagMode", "tags"],
+                ["albums", "albumMode", "albums"],
+                ["genres", "genreMode", "genres"],
               ] as const
             ).map(([field, mode, label]) => (
               <div key={field}>
@@ -1707,8 +1707,8 @@ function ConnectedLibraryPage({
                       setLibraryFilter({ [mode]: event.target.value })
                     }
                   >
-                    <option value="and">All</option>
-                    <option value="or">Any</option>
+                    <option value="and">all</option>
+                    <option value="or">any</option>
                   </select>
                 </label>
               </div>

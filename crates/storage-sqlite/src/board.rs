@@ -228,7 +228,7 @@ pub(crate) fn board_filter_predicate(
         "" | "path" => "instr(fb_search_path(fl.relative_path), ?) > 0".to_owned(),
         "name" => "instr(fb_file_name(fl.relative_path), ?) > 0".to_owned(),
         "tag" => "EXISTS (SELECT 1 FROM project_file_tag ft JOIN tag t ON t.id = ft.tag_id WHERE ft.project_file_id = fl.project_file_id AND t.normalized_name = ?)".to_owned(),
-        "stage" => "lower(ws.name) = ?".to_owned(),
+        "stage" => "fb_lower(ws.name) = ?".to_owned(),
         "presence" => "fl.presence = ?".to_owned(),
         "rating" => "bs.rating = CAST(? AS INTEGER)".to_owned(),
         "priority" => "COALESCE(bs.priority, 'none') = ?".to_owned(),
@@ -2503,7 +2503,7 @@ mod tests {
     }
 
     #[test]
-    fn board_search_matches_unicode_capitals_in_names_and_paths() {
+    fn board_search_matches_unicode_capitals_in_names_paths_and_stages() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
         let root = database
@@ -2513,22 +2513,40 @@ mod tests {
             &mut database,
             &root.id,
             &[
-                ("PASTAS/MÚSICA/AÇÃO.flp", 10, 1),
+                ("PASTAS/M\u{00DA}SICA/A\u{00C7}\u{00C3}O.flp", 10, 1),
                 ("outros/song.flp", 10, 2),
             ],
         );
+        let accent_file = database
+            .read_board()
+            .unwrap()
+            .entries
+            .into_iter()
+            .find(|entry| entry.file_name == "A\u{00C7}\u{00C3}O.flp")
+            .unwrap();
+        let custom_stage = database
+            .create_workflow_stage("A\u{00C7}\u{00C3}O")
+            .unwrap();
+        database
+            .set_project_stage(
+                &accent_file.project_file_id,
+                &custom_stage.id,
+                100,
+                ActivityActor::LocalUser,
+            )
+            .unwrap();
 
         for filters in [
             BoardFilters {
-                search: "ação".into(),
+                search: "a\u{00E7}\u{00E3}o".into(),
                 ..BoardFilters::default()
             },
             BoardFilters {
-                query: "ação".into(),
+                query: "a\u{00E7}\u{00E3}o".into(),
                 ..BoardFilters::default()
             },
             BoardFilters {
-                query: "name:ação".into(),
+                query: "name:a\u{00E7}\u{00E3}o".into(),
                 ..BoardFilters::default()
             },
             BoardFilters {
@@ -2536,17 +2554,21 @@ mod tests {
                 ..BoardFilters::default()
             },
             BoardFilters {
-                query: "path:ação".into(),
+                query: "path:a\u{00E7}\u{00E3}o".into(),
                 ..BoardFilters::default()
             },
             BoardFilters {
-                query: "path:música".into(),
+                query: "path:m\u{00FA}sica".into(),
+                ..BoardFilters::default()
+            },
+            BoardFilters {
+                query: "stage:a\u{00E7}\u{00E3}o".into(),
                 ..BoardFilters::default()
             },
         ] {
             let read = database.read_board_filtered(&filters).unwrap();
             assert_eq!(read.total_projects, 1, "{filters:?}");
-            assert_eq!(read.entries[0].file_name, "AÇÃO.flp");
+            assert_eq!(read.entries[0].file_name, "A\u{00C7}\u{00C3}O.flp");
         }
         let name_only = BoardFilters {
             query: "name:pastas".into(),

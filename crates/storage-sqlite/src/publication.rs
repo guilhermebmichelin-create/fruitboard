@@ -333,6 +333,9 @@ pub(crate) fn register_library_functions(
             .next()
             .unwrap_or_default()
             .to_lowercase())
+    })?;
+    connection.create_scalar_function("fb_lower", 1, flags, |ctx| {
+        Ok(ctx.get::<String>(0)?.to_lowercase())
     })
 }
 
