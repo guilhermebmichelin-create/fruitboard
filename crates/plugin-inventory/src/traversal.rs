@@ -256,6 +256,34 @@ where
         );
     }
     let started_ms = clock.now_ms();
+    discover_with_started_ms(roots, budgets, port, cancellation, clock, started_ms)
+}
+
+/// Run one bounded traversal using a caller-owned worker-start monotonic time.
+///
+/// The native adapter uses this to keep source resolution and traversal under
+/// one shared 60-second deadline instead of restarting the clock after roots
+/// are resolved.
+pub(crate) fn discover_with_started_ms<P, C, K>(
+    roots: &[RootSpec],
+    budgets: &InventoryBudgets,
+    port: &mut P,
+    cancellation: &C,
+    clock: &K,
+    started_ms: u64,
+) -> RefreshReport
+where
+    P: InventoryPort,
+    C: CancellationPort,
+    K: MonotonicClock,
+{
+    if !budgets.validate() {
+        return RefreshReport::non_authoritative(
+            RefreshOutcome::Failed,
+            ReasonCode::InvalidBudget,
+            RefreshCounts::default(),
+        );
+    }
     let mut traversal = Traversal {
         budgets,
         port,

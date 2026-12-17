@@ -125,6 +125,8 @@ jobs:
           cargo test -p fruitboard-analysis-execution --locked
           cargo clippy -p fruitboard-reconciliation --all-targets --locked -- -D warnings
           cargo test -p fruitboard-reconciliation --locked
+          cargo clippy -p fruitboard-plugin-inventory --all-targets --locked -- -D warnings
+          cargo test -p fruitboard-plugin-inventory --locked
           cargo clippy -p fruitboard-sample-presence --all-targets --locked -- -D warnings
           cargo test -p fruitboard-sample-presence --locked
           cargo clippy -p fruitboard-media-enumeration --all-targets --locked -- -D warnings

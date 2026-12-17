@@ -1,26 +1,30 @@
-# Installed-plugin inventory policy
+# Installed-plugin inventory policy and Windows adapter
 
-PP-4 Slice 2 implementation (plan
+PP-4 Slice 2 and Slice 3 implementation (plan
 [`docs/review/plugin-explorer-mvp-implementation-plan-20261216.md`](../../docs/review/plugin-explorer-mvp-implementation-plan-20261216.md),
 design
 [`docs/review/installed-plugin-inventory-design-20261216.md`](../../docs/review/installed-plugin-inventory-design-20261216.md)).
-This crate is the platform-independent policy for a read-only,
-metadata-only inventory of installed VST2, VST3, and CLAP plugins. The
-prerequisite Slice 1 records are
+This crate contains the platform-independent policy for a read-only,
+metadata-only inventory of installed VST2, VST3, and CLAP plugins and the
+Windows read-only source adapter behind its injected ports. The prerequisite
+Slice 1 records are
 [ADR-010](../../docs/adr/010-installed-plugin-inventory-boundary.md) and the
 [ten delegated decisions](../../docs/review/plugin-explorer-mvp-decisions-20261216.md).
 
-**Inactive boundary.** This slice adds no OS adapter, filesystem/registry
-access, storage schema, native command, sync projection, telemetry, or UI.
-Default application builds do not link or activate this crate. The Windows
-source adapter is Slice 3; storage/query indexes are Slice 4; commands are
-Slice 5; UI is Slice 6.
+**Inactive boundary.** The Windows adapter is compiled behind
+`cfg(windows)`, but this slice adds no storage schema, native command, sync
+projection, telemetry, or UI, and default desktop builds do not link or
+activate it. Storage/query indexes are Slice 4; commands are Slice 5; UI is
+Slice 6. Non-Windows builds expose the fixed unavailable adapter and keep the
+portable dependency set empty.
 
 ## Security boundary
 
 - Candidate `.vst3`, `.dll`, and `.clap` files/bundles are never opened for
   content, loaded, validated, or executed. The package has no dynamic-loading,
-  process, shell, network, or write API and no third-party dependencies.
+  process, shell, network, registry-write, elevation, or write API. Portable
+  builds have no third-party dependencies; Windows builds add only the
+  target-gated, exact-pinned `windows-sys` crate with narrow features.
 - The only content reads in the contract are the two allowlisted VST3 sidecar
   paths beneath an already-opened VST3 bundle handle:
   `Contents\Resources\moduleinfo.json` (preferred) and
@@ -44,6 +48,68 @@ Slice 5; UI is Slice 6.
 - Paths, file identities, and raw metadata stay in native policy/storage.
   `RootPath`, `RootSpec`, `FileIdentity`, and `ArtifactObservation` redact
   sensitive fields in `Debug`. No production source logs.
+
+## Windows source adapter (Slice 3)
+
+`native::resolve_sources` resolves standard, registry-hinted, and
+`CLAP_PATH` roots through injected Known Folder, registry, and environment
+ports, so deterministic unit tests run on every platform without reading
+personal folders or registry values. The concrete Windows ports are:
+
+- Known Folder resolution with `SHGetKnownFolderPath` and
+  `KF_FLAG_DONT_VERIFY` for the user common-program-files base, global common
+  files (64-bit and 32-bit bases), Program Files, and Program Files (x86) bases.
+  VST3, VST2, and CLAP standard roots are built from those bases in the design
+  table order; missing optional bases are normal absence.
+- Read-only allowlisted registry hints: the current-user view plus explicit
+  32-bit and 64-bit local-machine views for the VST2 `VSTPluginsPath` value and
+  the FL Studio shared plugin-search-path list. Redirected registry paths are
+  never hard-coded. Only `REG_SZ` and bounded `REG_EXPAND_SZ` values are
+  accepted; unsupported value types are skipped without stopping enumeration.
+  `%FLPath%` resolves only from the verified FL Studio `Install path` value.
+  Invalid or unresolved values become fixed `SourceGap` codes, not roots or
+  diagnostic text. The exact allowlist and verification record follow below.
+- `CLAP_PATH` is parsed with the same bounded semicolon-separated local-path
+  validator; malformed entries reject the list without partial roots.
+- `WindowsInventoryPort` opens validated roots read-only, traverses with
+  handle-relative `NtCreateFile`/directory-handle metadata, and reports opened
+  file identity from `GetFileInformationByHandleEx`. Traversal refuses reparse,
+  offline, and recall entries, deduplicates roots by opened directory identity,
+  and never hydrates or writes anything. Sidecar reads use only
+  `Contents\Resources\moduleinfo.json` or `Contents\moduleinfo.json` beneath an
+  opened `.vst3` bundle handle; each sidecar path component is checked for
+  reparse/recall/offline flags, the sidecar is pre-checked and rechecked for
+  identity/size after open, and its bytes are read only under the 256 KiB bound.
+- `src/native.rs` contains only injected-port resolution and fixed outcome
+  mapping. Source resolution and traversal share one worker-start monotonic
+  60-second deadline; cooperative cancellation and the deadline are checked
+  before and between source queries and inherited by traversal instead of
+  restarting its clock. No paths, filenames, registry values, plugin metadata,
+  file identities, or raw OS errors leave the adapter; only fixed reason codes
+  and bounded observations do. `NativeAdapterError` is a fixed
+  unavailable/invalid-budget/cancelled/time-limit vocabulary on non-Windows
+  builds.
+
+### Registry hint allowlist verification record
+
+Per the design's "accept only verified allowlisted keys" rule, Slice 3 records
+the exact registry surface and its verification basis in the formal
+[PP-4 Slice 3 registry hint allowlist decision record](../../docs/review/plugin-explorer-mvp-slice3-registry-allowlist-20261217.md).
+The summary table is:
+
+| Hint | Hive/key | Value or layout | View(s) | Basis and decision |
+| --- | --- | --- | --- | --- |
+| VST2 default path | `Software\VST` | `VSTPluginsPath` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Named with both local-machine views in design section 3.2 and the [Image-Line forum reference](https://forum.image-line.com/viewtopic.php?t=228025); accept `REG_SZ`/bounded `REG_EXPAND_SZ` only, validate as a local path. |
+| FL Studio shared search paths | `Software\Image-Line\Shared\Plugin search paths` | Direct string values, or direct numeric child subkeys with default string values; the fixed `List` child is also checked for its string values or numeric child subkeys | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 lists the shared key and warns that layouts vary across versions. Public references document numbered search-path entries and the `List` layout: [Image-Line forum 188965](https://forum.image-line.com/viewtopic.php?t=188965), [AudioSEX thread](https://audiosex.pro/threads/how-to-remove-unwanted-addresses.78091/), [The FLIPside forum](https://www.theflipsideforum.com/index.php?topic=30633.0), and [Image-Line forum 228025](https://forum.image-line.com/viewtopic.php?t=228025). Decision: enumerate only the fixed parent key and fixed `List` child, at most one numeric subkey level, with fixed entry/count bounds; never recurse through other subkeys or guess unrecognized layouts. |
+| FL Studio install path | `Software\Image-Line\Shared\Paths` | `Install path` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 requires `%FLPath%` to resolve only from a separately allowlisted verified FL Studio path value. Public FL Studio integration notes identify `Shared\Paths` -> `Install path` as the install directory ([LYNX-SHARE `FL_INTEGRATION.md`](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/FL_INTEGRATION.md)). Decision: substitute `%FLPath%` only from this value, bound expansion and revalidate as a local path; unresolved, invalid, or cyclic values become a fixed `SourceGap`, never a guessed folder. |
+
+All registry tests use injected fixture ports only; no personal registry
+values, real user plugin folders, or binary plugin fixtures are read or
+committed. Synthesizing real HKCU/HKLM keys would require registry writes and
+reading personal registry values is out of bounds, so the formal record
+documents that limitation and the public verification basis. Unsupported value
+types are skipped and enumeration continues to the bounded end-of-values marker
+rather than treating the first non-string as the end of the list.
 
 ## Fixed value sets
 
@@ -148,8 +214,16 @@ cargo test -p fruitboard-plugin-inventory --locked
 ```
 
 Unit tests in `src/tests.rs` use an in-memory fake `InventoryPort` and fake
-cancellation/monotonic clocks only. Boundary tests in `tests/policy.rs` scan the
-crate sources and manifest to prove no binary-open, dynamic-loading, process,
-shell, network, or write API is exposed and that fixtures are synthetic
-metadata-only text. No real user plugin folders, registry values, or plugin
-binaries are used or committed.
+cancellation/monotonic clocks only. `src/native/tests.rs` uses injected
+Known Folder, registry, environment, and inventory ports for deterministic
+resolution, bounds, fixed-reason, and sidecar-race tests.
+`tests/windows_sources.rs` creates temporary synthetic directory trees under
+the test temp directory and uses injected Known Folder ports (never personal
+registry values); synthetic `.dll`/`.clap`/`.vst3` files are zero-byte or text
+metadata-only fixtures and are never opened for content, including while held
+exclusively by the test. Boundary tests in `tests/policy.rs` scan the crate
+sources and manifest to prove no binary-open, dynamic-loading, process, shell,
+network, registry-write, elevation, or write API is exposed, that only the two
+allowlisted sidecar paths are opened beneath a bundle handle, and that
+fixtures are synthetic metadata-only text. No real user plugin folders,
+registry values, or plugin binaries are used or committed.

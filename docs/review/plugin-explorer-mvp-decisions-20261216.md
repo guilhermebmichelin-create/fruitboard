@@ -11,7 +11,10 @@ any decision below.
 The corresponding architecture boundary is
 [ADR-010](../../docs/adr/010-installed-plugin-inventory-boundary.md). This
 record and ADR-010 are the Slice 1 prerequisite required before dependent
-implementation slices; they are included with the Slice 2 policy crate.
+implementation slices; they are included with the Slice 2 policy crate. The
+verified Slice 3 Windows registry hint allowlist (keys, layouts, views, and
+per-row decision) is recorded in the
+[PP-4 Slice 3 registry hint allowlist decision](plugin-explorer-mvp-slice3-registry-allowlist-20261217.md).
 
 ## Boundary carried into implementation
 
