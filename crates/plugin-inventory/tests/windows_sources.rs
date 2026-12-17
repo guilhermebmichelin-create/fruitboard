@@ -53,9 +53,43 @@ struct TempTree {
     root: PathBuf,
 }
 
+fn accepted_temp_base() -> PathBuf {
+    let raw = std::env::temp_dir();
+    let mut candidates = Vec::new();
+    // The CI runner can expose a short-name temp path (for example with a
+    // `~` profile component), which the inventory path policy rejects. Resolve
+    // the existing temp directory to its long spelling before using it as a
+    // synthetic root base.
+    if let Ok(canonical) = std::fs::canonicalize(&raw) {
+        let text = canonical.to_string_lossy();
+        if let Some(stripped) = text.strip_prefix(r"\\?\") {
+            candidates.push(PathBuf::from(stripped));
+        }
+        candidates.push(canonical);
+    }
+    candidates.push(raw);
+    for variable in ["LOCALAPPDATA", "USERPROFILE"] {
+        if let Some(value) = std::env::var_os(variable) {
+            let path = PathBuf::from(value);
+            candidates.push(path.join("AppData").join("Local").join("Temp"));
+            candidates.push(path.join("Temp"));
+        }
+    }
+    for candidate in candidates {
+        if candidate
+            .to_str()
+            .is_some_and(|text| RootPath::parse(text).is_ok())
+            && std::fs::create_dir_all(&candidate).is_ok()
+        {
+            return candidate;
+        }
+    }
+    panic!("no accepted synthetic temporary directory base");
+}
+
 impl TempTree {
     fn new(label: &str) -> Self {
-        let base = std::env::temp_dir();
+        let base = accepted_temp_base();
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
