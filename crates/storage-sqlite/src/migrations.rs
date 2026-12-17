@@ -132,6 +132,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "024_export_presence_since",
         sql: include_str!("../migrations/024_export_presence_since.sql"),
     },
+    // Numbered 025: live origin/main held 001-024 after #527 and no open PR
+    // held a migration when this slice was prepared; see the header of
+    // 025_journal_history.sql. It stays last positionally after 024.
+    Migration {
+        name: "025_journal_history",
+        sql: include_str!("../migrations/025_journal_history.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

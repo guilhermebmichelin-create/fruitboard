@@ -182,6 +182,10 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-create-journal-entry",
     "allow-update-journal-entry",
     "allow-get-journal-history",
+    "allow-delete-journal-entry",
+    "allow-restore-journal-entry",
+    "allow-purge-journal-entry",
+    "allow-remove-journal-revision",
     "allow-list-project-tasks",
     "allow-add-project-task",
     "allow-update-project-task",
@@ -311,6 +315,10 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "create_journal_entry",
     "update_journal_entry",
     "get_journal_history",
+    "delete_journal_entry",
+    "restore_journal_entry",
+    "purge_journal_entry",
+    "remove_journal_revision",
     "list_project_tasks",
     "add_project_task",
     "update_project_task",
@@ -538,6 +546,15 @@ test("native command contract stays aligned across Rust and TypeScript", () => {
   const tauriAdapter = readRootFile("apps/client/src/platform/tauri.ts");
   const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
   const storage = readRootFile("crates/storage-sqlite/src/lib.rs");
+  const journalCommands = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/journal.rs",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const boardPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
   const initialMigration = readRootFile(
     "crates/storage-sqlite/migrations/001_local_settings.sql",
   );
@@ -575,6 +592,51 @@ test("native command contract stays aligned across Rust and TypeScript", () => {
     assert.match(nativeHost, new RegExp(`commands\\.execute\\("${command}"`));
     assert.match(tauriAdapter, new RegExp(`"${command}"`));
   }
+
+  // New journal history commands keep the same schema/unknown-field posture
+  // and have matching client adapter calls and capability permissions.
+  for (const command of [
+    "delete_journal_entry",
+    "restore_journal_entry",
+    "purge_journal_entry",
+    "remove_journal_revision",
+  ]) {
+    assert.match(
+      journalCommands,
+      new RegExp(`commands\\.execute\\("${command}"`),
+      `native journal command handler for ${command}`,
+    );
+    assert.match(
+      nativeHost,
+      new RegExp(`\\b${command},`),
+      `native command registration for ${command}`,
+    );
+    assert.match(
+      boardPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+      `board permission for ${command}`,
+    );
+    assert.ok(
+      capability.permissions.includes(`allow-${command.replaceAll("_", "-")}`),
+      `main capability for ${command}`,
+    );
+  }
+  assert.match(
+    readRootFile("apps/client/src/board/native.ts"),
+    /DELETE_JOURNAL_ENTRY_COMMAND = "delete_journal_entry"/,
+  );
+  assert.match(
+    readRootFile("apps/client/src/board/native.ts"),
+    /RESTORE_JOURNAL_ENTRY_COMMAND = "restore_journal_entry"/,
+  );
+  assert.match(
+    readRootFile("apps/client/src/board/native.ts"),
+    /PURGE_JOURNAL_ENTRY_COMMAND = "purge_journal_entry"/,
+  );
+  assert.match(
+    readRootFile("apps/client/src/board/native.ts"),
+    /REMOVE_JOURNAL_REVISION_COMMAND = "remove_journal_revision"/,
+  );
 
   for (const [value, rustVariant] of startupViews) {
     assert.match(

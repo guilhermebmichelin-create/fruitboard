@@ -2588,6 +2588,32 @@
     gap: var(--space-3);
   }
 
+  .board-card__journal-heading {
+    margin: 0;
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-action);
+    line-height: var(--line-height-action);
+  }
+
+  .board-card__journal-status:empty {
+    display: none;
+  }
+
+  .board-card__journal-history-section {
+    display: grid;
+    gap: var(--space-2);
+    border-block-start: var(--border-width-standard) solid var(--color-border);
+    padding-block-start: var(--space-3);
+  }
+
+  .board-card__journal-confirm {
+    display: grid;
+    gap: var(--space-2);
+    border: var(--border-width-standard) solid var(--color-border);
+    border-radius: var(--radius-small);
+    padding: var(--space-2);
+  }
+
   .board-card__journal-entries {
     list-style: none;
     margin: 0;
@@ -2599,6 +2625,12 @@
   .board-card__journal-entry {
     display: grid;
     gap: var(--space-2);
+  }
+
+  .board-card__journal-entry:focus-visible,
+  .board-card__journal-heading:focus-visible {
+    outline: var(--border-width-standard) solid var(--color-focus);
+    outline-offset: var(--space-1);
   }
 
   .board-card__journal-meta {

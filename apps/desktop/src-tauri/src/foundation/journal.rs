@@ -1,10 +1,15 @@
-//! Timestamped per-project journal commands (migration 015).
+//! Timestamped per-project journal commands (migrations 015 and 025).
 //!
 //! The journal reuses the Board's committed read model (`project_file` as the
 //! interim project identity) and adds timestamped entries with revision
 //! history. `occurred_at_ms` is the journal timestamp (the date the entry is
 //! about, editable); `created_at_ms` never changes after the insert while
-//! `updated_at_ms` advances on every content revision.
+//! `updated_at_ms` advances on every content revision. Migration 025 adds the
+//! two-stage delete/history commands: delete keeps the entry restorable in
+//! the separate journal-history section, older revisions can be removed
+//! without renumbering, and only a deleted entry can be purged with all its
+//! revisions. Those removals affect the active database only; earlier
+//! backups stay intact. User text never enters logs or diagnostics.
 
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
@@ -44,6 +49,35 @@ struct GetJournalHistoryRequest {
     entry_id: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DeleteJournalEntryRequest {
+    schema_version: u64,
+    entry_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RestoreJournalEntryRequest {
+    schema_version: u64,
+    entry_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PurgeJournalEntryRequest {
+    schema_version: u64,
+    entry_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RemoveJournalRevisionRequest {
+    schema_version: u64,
+    entry_id: String,
+    revision_id: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JournalEntryResponse {
@@ -53,6 +87,7 @@ pub(crate) struct JournalEntryResponse {
     body: String,
     created_at_ms: i64,
     updated_at_ms: i64,
+    deleted_at_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -72,6 +107,21 @@ pub(crate) struct JournalListResponse {
     entries: Vec<JournalEntryResponse>,
     total_entries: i64,
     truncated: bool,
+    deleted_entries: Vec<JournalEntryResponse>,
+    deleted_total_entries: i64,
+    deleted_truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PurgeJournalEntryResponse {
+    entry_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RemoveJournalRevisionResponse {
+    revision_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -108,6 +158,9 @@ impl JournalService {
                 entries: list.entries.iter().map(to_journal_entry).collect(),
                 total_entries: list.total_entries,
                 truncated: list.truncated,
+                deleted_entries: list.deleted_entries.iter().map(to_journal_entry).collect(),
+                deleted_total_entries: list.deleted_total_entries,
+                deleted_truncated: list.deleted_truncated,
             })
             .map_err(|error| match error {
                 fruitboard_storage::StorageError::NotFound => {
@@ -161,12 +214,7 @@ impl JournalService {
         database
             .update_journal_entry(&entry_id, occurred_at_ms, &body, now_ms)
             .map(|entry| to_journal_entry(&entry))
-            .map_err(|error| match error {
-                fruitboard_storage::StorageError::NotFound => {
-                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownJournalEntry)
-                }
-                other => map_storage_error(other),
-            })
+            .map_err(map_journal_error)
     }
 
     fn get_history(&self, entry_id: String) -> Result<JournalHistoryResponse, AppError> {
@@ -182,12 +230,75 @@ impl JournalService {
                 total_revisions: history.total_revisions,
                 truncated: history.truncated,
             })
-            .map_err(|error| match error {
-                fruitboard_storage::StorageError::NotFound => {
-                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownJournalEntry)
-                }
-                other => map_storage_error(other),
-            })
+            .map_err(map_journal_error)
+    }
+
+    fn delete_entry(&self, entry_id: String) -> Result<JournalEntryResponse, AppError> {
+        reject_journal_id(&entry_id)?;
+        let now_ms = self.now_ms();
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .delete_journal_entry(&entry_id, now_ms)
+            .map(|entry| to_journal_entry(&entry))
+            .map_err(map_journal_error)
+    }
+
+    fn restore_entry(&self, entry_id: String) -> Result<JournalEntryResponse, AppError> {
+        reject_journal_id(&entry_id)?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .restore_journal_entry(&entry_id)
+            .map(|entry| to_journal_entry(&entry))
+            .map_err(map_journal_error)
+    }
+
+    fn purge_entry(&self, entry_id: String) -> Result<PurgeJournalEntryResponse, AppError> {
+        reject_journal_id(&entry_id)?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .purge_journal_entry(&entry_id)
+            .map_err(map_journal_error)?;
+        Ok(PurgeJournalEntryResponse { entry_id })
+    }
+
+    fn remove_revision(
+        &self,
+        entry_id: String,
+        revision_id: String,
+    ) -> Result<RemoveJournalRevisionResponse, AppError> {
+        reject_journal_id(&entry_id)?;
+        reject_journal_id(&revision_id)?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .remove_journal_revision(&entry_id, &revision_id)
+            .map_err(map_journal_error)?;
+        Ok(RemoveJournalRevisionResponse { revision_id })
+    }
+}
+
+fn reject_journal_id(id: &str) -> Result<(), AppError> {
+    if id.is_empty() || id.contains('\0') {
+        return Err(invalid_request());
+    }
+    Ok(())
+}
+
+/// Fixed journal diagnostics: unknown entries stay `unknown_journal_entry`;
+/// state conflicts (editing a deleted entry, purging an active entry, or
+/// removing the current revision) stay retryable `conflict` with a fixed
+/// `journal_entry_conflict` diagnostic and never echo IDs or user text.
+fn map_journal_error(error: fruitboard_storage::StorageError) -> AppError {
+    match error {
+        fruitboard_storage::StorageError::Busy => {
+            AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy)
+        }
+        fruitboard_storage::StorageError::NotFound => {
+            AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownJournalEntry)
+        }
+        fruitboard_storage::StorageError::Conflict => {
+            AppError::new(ErrorCode::Conflict, DiagnosticCode::JournalEntryConflict)
+        }
+        other => map_storage_error(other),
     }
 }
 
@@ -208,6 +319,7 @@ fn to_journal_entry(entry: &JournalEntry) -> JournalEntryResponse {
         body: entry.body.clone(),
         created_at_ms: entry.created_at_ms,
         updated_at_ms: entry.updated_at_ms,
+        deleted_at_ms: entry.deleted_at_ms,
     }
 }
 
@@ -279,6 +391,62 @@ pub(crate) fn handle_get_journal_history(
             return Err(invalid_request());
         }
         journal.get_history(request.entry_id)
+    })
+}
+
+pub(crate) fn handle_delete_journal_entry(
+    commands: &CommandRuntime,
+    journal: &JournalService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<JournalEntryResponse> {
+    commands.execute("delete_journal_entry", move || {
+        let request: DeleteJournalEntryRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        journal.delete_entry(request.entry_id)
+    })
+}
+
+pub(crate) fn handle_restore_journal_entry(
+    commands: &CommandRuntime,
+    journal: &JournalService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<JournalEntryResponse> {
+    commands.execute("restore_journal_entry", move || {
+        let request: RestoreJournalEntryRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        journal.restore_entry(request.entry_id)
+    })
+}
+
+pub(crate) fn handle_purge_journal_entry(
+    commands: &CommandRuntime,
+    journal: &JournalService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<PurgeJournalEntryResponse> {
+    commands.execute("purge_journal_entry", move || {
+        let request: PurgeJournalEntryRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        journal.purge_entry(request.entry_id)
+    })
+}
+
+pub(crate) fn handle_remove_journal_revision(
+    commands: &CommandRuntime,
+    journal: &JournalService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<RemoveJournalRevisionResponse> {
+    commands.execute("remove_journal_revision", move || {
+        let request: RemoveJournalRevisionRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        journal.remove_revision(request.entry_id, request.revision_id)
     })
 }
 
@@ -548,5 +716,479 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(malformed["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn journal_history_commands_roundtrip_delete_restore_remove_and_purge() {
+        let directory = TestDirectory::new();
+        let clock = Arc::new(FakeClock::new(1_700_000_100_000));
+        let journal = JournalService::new(
+            Arc::new(Mutex::new(
+                Database::open(directory.path()).expect("journal test db"),
+            )),
+            clock.clone(),
+        );
+        let project_file_id = seed_scan(&journal);
+
+        let (commands, _) = runtime();
+        let created = serde_json::to_value(handle_create_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "occurredAtMs": 1_700_000_000_000u64,
+                "body": "First sketch.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(created["status"], "ok");
+        assert_eq!(created["data"]["deletedAtMs"], serde_json::Value::Null);
+        let entry_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        clock.set(1_700_000_200_000);
+        let (commands, _) = runtime();
+        let updated = serde_json::to_value(handle_update_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "entryId": entry_id,
+                "occurredAtMs": 1_700_000_000_000u64,
+                "body": "Second sketch.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(updated["status"], "ok");
+
+        clock.set(1_700_000_300_000);
+        let (commands, _) = runtime();
+        let deleted = serde_json::to_value(handle_delete_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(deleted["status"], "ok");
+        assert_eq!(deleted["data"]["deletedAtMs"], 1_700_000_300_000u64);
+        assert_eq!(deleted["data"]["occurredAtMs"], 1_700_000_000_000u64);
+        assert_eq!(deleted["data"]["body"], "Second sketch.");
+
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["totalEntries"], 0);
+        assert_eq!(listed["data"]["entries"], json!([]));
+        assert_eq!(listed["data"]["deletedTotalEntries"], 1);
+        assert_eq!(listed["data"]["deletedEntries"][0]["id"], entry_id);
+        assert_eq!(listed["data"]["deletedTruncated"], false);
+
+        let (commands, _) = runtime();
+        let history = serde_json::to_value(handle_get_journal_history(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(history["data"]["totalRevisions"], 2);
+        let first_revision_id = history["data"]["revisions"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let current_revision_id = history["data"]["revisions"][1]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+
+        // Editing a deleted entry is a retryable conflict with a fixed
+        // diagnostic and no user text in the error envelope.
+        let (commands, _) = runtime();
+        let deleted_edit = serde_json::to_value(handle_update_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "entryId": entry_id,
+                "occurredAtMs": 1_700_000_000_000u64,
+                "body": "Must not be saved.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(deleted_edit["error"]["code"], "conflict");
+        assert_eq!(deleted_edit["error"]["retryable"], true);
+        assert!(!deleted_edit.to_string().contains("Must not be saved."));
+        assert_eq!(
+            journal
+                .update_entry(
+                    entry_id.clone(),
+                    1_700_000_000_000,
+                    "Must not be saved.".to_owned()
+                )
+                .unwrap_err()
+                .diagnostic()
+                .diagnostic_code
+                .as_str(),
+            "journal_entry_conflict"
+        );
+
+        // Remove an older revision without changing the current snapshot.
+        let (commands, _) = runtime();
+        let removed = serde_json::to_value(handle_remove_journal_revision(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "entryId": entry_id,
+                "revisionId": first_revision_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(removed["status"], "ok");
+        assert_eq!(removed["data"]["revisionId"], first_revision_id);
+        let (commands, _) = runtime();
+        let after_remove = serde_json::to_value(handle_get_journal_history(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(after_remove["data"]["totalRevisions"], 1);
+        assert_eq!(after_remove["data"]["revisions"][0]["revisionNumber"], 2);
+        assert_eq!(after_remove["data"]["entry"]["body"], "Second sketch.");
+
+        let (commands, _) = runtime();
+        let remove_current = serde_json::to_value(handle_remove_journal_revision(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "entryId": entry_id,
+                "revisionId": current_revision_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(remove_current["error"]["code"], "conflict");
+
+        // Restore keeps the journal date and retained revisions.
+        let (commands, _) = runtime();
+        let restored = serde_json::to_value(handle_restore_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(restored["status"], "ok");
+        assert_eq!(restored["data"]["deletedAtMs"], serde_json::Value::Null);
+        assert_eq!(restored["data"]["occurredAtMs"], 1_700_000_000_000u64);
+        assert_eq!(restored["data"]["body"], "Second sketch.");
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["totalEntries"], 1);
+        assert_eq!(listed["data"]["entries"][0]["id"], entry_id);
+        assert_eq!(listed["data"]["deletedTotalEntries"], 0);
+        assert_eq!(listed["data"]["deletedEntries"], json!([]));
+
+        // Purge requires the deleted stage and removes the entry with all
+        // remaining revisions.
+        let (commands, _) = runtime();
+        let purge_active = serde_json::to_value(handle_purge_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(purge_active["error"]["code"], "conflict");
+        let (commands, _) = runtime();
+        let deleted_again = serde_json::to_value(handle_delete_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(deleted_again["status"], "ok");
+        let (commands, _) = runtime();
+        let purged = serde_json::to_value(handle_purge_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(purged["status"], "ok");
+        assert_eq!(purged["data"]["entryId"], entry_id);
+        let (commands, _) = runtime();
+        let missing_history = serde_json::to_value(handle_get_journal_history(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        ))
+        .unwrap();
+        assert_eq!(missing_history["error"]["code"], "not_found");
+    }
+
+    #[test]
+    fn journal_history_commands_reject_unknown_fields_bad_schemas_and_echo_no_user_text() {
+        let directory = TestDirectory::new();
+        let journal = test_service(&directory, 1_700_000_100_000);
+        let project_file_id = seed_scan(&journal);
+
+        let logs = Arc::new(RecordingLogSink::default());
+        let commands = CommandRuntime::new(
+            Arc::new(FakeClock::new(1_234)),
+            Arc::new(FakeIdGenerator::new(1)),
+            logs.clone(),
+        );
+        let secret_body = "PRIVATE JOURNAL TEXT /Users/example/session.flp";
+        let created = handle_create_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "occurredAtMs": 100,
+                "body": secret_body,
+            })),
+        );
+        let created_value = serde_json::to_value(&created).unwrap();
+        let entry_id = created_value["data"]["id"].as_str().unwrap().to_owned();
+        let history = handle_get_journal_history(
+            &commands,
+            &journal,
+            Some(json!({ "schemaVersion": 1, "entryId": entry_id })),
+        );
+        let history_value = serde_json::to_value(&history).unwrap();
+        let revision_id = history_value["data"]["revisions"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+
+        // One call of each new command with unknown extra fields, bad schema
+        // version, blank/NUL IDs, and missing requests.
+        let delete_cases = [
+            (
+                json!({ "schemaVersion": 1, "entryId": entry_id, "extra": true }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 2, "entryId": entry_id }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "" }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "a\0b" }),
+                "invalid_request",
+            ),
+        ];
+        for (request, code) in delete_cases {
+            let (commands, _) = runtime();
+            let response = serde_json::to_value(handle_delete_journal_entry(
+                &commands,
+                &journal,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(response["error"]["code"], code);
+        }
+        let missing_delete =
+            serde_json::to_value(handle_delete_journal_entry(&commands, &journal, None)).unwrap();
+        assert_eq!(missing_delete["error"]["code"], "invalid_request");
+        let restore_cases = [
+            (
+                json!({ "schemaVersion": 1, "entryId": entry_id, "extra": true }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 2, "entryId": entry_id }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "" }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "missing-entry" }),
+                "not_found",
+            ),
+        ];
+        for (request, code) in restore_cases {
+            let (commands, _) = runtime();
+            let response = serde_json::to_value(handle_restore_journal_entry(
+                &commands,
+                &journal,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(response["error"]["code"], code);
+        }
+        let purge_cases = [
+            (
+                json!({ "schemaVersion": 1, "entryId": entry_id, "extra": true }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 2, "entryId": entry_id }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "" }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "missing-entry" }),
+                "not_found",
+            ),
+        ];
+        for (request, code) in purge_cases {
+            let (commands, _) = runtime();
+            let response = serde_json::to_value(handle_purge_journal_entry(
+                &commands,
+                &journal,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(response["error"]["code"], code);
+        }
+        let remove_cases = [
+            (
+                json!({
+                    "schemaVersion": 1,
+                    "entryId": entry_id,
+                    "revisionId": revision_id,
+                    "extra": true,
+                }),
+                "invalid_request",
+            ),
+            (
+                json!({
+                    "schemaVersion": 2,
+                    "entryId": entry_id,
+                    "revisionId": revision_id,
+                }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": entry_id, "revisionId": "" }),
+                "invalid_request",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": "missing", "revisionId": revision_id }),
+                "not_found",
+            ),
+            (
+                json!({ "schemaVersion": 1, "entryId": entry_id, "revisionId": "missing-revision" }),
+                "not_found",
+            ),
+        ];
+        for (request, code) in remove_cases {
+            let (commands, _) = runtime();
+            let response = serde_json::to_value(handle_remove_journal_revision(
+                &commands,
+                &journal,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(response["error"]["code"], code);
+        }
+
+        // Missing request bodies fail closed for each new handler.
+        let (missing_commands, _) = runtime();
+        for response in [
+            serde_json::to_value(handle_restore_journal_entry(
+                &missing_commands,
+                &journal,
+                None,
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_purge_journal_entry(
+                &missing_commands,
+                &journal,
+                None,
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_remove_journal_revision(
+                &missing_commands,
+                &journal,
+                None,
+            ))
+            .unwrap(),
+        ] {
+            assert_eq!(response["error"]["code"], "invalid_request");
+        }
+
+        // Fixed diagnostics never contain IDs, paths, or user text.
+        for error in [
+            journal
+                .delete_entry("missing-entry".to_owned())
+                .unwrap_err(),
+            journal
+                .restore_entry("missing-entry".to_owned())
+                .unwrap_err(),
+            journal.purge_entry("missing-entry".to_owned()).unwrap_err(),
+            journal
+                .remove_revision("missing-entry".to_owned(), revision_id.clone())
+                .unwrap_err(),
+        ] {
+            assert_eq!(error.user().code, ErrorCode::NotFound);
+            assert_eq!(
+                error.diagnostic().diagnostic_code.as_str(),
+                "unknown_journal_entry"
+            );
+        }
+        let conflict = journal.purge_entry(entry_id.clone()).unwrap_err();
+        assert_eq!(conflict.user().code, ErrorCode::Conflict);
+        assert!(conflict.user().retryable);
+        assert_eq!(
+            conflict.diagnostic().diagnostic_code.as_str(),
+            "journal_entry_conflict"
+        );
+
+        // A rejected history command logs only fixed operation and diagnostic
+        // fields, and neither the envelope nor the logs echo user text or
+        // path-bearing payloads.
+        let rejected = serde_json::to_value(handle_delete_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "entryId": entry_id,
+                "extra": secret_body,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(rejected["error"]["code"], "invalid_request");
+        assert!(!rejected.to_string().contains("PRIVATE JOURNAL TEXT"));
+        let log_text = format!("{:?}", logs.events());
+        assert!(!log_text.contains("PRIVATE JOURNAL TEXT"));
+        assert!(!log_text.contains("/Users/example"));
+        for event in logs.events() {
+            assert!(matches!(
+                event.operation,
+                "create_journal_entry" | "get_journal_history" | "delete_journal_entry"
+            ));
+        }
+        assert_eq!(
+            logs.events()
+                .last()
+                .and_then(|event| event.diagnostic.as_ref())
+                .map(|diagnostic| diagnostic.as_str()),
+            Some("request_schema_validation_failed")
+        );
     }
 }

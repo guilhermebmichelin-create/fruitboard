@@ -6,13 +6,17 @@ import {
   CREATE_BOARD_STAGE_COMMAND,
   CREATE_JOURNAL_ENTRY_COMMAND,
   DELETE_BOARD_STAGE_COMMAND,
+  DELETE_JOURNAL_ENTRY_COMMAND,
   DELETE_PROJECT_TASK_COMMAND,
   GET_JOURNAL_COMMAND,
   GET_JOURNAL_HISTORY_COMMAND,
   LIST_PROJECT_TASKS_COMMAND,
+  PURGE_JOURNAL_ENTRY_COMMAND,
+  REMOVE_JOURNAL_REVISION_COMMAND,
   RENAME_BOARD_STAGE_COMMAND,
   REORDER_BOARD_STAGES_COMMAND,
   REORDER_PROJECT_TASKS_COMMAND,
+  RESTORE_JOURNAL_ENTRY_COMMAND,
   SET_TASK_COMPLETED_COMMAND,
   UPDATE_JOURNAL_ENTRY_COMMAND,
   UPDATE_PROJECT_TASK_COMMAND,
@@ -467,18 +471,29 @@ describe("createNativeBoardAdapter", () => {
       body: "First sketch.",
       createdAtMs: 1_700_000_100_000,
       updatedAtMs: 1_700_000_100_000,
+      deletedAtMs: null,
     };
     const invoke = vi.fn().mockResolvedValue({
       status: "ok",
       schemaVersion: 1,
       correlationId,
-      data: { entries: [entry], totalEntries: 1, truncated: false },
+      data: {
+        entries: [entry],
+        totalEntries: 1,
+        truncated: false,
+        deletedEntries: [],
+        deletedTotalEntries: 0,
+        deletedTruncated: false,
+      },
     });
     const adapter = createNativeBoardAdapter({ invoke });
     await expect(adapter.getJournal("file-1")).resolves.toEqual({
       entries: [entry],
       totalEntries: 1,
       truncated: false,
+      deletedEntries: [],
+      deletedTotalEntries: 0,
+      deletedTruncated: false,
     });
     expect(invoke).toHaveBeenCalledWith(GET_JOURNAL_COMMAND, {
       request: { schemaVersion: 1, projectFileId: "file-1" },
@@ -559,6 +574,75 @@ describe("createNativeBoardAdapter", () => {
     expect(historyInvoke).toHaveBeenCalledWith(GET_JOURNAL_HISTORY_COMMAND, {
       request: { schemaVersion: 1, entryId: "entry-1" },
     });
+
+    const deletedEntry = {
+      ...entry,
+      deletedAtMs: 1_700_000_300_000,
+    };
+    const deleteInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: deletedEntry,
+    });
+    const deleteAdapter = createNativeBoardAdapter({ invoke: deleteInvoke });
+    await expect(deleteAdapter.deleteJournalEntry("entry-1")).resolves.toEqual(
+      deletedEntry,
+    );
+    expect(deleteInvoke).toHaveBeenCalledWith(DELETE_JOURNAL_ENTRY_COMMAND, {
+      request: { schemaVersion: 1, entryId: "entry-1" },
+    });
+
+    const restoreInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: entry,
+    });
+    const restoreAdapter = createNativeBoardAdapter({ invoke: restoreInvoke });
+    await expect(
+      restoreAdapter.restoreJournalEntry("entry-1"),
+    ).resolves.toEqual(entry);
+    expect(restoreInvoke).toHaveBeenCalledWith(RESTORE_JOURNAL_ENTRY_COMMAND, {
+      request: { schemaVersion: 1, entryId: "entry-1" },
+    });
+
+    const purgeInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { entryId: "entry-1" },
+    });
+    const purgeAdapter = createNativeBoardAdapter({ invoke: purgeInvoke });
+    await expect(purgeAdapter.purgeJournalEntry("entry-1")).resolves.toBe(
+      "entry-1",
+    );
+    expect(purgeInvoke).toHaveBeenCalledWith(PURGE_JOURNAL_ENTRY_COMMAND, {
+      request: { schemaVersion: 1, entryId: "entry-1" },
+    });
+
+    const removeRevisionInvoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: { revisionId: "revision-1" },
+    });
+    const removeRevisionAdapter = createNativeBoardAdapter({
+      invoke: removeRevisionInvoke,
+    });
+    await expect(
+      removeRevisionAdapter.removeJournalRevision("entry-1", "revision-1"),
+    ).resolves.toBe("revision-1");
+    expect(removeRevisionInvoke).toHaveBeenCalledWith(
+      REMOVE_JOURNAL_REVISION_COMMAND,
+      {
+        request: {
+          schemaVersion: 1,
+          entryId: "entry-1",
+          revisionId: "revision-1",
+        },
+      },
+    );
   });
 
   it("maps journal not_found envelopes and rejects invalid input locally", async () => {
@@ -592,7 +676,63 @@ describe("createNativeBoardAdapter", () => {
     await expect(
       adapter.updateJournalEntry("entry-1", -1, "Body."),
     ).rejects.toMatchObject({ code: "internal" });
+    await expect(adapter.deleteJournalEntry("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(adapter.restoreJournalEntry("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(adapter.purgeJournalEntry("")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(
+      adapter.removeJournalRevision("", "revision-1"),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await expect(
+      adapter.removeJournalRevision("entry-1", ""),
+    ).rejects.toMatchObject({ code: "not_found" });
     expect(unusedInvoke).not.toHaveBeenCalled();
+
+    // Mismatched response IDs and malformed journal lists fail closed.
+    const mismatched = createNativeBoardAdapter({
+      invoke: vi.fn().mockResolvedValue({
+        status: "ok",
+        schemaVersion: 1,
+        correlationId,
+        data: { entryId: "other-entry" },
+      }),
+    });
+    await expect(mismatched.purgeJournalEntry("entry-1")).rejects.toMatchObject(
+      { code: "internal" },
+    );
+    const badList = createNativeBoardAdapter({
+      invoke: vi.fn().mockResolvedValue({
+        status: "ok",
+        schemaVersion: 1,
+        correlationId,
+        data: {
+          entries: [],
+          totalEntries: 0,
+          truncated: false,
+          deletedEntries: [
+            {
+              id: "entry-1",
+              projectFileId: "file-1",
+              occurredAtMs: 1,
+              body: "Text.",
+              createdAtMs: 1,
+              updatedAtMs: 1,
+              deletedAtMs: null,
+            },
+          ],
+          deletedTotalEntries: 1,
+          deletedTruncated: false,
+        },
+      }),
+    });
+    await expect(badList.getJournal("file-1")).rejects.toMatchObject({
+      code: "internal",
+    });
   });
 
   it("lists, mutates, and reorders project tasks through typed commands", async () => {

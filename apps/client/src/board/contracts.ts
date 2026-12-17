@@ -274,6 +274,20 @@ export interface BoardAdapter {
     body: string,
   ): Promise<JournalEntry>;
   getJournalHistory(entryId: string): Promise<JournalHistory>;
+  /** Moves an active entry to journal history, keeping its revisions restorable. */
+  deleteJournalEntry(entryId: string): Promise<JournalEntry>;
+  /** Restores a deleted entry at its journal date with retained revisions. */
+  restoreJournalEntry(entryId: string): Promise<JournalEntry>;
+  /**
+   * Purges a deleted entry and every remaining revision from the active
+   * database. Resolves with the purged entry id.
+   */
+  purgeJournalEntry(entryId: string): Promise<string>;
+  /**
+   * Removes one older revision without renumbering the others or changing
+   * the current snapshot. Resolves with the removed revision id.
+   */
+  removeJournalRevision(entryId: string, revisionId: string): Promise<string>;
   listProjectTasks(projectFileId: string): Promise<TaskList>;
   addProjectTask(
     projectFileId: string,
@@ -1032,12 +1046,15 @@ export function progressSegments(progress: number | null): readonly boolean[] {
 
 /** Bounds mirror the storage writer and the desktop command (migration 015). */
 export const JOURNAL_BODY_MAX_LENGTH = 20_000;
+/** Hard ceiling for each journal list section (migration 015 read bound). */
+export const JOURNAL_LIST_LIMIT = 500;
 
 /**
  * One timestamped journal entry for a project file. `occurredAtMs` is the
  * journal timestamp (the date the entry is about, editable); `createdAtMs`
  * never changes after the insert while `updatedAtMs` advances on every
- * content revision.
+ * content revision. `deletedAtMs` is the tombstone stamp: null while active,
+ * a timestamp while waiting in the separate journal-history section.
  */
 export interface JournalEntry {
   readonly id: string;
@@ -1046,6 +1063,7 @@ export interface JournalEntry {
   readonly body: string;
   readonly createdAtMs: number;
   readonly updatedAtMs: number;
+  readonly deletedAtMs: number | null;
 }
 
 /** One preserved version of a journal entry, including the initial creation. */
@@ -1058,11 +1076,18 @@ export interface JournalRevision {
   readonly createdAtMs: number;
 }
 
-/** Bounded per-project entry list with an exact total. */
+/**
+ * Bounded per-project entry list with exact totals. `entries` holds active
+ * entries only; deleted entries stay in the separate `deletedEntries`
+ * history section and never count toward active totals or the timeline.
+ */
 export interface JournalList {
   readonly entries: readonly JournalEntry[];
   readonly totalEntries: number;
   readonly truncated: boolean;
+  readonly deletedEntries: readonly JournalEntry[];
+  readonly deletedTotalEntries: number;
+  readonly deletedTruncated: boolean;
 }
 
 /** One entry with its revision history, oldest first. */
@@ -1083,19 +1108,35 @@ const isJournalBody = (value: unknown): value is string =>
 
 export function parseJournalEntry(value: unknown): JournalEntry {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
-  const { id, projectFileId, occurredAtMs, body, createdAtMs, updatedAtMs } =
-    value;
+  const {
+    id,
+    projectFileId,
+    occurredAtMs,
+    body,
+    createdAtMs,
+    updatedAtMs,
+    deletedAtMs,
+  } = value;
   if (
     !isNonEmptyString(id) ||
     !isNonEmptyString(projectFileId) ||
     !isSafeTimestamp(occurredAtMs) ||
     !isJournalBody(body) ||
     !isSafeTimestamp(createdAtMs) ||
-    !isSafeTimestamp(updatedAtMs)
+    !isSafeTimestamp(updatedAtMs) ||
+    (deletedAtMs !== null && !isSafeTimestamp(deletedAtMs))
   ) {
     throw new BoardAdapterError("internal");
   }
-  return { id, projectFileId, occurredAtMs, body, createdAtMs, updatedAtMs };
+  return {
+    id,
+    projectFileId,
+    occurredAtMs,
+    body,
+    createdAtMs,
+    updatedAtMs,
+    deletedAtMs,
+  };
 }
 
 export function parseJournalRevision(value: unknown): JournalRevision {
@@ -1132,24 +1173,48 @@ export function parseJournalRevision(value: unknown): JournalRevision {
 
 export function parseJournalList(value: unknown): JournalList {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
-  const { entries, totalEntries, truncated } = value;
+  const {
+    entries,
+    totalEntries,
+    truncated,
+    deletedEntries,
+    deletedTotalEntries,
+    deletedTruncated,
+  } = value;
   if (
     !Array.isArray(entries) ||
+    !Array.isArray(deletedEntries) ||
     typeof totalEntries !== "number" ||
     !Number.isSafeInteger(totalEntries) ||
     totalEntries < 0 ||
-    typeof truncated !== "boolean"
+    typeof deletedTotalEntries !== "number" ||
+    !Number.isSafeInteger(deletedTotalEntries) ||
+    deletedTotalEntries < 0 ||
+    typeof truncated !== "boolean" ||
+    typeof deletedTruncated !== "boolean"
   ) {
     throw new BoardAdapterError("internal");
   }
   const parsedEntries = entries.map(parseJournalEntry);
+  const parsedDeleted = deletedEntries.map(parseJournalEntry);
   if (
+    parsedEntries.some((entry) => entry.deletedAtMs !== null) ||
+    parsedDeleted.some((entry) => entry.deletedAtMs === null) ||
     parsedEntries.length > totalEntries ||
-    truncated !== parsedEntries.length < totalEntries
+    truncated !== parsedEntries.length < totalEntries ||
+    parsedDeleted.length > deletedTotalEntries ||
+    deletedTruncated !== parsedDeleted.length < deletedTotalEntries
   ) {
     throw new BoardAdapterError("internal");
   }
-  return { entries: parsedEntries, totalEntries, truncated };
+  return {
+    entries: parsedEntries,
+    totalEntries,
+    truncated,
+    deletedEntries: parsedDeleted,
+    deletedTotalEntries,
+    deletedTruncated,
+  };
 }
 
 export function parseJournalHistory(value: unknown): JournalHistory {

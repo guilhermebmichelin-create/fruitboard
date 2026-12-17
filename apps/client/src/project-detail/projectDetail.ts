@@ -262,28 +262,33 @@ export interface ActivityFeedEntry {
 export type TimelineFeedEntry = JournalFeedEntry | ActivityFeedEntry;
 
 /**
- * Deliberately merges dated journal entries with semantic activity events,
- * newest first. Equal instants are stable: journal entries sort before
- * activity events, then descending id matches the native activity keyset order.
+ * Deliberately merges dated active journal entries with semantic activity
+ * events, newest first. Deleted journal entries are filtered out before
+ * merging so they disappear from the timeline and never create or replace an
+ * activity event; restore returns them at their journal date. Equal instants
+ * are stable: journal entries sort before activity events, then descending id
+ * matches the native activity keyset order.
  */
 export function mergeTimelineFeed(
   journals: readonly JournalEntry[],
   events: readonly TimelineEvent[],
 ): readonly TimelineFeedEntry[] {
   const entries: TimelineFeedEntry[] = [
-    ...journals.map((entry): JournalFeedEntry => {
-      const occurredAt = Number.isFinite(entry.occurredAtMs)
-        ? new Date(entry.occurredAtMs).toISOString()
-        : "";
-      return {
-        kind: "journal",
-        id: entry.id,
-        occurredAtMs: entry.occurredAtMs,
-        occurredAt,
-        body: entry.body,
-        edited: entry.updatedAtMs !== entry.createdAtMs,
-      };
-    }),
+    ...journals
+      .filter((entry) => entry.deletedAtMs === null)
+      .map((entry): JournalFeedEntry => {
+        const occurredAt = Number.isFinite(entry.occurredAtMs)
+          ? new Date(entry.occurredAtMs).toISOString()
+          : "";
+        return {
+          kind: "journal",
+          id: entry.id,
+          occurredAtMs: entry.occurredAtMs,
+          occurredAt,
+          body: entry.body,
+          edited: entry.updatedAtMs !== entry.createdAtMs,
+        };
+      }),
     ...events.map((event): ActivityFeedEntry => {
       const parsed = Date.parse(event.occurredAt);
       return {
