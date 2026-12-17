@@ -23,8 +23,8 @@ Preferences and recovery screens. Use one design throughout.
 
 ## Borderless surfaces and action hierarchy
 
-**2026-12-17, 13:01 BRT · Gui's verdict** — “Buttons look ugly and let's
-remove all white lines.” This is a proposed treatment for independent
+**2026-12-17, 13:01 BRT - Gui's verdict** - "Buttons look ugly and let's
+remove all white lines." This is a proposed treatment for independent
 review and Gui's decision. It supersedes the earlier paint instructions
 in this guide, the visual sheet and the historical checklist. It does
 not claim implementation, visual acceptance or audit closure.
@@ -36,17 +36,17 @@ The client, shared UI and these design documents were unchanged on
 
 | Before | Desktop | Compact | What draws the eye |
 | --- | --- | --- | --- |
-| Library | [1280 × 800](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/library-1280x800.png) | [400 × 844](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/library-400x844.png) | Nested light frames, long heading rule, corner brackets and a large orange setup link. The disabled Project explanation is faint and shortened on desktop. |
-| Board | [1280 × 800](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/board-1280x800.png) | [400 × 844](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/board-400x844.png) | Two equal orange actions compete with each other. Light edges, tab hatching and a line above the timestamp divide an otherwise simple empty state. |
+| Library | [1280 x 800](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/library-1280x800.png) | [400 x 844](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/library-400x844.png) | Nested light frames, long heading rule, corner brackets and a large orange setup link. The disabled Project explanation is faint and shortened on desktop. |
+| Board | [1280 x 800](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/board-1280x800.png) | [400 x 844](https://github.com/guilhermebmichelin-create/fruitboard/blob/795c15c446f9fa05bc058f6ffe149bdb301e184a/docs/review/visual-captures/pr565-nav-fix-capture-20261217/board-400x844.png) | Two equal orange actions compete with each other. Light edges, tab hatching and a line above the timestamp divide an otherwise simple empty state. |
 
-**“Remove all white lines” covers decorative lines, not focus indicators.**
+**"Remove all white lines" covers decorative lines, not focus indicators.**
 Keep the 3px keyboard outline and its 2px clearance. Remove decorative
 lines everywhere, including dark seams, tinted substitutes and details
 visible only on hover. The eye should find the heading, the next action
 and the current destination without following an outline.
 
-Use [§3.1 of the token specification](../../design/fruitboard-design-system-reference.md#31-surfaces-and-signals)
-and [§§4.3–4.4 for buttons and focus](../../design/fruitboard-design-system-reference.md#43-every-pressable-face).
+Use [Section 3.1 of the token specification](../../design/fruitboard-design-system-reference.md#31-surfaces-and-signals)
+and [Sections 4.3-4.4 for buttons and focus](../../design/fruitboard-design-system-reference.md#43-every-pressable-face).
 In every element, combine a quiet Teenage Engineering face, blueprint
 alignment of labels and readings, and wireframe 3D depth from the meeting
 of solid planes. A panel meets its inset, a card sits above its lane, a
@@ -60,7 +60,7 @@ The before column records the effective #562/#565 treatment in
 [client styles](../../../apps/client/src/styles.css), including late
 overrides. Numbers are CSS pixels at a 16px root. The four shared widths
 (`outline`, `standard`, `division`, `guide`) go from **1 / 1 / 0.5 / 0.5**
-to **0 / 0 / 0 / 0** for decoration. Use the named planes in §3.1.
+to **0 / 0 / 0 / 0** for decoration. Use the named planes in Section 3.1.
 
 | Surface | Before | After |
 | --- | --- | --- |
@@ -70,21 +70,21 @@ to **0 / 0 / 0 / 0** for decoration. Use the named planes in §3.1.
 | Screen heading, Home, section dividers, lists, tables, metadata, history and footer rules | 0.5px ink or seam, 1px `#353538`, dashed divisions and inset bars | 0px. Keep heading on plane 2 with a section gap below. Use 8px between rows, 12px between groups, aligned columns and a named heading instead of a line. Preserve structural grouping in markup. |
 | Panels, toolbars, empty/loading/error states, scan bar, Detail, Preferences, menus and dialogs | `#141416` or `#0b0b0d`, 1px ink or border and 0.5px masked joints | Group on `--panel #1a1a1d`, scan well and root rows `#0b0b0d`, floating surface `#202023`. No outline, bracket, corner tick or shadow. Keep error fill `#2a1512`, message `#ff8278` and named recovery. |
 | Library strips, project cards, Board lanes, editors and drops | Card `#141416` with 1px ink, Board 1px frame and 0.5px dashed lane division, list separators 1px, 2px hover inset | Cards `--card #202023`, lanes `#0b0b0d`, 12px gaps, 10px card radius. No edge. Use a filled stage block with name and count. Hover the row label area on plane 5. Show moving source on plane 3 and eligible destination on plane 5 with explicit release text. Keep controls on dark recesses. |
-| Primary buttons and links styled as actions | `--action #ff804d`, `#c34b1b` wall, `#ffab85` top → `#ffc8ad` on hover, ink sides | Ivory `#d6d6cf` → `#f0f0ea` → `#b9b9b0` at rest/hover/press. Dark legend, 8px cut, no outline. |
-| Secondary buttons, icon keys, rail, jumps, disclosures, chips, choices, paging, player and Board advance | `#202023` / `#45454b` / `#606067` prism, some inset or reverse hovers, 40% disabled | Slate `#686b75` → `#516f91` → `#9a9a94`, 4px cut. Shared selected `#b9b9b0` and disabled `#141416`. No reverse flash on advance. Use §§4.3–4.4 foregrounds and state precedence. |
-| Search including Explorer, selects, textareas, note and numeric editors, switch and validation | Inset or surface, 1px secondary → ink edge, some literal borders | No edge. Field and off track `#686b75`, field hover `#516f91`, text/placeholder and off thumb `#f0f0ea`. On track `#50daa0`, thumb `#141416`. Keep thumb position, label, native semantics and visible error text. |
+| Primary buttons and links styled as actions | `--action #ff804d`, `#c34b1b` wall, `#ffab85` top -> `#ffc8ad` on hover, ink sides | Ivory `#d6d6cf` -> `#f0f0ea` -> `#b9b9b0` at rest/hover/press. Dark legend, 8px cut, no outline. |
+| Secondary buttons, icon keys, rail, jumps, disclosures, chips, choices, paging, player and Board advance | `#202023` / `#45454b` / `#606067` prism, some inset or reverse hovers, 40% disabled | Slate `#686b75` -> `#516f91` -> `#9a9a94`, 4px cut. Shared selected `#b9b9b0` and disabled `#141416`. No reverse flash on advance. Use Sections 4.3-4.4 foregrounds and state precedence. |
+| Search including Explorer, selects, textareas, note and numeric editors, switch and validation | Inset or surface, 1px secondary -> ink edge, some literal borders | No edge. Field and off track `#686b75`, field hover `#516f91`, text/placeholder and off thumb `#f0f0ea`. On track `#50daa0`, thumb `#141416`. Keep thumb position, label, native semantics and visible error text. |
 | Tags, seals, status, scan and progress, Plugin usage, tempo, figures | 0.5px solid/dashed/open seals, 1px frames, track end caps, data guides | No decorative paint. Inset labels with explicit provenance, solid status shapes with text, spaced meter cells and inset tracks with numeric equivalents. Preserve real data, orange tempo reading with dark digits, icon strokes and meaningful status marks. No ornamental grids, scanlines, leaders or halos. |
-| All scrollbars, including main, compact shell, nested lists, dialogs and textareas | Native dark WebView2 track, bright thumb and arrows. No app color token | Native geometry and width. Use the scrollbar tokens in [§3.1 of the reference](../../design/fruitboard-design-system-reference.md#31-surfaces-and-signals): `--scroll-track`, `--scroll-thumb`, `--scroll-thumb-hover` and `--scroll-thumb-drag`. No track edge, divider, corner line or thumb stroke. Resting thumb to track 3.70:1. Keep scrolling, arrows and system fallback where styling is unavailable. |
+| All scrollbars, including main, compact shell, nested lists, dialogs and textareas | Native dark WebView2 track, bright thumb and arrows. No app color token | Native geometry and width. Use the scrollbar tokens in [Section 3.1 of the reference](../../design/fruitboard-design-system-reference.md#31-surfaces-and-signals): `--scroll-track`, `--scroll-thumb`, `--scroll-thumb-hover` and `--scroll-thumb-drag`. No track edge, divider, corner line or thumb stroke. Resting thumb to track 3.70:1. Keep scrolling, arrows and system fallback where styling is unavailable. |
 | Keyboard, skip link, main, route headings, fields and drawing links | `--focus #9dceff`, 3px solid, 2px offset, inset main | Unchanged. Keep dark background on both sides of the indicator, never truncate it. System Highlight and native boundaries in forced colors. |
 
 Tab faces group the label and icon. Their dark perimeter carries no state
 or control information. The solid fin identifies a destination even at
 rest. Keep tab labels, painted icons and fin colors at full contrast.
 Use the filled dot plus `aria-current` as the persistent cue. Disabled
-Project has no fin, dot or motion. Use §4.4 disabled colors on both label
+Project has no fin, dot or motion. Use Section 4.4 disabled colors on both label
 and reason. Allow the complete reason to wrap below the label at **both**
 widths. Drop only optional subtitles. Keep #565's four desktop columns,
-compact 2 × 2 with `plugins` on one line at 400px and navigation reachable
+compact 2 x 2 with `plugins` on one line at 400px and navigation reachable
 without covering main. Reflow to fewer columns before any clipping under
 text enlargement. Apply this treatment to the existing routes. DS-2's six
 destinations and contextual Detail remain the separate navigation target.
@@ -107,7 +107,7 @@ names to convey priority. Preserve all available actions.
 ### Narrow Library decision
 
 **Separate overflow check. Removing strokes cannot fix missing text.**
-In the 400 × 844 print the hyphen in `FLP-` is inside the right padding.
+In the 400 x 844 print the hyphen in `FLP-` is inside the right padding.
 The bottom of the visible area cuts across the card while the vertical
 thumb is near the top. The desktop print and
 [LibraryPage](../../../apps/client/src/library/LibraryPage.tsx) contain
@@ -120,7 +120,7 @@ the continuation is reachable.
 On Luna capture the initial position and then scroll within main to show
 `named files.` through `published here.` and `manage scan roots`. Tab to
 the action and back. Verify the entire paragraph and focus ring are
-reachable without horizontal scroll or nav overlap at 400 × 844, 320px
+reachable without horizontal scroll or nav overlap at 400 x 844, 320px
 and 200% text. If any content remains inaccessible, fix wrapping/overflow
 separately in the layout. Allow the grid child to shrink to zero minimum
 inline size, wrap long tokens, let the card grow and remove local height
@@ -130,7 +130,7 @@ the sentence or shrink type to fit the first viewport.
 ### Acceptance for this revision
 
 - Compare the four exact empty states above plus the populated and failure
-  matrix in [§7](#7-luna-evidence-and-delivery-gates). Check all routes,
+  matrix in [Section 7](#7-luna-evidence-and-delivery-gates). Check all routes,
   hover, held, selected, focus, disabled, busy, error and drag. Inspect
   actual computed paint, including pseudo-elements, masks, inline SVG
   backgrounds and native scrollbar fallback. Fail any remaining decorative
@@ -241,7 +241,7 @@ on dark surfaces and switch to dark labels and glyphs on bright keys.
 
 | Current source and gap | Target treatment |
 | --- | --- |
-| `packages/ui/src/tokens.css:2-19,33-96`, CSS:46-108,169-328,348-375. Dark scheme, graphite plane, mint accent, soft navigation shadow, 12rem sidebar. | Use the opaque planes and placement rules in §3.1. Keep `color-scheme: dark`. |
+| `packages/ui/src/tokens.css:2-19,33-96`, CSS:46-108,169-328,348-375. Dark scheme, graphite plane, mint accent, soft navigation shadow, 12rem sidebar. | Use the opaque planes and placement rules in Section 3.1. Keep `color-scheme: dark`. |
 | CSS:94-145,175-318,1415-1524,4816-4859. Header sits outside main, narrow navigation follows the content visually and precedes it in the DOM. | Use the 4px grid, 26px enclosure, 14px bezel, 7px screen and 13px modules. Put the DS-8c wordmark and green `fb-01` suffix by real connection text and version. Use a section gap, left title, secondary metadata and trailing status. Keep one scrolling content area, 72rem cap and 44rem prose limit. |
 | `app/navigation.ts:13-70`, `app/router.tsx:29-62`, `app/FruitboardApp.tsx:119-164`. Home, Library, Board and Preferences only. Project borrows Board identity. | Use the six rectangular links and fin colors in §7.1 of the reference. Keep Detail contextual. Preserve startup choices and hash routing. Keep one set of focusable destinations. |
 | Library:1133-1155,1474-1486, `PluginExplorerPanel.tsx:13-69`. Explorer is a collapsed, root-scoped panel. Detail requires an ID. | Recommended mapping for the existing routes: Plugins opens the same Explorer expanded in a Library subview (e.g. `#/library?view=plugins`), focusing its heading. Reuse the selected root and snapshot, preserve the Library return entry, offer root selection or setup when absent. The Library jump uses this same path. Mark only Plugins current there. Project reopens the selected file and location. Until selection, show a disabled tab with “choose a project in library or board”. Never guess the first file. |
@@ -365,7 +365,7 @@ pseudo-elements at CSS:3467-3557 that would draw a second corner.
 Use the [surface migration](#surface-migration) and
 [action priority](#action-priority) for **all** controls, including
 compact keys and links styled as buttons. Measure the entire rendered
-label at the widest state. See §4.4 for the 56px plus label icon-key
+label at the widest state. See Section 4.4 for the 56px plus label icon-key
 budget and the independent 5px focus clearance.
 
 ### Share the project strip before styling the screens
@@ -454,7 +454,7 @@ Never display stale data from a different ID.
 | Source and gap | Target treatment and behavior to preserve |
 | --- | --- |
 | P Detail:142-179,262-310,365-405,452-551,632-805, CSS:3153-3306. Small separate panels, generic title and no return key. | Back, selected filename and permitted root-relative path, strip, position/stage, presence per location, manual progress, open actions, freshness, wrapping shortcuts. Keep the eligibility reason beside both open keys. Show stale Board/scan UTC times, partial coverage and retry. Keep loading, disconnected, missing ID, failed read and retained same-file refresh distinct. No guessed paths or prior file actions. |
-| P Detail:409-450,810-950,960-1156, CSS:3307-3310. No linked count destinations. The manual note uses an extracted badge class. | Keep Metadata, Versions, Dependencies, Tasks, Timeline in order. Use 16 × 20px section padding, aligned figure labels, 40px rows. Inside Metadata build **02a** orange tempo with 76px mono digits, 13px corners and no outline or shadow beside a shared fact group. Give manual stage, progress and note their own treatment and retry independent of analysis. |
+| P Detail:409-450,810-950,960-1156, CSS:3307-3310. No linked count destinations. The manual note uses an extracted badge class. | Keep Metadata, Versions, Dependencies, Tasks, Timeline in order. Use 16 x 20px section padding, aligned figure labels, 40px rows. Inside Metadata build **02a** orange tempo with 76px mono digits, 13px corners and no outline or shadow beside a shared fact group. Give manual stage, progress and note their own treatment and retry independent of analysis. |
 | P Detail:1061-1089,1241-1454 and `ProjectDetailsSections.tsx:99-168`. Saved groups are richer inline. | Reuse saved channels **02b**, patterns/notes **02c**, samples **02d** and plugins plus inserts **02e** under their relevant sections. Add shallow count links to 02b/02c/02e. Open the group, scroll and focus its heading without changing the route. Highlight both figure numbers on hover/focus. Use black figures for genuine data with real data marks, yellow figure numbers and a text equivalent. No fabricated pattern, chart or waveform. |
 | P Detail:1177-1238,1241-1454, CSS:3311-3343. “Versions” lists file locations and claims no pending suggestions. | Show the current location, full distinguishing relative path, presence and temporary selection explicitly. Remove unsupported suggestion claims. Separate unavailable, verified empty and populated dependencies. Show saved reference counts, provenance, basename and reference form, with explicit sample check/cancel/retry. Keep directories out of sample labels. |
 | P Detail:1456-1646, P `board/ProjectTaskChecklist.tsx:60-90,297-569`, P `board/usePagedTimeline.ts:28-103`, CSS:2626-2695,2843-2892,3344-3360. Shared controls inherit card styling. | Give checklist and history shared section rows. Pair only at ≥60.75rem of available Detail width when both fit. Stack tasks first otherwise. Preserve add/edit, reorder, completion, due date, delete confirmation, failed drafts and real summary. Keep newest-first journal/activity merge, edited marks, older-page retry and truncation. Show counts only after successful reads. |
@@ -529,8 +529,8 @@ drag is touch-only. Keep buttons and the selector usable by all inputs.
 | Source and gap | Target treatment and behavior to preserve |
 | --- | --- |
 | Board:969-1182,1320-1426, CSS:2448-2558,2894-2956. Page-specific toolbar, shortcuts and retry. | Keep labeled search/status at 2:1 when wide, then stage, tags, sort, direction and favorite controls. Wrap all fields. Put counts, clear, listed-only limit and freshness directly below. Preserve filtered miss, UTC precision, partial coverage, failed refresh and retry. Keep the delivered Board free of concept labels. |
-| Board:1180-1255, CSS:2069-2184,2252-2266. Separate thin lane boxes. | Space ranked inset lanes 12px apart. Keep a 12px solid stage block, two-digit position, ink name, mono exact total or listed/total. Use a 300px minimum for populated runs, 80px empty body for a drop target. Retain #488's 1/2/3/5 tracks at container widths below 24, then ≥24/36.25/60.75rem. This preserves the tested width budget over the sheet's generic viewport example. |
-| Board:1539-1763,1840-1935, CSS:2252-2369,2599-2788. Flat cards, six-pixel cells and local editors. | Use 10px radius, raised card plane, folded strip and 11px mono FL time. Use ten 8px progress cells with 2px gaps, no peak hold. Null gets “not set”, zero ten inactive cells, 43% four filled, 100% ten filled. Keep exact accessible percent, keyboard stage selector, progress validation, rating, priority, disposition, favorite and tags. |
+| Board:1180-1255, CSS:2069-2184,2252-2266. Separate thin lane boxes. | Space ranked inset lanes 12px apart. Keep a 12px solid stage block, two-digit position, ink name, mono exact total or listed/total. Use a 300px minimum for populated runs, 80px empty body for a drop target. Retain #488's 1/2/3/5 tracks at container widths below 24, then >=24/36.25/60.75rem. This preserves the tested width budget over the sheet's generic viewport example. |
+| Board:1539-1763,1840-1935, CSS:2252-2369,2599-2788. Flat cards, six-pixel cells and local editors. | Use 10px radius, raised card plane, folded strip and 11px mono FL time. Use ten 8px progress cells with 2px gaps, no peak hold. Null gets "not set", zero ten inactive cells, 43% four filled, 100% ten filled. Keep exact accessible percent, keyboard stage selector, progress validation, rating, priority, disposition, favorite and tags. |
 | P Board:1753-1830,1940-2074,2096-2460,2490-2521, P `board/TimelineSection.tsx:29-117`, CSS:2376-2447,2559-2598. Terminal cards expose two destinations. | Terminal or no successor gets one full-width `open project` with the initiating location and existing focus hook. Otherwise keep `advance to {actual next stage}` and a secondary project link. Preserve note, journal, revisions, tasks and history disclosures with shared shallow keys. Keep full-column drops, stationary counts, recessed source, filled destination with release text, rollback and bounded reread. |
 
 ### Releases and albums
@@ -575,9 +575,9 @@ identify specimens, independent of the six route indices.
 
 | Source and gap | Target treatment and behavior to preserve |
 | --- | --- |
-| `PluginExplorerPanel.tsx:28-69,102-135,148-226,229-274,294-360`, CSS:1665-1729. Text-only groups inside Library. | Use **04a · usage** from the selected root's saved groups. Keep search, refresh and coverage visible. For each group use a 150px name column, 18px inset track and 12.5px mono matching-entry count. Scale by the same root's current saved entry count, label the denominator, omit bars with no denominator. Cycle Library, action, presence and warning fills with matching counts. Stack name, bar and number on narrow screens. |
+| `PluginExplorerPanel.tsx:28-69,102-135,148-226,229-274,294-360`, CSS:1665-1729. Text-only groups inside Library. | Use **04a - usage** from the selected root's saved groups. Keep search, refresh and coverage visible. For each group use a 150px name column, 18px inset track and 12.5px mono matching-entry count. Scale by the same root's current saved entry count, label the denominator, omit bars with no denominator. Cycle Library, action, presence and warning fills with matching counts. Stack name, bar and number on narrow screens. |
 | Same Explorer and `ProjectPlugins.tsx:41-101`. Matching entries and reference totals differ. | Retain separate reference counts, saved class/vendor, unnamed references, coverage gaps, disclosure, inline inspection and incremental lists. Show distinct loading, disabled, empty, no matches, refresh failure and over-budget states. Never show partial totals on a limited response. No Phase 9 histogram. |
-| `app/pages.tsx:61-74`, `app/ScanRootsManager.tsx:241-308,316-485,490-534`, CSS:677-770. Independent root cards and bare checkbox. | Show Preferences inside the bezel with Back. Give each root one inset row, folder pictogram, name, 11.5px mono path/mode/status and a count only if known. Use a named 54 × 30px switch, 22px thumb, a single toggle per activation. Preserve rename, remove/keep, onboarding, local add and experimental virtual-drive explanation. Include §8.11's local-file safety note. |
+| `app/pages.tsx:61-74`, `app/ScanRootsManager.tsx:241-308,316-485,490-534`, CSS:677-770. Independent root cards and bare checkbox. | Show Preferences inside the bezel with Back. Give each root one inset row, folder pictogram, name, 11.5px mono path/mode/status and a count only if known. Use a named 54 x 30px switch, 22px thumb, a single toggle per activation. Preserve rename, remove/keep, onboarding, local add and experimental virtual-drive explanation. Include Section 8.11's local-file safety note. |
 | `app/StartupViewPreference.tsx:14-19,111-208`, `board/BoardSettings.tsx:182-209,427-493,526-573,580-724`, CSS:588-676,2807-2841. Plain select and ad hoc stage forms. | Use a single-choice startup field with the existing four values and explicit save. Use joined stage rows with rank, name, terminal status, reorder, rename, add, guarded delete and replacement. Retain loading, disconnected, retry, validation and confirmation states, with visible reasons and distinct labels. |
 
 **Pass.** Compare populated, expanded, busy, disabled, focused and failed
