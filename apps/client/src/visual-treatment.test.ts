@@ -71,3 +71,58 @@ describe("action key states", () => {
     key.remove();
   });
 });
+
+describe("forced-colors field boundaries", () => {
+  it.each([
+    ["input", "index-field"],
+    ["select", "preference-field"],
+    ["textarea", "index-field"],
+    ["input", "board-field"],
+    ["input", "plugin-explorer__search"],
+  ])("restores a visible system border on %s in %s", (tag, containerClass) => {
+    const container = document.createElement("div");
+    container.className = containerClass;
+    const field = document.createElement(tag);
+    container.append(field);
+    document.body.append(container);
+    const sheet = document.createElement("style");
+    sheet.textContent = css;
+    document.head.append(sheet);
+    const media = Array.from(sheet.sheet!.cssRules).filter(
+      (rule): rule is CSSMediaRule =>
+        "media" in rule &&
+        (rule as CSSMediaRule).media.mediaText === "(forced-colors: active)",
+    );
+    const matching = media
+      .flatMap((rule) => Array.from(rule.cssRules))
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          "selectorText" in rule &&
+          field.matches((rule as CSSStyleRule).selectorText),
+      );
+    expect(
+      matching.some(
+        (rule) => rule.style.border.toLowerCase() === "1px solid buttontext",
+      ),
+    ).toBe(true);
+    sheet.remove();
+    container.remove();
+  });
+});
+
+describe("project readout separators", () => {
+  it("uses transparent spacing instead of a painted divider", () => {
+    const styles = readFileSync(resolve(here, "styles.css"), "utf8");
+    const rules = [
+      ...styles.matchAll(
+        /(?:^|\n)\s*(?::where\([^\n]*\)\s+)?\.project-readouts\s*\{([^}]*)\}/g,
+      ),
+    ];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      expect(rule[1]).not.toMatch(
+        /gap:\s*1px|background:\s*var\(--color-border\)/,
+      );
+    }
+  });
+});

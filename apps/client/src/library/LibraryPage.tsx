@@ -2433,7 +2433,7 @@ function ScanStatusCard({
         ) : showRetry ? (
           <button
             aria-label={`retry scan ${name}`}
-            className="library-button library-button--primary"
+            className="library-button library-button--secondary"
             disabled={busy || !status.root.enabled || !runtimeAvailable}
             onClick={() => onRun("retry")}
             ref={(button) => {
@@ -2449,7 +2449,7 @@ function ScanStatusCard({
         ) : (
           <button
             aria-label={`scan now ${name}`}
-            className="library-button library-button--primary"
+            className="library-button library-button--secondary"
             disabled={busy || !canScan || !runtimeAvailable}
             onClick={() => onRun("scan-now")}
             ref={(button) => {

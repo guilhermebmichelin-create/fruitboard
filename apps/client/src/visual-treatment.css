@@ -383,3 +383,18 @@
   transition: none;
   transform: none;
 }
+
+/* Native control boundaries must remain visible when system colors replace fills. */
+@media (forced-colors: active) {
+  :root
+    body
+    :is(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+          [type="hidden"]
+        ),
+      select,
+      textarea
+    ) {
+    border: 1px solid ButtonText;
+  }
+}

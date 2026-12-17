@@ -762,6 +762,51 @@ describe("LibraryPage", () => {
     expect(screen.queryByRole("heading", { name: "RootA.flp" })).toBeNull();
   });
 
+  it("gives only the selected root primary scan or retry priority", async () => {
+    const user = userEvent.setup();
+    const archive = { ...rootB, displayName: "Archive" };
+    const extra = { ...rootB, id: "root-c", displayName: "Extra" };
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA, archive, extra],
+      initialStatuses: [
+        makeStatus(rootA, "failed", "job-a", "run-a", true),
+        makeStatus(archive),
+        makeStatus(extra, "failed", "job-c", "run-c", true),
+      ],
+    });
+    renderLibrary(adapter);
+    const selectedRetry = await screen.findByRole("button", {
+      name: "retry scan Projects",
+    });
+    expect(selectedRetry.classList.contains("library-button--primary")).toBe(
+      true,
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "scan now Archive" })
+        .classList.contains("library-button--secondary"),
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole("button", { name: "retry scan Extra" })
+        .classList.contains("library-button--secondary"),
+    ).toBe(true);
+
+    await user.selectOptions(screen.getByLabelText("scan root"), archive.id);
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole("button", { name: "scan now Archive" })
+          .classList.contains("library-button--primary"),
+      ).toBe(true);
+      expect(
+        screen
+          .getByRole("button", { name: "retry scan Projects" })
+          .classList.contains("library-button--secondary"),
+      ).toBe(true);
+    });
+  });
+
   it("keeps committed results separate while a fake scan runs and cancels", async () => {
     const user = userEvent.setup();
     const adapter = createFakeLibraryScanAdapter({
