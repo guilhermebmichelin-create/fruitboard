@@ -3088,6 +3088,55 @@
     inline-size: 100%;
   }
 
+  .board-card__note-history-toggle {
+    margin-block-start: var(--space-3);
+    inline-size: 100%;
+  }
+
+  .note-history {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+  }
+
+  .note-history__status {
+    margin: 0;
+  }
+
+  .note-history__title {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .note-history__body {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .note-history__preview,
+  .note-history__conflict,
+  .note-history__state {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width-standard) solid var(--color-border);
+    border-radius: var(--radius-small);
+  }
+
+  .note-history__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+  }
+
+  .project-detail-note-history {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+  }
+
   .board-hint {
     margin: 0;
     color: var(--color-text-muted);

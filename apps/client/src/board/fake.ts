@@ -3,6 +3,7 @@ import {
   BOARD_STAGE_NAME_MAX_LENGTH,
   JOURNAL_BODY_MAX_LENGTH,
   PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_HISTORY_PAGE_LIMIT,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
   PROJECT_TASK_NOTES_MAX_LENGTH,
   PROJECT_TASK_TITLE_MAX_LENGTH,
@@ -20,6 +21,8 @@ import {
   type JournalList,
   type JournalRevision,
   type ProjectNote,
+  type ProjectNoteHistory,
+  type ProjectNoteRevision,
   type ProjectTask,
   type TaskList,
 } from "./contracts";
@@ -42,6 +45,8 @@ export interface FakeBoardOptions {
   readonly freshness?: BoardFreshness;
   /** Seeded notes keyed by projectFileId; unlisted files start empty. */
   readonly notes?: Readonly<Record<string, { title: string; body: string }>>;
+  /** Per-read history page size for tests; defaults to the native 500 cap. */
+  readonly noteHistoryPageSize?: number;
   /** Seeded checklists keyed by projectFileId; unlisted files start empty. */
   readonly tasks?: Readonly<Record<string, readonly FakeTaskSeed[]>>;
   /** Pre-seeded per-project history, newest first. */
@@ -135,6 +140,8 @@ export function createFakeBoardAdapter(
     readonly deleteStage: number;
     readonly getProjectNote: number;
     readonly setProjectNote: number;
+    readonly getProjectNoteHistory: number;
+    readonly restoreProjectNoteRevision: number;
     readonly getJournal: number;
     readonly createJournalEntry: number;
     readonly updateJournalEntry: number;
@@ -164,12 +171,22 @@ export function createFakeBoardAdapter(
   const fixedCounts = options.counts;
   const fixedTotalProjects = options.totalProjects;
   const fixedTruncated = options.truncated;
-  const notes = new Map<string, ProjectNote>(
-    Object.entries(options.notes ?? {}).map(([projectFileId, note]) => [
-      projectFileId,
-      { projectFileId, ...note, updatedAtMs: 1_700_000_000_000 },
-    ]),
-  );
+  const noteHistoryPageSize =
+    options.noteHistoryPageSize ?? PROJECT_NOTE_HISTORY_PAGE_LIMIT;
+  const noteRevisions = new Map<string, ProjectNoteRevision[]>();
+  for (const [projectFileId, note] of Object.entries(options.notes ?? {})) {
+    noteRevisions.set(projectFileId, [
+      {
+        id: `note-revision-${projectFileId}-1`,
+        projectFileId,
+        revisionNumber: 1,
+        title: note.title.trim(),
+        body: note.body,
+        documentVersion: 1,
+        createdAtMs: 1_700_000_000_000,
+      },
+    ]);
+  }
   const timelinePageSize = options.timelinePageSize ?? 50;
   const timelines = new Map<string, TimelineEvent[]>(
     Object.entries(options.timelines ?? {}).map(([fileId, events]) => [
@@ -219,6 +236,8 @@ export function createFakeBoardAdapter(
   let customStageCounter = 0;
   let getProjectNoteCalls = 0;
   let setProjectNoteCalls = 0;
+  let getProjectNoteHistoryCalls = 0;
+  let restoreProjectNoteRevisionCalls = 0;
   let noteStamp = 1_700_000_000_000;
   let getJournalCalls = 0;
   let createJournalEntryCalls = 0;
@@ -310,6 +329,52 @@ export function createFakeBoardAdapter(
   const hasNoteProject = (projectFileId: string): boolean =>
     projects.some((project) => project.projectFileId === projectFileId);
 
+  const currentNote = (
+    projectFileId: string,
+    revisionList: ProjectNoteRevision[],
+  ): ProjectNote => {
+    const latest = revisionList[revisionList.length - 1];
+    if (latest === undefined) {
+      return {
+        projectFileId,
+        title: "",
+        body: "",
+        updatedAtMs: null,
+        revisionNumber: 0,
+        documentVersion: 1,
+      };
+    }
+    return {
+      projectFileId,
+      title: latest.title,
+      body: latest.body,
+      updatedAtMs: latest.createdAtMs,
+      revisionNumber: latest.revisionNumber,
+      documentVersion: latest.documentVersion,
+    };
+  };
+
+  const appendNoteRevision = (
+    projectFileId: string,
+    revisionList: ProjectNoteRevision[],
+    title: string,
+    body: string,
+  ): ProjectNote => {
+    noteStamp += 1_000;
+    const previous = revisionList[revisionList.length - 1];
+    const revisionNumber = (previous?.revisionNumber ?? 0) + 1;
+    revisionList.push({
+      id: `note-revision-${projectFileId}-${revisionNumber}`,
+      projectFileId,
+      revisionNumber,
+      title,
+      body,
+      documentVersion: 1,
+      createdAtMs: noteStamp,
+    });
+    return currentNote(projectFileId, revisionList);
+  };
+
   return {
     calls: {
       get getBoard() {
@@ -338,6 +403,12 @@ export function createFakeBoardAdapter(
       },
       get setProjectNote() {
         return setProjectNoteCalls;
+      },
+      get getProjectNoteHistory() {
+        return getProjectNoteHistoryCalls;
+      },
+      get restoreProjectNoteRevision() {
+        return restoreProjectNoteRevisionCalls;
       },
       get getJournal() {
         return getJournalCalls;
@@ -649,50 +720,129 @@ export function createFakeBoardAdapter(
       await Promise.resolve();
       getProjectNoteCalls += 1;
       if (!hasNoteProject(projectFileId)) {
-        const { LibraryAdapterError } = await import("../library/contracts");
-        throw new LibraryAdapterError("not_found");
+        return await fakeAdapterError("not_found");
       }
-      return (
-        notes.get(projectFileId) ?? {
-          projectFileId,
-          title: "",
-          body: "",
-          updatedAtMs: null,
-        }
-      );
+      return currentNote(projectFileId, noteRevisions.get(projectFileId) ?? []);
     },
-    async setProjectNote(projectFileId: string, title: string, body: string) {
+    async setProjectNote(
+      projectFileId: string,
+      title: string,
+      body: string,
+      baseRevision: number,
+    ) {
       await Promise.resolve();
       setProjectNoteCalls += 1;
+      if (!hasNoteProject(projectFileId)) {
+        return await fakeAdapterError("not_found");
+      }
       if (
-        !hasNoteProject(projectFileId) ||
         title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
-        body.length > PROJECT_NOTE_BODY_MAX_LENGTH
+        body.length > PROJECT_NOTE_BODY_MAX_LENGTH ||
+        !Number.isSafeInteger(baseRevision) ||
+        baseRevision < 0
       ) {
-        const { LibraryAdapterError } = await import("../library/contracts");
-        throw new LibraryAdapterError(
-          hasNoteProject(projectFileId) ? "internal" : "not_found",
-        );
+        return await fakeAdapterError("internal");
+      }
+      const revisionList = noteRevisions.get(projectFileId) ?? [];
+      const latest = currentNote(projectFileId, revisionList);
+      if (baseRevision !== latest.revisionNumber) {
+        return await fakeAdapterError("conflict");
       }
       const trimmedTitle = title.trim();
-      if (trimmedTitle === "" && body.trim() === "") {
-        notes.delete(projectFileId);
-        return {
-          projectFileId,
-          title: "",
-          body: "",
-          updatedAtMs: null,
-        } satisfies ProjectNote;
+      const isClear = trimmedTitle === "" && body.trim() === "";
+      const nextTitle = isClear ? "" : trimmedTitle;
+      const nextBody = isClear ? "" : body;
+      if (latest.title === nextTitle && latest.body === nextBody) {
+        return latest;
       }
-      noteStamp += 1_000;
-      const saved: ProjectNote = {
+      if (!noteRevisions.has(projectFileId)) {
+        noteRevisions.set(projectFileId, revisionList);
+      }
+      return appendNoteRevision(
         projectFileId,
-        title: trimmedTitle,
-        body,
-        updatedAtMs: noteStamp,
+        revisionList,
+        nextTitle,
+        nextBody,
+      );
+    },
+    async getProjectNoteHistory(
+      projectFileId: string,
+      beforeRevision?: number,
+    ): Promise<ProjectNoteHistory> {
+      await Promise.resolve();
+      getProjectNoteHistoryCalls += 1;
+      if (!hasNoteProject(projectFileId)) {
+        return await fakeAdapterError("not_found");
+      }
+      if (
+        beforeRevision !== undefined &&
+        (!Number.isSafeInteger(beforeRevision) || beforeRevision < 1)
+      ) {
+        return await fakeAdapterError("internal");
+      }
+      const all = noteRevisions.get(projectFileId) ?? [];
+      const filtered = [...all]
+        .sort((left, right) => right.revisionNumber - left.revisionNumber)
+        .filter(
+          (revision) =>
+            beforeRevision === undefined ||
+            revision.revisionNumber < beforeRevision,
+        );
+      const revisions = filtered
+        .slice(0, noteHistoryPageSize)
+        .map((revision) => ({ ...revision }));
+      const hasMore = filtered.length > revisions.length;
+      return {
+        note: currentNote(projectFileId, all),
+        revisions,
+        totalRevisions: all.length,
+        hasMore,
+        nextBeforeRevision: hasMore
+          ? (revisions[revisions.length - 1]?.revisionNumber ?? null)
+          : null,
       };
-      notes.set(projectFileId, saved);
-      return saved;
+    },
+    async restoreProjectNoteRevision(
+      projectFileId: string,
+      revisionNumber: number,
+      baseRevision: number,
+    ): Promise<ProjectNote> {
+      await Promise.resolve();
+      restoreProjectNoteRevisionCalls += 1;
+      if (!hasNoteProject(projectFileId)) {
+        return await fakeAdapterError("not_found");
+      }
+      if (
+        !Number.isSafeInteger(revisionNumber) ||
+        revisionNumber < 1 ||
+        !Number.isSafeInteger(baseRevision) ||
+        baseRevision < 0
+      ) {
+        return await fakeAdapterError("internal");
+      }
+      const revisionList = noteRevisions.get(projectFileId) ?? [];
+      const latest = currentNote(projectFileId, revisionList);
+      if (baseRevision !== latest.revisionNumber) {
+        return await fakeAdapterError("conflict");
+      }
+      const target = revisionList.find(
+        (revision) => revision.revisionNumber === revisionNumber,
+      );
+      if (target === undefined) {
+        return await fakeAdapterError("not_found");
+      }
+      if (latest.title === target.title && latest.body === target.body) {
+        return latest;
+      }
+      if (!noteRevisions.has(projectFileId)) {
+        noteRevisions.set(projectFileId, revisionList);
+      }
+      return appendNoteRevision(
+        projectFileId,
+        revisionList,
+        target.title,
+        target.body,
+      );
     },
     async getJournal(projectFileId: string): Promise<JournalList> {
       await Promise.resolve();

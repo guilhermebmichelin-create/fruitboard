@@ -608,8 +608,20 @@ describe("BoardPage", () => {
         throw new LibraryAdapterError("unavailable");
       },
       getProjectNote: (projectFileId) => base.getProjectNote(projectFileId),
-      setProjectNote: (projectFileId, title, body) =>
-        base.setProjectNote(projectFileId, title, body),
+      setProjectNote: (projectFileId, title, body, baseRevision) =>
+        base.setProjectNote(projectFileId, title, body, baseRevision),
+      getProjectNoteHistory: (projectFileId, beforeRevision) =>
+        base.getProjectNoteHistory(projectFileId, beforeRevision),
+      restoreProjectNoteRevision: (
+        projectFileId,
+        revisionNumber,
+        baseRevision,
+      ) =>
+        base.restoreProjectNoteRevision(
+          projectFileId,
+          revisionNumber,
+          baseRevision,
+        ),
       setFields: (projectFileId, patch) => base.setFields(projectFileId, patch),
       setTags: (projectFileId, tags) => base.setTags(projectFileId, tags),
     };
@@ -756,6 +768,12 @@ describe("BoardPage", () => {
         return Promise.reject(new Error("not used"));
       },
       setProjectNote() {
+        return Promise.reject(new Error("not used"));
+      },
+      getProjectNoteHistory() {
+        return Promise.reject(new Error("not used"));
+      },
+      restoreProjectNoteRevision() {
         return Promise.reject(new Error("not used"));
       },
       getJournal() {
@@ -1292,12 +1310,16 @@ describe("BoardPage", () => {
     await user.clear(screen.getByLabelText("note body"));
     await user.click(screen.getByRole("button", { name: "save note" }));
     expect(await screen.findByText("note cleared.")).toBeTruthy();
-    expect(await adapter.getProjectNote("song-b")).toEqual({
+    const clearedNote = await adapter.getProjectNote("song-b");
+    expect(clearedNote).toMatchObject({
       projectFileId: "song-b",
       title: "",
       body: "",
-      updatedAtMs: null,
+      revisionNumber: 2,
+      documentVersion: 1,
     });
+    expect(clearedNote.updatedAtMs).not.toBeNull();
+    expect(screen.getByText(/this note is cleared/)).toBeTruthy();
   });
 
   it("shows a load error with retry and keeps the draft on a save error", async () => {
@@ -1334,6 +1356,362 @@ describe("BoardPage", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("note body").value).toBe(
       "Draft text",
     );
+  });
+
+  it("shows dated note history from a cleared empty editor and restores a revision as new", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-note",
+          fileName: "Note Song.flp",
+          relativePath: "Note Song.flp",
+        }),
+      ],
+      notes: {
+        "song-note": { title: "Bassline ideas", body: "First draft." },
+      },
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Note Song.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const heading = await screen.findByLabelText("note heading");
+    const body = screen.getByLabelText("note body");
+    expect((heading as HTMLInputElement).value).toBe("Bassline ideas");
+
+    await user.clear(body);
+    await user.type(body, "Second draft.");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
+
+    await user.clear(heading);
+    await user.clear(body);
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note cleared.")).toBeTruthy();
+    expect(screen.getByText(/this note is cleared/)).toBeTruthy();
+
+    const noteSection = screen.getByRole("region", {
+      name: "project note for Note Song.flp",
+    });
+    // History stays reachable from the empty cleared editor.
+    const historyToggle = within(noteSection).getByRole("button", {
+      name: "note history",
+    });
+    expect(historyToggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(historyToggle);
+    expect(historyToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      await within(noteSection).findByText("showing 3 of 3 saved versions."),
+    ).toBeTruthy();
+    expect(
+      within(noteSection).getByText(
+        /revision 3 · saved 2023-11-14 · cleared · current/,
+      ),
+    ).toBeTruthy();
+
+    await user.click(
+      within(noteSection).getByRole("button", { name: "preview revision 1" }),
+    );
+    const preview = within(noteSection).getByRole("region", {
+      name: "preview of revision 1",
+    });
+    expect(within(preview).getByText("Bassline ideas")).toBeTruthy();
+    expect(within(preview).getByText("First draft.")).toBeTruthy();
+    expect(within(preview).queryByRole("textbox")).toBeNull();
+    await user.click(
+      within(preview).getByRole("button", { name: "restore as new revision" }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        "revision 1 restored as revision 4.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(noteSection).getByLabelText<HTMLInputElement>("note heading")
+        .value,
+    ).toBe("Bassline ideas");
+    expect(
+      within(noteSection).getByLabelText<HTMLTextAreaElement>("note body")
+        .value,
+    ).toBe("First draft.");
+    expect(adapter.calls.restoreProjectNoteRevision).toBe(1);
+    expect(
+      await within(noteSection).findByText("showing 4 of 4 saved versions."),
+    ).toBeTruthy();
+    expect(await adapter.getProjectNote("song-note")).toMatchObject({
+      title: "Bassline ideas",
+      body: "First draft.",
+      revisionNumber: 4,
+      documentVersion: 1,
+    });
+
+    const results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+    view.unmount();
+  });
+
+  it("pages older note history and handles a stale restore explicitly", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-pages",
+          fileName: "Paged.flp",
+          relativePath: "Paged.flp",
+        }),
+      ],
+      notes: {
+        "song-pages": { title: "Version one", body: "First body." },
+      },
+      noteHistoryPageSize: 2,
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Paged.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const heading = await screen.findByLabelText("note heading");
+    await user.clear(heading);
+    await user.type(heading, "Version two");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
+    await user.clear(heading);
+    await user.type(heading, "Version three");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
+
+    const noteSection = screen.getByRole("region", {
+      name: "project note for Paged.flp",
+    });
+    await user.click(
+      within(noteSection).getByRole("button", { name: "note history" }),
+    );
+    expect(
+      await within(noteSection).findByText("showing 2 of 3 saved versions."),
+    ).toBeTruthy();
+    await user.click(
+      within(noteSection).getByRole("button", { name: "load older versions" }),
+    );
+    expect(
+      await within(noteSection).findByText("showing 3 of 3 saved versions."),
+    ).toBeTruthy();
+    expect(
+      within(noteSection).queryByRole("button", {
+        name: "load older versions",
+      }),
+    ).toBeNull();
+    await user.click(
+      within(noteSection).getByRole("button", { name: "preview revision 1" }),
+    );
+
+    // Another writer saves over revision 3 before the restore is attempted.
+    await adapter.setProjectNote(
+      "song-pages",
+      "Competing work",
+      "Latest work.",
+      3,
+    );
+    await user.click(
+      within(noteSection).getByRole("button", {
+        name: "restore as new revision",
+      }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        /this note changed since this history was loaded/,
+      ),
+    ).toBeTruthy();
+    expect(within(noteSection).getByText("Competing work")).toBeTruthy();
+    expect(within(noteSection).getByText("Latest work.")).toBeTruthy();
+    expect((await adapter.getProjectNote("song-pages")).revisionNumber).toBe(4);
+    expect(adapter.calls.restoreProjectNoteRevision).toBe(1);
+
+    await user.click(
+      within(noteSection).getByRole("button", {
+        name: "restore revision 1 onto latest",
+      }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        "revision 1 restored as revision 5.",
+      ),
+    ).toBeTruthy();
+    expect(await adapter.getProjectNote("song-pages")).toMatchObject({
+      title: "Version one",
+      body: "First body.",
+      revisionNumber: 5,
+    });
+    expect(adapter.calls.restoreProjectNoteRevision).toBe(2);
+  });
+
+  it("keeps a stale draft local, then re-applies or reloads the latest saved version", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-stale",
+          fileName: "Stale.flp",
+          relativePath: "Stale.flp",
+        }),
+      ],
+      notes: {
+        "song-stale": { title: "Saved", body: "Base body" },
+      },
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Stale.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const heading = await screen.findByLabelText("note heading");
+    const body = screen.getByLabelText("note body");
+
+    await adapter.setProjectNote(
+      "song-stale",
+      "Other work",
+      "Newer saved body",
+      1,
+    );
+    await user.clear(body);
+    await user.type(body, "My local draft.");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(
+      await screen.findByText(/this note changed since you loaded it/),
+    ).toBeTruthy();
+    expect((body as HTMLTextAreaElement).value).toBe("My local draft.");
+    expect(screen.getByText("Other work")).toBeTruthy();
+    expect(screen.getByText("Newer saved body")).toBeTruthy();
+    expect((await adapter.getProjectNote("song-stale")).revisionNumber).toBe(2);
+
+    await user.click(
+      screen.getByRole("button", { name: "reapply my draft to latest" }),
+    );
+    expect(
+      await screen.findByText(
+        "your draft is ready to save again on the latest version.",
+      ),
+    ).toBeTruthy();
+    expect((body as HTMLTextAreaElement).value).toBe("My local draft.");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
+    expect(await adapter.getProjectNote("song-stale")).toMatchObject({
+      title: "Saved",
+      body: "My local draft.",
+      revisionNumber: 3,
+    });
+
+    await adapter.setProjectNote("song-stale", "Third party", "Even newer", 3);
+    await user.clear(body);
+    await user.type(body, "Second local draft");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(
+      await screen.findByText(/this note changed since you loaded it/),
+    ).toBeTruthy();
+    expect((body as HTMLTextAreaElement).value).toBe("Second local draft");
+    expect((await adapter.getProjectNote("song-stale")).revisionNumber).toBe(4);
+
+    const results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+
+    await user.click(
+      screen.getByRole("button", { name: "reload latest saved version" }),
+    );
+    expect(
+      await screen.findByText("latest saved version loaded."),
+    ).toBeTruthy();
+    expect((heading as HTMLInputElement).value).toBe("Third party");
+    expect((body as HTMLTextAreaElement).value).toBe("Even newer");
+    expect((await adapter.getProjectNote("song-stale")).revisionNumber).toBe(4);
+    view.unmount();
+  });
+
+  it("keeps the draft when the latest saved version cannot be loaded after a conflict", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-offline",
+          fileName: "Offline.flp",
+          relativePath: "Offline.flp",
+        }),
+      ],
+      notes: {
+        "song-offline": { title: "Saved", body: "Base body" },
+      },
+    });
+    const originalGet = adapter.getProjectNote.bind(adapter);
+    let failLatest = false;
+    adapter.getProjectNote = async (projectFileId: string) => {
+      if (failLatest) throw new Error("offline");
+      return originalGet(projectFileId);
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Offline.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const body = await screen.findByLabelText("note body");
+    await adapter.setProjectNote(
+      "song-offline",
+      "Competing",
+      "Saved elsewhere",
+      1,
+    );
+    await user.clear(body);
+    await user.type(body, "Keep this draft");
+    failLatest = true;
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(
+      await screen.findByText(
+        "the latest saved version could not be loaded. your draft is still here.",
+      ),
+    ).toBeTruthy();
+    expect((body as HTMLTextAreaElement).value).toBe("Keep this draft");
+    failLatest = false;
+    await user.click(
+      screen.getByRole("button", { name: "load latest saved version" }),
+    );
+    expect(await screen.findByText("Competing")).toBeTruthy();
+    expect(screen.getByText("Saved elsewhere")).toBeTruthy();
+    expect((body as HTMLTextAreaElement).value).toBe("Keep this draft");
+  });
+
+  it("shows a note history load error with retry and empty history", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-history-error",
+          fileName: "History.flp",
+          relativePath: "History.flp",
+        }),
+      ],
+    });
+    const originalHistory = adapter.getProjectNoteHistory.bind(adapter);
+    let attempts = 0;
+    adapter.getProjectNoteHistory = async (projectFileId, beforeRevision) => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("history failed");
+      return originalHistory(projectFileId, beforeRevision);
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "History.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const noteSection = await screen.findByRole("region", {
+      name: "project note for History.flp",
+    });
+    await user.click(
+      within(noteSection).getByRole("button", { name: "note history" }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        "the note history could not be loaded.",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      within(noteSection).getByRole("button", { name: "try again" }),
+    );
+    expect(
+      await within(noteSection).findByText("no saved versions yet."),
+    ).toBeTruthy();
   });
 
   it("adds a journal entry, edits it, and shows the revision history", async () => {
@@ -2696,6 +3074,8 @@ describe("BoardPage", () => {
       setTags: () => Promise.reject(new Error("not used")),
       getProjectNote: () => Promise.reject(new Error("not used")),
       setProjectNote: () => Promise.reject(new Error("not used")),
+      getProjectNoteHistory: () => Promise.reject(new Error("not used")),
+      restoreProjectNoteRevision: () => Promise.reject(new Error("not used")),
       getJournal: () => Promise.reject(new Error("not used")),
       createJournalEntry: () => Promise.reject(new Error("not used")),
       updateJournalEntry: () => Promise.reject(new Error("not used")),
@@ -2780,6 +3160,8 @@ describe("BoardPage", () => {
       setTags: () => Promise.reject(new Error("not used")),
       getProjectNote: () => Promise.reject(new Error("not used")),
       setProjectNote: () => Promise.reject(new Error("not used")),
+      getProjectNoteHistory: () => Promise.reject(new Error("not used")),
+      restoreProjectNoteRevision: () => Promise.reject(new Error("not used")),
       getJournal: () => Promise.reject(new Error("not used")),
       createJournalEntry: () => Promise.reject(new Error("not used")),
       updateJournalEntry: () => Promise.reject(new Error("not used")),

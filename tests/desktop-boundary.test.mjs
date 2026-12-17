@@ -178,6 +178,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-set-board-progress",
     "allow-get-project-note",
     "allow-set-project-note",
+    "allow-get-project-note-history",
+    "allow-restore-project-note-revision",
     "allow-get-journal",
     "allow-create-journal-entry",
     "allow-update-journal-entry",
@@ -311,6 +313,8 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "delete_board_stage",
     "get_project_note",
     "set_project_note",
+    "get_project_note_history",
+    "restore_project_note_revision",
     "get_journal",
     "create_journal_entry",
     "update_journal_entry",
@@ -333,6 +337,33 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
       boardPermission,
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
+  }
+  for (const newPermission of [
+    "allow-get-project-note-history",
+    "allow-restore-project-note-revision",
+  ]) {
+    assert.match(
+      boardPermission,
+      new RegExp(`identifier = "${newPermission}"`),
+    );
+  }
+  const nativeBoardAdapter = readRootFile("apps/client/src/board/native.ts");
+  const nativeBoardCommands = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/board.rs",
+  );
+  const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  for (const command of [
+    "get_project_note_history",
+    "restore_project_note_revision",
+  ]) {
+    assert.match(
+      nativeBoardCommands,
+      new RegExp(`commands\\.execute\\("${command}"`),
+    );
+    assert.match(nativeHost, new RegExp(`fn ${command}\\(`));
+    assert.match(nativeHost, new RegExp(`handle_${command}\\(`));
+    assert.match(nativeHost, new RegExp(`\\b${command},`));
+    assert.match(nativeBoardAdapter, new RegExp(`"${command}"`));
   }
   assert.doesNotMatch(
     samplePermission,

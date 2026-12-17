@@ -217,17 +217,47 @@ export interface BoardData {
 /** Bounds mirror the storage writer and the desktop command (migration 014). */
 export const PROJECT_NOTE_TITLE_MAX_LENGTH = 200;
 export const PROJECT_NOTE_BODY_MAX_LENGTH = 20_000;
+/**
+ * Per-read page ceiling for note revision history (migration 026). This is
+ * never a cap on accessible history: older pages stay reachable through
+ * `getProjectNoteHistory(projectFileId, beforeRevision)`.
+ */
+export const PROJECT_NOTE_HISTORY_PAGE_LIMIT = 500;
 
 /**
- * The one persistent structured note for a project file: a heading
- * (`title`) plus body text. `updatedAtMs` is null exactly when no note is
- * stored (never saved, or cleared by saving a blank heading and body).
+ * The current structured note for a project file: a heading (`title`) plus
+ * body text and its latest revision metadata. `revisionNumber` is 0 exactly
+ * when the note was never saved (`updatedAtMs` null). A cleared note keeps
+ * its clear revision: empty title/body with `revisionNumber >= 1` and a
+ * non-null `updatedAtMs`.
  */
 export interface ProjectNote {
   readonly projectFileId: string;
   readonly title: string;
   readonly body: string;
   readonly updatedAtMs: number | null;
+  readonly revisionNumber: number;
+  readonly documentVersion: number;
+}
+
+/** One immutable full snapshot in a project note's revision history. */
+export interface ProjectNoteRevision {
+  readonly id: string;
+  readonly projectFileId: string;
+  readonly revisionNumber: number;
+  readonly title: string;
+  readonly body: string;
+  readonly documentVersion: number;
+  readonly createdAtMs: number;
+}
+
+/** One newest-first page of note revision history with the exact total. */
+export interface ProjectNoteHistory {
+  readonly note: ProjectNote;
+  readonly revisions: readonly ProjectNoteRevision[];
+  readonly totalRevisions: number;
+  readonly hasMore: boolean;
+  readonly nextBeforeRevision: number | null;
 }
 
 /**
@@ -261,6 +291,18 @@ export interface BoardAdapter {
     projectFileId: string,
     title: string,
     body: string,
+    baseRevision: number,
+  ): Promise<ProjectNote>;
+  /** Reads one newest-first history page; `beforeRevision` pages older. */
+  getProjectNoteHistory(
+    projectFileId: string,
+    beforeRevision?: number,
+  ): Promise<ProjectNoteHistory>;
+  /** Restores a snapshot by appending a new revision after checking base. */
+  restoreProjectNoteRevision(
+    projectFileId: string,
+    revisionNumber: number,
+    baseRevision: number,
   ): Promise<ProjectNote>;
   getJournal(projectFileId: string): Promise<JournalList>;
   createJournalEntry(
@@ -502,26 +544,125 @@ export function parseBoardProject(value: unknown): BoardProject {
   };
 }
 
+const isSafeNonNegativeInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isNoteTitle = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length <= PROJECT_NOTE_TITLE_MAX_LENGTH &&
+  !value.includes("\0");
+
+const isNoteBody = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length <= PROJECT_NOTE_BODY_MAX_LENGTH &&
+  !value.includes("\0");
+
 export function parseProjectNote(value: unknown): ProjectNote {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
   const projectFileId = value["projectFileId"];
   const title = value["title"];
   const body = value["body"];
   const updatedAtMs = value["updatedAtMs"];
+  const revisionNumber = value["revisionNumber"];
+  const documentVersion = value["documentVersion"];
   if (
     !isNonEmptyString(projectFileId) ||
-    typeof title !== "string" ||
-    title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
-    typeof body !== "string" ||
-    body.length > PROJECT_NOTE_BODY_MAX_LENGTH ||
-    (updatedAtMs !== null &&
-      (typeof updatedAtMs !== "number" ||
-        !Number.isSafeInteger(updatedAtMs) ||
-        updatedAtMs < 0))
+    !isNoteTitle(title) ||
+    !isNoteBody(body) ||
+    !isSafeNonNegativeInteger(revisionNumber) ||
+    documentVersion !== 1 ||
+    (updatedAtMs !== null && !isSafeNonNegativeInteger(updatedAtMs)) ||
+    (revisionNumber === 0 && updatedAtMs !== null) ||
+    (revisionNumber > 0 && updatedAtMs === null)
   ) {
     throw new BoardAdapterError("internal");
   }
-  return { projectFileId, title, body, updatedAtMs };
+  return {
+    projectFileId,
+    title,
+    body,
+    updatedAtMs,
+    revisionNumber,
+    documentVersion,
+  };
+}
+
+export function parseProjectNoteRevision(value: unknown): ProjectNoteRevision {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const {
+    id,
+    projectFileId,
+    revisionNumber,
+    title,
+    body,
+    documentVersion,
+    createdAtMs,
+  } = value;
+  if (
+    !isNonEmptyString(id) ||
+    !isNonEmptyString(projectFileId) ||
+    !isSafeNonNegativeInteger(revisionNumber) ||
+    revisionNumber < 1 ||
+    !isNoteTitle(title) ||
+    !isNoteBody(body) ||
+    documentVersion !== 1 ||
+    !isSafeNonNegativeInteger(createdAtMs)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    id,
+    projectFileId,
+    revisionNumber,
+    title,
+    body,
+    documentVersion,
+    createdAtMs,
+  };
+}
+
+export function parseProjectNoteHistory(value: unknown): ProjectNoteHistory {
+  if (!isRecord(value)) throw new BoardAdapterError("internal");
+  const { note, revisions, totalRevisions, hasMore, nextBeforeRevision } =
+    value;
+  if (
+    !Array.isArray(revisions) ||
+    !isSafeNonNegativeInteger(totalRevisions) ||
+    typeof hasMore !== "boolean" ||
+    (nextBeforeRevision !== null &&
+      (!isSafeNonNegativeInteger(nextBeforeRevision) || nextBeforeRevision < 1))
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const parsedNote = parseProjectNote(note);
+  const parsedRevisions = revisions.map(parseProjectNoteRevision);
+  if (
+    parsedRevisions.length > totalRevisions ||
+    parsedRevisions.some(
+      (revision) =>
+        revision.projectFileId !== parsedNote.projectFileId ||
+        revision.revisionNumber > parsedNote.revisionNumber,
+    ) ||
+    parsedRevisions.some(
+      (revision, index) =>
+        index > 0 &&
+        parsedRevisions[index - 1]!.revisionNumber <= revision.revisionNumber,
+    ) ||
+    (hasMore
+      ? parsedRevisions.length === 0 ||
+        nextBeforeRevision !==
+          parsedRevisions[parsedRevisions.length - 1]!.revisionNumber
+      : nextBeforeRevision !== null)
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    note: parsedNote,
+    revisions: parsedRevisions,
+    totalRevisions,
+    hasMore,
+    nextBeforeRevision,
+  };
 }
 
 export function parseBoardStageCount(value: unknown): BoardStageCount {

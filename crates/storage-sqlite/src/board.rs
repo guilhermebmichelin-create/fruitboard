@@ -70,6 +70,11 @@ pub const MAX_PROJECT_NOTE_TITLE_CHARS: usize = 200;
 pub const MAX_PROJECT_NOTE_BODY_CHARS: usize = 20_000;
 /// Document version 1: plain-text heading (`title`) plus body, no markup.
 pub const PROJECT_NOTE_DOCUMENT_VERSION: i64 = 1;
+/// Per-read page ceiling for project note revision history. This bounds one
+/// response only; it is **not** a cap on stored or accessible history. Older
+/// pages stay reachable by passing the previous page's `next_before_revision`
+/// cursor, and every revision is retained for the life of the project file.
+pub const MAX_PROJECT_NOTE_REVISIONS_PER_READ: i64 = 500;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,11 +142,17 @@ pub struct BoardScanFreshness {
     pub total_roots: i64,
 }
 
-/// The one structured note for a project file (migration 014).
+/// The current structured note for a project file (migration 014, revision
+/// history in migration 026).
 ///
-/// `updated_at_ms` is `None` exactly when no note row exists: the caller
-/// gets an empty note for a known file so the UI can offer a fresh editor
-/// without a second "not found" flavour. An unknown file is `NotFound`.
+/// `revision_number` is `0` exactly when the note was never saved (no
+/// revision exists) and the latest revision number otherwise. A cleared note
+/// keeps its clear revision: it reads as empty title/body with
+/// `revision_number >= 1` and `updated_at_ms` set to the clear time. Thus
+/// "never saved" (`revision_number == 0`, `updated_at_ms == None`) and
+/// "cleared" (`revision_number >= 1`, empty content) stay distinguishable.
+/// `updated_at_ms` is the latest revision's save time. An unknown file is
+/// `NotFound`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectNote {
@@ -149,6 +160,8 @@ pub struct ProjectNote {
     pub title: String,
     pub body: String,
     pub updated_at_ms: Option<i64>,
+    pub revision_number: i64,
+    pub document_version: i64,
 }
 
 impl ProjectNote {
@@ -158,6 +171,8 @@ impl ProjectNote {
             title: String::new(),
             body: String::new(),
             updated_at_ms: None,
+            revision_number: 0,
+            document_version: PROJECT_NOTE_DOCUMENT_VERSION,
         }
     }
 
@@ -172,6 +187,38 @@ impl ProjectNote {
             format!("{title}\n\n{body}")
         }
     }
+}
+
+/// One immutable full snapshot of a project note (migration 026). Revision 1
+/// is the initial save (or the migration backfill of an existing note); every
+/// later content-changing save, clear, or restore appends the next number.
+/// `document_version` is stored with each snapshot so restore can convert a
+/// v1 plain-text body literally into a future v2 document without rewriting
+/// earlier snapshots.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectNoteRevision {
+    pub id: String,
+    pub project_file_id: String,
+    pub revision_number: i64,
+    pub title: String,
+    pub body: String,
+    pub document_version: i64,
+    pub created_at_ms: i64,
+}
+
+/// One newest-first page of project note revision history with the current
+/// note state and exact totals. `MAX_PROJECT_NOTE_REVISIONS_PER_READ` bounds
+/// only this page; `next_before_revision` continues to older pages so every
+/// retained revision stays reachable.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectNoteHistory {
+    pub note: ProjectNote,
+    pub revisions: Vec<ProjectNoteRevision>,
+    pub total_revisions: i64,
+    pub has_more: bool,
+    pub next_before_revision: Option<i64>,
 }
 
 /// Partial manual-field update. Every field is optional; at least one must
@@ -1193,15 +1240,51 @@ impl Database {
         })
     }
 
-    /// The persisted note for one project file, or an empty note when the
-    /// file is known but has none yet. Unknown files are `NotFound`, the
-    /// same fixed diagnostic the Board stage/progress writes use.
-    pub fn get_project_note(&self, project_file_id: &str) -> Result<ProjectNote> {
-        Self::require_project_file(&self.connection, project_file_id)?;
-        let row = self
-            .connection
+    fn project_note_revision_from_row(
+        row: &rusqlite::Row<'_>,
+    ) -> rusqlite::Result<ProjectNoteRevision> {
+        Ok(ProjectNoteRevision {
+            id: row.get(0)?,
+            project_file_id: row.get(1)?,
+            revision_number: row.get(2)?,
+            title: row.get(3)?,
+            body: row.get(4)?,
+            document_version: row.get(5)?,
+            created_at_ms: row.get(6)?,
+        })
+    }
+
+    /// Current note state derived from the latest revision snapshot and, for
+    /// populated notes, the matching `project_note` row. A missing revision
+    /// history means the note was never saved; a latest empty snapshot is a
+    /// saved cleared state and keeps its clear revision number and timestamp.
+    fn current_project_note(
+        connection: &rusqlite::Connection,
+        project_file_id: &str,
+    ) -> Result<ProjectNote> {
+        let latest = connection
             .query_row(
-                "SELECT title, body, updated_at_ms FROM project_note
+                "SELECT revision_number, document_version, created_at_ms
+                 FROM project_note_revision
+                 WHERE project_file_id = ?1
+                 ORDER BY revision_number DESC
+                 LIMIT 1",
+                [project_file_id],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, i64>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((revision_number, document_version, created_at_ms)) = latest else {
+            return Ok(ProjectNote::empty(project_file_id));
+        };
+        let current = connection
+            .query_row(
+                "SELECT title, body, document_version, updated_at_ms FROM project_note
                  WHERE project_file_id = ?1",
                 [project_file_id],
                 |row| {
@@ -1209,42 +1292,135 @@ impl Database {
                         row.get::<_, String>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
                     ))
                 },
             )
             .optional()?;
-        Ok(match row {
-            Some((title, body, updated_at_ms)) => ProjectNote {
+        Ok(match current {
+            Some((title, body, current_version, updated_at_ms)) => ProjectNote {
                 project_file_id: project_file_id.to_owned(),
                 title,
                 body,
                 updated_at_ms: Some(updated_at_ms),
+                revision_number,
+                document_version: current_version,
             },
-            None => ProjectNote::empty(project_file_id),
+            None => ProjectNote {
+                project_file_id: project_file_id.to_owned(),
+                title: String::new(),
+                body: String::new(),
+                updated_at_ms: Some(created_at_ms),
+                revision_number,
+                document_version,
+            },
         })
     }
 
-    /// Replace the note for one project file in one transaction.
+    fn append_project_note_revision(
+        transaction: &rusqlite::Transaction<'_>,
+        project_file_id: &str,
+        revision_number: i64,
+        title: &str,
+        body: &str,
+        document_version: i64,
+        created_at_ms: i64,
+    ) -> Result<()> {
+        let plain_text = ProjectNote::plain_text(title, body);
+        transaction.execute(
+            "INSERT INTO project_note_revision
+                 (id, project_file_id, revision_number, title, body, plain_text,
+                  document_version, created_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![
+                uuid::Uuid::now_v7().to_string(),
+                project_file_id,
+                revision_number,
+                title,
+                body,
+                plain_text,
+                document_version,
+                created_at_ms
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn write_project_note_current(
+        transaction: &rusqlite::Transaction<'_>,
+        project_file_id: &str,
+        title: &str,
+        body: &str,
+        document_version: i64,
+        updated_at_ms: i64,
+    ) -> Result<()> {
+        if title.is_empty() && body.trim().is_empty() {
+            // Clearing removes the current row and with it the derived
+            // `plain_text` search projection; the cleared snapshot remains
+            // appended in `project_note_revision`.
+            transaction.execute(
+                "DELETE FROM project_note WHERE project_file_id = ?1",
+                [project_file_id],
+            )?;
+            return Ok(());
+        }
+        let plain_text = ProjectNote::plain_text(title, body);
+        transaction.execute(
+            "INSERT INTO project_note
+                 (project_file_id, title, body, plain_text, document_version, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (project_file_id)
+             DO UPDATE SET title = excluded.title,
+                           body = excluded.body,
+                           plain_text = excluded.plain_text,
+                           document_version = excluded.document_version,
+                           updated_at_ms = excluded.updated_at_ms",
+            rusqlite::params![
+                project_file_id,
+                title,
+                body,
+                plain_text,
+                document_version,
+                updated_at_ms
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// The persisted note for one project file, or an empty note when the
+    /// file is known but has none yet. Unknown files are `NotFound`, the
+    /// same fixed diagnostic the Board stage/progress writes use.
+    pub fn get_project_note(&self, project_file_id: &str) -> Result<ProjectNote> {
+        Self::require_project_file(&self.connection, project_file_id)?;
+        Self::current_project_note(&self.connection, project_file_id)
+    }
+
+    /// Replace the note for one project file in one IMMEDIATE transaction,
+    /// checking `base_revision` against the latest stored revision first.
     ///
-    /// Saving a title and body that are both blank (after trimming) clears
-    /// the note: the row is deleted and the empty note is returned, so
-    /// "no note" and "cleared note" are the same durable state. Otherwise
-    /// the heading is stored trimmed, the body as written, the derived
-    /// plain text is rebuilt, and `updated_at_ms` (UTC Unix milliseconds,
-    /// supplied by the native caller) replaces the previous stamp. Rescans
-    /// publish the same `project_file` row and never write this table, so a
-    /// note survives rescans; deleting the file row cascades the note away.
+    /// A stale base revision is rejected atomically with `StaleRevision` and
+    /// changes nothing. Otherwise saving a title and body that are both blank
+    /// (after trimming) appends a cleared snapshot and deletes the current
+    /// row, removing the search projection while keeping the clear revision;
+    /// saving populated content stores the heading trimmed and the body as
+    /// written. An identical save appends nothing and returns the existing
+    /// state unchanged. Every changed save (including formatting-only body
+    /// changes) appends the next full snapshot. Rescans publish the same
+    /// `project_file` row and never write these tables; deleting the file row
+    /// cascades the note and all revisions away.
     pub fn set_project_note(
         &mut self,
         project_file_id: &str,
         title: &str,
         body: &str,
+        base_revision: i64,
         updated_at_ms: i64,
     ) -> Result<ProjectNote> {
         if title.contains('\0')
             || body.contains('\0')
             || title.chars().count() > MAX_PROJECT_NOTE_TITLE_CHARS
             || body.chars().count() > MAX_PROJECT_NOTE_BODY_CHARS
+            || base_revision < 0
             || updated_at_ms < 0
         {
             return Err(StorageError::Conflict);
@@ -1252,39 +1428,183 @@ impl Database {
         let title = title.trim();
         self.transaction(|transaction| {
             Self::require_project_file(transaction, project_file_id)?;
-            if title.is_empty() && body.trim().is_empty() {
-                transaction.execute(
-                    "DELETE FROM project_note WHERE project_file_id = ?1",
-                    [project_file_id],
-                )?;
-                return Ok(ProjectNote::empty(project_file_id));
+            let current = Self::current_project_note(transaction, project_file_id)?;
+            if base_revision != current.revision_number {
+                return Err(StorageError::StaleRevision);
             }
-            let plain_text = ProjectNote::plain_text(title, body);
-            transaction.execute(
-                "INSERT INTO project_note
-                     (project_file_id, title, body, plain_text, document_version, updated_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                 ON CONFLICT (project_file_id)
-                 DO UPDATE SET title = excluded.title,
-                               body = excluded.body,
-                               plain_text = excluded.plain_text,
-                               document_version = excluded.document_version,
-                               updated_at_ms = excluded.updated_at_ms",
-                rusqlite::params![
-                    project_file_id,
-                    title,
-                    body,
-                    plain_text,
-                    PROJECT_NOTE_DOCUMENT_VERSION,
-                    updated_at_ms
-                ],
+            let is_clear = title.is_empty() && body.trim().is_empty();
+            let next_title = if is_clear { "" } else { title };
+            let next_body = if is_clear { "" } else { body };
+            if current.title == next_title && current.body == next_body {
+                return Ok(current);
+            }
+            let next_number = current.revision_number + 1;
+            Self::append_project_note_revision(
+                transaction,
+                project_file_id,
+                next_number,
+                next_title,
+                next_body,
+                PROJECT_NOTE_DOCUMENT_VERSION,
+                updated_at_ms,
+            )?;
+            Self::write_project_note_current(
+                transaction,
+                project_file_id,
+                next_title,
+                next_body,
+                PROJECT_NOTE_DOCUMENT_VERSION,
+                updated_at_ms,
             )?;
             Ok(ProjectNote {
                 project_file_id: project_file_id.to_owned(),
-                title: title.to_owned(),
-                body: body.to_owned(),
+                title: next_title.to_owned(),
+                body: next_body.to_owned(),
                 updated_at_ms: Some(updated_at_ms),
+                revision_number: next_number,
+                document_version: PROJECT_NOTE_DOCUMENT_VERSION,
             })
+        })
+    }
+
+    /// Restore one stored revision snapshot by appending it as a new
+    /// revision; earlier snapshots are never rewritten.
+    ///
+    /// `base_revision` is checked against the latest revision first so a
+    /// stale restore is rejected atomically with `StaleRevision`. An unknown
+    /// revision for a known file is `RevisionNotFound`. Restoring content
+    /// identical to the current state is a no-op that appends nothing. A
+    /// restored v1 plain-text body is written literally (title trimmed, body
+    /// verbatim) in the current document version; the conversion boundary for
+    /// a future v2 document lives here so v1 snapshots stay literal.
+    pub fn restore_project_note_revision(
+        &mut self,
+        project_file_id: &str,
+        revision_number: i64,
+        base_revision: i64,
+        updated_at_ms: i64,
+    ) -> Result<ProjectNote> {
+        if revision_number < 1 || base_revision < 0 || updated_at_ms < 0 {
+            return Err(StorageError::Conflict);
+        }
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            let current = Self::current_project_note(transaction, project_file_id)?;
+            if base_revision != current.revision_number {
+                return Err(StorageError::StaleRevision);
+            }
+            let snapshot = transaction
+                .query_row(
+                    "SELECT title, body, document_version FROM project_note_revision
+                     WHERE project_file_id = ?1 AND revision_number = ?2",
+                    rusqlite::params![project_file_id, revision_number],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, i64>(2)?,
+                        ))
+                    },
+                )
+                .optional()?
+                .ok_or(StorageError::RevisionNotFound)?;
+            let (title, body, snapshot_version) = snapshot;
+            if snapshot_version < 1 {
+                return Err(StorageError::Conflict);
+            }
+            // Current document version 1 is plain text, so a v1 snapshot is
+            // restored literally and verbatim. When rich document v2 lands,
+            // this boundary converts a v1 snapshot into literal v2 text
+            // rather than interpreting markup; old snapshots stay untouched.
+            let restored_version = PROJECT_NOTE_DOCUMENT_VERSION;
+            let restored_title = title;
+            let restored_body = body;
+            if current.title == restored_title
+                && current.body == restored_body
+                && current.document_version == restored_version
+            {
+                return Ok(current);
+            }
+            let next_number = current.revision_number + 1;
+            Self::append_project_note_revision(
+                transaction,
+                project_file_id,
+                next_number,
+                &restored_title,
+                &restored_body,
+                restored_version,
+                updated_at_ms,
+            )?;
+            Self::write_project_note_current(
+                transaction,
+                project_file_id,
+                &restored_title,
+                &restored_body,
+                restored_version,
+                updated_at_ms,
+            )?;
+            Ok(ProjectNote {
+                project_file_id: project_file_id.to_owned(),
+                title: restored_title,
+                body: restored_body,
+                updated_at_ms: Some(updated_at_ms),
+                revision_number: next_number,
+                document_version: restored_version,
+            })
+        })
+    }
+
+    /// One newest-first page of note revision history with the current note
+    /// state and exact total. `before_revision` pages strictly older than
+    /// that revision number; `MAX_PROJECT_NOTE_REVISIONS_PER_READ` caps only
+    /// a single page, and `next_before_revision` continues until every
+    /// retained revision has been read. Unknown files are `NotFound`.
+    pub fn get_project_note_history(
+        &self,
+        project_file_id: &str,
+        before_revision: Option<i64>,
+    ) -> Result<ProjectNoteHistory> {
+        if before_revision.is_some_and(|before| before < 1) {
+            return Err(StorageError::Conflict);
+        }
+        Self::require_project_file(&self.connection, project_file_id)?;
+        let note = Self::current_project_note(&self.connection, project_file_id)?;
+        let total_revisions: i64 = self.connection.query_row(
+            "SELECT count(*) FROM project_note_revision WHERE project_file_id = ?1",
+            [project_file_id],
+            |row| row.get(0),
+        )?;
+        let mut statement = self.connection.prepare(
+            "SELECT id, project_file_id, revision_number, title, body,
+                    document_version, created_at_ms
+             FROM project_note_revision
+             WHERE project_file_id = ?1
+               AND (?2 IS NULL OR revision_number < ?2)
+             ORDER BY revision_number DESC
+             LIMIT ?3",
+        )?;
+        let page_limit = MAX_PROJECT_NOTE_REVISIONS_PER_READ + 1;
+        let mut revisions = statement
+            .query_map(
+                rusqlite::params![project_file_id, before_revision, page_limit],
+                Self::project_note_revision_from_row,
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let has_more = revisions.len() as i64 > MAX_PROJECT_NOTE_REVISIONS_PER_READ;
+        if has_more {
+            revisions.pop();
+        }
+        let next_before_revision = if has_more {
+            revisions.last().map(|revision| revision.revision_number)
+        } else {
+            None
+        };
+        Ok(ProjectNoteHistory {
+            note,
+            revisions,
+            total_revisions,
+            has_more,
+            next_before_revision,
         })
     }
 }
@@ -2421,13 +2741,42 @@ mod tests {
         (root.id, project_file_id)
     }
 
+    fn revision_rows(
+        database: &Database,
+        project_file_id: &str,
+    ) -> Vec<(i64, String, String, i64, i64)> {
+        let mut statement = database
+            .connection
+            .prepare(
+                "SELECT revision_number, title, body, document_version, created_at_ms
+                 FROM project_note_revision
+                 WHERE project_file_id = ?1
+                 ORDER BY revision_number ASC",
+            )
+            .unwrap();
+        statement
+            .query_map([project_file_id], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, i64>(4)?,
+                ))
+            })
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+    }
+
     #[test]
     fn project_note_roundtrips_survives_restart_and_rescan_then_clears() {
         let directory = BoardTestDirectory::new();
         let (root_id, project_file_id) = {
             let mut database = Database::open(directory.path()).unwrap();
             let (root_id, project_file_id) = seeded_project_file(&mut database);
-            // A known file without a note reads as the empty note.
+            // A known file without a note reads as the empty note and has no
+            // revision yet: it was never saved, distinct from a clear.
             assert_eq!(
                 database.get_project_note(&project_file_id).unwrap(),
                 ProjectNote::empty(&project_file_id)
@@ -2437,12 +2786,15 @@ mod tests {
                     &project_file_id,
                     "  Bassline ideas  ",
                     "Second bar needs a shorter tail.",
+                    0,
                     1_700_000_000_000,
                 )
                 .unwrap();
             assert_eq!(saved.title, "Bassline ideas");
             assert_eq!(saved.body, "Second bar needs a shorter tail.");
             assert_eq!(saved.updated_at_ms, Some(1_700_000_000_000));
+            assert_eq!(saved.revision_number, 1);
+            assert_eq!(saved.document_version, PROJECT_NOTE_DOCUMENT_VERSION);
             // The derived plain text is heading, blank line, body.
             let plain_text: String = database
                 .connection
@@ -2465,11 +2817,25 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(version, PROJECT_NOTE_DOCUMENT_VERSION);
+            let history = database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap();
+            assert_eq!(history.note, saved);
+            assert_eq!(history.total_revisions, 1);
+            assert!(!history.has_more);
+            assert_eq!(history.revisions.len(), 1);
+            assert_eq!(history.revisions[0].revision_number, 1);
+            assert_eq!(history.revisions[0].title, "Bassline ideas");
+            assert_eq!(
+                history.revisions[0].body,
+                "Second bar needs a shorter tail."
+            );
+            assert_eq!(history.revisions[0].document_version, 1);
             (root_id, project_file_id)
         };
 
-        // Restart: reopening the same directory keeps the note, and a
-        // rescan publishing the same file does not touch it.
+        // Restart: reopening the same directory keeps the note and history,
+        // and a rescan publishing the same file does not touch them.
         let mut database = Database::open(directory.path()).unwrap();
         assert_eq!(
             database.get_project_note(&project_file_id).unwrap().title,
@@ -2485,34 +2851,86 @@ mod tests {
         let after_rescan = database.get_project_note(&project_file_id).unwrap();
         assert_eq!(after_rescan.title, "Bassline ideas");
         assert_eq!(after_rescan.body, "Second bar needs a shorter tail.");
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
 
-        // Overwriting replaces the stamp; saving blank clears the row.
+        // Overwriting replaces the stamp and appends revision 2.
         let overwritten = database
-            .set_project_note(&project_file_id, "Refined", "", 1_700_000_005_000)
+            .set_project_note(&project_file_id, "Refined", "", 1, 1_700_000_005_000)
             .unwrap();
         assert_eq!(overwritten.updated_at_ms, Some(1_700_000_005_000));
+        assert_eq!(overwritten.revision_number, 2);
+
+        // Saving blank after a populated note appends a cleared snapshot,
+        // removes the current row/search projection, and keeps history.
         let cleared = database
-            .set_project_note(&project_file_id, "  ", " \n ", 1_700_000_010_000)
+            .set_project_note(&project_file_id, "  ", " \n ", 2, 1_700_000_010_000)
             .unwrap();
-        assert_eq!(cleared, ProjectNote::empty(&project_file_id));
+        assert_eq!(cleared.title, "");
+        assert_eq!(cleared.body, "");
+        assert_eq!(cleared.updated_at_ms, Some(1_700_000_010_000));
+        assert_eq!(cleared.revision_number, 3);
+        assert_eq!(cleared.document_version, 1);
         assert_eq!(
             database.get_project_note(&project_file_id).unwrap(),
-            ProjectNote::empty(&project_file_id)
+            cleared
         );
         let rows: i64 = database
             .connection
             .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
             .unwrap();
         assert_eq!(rows, 0);
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.note, cleared);
+        assert_eq!(history.total_revisions, 3);
+        assert_eq!(
+            history
+                .revisions
+                .iter()
+                .map(|revision| revision.revision_number)
+                .collect::<Vec<_>>(),
+            vec![3, 2, 1]
+        );
+        assert_eq!(history.revisions[0].title, "");
+        assert_eq!(history.revisions[0].body, "");
+        assert_eq!(history.revisions[1].title, "Refined");
+        assert_eq!(history.revisions[2].title, "Bassline ideas");
+        assert!(
+            history
+                .revisions
+                .iter()
+                .all(|revision| revision.document_version == 1)
+        );
+
+        // Saving blank again on the already-cleared note is a no-op: no new
+        // revision and the clear timestamp stays.
+        let same_clear = database
+            .set_project_note(&project_file_id, "", "   ", 3, 1_700_000_015_000)
+            .unwrap();
+        assert_eq!(same_clear, cleared);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            3
+        );
     }
 
     #[test]
-    fn project_note_rejects_unknown_file_oversize_and_nul_without_writing() {
+    fn project_note_rejects_unknown_file_oversize_nul_stale_and_invalid_input() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
         let (_, project_file_id) = seeded_project_file(&mut database);
-        database
-            .set_project_note(&project_file_id, "Kept", "Body", 10)
+        let kept = database
+            .set_project_note(&project_file_id, "Kept", "Body", 0, 10)
             .unwrap();
 
         assert!(matches!(
@@ -2520,7 +2938,15 @@ mod tests {
             Err(StorageError::NotFound)
         ));
         assert!(matches!(
-            database.set_project_note("missing-file", "T", "B", 11),
+            database.set_project_note("missing-file", "T", "B", 0, 11),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.get_project_note_history("missing-file", None),
+            Err(StorageError::NotFound)
+        ));
+        assert!(matches!(
+            database.restore_project_note_revision("missing-file", 1, 0, 11),
             Err(StorageError::NotFound)
         ));
         assert!(matches!(
@@ -2528,6 +2954,7 @@ mod tests {
                 &project_file_id,
                 &"x".repeat(MAX_PROJECT_NOTE_TITLE_CHARS + 1),
                 "B",
+                1,
                 11
             ),
             Err(StorageError::Conflict)
@@ -2537,24 +2964,73 @@ mod tests {
                 &project_file_id,
                 "T",
                 &"x".repeat(MAX_PROJECT_NOTE_BODY_CHARS + 1),
+                1,
                 11
             ),
             Err(StorageError::Conflict)
         ));
         assert!(matches!(
-            database.set_project_note(&project_file_id, "T\0T", "B", 11),
+            database.set_project_note(&project_file_id, "T\0T", "B", 1, 11),
             Err(StorageError::Conflict)
         ));
         assert!(matches!(
-            database.set_project_note(&project_file_id, "T", "B", -1),
+            database.set_project_note(&project_file_id, "T", "B\0B", 1, 11),
             Err(StorageError::Conflict)
         ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "T", "B", 1, -1),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "T", "B", -1, 11),
+            Err(StorageError::Conflict)
+        ));
+        // A stale base revision rejects save, clear, and restore atomically.
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "Stale", "Draft", 0, 11),
+            Err(StorageError::StaleRevision)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "", "", 0, 11),
+            Err(StorageError::StaleRevision)
+        ));
+        assert!(matches!(
+            database.restore_project_note_revision(&project_file_id, 1, 0, 11),
+            Err(StorageError::StaleRevision)
+        ));
+        // Unknown revisions and invalid cursors are rejected.
+        assert!(matches!(
+            database.restore_project_note_revision(&project_file_id, 99, 1, 11),
+            Err(StorageError::RevisionNotFound)
+        ));
+        assert!(matches!(
+            database.restore_project_note_revision(&project_file_id, 0, 1, 11),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.restore_project_note_revision(&project_file_id, 1, 1, -1),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.get_project_note_history(&project_file_id, Some(0)),
+            Err(StorageError::Conflict)
+        ));
+        // Rejected writes never reached the tables.
+        assert_eq!(database.get_project_note(&project_file_id).unwrap(), kept);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
         // The exact bounds are accepted.
         let at_bounds = database
             .set_project_note(
                 &project_file_id,
                 &"t".repeat(MAX_PROJECT_NOTE_TITLE_CHARS),
                 &"b".repeat(MAX_PROJECT_NOTE_BODY_CHARS),
+                1,
                 12,
             )
             .unwrap();
@@ -2569,6 +3045,604 @@ mod tests {
             database.get_project_note(&project_file_id).unwrap(),
             at_bounds
         );
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            2
+        );
+    }
+
+    #[test]
+    fn project_note_revisions_track_changed_saves_clear_recreate_and_restore() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+
+        // Revision 1: initial save.
+        let first = database
+            .set_project_note(&project_file_id, "Draft", "first line\nsecond", 0, 100)
+            .unwrap();
+        assert_eq!(first.revision_number, 1);
+
+        // An identical save (after the same heading trim) is a no-op and keeps
+        // the original stamp and revision count.
+        let identical = database
+            .set_project_note(&project_file_id, "  Draft  ", "first line\nsecond", 1, 200)
+            .unwrap();
+        assert_eq!(identical, first);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+
+        // A formatting-only body change still appends a full snapshot.
+        let formatted = database
+            .set_project_note(&project_file_id, "Draft", "**first line**\nsecond", 1, 300)
+            .unwrap();
+        assert_eq!(formatted.revision_number, 2);
+        assert_eq!(formatted.body, "**first line**\nsecond");
+
+        // Clearing appends a cleared state, removes the search projection,
+        // and keeps every earlier snapshot reachable from the empty editor.
+        let cleared = database
+            .set_project_note(&project_file_id, "", "", 2, 400)
+            .unwrap();
+        assert_eq!(cleared.revision_number, 3);
+        assert_eq!(cleared.title, "");
+        assert_eq!(cleared.body, "");
+        assert_eq!(cleared.updated_at_ms, Some(400));
+        let search_hits: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM project_note
+                 WHERE project_file_id = ?1 AND plain_text LIKE '%first line%'",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(search_hits, 0);
+        let current_rows: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(current_rows, 0);
+
+        // A second clear on the cleared note is a no-op.
+        let cleared_again = database
+            .set_project_note(&project_file_id, " ", "\n", 3, 450)
+            .unwrap();
+        assert_eq!(cleared_again, cleared);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            3
+        );
+
+        let before_competing = revision_rows(&database, &project_file_id);
+        // Competing saves based on pre-clear revisions reject atomically.
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "Stale draft", "x", 2, 500),
+            Err(StorageError::StaleRevision)
+        ));
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "", "", 1, 500),
+            Err(StorageError::StaleRevision)
+        ));
+        assert!(matches!(
+            database.restore_project_note_revision(&project_file_id, 1, 2, 500),
+            Err(StorageError::StaleRevision)
+        ));
+        assert_eq!(revision_rows(&database, &project_file_id), before_competing);
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            cleared
+        );
+
+        // Recreate after the clear from the current clear revision.
+        let recreated = database
+            .set_project_note(&project_file_id, "Recreated", "fresh", 3, 600)
+            .unwrap();
+        assert_eq!(recreated.revision_number, 4);
+        let plain_text: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(plain_text, "Recreated\n\nfresh");
+
+        // Restoring revision 1 appends revision 5 and leaves 1..4 untouched.
+        let history_before_restore = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history_before_restore.total_revisions, 4);
+        let before_restore = revision_rows(&database, &project_file_id);
+        let restored = database
+            .restore_project_note_revision(&project_file_id, 1, 4, 700)
+            .unwrap();
+        assert_eq!(restored.revision_number, 5);
+        assert_eq!(restored.title, "Draft");
+        assert_eq!(restored.body, "first line\nsecond");
+        assert_eq!(restored.updated_at_ms, Some(700));
+        assert_eq!(
+            revision_rows(&database, &project_file_id)[..4],
+            before_restore[..]
+        );
+        assert_eq!(
+            revision_rows(&database, &project_file_id)[..3],
+            before_competing[..]
+        );
+        let restored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(restored_plain, "Draft\n\nfirst line\nsecond");
+        let restored_search_hits: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM project_note
+                 WHERE project_file_id = ?1 AND plain_text LIKE '%first line%'",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(restored_search_hits, 1);
+
+        // Restoring identical content is a no-op.
+        let restored_same = database
+            .restore_project_note_revision(&project_file_id, 1, 5, 750)
+            .unwrap();
+        assert_eq!(restored_same, restored);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            5
+        );
+
+        // Restoring the cleared revision appends another clear; history stays
+        // recoverable and earlier snapshots remain intact.
+        let restored_clear = database
+            .restore_project_note_revision(&project_file_id, 3, 5, 800)
+            .unwrap();
+        assert_eq!(restored_clear.revision_number, 6);
+        assert_eq!(restored_clear.title, "");
+        assert_eq!(restored_clear.body, "");
+        let cleared_rows: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(cleared_rows, 0);
+        // Restoring another cleared snapshot while already cleared is a no-op.
+        let restored_clear_again = database
+            .restore_project_note_revision(&project_file_id, 3, 6, 850)
+            .unwrap();
+        assert_eq!(restored_clear_again, restored_clear);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            6
+        );
+        let restored_again = database
+            .restore_project_note_revision(&project_file_id, 5, 6, 900)
+            .unwrap();
+        assert_eq!(restored_again.revision_number, 7);
+        assert_eq!(restored_again.title, "Draft");
+        assert_eq!(restored_again.body, "first line\nsecond");
+
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.total_revisions, 7);
+        assert_eq!(
+            history
+                .revisions
+                .iter()
+                .map(|revision| revision.revision_number)
+                .collect::<Vec<_>>(),
+            vec![7, 6, 5, 4, 3, 2, 1]
+        );
+        // Every earlier snapshot's content and version is unchanged.
+        for (revision, expected) in history.revisions.iter().zip([
+            (7, "Draft", "first line\nsecond"),
+            (6, "", ""),
+            (5, "Draft", "first line\nsecond"),
+            (4, "Recreated", "fresh"),
+            (3, "", ""),
+            (2, "Draft", "**first line**\nsecond"),
+            (1, "Draft", "first line\nsecond"),
+        ]) {
+            assert_eq!(
+                (
+                    revision.revision_number,
+                    revision.title.as_str(),
+                    revision.body.as_str()
+                ),
+                expected
+            );
+            assert_eq!(revision.document_version, 1);
+        }
+        // Revision IDs are stable and unique.
+        let ids = history
+            .revisions
+            .iter()
+            .map(|revision| revision.id.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(ids.len(), 7);
+    }
+
+    #[test]
+    fn project_note_history_pages_every_revision_and_restores_beyond_500_recent() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        let total = MAX_PROJECT_NOTE_REVISIONS_PER_READ + 5;
+        for revision in 1..=total {
+            let saved = database
+                .set_project_note(
+                    &project_file_id,
+                    &format!("version {revision}"),
+                    &format!("body {revision}"),
+                    revision - 1,
+                    1_000 + revision,
+                )
+                .unwrap();
+            assert_eq!(saved.revision_number, revision);
+        }
+
+        // The first page is capped only per read; older revisions stay
+        // reachable through the continuation cursor.
+        let first = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(first.total_revisions, total);
+        assert_eq!(
+            first.revisions.len() as i64,
+            MAX_PROJECT_NOTE_REVISIONS_PER_READ
+        );
+        assert!(first.has_more);
+        assert_eq!(first.revisions.first().unwrap().revision_number, total);
+        assert_eq!(
+            first.revisions.last().unwrap().revision_number,
+            total - MAX_PROJECT_NOTE_REVISIONS_PER_READ + 1
+        );
+        let next = first.next_before_revision.unwrap();
+        assert_eq!(next, first.revisions.last().unwrap().revision_number);
+
+        let second = database
+            .get_project_note_history(&project_file_id, Some(next))
+            .unwrap();
+        assert_eq!(second.total_revisions, total);
+        assert_eq!(second.revisions.len(), 5);
+        assert!(!second.has_more);
+        assert!(second.next_before_revision.is_none());
+        assert_eq!(
+            second
+                .revisions
+                .iter()
+                .map(|revision| revision.revision_number)
+                .collect::<Vec<_>>(),
+            vec![5, 4, 3, 2, 1]
+        );
+        // The pages together cover every retained version exactly once.
+        let mut seen = first
+            .revisions
+            .iter()
+            .chain(second.revisions.iter())
+            .map(|revision| revision.revision_number)
+            .collect::<Vec<_>>();
+        seen.sort_unstable();
+        assert_eq!(seen, (1..=total).collect::<Vec<_>>());
+
+        // Restoring revision 1 (well beyond the 500 most recent) appends
+        // revision total + 1 with that version's content.
+        let restored = database
+            .restore_project_note_revision(&project_file_id, 1, total, 9_000)
+            .unwrap();
+        assert_eq!(restored.revision_number, total + 1);
+        assert_eq!(restored.title, "version 1");
+        assert_eq!(restored.body, "body 1");
+        let after = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(after.total_revisions, total + 1);
+        assert_eq!(after.revisions[0].revision_number, total + 1);
+        assert_eq!(after.revisions[0].title, "version 1");
+        assert!(after.has_more);
+        assert_eq!(
+            after.revisions.last().unwrap().revision_number,
+            total + 2 - MAX_PROJECT_NOTE_REVISIONS_PER_READ
+        );
+        // The restored old snapshot is still reachable on the last page.
+        let last_page = database
+            .get_project_note_history(&project_file_id, Some(2))
+            .unwrap();
+        assert_eq!(last_page.revisions.len(), 1);
+        assert_eq!(last_page.revisions[0].revision_number, 1);
+        assert_eq!(last_page.revisions[0].body, "body 1");
+    }
+
+    #[test]
+    fn project_note_max_length_v1_roundtrips_and_restores_without_truncation() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+
+        let title_pattern = "T!tle,(v1)—'#*_[]{}<>\"';:";
+        let mut title = String::new();
+        while title.chars().count() < MAX_PROJECT_NOTE_TITLE_CHARS {
+            title.push_str(title_pattern);
+        }
+        let title: String = title.chars().take(MAX_PROJECT_NOTE_TITLE_CHARS).collect();
+        let body_pattern = "line one, punctuation: * _ # [ ] ( ) { } < > & \" ' ` ~ ! ? ; :\n\tindented line\r\n— unicode\n";
+        let mut body = String::new();
+        while body.chars().count() < MAX_PROJECT_NOTE_BODY_CHARS {
+            body.push_str(body_pattern);
+        }
+        let body: String = body.chars().take(MAX_PROJECT_NOTE_BODY_CHARS).collect();
+        assert_eq!(title.chars().count(), MAX_PROJECT_NOTE_TITLE_CHARS);
+        assert_eq!(body.chars().count(), MAX_PROJECT_NOTE_BODY_CHARS);
+
+        let saved = database
+            .set_project_note(&project_file_id, &title, &body, 0, 1_700_000_000_000)
+            .unwrap();
+        assert_eq!(saved.title, title);
+        assert_eq!(saved.body, body);
+        assert_eq!(saved.revision_number, 1);
+        let stored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_plain, format!("{title}\n\n{body}"));
+        assert_eq!(
+            stored_plain.chars().count(),
+            MAX_PROJECT_NOTE_TITLE_CHARS + 2 + MAX_PROJECT_NOTE_BODY_CHARS
+        );
+
+        // Replace with shorter content, then restore the maximum-length v1.
+        let shortened = database
+            .set_project_note(&project_file_id, "Short", "tail", 1, 1_700_000_001_000)
+            .unwrap();
+        assert_eq!(shortened.revision_number, 2);
+        let restored = database
+            .restore_project_note_revision(&project_file_id, 1, 2, 1_700_000_002_000)
+            .unwrap();
+        assert_eq!(restored.revision_number, 3);
+        assert_eq!(restored.title.chars().count(), MAX_PROJECT_NOTE_TITLE_CHARS);
+        assert_eq!(restored.body.chars().count(), MAX_PROJECT_NOTE_BODY_CHARS);
+        assert_eq!(restored.title, title);
+        assert_eq!(restored.body, body);
+        assert_eq!(
+            database.get_project_note(&project_file_id).unwrap(),
+            restored
+        );
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.total_revisions, 3);
+        assert_eq!(history.revisions[0].title, title);
+        assert_eq!(history.revisions[0].body, body);
+        assert_eq!(history.revisions[2].title, title);
+        assert_eq!(history.revisions[2].body, body);
+        let restored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(restored_plain, format!("{title}\n\n{body}"));
+    }
+
+    #[test]
+    fn project_note_v24_backfill_history_backup_restore_and_atomic_rollback() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let title = "Existing v1 heading — punctuation & line breaks";
+        let body = "first line\nsecond line with *markup-looking* text\n\tand <tags> & quotes \"'";
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..24]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
+            let project_file_id = fixture.read_board().unwrap().entries[0]
+                .project_file_id
+                .clone();
+            // The v24 schema is the last prior schema before note revisions.
+            // Seed a populated v1 note row exactly as the old writer stored it.
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note
+                         (project_file_id, title, body, plain_text,
+                          document_version, updated_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, 1, 4242)",
+                    rusqlite::params![project_file_id, title, body, format!("{title}\n\n{body}"),],
+                )
+                .unwrap();
+            project_file_id
+        };
+
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        let note = database.get_project_note(&project_file_id).unwrap();
+        assert_eq!(note.title, title);
+        assert_eq!(note.body, body);
+        assert_eq!(note.updated_at_ms, Some(4242));
+        assert_eq!(note.revision_number, 1);
+        assert_eq!(note.document_version, 1);
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.total_revisions, 1);
+        assert_eq!(history.revisions[0].revision_number, 1);
+        assert_eq!(history.revisions[0].title, title);
+        assert_eq!(history.revisions[0].body, body);
+        assert_eq!(history.revisions[0].created_at_ms, 4242);
+        assert_eq!(history.revisions[0].document_version, 1);
+        let stored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note_revision
+                 WHERE project_file_id = ?1 AND revision_number = 1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_plain, format!("{title}\n\n{body}"));
+
+        // Backup and recovery keep the note and backfilled revision history.
+        let backup = database.create_backup().unwrap();
+        let recovered_directory = BoardTestDirectory::new();
+        let mut recovered = Database::recover_to(&backup, recovered_directory.path()).unwrap();
+        assert_eq!(recovered.get_project_note(&project_file_id).unwrap(), note);
+        assert_eq!(
+            recovered
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+
+        // A stale write rolls back atomically without touching note/history.
+        assert!(matches!(
+            recovered.set_project_note(&project_file_id, "Overwrite", "x", 0, 5000),
+            Err(StorageError::StaleRevision)
+        ));
+        assert_eq!(recovered.get_project_note(&project_file_id).unwrap(), note);
+        assert_eq!(
+            recovered
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+        // A valid save after the recovered migration appends revision 2.
+        let next = recovered
+            .set_project_note(&project_file_id, "Updated", "after recovery", 1, 6000)
+            .unwrap();
+        assert_eq!(next.revision_number, 2);
+        let history = recovered
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.total_revisions, 2);
+        assert_eq!(history.revisions[1].title, title);
+        assert_eq!(history.revisions[1].body, body);
+    }
+
+    #[test]
+    fn project_note_save_clear_and_restore_roll_back_atomically_on_failure() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        let first = database
+            .set_project_note(&project_file_id, "Kept", "Body", 0, 10)
+            .unwrap();
+        database
+            .connection
+            .execute_batch(
+                "CREATE TRIGGER fail_note_revision
+                 BEFORE INSERT ON project_note_revision
+                 WHEN NEW.revision_number >= 2
+                 BEGIN SELECT RAISE(ABORT, 'forced'); END;",
+            )
+            .unwrap();
+
+        // A save that fails mid-transaction leaves both the current row and
+        // the revision ledger at revision 1.
+        assert!(
+            database
+                .set_project_note(&project_file_id, "Changed", "New body", 1, 20)
+                .is_err()
+        );
+        assert_eq!(database.get_project_note(&project_file_id).unwrap(), first);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+
+        // A clear that fails mid-transaction does not delete the current row.
+        assert!(
+            database
+                .set_project_note(&project_file_id, "", "", 1, 30)
+                .is_err()
+        );
+        assert_eq!(database.get_project_note(&project_file_id).unwrap(), first);
+        assert_eq!(
+            database
+                .connection
+                .query_row("SELECT count(*) FROM project_note", [], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+
+        // Allow a second revision, then fail a restore: the current row and
+        // revision 2 remain intact.
+        database
+            .connection
+            .execute_batch("DROP TRIGGER fail_note_revision;")
+            .unwrap();
+        let second = database
+            .set_project_note(&project_file_id, "Second", "Draft", 1, 40)
+            .unwrap();
+        assert_eq!(second.revision_number, 2);
+        database
+            .connection
+            .execute_batch(
+                "CREATE TRIGGER fail_note_revision
+                 BEFORE INSERT ON project_note_revision
+                 WHEN NEW.revision_number >= 3
+                 BEGIN SELECT RAISE(ABORT, 'forced'); END;",
+            )
+            .unwrap();
+        assert!(
+            database
+                .restore_project_note_revision(&project_file_id, 1, 2, 50)
+                .is_err()
+        );
+        assert_eq!(database.get_project_note(&project_file_id).unwrap(), second);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            2
+        );
     }
 
     #[test]
@@ -2577,7 +3651,13 @@ mod tests {
         let mut database = Database::open(directory.path()).unwrap();
         let (_, project_file_id) = seeded_project_file(&mut database);
         database
-            .set_project_note(&project_file_id, "T", "B", 10)
+            .set_project_note(&project_file_id, "T", "B", 0, 10)
+            .unwrap();
+        database
+            .set_project_note(&project_file_id, "T2", "B2", 1, 20)
+            .unwrap();
+        database
+            .set_project_note(&project_file_id, "", "", 2, 30)
             .unwrap();
         database
             .connection
@@ -2594,11 +3674,19 @@ mod tests {
             database.get_project_note(&project_file_id),
             Err(StorageError::NotFound)
         ));
-        let rows: i64 = database
-            .connection
-            .query_row("SELECT count(*) FROM project_note", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(rows, 0);
+        assert!(matches!(
+            database.get_project_note_history(&project_file_id, None),
+            Err(StorageError::NotFound)
+        ));
+        for table in ["project_note", "project_note_revision"] {
+            let rows: i64 = database
+                .connection
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            assert_eq!(rows, 0, "cascade should empty {table}");
+        }
     }
 
     #[test]
@@ -2630,9 +3718,10 @@ mod tests {
             database.get_project_note(&project_file_id).unwrap(),
             ProjectNote::empty(&project_file_id)
         );
-        database
-            .set_project_note(&project_file_id, "After upgrade", "Note", 20)
+        let saved = database
+            .set_project_note(&project_file_id, "After upgrade", "Note", 0, 20)
             .unwrap();
+        assert_eq!(saved.revision_number, 1);
         assert_eq!(
             database.get_project_note(&project_file_id).unwrap().title,
             "After upgrade"

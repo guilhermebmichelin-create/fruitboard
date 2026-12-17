@@ -10,10 +10,12 @@ use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 use foundation::activity::{TimelineResponse, TimelineService, handle_get_project_timeline};
 use foundation::board::{
     BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectDetailResponse,
-    ProjectNoteResponse, handle_create_board_stage, handle_delete_board_stage, handle_get_board,
-    handle_get_project_detail, handle_get_project_note, handle_rename_board_stage,
-    handle_reorder_board_stages, handle_set_board_fields, handle_set_board_progress,
-    handle_set_board_stage, handle_set_board_tags, handle_set_project_note,
+    ProjectNoteHistoryResponse, ProjectNoteResponse, handle_create_board_stage,
+    handle_delete_board_stage, handle_get_board, handle_get_project_detail,
+    handle_get_project_note, handle_get_project_note_history, handle_rename_board_stage,
+    handle_reorder_board_stages, handle_restore_project_note_revision, handle_set_board_fields,
+    handle_set_board_progress, handle_set_board_stage, handle_set_board_tags,
+    handle_set_project_note,
 };
 use foundation::journal::{
     JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
@@ -1108,6 +1110,22 @@ fn set_project_note(
 }
 
 #[tauri::command]
+fn get_project_note_history(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectNoteHistoryResponse> {
+    handle_get_project_note_history(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
+fn restore_project_note_revision(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectNoteResponse> {
+    handle_restore_project_note_revision(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 fn get_journal(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1371,6 +1389,8 @@ pub fn run() -> tauri::Result<()> {
             set_board_progress,
             get_project_note,
             set_project_note,
+            get_project_note_history,
+            restore_project_note_revision,
             get_journal,
             create_journal_entry,
             update_journal_entry,

@@ -1123,6 +1123,59 @@ describe("ProjectDetailPage", () => {
     expect(manualBadge.className).not.toContain("--extracted");
   });
 
+  it("shows a cleared note with history and restores a revision from the read view", async () => {
+    const user = userEvent.setup();
+    const boardAdapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-1",
+          fileName: "Glass take 7.flp",
+          stageId: "ws_arrangement",
+        }),
+      ],
+      notes: { "song-1": { title: "Bridge lift", body: "Try minor lift" } },
+    });
+    await boardAdapter.setProjectNote("song-1", "", "", 1);
+    renderDetail({ boardAdapter });
+    await screen.findByRole("heading", { name: "Glass take 7.flp" });
+
+    expect(await screen.findByText("cleared note")).toBeTruthy();
+    expect(screen.getByText("manual")).toBeTruthy();
+    const historyToggle = screen.getByRole("button", { name: "note history" });
+    expect(historyToggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(historyToggle);
+    expect(historyToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      await screen.findByText("showing 2 of 2 saved versions."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/revision 2 · saved 2023-11-14 · cleared · current/),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "preview revision 1" }),
+    );
+    const preview = screen.getByRole("region", {
+      name: "preview of revision 1",
+    });
+    expect(within(preview).getByText("Bridge lift")).toBeTruthy();
+    expect(within(preview).getByText("Try minor lift")).toBeTruthy();
+    expect(within(preview).queryByRole("textbox")).toBeNull();
+    await user.click(
+      within(preview).getByRole("button", { name: "restore as new revision" }),
+    );
+    expect(
+      await screen.findByText("revision 1 restored as revision 3."),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Bridge lift").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Try minor lift").length).toBeGreaterThan(0);
+    expect(await boardAdapter.getProjectNote("song-1")).toMatchObject({
+      title: "Bridge lift",
+      body: "Try minor lift",
+      revisionNumber: 3,
+    });
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
   it("shows the 02a tempo figure and jumps counts to their figure groups", async () => {
     const user = userEvent.setup();
     renderDetail();

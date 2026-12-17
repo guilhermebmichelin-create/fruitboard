@@ -17,6 +17,12 @@ import {
   type ProjectDetailData,
   type ProjectNote,
 } from "../board/contracts";
+import { ProjectNoteHistoryPanel } from "../board/ProjectNoteHistory";
+import {
+  formatProjectNoteDate,
+  isClearedProjectNote,
+  isNeverSavedProjectNote,
+} from "../board/projectNote";
 import { describeTimelineEvent } from "../board/timeline";
 import { usePagedTimeline } from "../board/usePagedTimeline";
 import {
@@ -1055,12 +1061,14 @@ function ProjectDetailSections({
   return (
     <>
       <MetadataSection
+        boardAdapter={boardAdapter}
         currentEntry={currentEntry}
         data={data}
         details={details}
         libraryAdapter={libraryAdapter}
         noteState={noteState}
         sectionState={sectionState}
+        onNoteChanged={(note) => setNoteState({ kind: "ready", note })}
         onQueued={retrySections}
         onRefresh={retrySections}
         onRetryNote={retryNote}
@@ -1111,30 +1119,35 @@ function jumpToGroup(id: string): void {
 }
 
 function MetadataSection({
+  boardAdapter,
   currentEntry,
   data,
   details,
   libraryAdapter,
   noteState,
   sectionState,
+  onNoteChanged,
   onQueued,
   onRefresh,
   onRetryNote,
 }: {
+  readonly boardAdapter: BoardAdapter;
   readonly currentEntry: BoardProject;
   readonly data: ProjectDetailData;
   readonly details: ProjectDetails | null;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly noteState: NoteState;
   readonly sectionState: SectionState;
+  readonly onNoteChanged: (note: ProjectNote) => void;
   readonly onQueued: () => void;
   readonly onRefresh: () => void;
   readonly onRetryNote: () => void;
 }) {
-  const note =
-    noteState.kind === "ready" && noteState.note.updatedAtMs !== null
-      ? noteState.note
-      : null;
+  const [noteHistoryOpen, setNoteHistoryOpen] = useState(false);
+  const note = noteState.kind === "ready" ? noteState.note : null;
+  const noteCleared = note !== null && isClearedProjectNote(note);
+  const noteNeverSaved = note !== null && isNeverSavedProjectNote(note);
+  const noteHistoryId = `project-detail-note-history-${data.project.projectFileId}`;
   const stage = data.stages.find((entry) => entry.id === data.project.stageId);
   const availableDetails =
     details !== null && details.state === "available" ? details : null;
@@ -1310,8 +1323,20 @@ function MetadataSection({
                   retry note
                 </button>
               </>
-            ) : note === null ? (
+            ) : note === null || noteNeverSaved ? (
               "not set"
+            ) : noteCleared ? (
+              <>
+                <bdi>cleared note</bdi>{" "}
+                <span className="project-details__badge project-details__badge--manual">
+                  manual
+                </span>
+                {formatProjectNoteDate(note.updatedAtMs) !== null && (
+                  <p className="project-detail-note">
+                    last saved {formatProjectNoteDate(note.updatedAtMs)}
+                  </p>
+                )}
+              </>
             ) : (
               <>
                 <bdi>
@@ -1326,6 +1351,29 @@ function MetadataSection({
                   </p>
                 )}
               </>
+            )}
+            {note !== null && !noteNeverSaved && (
+              <div className="project-detail-note-history">
+                <button
+                  aria-controls={noteHistoryId}
+                  aria-expanded={noteHistoryOpen}
+                  className="library-button library-button--secondary"
+                  type="button"
+                  onClick={() => setNoteHistoryOpen((open) => !open)}
+                >
+                  note history
+                </button>
+                {noteHistoryOpen && (
+                  <ProjectNoteHistoryPanel
+                    adapter={boardAdapter}
+                    currentNote={note}
+                    historyId={noteHistoryId}
+                    projectFileId={data.project.projectFileId}
+                    onLatestLoaded={onNoteChanged}
+                    onRestored={onNoteChanged}
+                  />
+                )}
+              </div>
             )}
           </dd>
         </div>

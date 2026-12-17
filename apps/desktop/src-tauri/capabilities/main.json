@@ -44,6 +44,8 @@
     "allow-set-board-progress",
     "allow-get-project-note",
     "allow-set-project-note",
+    "allow-get-project-note-history",
+    "allow-restore-project-note-revision",
     "allow-get-journal",
     "allow-create-journal-entry",
     "allow-update-journal-entry",

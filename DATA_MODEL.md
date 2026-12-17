@@ -103,6 +103,15 @@ authority, issue #506); it is file-numbered 023 because live `origin/main`
 held 001-022 after #522 and no open PR claimed a migration when the slice
 was prepared.
 
+Migration 024 (`024_export_presence_since`) adds audio-export presence
+provenance. Migration 025 (`025_journal_history`) adds journal deletion
+history. Migration 026 (`026_project_note_revision`) adds the append-only
+`project_note_revision` snapshot history below, backfilling each existing
+populated note as revision 1. It is file-numbered 026 because live
+`origin/main` held 001-025 and no open PR claimed 026 when it was rebased; it
+stays at ledger position 26 after 025, with no renumbering of earlier
+migrations.
+
 | Table                         | Fields and constraints                                                                                                                                                                                                                                                                                                                                                           | Classification                                                                   |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `schema_migration`            | Positive version primary key, unique name, exact committed SQL                                                                                                                                                                                                                                                                                                                   | Device-local migration ledger                                                    |
@@ -120,7 +129,8 @@ was prepared.
 | `analysis_job`                | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                                                                                        | Device-local private analysis queue                                              |
 | `workflow_stage`              | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                                                                                    | Device-local workflow configuration                                              |
 | `project_board_state`         | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts                                                                    | Device-local manual project state                                                |
-| `project_note`                | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 12)    |
+| `project_note`                | One current populated note per `project_file_id`: bounded plain-text heading/body, derived plain text, document version 1, `updated_at_ms`; matches highest revision; clearing deletes this row so the search projection disappears                                                                                                                                              | Device-local user-authored note (sync classification deferred to Phase 12)       |
+| `project_note_revision`       | Append-only full snapshot per changed save, clear, or restore: stable ID, `project_file_id` (cascades), monotonic `revision_number`, bounded title/body/plain text, stored `document_version`, `created_at_ms`; retained for the file life with no pruning; newest-first pages are capped per read (500), never a cap on accessible history                                      | Device-local note revision history (sync deferred to Phase 12)                   |
 | `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time, nullable `deleted_at_ms` tombstone (NULL active, timestamp while in history; migration 025)                                                                                                   | Device-local user-authored journal (sync classification deferred to Phase 12)    |
 | `journal_entry_revision`      | One preserved version per entry edit (revision 1 is creation), ordered by revision number; older revisions removable individually without renumbering, current revision not; cascades with entry/purge                                                                                                                                                                           | Device-local journal revision history                                            |
 | `project_task`                | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                                                                                | Device-local manual project state                                                |
@@ -369,20 +379,64 @@ client renders values as text, so the v1 sanitization rule is "bounded
 plain text without NUL", enforced in SQL checks, the storage writer, the
 desktop command, and the client adapter.
 
-`Database::get_project_note` returns the empty note (`updated_at_ms` null)
-for a known file with no stored note and `NotFound` for an unknown file.
-`Database::set_project_note` replaces the row in one IMMEDIATE transaction;
-saving a blank heading and body clears the row, so "no note" and "cleared
-note" are one durable state. Rescans publish the same `project_file` row
-and never write this table, so notes survive rescans and restarts; deleting
-the file row cascades the note. The desktop Board surface exposes exactly
-`get_project_note` and `set_project_note` (schema version 1,
-`deny_unknown_fields`, fixed diagnostics: unknown file is `not_found` with
-`unknown_board_project`, oversize or malformed input is
-`invalid_request`), permitted through `board.toml`. The Board card editor
-loads the note on open, saves through the same command, and shows loading,
-load-error/retry, saved/cleared, and save-error states. Rich titled
-sections, revision/conflict detection, FTS indexing of `plain_text`, sync
+Migration 026 (file-numbered 026; see the ledger note above) adds
+`project_note_revision`, the append-only full-snapshot revision history
+(NQ-7 through NQ-9). Each changed save — including a formatting-only body
+change, a clear of a populated note, and a restore — appends one immutable
+row with a stable revision ID, monotonic per-note `revision_number`, bounded
+title/body, derived `plain_text`, stored `document_version`, and
+`created_at_ms` (save time). Identical saves append nothing. Every revision
+is retained for the life of the owning `project_file` row with no automatic
+age, count, or size pruning; deleting the file row cascades both the current
+note and all revisions. The migration backfills every existing populated
+note as revision 1 with its existing content, version, and `updated_at_ms`.
+
+`Database::get_project_note` returns a known file's current state plus
+`revision_number` and `document_version`, or `NotFound` for an unknown file.
+A never-saved note has `revision_number` 0, `updated_at_ms` null, and no
+revisions. A cleared note differs by keeping its clear revision: empty
+title/body with `revision_number >= 1` and `updated_at_ms` set to the clear
+time. `Database::set_project_note` takes a `base_revision` checked against
+the latest stored revision in one IMMEDIATE transaction. On mismatch it
+rejects atomically with `StaleRevision` and changes nothing; the desktop
+maps this to `conflict`/`project_note_revision_conflict` so the editor keeps
+the draft and never silently retries. A blank save after a populated note
+appends a cleared snapshot and deletes the `project_note` row, removing the
+derived search projection while keeping history reachable from the empty
+editor. `Database::restore_project_note_revision` also checks the base
+revision, rejects unknown snapshots with `RevisionNotFound`, appends the
+snapshot as a new revision, and is a no-op when the content is unchanged;
+earlier snapshots are never rewritten, so a mistaken clear or restore stays
+recoverable. Restoring a v1 plain-text body preserves it literally in v1 and
+marks the single conversion boundary where a future v2 document must store
+it as literal text; the restored snapshot stores the current
+`document_version`.
+
+History is read newest-first with `get_project_note_history(project_file_id,
+before_revision)`, an exact `total_revisions`, `has_more`, and a
+`next_before_revision` cursor. The 500-row limit is a per-read page ceiling
+only, not a cap on accessible history: following the cursor reaches every
+retained revision, including versions older than the 500 most recent. Rescans
+publish the same `project_file` row and never write these tables, so notes
+and history survive rescans and restarts.
+
+The desktop Board surface exposes exactly `get_project_note`,
+`set_project_note` (now carrying `baseRevision`),
+`get_project_note_history`, and `restore_project_note_revision` (schema
+version 1, `deny_unknown_fields`, fixed diagnostics: unknown file is
+`not_found` with `unknown_board_project`, unknown snapshot is `not_found`
+with `unknown_project_note_revision`, stale base revision is `conflict`
+with `project_note_revision_conflict`, oversize or malformed input with
+invalid revisions or negative base timestamps is `invalid_request`),
+permitted through `board.toml` and the main capability. User note text stays
+out of diagnostics and logs. The Board card editor loads the note on open,
+saves through the same command, shows loading, load-error/retry,
+saved/cleared, save-error, stale-draft (latest saved preview with explicit
+reload or reapply-draft actions), and an on-demand dated read-only revision
+list with preview, restore-as-new-revision, and older-page loading even from
+an empty cleared editor. Project Detail's read view shows never-saved versus
+cleared state and exposes the same history/preview/restore panel. Rich
+titled sections and v2 formatting, FTS indexing of `plain_text`, sync
 classification, and rekeying to `project_id` remain deferred.
 
 ### Implemented timestamped journal
@@ -501,6 +555,7 @@ erDiagram
     TAG ||--o{ PROJECT_TAG : applies
     PROJECT ||--o{ TASK : has
     PROJECT ||--o| PROJECT_NOTE : has_main_note
+    PROJECT ||--o{ PROJECT_NOTE_REVISION : preserves
     PROJECT ||--o{ JOURNAL_ENTRY : journals
     PROJECT ||--o{ ACTIVITY_EVENT : records
     PROJECT ||--o{ WORK_SESSION : tracks
@@ -695,18 +750,25 @@ logical fields below remain proposals
 
 ### Project management
 
-`project_note` — migration 014 ships the v1 subset below; the richer fields
-remain proposals
+`project_note` — migration 014 ships the v1 subset below; migration 026 adds
+`project_note_revision` full snapshots, and richer document fields remain
+proposals
 
 - `project_file_id` primary key (interim keying, as in `project_board_state`;
   becomes the logical `project_id` when the Phase 4 entity exists)
 - `title` (heading, at most 200 characters) and `body` (at most 20,000
   characters), plain text only in document version 1
-- derived `plain_text` for future search, rebuilt on every write
+- derived `plain_text` for future search, rebuilt on every write and removed
+  from the current row when clearing
 - `document_version` fixed to 1 (the sanitization schema version: v1 stores
-  and renders text only)
-- `updated_at_ms`; base-revision conflict detection is deferred until a
-  second writer (sync/PWA) exists
+  and renders text only); every `project_note_revision` snapshot stores the
+  document version it was written with
+- `updated_at_ms`; `set_project_note` and restore check the caller's
+  `base_revision` against the latest stored revision, so stale writes reject
+  atomically while local saves, clears, and restores append immutable full
+  snapshots and identical saves no-op. Revisions stay retained for the life
+  of the owning file, read newest-first in pages whose 500-row ceiling is per
+  read (cursor-paged so every version remains accessible)
 
 `journal_entry` — migrations 015 and 025 ship the v1 subset below; sync and
 FTS behavior remain proposals
@@ -1134,6 +1196,8 @@ Initial indexes should cover:
 
 - projects by stage/rank, modified/activity date, rating, priority, progress,
   disposition, archived state, and favorite;
+- project note revisions by project file and revision number for newest-first
+  cursor pages;
 - project files by project, hash, modified time, current snapshot;
 - locations by root/presence/normalized path and trustworthy filesystem ID;
 - jobs by state/not-before/priority and active dedupe key;

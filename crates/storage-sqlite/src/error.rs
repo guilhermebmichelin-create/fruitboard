@@ -34,6 +34,11 @@ pub enum StorageError {
     /// already been durably failed and its stage discarded.
     StagingRejected,
     NotFound,
+    /// A note revision snapshot was not found for the referenced project file.
+    RevisionNotFound,
+    /// A note write or restore carried a base revision that no longer matches
+    /// the latest stored revision. The write is rejected atomically.
+    StaleRevision,
     /// A board stage deletion was rejected because projects still reference
     /// the stage and no replacement stage was supplied.
     StageInUse,
@@ -57,6 +62,8 @@ impl fmt::Display for StorageError {
             Self::Conflict => "storage_conflict",
             Self::StagingRejected => "storage_staging_rejected",
             Self::NotFound => "storage_not_found",
+            Self::RevisionNotFound => "storage_revision_not_found",
+            Self::StaleRevision => "storage_stale_revision",
             Self::StageInUse => "storage_stage_in_use",
             Self::InvalidCursor => "storage_invalid_cursor",
             Self::StaleCursor => "storage_stale_cursor",

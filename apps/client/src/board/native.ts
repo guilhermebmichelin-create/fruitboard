@@ -14,6 +14,7 @@ import {
   parseJournalList,
   parseProjectDetailData,
   parseProjectNote,
+  parseProjectNoteHistory,
   parseProjectTask,
   parseTaskList,
   validateBoardTags,
@@ -27,6 +28,7 @@ import {
   type JournalList,
   type ProjectDetailData,
   type ProjectNote,
+  type ProjectNoteHistory,
   type ProjectTask,
   type TaskList,
 } from "./contracts";
@@ -46,6 +48,9 @@ export const REORDER_BOARD_STAGES_COMMAND = "reorder_board_stages";
 export const DELETE_BOARD_STAGE_COMMAND = "delete_board_stage";
 export const GET_PROJECT_NOTE_COMMAND = "get_project_note";
 export const SET_PROJECT_NOTE_COMMAND = "set_project_note";
+export const GET_PROJECT_NOTE_HISTORY_COMMAND = "get_project_note_history";
+export const RESTORE_PROJECT_NOTE_REVISION_COMMAND =
+  "restore_project_note_revision";
 export const GET_JOURNAL_COMMAND = "get_journal";
 export const CREATE_JOURNAL_ENTRY_COMMAND = "create_journal_entry";
 export const UPDATE_JOURNAL_ENTRY_COMMAND = "update_journal_entry";
@@ -684,13 +689,15 @@ export function createNativeBoardAdapter(
       projectFileId: string,
       title: string,
       body: string,
+      baseRevision: number,
     ): Promise<ProjectNote> {
       if (projectFileId === "") {
         throw new LibraryAdapterError("not_found");
       }
       if (
         title.length > PROJECT_NOTE_TITLE_MAX_LENGTH ||
-        body.length > PROJECT_NOTE_BODY_MAX_LENGTH
+        body.length > PROJECT_NOTE_BODY_MAX_LENGTH ||
+        !isSafeTimestamp(baseRevision)
       ) {
         throw new LibraryAdapterError("internal");
       }
@@ -702,6 +709,60 @@ export function createNativeBoardAdapter(
             projectFileId,
             title,
             body,
+            baseRevision,
+          },
+        },
+        parseProjectNote,
+      );
+    },
+    async getProjectNoteHistory(
+      projectFileId: string,
+      beforeRevision?: number,
+    ): Promise<ProjectNoteHistory> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      if (
+        beforeRevision !== undefined &&
+        (!isSafeTimestamp(beforeRevision) || beforeRevision < 1)
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        GET_PROJECT_NOTE_HISTORY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            ...(beforeRevision === undefined ? {} : { beforeRevision }),
+          },
+        },
+        parseProjectNoteHistory,
+      );
+    },
+    async restoreProjectNoteRevision(
+      projectFileId: string,
+      revisionNumber: number,
+      baseRevision: number,
+    ): Promise<ProjectNote> {
+      if (projectFileId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      if (
+        !isSafeTimestamp(revisionNumber) ||
+        revisionNumber < 1 ||
+        !isSafeTimestamp(baseRevision)
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        RESTORE_PROJECT_NOTE_REVISION_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            revisionNumber,
+            baseRevision,
           },
         },
         parseProjectNote,

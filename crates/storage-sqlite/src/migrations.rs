@@ -139,6 +139,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "025_journal_history",
         sql: include_str!("../migrations/025_journal_history.sql"),
     },
+    // Numbered 026: live origin/main held 001-024 and no open PR held a
+    // migration when this slice was prepared; the parallel journal-deletion
+    // slice claims 025, so this note-history migration uses 026 and stays
+    // last positionally after 024 (and after 025 once that slice lands).
+    Migration {
+        name: "026_project_note_revision",
+        sql: include_str!("../migrations/026_project_note_revision.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]
