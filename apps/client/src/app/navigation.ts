@@ -1,88 +1,15 @@
-import { createElement, type ReactNode } from "react";
-import { BoardFramesIcon } from "../board/icons";
+import {
+  BoardColumnsIcon,
+  LibrarySpinesIcon,
+  PluginsPlugIcon,
+  ProjectNotesIcon,
+} from "../icons";
 import type { AppIconValue } from "./AppIcon";
 
-// Original tab glyphs drawn on a 24-unit grid with round caps and joins in
-// `currentColor`. They replace the earlier icons from "lucide-react" without
-// changing labels, colored fins or the projected contours; see
-// docs/design/fruitboard-design-system-reference.md §6.
-interface TabIconProps {
-  readonly className?: string | undefined;
-  readonly strokeWidth?: number | string | undefined;
-  readonly focusable?: number | string | boolean | undefined;
-  readonly "aria-hidden"?: boolean | "true" | "false" | undefined;
-}
-
-function tabSvg(
-  className: string | undefined,
-  strokeWidth: number,
-  children: readonly ReactNode[],
-) {
-  return createElement(
-    "svg",
-    {
-      "aria-hidden": true,
-      className,
-      focusable: "false",
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      strokeWidth,
-      strokeLinecap: "round",
-      strokeLinejoin: "round",
-    },
-    ...children,
-  );
-}
-
-function tabPath(d: string, extra?: Record<string, string | number>) {
-  return createElement("path", { d, key: d, ...extra });
-}
-
-/** Library mark: three spines, the last leaning. */
-export function LibrarySpinesIcon({ className }: TabIconProps) {
-  return tabSvg(className, 2.4, [
-    tabPath("M5.5 4v16"),
-    tabPath("M11 4v16"),
-    tabPath("M16.5 4.5 19 20"),
-  ]);
-}
-
-/** Project mark: two solid note heads with stems and a slanted beam. */
-export function ProjectNotesIcon({ className }: TabIconProps) {
-  return tabSvg(className, 2, [
-    createElement("ellipse", {
-      cx: "8",
-      cy: "17.3",
-      rx: "2.9",
-      ry: "2.2",
-      fill: "currentColor",
-      stroke: "none",
-      key: "head-1",
-    }),
-    createElement("ellipse", {
-      cx: "16.3",
-      cy: "15.3",
-      rx: "2.9",
-      ry: "2.2",
-      fill: "currentColor",
-      stroke: "none",
-      key: "head-2",
-    }),
-    tabPath("M10.7 16.8V6.5L19 4.5v10.3"),
-  ]);
-}
-
-/** Plugins mark: two prongs, a U body and a cable stub. */
-export function PluginsPlugIcon({ className }: TabIconProps) {
-  return tabSvg(className, 2, [
-    tabPath("M9 3v5.5"),
-    tabPath("M15 3v5.5"),
-    tabPath("M7 8.5h10v4.5a5 5 0 0 1-10 0Z"),
-    tabPath("M12 18v3"),
-  ]);
-}
-
+// Approved custom tab glyphs on the shared 24-unit grid with 1.25px
+// non-scaling linework. They replace the earlier Lucide and local drafts
+// without changing labels, destination fins or prism geometry; see
+// docs/design/fruitboard-design-system-reference.md sections 6 and 7.1.
 export type PrimaryTabId = "library" | "project" | "board" | "plugins";
 
 export interface NavigationItem {
@@ -132,7 +59,7 @@ export const navigationItems: readonly NavigationItem[] = [
     title: "board",
     description: "move projects through production stages.",
     colorToken: "--nav-board",
-    icon: BoardFramesIcon,
+    icon: BoardColumnsIcon,
   },
   {
     id: "plugins",

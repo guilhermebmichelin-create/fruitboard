@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { History } from "lucide-react";
+import { HistoryClockIcon } from "../icons";
 import { AppIcon } from "../app/AppIcon";
 import { describeTimelineEvent, type TimelineReader } from "./timeline";
 import { formatBoardTime } from "./contracts";
@@ -41,7 +41,7 @@ export function TimelineSection({
           timeline.start();
         }}
       >
-        <AppIcon icon={History} size="small" />
+        <AppIcon icon={HistoryClockIcon} size="small" />
         show history
       </button>
     );
@@ -63,7 +63,7 @@ export function TimelineSection({
           timeline.reset();
         }}
       >
-        <AppIcon icon={History} size="small" />
+        <AppIcon icon={HistoryClockIcon} size="small" />
         hide history
       </button>
       {state.kind === "loading" && (

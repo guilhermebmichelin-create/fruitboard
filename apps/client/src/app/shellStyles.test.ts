@@ -15,16 +15,18 @@ const navigationSource = readFileSync(resolve(here, "navigation.ts"), "utf8");
 const pagesSource = readFileSync(resolve(here, "pages.tsx"), "utf8");
 
 describe("step 1 shell geometry and navigation vocabulary", () => {
-  it("defines the pale enclosure geometry and light scheme tokens", () => {
+  it("defines the dark enclosure geometry and dark scheme tokens", () => {
     for (const [name, value] of [
-      ["enclosure", "#e7e7e2"],
-      ["seam", "#d0d0c8"],
-      ["surface", "#f6f6f2"],
-      ["inset", "#ecece6"],
-      ["ink", "#151513"],
-      ["secondary", "#55554f"],
-      ["action", "#ff4d00"],
-      ["focus", "#2e62d6"],
+      ["enclosure", "#000000"],
+      ["seam", "#353538"],
+      ["surface", "#141416"],
+      ["inset", "#0b0b0d"],
+      ["ink", "#f0f0ea"],
+      ["secondary", "#b9b9b0"],
+      ["on-accent", "#101012"],
+      ["action", "#ff804d"],
+      ["focus", "#9dceff"],
+      ["wordmark-blue", "#62a9ed"],
       ["radius-enclosure", "1.625rem"],
       ["radius-enclosure-compact", "1.25rem"],
       ["radius-bezel", "0.875rem"],
@@ -39,20 +41,27 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
         new RegExp(`--${name}:\\s*${value.replace(".", "\\.")};`, "i"),
       );
     }
-    expect(tokens).toMatch(/color-scheme:\s*light/);
+    expect(tokens).toMatch(/color-scheme:\s*dark/);
+    expect(tokens).not.toMatch(/color-scheme:\s*light/);
     expect(styles).not.toMatch(/blur\(|backdrop-filter/i);
     expect(styles).not.toMatch(/(?<!repeating-)linear-gradient/i);
     expect(styles).not.toMatch(/radial-gradient|conic-gradient/i);
     for (const [name, value] of [
-      ["face", "#fbfbf8"],
-      ["wall", "#c8c8bf"],
-      ["top", "#ffffff"],
-      ["action-wall", "#d63e00"],
-      ["action-top", "#ff6a2b"],
-      ["action-hover-top", "#ff7a3d"],
-      ["reverse-wall", "#0d0d0c"],
-      ["reverse-top", "#55554f"],
-      ["drawing", "#0d0d0c"],
+      ["face", "#202023"],
+      ["wall", "#45454b"],
+      ["top", "#606067"],
+      ["action-wall", "#c34b1b"],
+      ["action-top", "#ffab85"],
+      ["action-hover-top", "#ffc8ad"],
+      ["reverse", "#f0f0ea"],
+      ["reverse-wall", "#000000"],
+      ["reverse-top", "#b9b9b0"],
+      ["drawing", "#000000"],
+      ["icon-idea", "#ffda63"],
+      ["icon-sketch", "#97cbff"],
+      ["icon-arrangement", "#ff9866"],
+      ["icon-mix", "#68e9a8"],
+      ["icon-finalized", "#c7b5ff"],
       ["duration-press", "140ms"],
       ["duration-tab", "200ms"],
       ["duration-entry", "220ms"],
@@ -123,10 +132,13 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       },
     ]);
     for (const [name, value] of [
-      ["nav-library", "#2e62d6"],
-      ["nav-project", "#1d9e63"],
-      ["nav-board", "#ff4d00"],
+      ["nav-library", "#8dbbff"],
+      ["nav-project", "#50daa0"],
+      ["nav-home", "#50daa0"],
+      ["nav-board", "#ff804d"],
       ["nav-plugins", "#9a9a94"],
+      ["nav-preferences", "#b9b9b0"],
+      ["nav-releases", "#b7aaff"],
     ] as const) {
       expect(tokens).toMatch(new RegExp(`--${name}:\\s*${value};`, "i"));
     }
@@ -137,10 +149,26 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(appSource).not.toContain("aria-pressed");
     expect(appSource).toContain("choose a project in library or board");
     expect(appSource).toContain("fruitboardMark");
-    expect(navigationSource).toMatch(/from "lucide-react"/);
-    expect(pagesSource).toMatch(/from "lucide-react"/);
+    expect(appSource).toContain("rail-wordmark__fruit");
+    expect(appSource).toContain("rail-wordmark__board");
+    expect(appSource).not.toMatch(/lucide-react/);
+    expect(navigationSource).not.toMatch(/lucide-react/);
+    expect(pagesSource).not.toMatch(/lucide-react/);
+    expect(navigationSource).toMatch(/from "\.\.\/icons"/);
+    expect(pagesSource).toMatch(/from "\.\.\/icons"/);
     expect(styles).toContain("index-tab__target");
     expect(styles).toContain(".index-tab::before");
+    expect(styles).toContain(".rail-wordmark__board");
+    expect(styles).toContain("color: var(--wordmark-blue)");
+    expect(styles).toContain(".rail-home-indicator");
+    expect(styles).toContain('.rail-home-link[aria-current="page"]');
+    expect(styles).not.toContain(".rail-home-link.rail-key--current");
+    expect(appSource).toContain('className="rail-home-link"');
+    expect(appSource).toContain("rail-home-indicator");
+    expect(appSource).not.toContain("rail-home-link${homeCurrent");
+    expect(styles).not.toMatch(
+      /rail-home-link\[aria-current="page"\][^{]*\{[^}]*var\(--reverse\)/,
+    );
   });
 
   it("keeps the wide rail, wrapping tabs and compact bottom navigation geometry", () => {
@@ -153,6 +181,6 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain("flex-wrap: wrap");
     expect(styles).toContain("overflow-wrap: anywhere");
     expect(tokens).toMatch(/--focus-outline-offset:\s*0\.125rem;/);
-    expect(tokens).not.toMatch(/--color-mixer:\s*#8dbbff/i);
+    expect(tokens).toMatch(/--color-mixer:\s*#8dbbff/i);
   });
 });

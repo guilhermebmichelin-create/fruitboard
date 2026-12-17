@@ -144,18 +144,23 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
   }
 
   for (const [name, value] of [
-    ["enclosure", "#e7e7e2"],
-    ["seam", "#d0d0c8"],
-    ["surface", "#f6f6f2"],
-    ["inset", "#ecece6"],
-    ["ink", "#151513"],
-    ["secondary", "#55554f"],
-    ["action", "#ff4d00"],
-    ["focus", "#2e62d6"],
-    ["nav-library", "#2e62d6"],
-    ["nav-project", "#1d9e63"],
-    ["nav-board", "#ff4d00"],
+    ["enclosure", "#000000"],
+    ["seam", "#353538"],
+    ["surface", "#141416"],
+    ["inset", "#0b0b0d"],
+    ["ink", "#f0f0ea"],
+    ["secondary", "#b9b9b0"],
+    ["on-accent", "#101012"],
+    ["action", "#ff804d"],
+    ["focus", "#9dceff"],
+    ["nav-library", "#8dbbff"],
+    ["nav-project", "#50daa0"],
+    ["nav-home", "#50daa0"],
+    ["nav-board", "#ff804d"],
     ["nav-plugins", "#9a9a94"],
+    ["nav-preferences", "#b9b9b0"],
+    ["nav-releases", "#b7aaff"],
+    ["wordmark-blue", "#62a9ed"],
     ["stage-idea", "#f2b705"],
     ["stage-sketch", "#8dbbff"],
     ["stage-arrangement", "#ff4d00"],
@@ -168,7 +173,8 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
       `shared token --${name} must keep the approved value`,
     );
   }
-  assert.match(tokens, /color-scheme:\s*light/);
+  assert.match(tokens, /color-scheme:\s*dark/);
+  assert.doesNotMatch(tokens, /color-scheme:\s*light/);
 
   assert.match(clientStyles, /prefers-reduced-motion: reduce/);
   assert.match(clientStyles, /forced-colors: active/);
@@ -182,20 +188,25 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
     ["color-text", "color-canvas"],
     ["color-text-muted", "color-surface"],
     ["color-text-muted", "color-canvas"],
+    ["color-text-muted", "color-border"],
     ["color-text-on-dark", "color-sidebar"],
     ["color-text-on-dark-muted", "color-sidebar"],
     ["color-accent-strong", "color-accent-soft"],
     ["color-text-on-accent", "color-accent"],
-    ["color-text-on-accent", "color-surface-strong"],
+    ["color-text-on-accent", "action-top"],
     ["color-danger", "color-danger-soft"],
     // Pairs actually used by the CSS: preference and library error text,
     // the narrow-layout connection error, the desktop sidebar connection
     // error (via its on-dark token), and the stale-banner warning text.
     ["color-danger", "color-surface"],
     ["color-danger", "color-canvas"],
-    ["color-danger", "color-surface-strong"],
+    ["color-danger", "color-border"],
     ["color-danger-on-dark", "color-sidebar"],
     ["color-warning", "color-surface-subtle"],
+    ["color-warning", "color-surface"],
+    ["color-note", "color-surface"],
+    ["color-automation", "color-surface"],
+    ["color-mixer", "color-surface"],
   ]) {
     assert.ok(
       contrastRatio(
@@ -210,7 +221,9 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
     ["focus", "surface"],
     ["focus", "enclosure"],
     ["action", "surface"],
-    ["ink", "action"],
+    ["on-accent", "action"],
+    ["ink", "surface"],
+    ["ink", "enclosure"],
   ]) {
     assert.ok(
       contrastRatio(
@@ -292,6 +305,68 @@ test("Step 2 uses role-based typography and shared stage roles", () => {
     clientStyles,
     /color-library-stage|var\(--color-stage-[a-z]+,\s*var\(--color-stage/,
   );
+});
+
+test("the client uses the approved custom pictograms without a stock icon dependency", () => {
+  const clientManifest = JSON.parse(readRootFile("apps/client/package.json"));
+  const lockfile = readRootFile("pnpm-lock.yaml");
+  const icons = readRootFile("apps/client/src/icons.tsx");
+  const identity = readRootFile("docs/design/identity/fruitboard-small.svg");
+
+  assert.equal(clientManifest.dependencies["lucide-react"], undefined);
+  assert.doesNotMatch(lockfile, /lucide-react/);
+  assert.match(icons, /strokeWidth=\{1\.25\}/);
+  assert.match(icons, /vectorEffect="non-scaling-stroke"/);
+  for (const name of [
+    "access",
+    "album-flag",
+    "archive",
+    "associate",
+    "branch",
+    "confirm",
+    "cover",
+    "current",
+    "exports",
+    "filter",
+    "final",
+    "genre",
+    "match",
+    "merge",
+    "move",
+    "notes",
+    "order",
+    "pause",
+    "play",
+    "ready",
+    "recheck",
+    "reject",
+    "releases",
+    "replace",
+    "seek",
+    "stop",
+    "tag",
+    "track",
+    "unlink",
+    "unmerge",
+    "versions",
+    "volume",
+  ]) {
+    const source = readRootFile(`docs/design/icons/${name}.svg`);
+    const path = source.match(/<path d="([^"]+)"/)?.[1];
+    assert.ok(path, `approved icon ${name} must have its path`);
+    assert.ok(icons.includes(path), `approved icon ${name} path must match`);
+  }
+  for (const asset of [
+    "apps/client/src/assets/fruitboard-small.svg",
+    "apps/desktop/src-tauri/icons/app-icon.svg",
+    "apps/desktop/src-tauri/icons/app-icon-small.svg",
+  ]) {
+    assert.equal(
+      readRootFile(asset),
+      identity,
+      `${asset} must keep the approved DS-8b fruit`,
+    );
+  }
 });
 
 test("the Phase 1 shell does not introduce PWA or scanner authority", () => {

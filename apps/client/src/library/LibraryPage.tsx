@@ -20,10 +20,8 @@ import {
   FolderSearchIcon,
   FreshnessTicksIcon,
   LibraryIndexIcon,
-  MissingFrameIcon,
   NextTickIcon,
   PluginSignalIcon,
-  PresentFrameIcon,
   PreviousTickIcon,
   ProjectFileIcon,
   RefreshFrameIcon,
@@ -2536,11 +2534,14 @@ function LibraryRecord({
         <span
           className={`library-presence library-presence--${record.presence}`}
         >
-          {record.presence === "present" ? (
-            <PresentFrameIcon className="app-icon app-icon--small" />
-          ) : (
-            <MissingFrameIcon className="app-icon app-icon--small" />
-          )}
+          <span
+            aria-hidden="true"
+            className={
+              record.presence === "present"
+                ? "presence-led"
+                : "presence-led presence-led--missing"
+            }
+          />
           {record.presence === "present" ? "present" : "missing"}
         </span>
         <dl className="library-record-facts">
