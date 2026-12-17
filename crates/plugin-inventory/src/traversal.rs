@@ -373,11 +373,13 @@ where
                     after_open?;
                     if root.source_kind().is_optional_root() {
                         self.counts.roots_missing += 1;
-                        self.root_outcomes.push(RootOutcome {
+                        self.root_outcomes.push(RootOutcome::new(
                             index,
-                            source_kind: root.source_kind(),
-                            status: RootStatus::Missing,
-                        });
+                            root.source_kind(),
+                            RootStatus::Missing,
+                            root.path().clone(),
+                            None,
+                        ));
                         continue;
                     }
                     return Err(stop(RefreshOutcome::Partial, ReasonCode::MissingRoot));
@@ -391,20 +393,24 @@ where
                     if let Some(first_index) = self.covered_by_root.get(&identity).copied() {
                         self.port.close_directory(directory.handle());
                         self.counts.roots_deduplicated += 1;
-                        self.root_outcomes.push(RootOutcome {
+                        self.root_outcomes.push(RootOutcome::new(
                             index,
-                            source_kind: root.source_kind(),
-                            status: RootStatus::Deduplicated { first_index },
-                        });
+                            root.source_kind(),
+                            RootStatus::Deduplicated { first_index },
+                            root.path().clone(),
+                            Some(identity),
+                        ));
                         continue;
                     }
                     self.covered_by_root.insert(identity, index);
                     self.counts.roots_scanned += 1;
-                    self.root_outcomes.push(RootOutcome {
+                    self.root_outcomes.push(RootOutcome::new(
                         index,
-                        source_kind: root.source_kind(),
-                        status: RootStatus::Scanned,
-                    });
+                        root.source_kind(),
+                        RootStatus::Scanned,
+                        root.path().clone(),
+                        Some(identity),
+                    ));
                     let root_ends_with_separator = root.path().as_str().ends_with('\\');
                     let context = RootContext {
                         index,

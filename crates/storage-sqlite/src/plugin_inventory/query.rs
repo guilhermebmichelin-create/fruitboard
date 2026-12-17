@@ -23,6 +23,11 @@ use std::collections::BTreeMap;
 pub const MAX_PLUGIN_INVENTORY_PAGE_SIZE: usize = 100;
 /// Hard ceiling for serialized bytes of one path-free page response.
 pub const MAX_PLUGIN_INVENTORY_RESPONSE_BYTES: usize = MAX_PLUGIN_INVENTORY_SERIALIZED_PAGE_BYTES;
+/// Class rows may each carry up to 64 bounded sub-categories. Limit the
+/// serialized item array so a valid 100-row class request always fits below
+/// the hard response ceiling and can resume through its keyset cursor.
+pub(super) const MAX_PLUGIN_INVENTORY_CLASS_PAGE_BYTES: usize = 512 * 1024;
+const CLASS_PAGE_ENVELOPE_RESERVE_BYTES: usize = 512;
 const MAX_ARTIFACT_ID_BYTES: usize = 128;
 
 /// Typed request shape for a bounded inventory artifact page. Unknown fields
@@ -983,15 +988,31 @@ impl Database {
             sql.push_str(" ORDER BY c.class_key LIMIT ?");
             args.push(Value::Integer(limit));
             let mut raw_rows = read_class_rows(&transaction, &sql, &args)?;
-            let has_more = raw_rows.len() > query.page_size;
-            if has_more {
+            let has_more_from_query = raw_rows.len() > query.page_size;
+            if has_more_from_query {
                 raw_rows.truncate(query.page_size);
             }
-            let last_key = raw_rows.last().map(|row| row.class_key.clone());
+            let item_budget = MAX_PLUGIN_INVENTORY_CLASS_PAGE_BYTES
+                .saturating_sub(CLASS_PAGE_ENVELOPE_RESERVE_BYTES);
             let mut items = Vec::with_capacity(raw_rows.len());
+            let mut last_key: Option<String> = None;
+            let mut truncated_for_bytes = false;
             for row in raw_rows {
+                let row_key = row.class_key.clone();
                 items.push(validate_class_view(artifact_id, row)?);
+                let encoded =
+                    serde_json::to_vec(&items).map_err(|_| StorageError::InvalidSchema)?;
+                if encoded.len() > item_budget {
+                    if items.len() == 1 {
+                        return Err(StorageError::InvalidSchema);
+                    }
+                    items.pop();
+                    truncated_for_bytes = true;
+                    break;
+                }
+                last_key = Some(row_key);
             }
+            let has_more = has_more_from_query || truncated_for_bytes;
             let next_cursor = if has_more {
                 let key = last_key.ok_or(StorageError::InvalidSchema)?;
                 Some(encode_class_cursor(generation, &tag, &key))

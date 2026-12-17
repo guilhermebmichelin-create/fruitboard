@@ -30,8 +30,10 @@ static SECRET_PAIR: LazyLock<Regex> = LazyLock::new(|| {
     .expect("the static secret pair pattern must compile")
 });
 static PATH_SIGNAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)^/|[\s=('"]/|[a-z]:[\\/]|\\\\|\bfile:///|\.flp\b|\.(?:wav|mp3|flac)\b"#)
-        .expect("the static path signal pattern must compile")
+    Regex::new(
+        r#"(?i)^/|[\s=('"]/|[a-z]:[\\/]|\\\\|\bfile:///|\.flp\b|\.(?:wav|mp3|flac|dll|vst2|vst3|clap)\b|\b(?:vst2|vst3|vstplugins|clap_path)\b|\bprogram files\b|\bcommon files\b|\bsteinberg\b|\bimage-line\b|moduleinfo\.json|%flpath%|plugin search paths"#,
+    )
+    .expect("the static path signal pattern must compile")
 });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -529,6 +531,30 @@ mod tests {
             r#"{"path":"/home/producer/private/project"}"#,
             "file:///home/producer/My Music/export.wav",
             "GET /oauth/callback?code=authorization-secret",
+        ] {
+            assert_eq!(
+                SafeDiagnostic::new(value).as_str(),
+                "[REDACTED_PATH]",
+                "failed to redact {value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn redacts_plugin_folders_extensions_and_sidecar_locations_as_complete_values() {
+        for value in [
+            r#"C:\Program Files\Common Files\VST3\Alpha.vst3"#,
+            r#"C:\Program Files (x86)\Steinberg\VSTPlugins\Legacy.dll"#,
+            r#"C:\Synthetic\UserPlugins\Bass.vst2"#,
+            r#"C:\Synthetic\UserPlugins\Lead.DLL"#,
+            r"relative\Alpha.vst3",
+            "relative/Legacy.CLAP",
+            "Alpha.vst3 and Legacy.dll",
+            "Common Files/VST3/Alpha.vst3",
+            "Contents/Resources/moduleinfo.json",
+            "Image-Line shared plugin search paths value",
+            "%FLPath%\\VSTPlugins",
+            "CLAP_PATH=C:\\Synthetic\\Clap",
         ] {
             assert_eq!(
                 SafeDiagnostic::new(value).as_str(),

@@ -1104,9 +1104,19 @@ fn overlapping_parent_and_child_roots_are_duplicate_coverage_not_cycles_in_eithe
     assert_eq!(report.roots().len(), 2);
     assert_eq!(report.roots()[0].status, RootStatus::Scanned);
     assert_eq!(
+        report.roots()[0].directory_identity(),
+        Some(FileIdentity::new(1, 10))
+    );
+    assert_eq!(report.roots()[0].path().as_str(), SYNTHETIC_ROOT);
+    assert_eq!(
         report.roots()[1].status,
         RootStatus::Deduplicated { first_index: 0 }
     );
+    assert_eq!(
+        report.roots()[1].directory_identity(),
+        Some(FileIdentity::new(1, 20))
+    );
+    assert_eq!(report.roots()[1].path().as_str(), CHILD_ROOT);
     let root_artifact = report
         .artifacts()
         .iter()

@@ -906,6 +906,7 @@ dependencies = [
  "fruitboard-filesystem-watcher",
  "fruitboard-flp-parser",
  "fruitboard-media-enumeration",
+ "fruitboard-plugin-inventory",
  "fruitboard-sample-presence",
  "fruitboard-scan-execution",
  "fruitboard-storage",

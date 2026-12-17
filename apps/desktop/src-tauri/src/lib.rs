@@ -38,6 +38,11 @@ use foundation::media_playback::{
     handle_grant_scan_root_media_read, handle_revoke_scan_root_media_read,
     handle_stop_export_playback_session,
 };
+use foundation::plugin_inventory::{
+    AddPluginSearchFolderResponse, CancelPluginInventoryRefreshResponse,
+    ClearPluginInventoryResponse, GetPluginInventoryResponse, RefreshPluginInventoryResponse,
+    RemovePluginSearchFolderResponse,
+};
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
@@ -279,6 +284,7 @@ struct NativeFoundation {
     media_exports: Arc<foundation::media_exports::Service>,
     media_associations: Arc<foundation::media_associations::Service>,
     media_playback: Arc<foundation::media_playback::Service>,
+    plugin_inventory: Arc<foundation::plugin_inventory::Service>,
     #[cfg(feature = "packaging-smoke")]
     shutdown_diagnostics: Option<foundation::shutdown_diagnostics::ShutdownDiagnostics>,
     #[cfg(feature = "analysis-jobs")]
@@ -310,7 +316,7 @@ impl NativeFoundation {
             scan_console,
             board: BoardService::new(database.clone(), clock.clone()),
             journal: JournalService::new(database.clone(), clock.clone()),
-            tasks: TaskService::new(database.clone(), clock),
+            tasks: TaskService::new(database.clone(), clock.clone()),
             timeline: TimelineService::new(database.clone()),
             sample_checks: foundation::sample_check::Service::new(database.clone()),
             media_exports: Arc::new(foundation::media_exports::Service::new(database.clone())),
@@ -318,6 +324,10 @@ impl NativeFoundation {
                 database.clone(),
             )),
             media_playback: Arc::new(foundation::media_playback::Service::new(database.clone())),
+            plugin_inventory: Arc::new(foundation::plugin_inventory::Service::new(
+                database.clone(),
+                clock,
+            )),
             #[cfg(feature = "packaging-smoke")]
             shutdown_diagnostics,
             #[cfg(feature = "analysis-jobs")]
@@ -329,6 +339,7 @@ impl NativeFoundation {
         // Playback sessions are ephemeral native state; shutdown revokes
         // them in every composition (A8 lifecycle).
         self.media_playback.revoke_all_sessions();
+        self.plugin_inventory.shutdown();
         #[cfg(feature = "packaging-smoke")]
         foundation::shutdown_diagnostics::run_shutdown(
             self.shutdown_diagnostics.as_ref(),
@@ -755,6 +766,113 @@ fn get_plugin_explorer(
     foundation::plugin_explorer::handle_get_plugin_explorer(
         &state.commands,
         &state.preferences.database,
+        request,
+    )
+}
+
+#[tauri::command]
+fn get_plugin_inventory(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<GetPluginInventoryResponse> {
+    foundation::plugin_inventory::handle_get_plugin_inventory(
+        &state.commands,
+        state.plugin_inventory.as_ref(),
+        request,
+    )
+}
+
+#[tauri::command]
+async fn refresh_plugin_inventory(
+    request: Option<Value>,
+    app: tauri::AppHandle,
+) -> CommandEnvelope<RefreshPluginInventoryResponse> {
+    let decoded = foundation::plugin_inventory::decode_refresh_request(request);
+    let service = app.state::<NativeFoundation>().plugin_inventory.clone();
+    let result = match decoded {
+        Err(error) => Err(error),
+        Ok(()) => tauri::async_runtime::spawn_blocking(move || service.refresh())
+            .await
+            .unwrap_or_else(|_| Err(AppError::command_panicked())),
+    };
+    app.state::<NativeFoundation>()
+        .commands
+        .execute("refresh_plugin_inventory", || result)
+}
+
+#[tauri::command]
+fn cancel_plugin_inventory_refresh(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<CancelPluginInventoryRefreshResponse> {
+    foundation::plugin_inventory::handle_cancel_plugin_inventory_refresh(
+        &state.commands,
+        state.plugin_inventory.as_ref(),
+        request,
+    )
+}
+
+#[tauri::command]
+fn clear_plugin_inventory(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ClearPluginInventoryResponse> {
+    foundation::plugin_inventory::handle_clear_plugin_inventory(
+        &state.commands,
+        state.plugin_inventory.as_ref(),
+        request,
+    )
+}
+
+#[tauri::command]
+async fn add_plugin_search_folder(
+    request: Option<Value>,
+    app: tauri::AppHandle,
+) -> CommandEnvelope<AddPluginSearchFolderResponse> {
+    let preflight = {
+        let state = app.state::<NativeFoundation>();
+        foundation::plugin_inventory::preflight_add_plugin_search_folder(
+            state.plugin_inventory.as_ref(),
+            request.clone(),
+        )
+    };
+    if let Err(error) = preflight {
+        let state = app.state::<NativeFoundation>();
+        return state.commands.execute("add_plugin_search_folder", || {
+            Err::<AddPluginSearchFolderResponse, AppError>(error)
+        });
+    }
+    let dialog_app = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        dialog_app
+            .dialog()
+            .file()
+            .blocking_pick_folder()
+            .and_then(|picked| picked.simplified().into_path().ok())
+    })
+    .await;
+    let state = app.state::<NativeFoundation>();
+    match picked {
+        Ok(selection) => foundation::plugin_inventory::handle_add_plugin_search_folder(
+            &state.commands,
+            state.plugin_inventory.as_ref(),
+            request,
+            selection,
+        ),
+        Err(_) => state.commands.execute("add_plugin_search_folder", || {
+            Err::<AddPluginSearchFolderResponse, AppError>(AppError::command_panicked())
+        }),
+    }
+}
+
+#[tauri::command]
+fn remove_plugin_search_folder(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<RemovePluginSearchFolderResponse> {
+    foundation::plugin_inventory::handle_remove_plugin_search_folder(
+        &state.commands,
+        state.plugin_inventory.as_ref(),
         request,
     )
 }
@@ -1366,6 +1484,12 @@ pub fn run() -> tauri::Result<()> {
             get_library_page,
             get_project_details,
             get_plugin_explorer,
+            get_plugin_inventory,
+            refresh_plugin_inventory,
+            cancel_plugin_inventory_refresh,
+            clear_plugin_inventory,
+            add_plugin_search_folder,
+            remove_plugin_search_folder,
             request_project_analysis,
             check_saved_samples,
             cancel_sample_check,

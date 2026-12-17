@@ -303,6 +303,10 @@ jobs:
         run: cargo test -p fruitboard-desktop --features export-matcher --locked
       - name: Lint enabled export matcher commands
         run: cargo clippy -p fruitboard-desktop --features export-matcher --all-targets --locked -- -D warnings
+      - name: Test enabled plugin inventory commands
+        run: cargo test -p fruitboard-desktop --features plugin-inventory --locked
+      - name: Lint enabled plugin inventory commands
+        run: cargo clippy -p fruitboard-desktop --features plugin-inventory --all-targets --locked -- -D warnings
       - name: Test enabled native analysis jobs
         run: cargo test -p fruitboard-desktop --features analysis-jobs --locked
       - name: Lint enabled native analysis jobs

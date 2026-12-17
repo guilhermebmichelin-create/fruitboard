@@ -15,6 +15,25 @@ fn identity(volume: u64, file: u64) -> PluginInventoryFileIdentity {
     PluginInventoryFileIdentity::new(volume, file)
 }
 
+fn user_folder_fixture(directory: &TestDirectory, name: &str) -> String {
+    #[cfg(windows)]
+    {
+        let path = directory.path().join(name);
+        std::fs::create_dir_all(&path).unwrap();
+        let canonical = std::fs::canonicalize(&path).unwrap();
+        let text = canonical.to_string_lossy().into_owned();
+        text.strip_prefix(r"\\?\")
+            .unwrap_or(&text)
+            .trim_end_matches('\\')
+            .to_owned()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = directory;
+        format!("C:\\Synthetic\\{name}")
+    }
+}
+
 fn scanned_root(
     source_kind: PluginInventoryRootSourceKind,
     path: &str,
@@ -607,8 +626,9 @@ fn schema_constraints_reject_invalid_inventory_rows() {
 fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_reads() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
+    let user_plugins_path = user_folder_fixture(&directory, "UserPlugins");
     let user_folder = database
-        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserPlugins")
+        .add_plugin_inventory_user_folder(&user_plugins_path)
         .unwrap();
     assert!(user_folder.active);
     assert_eq!(
@@ -644,7 +664,7 @@ fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_rea
         ),
         scanned_root(
             PluginInventoryRootSourceKind::UserFolder,
-            "C:\\Synthetic\\UserPlugins",
+            &user_plugins_path,
             1,
             30,
         ),
@@ -1285,8 +1305,9 @@ fn duplicate_class_key_artifacts_stay_separate_and_shared_flag_excludes_missing_
 fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
+    let user_path = user_folder_fixture(&directory, "User");
     let user = database
-        .add_plugin_inventory_user_folder("C:\\Synthetic\\User")
+        .add_plugin_inventory_user_folder(&user_path)
         .unwrap();
     let roots = vec![
         scanned_root(
@@ -1295,12 +1316,7 @@ fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
             9,
             1,
         ),
-        scanned_root(
-            PluginInventoryRootSourceKind::UserFolder,
-            "C:\\Synthetic\\User",
-            9,
-            2,
-        ),
+        scanned_root(PluginInventoryRootSourceKind::UserFolder, &user_path, 9, 2),
     ];
     let artifacts = vec![
         filename_artifact(0, PluginInventoryFormat::Clap, "One", "One.clap", 9, 100),
@@ -1345,12 +1361,7 @@ fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
                 9,
                 1,
             ),
-            scanned_root(
-                PluginInventoryRootSourceKind::UserFolder,
-                "C:\\Synthetic\\User",
-                9,
-                2,
-            ),
+            scanned_root(PluginInventoryRootSourceKind::UserFolder, &user_path, 9, 2),
         ],
         vec![
             filename_artifact(
@@ -1411,7 +1422,7 @@ fn root_identity_reconciliation_preserves_ids_and_recomputes_auto_roots() {
         3,
         vec![scanned_root(
             PluginInventoryRootSourceKind::UserFolder,
-            "C:\\Synthetic\\User",
+            &user_path,
             9,
             2,
         )],
@@ -1608,14 +1619,16 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
     database
         .add_scan_root_with_mode("Saved", "C:\\Synthetic\\Saved", ScanRootMode::DriveVirtual)
         .unwrap();
+    let user_a_path = user_folder_fixture(&directory, "UserA");
+    let user_b_path = user_folder_fixture(&directory, "UserB");
     let user_a = database
-        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserA")
+        .add_plugin_inventory_user_folder(&user_a_path)
         .unwrap();
     let user_b = database
-        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserB")
+        .add_plugin_inventory_user_folder(&user_b_path)
         .unwrap();
     assert!(matches!(
-        database.add_plugin_inventory_user_folder("C:\\Synthetic\\UserA"),
+        database.add_plugin_inventory_user_folder(&user_a_path),
         Err(StorageError::Conflict)
     ));
     assert!(matches!(
@@ -1639,13 +1652,13 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
             ),
             scanned_root(
                 PluginInventoryRootSourceKind::UserFolder,
-                "C:\\Synthetic\\UserA",
+                &user_a_path,
                 1,
                 20,
             ),
             scanned_root(
                 PluginInventoryRootSourceKind::UserFolder,
-                "C:\\Synthetic\\UserB",
+                &user_b_path,
                 1,
                 30,
             ),
@@ -1751,7 +1764,7 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
         5,
         vec![scanned_root(
             PluginInventoryRootSourceKind::UserFolder,
-            "C:\\Synthetic\\UserB",
+            &user_b_path,
             1,
             30,
         )],
@@ -1774,13 +1787,15 @@ fn clear_and_folder_removal_preserve_user_configuration_and_saved_tables() {
 fn adding_a_user_folder_advances_generation_and_fences_pending_previous_config_results() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
+    let user_a_path = user_folder_fixture(&directory, "UserA");
+    let user_b_path = user_folder_fixture(&directory, "UserB");
     let user_a = database
-        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserA")
+        .add_plugin_inventory_user_folder(&user_a_path)
         .unwrap();
     assert_eq!(database.plugin_inventory_generation().unwrap(), 1);
     let root_a = scanned_root(
         PluginInventoryRootSourceKind::UserFolder,
-        "C:\\Synthetic\\UserA",
+        &user_a_path,
         1,
         20,
     );
@@ -1810,7 +1825,7 @@ fn adding_a_user_folder_advances_generation_and_fences_pending_previous_config_r
     // A pending result captured generation 2 before the configuration change.
     let pending_generation = database.plugin_inventory_generation().unwrap();
     let user_b = database
-        .add_plugin_inventory_user_folder("C:\\Synthetic\\UserB")
+        .add_plugin_inventory_user_folder(&user_b_path)
         .unwrap();
     assert_eq!(database.plugin_inventory_generation().unwrap(), 3);
     assert_eq!(row_counts(&database), (2, 1, 2, 0, 3));
@@ -2892,6 +2907,205 @@ fn request_shapes_and_bounds_are_validated_without_partial_writes() {
             .add_plugin_inventory_user_folder(invalid_user_paths[2])
             .is_ok()
     );
+}
+
+#[test]
+fn user_folder_paths_are_canonicalized_at_storage_time_and_not_debug_exposed() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let canonical = user_folder_fixture(&directory, "CanonicalFolder");
+    let with_trailing_separator = format!("{canonical}\\");
+    let root = database
+        .add_plugin_inventory_user_folder(&with_trailing_separator)
+        .unwrap();
+    assert_eq!(root.display_label, "CanonicalFolder");
+    let stored = database.plugin_inventory_user_folders().unwrap();
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].id(), root.id);
+    assert_eq!(stored[0].path(), canonical);
+    let debug = format!("{:?}", stored[0]);
+    assert!(!debug.contains("CanonicalFolder"));
+    assert!(!debug.contains("Synthetic"));
+    assert!(matches!(
+        database.add_plugin_inventory_user_folder(&canonical),
+        Err(StorageError::Conflict)
+    ));
+    #[cfg(windows)]
+    {
+        let switched_drive = format!("{}{}", canonical[..1].to_ascii_lowercase(), &canonical[1..]);
+        assert!(matches!(
+            database.add_plugin_inventory_user_folder(&switched_drive),
+            Err(StorageError::Conflict)
+        ));
+    }
+}
+
+#[test]
+fn nested_deduplicated_root_contract_accepts_covered_descendants_only() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    commit_complete(
+        &mut database,
+        0,
+        vec![
+            scanned_root(
+                PluginInventoryRootSourceKind::Vst2Standard,
+                "C:\\Synthetic\\Plugins",
+                1,
+                10,
+            ),
+            deduplicated_root(
+                PluginInventoryRootSourceKind::ClapStandard,
+                "C:\\Synthetic\\Plugins\\Sub",
+                1,
+                20,
+            ),
+        ],
+        vec![filename_artifact(
+            0,
+            PluginInventoryFormat::Clap,
+            "Sub",
+            "Sub\\Sub.clap",
+            1,
+            200,
+        )],
+    );
+    assert_eq!(row_counts(&database).2, 1);
+    let roots = database.list_plugin_inventory_roots().unwrap();
+    assert!(roots.iter().any(|root| {
+        root.last_outcome == Some(PluginInventoryRootStatus::Deduplicated)
+            && root.display_label == "Sub"
+    }));
+
+    let directory_b = TestDirectory::new();
+    let mut database_b = Database::open(directory_b.path()).unwrap();
+    let before = row_counts(&database_b);
+    assert!(matches!(
+        database_b.commit_plugin_inventory_refresh(&commit_input(
+            0,
+            vec![
+                scanned_root(
+                    PluginInventoryRootSourceKind::Vst2Standard,
+                    "C:\\Synthetic\\One",
+                    1,
+                    10,
+                ),
+                deduplicated_root(
+                    PluginInventoryRootSourceKind::Vst2Standard,
+                    "C:\\Synthetic\\Two",
+                    1,
+                    20,
+                ),
+            ],
+            Vec::new(),
+        )),
+        Err(StorageError::Conflict)
+    ));
+    assert_eq!(row_counts(&database_b), before);
+}
+
+#[test]
+fn class_pages_chunk_valid_wide_rows_within_the_response_ceiling() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = scanned_root(
+        PluginInventoryRootSourceKind::Vst3Standard,
+        "C:\\Synthetic\\WideClasses",
+        1,
+        10,
+    );
+    let long_text = "\u{0001}".repeat(128);
+    let classes = (0_u32..100)
+        .map(|index| {
+            let mut class = declared_class(
+                &format!("vst3:{index:032X}"),
+                PluginInventoryKind::Instrument,
+            );
+            class.display_name = Some(long_text.clone());
+            class.vendor = Some(long_text.clone());
+            class.version = Some(long_text.clone());
+            class.sub_categories = vec![long_text.clone(); 64];
+            class
+        })
+        .collect::<Vec<_>>();
+    commit_complete(
+        &mut database,
+        0,
+        vec![root],
+        vec![vst3_artifact(0, "Wide", "Wide.vst3", 1, 100, classes)],
+    );
+    let artifact_id = all_items(
+        &database,
+        &PluginInventoryQuery {
+            format: None,
+            presence: None,
+            page_size: 100,
+        },
+    )[0]
+    .id
+    .clone();
+    let query = PluginInventoryClassQuery { page_size: 100 };
+    let mut seen = std::collections::BTreeSet::new();
+    let mut cursor: Option<String> = None;
+    let mut pages = 0usize;
+    loop {
+        let page = database
+            .list_plugin_inventory_classes(&artifact_id, &query, cursor.as_deref())
+            .unwrap();
+        assert!(!page.items.is_empty());
+        assert!(serde_json::to_vec(&page).unwrap().len() <= MAX_PLUGIN_INVENTORY_RESPONSE_BYTES);
+        if page.has_more {
+            assert!(page.items.len() < 100);
+            assert!(page.next_cursor.is_some());
+        } else {
+            assert!(page.next_cursor.is_none());
+        }
+        for item in page.items {
+            assert!(seen.insert(item.id));
+        }
+        pages += 1;
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(seen.len(), 100);
+    assert!(pages > 1);
+}
+
+#[test]
+fn sync_projection_omits_all_plugin_inventory_state() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let before = database
+        .list_export_association_decision_projection()
+        .unwrap();
+    commit_complete(
+        &mut database,
+        0,
+        vec![scanned_root(
+            PluginInventoryRootSourceKind::Vst2Standard,
+            "C:\\Synthetic\\SyncOmission",
+            1,
+            10,
+        )],
+        vec![filename_artifact(
+            0,
+            PluginInventoryFormat::Vst2,
+            "PrivateInventoryLabel",
+            "PrivateInventoryLabel.dll",
+            1,
+            100,
+        )],
+    );
+    let after = database
+        .list_export_association_decision_projection()
+        .unwrap();
+    assert_eq!(before.len(), after.len());
+    let serialized = serde_json::to_string(&after).unwrap();
+    assert!(!serialized.contains("PrivateInventoryLabel"));
+    assert!(!serialized.contains("SyncOmission"));
+    assert!(!serialized.contains("plugin_inventory"));
 }
 
 #[test]

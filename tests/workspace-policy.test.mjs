@@ -389,6 +389,7 @@ test("Cargo workspace includes the isolated filesystem reconciliation core", () 
     "crates/foundation-sidecar-smoke",
     "crates/storage-sqlite",
     "crates/reconciliation",
+    "crates/plugin-inventory",
   ]) {
     assert.match(cargoManifest, new RegExp(`"${member}"`));
   }

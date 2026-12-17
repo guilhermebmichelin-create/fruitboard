@@ -24,6 +24,10 @@ export-matcher = []
 # session; the registered protocol handler stays inert without a session.
 # Enabling links the media-enumeration locator validator transitively.
 media-playback = ["dep:fruitboard-media-enumeration"]
+# PP-4 installed-plugin inventory commands. Default builds return fixed
+# unavailable/plugin_inventory_disabled envelopes and do not link the Windows
+# read-only inventory adapter; storage tables are always upgraded by migration.
+plugin-inventory = ["dep:fruitboard-plugin-inventory"]
 # Hidden scan-console IPC: commands are always registered, but the host wiring
 # and worker thread only exist with this feature enabled. Default builds must
 # not compile the scanner crates at all.
@@ -48,6 +52,7 @@ fruitboard-flp-parser = { path = "../../../crates/flp-parser" }
 fruitboard-analysis-execution = { path = "../../../crates/analysis-execution", optional = true }
 fruitboard-sample-presence = { path = "../../../crates/sample-presence", optional = true }
 fruitboard-media-enumeration = { path = "../../../crates/media-enumeration", optional = true }
+fruitboard-plugin-inventory = { path = "../../../crates/plugin-inventory", optional = true }
 fruitboard-storage = { workspace = true, features = ["parser-metadata"] }
 fruitboard-scan-execution = { path = "../../../crates/scan-execution", optional = true }
 fruitboard-filesystem-enumeration = { path = "../../../crates/filesystem-enumeration", optional = true }

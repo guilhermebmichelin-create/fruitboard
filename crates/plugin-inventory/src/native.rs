@@ -819,6 +819,40 @@ where
     C: CancellationPort,
     K: MonotonicClock,
 {
+    discover_with_ports_and_roots(
+        known_folders,
+        registry,
+        environment,
+        budgets,
+        &[],
+        port,
+        cancellation,
+        clock,
+    )
+}
+
+/// Run one bounded discovery with extra caller-authorized roots (configured
+/// user plugin folders) after the resolved standard/hinted sources, sharing
+/// one worker-start monotonic deadline across resolution and traversal.
+#[allow(clippy::too_many_arguments)]
+pub fn discover_with_ports_and_roots<KF, RG, EN, P, C, K>(
+    known_folders: &mut KF,
+    registry: &mut RG,
+    environment: &mut EN,
+    budgets: &InventoryBudgets,
+    extra_roots: &[RootSpec],
+    port: &mut P,
+    cancellation: &C,
+    clock: &K,
+) -> RefreshReport
+where
+    KF: KnownFolderPort,
+    RG: RegistryPort,
+    EN: EnvironmentPort,
+    P: InventoryPort,
+    C: CancellationPort,
+    K: MonotonicClock,
+{
     if !budgets.validate() {
         return RefreshReport::non_authoritative(
             RefreshOutcome::Failed,
@@ -854,7 +888,7 @@ where
     };
     if let Some(gap) = resolved.gaps().first().copied() {
         let counts = RefreshCounts {
-            roots_seen: resolved.roots().len(),
+            roots_seen: resolved.roots().len().saturating_add(extra_roots.len()),
             ..RefreshCounts::default()
         };
         return RefreshReport::non_authoritative(
@@ -863,8 +897,10 @@ where
             counts,
         );
     }
+    let mut roots = resolved.roots().to_vec();
+    roots.extend_from_slice(extra_roots);
     crate::traversal::discover_with_started_ms(
-        resolved.roots(),
+        &roots,
         budgets,
         port,
         cancellation,
@@ -886,16 +922,34 @@ where
     C: CancellationPort,
     K: MonotonicClock,
 {
+    discover_native_with_extra_roots(budgets, &[], port, cancellation, clock)
+}
+
+/// Run one native refresh including extra configured user folders under the
+/// shared deadline, or return the fixed unavailable adapter on non-Windows.
+pub fn discover_native_with_extra_roots<P, C, K>(
+    budgets: &InventoryBudgets,
+    extra_roots: &[RootSpec],
+    port: &mut P,
+    cancellation: &C,
+    clock: &K,
+) -> RefreshReport
+where
+    P: InventoryPort,
+    C: CancellationPort,
+    K: MonotonicClock,
+{
     #[cfg(windows)]
     {
         let mut known_folders = WindowsKnownFolders::new();
         let mut registry = WindowsRegistry::new();
         let mut environment = WindowsEnvironment::new();
-        discover_with_ports(
+        discover_with_ports_and_roots(
             &mut known_folders,
             &mut registry,
             &mut environment,
             budgets,
+            extra_roots,
             port,
             cancellation,
             clock,
@@ -903,7 +957,7 @@ where
     }
     #[cfg(not(windows))]
     {
-        let _ = (port, cancellation, clock);
+        let _ = (extra_roots, port, cancellation, clock);
         if !budgets.validate() {
             RefreshReport::non_authoritative(
                 RefreshOutcome::Failed,
