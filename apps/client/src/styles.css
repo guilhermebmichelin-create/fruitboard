@@ -3116,6 +3116,7 @@
 
   .note-history__preview,
   .note-history__conflict,
+  .note-history__notice,
   .note-history__state {
     display: grid;
     gap: var(--space-2);

@@ -1544,6 +1544,201 @@ describe("BoardPage", () => {
     expect(adapter.calls.restoreProjectNoteRevision).toBe(2);
   });
 
+  it("keeps an unsaved note draft when restoring a revision and updates the base revision", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-draft-restore",
+          fileName: "Draft Restore.flp",
+          relativePath: "Draft Restore.flp",
+        }),
+      ],
+      notes: {
+        "song-draft-restore": { title: "Version one", body: "First body." },
+      },
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Draft Restore.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const heading = await screen.findByLabelText("note heading");
+    const body = screen.getByLabelText("note body");
+    const noteSection = screen.getByRole("region", {
+      name: "project note for Draft Restore.flp",
+    });
+
+    await user.clear(heading);
+    await user.type(heading, "Version two");
+    await user.click(screen.getByRole("button", { name: "save note" }));
+    expect(await screen.findByText("note saved.")).toBeTruthy();
+    expect(
+      (await adapter.getProjectNote("song-draft-restore")).revisionNumber,
+    ).toBe(2);
+
+    await user.clear(heading);
+    await user.type(heading, "Local draft heading");
+    await user.clear(body);
+    await user.type(body, "Local draft body.");
+    await user.click(
+      within(noteSection).getByRole("button", { name: "note history" }),
+    );
+    expect(
+      await within(noteSection).findByText("showing 2 of 2 saved versions."),
+    ).toBeTruthy();
+    await user.click(
+      within(noteSection).getByRole("button", { name: "preview revision 1" }),
+    );
+    await user.click(
+      within(noteSection).getByRole("button", {
+        name: "restore as new revision",
+      }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        "revision 1 restored as revision 3.",
+      ),
+    ).toBeTruthy();
+    expect(
+      await within(noteSection).findByText(/your unsaved draft is still here/),
+    ).toBeTruthy();
+    expect((heading as HTMLInputElement).value).toBe("Local draft heading");
+    expect((body as HTMLTextAreaElement).value).toBe("Local draft body.");
+    expect(await adapter.getProjectNote("song-draft-restore")).toMatchObject({
+      title: "Version one",
+      body: "First body.",
+      revisionNumber: 3,
+    });
+
+    await user.click(
+      within(noteSection).getByRole("button", {
+        name: "discard draft and load restored revision",
+      }),
+    );
+    expect(
+      await within(noteSection).findByText("restored revision loaded."),
+    ).toBeTruthy();
+    expect((heading as HTMLInputElement).value).toBe("Version one");
+    expect((body as HTMLTextAreaElement).value).toBe("First body.");
+    expect(
+      within(noteSection).queryByText(/your unsaved draft is still here/),
+    ).toBeNull();
+    expect(
+      await within(noteSection).findByText("showing 3 of 3 saved versions."),
+    ).toBeTruthy();
+
+    await user.clear(heading);
+    await user.type(heading, "Draft after reload");
+    await user.clear(body);
+    await user.type(body, "Draft body after reload.");
+    await user.click(
+      within(noteSection).getByRole("button", { name: "preview revision 2" }),
+    );
+    await user.click(
+      within(noteSection).getByRole("button", {
+        name: "restore as new revision",
+      }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        "revision 2 restored as revision 4.",
+      ),
+    ).toBeTruthy();
+    expect(
+      await within(noteSection).findByText(/your unsaved draft is still here/),
+    ).toBeTruthy();
+    expect((heading as HTMLInputElement).value).toBe("Draft after reload");
+    expect((body as HTMLTextAreaElement).value).toBe(
+      "Draft body after reload.",
+    );
+    await user.click(
+      within(noteSection).getByRole("button", { name: "keep my draft" }),
+    );
+    expect(
+      within(noteSection).queryByText(/your unsaved draft is still here/),
+    ).toBeNull();
+    expect((heading as HTMLInputElement).value).toBe("Draft after reload");
+    await user.click(
+      within(noteSection).getByRole("button", { name: "save note" }),
+    );
+    expect(await within(noteSection).findByText("note saved.")).toBeTruthy();
+    expect(await adapter.getProjectNote("song-draft-restore")).toMatchObject({
+      title: "Draft after reload",
+      body: "Draft body after reload.",
+      revisionNumber: 5,
+    });
+
+    const results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+    view.unmount();
+  });
+
+  it("keeps an unsaved note draft when restoring the already-current revision", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-noop",
+          fileName: "Noop.flp",
+          relativePath: "Noop.flp",
+        }),
+      ],
+      notes: {
+        "song-noop": { title: "Saved title", body: "Saved body" },
+      },
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Noop.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const heading = await screen.findByLabelText("note heading");
+    const body = screen.getByLabelText("note body");
+    const noteSection = screen.getByRole("region", {
+      name: "project note for Noop.flp",
+    });
+
+    await user.clear(heading);
+    await user.type(heading, "Unsaved heading");
+    await user.clear(body);
+    await user.type(body, "Unsaved body");
+    await user.click(
+      within(noteSection).getByRole("button", { name: "note history" }),
+    );
+    expect(
+      await within(noteSection).findByText("showing 1 of 1 saved versions."),
+    ).toBeTruthy();
+    await user.click(
+      within(noteSection).getByRole("button", { name: "preview revision 1" }),
+    );
+    await user.click(
+      within(noteSection).getByRole("button", {
+        name: "restore as new revision",
+      }),
+    );
+    expect(
+      await within(noteSection).findByText(
+        "revision 1 is already the current note.",
+      ),
+    ).toBeTruthy();
+    expect((heading as HTMLInputElement).value).toBe("Unsaved heading");
+    expect((body as HTMLTextAreaElement).value).toBe("Unsaved body");
+    expect(
+      within(noteSection).queryByText(/your unsaved draft is still here/),
+    ).toBeNull();
+    expect((await adapter.getProjectNote("song-noop")).revisionNumber).toBe(1);
+    expect(adapter.calls.restoreProjectNoteRevision).toBe(1);
+
+    await user.click(
+      within(noteSection).getByRole("button", { name: "save note" }),
+    );
+    expect(await within(noteSection).findByText("note saved.")).toBeTruthy();
+    expect(await adapter.getProjectNote("song-noop")).toMatchObject({
+      title: "Unsaved heading",
+      body: "Unsaved body",
+      revisionNumber: 2,
+    });
+  });
+
   it("keeps a stale draft local, then re-applies or reloads the latest saved version", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({

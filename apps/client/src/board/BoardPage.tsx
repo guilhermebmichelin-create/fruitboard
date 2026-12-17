@@ -2252,11 +2252,17 @@ function ProjectNoteEditor({
   const [conflictLoading, setConflictLoading] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
+  const latestDraft = useRef({ savedNote, title, body });
+  useLayoutEffect(() => {
+    latestDraft.current = { savedNote, title, body };
+  });
 
   const applyLoadedNote = (note: ProjectNote) => {
     setSavedNote(note);
     setTitle(note.title);
     setBody(note.body);
+    setRestoredDraftNotice(false);
   };
 
   useEffect(() => {
@@ -2426,6 +2432,7 @@ function ProjectNoteEditor({
                       onClick={() => {
                         setSavedNote(saveConflict.latest);
                         setSaveConflict(null);
+                        setRestoredDraftNotice(false);
                         setSavedMessage(
                           "your draft is ready to save again on the latest version.",
                         );
@@ -2455,6 +2462,33 @@ function ProjectNoteEditor({
               )}
             </div>
           )}
+          {restoredDraftNotice && (
+            <div className="note-history__notice">
+              <p role="status">
+                your unsaved draft is still here. the restored note is saved as
+                revision {savedNote.revisionNumber}.
+              </p>
+              <div className="note-history__actions">
+                <button
+                  className="library-button library-button--primary"
+                  type="button"
+                  onClick={() => setRestoredDraftNotice(false)}
+                >
+                  keep my draft
+                </button>
+                <button
+                  className="library-button library-button--secondary"
+                  type="button"
+                  onClick={() => {
+                    applyLoadedNote(savedNote);
+                    setSavedMessage("restored revision loaded.");
+                  }}
+                >
+                  discard draft and load restored revision
+                </button>
+              </div>
+            </div>
+          )}
           <button
             aria-controls={historyId}
             aria-expanded={historyOpen}
@@ -2476,10 +2510,26 @@ function ProjectNoteEditor({
                 setSavedMessage("latest saved version loaded.");
               }}
               onRestored={(note) => {
-                applyLoadedNote(note);
+                const draft = latestDraft.current;
                 setSaveConflict(null);
                 setSaveError(false);
                 setSavedMessage(null);
+                if (draft.savedNote === null) {
+                  applyLoadedNote(note);
+                  return;
+                }
+                if (note.revisionNumber === draft.savedNote.revisionNumber) {
+                  return;
+                }
+                if (
+                  draft.title !== draft.savedNote.title ||
+                  draft.body !== draft.savedNote.body
+                ) {
+                  setSavedNote(note);
+                  setRestoredDraftNotice(true);
+                  return;
+                }
+                applyLoadedNote(note);
               }}
             />
           )}
