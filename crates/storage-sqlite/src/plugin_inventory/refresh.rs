@@ -8,7 +8,7 @@ use super::{
     PluginInventoryFormat, PluginInventoryKind, PluginInventoryMetadataStatus,
     PluginInventoryModuleInfoSource, PluginInventoryOutcome, PluginInventoryReasonCode,
     PluginInventoryRootSourceKind, PluginInventoryRootStatus, PluginInventoryVerification,
-    bounded_label_from_path, valid_opaque_id, validate_canonical_uid, validate_counts,
+    bounded_label_from_path, valid_opaque_id, validate_class_key, validate_counts,
     validate_device_local_root_path, validate_display_text, validate_identity_part,
     validate_optional_display_text, validate_relative_path, validate_versions,
 };
@@ -80,7 +80,7 @@ pub struct PluginInventoryRootObservation {
 /// One declared VST3 class observation under an artifact.
 #[derive(Clone)]
 pub struct PluginInventoryDeclaredClassObservation {
-    pub canonical_uid: String,
+    pub class_key: String,
     pub display_name: Option<String>,
     pub vendor: Option<String>,
     pub version: Option<String>,
@@ -192,7 +192,7 @@ fn validate_root_observations(roots: &[PluginInventoryRootObservation]) -> Resul
 }
 
 fn validate_class_observation(class: &PluginInventoryDeclaredClassObservation) -> Result<()> {
-    validate_canonical_uid(&class.canonical_uid)?;
+    validate_class_key(&class.class_key)?;
     validate_optional_display_text(class.display_name.as_deref())?;
     validate_optional_display_text(class.vendor.as_deref())?;
     validate_optional_display_text(class.version.as_deref())?;
@@ -262,9 +262,9 @@ fn validate_artifact_observations(
         if artifact.classes.len() > MAX_PLUGIN_INVENTORY_CLASSES_PER_MODULE {
             return Err(StorageError::Conflict);
         }
-        let mut seen_uids = BTreeSet::new();
+        let mut seen_keys = BTreeSet::new();
         for class in &artifact.classes {
-            if !seen_uids.insert(class.canonical_uid.as_str()) {
+            if !seen_keys.insert(class.class_key.as_str()) {
                 return Err(StorageError::Conflict);
             }
             validate_class_observation(class)?;
@@ -515,18 +515,17 @@ fn upsert_classes(
     normalization_version: u32,
 ) -> Result<()> {
     let existing = {
-        let mut statement = transaction.prepare(
-            "SELECT id, canonical_uid FROM plugin_inventory_class WHERE artifact_id = ?1",
-        )?;
+        let mut statement = transaction
+            .prepare("SELECT id, class_key FROM plugin_inventory_class WHERE artifact_id = ?1")?;
         statement
             .query_map([artifact_id], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
-    let mut existing_by_uid = BTreeMap::new();
-    for (id, uid) in existing {
-        existing_by_uid.insert(uid, id);
+    let mut existing_by_key = BTreeMap::new();
+    for (id, key) in existing {
+        existing_by_key.insert(key, id);
     }
     let mut keep = BTreeSet::new();
     for class in classes {
@@ -535,8 +534,8 @@ fn upsert_classes(
         if encoded_sub_categories.len() > MAX_PLUGIN_INVENTORY_SUB_CATEGORIES_JSON_BYTES {
             return Err(StorageError::Conflict);
         }
-        keep.insert(class.canonical_uid.clone());
-        if let Some(class_id) = existing_by_uid.get(&class.canonical_uid) {
+        keep.insert(class.class_key.clone());
+        if let Some(class_id) = existing_by_key.get(&class.class_key) {
             transaction.execute(
                 "UPDATE plugin_inventory_class
                  SET format = 'vst3', display_name = ?1, vendor = ?2, version = ?3,
@@ -561,14 +560,14 @@ fn upsert_classes(
         } else {
             transaction.execute(
                 "INSERT INTO plugin_inventory_class
-                 (id, artifact_id, format, canonical_uid, display_name, vendor,
+                 (id, artifact_id, format, class_key, display_name, vendor,
                   version, category, sub_categories_json, kind, metadata_source,
                   inventory_version, normalization_version)
                  VALUES (?1, ?2, 'vst3', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     uuid::Uuid::now_v7().to_string(),
                     artifact_id,
-                    &class.canonical_uid,
+                    &class.class_key,
                     class.display_name,
                     class.vendor,
                     class.version,
@@ -582,8 +581,8 @@ fn upsert_classes(
             )?;
         }
     }
-    for (uid, class_id) in existing_by_uid {
-        if !keep.contains(&uid) {
+    for (key, class_id) in existing_by_key {
+        if !keep.contains(&key) {
             transaction.execute(
                 "DELETE FROM plugin_inventory_class WHERE id = ?1 AND artifact_id = ?2",
                 params![class_id, artifact_id],

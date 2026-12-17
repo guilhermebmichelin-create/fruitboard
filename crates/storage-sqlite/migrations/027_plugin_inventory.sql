@@ -262,10 +262,10 @@ CREATE TABLE plugin_inventory_class (
     artifact_id TEXT NOT NULL
         REFERENCES plugin_inventory_artifact(id) ON DELETE CASCADE,
     format TEXT NOT NULL CHECK (format = 'vst3'),
-    canonical_uid TEXT NOT NULL CHECK (
-        length(canonical_uid) = 37
-        AND substr(canonical_uid, 1, 5) = 'vst3:'
-        AND substr(canonical_uid, 6) NOT GLOB '*[^0-9A-F]*'
+    class_key TEXT NOT NULL CHECK (
+        length(class_key) = 37
+        AND substr(class_key, 1, 5) = 'vst3:'
+        AND substr(class_key, 6) NOT GLOB '*[^0-9A-F]*'
     ),
     display_name TEXT CHECK (
         display_name IS NULL OR length(display_name) <= 256
@@ -286,8 +286,8 @@ CREATE TABLE plugin_inventory_class (
     )
 ) STRICT;
 
-CREATE UNIQUE INDEX plugin_inventory_class_artifact_uid
-    ON plugin_inventory_class (artifact_id, canonical_uid);
+CREATE UNIQUE INDEX plugin_inventory_class_artifact_key
+    ON plugin_inventory_class (artifact_id, class_key);
 
-CREATE INDEX plugin_inventory_class_uid_artifact
-    ON plugin_inventory_class (canonical_uid, artifact_id);
+CREATE INDEX plugin_inventory_class_key_artifact
+    ON plugin_inventory_class (class_key, artifact_id);

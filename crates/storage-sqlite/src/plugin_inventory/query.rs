@@ -10,7 +10,7 @@ use super::{
     PluginInventoryModuleInfoSource, PluginInventoryOutcome, PluginInventoryPresence,
     PluginInventoryReasonCode, PluginInventoryRootSourceKind, PluginInventoryRootStatus,
     PluginInventoryVerification, query_shape_tag, valid_cursor_size, valid_opaque_id,
-    validate_canonical_uid, validate_display_text, validate_optional_display_text,
+    validate_class_key, validate_display_text, validate_optional_display_text,
 };
 use crate::{Database, Result, StorageError};
 use rusqlite::types::Value;
@@ -218,8 +218,8 @@ fn decode_artifact_cursor(
     })
 }
 
-fn encode_class_cursor(generation: i64, tag: &str, canonical_uid: &str) -> String {
-    format!("pic1|{generation}|{tag}|{canonical_uid}")
+fn encode_class_cursor(generation: i64, tag: &str, class_key: &str) -> String {
+    format!("pic1|{generation}|{tag}|{class_key}")
 }
 
 fn decode_class_cursor(cursor: &str, tag: &str, current_generation: i64) -> Result<String> {
@@ -234,17 +234,17 @@ fn decode_class_cursor(cursor: &str, tag: &str, current_generation: i64) -> Resu
     if parts[2] != tag {
         return Err(StorageError::InvalidCursor);
     }
-    validate_canonical_uid(parts[3]).map_err(|_| StorageError::InvalidCursor)?;
+    validate_class_key(parts[3]).map_err(|_| StorageError::InvalidCursor)?;
     if generation != current_generation {
         return Err(StorageError::StaleCursor);
     }
     Ok(parts[3].to_owned())
 }
 
-fn artifact_query_tag(query: &PluginInventoryQuery, class_uid: Option<&str>) -> String {
+fn artifact_query_tag(query: &PluginInventoryQuery, class_key: Option<&str>) -> String {
     query_shape_tag(&[
         "artifacts",
-        class_uid.unwrap_or("-"),
+        class_key.unwrap_or("-"),
         query.format.map_or("-", PluginInventoryFormat::as_str),
         query.presence.map_or("-", PluginInventoryPresence::as_str),
     ])
@@ -260,7 +260,7 @@ const ARTIFACT_SELECT_COLUMNS: &str = "SELECT a.id, a.format, a.artifact_kind, a
             SELECT 1
             FROM plugin_inventory_class AS own_class
             JOIN plugin_inventory_class AS peer_class
-              ON peer_class.canonical_uid = own_class.canonical_uid
+              ON peer_class.class_key = own_class.class_key
             JOIN plugin_inventory_artifact AS peer
               ON peer.id = peer_class.artifact_id
             WHERE own_class.artifact_id = a.id
@@ -330,23 +330,23 @@ pub(super) fn artifact_page_query(
     (sql, args)
 }
 
-/// Class-UID artifact page: drives from the indexed class UID lookup across
+/// Class-key artifact page: drives from the indexed class key lookup across
 /// the committed inventory, then joins artifacts and applies filters/keyset
 /// and paging. The planner may sort the matching UID set, but never scans
 /// unrelated artifacts to discover the UID.
-pub(super) fn class_uid_page_query(
-    canonical_uid: &str,
+pub(super) fn class_key_page_query(
+    class_key: &str,
     format: Option<PluginInventoryFormat>,
     presence: Option<PluginInventoryPresence>,
     cursor: Option<&DecodedArtifactCursor>,
     limit: i64,
 ) -> (String, Vec<Value>) {
-    let mut args = vec![Value::Text(canonical_uid.to_owned())];
+    let mut args = vec![Value::Text(class_key.to_owned())];
     let mut sql = String::from(ARTIFACT_SELECT_COLUMNS);
     sql.push_str(
         " FROM plugin_inventory_class AS declared
           JOIN plugin_inventory_artifact AS a ON a.id = declared.artifact_id
-          WHERE declared.canonical_uid = ?",
+          WHERE declared.class_key = ?",
     );
     if let Some(presence_filter) = presence {
         sql.push_str(" AND a.presence = ?");
@@ -548,7 +548,7 @@ fn validate_artifact_summary(
 }
 
 struct RawClassRow {
-    canonical_uid: String,
+    class_key: String,
     id: String,
     format: String,
     display_name: Option<String>,
@@ -569,7 +569,7 @@ fn read_class_rows(connection: &Connection, sql: &str, args: &[Value]) -> Result
     let mut output = Vec::new();
     while let Some(row) = rows.next()? {
         output.push(RawClassRow {
-            canonical_uid: row.get(0)?,
+            class_key: row.get(0)?,
             id: row.get(1)?,
             format: row.get(2)?,
             display_name: row.get(3)?,
@@ -591,7 +591,7 @@ fn validate_class_view(artifact_id: &str, raw: RawClassRow) -> Result<PluginInve
     if !valid_opaque_id(&raw.id) || !valid_opaque_id(artifact_id) {
         return Err(StorageError::InvalidSchema);
     }
-    validate_canonical_uid(&raw.canonical_uid).map_err(|_| StorageError::InvalidSchema)?;
+    validate_class_key(&raw.class_key).map_err(|_| StorageError::InvalidSchema)?;
     validate_optional_display_text(raw.display_name.as_deref())
         .map_err(|_| StorageError::InvalidSchema)?;
     validate_optional_display_text(raw.vendor.as_deref())
@@ -734,20 +734,24 @@ impl Database {
         transaction: &rusqlite::Transaction<'_>,
         query: &PluginInventoryQuery,
         cursor: Option<&str>,
-        class_uid: Option<&str>,
+        class_key: Option<&str>,
     ) -> Result<PluginInventoryPage> {
         query.validate()?;
         let generation = read_state_generation(transaction)?;
-        let tag = artifact_query_tag(query, class_uid);
+        let tag = artifact_query_tag(query, class_key);
         let decoded = match cursor {
             Some(value) => Some(decode_artifact_cursor(value, query, &tag, generation)?),
             None => None,
         };
         let limit = i64::try_from(query.page_size + 1).map_err(|_| StorageError::InvalidSchema)?;
-        let (sql, args) = match class_uid {
-            Some(uid) => {
-                class_uid_page_query(uid, query.format, query.presence, decoded.as_ref(), limit)
-            }
+        let (sql, args) = match class_key {
+            Some(class_key) => class_key_page_query(
+                class_key,
+                query.format,
+                query.presence,
+                decoded.as_ref(),
+                limit,
+            ),
             None => artifact_page_query(query.format, query.presence, decoded.as_ref(), limit),
         };
         let mut raw_rows = read_artifact_rows(transaction, &sql, &args)?;
@@ -805,19 +809,19 @@ impl Database {
     }
 
     /// Bounded artifact page restricted to artifacts declaring a canonical
-    /// VST3 class UID. The indexed UID lookup runs across the committed
+    /// VST3 class key. The indexed UID lookup runs across the committed
     /// inventory before presence/format filters and paging are applied.
-    pub fn list_plugin_inventory_by_class_uid(
+    pub fn list_plugin_inventory_by_class_key(
         &self,
-        canonical_uid: &str,
+        class_key: &str,
         query: &PluginInventoryQuery,
         cursor: Option<&str>,
     ) -> Result<PluginInventoryPage> {
-        validate_canonical_uid(canonical_uid).map_err(|_| StorageError::InvalidSchema)?;
+        validate_class_key(class_key).map_err(|_| StorageError::InvalidSchema)?;
         query.validate()?;
         let transaction = self.connection.unchecked_transaction()?;
         let result =
-            self.artifact_page_in_transaction(&transaction, query, cursor, Some(canonical_uid));
+            self.artifact_page_in_transaction(&transaction, query, cursor, Some(class_key));
         transaction.rollback()?;
         result
     }
@@ -955,7 +959,7 @@ impl Database {
                 i64::try_from(query.page_size + 1).map_err(|_| StorageError::InvalidSchema)?;
             let mut args = vec![Value::Text(artifact_id.to_owned())];
             let mut sql = String::from(
-                "SELECT c.canonical_uid, c.id, c.format, c.display_name, c.vendor,
+                "SELECT c.class_key, c.id, c.format, c.display_name, c.vendor,
                         c.version, c.category, c.sub_categories_json, c.kind,
                         c.metadata_source, c.inventory_version,
                         c.normalization_version,
@@ -964,7 +968,7 @@ impl Database {
                             FROM plugin_inventory_class AS peer_class
                             JOIN plugin_inventory_artifact AS peer
                               ON peer.id = peer_class.artifact_id
-                            WHERE peer_class.canonical_uid = c.canonical_uid
+                            WHERE peer_class.class_key = c.class_key
                               AND peer.presence = 'present'
                               AND peer.id <> c.artifact_id
                         ) THEN 1 ELSE 0 END AS shared_vst3_class
@@ -972,25 +976,25 @@ impl Database {
                  JOIN plugin_inventory_artifact AS a ON a.id = c.artifact_id
                  WHERE c.artifact_id = ?",
             );
-            if let Some(last_uid) = decoded.as_ref() {
-                sql.push_str(" AND c.canonical_uid > ?");
-                args.push(Value::Text(last_uid.clone()));
+            if let Some(last_key) = decoded.as_ref() {
+                sql.push_str(" AND c.class_key > ?");
+                args.push(Value::Text(last_key.clone()));
             }
-            sql.push_str(" ORDER BY c.canonical_uid LIMIT ?");
+            sql.push_str(" ORDER BY c.class_key LIMIT ?");
             args.push(Value::Integer(limit));
             let mut raw_rows = read_class_rows(&transaction, &sql, &args)?;
             let has_more = raw_rows.len() > query.page_size;
             if has_more {
                 raw_rows.truncate(query.page_size);
             }
-            let last_uid = raw_rows.last().map(|row| row.canonical_uid.clone());
+            let last_key = raw_rows.last().map(|row| row.class_key.clone());
             let mut items = Vec::with_capacity(raw_rows.len());
             for row in raw_rows {
                 items.push(validate_class_view(artifact_id, row)?);
             }
             let next_cursor = if has_more {
-                let uid = last_uid.ok_or(StorageError::InvalidSchema)?;
-                Some(encode_class_cursor(generation, &tag, &uid))
+                let key = last_key.ok_or(StorageError::InvalidSchema)?;
+                Some(encode_class_cursor(generation, &tag, &key))
             } else {
                 None
             };
@@ -1011,16 +1015,16 @@ impl Database {
     pub fn plugin_inventory_class(
         &self,
         artifact_id: &str,
-        canonical_uid: &str,
+        class_key: &str,
     ) -> Result<PluginInventoryClassView> {
         if !valid_opaque_id(artifact_id) {
             return Err(StorageError::InvalidSchema);
         }
-        validate_canonical_uid(canonical_uid).map_err(|_| StorageError::InvalidSchema)?;
+        validate_class_key(class_key).map_err(|_| StorageError::InvalidSchema)?;
         let row = self
             .connection
             .query_row(
-                "SELECT c.canonical_uid, c.id, c.format, c.display_name, c.vendor,
+                "SELECT c.class_key, c.id, c.format, c.display_name, c.vendor,
                         c.version, c.category, c.sub_categories_json, c.kind,
                         c.metadata_source, c.inventory_version,
                         c.normalization_version,
@@ -1029,17 +1033,17 @@ impl Database {
                             FROM plugin_inventory_class AS peer_class
                             JOIN plugin_inventory_artifact AS peer
                               ON peer.id = peer_class.artifact_id
-                            WHERE peer_class.canonical_uid = c.canonical_uid
+                            WHERE peer_class.class_key = c.class_key
                               AND peer.presence = 'present'
                               AND peer.id <> c.artifact_id
                         ) THEN 1 ELSE 0 END AS shared_vst3_class
                  FROM plugin_inventory_class AS c
                  JOIN plugin_inventory_artifact AS a ON a.id = c.artifact_id
-                 WHERE c.artifact_id = ?1 AND c.canonical_uid = ?2",
-                params![artifact_id, canonical_uid],
+                 WHERE c.artifact_id = ?1 AND c.class_key = ?2",
+                params![artifact_id, class_key],
                 |row| {
                     Ok(RawClassRow {
-                        canonical_uid: row.get(0)?,
+                        class_key: row.get(0)?,
                         id: row.get(1)?,
                         format: row.get(2)?,
                         display_name: row.get(3)?,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::plugin_inventory::query::{
-    CLASS_AGGREGATE_SQL_PREFIX, artifact_page_query, class_aggregate_query, class_uid_page_query,
+    CLASS_AGGREGATE_SQL_PREFIX, artifact_page_query, class_aggregate_query, class_key_page_query,
 };
 use crate::tests::TestDirectory;
 use crate::{Database, MIGRATIONS, ScanRootMode, StartupView};
@@ -8,8 +8,8 @@ use rusqlite::params;
 use rusqlite::types::Value as SqlValue;
 use serde_json::Value as JsonValue;
 
-const UID_A: &str = "vst3:0123456789ABCDEF0123456789ABCDEF";
-const UID_B: &str = "vst3:FEDCBA9876543210FEDCBA9876543210";
+const CLASS_KEY_A: &str = "vst3:0123456789ABCDEF0123456789ABCDEF";
+const CLASS_KEY_B: &str = "vst3:FEDCBA9876543210FEDCBA9876543210";
 
 fn identity(volume: u64, file: u64) -> PluginInventoryFileIdentity {
     PluginInventoryFileIdentity::new(volume, file)
@@ -55,9 +55,12 @@ fn deduplicated_root(
     }
 }
 
-fn declared_class(uid: &str, kind: PluginInventoryKind) -> PluginInventoryDeclaredClassObservation {
+fn declared_class(
+    class_key: &str,
+    kind: PluginInventoryKind,
+) -> PluginInventoryDeclaredClassObservation {
     PluginInventoryDeclaredClassObservation {
-        canonical_uid: uid.to_owned(),
+        class_key: class_key.to_owned(),
         display_name: Some("Synthetic Class".to_owned()),
         vendor: Some("Synthetic Vendor".to_owned()),
         version: Some("1.2.3".to_owned()),
@@ -306,8 +309,8 @@ fn migration_027_is_latest_and_upgrade_backup_recovery_preserve_existing_data() 
         "plugin_inventory_artifact_page_presence",
         "plugin_inventory_artifact_page_format",
         "plugin_inventory_artifact_root_identity",
-        "plugin_inventory_class_artifact_uid",
-        "plugin_inventory_class_uid_artifact",
+        "plugin_inventory_class_artifact_key",
+        "plugin_inventory_class_key_artifact",
         "plugin_inventory_root_source_order",
         "plugin_inventory_refresh_latest",
         "plugin_inventory_refresh_complete_generation",
@@ -555,7 +558,7 @@ fn schema_constraints_reject_invalid_inventory_rows() {
         connection
             .execute(
                 "INSERT INTO plugin_inventory_class
-             (id, artifact_id, format, canonical_uid, display_name, vendor, version,
+             (id, artifact_id, format, class_key, display_name, vendor, version,
               category, sub_categories_json, kind, metadata_source,
               inventory_version, normalization_version)
              VALUES ('c1', 'a5', 'vst3', 'vst3:0123456789abcdef0123456789abcdef',
@@ -568,12 +571,12 @@ fn schema_constraints_reject_invalid_inventory_rows() {
         connection
             .execute(
                 "INSERT INTO plugin_inventory_class
-             (id, artifact_id, format, canonical_uid, display_name, vendor, version,
+             (id, artifact_id, format, class_key, display_name, vendor, version,
               category, sub_categories_json, kind, metadata_source,
               inventory_version, normalization_version)
              VALUES ('c2', 'a5', 'vst3', ?1,
                      NULL, NULL, NULL, 'Audio Module Class', '[]', 'unknown', 'resources', 1, 1)",
-                [UID_A],
+                [CLASS_KEY_A],
             )
             .is_ok()
     );
@@ -581,12 +584,12 @@ fn schema_constraints_reject_invalid_inventory_rows() {
         connection
             .execute(
                 "INSERT INTO plugin_inventory_class
-             (id, artifact_id, format, canonical_uid, display_name, vendor, version,
+             (id, artifact_id, format, class_key, display_name, vendor, version,
               category, sub_categories_json, kind, metadata_source,
               inventory_version, normalization_version)
              VALUES ('c3', 'a5', 'vst3', ?1,
                      NULL, NULL, NULL, 'Audio Module Class', '[]', 'unknown', 'resources', 1, 1)",
-                [UID_A],
+                [CLASS_KEY_A],
             )
             .is_err()
     );
@@ -644,7 +647,7 @@ fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_rea
             "Synth.vst3",
             1,
             100,
-            vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+            vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
         ),
         filename_artifact(
             1,
@@ -729,7 +732,9 @@ fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_rea
     assert_eq!(legacy.kind, PluginInventoryKind::Unknown);
     assert_eq!(legacy.class_count, 0);
 
-    let class = database.plugin_inventory_class(&synth.id, UID_A).unwrap();
+    let class = database
+        .plugin_inventory_class(&synth.id, CLASS_KEY_A)
+        .unwrap();
     assert_eq!(class.category, "Audio Module Class");
     assert_eq!(class.kind, PluginInventoryKind::Instrument);
     assert_eq!(
@@ -739,11 +744,11 @@ fn complete_commit_persists_roots_artifacts_and_classes_and_serves_path_free_rea
     assert_eq!(class.display_name.as_deref(), Some("Synthetic Class"));
     assert!(!class.shared_vst3_class);
     assert!(matches!(
-        database.plugin_inventory_class(&synth.id, UID_B),
+        database.plugin_inventory_class(&synth.id, CLASS_KEY_B),
         Err(StorageError::NotFound)
     ));
     assert!(matches!(
-        database.plugin_inventory_class("unknown-artifact", UID_A),
+        database.plugin_inventory_class("unknown-artifact", CLASS_KEY_A),
         Err(StorageError::NotFound)
     ));
 
@@ -776,7 +781,7 @@ fn non_authoritative_commit_outcomes_write_nothing_and_outcome_history_is_fenced
         "Synth.vst3",
         1,
         100,
-        vec![declared_class(UID_A, PluginInventoryKind::Effect)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Effect)],
     );
     commit_complete(&mut database, 0, vec![root], vec![artifact]);
     let before = row_counts(&database);
@@ -983,7 +988,7 @@ fn missing_is_marked_only_when_a_still_present_root_was_authoritatively_scanned(
         "Alpha.vst3",
         1,
         100,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     let artifact_b = filename_artifact(1, PluginInventoryFormat::Vst2, "Beta", "Beta.dll", 1, 200);
     commit_complete(
@@ -1056,7 +1061,7 @@ fn missing_is_marked_only_when_a_still_present_root_was_authoritatively_scanned(
     );
     assert!(
         !database
-            .plugin_inventory_class(&alpha_id, UID_A)
+            .plugin_inventory_class(&alpha_id, CLASS_KEY_A)
             .unwrap()
             .shared_vst3_class
     );
@@ -1082,7 +1087,7 @@ fn missing_is_marked_only_when_a_still_present_root_was_authoritatively_scanned(
             "Alpha.vst3",
             1,
             100,
-            vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+            vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
         )],
     );
     assert_eq!(restored.generation, 3);
@@ -1094,7 +1099,7 @@ fn missing_is_marked_only_when_a_still_present_root_was_authoritatively_scanned(
 }
 
 #[test]
-fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_rows() {
+fn duplicate_class_key_artifacts_stay_separate_and_shared_flag_excludes_missing_rows() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
     let root = scanned_root(
@@ -1109,7 +1114,7 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
         "Alpha.vst3",
         1,
         100,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     let beta = vst3_artifact(
         0,
@@ -1117,7 +1122,7 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
         "Beta.vst3",
         1,
         101,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     let gamma = vst3_artifact(
         0,
@@ -1125,7 +1130,7 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
         "Gamma.vst3",
         1,
         102,
-        vec![declared_class(UID_B, PluginInventoryKind::Effect)],
+        vec![declared_class(CLASS_KEY_B, PluginInventoryKind::Effect)],
     );
     commit_complete(
         &mut database,
@@ -1158,19 +1163,19 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
     assert!(!gamma_item.shared_vst3_class);
     assert!(
         database
-            .plugin_inventory_class(&alpha_item.id, UID_A)
+            .plugin_inventory_class(&alpha_item.id, CLASS_KEY_A)
             .unwrap()
             .shared_vst3_class
     );
     assert!(
         database
-            .plugin_inventory_class(&beta_item.id, UID_A)
+            .plugin_inventory_class(&beta_item.id, CLASS_KEY_A)
             .unwrap()
             .shared_vst3_class
     );
     assert!(
         !database
-            .plugin_inventory_class(&gamma_item.id, UID_B)
+            .plugin_inventory_class(&gamma_item.id, CLASS_KEY_B)
             .unwrap()
             .shared_vst3_class
     );
@@ -1199,7 +1204,7 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
             "Alpha.vst3",
             1,
             100,
-            vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+            vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
         )],
     );
     let present_items = all_items(
@@ -1233,7 +1238,7 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
     assert!(!beta_missing.shared_vst3_class);
     assert!(
         !database
-            .plugin_inventory_class(&beta_item.id, UID_A)
+            .plugin_inventory_class(&beta_item.id, CLASS_KEY_A)
             .unwrap()
             .shared_vst3_class
     );
@@ -1247,8 +1252,8 @@ fn duplicate_class_uid_artifacts_stay_separate_and_shared_flag_excludes_missing_
         1,
         200,
         vec![
-            declared_class(UID_A, PluginInventoryKind::Instrument),
-            declared_class(UID_A, PluginInventoryKind::Instrument),
+            declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument),
+            declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument),
         ],
     );
     assert!(matches!(
@@ -2035,7 +2040,7 @@ fn query_paging_filters_and_generation_aware_cursors_are_bounded_and_determinist
 }
 
 #[test]
-fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
+fn class_key_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
     let root = scanned_root(
@@ -2050,7 +2055,7 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         "A1.vst3",
         1,
         100,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     let a2 = vst3_artifact(
         0,
@@ -2058,7 +2063,7 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         "A2.vst3",
         1,
         101,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     let a3 = vst3_artifact(
         0,
@@ -2066,7 +2071,7 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         "A3.vst3",
         1,
         102,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     let b1 = vst3_artifact(
         0,
@@ -2074,7 +2079,7 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         "B1.vst3",
         1,
         103,
-        vec![declared_class(UID_B, PluginInventoryKind::Effect)],
+        vec![declared_class(CLASS_KEY_B, PluginInventoryKind::Effect)],
     );
     let plain = filename_artifact(0, PluginInventoryFormat::Vst2, "Plain", "Plain.dll", 1, 104);
     commit_complete(
@@ -2127,7 +2132,7 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
                 "A1.vst3",
                 1,
                 100,
-                vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+                vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
             ),
             vst3_artifact(
                 0,
@@ -2135,7 +2140,7 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
                 "A2.vst3",
                 1,
                 101,
-                vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+                vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
             ),
             vst3_artifact(
                 0,
@@ -2143,30 +2148,30 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
                 "B1.vst3",
                 1,
                 103,
-                vec![declared_class(UID_B, PluginInventoryKind::Effect)],
+                vec![declared_class(CLASS_KEY_B, PluginInventoryKind::Effect)],
             ),
             filename_artifact(0, PluginInventoryFormat::Vst2, "Plain", "Plain.dll", 1, 104),
         ],
     );
 
-    let uid_query = PluginInventoryQuery {
+    let class_key_query = PluginInventoryQuery {
         format: None,
         presence: None,
         page_size: 2,
     };
     let first = database
-        .list_plugin_inventory_by_class_uid(UID_A, &uid_query, None)
+        .list_plugin_inventory_by_class_key(CLASS_KEY_A, &class_key_query, None)
         .unwrap();
     assert_eq!(first.items.len(), 2);
     assert!(first.has_more);
     let cursor = first.next_cursor.clone().unwrap();
     assert!(
         database
-            .list_plugin_inventory_by_class_uid(UID_A, &uid_query, Some(&cursor))
+            .list_plugin_inventory_by_class_key(CLASS_KEY_A, &class_key_query, Some(&cursor))
             .is_ok()
     );
     assert!(matches!(
-        database.list_plugin_inventory_by_class_uid(UID_B, &uid_query, Some(&cursor)),
+        database.list_plugin_inventory_by_class_key(CLASS_KEY_B, &class_key_query, Some(&cursor)),
         Err(StorageError::InvalidCursor)
     ));
     let filtered_query = PluginInventoryQuery {
@@ -2175,18 +2180,18 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         page_size: 2,
     };
     assert!(matches!(
-        database.list_plugin_inventory_by_class_uid(UID_A, &filtered_query, Some(&cursor)),
+        database.list_plugin_inventory_by_class_key(CLASS_KEY_A, &filtered_query, Some(&cursor)),
         Err(StorageError::InvalidCursor)
     ));
     let mut all_a = first.items.clone();
     all_a.extend(
         database
-            .list_plugin_inventory_by_class_uid(UID_A, &uid_query, Some(&cursor))
+            .list_plugin_inventory_by_class_key(CLASS_KEY_A, &class_key_query, Some(&cursor))
             .unwrap()
             .items,
     );
     let second_page = database
-        .list_plugin_inventory_by_class_uid(UID_A, &uid_query, Some(&cursor))
+        .list_plugin_inventory_by_class_key(CLASS_KEY_A, &class_key_query, Some(&cursor))
         .unwrap();
     assert!(!second_page.has_more);
     assert_eq!(all_a.len(), 3);
@@ -2205,9 +2210,9 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         }
     }
 
-    let present_a = all_items_by_uid(
+    let present_a = all_items_by_class_key(
         &database,
-        UID_A,
+        CLASS_KEY_A,
         &PluginInventoryQuery {
             format: Some(PluginInventoryFormat::Vst3),
             presence: Some(PluginInventoryPresence::Present),
@@ -2223,9 +2228,9 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
             .collect::<std::collections::BTreeSet<_>>(),
         [a1_id.as_str(), a2_id.as_str()].into_iter().collect()
     );
-    let missing_a = all_items_by_uid(
+    let missing_a = all_items_by_class_key(
         &database,
-        UID_A,
+        CLASS_KEY_A,
         &PluginInventoryQuery {
             format: None,
             presence: Some(PluginInventoryPresence::Missing),
@@ -2235,9 +2240,9 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
     assert_eq!(missing_a.len(), 1);
     assert_eq!(missing_a[0].id, a3_id);
     assert!(!missing_a[0].shared_vst3_class);
-    let wrong_format = all_items_by_uid(
+    let wrong_format = all_items_by_class_key(
         &database,
-        UID_A,
+        CLASS_KEY_A,
         &PluginInventoryQuery {
             format: Some(PluginInventoryFormat::Vst2),
             presence: None,
@@ -2245,37 +2250,37 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
         },
     );
     assert!(wrong_format.is_empty());
-    let unknown_uid = all_items_by_uid(
+    let unknown_class_key = all_items_by_class_key(
         &database,
         "vst3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        &uid_query,
+        &class_key_query,
     );
-    assert!(unknown_uid.is_empty());
+    assert!(unknown_class_key.is_empty());
     assert!(matches!(
-        database.list_plugin_inventory_by_class_uid("vst3:lowercase", &uid_query, None,),
+        database.list_plugin_inventory_by_class_key("vst3:lowercase", &class_key_query, None,),
         Err(StorageError::InvalidSchema)
     ));
 
     assert!(
         database
-            .plugin_inventory_class(&a1_id, UID_A)
+            .plugin_inventory_class(&a1_id, CLASS_KEY_A)
             .unwrap()
             .shared_vst3_class
     );
     assert!(
         !database
-            .plugin_inventory_class(&a3_id, UID_A)
+            .plugin_inventory_class(&a3_id, CLASS_KEY_A)
             .unwrap()
             .shared_vst3_class
     );
     assert!(
         !database
-            .plugin_inventory_class(&b1_id, UID_B)
+            .plugin_inventory_class(&b1_id, CLASS_KEY_B)
             .unwrap()
             .shared_vst3_class
     );
     assert!(matches!(
-        database.plugin_inventory_class(&a1_id, UID_B),
+        database.plugin_inventory_class(&a1_id, CLASS_KEY_B),
         Err(StorageError::NotFound)
     ));
 
@@ -2336,16 +2341,16 @@ fn class_uid_lookup_pages_filters_and_flags_only_distinct_present_artifacts() {
     ));
 }
 
-fn all_items_by_uid(
+fn all_items_by_class_key(
     database: &Database,
-    uid: &str,
+    class_key: &str,
     query: &PluginInventoryQuery,
 ) -> Vec<PluginInventoryArtifactSummary> {
     let mut items = Vec::new();
     let mut cursor: Option<String> = None;
     loop {
         let page = database
-            .list_plugin_inventory_by_class_uid(uid, query, cursor.as_deref())
+            .list_plugin_inventory_by_class_key(class_key, query, cursor.as_deref())
             .unwrap();
         let next = page.next_cursor.clone();
         items.extend(page.items);
@@ -2373,7 +2378,7 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
         "Synth.vst3",
         1,
         100,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     commit_complete(&mut database, 0, vec![root], vec![artifact]);
 
@@ -2381,7 +2386,6 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
         let (sql, args) = artifact_page_query(None, None, None, 101);
         plan_details(&database, &sql, &args)
     };
-    println!("primary inventory page plan: {artifact_plan:?}");
     assert!(
         artifact_plan
             .iter()
@@ -2397,7 +2401,6 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
         let (sql, args) = artifact_page_query(Some(PluginInventoryFormat::Vst3), None, None, 101);
         plan_details(&database, &sql, &args)
     };
-    println!("format-filtered inventory page plan: {format_plan:?}");
     assert!(
         format_plan
             .iter()
@@ -2420,23 +2423,22 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
             .any(|detail| detail.contains("plugin_inventory_artifact_page_presence")),
         "presence-filtered page must use the presence/format/id index: {presence_plan:?}"
     );
-    let uid_plan = {
-        let (sql, args) = class_uid_page_query(UID_A, None, None, None, 101);
+    let class_key_plan = {
+        let (sql, args) = class_key_page_query(CLASS_KEY_A, None, None, None, 101);
         plan_details(&database, &sql, &args)
     };
-    println!("class UID inventory page plan: {uid_plan:?}");
     assert!(
-        uid_plan.iter().any(|detail| {
+        class_key_plan.iter().any(|detail| {
             detail.contains("SEARCH declared USING")
-                && detail.contains("plugin_inventory_class_uid_artifact")
+                && detail.contains("plugin_inventory_class_key_artifact")
         }),
-        "UID page must look up canonical_uid through the UID index: {uid_plan:?}"
+        "class-key page must look up class_key through the class-key index: {class_key_plan:?}"
     );
     assert!(
-        uid_plan
+        class_key_plan
             .iter()
             .any(|detail| detail.starts_with("SEARCH a USING") && detail.contains("id=?")),
-        "UID page must resolve artifacts by indexed primary key: {uid_plan:?}"
+        "class-key page must resolve artifacts by indexed primary key: {class_key_plan:?}"
     );
     let continuation_plan = {
         let cursor = super::query::DecodedArtifactCursor {
@@ -2447,7 +2449,6 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
         let (sql, args) = artifact_page_query(None, None, Some(&cursor), 101);
         plan_details(&database, &sql, &args)
     };
-    println!("continuation inventory page plan: {continuation_plan:?}");
     assert!(
         continuation_plan.iter().any(|detail| {
             detail.starts_with("SEARCH a USING INDEX plugin_inventory_artifact_page_presence")
@@ -2458,13 +2459,12 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
     let (aggregate_sql, aggregate_args) = class_aggregate_query(&aggregate_ids);
     assert!(aggregate_sql.starts_with(CLASS_AGGREGATE_SQL_PREFIX));
     let aggregate_plan = plan_details(&database, &aggregate_sql, &aggregate_args);
-    println!("class aggregate plan: {aggregate_plan:?}");
     assert!(
         aggregate_plan.iter().any(|detail| {
             detail.contains("SEARCH c USING")
-                && detail.contains("plugin_inventory_class_artifact_uid")
+                && detail.contains("plugin_inventory_class_artifact_key")
         }),
-        "class aggregate must use the artifact/UID index: {aggregate_plan:?}"
+        "class aggregate must use the artifact/class-key index: {aggregate_plan:?}"
     );
     let lookup_plan = plan_details(
         &database,
@@ -2476,7 +2476,6 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
             SqlValue::Text("2".to_owned()),
         ],
     );
-    println!("artifact root/identity lookup plan: {lookup_plan:?}");
     assert!(
         lookup_plan
             .iter()
@@ -2486,24 +2485,23 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
     let class_lookup_plan = plan_details(
         &database,
         "SELECT id FROM plugin_inventory_class
-         WHERE artifact_id = ?1 AND canonical_uid = ?2",
+         WHERE artifact_id = ?1 AND class_key = ?2",
         &[
             SqlValue::Text("artifact".to_owned()),
-            SqlValue::Text(UID_A.to_owned()),
+            SqlValue::Text(CLASS_KEY_A.to_owned()),
         ],
     );
     assert!(
         class_lookup_plan
             .iter()
-            .any(|detail| detail.contains("plugin_inventory_class_artifact_uid")),
-        "artifact/UID class lookup must use its unique index: {class_lookup_plan:?}"
+            .any(|detail| detail.contains("plugin_inventory_class_artifact_key")),
+        "artifact/class-key class lookup must use its unique index: {class_lookup_plan:?}"
     );
     let root_order_plan = plan_details(
         &database,
         "SELECT id FROM plugin_inventory_root ORDER BY source_kind, id LIMIT 65",
         &[],
     );
-    println!("root order plan: {root_order_plan:?}");
     assert!(
         root_order_plan
             .iter()
@@ -2516,7 +2514,6 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
          ORDER BY generation DESC, completed_at_ms DESC, id DESC LIMIT 1",
         &[],
     );
-    println!("latest refresh plan: {latest_plan:?}");
     assert!(
         latest_plan
             .iter()
@@ -2556,7 +2553,7 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
     let long_version = "\u{0003}".repeat(128);
     let mut wide_artifacts = Vec::new();
     for index in 0_u64..100 {
-        let mut class = declared_class(UID_A, PluginInventoryKind::Instrument);
+        let mut class = declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument);
         class.display_name = Some(long_label.clone());
         class.vendor = Some(long_vendor.clone());
         class.version = Some(long_version.clone());
@@ -2583,7 +2580,6 @@ fn query_plans_use_explicit_indexes_and_response_sizes_stay_bounded() {
         .unwrap();
     assert_eq!(wide_page.items.len(), 100);
     let serialized = serde_json::to_vec(&wide_page).unwrap();
-    println!("wide page serialized bytes: {}", serialized.len());
     assert!(serialized.len() <= MAX_PLUGIN_INVENTORY_RESPONSE_BYTES);
     assert_no_private_keys(&serde_json::to_value(&wide_page).unwrap());
     let class_page = database
@@ -2674,8 +2670,8 @@ fn request_shapes_and_bounds_are_validated_without_partial_writes() {
         Err(StorageError::Conflict)
     ));
 
-    let mut invalid_class = declared_class(UID_A, PluginInventoryKind::Instrument);
-    invalid_class.canonical_uid = "vst3:not-a-uid".to_owned();
+    let mut invalid_class = declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument);
+    invalid_class.class_key = "vst3:not-a-key".to_owned();
     let invalid_vst3 = vst3_artifact(0, "Bad class", "BadClass.vst3", 1, 102, vec![invalid_class]);
     assert!(matches!(
         database.commit_plugin_inventory_refresh(&commit_input(
@@ -2686,7 +2682,7 @@ fn request_shapes_and_bounds_are_validated_without_partial_writes() {
         Err(StorageError::Conflict)
     ));
 
-    let mut too_many_subcategories = declared_class(UID_A, PluginInventoryKind::Instrument);
+    let mut too_many_subcategories = declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument);
     too_many_subcategories.sub_categories = vec!["Fx".to_owned(); 65];
     let invalid_vst3 = vst3_artifact(
         0,
@@ -2780,7 +2776,7 @@ fn tampered_read_rows_fail_closed() {
         "Synth.vst3",
         1,
         100,
-        vec![declared_class(UID_A, PluginInventoryKind::Instrument)],
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
     );
     commit_complete(&mut database, 0, vec![root], vec![artifact]);
     let query = PluginInventoryQuery {
@@ -2816,7 +2812,7 @@ fn tampered_read_rows_fail_closed() {
         )
         .unwrap();
     assert!(matches!(
-        database.plugin_inventory_class(&artifact_id, UID_A),
+        database.plugin_inventory_class(&artifact_id, CLASS_KEY_A),
         Err(StorageError::InvalidSchema)
     ));
 }

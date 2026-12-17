@@ -337,7 +337,7 @@ pub(super) fn validate_optional_display_text(value: Option<&str>) -> Result<()> 
     Ok(())
 }
 
-pub(super) fn validate_canonical_uid(value: &str) -> Result<()> {
+pub(super) fn validate_class_key(value: &str) -> Result<()> {
     let Some(hex) = value.strip_prefix("vst3:") else {
         return Err(StorageError::Conflict);
     };
@@ -486,7 +486,7 @@ pub(super) fn valid_cursor_size(cursor: &str) -> bool {
 }
 
 /// Hash query-shape features into a short opaque cursor tag. The tag binds a
-/// cursor to its exact filter/class-UID request without exposing raw values.
+/// cursor to its exact filter/class-key request without exposing raw values.
 pub(super) fn query_shape_tag(parts: &[&str]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(b"fruitboard-plugin-inventory-cursor-v1");
