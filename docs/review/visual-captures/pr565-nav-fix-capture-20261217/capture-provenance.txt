@@ -1,0 +1,51 @@
+Fruitboard PR #565 visual capture provenance
+Capture date: 2026-12-17 (America/Sao_Paulo, UTC-03:00)
+
+SOURCE
+- Source HEAD: 8bdfbd128f6fb5d98d7f2a3ca6803ae890a9f628
+- Commit: fix(ui): keep compact tab navigation visible and unwrapped (#565)
+- Source checkout: C:\Users\guilh\.t3\worktrees\fruitboard\capture-main-ui-pr565-20261217
+- The source checkout was clean after the build. No application source was changed.
+
+BUILD
+- Result: successful Windows Tauri build; exit code 0.
+- Command: pnpm.cmd --filter @fruitboard/desktop tauri build --no-bundle --features analysis-jobs --config C:\Users\guilh\AppData\Local\Temp\fruitboard-pr565-capture-20261217\tauri-isolated-data.json
+- Build start: 2026-12-17 12:11:58 -03
+- Build end: 2026-12-17 12:14:32 -03
+- Elapsed build time: 154.4 seconds.
+- Toolchain: Node 24.20.0, pnpm 11.25.0, rustc/cargo 1.98.1.
+- C: free space: 33.75 GiB before the build; 32.44 GiB immediately after the build. The final post-capture check reported 31.16 GiB free, still above the 30 GiB reserve.
+- The read-only build storage preflight passed before the build with a 2.5 GiB estimated output and 31.25 GiB projected free space.
+- CARGO_TARGET_DIR: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable
+- Cache owner: guilh, local Fruitboard validation-cache owner. This capture task held the exclusive write window for this build. This is the existing reusable validation cache, not a new per-PR cache.
+- Built executable: C:\Users\guilh\fruitboard-validation-cache\cargo-analysis-reusable\release\fruitboard-desktop.exe
+- Executable size: 13,032,960 bytes
+- Executable SHA-256: E16AED95B659382F7F1D4426DA6D29459661F142A267303D306261D2E324C803
+- Temporary Tauri config overlay: C:\Users\guilh\AppData\Local\Temp\fruitboard-pr565-capture-20261217\tauri-isolated-data.json
+- Overlay SHA-256: 23437EE1D043939C7D5981BE24AE57A41F17D99BF05EC297FA4895A99728E9EF
+- The overlay directs app config/data/cache/log directories to a task-specific temporary root so the existing user profile is not touched. The app was run visibly and closed after capture. Its temporary runtime data and helper files were retained. The existing profile at C:\Users\guilh\AppData\Local\com.fruitboard.desktop kept its prior last-write time (2026-09-05 10:15:37 local).
+- CI/build checks: the build's TypeScript and Vite stages completed. Vite printed its advisory that a minified chunk exceeds 500 kB; the build still succeeded. No tests were run.
+- The shared validation cache and this build's reusable Cargo outputs were preserved. No compiler intermediates were deleted after the build.
+
+CAPTURE METHOD
+- The built Windows desktop app was interacted with live. Native PowerShell used user32.dll to size the app's client area, UIAutomationClient to invoke Library and Board tabs, and System.Drawing Graphics.CopyFromScreen to save genuine screenshots. No mocked, staged, or pre-rendered app images were used.
+- Display resolution: 1920 x 1080 physical pixels. Captures contain the app client area only, with its screen origin at (20, 0); each image's dimensions were checked from the PNG itself.
+- The task helper was C:\Users\guilh\AppData\Local\Temp\fruitboard-pr565-capture-20261217\capture-desktop.ps1 (SHA-256 F10EAFC2656A99CB029A1FBB517A1D3031F5034B1C035C0F8552FE187B9033EB).
+
+DELIVERED SCREENSHOTS
+- library-1280x800.png: Library tab at 1280 x 800; desktop navigation and Library content fit within the right edge. 69,127 bytes. SHA-256 4C95BBF8F2EDC672ABCD018BB41DDBF1628FF85D593EC8AEC678CA2DBE8907DE
+- library-400x844.png: Library tab at 400 x 844; content and compact navigation fit without horizontal overflow. 41,074 bytes. SHA-256 D45B112FE9DF5F99D0C2D8C734A1958715AD29AAED37B056DC1323331BF73B54
+- board-1280x800.png: Board tab at 1280 x 800; desktop navigation and Board view fit within the viewport. 57,791 bytes. SHA-256 659DA261CAE152814A3A0D5BC095FF99E632C0163E58EDCFEF115497814FAF93
+- board-400x844.png: Board tab at 400 x 844; compact navigation and Board view fit without horizontal overflow. 43,143 bytes. SHA-256 BE99625F49B1B0EEE475251AC82DDDD29702470CB14206BA8175534C76F41179
+
+HOME-TAB CHECKPOINTS
+These extra genuine captures are retained in the local task temp directory, not in the four-file delivery folder.
+- C:\Users\guilh\AppData\Local\Temp\fruitboard-pr565-capture-20261217\home-checkpoint-400x844.png: 400 x 844, 47,834 bytes, SHA-256 83BF2B669F4A7CC7CE080459A652B5BA8A980472D8DE42172C9AA380FBE30740. It shows the Home navigation inside the initial viewport; Plugins remains on one line and the disabled Project subtitle is readable over two lines.
+- C:\Users\guilh\AppData\Local\Temp\fruitboard-pr565-capture-20261217\home-checkpoint-1280x800.png: 1280 x 800, 80,919 bytes, SHA-256 652ACBFB391ACBC6306FC71729923B8AA7CA920C816C54F1E5618DA1A27997C3. It shows the desktop four-column Home navigation grid within the viewport.
+
+VISUAL REVIEW
+1. PASS: Home navigation is visible within the initial 400 x 844 viewport (Home mobile checkpoint).
+2. PASS: On the 400 x 844 Home checkpoint, Plugins does not wrap and the disabled Project subtitle wraps cleanly to two readable lines.
+3. PASS: At 1280 x 800, the Library content and top navigation remain within the right edge (library-1280x800.png).
+4. PASS: The desktop top-navigation grid renders as the intended four-column grid (Home desktop checkpoint; corroborated by the Board desktop capture).
+- Dark-theme structural strokes appear about 1 px and detail strokes about 0.5 px; the inspected lines look crisp and restrained. No other visible clipping or overflow was found in these captures.
