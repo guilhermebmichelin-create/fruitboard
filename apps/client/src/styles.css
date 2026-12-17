@@ -3156,7 +3156,8 @@
   }
 
   .board-timeline__item {
-    border-inline-start: 2px solid var(--color-border-strong);
+    border-inline-start: var(--border-width-standard) solid
+      var(--color-border-strong);
     padding-inline-start: var(--space-2);
   }
 
@@ -3284,12 +3285,12 @@
   /* Board state panels and actions share the rectangular instrument-panel
      language: 3px radius, compact 40px controls and one projected corner joint
      at the top-right corner. Error keeps its danger border, fill and joint
-     color. The joint starts on the 1px front edge, projects 4px right and 4px
-     up, returns 12px left and ends in a 4px vertical tick. */
+     color. The joint starts on the 0.5px front edge, projects 4px right and
+     4px up, returns 12px left and ends in a 4px vertical tick. */
   .board-page,
   .state-panel[data-board-state="disabled"] {
     --joint-color: var(--color-border-strong);
-    --joint-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 6'%3E%3Cpath d='M9 5 L13 1 H1 V5' fill='none' stroke='white' stroke-width='1' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    --joint-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 6'%3E%3Cpath d='M9 5 L13 1 H1 V5' fill='none' stroke='white' stroke-width='0.5' stroke-linejoin='miter'/%3E%3C/svg%3E");
   }
 
   .state-panel[data-board-state="disabled"] {
@@ -3813,8 +3814,8 @@
     inset-inline-end: 0;
     inline-size: 0.75rem;
     block-size: 0.25rem;
-    border-block-start: var(--border-width-standard) solid var(--joint-color);
-    border-inline-end: var(--border-width-standard) solid var(--joint-color);
+    border-block-start: var(--border-width-guide) solid var(--joint-color);
+    border-inline-end: var(--border-width-guide) solid var(--joint-color);
     content: "";
     pointer-events: none;
   }
@@ -3838,7 +3839,7 @@
     position: absolute;
     inset-block-start: 0.1875rem;
     inset-inline-end: 0.75rem;
-    inline-size: var(--border-width-standard);
+    inline-size: var(--border-width-guide);
     block-size: 0.25rem;
     background: var(--joint-color);
     content: "";
@@ -5090,8 +5091,8 @@
     inset-inline-end: 0.25rem;
     inline-size: 0.75rem;
     block-size: 0.25rem;
-    border-block-start: var(--border-width-standard) solid var(--joint-color);
-    border-inline-end: var(--border-width-standard) solid var(--joint-color);
+    border-block-start: var(--border-width-guide) solid var(--joint-color);
+    border-inline-end: var(--border-width-guide) solid var(--joint-color);
     content: "";
     pointer-events: none;
   }
@@ -5100,7 +5101,7 @@
     position: absolute;
     inset-block-start: 0.1875rem;
     inset-inline-end: 1rem;
-    inline-size: var(--border-width-standard);
+    inline-size: var(--border-width-guide);
     block-size: 0.25rem;
     background: var(--joint-color);
     content: "";
@@ -5781,7 +5782,7 @@
     block-size: 100%;
     min-block-size: 0;
     padding: 0.875rem;
-    border: var(--border-width-outline) solid var(--ink);
+    border: 0.125rem solid transparent;
     border-radius: var(--radius-bezel);
     background: var(--enclosure);
     overflow: hidden;
@@ -6246,7 +6247,7 @@
     gap: 1rem;
     margin-block-end: 1rem;
     padding-block-end: 0.75rem;
-    border-block-end: var(--border-width-outline) solid var(--ink);
+    border-block-end: var(--border-width-division) solid var(--ink);
   }
 
   .screen-head__leading {
@@ -6812,7 +6813,6 @@
 
 @media (forced-colors: active) {
   .app-enclosure,
-  .app-bezel,
   .screen,
   .shell-rail,
   .rail-home-link,
@@ -6825,6 +6825,11 @@
   .startup-gate__panel,
   .screen-head {
     border-color: CanvasText;
+  }
+
+  /* The bezel border is transparent layout spacing only; keep it invisible. */
+  .app-bezel {
+    border-color: Canvas;
   }
 
   .rail-key.rail-key--current,
@@ -6864,8 +6869,7 @@ button.library-status-chip,
   --prism-wall: var(--wall);
   --prism-top: var(--top);
   --prism-y: 0;
-  --prism-depth: 0.0625rem;
-  --prism-drop: 0.0625rem;
+  --prism-depth: 0.03125rem;
   position: relative;
   isolation: isolate;
   border: 0;
@@ -6873,17 +6877,12 @@ button.library-status-chip,
   background: transparent;
   box-shadow: none;
   color: var(--ink);
-  filter: drop-shadow(
-    0 calc(var(--prism-depth) + var(--prism-drop)) 0 var(--ink)
-  );
-  transition: filter var(--duration-press) var(--easing-standard);
 }
 
 .library-button,
 .preference-button,
 .inline-action {
-  --prism-depth: 0.1875rem;
-  --prism-drop: 0.1875rem;
+  --prism-depth: 0.0625rem;
   min-block-size: var(--control-size-compact);
   padding: 0.375rem 1rem;
 }
@@ -6900,7 +6899,7 @@ button.library-status-chip::before,
 .board-card__editor > summary::before,
 .project-group > summary::before {
   position: absolute;
-  inset: 0.125rem;
+  inset: var(--border-width-division);
   z-index: -1;
   background: var(--prism-face);
   clip-path: polygon(
@@ -6914,8 +6913,8 @@ button.library-status-chip::before,
     0 0.25rem
   );
   box-shadow:
-    inset 0 0.125rem var(--prism-top),
-    inset 0.125rem 0 var(--prism-top);
+    inset 0 var(--border-width-guide) var(--prism-top),
+    inset var(--border-width-guide) 0 var(--prism-top);
   transform: translateY(var(--prism-y));
   transition:
     transform var(--duration-press) var(--easing-standard),
@@ -6950,8 +6949,8 @@ button.library-status-chip::after,
     0 calc(100% - 0.25rem),
     0 0.25rem
   );
-  border-inline: var(--border-width-outline) solid var(--ink);
-  border-block-end: 1px dashed
+  border-inline: var(--border-width-division) solid var(--ink);
+  border-block-end: var(--border-width-guide) dashed
     color-mix(in srgb, var(--surface) 55%, transparent);
   transform: translateY(var(--prism-depth));
   transition:
@@ -6961,37 +6960,36 @@ button.library-status-chip::after,
   pointer-events: none;
 }
 
-/* Full actions travel 0 / -1 / 2px with a 3 / 4 / 1px wall. */
+/* Full actions travel 0 / -0.5 / 0.5px with a 1 / 1.5 / 0px wall. */
 .library-button:hover:not(:disabled),
 .preference-button:hover:not(:disabled),
 .inline-action:hover {
-  --prism-y: -0.0625rem;
-  --prism-depth: 0.25rem;
+  --prism-y: -0.03125rem;
+  --prism-depth: 0.09375rem;
 }
 
 .library-button:active:not(:disabled),
 .preference-button:active:not(:disabled),
 .inline-action:active {
-  --prism-y: 0.125rem;
-  --prism-depth: 0.0625rem;
+  --prism-y: 0.03125rem;
+  --prism-depth: 0;
   --prism-top: transparent;
 }
 
-/* Board advance and compact card actions travel 0 / -1 / 1px, wall 2 / 3 / 1px. */
+/* Board advance and compact card actions travel 0 / -0.5 / 0.5px, wall 1 / 1.5 / 0px. */
 .board-card__action {
-  --prism-depth: 0.125rem;
-  --prism-drop: 0.125rem;
+  --prism-depth: 0.0625rem;
   padding-inline: var(--space-2);
 }
 
 .board-card__action:hover:not(:disabled) {
-  --prism-y: -0.0625rem;
-  --prism-depth: 0.1875rem;
+  --prism-y: -0.03125rem;
+  --prism-depth: 0.09375rem;
 }
 
 .board-card__action:active:not(:disabled) {
-  --prism-y: 0.0625rem;
-  --prism-depth: 0.0625rem;
+  --prism-y: 0.03125rem;
+  --prism-depth: 0;
   --prism-top: transparent;
 }
 
@@ -7002,7 +7000,7 @@ button.library-status-chip::after,
   color: var(--surface);
 }
 
-/* Shallow keys travel 0 / 0 / 1px with a 1 / 1 / 0px wall and inset hover. */
+/* Shallow keys travel 0 / 0 / 0.5px with a 0.5 / 0.5 / 0px wall and inset hover. */
 .shallow-key,
 .rail-key,
 .library-jumps button,
@@ -7033,7 +7031,7 @@ button.library-status-chip:hover,
 button.library-status-chip:active,
 .board-card__editor > summary:active,
 .project-group > summary:active {
-  --prism-y: 0.0625rem;
+  --prism-y: 0.03125rem;
   --prism-depth: 0;
   --prism-top: transparent;
 }
@@ -7060,16 +7058,16 @@ button.library-status-chip:active,
   --prism-face: var(--reverse);
   --prism-wall: var(--reverse-wall);
   --prism-top: transparent;
-  --prism-y: 0.125rem;
-  --prism-depth: 0.0625rem;
+  --prism-y: 0.03125rem;
+  --prism-depth: 0;
   color: var(--surface);
 }
 
 .library-button[aria-pressed="true"]:hover:not(:disabled),
 .preference-button[aria-pressed="true"]:hover:not(:disabled) {
   --prism-face: var(--reverse);
-  --prism-y: 0.125rem;
-  --prism-depth: 0.0625rem;
+  --prism-y: 0.03125rem;
+  --prism-depth: 0;
 }
 
 .rail-key.rail-key--current,
@@ -7077,7 +7075,7 @@ button.library-status-chip[aria-pressed="true"] {
   --prism-face: var(--reverse);
   --prism-wall: var(--reverse-wall);
   --prism-top: transparent;
-  --prism-y: 0.0625rem;
+  --prism-y: 0.03125rem;
   --prism-depth: 0;
   color: var(--surface);
 }
@@ -7109,8 +7107,7 @@ button.library-status-chip[aria-pressed="true"] {
   --prism-wall: var(--wall);
   --prism-top: var(--top);
   --prism-y: 0;
-  --prism-depth: 0.1875rem;
-  --prism-drop: 0.1875rem;
+  --prism-depth: 0.0625rem;
   --fin-width: 0.3125rem;
   position: relative;
   isolation: isolate;
@@ -7120,10 +7117,6 @@ button.library-status-chip[aria-pressed="true"] {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  filter: drop-shadow(
-    0 calc(var(--prism-depth) + var(--prism-drop)) 0 var(--ink)
-  );
-  transition: filter var(--duration-press) var(--easing-standard);
 }
 
 .index-tab::before {
@@ -7142,8 +7135,8 @@ button.library-status-chip[aria-pressed="true"] {
     0 0.25rem
   );
   box-shadow:
-    inset 0 0.125rem var(--prism-top),
-    inset 0.125rem 0 var(--prism-top);
+    inset 0 var(--border-width-guide) var(--prism-top),
+    inset var(--border-width-guide) 0 var(--prism-top);
   transform: translateY(var(--prism-y));
   transition:
     transform var(--duration-press) var(--easing-standard),
@@ -7169,7 +7162,7 @@ button.library-status-chip[aria-pressed="true"] {
     0 0.25rem
   );
   border-inline: var(--border-width-division) solid var(--ink);
-  border-block-end: 1px dashed
+  border-block-end: var(--border-width-guide) dashed
     color-mix(in srgb, var(--surface) 55%, transparent);
   transform: translateY(var(--prism-depth));
   transition:
@@ -7180,13 +7173,13 @@ button.library-status-chip[aria-pressed="true"] {
 }
 
 .index-tab:hover {
-  --prism-y: -0.0625rem;
-  --prism-depth: 0.25rem;
+  --prism-y: -0.03125rem;
+  --prism-depth: 0.09375rem;
 }
 
 .index-tab:active {
-  --prism-y: 0.125rem;
-  --prism-depth: 0.0625rem;
+  --prism-y: 0.03125rem;
+  --prism-depth: 0;
   --prism-top: transparent;
 }
 
@@ -7204,7 +7197,7 @@ button.library-status-chip[aria-pressed="true"] {
   inset-block: 0.25rem;
   inline-size: var(--fin-width);
   background-color: var(--tab-color);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M0 4L4 0' stroke='%23ffffff' stroke-opacity='0.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M0 4L4 0' stroke='%23ffffff' stroke-opacity='0.5' stroke-width='0.5'/%3E%3C/svg%3E");
   transform: translateY(var(--prism-y));
   transition:
     inline-size var(--duration-tab) var(--easing-tab),
@@ -7365,7 +7358,7 @@ button.library-status-chip {
   cursor: default;
 }
 
-/* Evidence seals: 10px mono, 1.5px edges, 4px radius, 4px side padding.
+/* Evidence seals: 10px mono, 0.5px edges, 4px radius, 4px side padding.
    Extracted is solid, inferred dashed, absent evidence open-ended. Manual
    values never carry an extracted edge. */
 .project-details__badge {
@@ -7768,7 +7761,7 @@ button.library-status-chip {
   }
 }
 
-/* Selected-root scan bar: one 2px inset summary before search. */
+/* Selected-root scan bar: one 1px inset summary before search. */
 .library-scan-bar {
   display: flex;
   align-items: center;
@@ -7846,7 +7839,6 @@ button.library-status-chip {
   border-radius: var(--radius-module);
   background: var(--action);
   color: var(--on-accent);
-  box-shadow: 0 0.25rem 0 var(--ink);
 }
 
 .project-detail-tempo-figure .project-details__badge {
@@ -7953,8 +7945,8 @@ button.library-status-chip {
   grid-area: details;
 }
 
-/* Board lanes join into one 2px frame with dashed internal divisions;
-   cards carry a 10px radius, 2px ink outline and hard 3px shadow. */
+/* Board lanes join into one 1px frame with 0.5px dashed internal divisions;
+   cards carry a 10px radius and 1px ink outline. */
 .board-columns {
   gap: 0;
   border: var(--border-width-outline) solid var(--ink);
@@ -7977,7 +7969,6 @@ button.library-status-chip {
   border: var(--border-width-outline) solid var(--ink);
   border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 0.1875rem 0 var(--ink);
 }
 
 /* Library strips keep a 58px minimum on shared rules; Detail fact rows

@@ -32,9 +32,9 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       ["radius-bezel", "0.875rem"],
       ["radius-screen", "0.4375rem"],
       ["radius-module", "0.8125rem"],
-      ["border-width-outline", "0.125rem"],
-      ["border-width-division", "0.09375rem"],
-      ["border-width-guide", "0.0625rem"],
+      ["border-width-outline", "0.0625rem"],
+      ["border-width-division", "0.03125rem"],
+      ["border-width-guide", "0.03125rem"],
       ["shell-rail-width", "9.875rem"],
     ] as const) {
       expect(tokens).toMatch(
@@ -79,7 +79,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain(".index-tab__fin");
     expect(styles).toContain("data:image/svg+xml");
     expect(styles).toContain("--prism-face");
-    expect(styles).toContain("drop-shadow(");
+    expect(styles).not.toContain("drop-shadow(");
   });
 
   it("faces the shared nine-step spacing grid and shell radii", () => {

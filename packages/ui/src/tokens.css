@@ -270,9 +270,9 @@
   --color-danger-on-dark: #ff8278;
   --color-danger-soft: #2a1512;
   --border-width-standard: 0.0625rem;
-  --border-width-guide: 0.0625rem;
-  --border-width-division: 0.09375rem;
-  --border-width-outline: 0.125rem;
+  --border-width-guide: 0.03125rem;
+  --border-width-division: 0.03125rem;
+  --border-width-outline: 0.0625rem;
 
   /* Shape and elevation: matte, flat surfaces with hard edges only. */
   --radius-small: 0.1875rem;
