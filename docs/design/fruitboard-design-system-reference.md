@@ -17,8 +17,7 @@ and [drawing review](fruitboard-visual-reference.html#review).
 
 **Owner decisions DS-6b and DS-9, 2026-12-16.** One application window for v1,
 dark only. The black workspace replaces the earlier light proposal. There is
-no light mode, theme selector or automatic switch. Use a single contour in
-every element. Give a restrained
+no light mode, theme selector or automatic switch. Give a restrained
 Teenage Engineering instrument face measured blueprint alignment and a projected
 3D wireframe return. Never split these into layers, finishes or modes.
 Rectangular tabs only, custom drawings only, no emoji. All app-authored copy,
@@ -116,6 +115,19 @@ grid, 8px within a group, 12px between cards, 16px panel padding and
 20px between sections. Compact layouts can use 12px padding and 16px
 section gaps. Count each gap once. A plain heading and aligned labels
 separate related content inside one plane. Avoid nested identical boxes.
+
+#### Scrollbar tokens
+
+| Role | Token | Value |
+| --- | --- | --- |
+| Track | `--scroll-track` | `#0b0b0d` |
+| Thumb | `--scroll-thumb` | `#686b75` |
+| Thumb hover | `--scroll-thumb-hover` | `#9a9a94` |
+| Thumb drag | `--scroll-thumb-drag` | `#b9b9b0` |
+
+Keep native scrollbar geometry and width. No track edge, divider, corner
+line or thumb stroke. Use hover and drag where supported and keep system
+fallback where styling is unavailable.
 
 #### Stroke retirement and retained color
 
@@ -231,7 +243,7 @@ shape and clear label, blueprint the alignment and exact cut, wireframe
 | --- | --- | --- | --- |
 | Primary, at most one next action per view | `--key-primary #d6d6cf` | `--key-primary-hover #f0f0ea` | `--key-primary-press #b9b9b0` |
 | Secondary, including Back, rail, jump, pager, disclosure, retry, advance and quiet actions | `--key-secondary #686b75` | `--key-secondary-hover #516f91` | `--key-secondary-press #9a9a94` |
-| Persistent selection, including checked filters | `--key-selected #b9b9b0` | `#d6d6cf` | `#9a9a94` |
+| Persistent selection, including checked filters | `--key-selected #b9b9b0` | `--key-selected-hover #d6d6cf` | `--key-selected-press #9a9a94` |
 | Disabled or temporarily unavailable, either hierarchy | `--key-disabled #141416` | unchanged | unchanged |
 
 Use `--on-accent` on ivory, selected and pressed button faces. Use `--ink` on
