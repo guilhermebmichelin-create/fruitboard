@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LibraryAdapterError } from "../library/contracts";
 import { BoardPage } from "./BoardPage";
 import { createFakeBoardAdapter, makeBoardProject } from "./fake";
-import type { BoardAdapter, BoardProject } from "./contracts";
+import type { BoardAdapter, BoardProject, JournalEntry } from "./contracts";
 import {
   applyBoardFilters,
   availableBoardTags,
@@ -1647,6 +1647,182 @@ describe("BoardPage", () => {
     expect(timeline.totalCount).toBe(0);
     expect(timeline.events).toEqual([]);
   });
+
+  it.each(["restore-first", "purge-first"] as const)(
+    "applies concurrent restore and purge to the latest database state (%s)",
+    async (order) => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [makeBoardProject({ projectFileId: "song-a" })],
+      });
+      await adapter.createJournalEntry(
+        "song-a",
+        Date.parse("2026-03-01T00:00:00Z"),
+        "Active one.",
+      );
+      await adapter.createJournalEntry(
+        "song-a",
+        Date.parse("2026-03-02T00:00:00Z"),
+        "Active two.",
+      );
+      const hidden = await adapter.createJournalEntry(
+        "song-a",
+        Date.parse("2026-02-03T00:00:00Z"),
+        "Hidden history.",
+      );
+      await adapter.deleteJournalEntry(hidden.id);
+      const restoreTarget = await adapter.createJournalEntry(
+        "song-a",
+        Date.parse("2026-02-01T00:00:00Z"),
+        "Restore target.",
+      );
+      await adapter.deleteJournalEntry(restoreTarget.id);
+      const purgeTarget = await adapter.createJournalEntry(
+        "song-a",
+        Date.parse("2026-02-02T00:00:00Z"),
+        "Purge target.",
+      );
+      await adapter.deleteJournalEntry(purgeTarget.id);
+
+      const originalGetJournal = adapter.getJournal.bind(adapter);
+      adapter.getJournal = async (projectFileId: string) => {
+        const list = await originalGetJournal(projectFileId);
+        const entries = list.entries.slice(0, 2);
+        const deletedEntries = list.deletedEntries.slice(0, 2);
+        return {
+          entries,
+          totalEntries: list.totalEntries,
+          truncated: entries.length < list.totalEntries,
+          deletedEntries,
+          deletedTotalEntries: list.deletedTotalEntries,
+          deletedTruncated: deletedEntries.length < list.deletedTotalEntries,
+        };
+      };
+
+      const originalRestore = adapter.restoreJournalEntry.bind(adapter);
+      const originalPurge = adapter.purgeJournalEntry.bind(adapter);
+      let releaseRestore: (() => void) | null = null;
+      let releasePurge: (() => void) | null = null;
+      adapter.restoreJournalEntry = (entryId: string) => {
+        if (entryId !== restoreTarget.id) return originalRestore(entryId);
+        return new Promise<JournalEntry>((resolve, reject) => {
+          releaseRestore = () => {
+            void originalRestore(entryId).then(resolve, reject);
+          };
+        });
+      };
+      adapter.purgeJournalEntry = (entryId: string) => {
+        if (entryId !== purgeTarget.id) return originalPurge(entryId);
+        return new Promise<string>((resolve, reject) => {
+          releasePurge = () => {
+            void originalPurge(entryId).then(resolve, reject);
+          };
+        });
+      };
+
+      renderBoard(adapter);
+      await screen.findByRole("heading", { name: "song-a.flp" });
+      await user.click(screen.getByRole("button", { name: "journal" }));
+      expect(await screen.findByText("Purge target.")).toBeTruthy();
+      expect(screen.getByText("Restore target.")).toBeTruthy();
+      expect(screen.getByText("showing 2 of 3 deleted entries.")).toBeTruthy();
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "restore journal entry 2026-02-01",
+        }),
+      );
+      expect(await screen.findByText("restoring…")).toBeTruthy();
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", {
+          name: "remove from database: journal entry 2026-02-01",
+        }).disabled,
+      ).toBe(true);
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "remove from database: journal entry 2026-02-02",
+        }),
+      );
+      await user.click(screen.getByRole("button", { name: "confirm removal" }));
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", {
+          name: "confirm removal",
+        }).disabled,
+      ).toBe(true);
+
+      const release = async (action: "restore" | "purge") => {
+        await act(async () => {
+          if (action === "restore") releaseRestore?.();
+          else releasePurge?.();
+          await Promise.resolve();
+        });
+      };
+
+      if (order === "restore-first") {
+        await release("restore");
+        expect(await screen.findByText("entry restored.")).toBeTruthy();
+      } else {
+        await release("purge");
+        expect(
+          await screen.findByText("entry removed from this database."),
+        ).toBeTruthy();
+      }
+      expect(await screen.findByText("Hidden history.")).toBeTruthy();
+
+      if (order === "restore-first") {
+        await release("purge");
+        expect(
+          await screen.findByText("entry removed from this database."),
+        ).toBeTruthy();
+      } else {
+        await release("restore");
+        expect(await screen.findByText("entry restored.")).toBeTruthy();
+      }
+      expect(await screen.findByText("showing 2 of 3 entries.")).toBeTruthy();
+
+      const db = await adapter.getJournal("song-a");
+      expect(db.entries.map((entry) => entry.body)).toEqual([
+        "Restore target.",
+        "Active one.",
+      ]);
+      expect(db.deletedEntries.map((entry) => entry.body)).toEqual([
+        "Hidden history.",
+      ]);
+      expect(db.totalEntries).toBe(3);
+      expect(db.truncated).toBe(true);
+      expect(db.deletedTotalEntries).toBe(1);
+      expect(db.deletedTruncated).toBe(false);
+
+      const activeList = screen.getByRole("list", { name: "journal entries" });
+      const deletedList = screen.getByRole("list", { name: "journal history" });
+      expect(within(activeList).getAllByRole("listitem")).toHaveLength(2);
+      expect(within(activeList).getByText("Restore target.")).toBeTruthy();
+      expect(within(activeList).getByText("Active one.")).toBeTruthy();
+      expect(within(activeList).queryByText("Active two.")).toBeNull();
+      expect(within(deletedList).getAllByRole("listitem")).toHaveLength(1);
+      expect(within(deletedList).getByText("Hidden history.")).toBeTruthy();
+      expect(within(deletedList).queryByText("Restore target.")).toBeNull();
+      expect(within(deletedList).queryByText("Purge target.")).toBeNull();
+      expect(screen.queryByText(/showing .* deleted entries\./)).toBeNull();
+
+      const statusRegion = document.querySelector(
+        ".board-card__journal-status",
+      ) as HTMLElement;
+      expect(statusRegion.textContent).toBe(
+        order === "restore-first"
+          ? "entry removed from this database."
+          : "entry restored.",
+      );
+      expect(document.activeElement).toBe(
+        document.getElementById(
+          order === "restore-first"
+            ? `board-journal-deleted-entry-${hidden.id}`
+            : `board-journal-entry-${restoreTarget.id}`,
+        ),
+      );
+    },
+  );
 
   it("keeps failed delete, restore, purge, and revision removal actions retryable", async () => {
     const user = userEvent.setup();

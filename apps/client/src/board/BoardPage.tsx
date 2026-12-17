@@ -63,6 +63,7 @@ import {
   type BoardStage,
   type BoardStageCount,
   type JournalEntry,
+  type JournalList,
   type JournalRevision,
 } from "./contracts";
 import { ProjectTaskChecklist } from "./ProjectTaskChecklist";
@@ -2376,6 +2377,85 @@ function sortDeletedJournal(
   );
 }
 
+const EMPTY_JOURNAL_LIST: JournalList = {
+  entries: [],
+  totalEntries: 0,
+  truncated: false,
+  deletedEntries: [],
+  deletedTotalEntries: 0,
+  deletedTruncated: false,
+};
+
+function journalListAfterDelete(
+  state: JournalList,
+  deleted: JournalEntry,
+): JournalList {
+  if (state.deletedEntries.some((entry) => entry.id === deleted.id))
+    return state;
+  const entries = sortActiveJournal(
+    state.entries.filter((entry) => entry.id !== deleted.id),
+  ).slice(0, JOURNAL_LIST_LIMIT);
+  const totalEntries = Math.max(0, state.totalEntries - 1);
+  const deletedEntries = sortDeletedJournal([
+    ...state.deletedEntries.filter((entry) => entry.id !== deleted.id),
+    deleted,
+  ]).slice(0, JOURNAL_LIST_LIMIT);
+  const deletedTotalEntries = state.deletedTotalEntries + 1;
+  return {
+    entries,
+    totalEntries,
+    truncated: totalEntries > entries.length,
+    deletedEntries,
+    deletedTotalEntries,
+    deletedTruncated: deletedTotalEntries > deletedEntries.length,
+  };
+}
+
+function journalListAfterRestore(
+  state: JournalList,
+  restored: JournalEntry,
+): JournalList {
+  if (!state.deletedEntries.some((entry) => entry.id === restored.id)) {
+    return state;
+  }
+  const entries = sortActiveJournal([
+    ...state.entries.filter((entry) => entry.id !== restored.id),
+    restored,
+  ]).slice(0, JOURNAL_LIST_LIMIT);
+  const totalEntries = state.totalEntries + 1;
+  const deletedEntries = sortDeletedJournal(
+    state.deletedEntries.filter((entry) => entry.id !== restored.id),
+  ).slice(0, JOURNAL_LIST_LIMIT);
+  const deletedTotalEntries = Math.max(0, state.deletedTotalEntries - 1);
+  return {
+    entries,
+    totalEntries,
+    truncated: totalEntries > entries.length,
+    deletedEntries,
+    deletedTotalEntries,
+    deletedTruncated: deletedTotalEntries > deletedEntries.length,
+  };
+}
+
+function journalListAfterPurge(
+  state: JournalList,
+  entryId: string,
+): JournalList {
+  if (!state.deletedEntries.some((entry) => entry.id === entryId)) {
+    return state;
+  }
+  const deletedEntries = sortDeletedJournal(
+    state.deletedEntries.filter((entry) => entry.id !== entryId),
+  ).slice(0, JOURNAL_LIST_LIMIT);
+  const deletedTotalEntries = Math.max(0, state.deletedTotalEntries - 1);
+  return {
+    ...state,
+    deletedEntries,
+    deletedTotalEntries,
+    deletedTruncated: deletedTotalEntries > deletedEntries.length,
+  };
+}
+
 function journalEntryDomId(entryId: string, deleted: boolean): string {
   return deleted
     ? `board-journal-deleted-entry-${entryId}`
@@ -2464,14 +2544,18 @@ function JournalPanel({
 }) {
   const [loadState, setLoadState] = useState<JournalLoadState>("loading");
   const [attempt, setAttempt] = useState(0);
-  const [entries, setEntries] = useState<readonly JournalEntry[]>([]);
-  const [totalEntries, setTotalEntries] = useState(0);
-  const [truncated, setTruncated] = useState(false);
-  const [deletedEntries, setDeletedEntries] = useState<readonly JournalEntry[]>(
-    [],
-  );
-  const [deletedTotalEntries, setDeletedTotalEntries] = useState(0);
-  const [deletedTruncated, setDeletedTruncated] = useState(false);
+  const [journalList, setJournalList] =
+    useState<JournalList>(EMPTY_JOURNAL_LIST);
+  const journalListRef = useRef(journalList);
+  const journalRequestId = useRef(0);
+  const {
+    entries,
+    totalEntries,
+    truncated,
+    deletedEntries,
+    deletedTotalEntries,
+    deletedTruncated,
+  } = journalList;
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusIsError, setStatusIsError] = useState(false);
   const pendingFocusIds = useRef<readonly string[] | null>(null);
@@ -2501,24 +2585,21 @@ function JournalPanel({
   };
 
   useEffect(() => {
-    let active = true;
+    journalRequestId.current += 1;
+    const requestId = journalRequestId.current;
     void adapter.getJournal(project.projectFileId).then(
       (list) => {
-        if (!active) return;
-        setEntries(list.entries);
-        setTotalEntries(list.totalEntries);
-        setTruncated(list.truncated);
-        setDeletedEntries(list.deletedEntries);
-        setDeletedTotalEntries(list.deletedTotalEntries);
-        setDeletedTruncated(list.deletedTruncated);
+        if (requestId !== journalRequestId.current) return;
+        journalListRef.current = list;
+        setJournalList(list);
         setLoadState("ready");
       },
       () => {
-        if (active) setLoadState("error");
+        if (requestId === journalRequestId.current) setLoadState("error");
       },
     );
     return () => {
-      active = false;
+      journalRequestId.current += 1;
     };
   }, [adapter, attempt, project.projectFileId]);
 
@@ -2532,50 +2613,79 @@ function JournalPanel({
     setStatusIsError(isError);
   };
 
+  const commitJournalList = (next: JournalList) => {
+    journalListRef.current = next;
+    setJournalList(next);
+  };
+
+  const refreshJournal = () => {
+    journalRequestId.current += 1;
+    const requestId = journalRequestId.current;
+    void adapter.getJournal(project.projectFileId).then(
+      (list) => {
+        if (requestId !== journalRequestId.current) return;
+        journalListRef.current = list;
+        setJournalList(list);
+        setLoadState("ready");
+      },
+      () => {
+        // Keep the latest applied list when a silent refresh cannot complete.
+      },
+    );
+  };
+
   const onDeleted = (deleted: JournalEntry) => {
-    const nextEntries = sortActiveJournal(
-      entries.filter((entry) => entry.id !== deleted.id),
+    const current = journalListRef.current;
+    const next = journalListAfterDelete(current, deleted);
+    if (next === current) return;
+    const index = current.entries.findIndex((entry) => entry.id === deleted.id);
+    const remaining = sortActiveJournal(
+      current.entries.filter((entry) => entry.id !== deleted.id),
     );
-    const nextTotal = Math.max(0, totalEntries - 1);
-    const nextDeleted = sortDeletedJournal([...deletedEntries, deleted]);
-    const nextDeletedTotal = deletedTotalEntries + 1;
-    setEntries(nextEntries);
-    setTotalEntries(nextTotal);
-    setTruncated(nextTotal > nextEntries.length);
-    setDeletedEntries(nextDeleted.slice(0, JOURNAL_LIST_LIMIT));
-    setDeletedTotalEntries(nextDeletedTotal);
-    setDeletedTruncated(
-      nextDeletedTotal > Math.min(nextDeleted.length, JOURNAL_LIST_LIMIT),
+    const nextFocusEntryId =
+      index === -1
+        ? null
+        : (remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
+    commitJournalList(next);
+    requestFocus(
+      nextFocusEntryId !== null
+        ? journalEntryDomId(nextFocusEntryId, false)
+        : activeHeadingId,
     );
+    refreshJournal();
   };
 
   const onRestored = (restored: JournalEntry) => {
-    const nextEntries = sortActiveJournal([...entries, restored]);
-    const nextTotal = totalEntries + 1;
-    const nextDeleted = sortDeletedJournal(
-      deletedEntries.filter((entry) => entry.id !== restored.id),
-    );
-    const nextDeletedTotal = Math.max(0, deletedTotalEntries - 1);
-    setEntries(nextEntries.slice(0, JOURNAL_LIST_LIMIT));
-    setTotalEntries(nextTotal);
-    setTruncated(nextTotal > Math.min(nextEntries.length, JOURNAL_LIST_LIMIT));
-    setDeletedEntries(nextDeleted.slice(0, JOURNAL_LIST_LIMIT));
-    setDeletedTotalEntries(nextDeletedTotal);
-    setDeletedTruncated(
-      nextDeletedTotal > Math.min(nextDeleted.length, JOURNAL_LIST_LIMIT),
-    );
+    const current = journalListRef.current;
+    const next = journalListAfterRestore(current, restored);
+    if (next === current) return;
+    commitJournalList(next);
+    requestFocus(journalEntryDomId(restored.id, false), activeHeadingId);
+    refreshJournal();
   };
 
   const onPurged = (entryId: string) => {
-    const nextDeleted = sortDeletedJournal(
-      deletedEntries.filter((entry) => entry.id !== entryId),
+    const current = journalListRef.current;
+    const next = journalListAfterPurge(current, entryId);
+    if (next === current) return;
+    const index = current.deletedEntries.findIndex(
+      (entry) => entry.id === entryId,
     );
-    const nextDeletedTotal = Math.max(0, deletedTotalEntries - 1);
-    setDeletedEntries(nextDeleted.slice(0, JOURNAL_LIST_LIMIT));
-    setDeletedTotalEntries(nextDeletedTotal);
-    setDeletedTruncated(
-      nextDeletedTotal > Math.min(nextDeleted.length, JOURNAL_LIST_LIMIT),
+    const remaining = sortDeletedJournal(
+      current.deletedEntries.filter((entry) => entry.id !== entryId),
     );
+    const nextFocusEntryId =
+      index === -1
+        ? null
+        : (remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
+    commitJournalList(next);
+    requestFocus(
+      nextFocusEntryId !== null
+        ? journalEntryDomId(nextFocusEntryId, true)
+        : activeHeadingId,
+      activeHeadingId,
+    );
+    refreshJournal();
   };
 
   return (
@@ -2626,15 +2736,11 @@ function JournalPanel({
               aria-labelledby={activeHeadingId}
               className="board-card__journal-entries"
             >
-              {entries.map((entry, index) => (
+              {entries.map((entry) => (
                 <JournalEntryItem
                   key={entry.id}
-                  activeHeadingId={activeHeadingId}
                   adapter={adapter}
                   entry={entry}
-                  nextEntryId={
-                    entries[index + 1]?.id ?? entries[index - 1]?.id ?? null
-                  }
                   onAnnounce={announce}
                   onChanged={reload}
                   onDeleted={onDeleted}
@@ -2667,17 +2773,11 @@ function JournalPanel({
                 aria-labelledby={deletedHeadingId}
                 className="board-card__journal-entries"
               >
-                {deletedEntries.map((entry, index) => (
+                {deletedEntries.map((entry) => (
                   <DeletedJournalEntryItem
                     key={entry.id}
-                    activeHeadingId={activeHeadingId}
                     adapter={adapter}
                     entry={entry}
-                    nextDeletedEntryId={
-                      deletedEntries[index + 1]?.id ??
-                      deletedEntries[index - 1]?.id ??
-                      null
-                    }
                     onAnnounce={announce}
                     onPurged={onPurged}
                     onRequestFocus={requestFocus}
@@ -2794,8 +2894,6 @@ function JournalAddForm({
 function JournalEntryItem({
   adapter,
   entry,
-  activeHeadingId,
-  nextEntryId,
   onChanged,
   onDeleted,
   onAnnounce,
@@ -2803,8 +2901,6 @@ function JournalEntryItem({
 }: {
   readonly adapter: BoardAdapter;
   readonly entry: JournalEntry;
-  readonly activeHeadingId: string;
-  readonly nextEntryId: string | null;
   readonly onChanged: () => void;
   readonly onDeleted: (deleted: JournalEntry) => void;
   readonly onAnnounce: JournalAnnounce;
@@ -2871,11 +2967,6 @@ function JournalEntryItem({
       const deleted = await adapter.deleteJournalEntry(entry.id);
       onDeleted(deleted);
       onAnnounce("entry moved to history.");
-      onRequestFocus(
-        nextEntryId !== null
-          ? journalEntryDomId(nextEntryId, false)
-          : activeHeadingId,
-      );
     } catch {
       onAnnounce("the entry could not be deleted. try again.", true);
       onRequestFocus(journalDeleteConfirmId(entry.id));
@@ -3006,8 +3097,6 @@ function JournalEntryItem({
 function DeletedJournalEntryItem({
   adapter,
   entry,
-  activeHeadingId,
-  nextDeletedEntryId,
   onRestored,
   onPurged,
   onAnnounce,
@@ -3015,8 +3104,6 @@ function DeletedJournalEntryItem({
 }: {
   readonly adapter: BoardAdapter;
   readonly entry: JournalEntry;
-  readonly activeHeadingId: string;
-  readonly nextDeletedEntryId: string | null;
   readonly onRestored: (restored: JournalEntry) => void;
   readonly onPurged: (entryId: string) => void;
   readonly onAnnounce: JournalAnnounce;
@@ -3026,21 +3113,25 @@ function DeletedJournalEntryItem({
   const [confirmingPurge, setConfirmingPurge] = useState(false);
   const [purging, setPurging] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const pendingAction = useRef<"restore" | "purge" | null>(null);
+  const rowBusy = restoring || purging;
   const historyId = `board-journal-history-${entry.id}`;
   const purgePromptId = `board-journal-remove-prompt-${entry.id}`;
   const { prepareFocus } = useFocusAfterCommit();
 
   const restoreEntry = async () => {
+    if (pendingAction.current !== null) return;
+    pendingAction.current = "restore";
     setRestoring(true);
     try {
       const restored = await adapter.restoreJournalEntry(entry.id);
       onRestored(restored);
       onAnnounce("entry restored.");
-      onRequestFocus(journalEntryDomId(entry.id, false), activeHeadingId);
     } catch {
       onAnnounce("the entry could not be restored. try again.", true);
       onRequestFocus(journalRestoreTriggerId(entry.id));
     } finally {
+      pendingAction.current = null;
       setRestoring(false);
     }
   };
@@ -3054,20 +3145,18 @@ function DeletedJournalEntryItem({
   };
 
   const purgeEntry = async () => {
+    if (pendingAction.current !== null) return;
+    pendingAction.current = "purge";
     setPurging(true);
     try {
       await adapter.purgeJournalEntry(entry.id);
       onPurged(entry.id);
       onAnnounce("entry removed from this database.");
-      onRequestFocus(
-        nextDeletedEntryId !== null
-          ? journalEntryDomId(nextDeletedEntryId, true)
-          : activeHeadingId,
-      );
     } catch {
       onAnnounce("the entry could not be removed. try again.", true);
       onRequestFocus(journalPurgeConfirmId(entry.id));
     } finally {
+      pendingAction.current = null;
       setPurging(false);
     }
   };
@@ -3087,7 +3176,7 @@ function DeletedJournalEntryItem({
       </p>
       {confirmingPurge ? (
         <InlineJournalConfirm
-          busy={purging}
+          busy={rowBusy}
           confirmId={journalPurgeConfirmId(entry.id)}
           confirmLabel="confirm removal"
           prompt={JOURNAL_PURGE_PROMPT}
@@ -3100,7 +3189,7 @@ function DeletedJournalEntryItem({
           <button
             aria-label={`restore journal entry ${formatJournalDate(entry.occurredAtMs)}`}
             className="board-clear"
-            disabled={restoring}
+            disabled={rowBusy}
             id={journalRestoreTriggerId(entry.id)}
             type="button"
             onClick={() => void restoreEntry()}
@@ -3120,9 +3209,11 @@ function DeletedJournalEntryItem({
           <button
             aria-label={`remove from database: journal entry ${formatJournalDate(entry.occurredAtMs)}`}
             className="board-clear"
+            disabled={rowBusy}
             id={journalPurgeTriggerId(entry.id)}
             type="button"
             onClick={() => {
+              if (pendingAction.current !== null) return;
               setHistoryOpen(false);
               setConfirmingPurge(true);
             }}
