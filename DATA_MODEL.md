@@ -47,7 +47,10 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 27 (migrations 001-027; migration 027 is file-numbered 027 because live `main` held 001-024 and open PRs #567/#566 claimed 025/026 when PP-4 Slice 4 was prepared). Migration 005 is the shared Phase 2
+The executable schema is version 28 (migrations 001-028; migration 027 is
+file-numbered 027 because live `main` held 001-024 and open PRs #567/#566
+claimed 025/026 when PP-4 Slice 4 was prepared; migration 028 is the Phase 5
+notes slice 3 rich-formatting migration). Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -110,7 +113,11 @@ history. Migration 026 (`026_project_note_revision`) adds the append-only
 populated note as revision 1. It is file-numbered 026 because live
 `origin/main` held 001-025 and no open PR claimed 026 when it was rebased; it
 stays at ledger position 26 after 025, with no renumbering of earlier
-migrations.
+migrations. Migration 028 (`028_project_note_rich_format`) rebuilds both note
+tables for document versions 1 and 2 and converts current notes to literal
+v2 text; it is file-numbered 028 because live `origin/main` held 001-026 and
+open PR #570 claimed 027 when it was prepared. PR #570 has since landed as
+ledger version 27, so 028 follows 027 as ledger version 28 with no SQL change.
 
 | Table                         | Fields and constraints                                                                                                                                                                                                                                                                                                                                                           | Classification                                                                   |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -129,8 +136,8 @@ migrations.
 | `analysis_job`                | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                                                                                        | Device-local private analysis queue                                              |
 | `workflow_stage`              | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                                                                                    | Device-local workflow configuration                                              |
 | `project_board_state`         | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts                                                                    | Device-local manual project state                                                |
-| `project_note`                | One current populated note per `project_file_id`: bounded plain-text heading/body, derived plain text, document version 1, `updated_at_ms`; matches highest revision; clearing deletes this row so the search projection disappears                                                                                                                                              | Device-local user-authored note (sync classification deferred to Phase 12)       |
-| `project_note_revision`       | Append-only full snapshot per changed save, clear, or restore: stable ID, `project_file_id` (cascades), monotonic `revision_number`, bounded title/body/plain text, stored `document_version`, `created_at_ms`; retained for the file life with no pruning; newest-first pages are capped per read (500), never a cap on accessible history                                      | Device-local note revision history (sync deferred to Phase 12)                   |
+| `project_note`                | One current populated note per `project_file_id`: bounded plain-text title (200) and body (40,000; v2 Markdown-subset source, v1 plain readable), derived plain text (40,202), document version 1 or 2, `updated_at_ms`; matches highest revision; clearing deletes this row and its search projection                                                                           | Device-local user-authored note (sync classification deferred to Phase 12)       |
+| `project_note_revision`       | Append-only full snapshot per changed save, clear, or restore: stable ID, `project_file_id` (cascades), monotonic `revision_number`, bounded title/body/plain text (40,000/40,202 in v2), stored `document_version` (1 or 2), `created_at_ms`; retained for the file life with no pruning; newest-first pages are capped per read (500), never a cap on accessible history       | Device-local note revision history (sync deferred to Phase 12)                   |
 | `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time, nullable `deleted_at_ms` tombstone (NULL active, timestamp while in history; migration 025)                                                                                                   | Device-local user-authored journal (sync classification deferred to Phase 12)    |
 | `journal_entry_revision`      | One preserved version per entry edit (revision 1 is creation), ordered by revision number; older revisions removable individually without renumbering, current revision not; cascades with entry/purge                                                                                                                                                                           | Device-local journal revision history                                            |
 | `project_task`                | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                                                                                | Device-local manual project state                                                |
@@ -288,9 +295,9 @@ real hot-journal fixture proves that stale pages can replace Library with Home
 if recovery ignores the companion. Process
 termination evidence is not a hardware power-loss qualification.
 The logical `project` entity, tombstones, and FTS remain
-deferred to their owning slices; the v1 project note below is the first
-shipped note slice and the v1 journal below is the first shipped journal
-slice, both device-local until sync lands.
+deferred to their owning slices; the project note below now ships the v2
+Markdown-subset body while keeping v1 snapshots readable, and the v1 journal
+below is the first shipped journal slice, both device-local until sync lands.
 Migrations 003-005 provide durable execution,
 a fenced staging/publication boundary, and the locator-key/identity integration
 contract; none of them activates production scanning. The Rust FLP parser
@@ -459,26 +466,84 @@ age, count, or size pruning; deleting the file row cascades both the current
 note and all revisions. The migration backfills every existing populated
 note as revision 1 with its existing content, version, and `updated_at_ms`.
 
+Migration 028 (`028_project_note_rich_format`; file-numbered 028 because live
+`origin/main` held 001-026 and open PR #570 claimed 027 when it was prepared;
+it follows 027 as ledger version 28 now that #570 has landed) implements
+Phase 5 notes slice 3 (NQ-1 through NQ-3): rich formatting for the **main project
+note body only**. Journal entries, task text, and release notes remain
+plain-text document v1. Both `project_note` and `project_note_revision` are
+rebuilt to allow `document_version IN (1, 2)` and the v2 bounds: the separate
+plain `title` stays at most 200 characters; stored `body` is at most 40,000
+characters; derived `plain_text` is at most 40,202 characters (title, blank
+line, visible body). The v1 20,000-character bound is superseded for new
+writes, while v1 rows and snapshots remain readable.
+
+Document v2 stores canonical Markdown-subset source text in `body`, not HTML
+or JSON:
+
+- paragraphs separated by one or more blank lines, with line breaks inside a
+  paragraph;
+- one section heading level: a line starting exactly with `##` followed by a
+  space;
+- bold (`**...**`) and italic (`*...*`) on the same line only; the opening
+  marker cannot be followed by whitespace, the closing marker cannot be
+  preceded by whitespace, and emphasis never nests (markers inside emphasis
+  stay literal);
+- flat bulleted lists (lines starting with `-` followed by a space) and flat
+  numbered lists (lines starting with ASCII digits, `.`, and a space) without
+  indentation or nesting.
+
+Everything else is literal text, including links, bare URLs, images, raw
+HTML, code ticks/blocks, blockquotes, `#`/`###` headings, checklists,
+underscores, and nested lists; rendering never creates an anchor, image,
+script, or raw HTML element and never opens or fetches note content. A
+backslash before `\`, `*`, `#`, `-`, `.`, or an ASCII digit resolves to that
+literal character; a backslash before any other character stays literal.
+The parser/projection is deterministic, implemented natively in
+`crates/storage-sqlite/src/board.rs`, and mirrored by the client renderer
+(`apps/client/src/board/projectNoteFormat.ts` and
+`ProjectNotePreview.tsx`), which maps parsed blocks to plain React headings,
+paragraphs, lists, `<strong>`, and `<em>` elements.
+
+Migration 028 converts each current populated note's v1 body into literal v2
+source text with the shared escape algorithm (double every `\`, escape every
+`*`, then prefix a `\` before a line that starts with `##` followed by a
+space, `-` followed by a space, or an ASCII digit), copies the existing
+`plain_text` and `updated_at_ms` unchanged, writes the
+row at document version 2, and appends one upgrade revision
+(`note-revision-v2-upgrade:<project_file_id>`) at the note's existing
+`updated_at_ms`. Every earlier v1 snapshot is copied untouched and remains
+readable. Cleared notes (clear revision only) and never-saved notes get no
+upgrade revision. The 40,000-character stored bound guarantees every
+maximum-length 20,000-character v1 body escapes without truncation.
+
+`plain_text` remains derived natively at write time by one version-aware
+routine: for v2 it removes block markers and resolves emphasis and escapes to
+the visible text (CRLF normalizes to LF in the projection), while v1 is the
+body verbatim. The client never writes `plain_text`. A formatting-only body
+change appends a revision while leaving the visible projection unchanged.
+
 `Database::get_project_note` returns a known file's current state plus
-`revision_number` and `document_version`, or `NotFound` for an unknown file.
-A never-saved note has `revision_number` 0, `updated_at_ms` null, and no
-revisions. A cleared note differs by keeping its clear revision: empty
-title/body with `revision_number >= 1` and `updated_at_ms` set to the clear
-time. `Database::set_project_note` takes a `base_revision` checked against
-the latest stored revision in one IMMEDIATE transaction. On mismatch it
-rejects atomically with `StaleRevision` and changes nothing; the desktop
+`revision_number` and `document_version` (1 or 2), or `NotFound` for an
+unknown file. A never-saved note has `revision_number` 0, `updated_at_ms`
+null, and no revisions. A cleared note differs by keeping its clear revision:
+empty title/body with `revision_number >= 1` and `updated_at_ms` set to the
+clear time. `Database::set_project_note` takes a `base_revision` checked
+against the latest stored revision in one IMMEDIATE transaction. On mismatch
+it rejects atomically with `StaleRevision` and changes nothing; the desktop
 maps this to `conflict`/`project_note_revision_conflict` so the editor keeps
 the draft and never silently retries. A blank save after a populated note
 appends a cleared snapshot and deletes the `project_note` row, removing the
 derived search projection while keeping history reachable from the empty
-editor. `Database::restore_project_note_revision` also checks the base
-revision, rejects unknown snapshots with `RevisionNotFound`, appends the
-snapshot as a new revision, and is a no-op when the content is unchanged;
-earlier snapshots are never rewritten, so a mistaken clear or restore stays
-recoverable. Restoring a v1 plain-text body preserves it literally in v1 and
-marks the single conversion boundary where a future v2 document must store
-it as literal text; the restored snapshot stores the current
-`document_version`.
+editor. New saves and clears write document version 2.
+
+`Database::restore_project_note_revision` also checks the base revision,
+rejects unknown snapshots with `RevisionNotFound`, appends the snapshot as a
+new revision, and is a no-op when the content is unchanged (including a
+legacy cleared v1 state). Restoring a v1 snapshot converts its body with the
+same escape routine into literal v2 text as a new revision without rewriting
+the v1 snapshot; a v2 snapshot restores verbatim. Earlier snapshots are never
+rewritten, so a mistaken clear or restore stays recoverable.
 
 History is read newest-first with `get_project_note_history(project_file_id,
 before_revision)`, an exact `total_revisions`, `has_more`, and a
@@ -502,10 +567,16 @@ saves through the same command, shows loading, load-error/retry,
 saved/cleared, save-error, stale-draft (latest saved preview with explicit
 reload or reapply-draft actions), and an on-demand dated read-only revision
 list with preview, restore-as-new-revision, and older-page loading even from
-an empty cleared editor. Project Detail's read view shows never-saved versus
-cleared state and exposes the same history/preview/restore panel. Rich
-titled sections and v2 formatting, FTS indexing of `plain_text`, sync
-classification, and rekeying to `project_id` remain deferred.
+an empty cleared editor. Its body textarea is accompanied by a keyboard-
+accessible formatting toolbar (heading, bold, italic, bullet list, numbered
+list; Ctrl/Cmd+B and Ctrl/Cmd+I shortcuts; focus and selection restored to
+the textarea; a persistent polite status region), a persistent-formatting
+hint, and a formatted-preview toggle. Project Detail's saved view, conflict
+previews, and revision previews all render through the same validated React
+component; v1 snapshots render as literal text. Additional titled sections
+beyond the single `##` level, links/code/quotes/checklists, FTS indexing of
+`plain_text`, sync classification, and rekeying to `project_id` remain
+deferred.
 
 ### Implemented timestamped journal
 
@@ -818,19 +889,22 @@ logical fields below remain proposals
 
 ### Project management
 
-`project_note` — migration 014 ships the v1 subset below; migration 026 adds
-`project_note_revision` full snapshots, and richer document fields remain
-proposals
+`project_note` — migrations 014, 026, and 028 ship the v1/v2 subset below;
+FTS indexing and sync classification remain proposals
 
 - `project_file_id` primary key (interim keying, as in `project_board_state`;
   becomes the logical `project_id` when the Phase 4 entity exists)
-- `title` (heading, at most 200 characters) and `body` (at most 20,000
-  characters), plain text only in document version 1
-- derived `plain_text` for future search, rebuilt on every write and removed
-  from the current row when clearing
-- `document_version` fixed to 1 (the sanitization schema version: v1 stores
-  and renders text only); every `project_note_revision` snapshot stores the
-  document version it was written with
+- separate plain-text `title` (heading, at most 200 characters) and `body`
+  (at most 40,000 characters; document version 2 stores the bounded
+  Markdown-subset source text above, while version 1 plain text stays
+  readable; body only, never journal entries or tasks)
+- derived `plain_text` (at most 40,202 characters) for future search, rebuilt
+  natively on every write from title plus visible body and removed from the
+  current row when clearing; the client never writes it
+- `document_version` 1 or 2 (writes, clears, and restores use 2); every
+  `project_note_revision` snapshot stores the document version it was written
+  with, and migration 028 preserves all v1 snapshots while recording one v2
+  formatting-upgrade revision per populated note
 - `updated_at_ms`; `set_project_note` and restore check the caller's
   `base_revision` against the latest stored revision, so stale writes reject
   atomically while local saves, clears, and restores append immutable full
@@ -1318,8 +1392,10 @@ database with ordinary file copy or place it on a network filesystem.
 
 - Whether normalized snapshot children should be fully relational or keep a
   validated JSON detail blob plus relational search/analytics projections.
-- The exact rich-note document format; it must support deterministic
-  sanitization and conflict copies before adoption.
+- Whether project note formatting expands beyond the slice 3 document v2
+  subset (additional heading levels, links, code, quotes, nested lists, or
+  checklists); the current allowed set, literal handling, and deterministic
+  projection are fixed in "Implemented persistent project note" above.
 - Whether UUID strings or 16-byte blobs materially affect realistic query
   performance. Prefer strings unless benchmarks show a real need.
 - Retention limits for immutable parser snapshots, rejected suggestions,

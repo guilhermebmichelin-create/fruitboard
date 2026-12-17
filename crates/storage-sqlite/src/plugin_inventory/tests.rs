@@ -273,12 +273,20 @@ fn assert_no_private_keys(value: &JsonValue) {
 }
 
 #[test]
-fn migration_027_is_latest_and_upgrade_backup_recovery_preserve_existing_data() {
+fn migration_027_upgrade_backup_recovery_preserve_existing_data() {
     let directory = TestDirectory::new();
-    let previous = MIGRATIONS.len() - 1;
+    // Later migrations (for example 028 project-note rich formatting) may
+    // follow 027; build the pre-027 fixture from the ledger slice before it
+    // rather than assuming 027 is positionally last.
+    let migration_027_index = MIGRATIONS
+        .iter()
+        .position(|migration| migration.name == "027_plugin_inventory")
+        .expect("migration 027 is registered");
+    assert_eq!(migration_027_index + 1, 27);
     {
         let mut fixture =
-            Database::open_with_migrations(directory.path(), &MIGRATIONS[..previous]).unwrap();
+            Database::open_with_migrations(directory.path(), &MIGRATIONS[..migration_027_index])
+                .unwrap();
         fixture.set_startup_view(StartupView::Library).unwrap();
         fixture
             .add_scan_root_with_mode(
@@ -290,7 +298,7 @@ fn migration_027_is_latest_and_upgrade_backup_recovery_preserve_existing_data() 
     }
     let mut database = Database::open(directory.path()).unwrap();
     assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
-    assert_eq!(MIGRATIONS.last().unwrap().name, "027_plugin_inventory");
+    assert_eq!(MIGRATIONS[migration_027_index].name, "027_plugin_inventory");
     assert_eq!(database.startup_view().unwrap(), StartupView::Library);
     assert_eq!(database.list_scan_roots().unwrap().len(), 1);
     assert_eq!(

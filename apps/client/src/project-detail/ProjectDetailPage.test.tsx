@@ -1176,6 +1176,91 @@ describe("ProjectDetailPage", () => {
     expect((await axe.run(document.body)).violations).toEqual([]);
   });
 
+  it("renders v2 formatted notes in the saved view and revision preview", async () => {
+    const user = userEvent.setup();
+    const project = makeBoardProject({
+      projectFileId: "song-1",
+      fileName: "Glass take 7.flp",
+      stageId: "ws_arrangement",
+    });
+    const boardAdapter = createFakeBoardAdapter({
+      projects: [project],
+      notes: {
+        "song-1": {
+          title: "Mix notes",
+          body: "## Latest\n**Loud** *soft*\n- one\n1. first",
+          documentVersion: 2,
+        },
+      },
+    });
+    renderDetail({ boardAdapter, boardProjects: [project] });
+    await screen.findByRole("heading", { name: "Glass take 7.flp" });
+    const saved = document.querySelector(".project-detail-note");
+    expect(saved).not.toBeNull();
+    const savedView = saved as HTMLElement;
+    expect(
+      await within(savedView).findByRole("heading", { name: "Latest" }),
+    ).toBeTruthy();
+    expect(within(savedView).getByText("Loud").tagName).toBe("STRONG");
+    expect(within(savedView).getByText("soft").tagName).toBe("EM");
+    expect(within(savedView).getByText("one").tagName).toBe("LI");
+    expect(within(savedView).getByText("first").tagName).toBe("LI");
+
+    await user.click(screen.getByRole("button", { name: "note history" }));
+    await user.click(
+      await screen.findByRole("button", { name: "preview revision 1" }),
+    );
+    const preview = screen.getByRole("region", {
+      name: "preview of revision 1",
+    });
+    expect(
+      within(preview).getByRole("heading", { name: "Latest" }),
+    ).toBeTruthy();
+    expect(within(preview).getByText("Loud").tagName).toBe("STRONG");
+    expect(preview.querySelector("a, img, script")).toBeNull();
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it("keeps v1 note markup literal in the saved view and history preview", async () => {
+    const user = userEvent.setup();
+    const project = makeBoardProject({
+      projectFileId: "song-1",
+      fileName: "Glass take 7.flp",
+      stageId: "ws_arrangement",
+    });
+    const boardAdapter = createFakeBoardAdapter({
+      projects: [project],
+      notes: {
+        "song-1": {
+          title: "Old notes",
+          body: "## literal\n**not bold**\n- item",
+          documentVersion: 1,
+        },
+      },
+    });
+    renderDetail({ boardAdapter, boardProjects: [project] });
+    await screen.findByRole("heading", { name: "Glass take 7.flp" });
+    expect(await screen.findByText("Old notes")).toBeTruthy();
+    const saved = document.querySelector(".project-detail-note");
+    expect(saved).not.toBeNull();
+    expect(saved?.querySelector("h3, strong, em, ul, ol")).toBeNull();
+    expect(saved?.textContent).toContain("## literal");
+    expect(saved?.textContent).toContain("**not bold**");
+    expect(saved?.textContent).toContain("- item");
+
+    await user.click(screen.getByRole("button", { name: "note history" }));
+    await user.click(
+      await screen.findByRole("button", { name: "preview revision 1" }),
+    );
+    const preview = screen.getByRole("region", {
+      name: "preview of revision 1",
+    });
+    expect(preview.querySelector("h3, strong, em, ul, ol")).toBeNull();
+    expect(preview.textContent).toContain("## literal");
+    expect(preview.textContent).toContain("**not bold**");
+    expect(preview.textContent).toContain("- item");
+  });
+
   it("shows the 02a tempo figure and jumps counts to their figure groups", async () => {
     const user = userEvent.setup();
     renderDetail();

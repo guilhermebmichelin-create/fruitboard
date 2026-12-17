@@ -1316,10 +1316,264 @@ describe("BoardPage", () => {
       title: "",
       body: "",
       revisionNumber: 2,
-      documentVersion: 1,
+      documentVersion: 2,
     });
     expect(clearedNote.updatedAtMs).not.toBeNull();
     expect(screen.getByText(/this note is cleared/)).toBeTruthy();
+  });
+
+  it("applies note formatting from the toolbar and keyboard shortcuts with persistent status and focus", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-format",
+          fileName: "Format.flp",
+          relativePath: "Format.flp",
+        }),
+      ],
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Format.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const body = await screen.findByLabelText<HTMLTextAreaElement>("note body");
+    const noteSection = screen.getByRole("region", {
+      name: "project note for Format.flp",
+    });
+    const toolbar = within(noteSection).getByRole("toolbar", {
+      name: "note formatting",
+    });
+    for (const name of [
+      "heading",
+      "bold",
+      "italic",
+      "bullet list",
+      "numbered list",
+    ]) {
+      expect(within(toolbar).getByRole("button", { name })).toBeTruthy();
+    }
+    expect(
+      within(toolbar)
+        .getByRole("button", { name: "bold" })
+        .getAttribute("aria-keyshortcuts"),
+    ).toBe("Control+B Meta+B");
+    // The polite status region is mounted before any action changes it.
+    const status = noteSection.querySelector<HTMLParagraphElement>(
+      'p.board-hint[role="status"]',
+    );
+    expect(status).not.toBeNull();
+    expect(status?.textContent).toBe("");
+    expect(status?.getAttribute("aria-atomic")).toBe("true");
+
+    await user.type(body, "mix vocal");
+    body.setSelectionRange(4, 9);
+    await user.click(within(toolbar).getByRole("button", { name: "bold" }));
+    expect(body.value).toBe("mix **vocal**");
+    expect(document.activeElement).toBe(body);
+    expect(body.selectionStart).toBe(6);
+    expect(body.selectionEnd).toBe(11);
+    expect(status?.textContent).toBe("bold applied.");
+
+    await user.clear(body);
+    await user.type(body, "soft");
+    body.setSelectionRange(0, 4);
+    body.focus();
+    await user.keyboard("{Control>}i{/Control}");
+    expect(body.value).toBe("*soft*");
+    expect(document.activeElement).toBe(body);
+    expect(body.selectionStart).toBe(1);
+    expect(body.selectionEnd).toBe(5);
+    expect(status?.textContent).toBe("italic applied.");
+
+    await user.clear(body);
+    body.focus();
+    await user.click(within(toolbar).getByRole("button", { name: "italic" }));
+    expect(body.value).toBe("*italic text*");
+    expect(body.selectionStart).toBe(1);
+    expect(body.selectionEnd).toBe(12);
+
+    await user.clear(body);
+    await user.type(body, "intro{enter}step one{enter}step two");
+    body.setSelectionRange(0, body.value.length);
+    await user.click(
+      within(toolbar).getByRole("button", { name: "numbered list" }),
+    );
+    expect(body.value).toBe("1. intro\n2. step one\n3. step two");
+    expect(document.activeElement).toBe(body);
+    expect(status?.textContent).toBe("numbered list applied.");
+
+    await user.clear(body);
+    await user.type(body, "hook{enter}rest");
+    body.setSelectionRange(0, body.value.length);
+    await user.click(within(toolbar).getByRole("button", { name: "heading" }));
+    expect(body.value).toBe("## hook\n## rest");
+    expect(status?.textContent).toBe("heading applied.");
+
+    await user.clear(body);
+    await user.type(body, "drums{enter}bass");
+    body.setSelectionRange(0, body.value.length);
+    await user.click(
+      within(toolbar).getByRole("button", { name: "bullet list" }),
+    );
+    expect(body.value).toBe("- drums\n- bass");
+    expect(status?.textContent).toBe("bullet list applied.");
+
+    const results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+    view.unmount();
+  });
+
+  it("toggles a safe live preview that renders only the markdown subset", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-preview",
+          fileName: "Preview.flp",
+          relativePath: "Preview.flp",
+        }),
+      ],
+    });
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Preview.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const body = await screen.findByLabelText<HTMLTextAreaElement>("note body");
+    const noteSection = screen.getByRole("region", {
+      name: "project note for Preview.flp",
+    });
+    const toggle = within(noteSection).getByRole("button", { name: "preview" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(
+      within(noteSection).queryByRole("group", { name: "formatted preview" }),
+    ).toBeNull();
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    const preview = within(noteSection).getByRole("group", {
+      name: "formatted preview",
+    });
+    expect(within(preview).getByText("nothing to preview.")).toBeTruthy();
+    expect(toggle.getAttribute("aria-controls")).toBe(preview.id);
+
+    await user.type(
+      body,
+      "## Hook{enter}{enter}**Loud** *soft*{enter}- one{enter}1. first",
+    );
+    expect(
+      within(preview).getByRole("heading", { level: 3, name: "Hook" }),
+    ).toBeTruthy();
+    expect(within(preview).getByText("Loud").tagName).toBe("STRONG");
+    expect(within(preview).getByText("soft").tagName).toBe("EM");
+    expect(within(preview).getByText("one").tagName).toBe("LI");
+    expect(within(preview).getByText("first").tagName).toBe("LI");
+
+    await user.clear(body);
+    await user.click(body);
+    await user.paste(
+      "<img src=x onerror=alert(1)> [link](https://example.com) https://example.com",
+    );
+    expect(preview.querySelector("img")).toBeNull();
+    expect(preview.querySelector("a")).toBeNull();
+    expect(preview.querySelector("script")).toBeNull();
+    expect(
+      within(preview).getByText(
+        "<img src=x onerror=alert(1)> [link](https://example.com) https://example.com",
+      ),
+    ).toBeTruthy();
+    const results = await axe.run(view.container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
+    expect(
+      within(noteSection).queryByRole("group", { name: "formatted preview" }),
+    ).toBeNull();
+    view.unmount();
+  });
+
+  it("renders formatted note revisions in history previews and keeps v1 snapshots literal", async () => {
+    const user = userEvent.setup();
+    const richAdapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-rich",
+          fileName: "Rich.flp",
+          relativePath: "Rich.flp",
+        }),
+      ],
+      notes: {
+        "song-rich": {
+          title: "Mix",
+          body: "## Latest\n**Bold** line\n- one",
+          documentVersion: 2,
+        },
+      },
+    });
+    const richView = renderBoard(richAdapter);
+    await screen.findByRole("heading", { name: "Rich.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const richSection = await screen.findByRole("region", {
+      name: "project note for Rich.flp",
+    });
+    await user.click(
+      within(richSection).getByRole("button", { name: "note history" }),
+    );
+    expect(
+      await within(richSection).findByText("showing 1 of 1 saved versions."),
+    ).toBeTruthy();
+    await user.click(
+      within(richSection).getByRole("button", { name: "preview revision 1" }),
+    );
+    const richPreview = within(richSection).getByRole("region", {
+      name: "preview of revision 1",
+    });
+    expect(
+      within(richPreview).getByRole("heading", { name: "Latest" }),
+    ).toBeTruthy();
+    expect(within(richPreview).getByText("Bold").tagName).toBe("STRONG");
+    expect(within(richPreview).getByText("one").tagName).toBe("LI");
+    richView.unmount();
+
+    const oldAdapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-old",
+          fileName: "Old.flp",
+          relativePath: "Old.flp",
+        }),
+      ],
+      notes: {
+        "song-old": {
+          title: "Old",
+          body: "## literal\n**not bold**",
+          documentVersion: 1,
+        },
+      },
+    });
+    const oldView = renderBoard(oldAdapter);
+    await screen.findByRole("heading", { name: "Old.flp" });
+    await user.click(screen.getByRole("button", { name: "project note" }));
+    const oldSection = await screen.findByRole("region", {
+      name: "project note for Old.flp",
+    });
+    await user.click(
+      within(oldSection).getByRole("button", { name: "note history" }),
+    );
+    await within(oldSection).findByText("showing 1 of 1 saved versions.");
+    await user.click(
+      within(oldSection).getByRole("button", { name: "preview revision 1" }),
+    );
+    const oldPreview = within(oldSection).getByRole("region", {
+      name: "preview of revision 1",
+    });
+    expect(oldPreview.querySelector("h3, strong, em, ul, ol")).toBeNull();
+    expect(oldPreview.textContent).toContain("## literal");
+    expect(oldPreview.textContent).toContain("**not bold**");
+    oldView.unmount();
   });
 
   it("shows a load error with retry and keeps the draft on a save error", async () => {
@@ -1442,7 +1696,7 @@ describe("BoardPage", () => {
       title: "Bassline ideas",
       body: "First draft.",
       revisionNumber: 4,
-      documentVersion: 1,
+      documentVersion: 2,
     });
 
     const results = await axe.run(view.container, {
@@ -1762,7 +2016,7 @@ describe("BoardPage", () => {
     await adapter.setProjectNote(
       "song-stale",
       "Other work",
-      "Newer saved body",
+      "## Newer\n**Bold** saved body",
       1,
     );
     await user.clear(body);
@@ -1773,7 +2027,9 @@ describe("BoardPage", () => {
     ).toBeTruthy();
     expect((body as HTMLTextAreaElement).value).toBe("My local draft.");
     expect(screen.getByText("Other work")).toBeTruthy();
-    expect(screen.getByText("Newer saved body")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Newer" })).toBeTruthy();
+    expect(screen.getByText("Bold").tagName).toBe("STRONG");
+    expect(screen.getByText(/saved body/)).toBeTruthy();
     expect((await adapter.getProjectNote("song-stale")).revisionNumber).toBe(2);
 
     await user.click(

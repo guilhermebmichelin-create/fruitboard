@@ -3,6 +3,7 @@ import {
   BOARD_STAGE_NAME_MAX_LENGTH,
   JOURNAL_BODY_MAX_LENGTH,
   PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_DOCUMENT_VERSION,
   PROJECT_NOTE_HISTORY_PAGE_LIMIT,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
   PROJECT_TASK_NOTES_MAX_LENGTH,
@@ -26,6 +27,7 @@ import {
   type ProjectTask,
   type TaskList,
 } from "./contracts";
+import { escapeV1ProjectNoteBody } from "./projectNoteFormat";
 import type { TimelineCursor, TimelineEvent, TimelinePage } from "./timeline";
 
 export interface FakeTaskSeed {
@@ -44,7 +46,9 @@ export interface FakeBoardOptions {
   readonly truncated?: boolean;
   readonly freshness?: BoardFreshness;
   /** Seeded notes keyed by projectFileId; unlisted files start empty. */
-  readonly notes?: Readonly<Record<string, { title: string; body: string }>>;
+  readonly notes?: Readonly<
+    Record<string, { title: string; body: string; documentVersion?: number }>
+  >;
   /** Per-read history page size for tests; defaults to the native 500 cap. */
   readonly noteHistoryPageSize?: number;
   /** Seeded checklists keyed by projectFileId; unlisted files start empty. */
@@ -182,7 +186,10 @@ export function createFakeBoardAdapter(
         revisionNumber: 1,
         title: note.title.trim(),
         body: note.body,
-        documentVersion: 1,
+        // Seeded notes default to the current v2 document version (the
+        // post-migration state). Pass documentVersion: 1 to seed a literal
+        // v1 snapshot for history/restore tests.
+        documentVersion: note.documentVersion ?? 2,
         createdAtMs: 1_700_000_000_000,
       },
     ]);
@@ -341,7 +348,7 @@ export function createFakeBoardAdapter(
         body: "",
         updatedAtMs: null,
         revisionNumber: 0,
-        documentVersion: 1,
+        documentVersion: PROJECT_NOTE_DOCUMENT_VERSION,
       };
     }
     return {
@@ -369,7 +376,9 @@ export function createFakeBoardAdapter(
       revisionNumber,
       title,
       body,
-      documentVersion: 1,
+      // New saves, clears, and restores write the current document
+      // version (2), mirroring the native writer.
+      documentVersion: PROJECT_NOTE_DOCUMENT_VERSION,
       createdAtMs: noteStamp,
     });
     return currentNote(projectFileId, revisionList);
@@ -831,7 +840,19 @@ export function createFakeBoardAdapter(
       if (target === undefined) {
         return await fakeAdapterError("not_found");
       }
-      if (latest.title === target.title && latest.body === target.body) {
+      // Mirror the native restore boundary: a v1 snapshot restores as
+      // literal v2 text (the v1 snapshot itself stays untouched); a v2
+      // snapshot restores verbatim.
+      const restoredBody =
+        target.documentVersion === 1
+          ? escapeV1ProjectNoteBody(target.body)
+          : target.body;
+      const unchanged =
+        latest.title === target.title &&
+        latest.body === restoredBody &&
+        (latest.documentVersion === PROJECT_NOTE_DOCUMENT_VERSION ||
+          (target.title === "" && restoredBody === ""));
+      if (unchanged) {
         return latest;
       }
       if (!noteRevisions.has(projectFileId)) {
@@ -841,7 +862,7 @@ export function createFakeBoardAdapter(
         projectFileId,
         revisionList,
         target.title,
-        target.body,
+        restoredBody,
       );
     },
     async getJournal(projectFileId: string): Promise<JournalList> {

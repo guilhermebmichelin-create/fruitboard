@@ -1661,7 +1661,7 @@ mod tests {
         );
 
         // A known file with no note yet reads as never saved: revision 0,
-        // document version 1, null timestamp.
+        // document version 2, null timestamp.
         let empty = serde_json::to_value(handle_get_project_note(
             &commands,
             &board,
@@ -1676,7 +1676,7 @@ mod tests {
         assert_eq!(empty["data"]["body"], "");
         assert!(empty["data"]["updatedAtMs"].is_null());
         assert_eq!(empty["data"]["revisionNumber"], 0);
-        assert_eq!(empty["data"]["documentVersion"], 1);
+        assert_eq!(empty["data"]["documentVersion"], 2);
 
         // The fake clock stamps the save deterministically and baseRevision 0
         // creates revision 1.
@@ -1696,7 +1696,7 @@ mod tests {
         assert_eq!(saved["data"]["title"], "Bassline ideas");
         assert_eq!(saved["data"]["updatedAtMs"], 1_234);
         assert_eq!(saved["data"]["revisionNumber"], 1);
-        assert_eq!(saved["data"]["documentVersion"], 1);
+        assert_eq!(saved["data"]["documentVersion"], 2);
 
         let loaded = serde_json::to_value(handle_get_project_note(
             &commands,
@@ -1730,7 +1730,7 @@ mod tests {
             history["data"]["revisions"][0]["body"],
             "Second bar needs a shorter tail."
         );
-        assert_eq!(history["data"]["revisions"][0]["documentVersion"], 1);
+        assert_eq!(history["data"]["revisions"][0]["documentVersion"], 2);
         assert_eq!(history["data"]["revisions"][0]["createdAtMs"], 1_234);
 
         // A second save appends revision 2.
@@ -1768,7 +1768,7 @@ mod tests {
         assert_eq!(cleared["data"]["body"], "");
         assert_eq!(cleared["data"]["updatedAtMs"], 1_234);
         assert_eq!(cleared["data"]["revisionNumber"], 3);
-        assert_eq!(cleared["data"]["documentVersion"], 1);
+        assert_eq!(cleared["data"]["documentVersion"], 2);
 
         // Restore revision 1 as a new revision 4.
         let restored = serde_json::to_value(handle_restore_project_note_revision(

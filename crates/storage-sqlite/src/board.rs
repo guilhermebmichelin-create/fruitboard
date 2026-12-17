@@ -63,13 +63,28 @@ pub const MAX_BOARD_STAGE_NAME_CHARS: usize = 80;
 /// reorder request (a full permutation of stage ids) stays bounded.
 pub const MAX_BOARD_STAGES: usize = 256;
 
-/// Bounds for the v1 plain-text project note (migration 014). The SQL checks
-/// repeat them so a tampered writer cannot store more than the desktop
-/// command and the client accept.
+/// Bounds for the project note (migrations 014, 026, and 028). The SQL
+/// checks repeat them so a tampered writer cannot store more than the
+/// desktop command and the client accept. The v2 stored-body bound is
+/// 40,000 characters: document v2 stores the Markdown-subset source text,
+/// and 40,000 guarantees that every 20,000-character v1 body (the v1
+/// bound) escapes losslessly to v2
+/// literal text without truncation, because escaping at most doubles the
+/// stored length (see `escape_v1_project_note_body`). Authored v2 bodies
+/// use the same stored bound; the derived `plain_text` projection (title
+/// plus visible body text) is therefore at most 200 + 2 + 40,000
+/// characters.
 pub const MAX_PROJECT_NOTE_TITLE_CHARS: usize = 200;
-pub const MAX_PROJECT_NOTE_BODY_CHARS: usize = 20_000;
-/// Document version 1: plain-text heading (`title`) plus body, no markup.
-pub const PROJECT_NOTE_DOCUMENT_VERSION: i64 = 1;
+pub const MAX_PROJECT_NOTE_BODY_CHARS: usize = 40_000;
+/// Upper bound for the derived `plain_text` projection: maximum title,
+/// the blank-line separator, and the maximum visible v2 body.
+pub const MAX_PROJECT_NOTE_PLAIN_TEXT_CHARS: usize =
+    MAX_PROJECT_NOTE_TITLE_CHARS + 2 + MAX_PROJECT_NOTE_BODY_CHARS;
+/// Document version 2: separate plain-text heading (`title`, unchanged
+/// from v1) plus a body holding the bounded Markdown subset defined in
+/// DATA_MODEL.md (migration 028). Version 1 snapshots remain readable and
+/// restore as literal v2 text.
+pub const PROJECT_NOTE_DOCUMENT_VERSION: i64 = 2;
 /// Per-read page ceiling for project note revision history. This bounds one
 /// response only; it is **not** a cap on stored or accessible history. Older
 /// pages stay reachable by passing the previous page's `next_before_revision`
@@ -177,24 +192,242 @@ impl ProjectNote {
     }
 
     /// Derived plain text kept beside the document for future search
-    /// (DATA_MODEL.md `project_note`): heading, blank line, body.
-    fn plain_text(title: &str, body: &str) -> String {
-        if title.is_empty() {
+    /// (DATA_MODEL.md `project_note`): heading, blank line, visible body.
+    /// Version 1 bodies are plain text, so the visible body is the body
+    /// itself. Version 2 bodies store Markdown-subset source, so the
+    /// visible body is derived by the one native version-aware routine
+    /// (`visible_project_note_body`); the client never writes
+    /// `plain_text`. The visible body is never longer than the stored
+    /// body, so the projection stays within
+    /// `MAX_PROJECT_NOTE_PLAIN_TEXT_CHARS`.
+    fn plain_text(title: &str, body: &str, document_version: i64) -> String {
+        let visible = if document_version == 2 {
+            visible_project_note_body(body)
+        } else {
             body.to_owned()
-        } else if body.is_empty() {
+        };
+        if title.is_empty() {
+            visible
+        } else if visible.is_empty() {
             title.to_owned()
         } else {
-            format!("{title}\n\n{body}")
+            format!("{title}\n\n{visible}")
         }
     }
+}
+
+/// Characters that lose their special meaning after a backslash in a v2
+/// body. The set is closed and shared with the client renderer: backslash,
+/// asterisk, hash, hyphen, dot, and ASCII digits (digits cover migrated
+/// digit-leading lines such as `\12. item`, whose first digit is escaped).
+fn note_inline_escapable(character: char) -> bool {
+    matches!(character, '\\' | '*' | '#' | '-' | '.' | '0'..='9')
+}
+
+/// Resolves backslash escapes in `characters` to their literal characters.
+/// A backslash before any other character (or at end of input) stays a
+/// literal backslash.
+fn resolve_note_escapes(characters: &[char]) -> String {
+    let mut resolved = String::with_capacity(characters.len());
+    let mut index = 0;
+    while index < characters.len() {
+        let character = characters[index];
+        if character == '\\'
+            && index + 1 < characters.len()
+            && note_inline_escapable(characters[index + 1])
+        {
+            resolved.push(characters[index + 1]);
+            index += 2;
+        } else {
+            resolved.push(character);
+            index += 1;
+        }
+    }
+    resolved
+}
+
+/// Finds the closing `**` for a bold span whose content starts at `from`.
+/// Escaped pairs are skipped, an immediately empty candidate is skipped,
+/// and a candidate directly preceded by whitespace does not close. The
+/// client parser implements this same scan.
+fn find_note_bold_close(characters: &[char], from: usize) -> Option<usize> {
+    let mut index = from;
+    while index < characters.len() {
+        if characters[index] == '\\'
+            && index + 1 < characters.len()
+            && note_inline_escapable(characters[index + 1])
+        {
+            index += 2;
+            continue;
+        }
+        if characters[index] == '*' && characters.get(index + 1) == Some(&'*') {
+            if index > from && !characters[index - 1].is_whitespace() {
+                return Some(index);
+            }
+            index += 2;
+            continue;
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Finds the closing single `*` for an italic span whose content starts
+/// at `from`. Escaped asterisks are skipped, `**` pairs inside the span
+/// stay literal content, an immediately empty candidate is skipped, and
+/// a candidate directly preceded by whitespace does not close. The
+/// client parser implements this same scan.
+fn find_note_italic_close(characters: &[char], from: usize) -> Option<usize> {
+    let mut index = from;
+    while index < characters.len() {
+        if characters[index] == '\\'
+            && index + 1 < characters.len()
+            && note_inline_escapable(characters[index + 1])
+        {
+            index += 2;
+            continue;
+        }
+        if characters[index] == '*' {
+            if characters.get(index + 1) == Some(&'*') {
+                index += 2;
+                continue;
+            }
+            if index > from && !characters[index - 1].is_whitespace() {
+                return Some(index);
+            }
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Visible text of one v2 body line: emphasis markers are removed (their
+/// content stays, with escapes resolved, never nested) and unmatched or
+/// whitespace-bound markers stay literal, so `2 * 3 * 4` keeps its
+/// asterisks while `**bold**` reads as `bold`.
+fn visible_note_inline(text: &str) -> String {
+    let characters: Vec<char> = text.chars().collect();
+    let mut visible = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < characters.len() {
+        let character = characters[index];
+        if character == '\\'
+            && index + 1 < characters.len()
+            && note_inline_escapable(characters[index + 1])
+        {
+            visible.push(characters[index + 1]);
+            index += 2;
+            continue;
+        }
+        if character == '*'
+            && characters.get(index + 1) == Some(&'*')
+            && index + 2 < characters.len()
+            && !characters[index + 2].is_whitespace()
+        {
+            if let Some(close) = find_note_bold_close(&characters, index + 2) {
+                visible.push_str(&resolve_note_escapes(&characters[index + 2..close]));
+                index = close + 2;
+                continue;
+            }
+            visible.push_str("**");
+            index += 2;
+            continue;
+        }
+        if character == '*'
+            && characters.get(index + 1).is_some_and(|next| *next != '*')
+            && index + 1 < characters.len()
+            && !characters[index + 1].is_whitespace()
+            && let Some(close) = find_note_italic_close(&characters, index + 1)
+        {
+            visible.push_str(&resolve_note_escapes(&characters[index + 1..close]));
+            index = close + 1;
+            continue;
+        }
+        visible.push(character);
+        index += 1;
+    }
+    visible
+}
+
+/// The content of one v2 line after removing its block marker: `## `
+/// headings, `- ` bullets, and numbered-list markers (`<digits>. `).
+/// Every other line is paragraph content, including lines starting with
+/// `#`, `###`, `>`, backticks, indentation (no nested lists), or links.
+fn note_line_content(line: &str) -> &str {
+    if let Some(content) = line.strip_prefix("## ") {
+        return content;
+    }
+    if let Some(content) = line.strip_prefix("- ") {
+        return content;
+    }
+    let bytes = line.as_bytes();
+    let mut digits = 0;
+    while digits < bytes.len() && bytes[digits].is_ascii_digit() {
+        digits += 1;
+    }
+    if digits > 0 && bytes.get(digits) == Some(&b'.') && bytes.get(digits + 1) == Some(&b' ') {
+        return &line[digits + 2..];
+    }
+    line
+}
+
+/// Visible text of a whole v2 body: block markers removed line by line
+/// and inline syntax resolved per line, with line breaks preserved.
+/// CRLF line endings normalize to LF (the stored body is unchanged).
+/// This is the single native derivation behind `plain_text`; the client
+/// renderer parses the same subset to React elements.
+fn visible_project_note_body(body: &str) -> String {
+    body.split('\n')
+        .map(|raw_line| {
+            let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+            visible_note_inline(note_line_content(line))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Escapes a v1 plain-text body into literal v2 source text, so the v2
+/// parser renders exactly the original characters. The algorithm is,
+/// in order: double every backslash, escape every asterisk, then insert
+/// a backslash before the first character of any line that starts a
+/// heading (`## `), a bullet (`- `), or a digit (numbered-list risk).
+/// Migration 028 implements this same algorithm in SQL
+/// (`028_project_note_rich_format.sql`); the migration test pins the two
+/// together. Escaping at most doubles the length — each original
+/// character contributes at most two characters and each inserted
+/// line-start escape is offset by the non-doubled trigger character —
+/// so any v1 body within the old 20,000-character bound fits the v2
+/// 40,000-character stored bound without truncation.
+fn escape_v1_project_note_body(body: &str) -> String {
+    let doubled: Vec<char> = body
+        .replace('\\', "\\\\")
+        .replace('*', "\\*")
+        .chars()
+        .collect();
+    let mut escaped = String::with_capacity(doubled.len());
+    let mut at_line_start = true;
+    for (index, character) in doubled.iter().enumerate() {
+        if at_line_start {
+            let starts_heading = *character == '#'
+                && doubled.get(index + 1) == Some(&'#')
+                && doubled.get(index + 2) == Some(&' ');
+            let starts_bullet = *character == '-' && doubled.get(index + 1) == Some(&' ');
+            if starts_heading || starts_bullet || character.is_ascii_digit() {
+                escaped.push('\\');
+            }
+        }
+        escaped.push(*character);
+        at_line_start = *character == '\n';
+    }
+    escaped
 }
 
 /// One immutable full snapshot of a project note (migration 026). Revision 1
 /// is the initial save (or the migration backfill of an existing note); every
 /// later content-changing save, clear, or restore appends the next number.
 /// `document_version` is stored with each snapshot so restore can convert a
-/// v1 plain-text body literally into a future v2 document without rewriting
-/// earlier snapshots.
+/// v1 plain-text body literally into v2 text without rewriting earlier
+/// snapshots.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectNoteRevision {
@@ -1326,7 +1559,7 @@ impl Database {
         document_version: i64,
         created_at_ms: i64,
     ) -> Result<()> {
-        let plain_text = ProjectNote::plain_text(title, body);
+        let plain_text = ProjectNote::plain_text(title, body, document_version);
         transaction.execute(
             "INSERT INTO project_note_revision
                  (id, project_file_id, revision_number, title, body, plain_text,
@@ -1364,7 +1597,7 @@ impl Database {
             )?;
             return Ok(());
         }
-        let plain_text = ProjectNote::plain_text(title, body);
+        let plain_text = ProjectNote::plain_text(title, body, document_version);
         transaction.execute(
             "INSERT INTO project_note
                  (project_file_id, title, body, plain_text, document_version, updated_at_ms)
@@ -1474,9 +1707,11 @@ impl Database {
     /// stale restore is rejected atomically with `StaleRevision`. An unknown
     /// revision for a known file is `RevisionNotFound`. Restoring content
     /// identical to the current state is a no-op that appends nothing. A
-    /// restored v1 plain-text body is written literally (title trimmed, body
-    /// verbatim) in the current document version; the conversion boundary for
-    /// a future v2 document lives here so v1 snapshots stay literal.
+    /// restored v1 plain-text body is converted to literal v2 text with
+    /// `escape_v1_project_note_body` (the same escaping migration 028
+    /// applies), so a literal `##` or `*` in the v1 text stays visible
+    /// instead of becoming formatting; the v1 snapshot itself is never
+    /// rewritten. A v2 snapshot restores verbatim.
     pub fn restore_project_note_revision(
         &mut self,
         project_file_id: &str,
@@ -1509,20 +1744,30 @@ impl Database {
                 .optional()?
                 .ok_or(StorageError::RevisionNotFound)?;
             let (title, body, snapshot_version) = snapshot;
-            if snapshot_version < 1 {
-                return Err(StorageError::Conflict);
-            }
-            // Current document version 1 is plain text, so a v1 snapshot is
-            // restored literally and verbatim. When rich document v2 lands,
-            // this boundary converts a v1 snapshot into literal v2 text
-            // rather than interpreting markup; old snapshots stay untouched.
+            // The conversion boundary: v1 snapshots restore as literal v2
+            // text, v2 snapshots verbatim, anything else is rejected.
             let restored_version = PROJECT_NOTE_DOCUMENT_VERSION;
             let restored_title = title;
-            let restored_body = body;
-            if current.title == restored_title
+            let restored_body = match snapshot_version {
+                1 => escape_v1_project_note_body(&body),
+                2 => body,
+                _ => return Err(StorageError::Conflict),
+            };
+            if restored_body.chars().count() > MAX_PROJECT_NOTE_BODY_CHARS {
+                // Unreachable for stored snapshots (a v1 body is at most
+                // 20,000 characters and escaping at most doubles it), but
+                // fail closed instead of surfacing a SQL check error.
+                return Err(StorageError::Conflict);
+            }
+            // Restoring unchanged content is a no-op. A legacy cleared v1
+            // snapshot has an empty state and no markup; restoring it onto
+            // the same cleared state also changes nothing even though its
+            // stored version predates the v2 upgrade.
+            let unchanged = current.title == restored_title
                 && current.body == restored_body
-                && current.document_version == restored_version
-            {
+                && (current.document_version == restored_version
+                    || (restored_title.is_empty() && restored_body.is_empty()));
+            if unchanged {
                 return Ok(current);
             }
             let next_number = current.revision_number + 1;
@@ -2830,7 +3075,10 @@ mod tests {
                 history.revisions[0].body,
                 "Second bar needs a shorter tail."
             );
-            assert_eq!(history.revisions[0].document_version, 1);
+            assert_eq!(
+                history.revisions[0].document_version,
+                PROJECT_NOTE_DOCUMENT_VERSION
+            );
             (root_id, project_file_id)
         };
 
@@ -2875,7 +3123,7 @@ mod tests {
         assert_eq!(cleared.body, "");
         assert_eq!(cleared.updated_at_ms, Some(1_700_000_010_000));
         assert_eq!(cleared.revision_number, 3);
-        assert_eq!(cleared.document_version, 1);
+        assert_eq!(cleared.document_version, PROJECT_NOTE_DOCUMENT_VERSION);
         assert_eq!(
             database.get_project_note(&project_file_id).unwrap(),
             cleared
@@ -2906,7 +3154,7 @@ mod tests {
             history
                 .revisions
                 .iter()
-                .all(|revision| revision.document_version == 1)
+                .all(|revision| revision.document_version == PROJECT_NOTE_DOCUMENT_VERSION)
         );
 
         // Saving blank again on the already-cleared note is a no-op: no new
@@ -3276,7 +3524,7 @@ mod tests {
                 ),
                 expected
             );
-            assert_eq!(revision.document_version, 1);
+            assert_eq!(revision.document_version, PROJECT_NOTE_DOCUMENT_VERSION);
         }
         // Revision IDs are stable and unique.
         let ids = history
@@ -3379,7 +3627,7 @@ mod tests {
     }
 
     #[test]
-    fn project_note_max_length_v1_roundtrips_and_restores_without_truncation() {
+    fn project_note_max_length_v2_roundtrips_and_restores_without_truncation() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
         let (_, project_file_id) = seeded_project_file(&mut database);
@@ -3390,7 +3638,9 @@ mod tests {
             title.push_str(title_pattern);
         }
         let title: String = title.chars().take(MAX_PROJECT_NOTE_TITLE_CHARS).collect();
-        let body_pattern = "line one, punctuation: * _ # [ ] ( ) { } < > & \" ' ` ~ ! ? ; :\n\tindented line\r\n— unicode\n";
+        // Every asterisk is followed by a space, so no emphasis opens and
+        // the visible text equals the stored v2 source text.
+        let body_pattern = "line one, punctuation: * _ # [ ] ( ) { } < > & \" ' ` ~ ! ? ; :\n\tindented line\n— unicode\n";
         let mut body = String::new();
         while body.chars().count() < MAX_PROJECT_NOTE_BODY_CHARS {
             body.push_str(body_pattern);
@@ -3419,7 +3669,7 @@ mod tests {
             MAX_PROJECT_NOTE_TITLE_CHARS + 2 + MAX_PROJECT_NOTE_BODY_CHARS
         );
 
-        // Replace with shorter content, then restore the maximum-length v1.
+        // Replace with shorter content, then restore the maximum-length v2.
         let shortened = database
             .set_project_note(&project_file_id, "Short", "tail", 1, 1_700_000_001_000)
             .unwrap();
@@ -3444,6 +3694,601 @@ mod tests {
         assert_eq!(history.revisions[0].body, body);
         assert_eq!(history.revisions[2].title, title);
         assert_eq!(history.revisions[2].body, body);
+        let restored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(restored_plain, format!("{title}\n\n{body}"));
+    }
+
+    #[test]
+    fn project_note_v1_escape_and_v2_visible_text_match_the_shared_subset() {
+        // Escaping a v1 body yields literal v2 source with the same
+        // visible text: line-start triggers and every `*`/`\` escaped.
+        assert_eq!(
+            escape_v1_project_note_body(
+                "## heading\n- item\n12. numbered\nplain *star* and \\ slash"
+            ),
+            "\\## heading\n\\- item\n\\12. numbered\nplain \\*star\\* and \\\\ slash"
+        );
+        // Other Markdown-looking syntax is not syntax in v2 and needs no
+        // escape: single `#`, `###`, quotes, code ticks, links, HTML.
+        assert_eq!(
+            escape_v1_project_note_body(
+                "# one\n### three\n> quote\n`code` [link](https://example.com) <b>html</b>"
+            ),
+            "# one\n### three\n> quote\n`code` [link](https://example.com) <b>html</b>"
+        );
+        // Only a digit at line start is escaped, never mid-line digits.
+        assert_eq!(
+            escape_v1_project_note_body("track 12. saved\n3.15 BPM"),
+            "track 12. saved\n\\3.15 BPM"
+        );
+        assert_eq!(escape_v1_project_note_body(""), "");
+        assert_eq!(escape_v1_project_note_body("## "), "\\## ");
+        // Round-trip: the escaped form reads back as the original text.
+        for original in [
+            "## heading\n- item\n12. numbered\nplain *star* and \\ slash",
+            "# one\n### three\n> quote\n`code` [link](https://example.com) <b>html</b>",
+            "track 12. saved\n3.15 BPM",
+            "**already bold** and *italic* \\",
+            "\n\n- \n## \n9.",
+        ] {
+            assert_eq!(
+                visible_project_note_body(&escape_v1_project_note_body(original)),
+                original,
+                "escape round-trip for {original:?}"
+            );
+        }
+
+        // Visible text of authored v2: markers removed, content kept,
+        // line breaks preserved.
+        assert_eq!(
+            visible_project_note_body(
+                "## Session notes\n\n**Mix** the *vocal* at 2 * 3 * 4\n- drums\n- bass\n5. first\n9. second"
+            ),
+            "Session notes\n\nMix the vocal at 2 * 3 * 4\ndrums\nbass\nfirst\nsecond"
+        );
+        assert_eq!(
+            visible_project_note_body(
+                "\\## not a heading\n\\- not a list\n\\*not italic\\*\n\\\\ literal"
+            ),
+            "## not a heading\n- not a list\n*not italic*\n\\ literal"
+        );
+        // Unmatched and whitespace-bound markers stay literal.
+        assert_eq!(
+            visible_project_note_body("**open\n*also open\nclosed** tail"),
+            "**open\n*also open\nclosed** tail"
+        );
+        assert_eq!(
+            visible_project_note_body("* spaced* and *spaced * and ** spaced**"),
+            "* spaced* and *spaced * and ** spaced**"
+        );
+        // Emphasis does not nest: markers inside emphasis stay literal.
+        assert_eq!(
+            visible_project_note_body("**bold *inner* end**"),
+            "bold *inner* end"
+        );
+        // Links, HTML, and code ticks are literal text, never active.
+        assert_eq!(
+            visible_project_note_body("[text](https://example.com) <script>x</script> `code`"),
+            "[text](https://example.com) <script>x</script> `code`"
+        );
+        // CRLF normalizes to LF in the derived visible text.
+        assert_eq!(
+            visible_project_note_body("## Head\r\n- item\r\n"),
+            "Head\nitem\n"
+        );
+        // The plain-text projection is version-aware.
+        assert_eq!(
+            ProjectNote::plain_text("Title", "## Head\n**bold** body", 2),
+            "Title\n\nHead\nbold body"
+        );
+        assert_eq!(
+            ProjectNote::plain_text("Title", "## Head", 1),
+            "Title\n\n## Head"
+        );
+        assert_eq!(ProjectNote::plain_text("", "**bold**", 2), "bold");
+        assert_eq!(ProjectNote::plain_text("Title", "- ", 2), "Title");
+    }
+
+    #[test]
+    fn project_note_v2_save_derives_plain_text_and_appends_formatting_only_revisions() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+
+        let saved = database
+            .set_project_note(
+                &project_file_id,
+                "Mix notes",
+                "## Vocal\n\n**Loud** *and* clear\n- one\n2 * 3",
+                0,
+                1_700_000_000_000,
+            )
+            .unwrap();
+        assert_eq!(saved.document_version, 2);
+        assert_eq!(saved.revision_number, 1);
+        let stored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            stored_plain,
+            "Mix notes\n\nVocal\n\nLoud and clear\none\n2 * 3"
+        );
+
+        // A formatting-only change (same visible text, different source)
+        // still appends a revision and leaves the projection unchanged.
+        let reformatted = database
+            .set_project_note(
+                &project_file_id,
+                "Mix notes",
+                "## Vocal\n\nLoud and clear\n- one\n2 * 3",
+                1,
+                1_700_000_001_000,
+            )
+            .unwrap();
+        assert_eq!(reformatted.revision_number, 2);
+        // An identical save appends nothing.
+        let identical = database
+            .set_project_note(
+                &project_file_id,
+                "Mix notes",
+                "## Vocal\n\nLoud and clear\n- one\n2 * 3",
+                2,
+                1_700_000_002_000,
+            )
+            .unwrap();
+        assert_eq!(identical, reformatted);
+
+        // Links and HTML are stored verbatim as literal text and project
+        // to themselves; nothing is rendered or fetched from them.
+        let literal = database
+            .set_project_note(
+                &project_file_id,
+                "Refs",
+                "[x](https://example.com) <b>hi</b>",
+                2,
+                1_700_000_003_000,
+            )
+            .unwrap();
+        assert_eq!(literal.body, "[x](https://example.com) <b>hi</b>");
+        let stored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_plain, "Refs\n\n[x](https://example.com) <b>hi</b>");
+    }
+
+    #[test]
+    fn project_note_restore_of_legacy_cleared_v1_state_is_a_no_op() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..26]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("cleared.flp", 10, 10)]);
+            let project_file_id = fixture.read_board().unwrap().entries[0]
+                .project_file_id
+                .clone();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note_revision
+                         (id, project_file_id, revision_number, title, body,
+                          plain_text, document_version, created_at_ms)
+                     VALUES ('clear-v1', ?1, 1, '', '', '', 1, 9999)",
+                    rusqlite::params![project_file_id],
+                )
+                .unwrap();
+            project_file_id
+        };
+        let mut database = Database::open(directory.path()).unwrap();
+        let cleared = database.get_project_note(&project_file_id).unwrap();
+        assert_eq!(cleared.document_version, 1);
+        assert_eq!(cleared.revision_number, 1);
+        let restored = database
+            .restore_project_note_revision(&project_file_id, 1, 1, 12_000)
+            .unwrap();
+        assert_eq!(restored, cleared);
+        assert_eq!(
+            database
+                .get_project_note_history(&project_file_id, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+    }
+
+    #[test]
+    fn project_note_restore_converts_v1_snapshot_literally_and_keeps_it() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        database
+            .set_project_note(&project_file_id, "Current", "body", 0, 1000)
+            .unwrap();
+        // Seed a v1 snapshot exactly as the pre-v2 writer stored it: the
+        // amended schema still admits version 1 rows.
+        let v1_body = "## literal\n- item\n12. thing *star* \\ end";
+        database
+            .connection
+            .execute(
+                "INSERT INTO project_note_revision
+                     (id, project_file_id, revision_number, title, body,
+                      plain_text, document_version, created_at_ms)
+                 VALUES ('seeded-v1', ?1, 2, 'Old', ?2, ?3, 1, 999)",
+                rusqlite::params![project_file_id, v1_body, format!("Old\n\n{v1_body}")],
+            )
+            .unwrap();
+
+        let restored = database
+            .restore_project_note_revision(&project_file_id, 2, 2, 2000)
+            .unwrap();
+        assert_eq!(restored.revision_number, 3);
+        assert_eq!(restored.document_version, 2);
+        assert_eq!(restored.title, "Old");
+        assert_eq!(
+            restored.body,
+            "\\## literal\n\\- item\n\\12. thing \\*star\\* \\\\ end"
+        );
+        let stored_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_plain, format!("Old\n\n{v1_body}"));
+
+        // The v1 snapshot itself is never rewritten.
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        let v1_snapshot = history
+            .revisions
+            .iter()
+            .find(|revision| revision.revision_number == 2)
+            .unwrap();
+        assert_eq!(v1_snapshot.body, v1_body);
+        assert_eq!(v1_snapshot.document_version, 1);
+
+        // Restoring the same v1 snapshot again is a no-op: the converted
+        // literal text already is the current state.
+        let again = database
+            .restore_project_note_revision(&project_file_id, 2, 3, 3000)
+            .unwrap();
+        assert_eq!(again, restored);
+    }
+
+    #[test]
+    fn project_note_v26_rich_format_migration_converts_populated_and_keeps_cleared() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let body_a = "## literal heading\n- literal bullet\n12. literal numbered\n\
+                      *stars* and \\ backslash\n[link](https://example.com) <i>html</i>";
+        let escaped_a = "\\## literal heading\n\\- literal bullet\n\\12. literal numbered\n\
+                         \\*stars\\* and \\\\ backslash\n[link](https://example.com) <i>html</i>";
+        assert_eq!(escaped_a, escape_v1_project_note_body(body_a));
+        let ids = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..26]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(
+                &mut fixture,
+                &root.id,
+                &[("a.flp", 10, 10), ("b.flp", 10, 10), ("c.flp", 10, 10)],
+            );
+            let entries = fixture.read_board().unwrap().entries;
+            let by_name: std::collections::HashMap<String, String> = entries
+                .iter()
+                .map(|entry| (entry.file_name.clone(), entry.project_file_id.clone()))
+                .collect();
+            // Populated note A with its v1 snapshot (state after 026).
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note
+                         (project_file_id, title, body, plain_text,
+                          document_version, updated_at_ms)
+                     VALUES (?1, 'A title', ?2, ?3, 1, 7777)",
+                    rusqlite::params![by_name["a.flp"], body_a, format!("A title\n\n{body_a}")],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note_revision
+                         (id, project_file_id, revision_number, title, body,
+                          plain_text, document_version, created_at_ms)
+                     VALUES ('note-revision-1:' || ?1, ?1, 1, 'A title', ?2, ?3, 1, 7777)",
+                    rusqlite::params![by_name["a.flp"], body_a, format!("A title\n\n{body_a}")],
+                )
+                .unwrap();
+            // Title-only note B (populated row, empty body).
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note
+                         (project_file_id, title, body, plain_text,
+                          document_version, updated_at_ms)
+                     VALUES (?1, 'Only title', '', 'Only title', 1, 8888)",
+                    rusqlite::params![by_name["b.flp"]],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note_revision
+                         (id, project_file_id, revision_number, title, body,
+                          plain_text, document_version, created_at_ms)
+                     VALUES ('note-revision-1:' || ?1, ?1, 1, 'Only title', '', 'Only title', 1, 8888)",
+                    rusqlite::params![by_name["b.flp"]],
+                )
+                .unwrap();
+            // Cleared note C: clear revision only, no current row.
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note_revision
+                         (id, project_file_id, revision_number, title, body,
+                          plain_text, document_version, created_at_ms)
+                     VALUES ('clear-c', ?1, 1, '', '', '', 1, 9999)",
+                    rusqlite::params![by_name["c.flp"]],
+                )
+                .unwrap();
+            (
+                by_name["a.flp"].clone(),
+                by_name["b.flp"].clone(),
+                by_name["c.flp"].clone(),
+            )
+        };
+        let (id_a, id_b, id_c) = ids;
+
+        let database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+
+        let note_a = database.get_project_note(&id_a).unwrap();
+        assert_eq!(note_a.title, "A title");
+        assert_eq!(note_a.body, escaped_a);
+        assert_eq!(note_a.document_version, 2);
+        assert_eq!(note_a.updated_at_ms, Some(7777));
+        assert_eq!(note_a.revision_number, 2);
+        let current_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note WHERE project_file_id = ?1",
+                [&id_a],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(current_plain, format!("A title\n\n{body_a}"));
+        let history_a = database.get_project_note_history(&id_a, None).unwrap();
+        assert_eq!(history_a.total_revisions, 2);
+        assert_eq!(history_a.revisions[0].revision_number, 2);
+        assert_eq!(history_a.revisions[0].body, escaped_a);
+        assert_eq!(history_a.revisions[0].document_version, 2);
+        assert_eq!(history_a.revisions[0].created_at_ms, 7777);
+        assert_eq!(
+            history_a.revisions[0].id,
+            format!("note-revision-v2-upgrade:{id_a}")
+        );
+        assert_eq!(history_a.revisions[1].revision_number, 1);
+        assert_eq!(history_a.revisions[1].body, body_a);
+        assert_eq!(history_a.revisions[1].document_version, 1);
+
+        let note_b = database.get_project_note(&id_b).unwrap();
+        assert_eq!(note_b.body, "");
+        assert_eq!(note_b.document_version, 2);
+        assert_eq!(note_b.revision_number, 2);
+
+        // The cleared note keeps its v1 clear revision as the latest
+        // state; no upgrade revision is appended for an empty state.
+        let note_c = database.get_project_note(&id_c).unwrap();
+        assert_eq!(note_c.revision_number, 1);
+        assert_eq!(note_c.document_version, 1);
+        assert_eq!(
+            database
+                .get_project_note_history(&id_c, None)
+                .unwrap()
+                .total_revisions,
+            1
+        );
+
+        // Deleting the file cascades the converted note and both
+        // snapshots, and the rebuilt tables keep their foreign keys.
+        database
+            .connection
+            .execute(
+                "DELETE FROM file_location WHERE project_file_id = ?1",
+                [&id_a],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute("DELETE FROM project_file WHERE id = ?1", [&id_a])
+            .unwrap();
+        let remaining: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM project_note_revision WHERE project_file_id = ?1",
+                [&id_a],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining, 0);
+    }
+
+    #[test]
+    fn project_note_rich_format_migration_rolls_back_on_failure() {
+        use crate::migrations::{MIGRATIONS, Migration};
+        let directory = BoardTestDirectory::new();
+        let body = "## literal\n*star* and \\ slash";
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..26]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("rollback.flp", 10, 10)]);
+            let project_file_id = fixture.read_board().unwrap().entries[0]
+                .project_file_id
+                .clone();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note
+                         (project_file_id, title, body, plain_text,
+                          document_version, updated_at_ms)
+                     VALUES (?1, 'Title', ?2, ?3, 1, 4242)",
+                    rusqlite::params![project_file_id, body, format!("Title\n\n{body}")],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note_revision
+                         (id, project_file_id, revision_number, title, body,
+                          plain_text, document_version, created_at_ms)
+                     VALUES ('note-revision-1:' || ?1, ?1, 1, 'Title', ?2, ?3, 1, 4242)",
+                    rusqlite::params![project_file_id, body, format!("Title\n\n{body}")],
+                )
+                .unwrap();
+            project_file_id
+        };
+        let mut failing: Vec<Migration> = MIGRATIONS.to_vec();
+        let last = failing.last_mut().unwrap();
+        let failing_sql: &'static str = Box::leak(
+            format!(
+                "{}\nINSERT INTO missing_rollback_table VALUES (1);",
+                last.sql
+            )
+            .into_boxed_str(),
+        );
+        *last = Migration {
+            name: last.name,
+            sql: failing_sql,
+        };
+        assert!(matches!(
+            Database::open_with_migrations(directory.path(), &failing),
+            Err(StorageError::MigrationFailed)
+        ));
+        let fixture = Database::open_with_migrations(directory.path(), &MIGRATIONS[..26]).unwrap();
+        assert_eq!(fixture.schema_version().unwrap(), 26);
+        let stored: (String, String, i64) = fixture
+            .connection
+            .query_row(
+                "SELECT title, body, document_version FROM project_note
+                 WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(stored, ("Title".to_owned(), body.to_owned(), 1));
+        let revisions: i64 = fixture
+            .connection
+            .query_row(
+                "SELECT count(*) FROM project_note_revision WHERE project_file_id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(revisions, 1);
+    }
+
+    #[test]
+    fn project_note_max_length_v1_migrates_and_restores_without_truncation() {
+        use crate::migrations::MIGRATIONS;
+        let directory = BoardTestDirectory::new();
+        let title = "Max v1";
+        // Exactly the old v1 bound, packed with line-start triggers,
+        // emphasis characters, and backslashes on every repetition.
+        let pattern = "## head\n- item\n12. step *star* \\ slash\nplain line\n";
+        let mut body = String::new();
+        while body.chars().count() < 20_000 {
+            body.push_str(pattern);
+        }
+        let body: String = body.chars().take(20_000).collect();
+        assert_eq!(body.chars().count(), 20_000);
+        let project_file_id = {
+            let mut fixture =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..26]).unwrap();
+            let root = fixture
+                .add_scan_root("Projects", "C:\\Music\\Projects")
+                .unwrap();
+            stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
+            let project_file_id = fixture.read_board().unwrap().entries[0]
+                .project_file_id
+                .clone();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note
+                         (project_file_id, title, body, plain_text,
+                          document_version, updated_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, 1, 4242)",
+                    rusqlite::params![project_file_id, title, body, format!("{title}\n\n{body}")],
+                )
+                .unwrap();
+            fixture
+                .connection
+                .execute(
+                    "INSERT INTO project_note_revision
+                         (id, project_file_id, revision_number, title, body,
+                          plain_text, document_version, created_at_ms)
+                     VALUES ('note-revision-1:' || ?1, ?1, 1, ?2, ?3, ?4, 1, 4242)",
+                    rusqlite::params![project_file_id, title, body, format!("{title}\n\n{body}")],
+                )
+                .unwrap();
+            project_file_id
+        };
+
+        let mut database = Database::open(directory.path()).unwrap();
+        let migrated = database.get_project_note(&project_file_id).unwrap();
+        // The SQL migration and the Rust escape agree character for
+        // character, and the escaped text fits the v2 bound.
+        assert_eq!(migrated.body, escape_v1_project_note_body(&body));
+        assert!(migrated.body.chars().count() > 20_000);
+        assert!(migrated.body.chars().count() <= MAX_PROJECT_NOTE_BODY_CHARS);
+        assert_eq!(migrated.document_version, 2);
+        assert_eq!(migrated.revision_number, 2);
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.total_revisions, 2);
+        assert_eq!(history.revisions[1].body, body);
+        assert_eq!(history.revisions[1].document_version, 1);
+
+        // Restoring the v1 snapshot after a newer save converts it to
+        // the same escaped v2 text with the original visible text.
+        let shortened = database
+            .set_project_note(&project_file_id, "Short", "tail", 2, 5000)
+            .unwrap();
+        assert_eq!(shortened.revision_number, 3);
+        let restored = database
+            .restore_project_note_revision(&project_file_id, 1, 3, 6000)
+            .unwrap();
+        assert_eq!(restored.body, migrated.body);
+        assert_eq!(restored.revision_number, 4);
         let restored_plain: String = database
             .connection
             .query_row(
@@ -3488,21 +4333,32 @@ mod tests {
 
         let mut database = Database::open(directory.path()).unwrap();
         assert_eq!(database.schema_version().unwrap(), MIGRATIONS.len());
+        // Migration 026 backfills the v1 note as revision 1 and migration
+        // 028 escapes it literally into v2 as revision 2, preserving the
+        // title, visible text (`plain_text`), and `updated_at_ms`.
+        let escaped_body =
+            "first line\nsecond line with \\*markup-looking\\* text\n\tand <tags> & quotes \"'";
+        assert_eq!(escaped_body, escape_v1_project_note_body(body));
         let note = database.get_project_note(&project_file_id).unwrap();
         assert_eq!(note.title, title);
-        assert_eq!(note.body, body);
+        assert_eq!(note.body, escaped_body);
         assert_eq!(note.updated_at_ms, Some(4242));
-        assert_eq!(note.revision_number, 1);
-        assert_eq!(note.document_version, 1);
+        assert_eq!(note.revision_number, 2);
+        assert_eq!(note.document_version, 2);
         let history = database
             .get_project_note_history(&project_file_id, None)
             .unwrap();
-        assert_eq!(history.total_revisions, 1);
-        assert_eq!(history.revisions[0].revision_number, 1);
+        assert_eq!(history.total_revisions, 2);
+        assert_eq!(history.revisions[0].revision_number, 2);
         assert_eq!(history.revisions[0].title, title);
-        assert_eq!(history.revisions[0].body, body);
+        assert_eq!(history.revisions[0].body, escaped_body);
         assert_eq!(history.revisions[0].created_at_ms, 4242);
-        assert_eq!(history.revisions[0].document_version, 1);
+        assert_eq!(history.revisions[0].document_version, 2);
+        assert_eq!(history.revisions[1].revision_number, 1);
+        assert_eq!(history.revisions[1].title, title);
+        assert_eq!(history.revisions[1].body, body);
+        assert_eq!(history.revisions[1].created_at_ms, 4242);
+        assert_eq!(history.revisions[1].document_version, 1);
         let stored_plain: String = database
             .connection
             .query_row(
@@ -3513,6 +4369,16 @@ mod tests {
             )
             .unwrap();
         assert_eq!(stored_plain, format!("{title}\n\n{body}"));
+        let upgrade_plain: String = database
+            .connection
+            .query_row(
+                "SELECT plain_text FROM project_note_revision
+                 WHERE project_file_id = ?1 AND revision_number = 2",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(upgrade_plain, format!("{title}\n\n{body}"));
 
         // Backup and recovery keep the note and backfilled revision history.
         let backup = database.create_backup().unwrap();
@@ -3524,7 +4390,7 @@ mod tests {
                 .get_project_note_history(&project_file_id, None)
                 .unwrap()
                 .total_revisions,
-            1
+            2
         );
 
         // A stale write rolls back atomically without touching note/history.
@@ -3538,19 +4404,20 @@ mod tests {
                 .get_project_note_history(&project_file_id, None)
                 .unwrap()
                 .total_revisions,
-            1
+            2
         );
-        // A valid save after the recovered migration appends revision 2.
+        // A valid save after the recovered migration appends revision 3.
         let next = recovered
-            .set_project_note(&project_file_id, "Updated", "after recovery", 1, 6000)
+            .set_project_note(&project_file_id, "Updated", "after recovery", 2, 6000)
             .unwrap();
-        assert_eq!(next.revision_number, 2);
+        assert_eq!(next.revision_number, 3);
         let history = recovered
             .get_project_note_history(&project_file_id, None)
             .unwrap();
-        assert_eq!(history.total_revisions, 2);
-        assert_eq!(history.revisions[1].title, title);
-        assert_eq!(history.revisions[1].body, body);
+        assert_eq!(history.total_revisions, 3);
+        assert_eq!(history.revisions[2].title, title);
+        assert_eq!(history.revisions[2].body, body);
+        assert_eq!(history.revisions[2].document_version, 1);
     }
 
     #[test]
