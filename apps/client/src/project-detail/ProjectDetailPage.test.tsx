@@ -1195,9 +1195,13 @@ describe("ProjectDetailPage", () => {
     });
     renderDetail({ boardAdapter, boardProjects: [project] });
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    const saved = document.querySelector(".project-detail-note");
-    expect(saved).not.toBeNull();
-    const savedView = saved as HTMLElement;
+    // The note read is asynchronous; wait for the saved view to arrive
+    // before querying its container (the page heading can render first).
+    const savedView = await waitFor(() => {
+      const element = document.querySelector(".project-detail-note");
+      expect(element).not.toBeNull();
+      return element as HTMLElement;
+    });
     expect(
       await within(savedView).findByRole("heading", { name: "Latest" }),
     ).toBeTruthy();
