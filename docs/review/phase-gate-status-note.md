@@ -9,15 +9,36 @@ this note (Section 3). This note records
 verified repository state and the owner decisions noted on the 2026-12-16
 call; it decides nothing else.**
 Last verified: **2026-12-17** against `origin/main` at
-`a0358131a0adaabec10124219721996711f52a4e` (PR #560,
-`docs: sync DEVELOPMENT.md with current main and #545 status notes`).
-Earlier baselines: `4a3a0e9b` (#562), `be2b6bab` (#563), `c2e6307c` (#559),
-`f4921ddf` (#557), `1c004cef` (#558), `19398bdb` (#555), `3e74e5ed` (#556),
-`cbc3c33f` (#546), `1860d2b0` (#553), `8c18ec0a` (#554), `c4830299` (#552),
-`6c877538` (#545), `2bd67e61` (#543), `5b8a1413` (#549), `d3bcd4ca` (#547),
-`4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551), `51f29858` (#544),
-`54df8bda` (#538), `9740d7da` (#535, F3 design approved/merged, closing F3),
-`35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+`8bdfbd128f6fb5d98d7f2a3ca6803ae890a9f628` (PR #565,
+`fix(ui): keep compact tab navigation visible and unwrapped`).
+Earlier baselines: `a0358131a0adaabec10124219721996711f52a4e` (#560),
+`4a3a0e9b` (#562), `be2b6bab` (#563),
+`c2e6307c` (#559), `f4921ddf` (#557), `1c004cef` (#558), `19398bdb` (#555),
+`3e74e5ed` (#556), `cbc3c33f` (#546), `1860d2b0` (#553), `8c18ec0a` (#554),
+`c4830299` (#552), `6c877538` (#545), `2bd67e61` (#543), `5b8a1413` (#549),
+`d3bcd4ca` (#547), `4b4df4bc` (#550), `656bdbb5` (#548), `3ba27e03` (#551),
+`51f29858` (#544), `54df8bda` (#538), `9740d7da` (#535, F3 design
+approved/merged, closing F3), `35ce6c05` (#539), `43e1f840` (#541), and
+`04d6a4c6` (#536).
+PR #565 is application code and tests only (Phase 6 compact-shell and desktop
+top-tab navigation fix): below 48rem the compact shell uses a 100dvh flex
+column with `.main-content` scrolling and a non-shrinking footer nav, adds a
+16rem `.shell-column` content floor and vertical `.app-shell` scroll fallback
+for low-height/enlarged-text/on-screen-keyboard cases, tightens compact tab
+card spacing/growing copy so active labels stay one line and the disabled
+Project reason wraps by whole words, and switches desktop `.index-tabs` to a
+grid (2 balanced columns below 64rem, 4 equal columns at 64rem+) with
+single-line ellipsis for the disabled Project reason and 8px gaps;
+`apps/client/src/app/shellStyles.test.ts` adds computed-style/cascade tests.
+Hairline tokens from #562 are preserved unchanged; no docs, migration, color
+palette or phase status changed. The PR reports local headless Chromium
+measurements only; post-merge Luna capture remains pending. Dots's audit
+comments: the low-height collapse finding was fixed in `43b5bf8a` and
+confirmed resolved; two findings remain unresolved on final head `37470d96` -
+`.app-shell` scroll position is not captured/restored in shellSession history,
+and the desktop disabled Project reason is truncated to "choose a project..."
+against DS-2's no-truncation rule; recorded in C12, not owner accepted. A
+merge alone is not owner acceptance.
 PR #560 is docs-only: it syncs `DEVELOPMENT.md` with current main and corrects
 remaining #545-sweep status notes, touching only `DEVELOPMENT.md`, `README.md`,
 `docs/PHASE_2_EXECUTION_PLAN.md`, `docs/review/owner-decisions-20261216.md`
@@ -146,8 +167,8 @@ Phase 7 remains `working-ahead` (entry gate accepted 2026-12-15; no exit
 acceptance), Phase 3 remains accepted with backlog (#557 docs-only design and
 PR #559 PP-4 slice-2 policy crate are status-neutral), Phase 4 remains `not
 started` (#559 plugin inventory is not the project-identity spine), Phase 6
-remains `working-ahead` with no checkpoint (#558 and #562 are code only and
-not acceptance), and Phase 5 acceptance still waits on the notes implementation
+remains `working-ahead` with no checkpoint (#558, #562 and #565 are code only
+and not acceptance), and Phase 5 acceptance still waits on the notes implementation
 landing after PR #539's docs-only plan (updated by PR #563 with the NQ-1
 through NQ-13 delegated plan decisions; still plan-only and not owner
 acceptance). PR #560 is a docs-only sync and status-neutral; its "Phase 3
@@ -217,7 +238,7 @@ label after `->`; no phase status changed.
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc); #559 (PP-4 slices 1-2: ADR-010/decisions records + pure inventory policy crate) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate merged #559 (`c2e6307c`, 2026-12-17 07:19 BRT; adds ADR-010, plugin-explorer MVP decisions record, ADR index row, and `fruitboard-plugin-inventory` crate with fixed vocabulary/budgets/ports/metadata-only traversal/JSON5 moduleinfo parser/normalization/tests; no OS adapter, storage schema, native command, sync, telemetry or UI; binaries never opened/loaded/validated/executed; closes no issue; alias merging/saved-reference linkage still open; Phase 3 remains accepted with backlog; Phase 4 remains not started; no phase status change) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected; PP-4 implementation partial: slice 2 policy crate merged, slices 3-6 pending, alias merging/saved-reference linkage open); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
 | 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559 plugin-inventory crate is Phase 3 PP-4 slice 2, not the Phase 4 project-identity spine; RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
 | 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only: no implementation code; F1/S2/R1/J3 choices and delivery order recorded; merge alone is not owner acceptance), so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; implementation pending) |
-| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flags Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10) | No checkpoint document; RM-1 gate sequence pending |
+| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending); #565 (compact tab nav visible/unwrapped + desktop top-tab grid project fix; code/tests only; Luna capture and Dots label/scroll findings pending) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; A11Y findings; Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flags Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10); #565 post-merge Luna capture pending and Dots findings unresolved (desktop Project reason truncation vs DS-2; `.app-shell` scroll position missing from navigation history; Section 8 C12) | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase -> 7 Performance (inserted after Phase 6 / before former Phase 7) | `not started` | Decision recorded 2026-12-16; `ROADMAP.md` renumbered by PR #545 (`6c877538`) | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending | New phase checkpoint; current label Phase 7 Performance |
 | 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
 | 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
@@ -232,15 +253,20 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-17 against `origin/main`
-  `a0358131a0adaabec10124219721996711f52a4e` (PR #560 merged, docs-only:
-  syncs `DEVELOPMENT.md` with current main and #545 status notes across five
-  docs; updates status lines 3 and 232-234 to "Phase 3 FLP Intelligence
-  active" (stale wording recorded C11), Foundation check scopes/table rows
-  566-577, pre-merge gate lines 579-581, and packaging-smoke lines 631-649
-  separating hosted/default local/`-AnalysisJobs` modes; marks #535/#539
-  merged in README/PHASE_2_EXECUTION_PLAN/owner docs; no code, tests,
-  workflow, migration, or phase acceptance change; status-neutral and a
-  merge alone is not owner acceptance). Earlier baselines: `4a3a0e9b` (#562
+  `8bdfbd128f6fb5d98d7f2a3ca6803ae890a9f628` (PR #565 merged, application
+  code and tests only: compact-shell 100dvh flex layout with `.main-content`
+  scrolling, 16rem `.shell-column` floor and `.app-shell` vertical scroll
+  fallback; non-shrinking footer nav; tighter compact tab wrapping; desktop
+  top-tab grid (2 columns below 64rem, 4 equal columns at 64rem+) with
+  single-line ellipsis on the disabled Project reason; computed-style tests
+  in `shellStyles.test.ts`; #562 hairline tokens preserved; no docs,
+  migration, color palette or phase status change; status-neutral, a merge
+  alone is not owner acceptance, post-merge Luna capture pending, and Dots's
+  low-height finding was resolved in `43b5bf8a` while two findings remain
+  unresolved - `.app-shell` scroll position missing from navigation history
+  and desktop Project-reason truncation vs DS-2 - recorded in C12).
+  Earlier baselines: `a0358131` (#560 docs-only DEVELOPMENT/status-notes
+  sync), `4a3a0e9b` (#562
   application code/tests only: hairline stroke/prism-depth CSS and token
   changes; Dots A11Y-13 Library-shortcut contrast finding unresolved C10 and
   Luna capture pending), `be2b6bab` (#563 docs-only Phase 5 plan updated,
@@ -279,7 +305,9 @@ label after `->`; no phase status changed.
   ADR-010, MVP decisions record, ADR index row, workspace/Cargo.lock, and
   crate/policy tests; no app/UI/native/storage/sync activation) and closes no
   issue; PR #562 is application code and tests only (shared border-width
-  tokens, client stroke/prism styles, shellStyles tests; no docs changes).
+  tokens, client stroke/prism styles, shellStyles tests; no docs changes);
+  PR #565 is application code and tests only (client compact-shell/top-tab
+  styles and shellStyles computed-style tests; no docs changes).
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -307,6 +335,9 @@ label after `->`; no phase status changed.
   workspace changes, the #562 hairline/prism source and tests
   (`packages/ui/src/tokens.css`, `apps/client/src/styles.css`,
   `apps/client/src/app/shellStyles.test.ts`, PR body and Dots audit comment),
+  the #565 compact-shell/desktop-nav source and tests
+  (`apps/client/src/styles.css`, `apps/client/src/app/shellStyles.test.ts`,
+  `apps/client/src/app/shellSession.ts`, PR body/comments),
   the #558 dark-only token/icon/identity source and tests
   (`packages/ui/src/tokens.css`, `apps/client/index.html`,
   `apps/client/src/icons.tsx`, identity assets,
@@ -1175,7 +1206,17 @@ label after `->`; no phase status changed.
   forced-colors rules, reduces prism depth/travel, removes white prism
   drop-shadow filters and white `.board-card`/`.project-detail-tempo-figure`
   box-shadows, and updates `shellStyles.test.ts`; code/tests only, no docs/
-  color palette/icon artwork/typography/phase status change).
+  color palette/icon artwork/typography/phase status change), #565
+  `8bdfbd128f6fb5d98d7f2a3ca6803ae890a9f628` (`fix(ui): keep compact tab
+  navigation visible and unwrapped`; compact shell 100dvh flex layout with
+  `.main-content` scrolling and non-shrinking footer nav; 16rem content floor
+  and vertical `.app-shell` scroll fallback for low-height/enlarged-text/
+  keyboard cases; tighter compact tab cards/growing copy and whole-word
+  disabled-reason wrapping; desktop `.index-tabs` grid with 2 balanced columns
+  below 64rem and 4 equal columns at 64rem+; desktop disabled Project reason
+  single-line ellipsis with 8px gap; computed-style tests in
+  `shellStyles.test.ts`; #562 hairline tokens preserved; code/tests only, no
+  docs/color palette/migration/phase status change).
 - **Accepted:** none recorded; no Phase 6 checkpoint document was found.
 - **Owner decision LP-1 (2026-12-16) - DECIDED:** follow the document
   recommendation - the route addresses the stable logical project; the
@@ -1326,7 +1367,9 @@ label after `->`; no phase status changed.
   not start implementation. PR #562 (hairline stroke/prism-depth code) merged
   with Dots's A11Y-13 Library-shortcut border contrast finding unresolved
   (Section 8 C10) and native/populated/Luna verification pending; no
-  acceptance.
+  acceptance. PR #565 (compact-shell/desktop top-tab nav code) merged with
+  Dots's DS-2 label-truncation and shell-scroll-history findings unresolved
+  (Section 8 C12) and post-merge Luna verification pending; no acceptance.
 - **DS-12a - DECIDED (2026-12-16):** follow the recommendation - adopt the
   **state matrices** already specified by the Board, Library, Detail, and
   visual documents as **complete for current surfaces**; revisit only when new
@@ -1374,8 +1417,19 @@ label after `->`; no phase status changed.
     (2026-12-17T09:33:26Z) flags the Library shortcuts' 1.93:1 wall-vs-surface
     contrast after the light bottom outline/drop shadow removal against
     A11Y-13's 3:1 functional-border requirement (Section 8 C10); not yet
-    resolved or owner accepted. The existing 400x844 primary nav below the
-    initial viewport behavior remains unchanged.
+    resolved or owner accepted. The 400x844 primary nav below the initial
+    viewport behavior at #562 is addressed by #565 (below).
+  - **#565 compact-shell/desktop-nav follow-up (merged 2026-12-17, 11:24
+    BRT):** code/tests only; local headless Chromium measurements only, no
+    screenshots or claimed visual evidence; post-merge Luna capture on merged
+    main remains pending. Dots's low-height collapse finding was fixed in
+    `43b5bf8a` and confirmed resolved; two findings remain unresolved on
+    final head `37470d96` (no author fix/reply): `.app-shell` scroll position
+    is not captured/restored in `shellSession.ts` navigation snapshots (on a
+    low-height shell, Back from Detail can restore the wrong external scroll;
+    Section 8 C12), and the desktop disabled Project reason is truncated to
+    "choose a project..." with ellipsis although DS-2 says never truncate
+    labels (Section 8 C12). Not owner accepted.
   - Project artwork remains design-only (#490); **LP-7a decided 2026-12-16:
     project artwork is COPIED INTO the app (owned copy), not a local-file
     reference - matches the document recommendation**; LP-7b decided
@@ -2276,6 +2330,47 @@ Label: stale phase-status wording in `DEVELOPMENT.md` (and existing stale
 recorded, this note does not resolve the wording, and a docs merge is not
 owner acceptance.
 
+### C12. PR #565 nav changes vs DS-2 label readability and shell-scroll history (Dots audit findings unresolved; post-merge Luna capture pending)
+
+`docs/review/visual-unification-guide/README.md:91-94` (DS-2 guidance):
+
+> - Recheck the widest label with loaded fonts, icon, fin, internal spacing
+>   and focus clearance. Wrap whole words before forcing a break. Drop the
+>   decorative subtitle first on compact faces. Fall back to fewer columns at
+>   any width if needed. Never shrink type, truncate or scroll sideways.
+
+Merged PR #565 (`8bdfbd128f6fb5d98d7f2a3ca6803ae890a9f628`, 2026-12-17
+11:24 BRT, final head `37470d96`) changes the desktop disabled Project tab
+reason at `apps/client/src/styles.css:6241-6252` to `white-space: nowrap`
+with `overflow: hidden; text-overflow: ellipsis`, so at 1280x800 it displays
+"choose a project..." instead of the full "choose a project in library or
+board" (the full text remains in the DOM). Its compact shell at
+`apps/client/src/styles.css:6650-6687` adds vertical `.app-shell` scrolling
+with a 16rem `.shell-column` floor, but `apps/client/src/app/shellSession.ts:236-274`
+still captures/restores only `.main-content` and window scroll, not
+`.app-shell.scrollTop`.
+
+Dots's final audit comments on PR #565 (2026-12-17T12:48:57Z and
+2026-12-17T13:16:26Z; original in Portuguese, translated/summarized here)
+report:
+
+- The new shell scrolling is not in the navigation history: capture/restore
+  records `.main-content` and window only, so two low-height shell scroll
+  positions are recorded as the same state; opening a project and using Back
+  can restore the wrong list position. Suggested including `.app-shell`
+  position in save/restore/reset and testing Library -> Detail -> Back with
+  external scroll active; at 13:16 Dots confirmed this remains unaddressed.
+- The truncated desktop Project tab reason is an instruction, not a
+  decorative subtitle: "choose a project..." loses where to choose a project,
+  while DS-2 asks labels stay legible without truncating; suggested preserving
+  the grid and wrapping the instruction to two lines, or using a short
+  instruction that still names Library and Board. No author fix/reply is
+  recorded on the final head.
+
+Label: both Dots findings remain unresolved against merged #565; no owner
+acceptance or Phase 6 acceptance is recorded, and the post-merge Luna capture
+(pending) plus the DS-2 accessibility/visual requirements must cover them.
+
 ## 9. Owner decisions status and remaining pending list
 
 **Recorded DECIDED on 2026-12-16 call (this note is the decision-status
@@ -2972,7 +3067,17 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #560 is merged
+**Implementation status (not done in this note):** PR #565 is merged
+(`8bdfbd12`, 2026-12-17 11:24 BRT), application code and tests only:
+compact-shell 100dvh flex layout with `.main-content` scrolling, non-shrinking
+footer nav, 16rem content floor and vertical `.app-shell` scroll fallback;
+tighter compact tab wrapping; desktop top-tab grid (2 columns below 64rem, 4
+equal columns at 64rem+) with disabled Project reason single-line ellipsis;
+computed-style tests in `shellStyles.test.ts`; #562 hairline tokens preserved;
+no docs/color palette/migration/phase status change; status-neutral (Phase 6
+remains `working-ahead`, no acceptance; post-merge Luna capture pending; Dots
+findings unresolved: `.app-shell` scroll history and desktop Project-reason
+truncation, C12). PR #560 is merged
 (`a0358131`, 2026-12-17 09:25 BRT), docs-only: syncs `DEVELOPMENT.md` with
 current main and #545 status notes across five docs (status lines 3 and
 232-234 now say Phase 3 FLP Intelligence active - stale wording recorded in
@@ -3168,8 +3273,11 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    sign-off for the DS-8b app icon and revised DS-8c wordmark applied by #558
    (with installed captures pending), plus #562 hairline/prism-depth visual
    verification (native/populated states and planned Luna capture pending;
-   Dots's A11Y-13 Library-shortcut border contrast finding unresolved, C10);
-   Phase 7 exit acceptance
+   Dots's A11Y-13 Library-shortcut border contrast finding unresolved, C10),
+   plus #565 compact-shell/desktop-top-tab visual verification (post-merge
+   Luna capture pending; Dots findings unresolved: desktop Project-reason
+   truncation vs DS-2 and `.app-shell` scroll position missing from
+   navigation history, C12); Phase 7 exit acceptance
    and A5 numeric/codec limits (AU-2 decided format-only allowlist WAV
    PCM/MP3/FLAC, no new numeric limits, 4 GiB exclusion stays; AU-3 decided
    one-global-stream + bounded single-range principles now; measurement
@@ -3237,9 +3345,9 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    78; DS-8b/DS-8c visual sign-off and installed captures pending); DS-8b app
    icon question deferred (item 80); DS-9 dark-only decided and applied in
    app tokens via PR #558 `1c004cef`, then hairline strokes/prism depth
-   applied in app CSS via PR #562 `4a3a0e9b` (Luna capture and Dots's
-   A11Y-13 Library-shortcut contrast finding C10 pending; no phase
-   acceptance), DS-10 a11y program, DS-12a
+   applied in app CSS via PR #562 `4a3a0e9b` and compact-shell/top-tab nav
+   fixes via PR #565 `8bdfbd12` (Luna capture and Dots findings C10/C12
+   pending; no phase acceptance), DS-10 a11y program, DS-12a
    state matrices, DS-12b invalid/empty ID states decided (items 82-85);
    PD-1 decided telemetry/crash reporting absent, only explicit local
    previewed redacted-log export if requested later, no automatic upload
