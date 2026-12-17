@@ -1,4 +1,4 @@
-# Phase 8 gate readiness audit - 2026-12-17
+# Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase 8) gate-readiness audit - 2026-12-17
 
 Status: **Read-only audit and docs-only report.** No application code was
 changed, no issue was closed, and `docs/review/phase-gate-status-note.md` was
@@ -14,15 +14,24 @@ status note) and PR #567 `456306a67b99306435a529762f89d0057b7ece3d`
 (journal deletion/history slice). Merged state and open PR state were checked
 with `gh` and git ancestry on 2026-12-17.
 
-Phase-label note: RM-3 (PR #545,
+Scope and phase-label note: this report evaluates **Phase 5 checkpoint items
+and Releases preparation (Phase 9, formerly Phase 8)**, as requested; it does
+not evaluate the current Phase 8 Audio Exports gate. RM-3 (PR #545,
 `6c8775381412faa058bedb51f85f4ef7751b85dc`) renumbered the phases. Current
-`ROADMAP.md` Phase 8 is Audio Exports (`ROADMAP.md:30,503-505`); the former
-Phase 8 Releases prep is current Phase 9 (`ROADMAP.md:31,506-511`), with
-directory names left unchanged. This report keeps the six requested
-Phase 8 gate-readiness blockers, which come from the Phase 5 checkpoint and
-the former Phase 8 prep chain.
+`ROADMAP.md` Phase 8 is Audio Exports (`ROADMAP.md:30,503-505`); Releases
+preparation is Phase 9, formerly Phase 8 (`ROADMAP.md:31,506-511`), with
+directory names left unchanged. The future album/release and genre filters
+described in the Board filter requirement (`ROADMAP.md:427-441`) are Phase 9
+Releases delivery work; they are not, by themselves, blockers of the current
+Phase 8 Audio Exports gate. The six items below are Phase 5 checkpoint gaps
+and Releases-preparation readiness items from the Phase 5 checkpoint and the
+former Phase 8 prep chain.
 
 ## Verdict summary
+
+Verdicts for the six Phase 5 checkpoint items and Releases preparation
+(Phase 9, formerly Phase 8) blockers; future album/genre filters are not by
+themselves blockers of the current Phase 8 Audio Exports gate.
 
 | #   | Blocker                                                 | Verdict           | One-line evidence                                                                                                                                  |
 | --- | ------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -197,10 +206,13 @@ none is closed, and the DS-10 rendered/installed bar also remains open.
     from PR #517 `4ea7f7aa525dddb4cac227ca89fa24ba94b3fa1d`, resetting on
     app close/restart. This makes the status note's "no session persistence"
     wording stale, but does not close the expanded filter model.
-- **Verdict: still open** - the owner classification decision (blocking vs
-  Phase 8/9 scope) is not recorded, and the underlying filter model remains
-  partial; the only newly verified improvement is session-scoped persistence
-  of the existing filters.
+- **Verdict: still open** - the owner classification decision (Phase 5
+  checkpoint blocking work vs Phase 9 Releases delivery scope) is not
+  recorded, and the underlying filter model remains partial; the only newly
+  verified improvement is session-scoped persistence of the existing
+  filters. The future album/release and genre filters are Phase 9 Releases
+  delivery work and are not by themselves blockers of the current Phase 8
+  Audio Exports gate.
 
 ## 6. Installed-app/GUI evidence or owner decision - STILL OPEN
 
