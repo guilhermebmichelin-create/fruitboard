@@ -216,6 +216,7 @@ mod windows_impl {
     const FL_INSTALL_VALUE: &str = "Install path";
     const MAX_VALUE_UNITS: usize = MAX_ROOT_PATH_UTF16 + 1;
     const MAX_VALUE_BYTES: usize = MAX_VALUE_UNITS * 2;
+    const MAX_VALUE_NAME_UNITS: usize = 16_384;
     const MAX_ENUM_ENTRIES: u32 = MAX_ACTIVE_ROOTS as u32;
 
     struct RegistryKey(HKEY);
@@ -364,7 +365,7 @@ mod windows_impl {
     }
 
     fn read_enum_value(key: &RegistryKey, index: u32) -> Result<EnumStep, RegistryError> {
-        let mut name = vec![0u16; 256];
+        let mut name = vec![0u16; MAX_VALUE_NAME_UNITS];
         let mut name_len = name.len() as u32;
         let mut data = vec![0u8; MAX_VALUE_BYTES];
         let mut data_len = MAX_VALUE_BYTES as u32;
@@ -394,7 +395,17 @@ mod windows_impl {
                 }
             }
             ERROR_NO_MORE_FILES | ERROR_NO_MORE_ITEMS => Ok(EnumStep::End),
-            ERROR_MORE_DATA => Err(RegistryError::TooLong),
+            ERROR_MORE_DATA => {
+                // An unsupported value type may carry arbitrary binary data
+                // larger than the string buffer. Skip it so later string
+                // values are still enumerated; only an oversized supported
+                // string type is a bounded-value error.
+                if value_type == REG_SZ || value_type == REG_EXPAND_SZ {
+                    Err(RegistryError::TooLong)
+                } else {
+                    Ok(EnumStep::Skip)
+                }
+            }
             other => Err(map_registry_error(other)),
         }
     }

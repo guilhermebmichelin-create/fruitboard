@@ -69,7 +69,9 @@ standard folders are normal absence, and unresolved hints are fixed coverage
 gaps without exposing values. Optional folders are added through the native
 folder picker and stored device-locally; every root uses the same bounds and
 deduplication by opened directory identity, and removing a folder leaves its
-files untouched.
+files untouched. Slice 3 records the exact verified registry hint allowlist
+(keys, values, views, fixed layouts, and linked verification basis) in the
+[PP-4 Slice 3 registry hint allowlist decision](../review/plugin-explorer-mvp-slice3-registry-allowlist-20261217.md).
 
 No automatic whole-drive search, arbitrary project-root scanning, watchers,
 startup/screen-open refresh, scheduled scans, or non-Windows discovery is
@@ -149,6 +151,7 @@ by later slices under the implementation plan, not by this ADR itself.
 - [Installed-plugin inventory design (PP-4)](../review/installed-plugin-inventory-design-20261216.md)
 - [Plugin Explorer MVP implementation plan](../review/plugin-explorer-mvp-implementation-plan-20261216.md)
 - [Plugin Explorer MVP decisions 2026-12-16](../review/plugin-explorer-mvp-decisions-20261216.md)
+- [PP-4 Slice 3 registry hint allowlist decision 2026-12-17](../review/plugin-explorer-mvp-slice3-registry-allowlist-20261217.md)
 - [Owner decisions recorded 2026-12-16](../review/owner-decisions-20261216.md)
 - [`SECURITY.md`](../../SECURITY.md)
 - [`DATA_MODEL.md`](../../DATA_MODEL.md)

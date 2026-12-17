@@ -66,10 +66,12 @@ mod windows_impl {
     const NT_STATUS_IO_REPARSE_TAG_NOT_HANDLED: u32 = 0xC000_0279;
     const NT_STATUS_REPARSE_POINT_NOT_RESOLVED: u32 = 0xC000_0280;
     const NT_STATUS_REPARSE_POINT_ENCOUNTERED: u32 = 0xC000_050B;
+    // Values from Windows SDK 10.0.26100 ntstatus.h.
     const NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING: u32 = 0xC000_CF01;
     const NT_STATUS_CLOUD_FILE_NOT_IN_SYNC: u32 = 0xC000_CF08;
-    const NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT: u32 = 0xC000_CF11;
-    const NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE: u32 = 0xC000_CF1D;
+    const NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE: u32 = 0xC000_CF11;
+    const NT_STATUS_CLOUD_FILE_PROVIDER_TERMINATED: u32 = 0xC000_CF1D;
+    const NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT: u32 = 0xC000_CF1F;
 
     const WINDOWS_EPOCH_OFFSET_100NS: i128 = 116_444_736_000_000_000;
 
@@ -263,8 +265,9 @@ mod windows_impl {
             NT_STATUS_FILE_IS_OFFLINE
             | NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING
             | NT_STATUS_CLOUD_FILE_NOT_IN_SYNC
-            | NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT
-            | NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE => Failure::Offline,
+            | NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE
+            | NT_STATUS_CLOUD_FILE_PROVIDER_TERMINATED
+            | NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT => Failure::Offline,
             NT_STATUS_REPARSE
             | NT_STATUS_REPARSE_POINT_ENCOUNTERED
             | NT_STATUS_IO_REPARSE_TAG_NOT_HANDLED
@@ -450,12 +453,15 @@ mod windows_impl {
                 0,
             )
         };
-        if status < 0 {
+        if status != 0 {
             if !raw.is_null() && raw != INVALID_HANDLE_VALUE {
                 // SAFETY: NtCreateFile returned a handle even on failure; close
                 // it through the same ownership wrapper.
                 drop(WinHandle(raw));
             }
+            // Include positive informational statuses such as STATUS_REPARSE
+            // (0x0000_0104) so they map to their fixed failure code instead of
+            // being mistaken for a successful open.
             return Err(map_nt_status(status));
         }
         if raw.is_null() || raw == INVALID_HANDLE_VALUE {
@@ -850,6 +856,13 @@ mod windows_impl {
                 map_nt_status(NT_STATUS_SHARING_VIOLATION as i32),
                 Failure::AccessDenied
             );
+            assert_eq!(NT_STATUS_IO_REPARSE_TAG_NOT_HANDLED, 0xC000_0279);
+            assert_eq!(NT_STATUS_REPARSE_POINT_NOT_RESOLVED, 0xC000_0280);
+            assert_eq!(NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING, 0xC000_CF01);
+            assert_eq!(NT_STATUS_CLOUD_FILE_NOT_IN_SYNC, 0xC000_CF08);
+            assert_eq!(NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE, 0xC000_CF11);
+            assert_eq!(NT_STATUS_CLOUD_FILE_PROVIDER_TERMINATED, 0xC000_CF1D);
+            assert_eq!(NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT, 0xC000_CF1F);
             for status in [
                 NT_STATUS_REPARSE,
                 NT_STATUS_REPARSE_POINT_ENCOUNTERED,
@@ -862,11 +875,16 @@ mod windows_impl {
                 NT_STATUS_FILE_IS_OFFLINE,
                 NT_STATUS_CLOUD_FILE_PROVIDER_NOT_RUNNING,
                 NT_STATUS_CLOUD_FILE_NOT_IN_SYNC,
-                NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT,
                 NT_STATUS_CLOUD_FILE_NETWORK_UNAVAILABLE,
+                NT_STATUS_CLOUD_FILE_PROVIDER_TERMINATED,
+                NT_STATUS_CLOUD_FILE_REQUEST_TIMEOUT,
             ] {
                 assert_eq!(map_nt_status(status as i32), Failure::Offline);
             }
+            // Real open-path reparse refusal is exercised by the synthetic
+            // junction/sidecar tests in tests/windows_sources.rs; this direct
+            // mapping check covers the positive STATUS_REPARSE informational
+            // status that NtCreateFile can return outside OPEN_REPARSE_POINT.
         }
     }
 }

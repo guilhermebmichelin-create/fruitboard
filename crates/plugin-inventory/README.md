@@ -93,19 +93,23 @@ personal folders or registry values. The concrete Windows ports are:
 ### Registry hint allowlist verification record
 
 Per the design's "accept only verified allowlisted keys" rule, Slice 3 records
-the exact registry surface and its verification basis here:
+the exact registry surface and its verification basis in the formal
+[PP-4 Slice 3 registry hint allowlist decision record](../../docs/review/plugin-explorer-mvp-slice3-registry-allowlist-20261217.md).
+The summary table is:
 
 | Hint | Hive/key | Value or layout | View(s) | Basis and decision |
 | --- | --- | --- | --- | --- |
-| VST2 default path | `Software\VST` | `VSTPluginsPath` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Named with both local-machine views in design section 3.2; accept `REG_SZ`/bounded `REG_EXPAND_SZ` only, validate as a local path. |
-| FL Studio shared search paths | `Software\Image-Line\Shared\Plugin search paths` | Direct string values, or direct numeric child subkeys with default string values; the fixed `List` child is also checked for its string values or numeric child subkeys | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 lists the shared key and warns that layouts vary across versions. Public FL Studio usage references document numbered search-path entries and the `List` layout (for example Image-Line forum threads 188965/228025 and community `Plugin search paths\List` registry documentation). Decision: enumerate only the fixed parent key and fixed `List` child, at most one numeric subkey level, with fixed entry/count bounds; never recurse through other subkeys or guess unrecognized layouts. |
-| FL Studio install path | `Software\Image-Line\Shared\Paths` | `Install path` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 requires `%FLPath%` to resolve only from a separately allowlisted verified FL Studio path value. Public FL Studio integration notes document `Shared\Paths` → `Install path` as the install directory (for example the LYNX-SHARE `FL_INTEGRATION.md` reference). Decision: substitute `%FLPath%` only from this value, bound expansion and revalidate as a local path; unresolved, invalid, or cyclic values become a fixed `SourceGap`, never a guessed folder. |
+| VST2 default path | `Software\VST` | `VSTPluginsPath` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Named with both local-machine views in design section 3.2 and the [Image-Line forum reference](https://forum.image-line.com/viewtopic.php?t=228025); accept `REG_SZ`/bounded `REG_EXPAND_SZ` only, validate as a local path. |
+| FL Studio shared search paths | `Software\Image-Line\Shared\Plugin search paths` | Direct string values, or direct numeric child subkeys with default string values; the fixed `List` child is also checked for its string values or numeric child subkeys | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 lists the shared key and warns that layouts vary across versions. Public references document numbered search-path entries and the `List` layout: [Image-Line forum 188965](https://forum.image-line.com/viewtopic.php?t=188965), [AudioSEX thread](https://audiosex.pro/threads/how-to-remove-unwanted-addresses.78091/), [The FLIPside forum](https://www.theflipsideforum.com/index.php?topic=30633.0), and [Image-Line forum 228025](https://forum.image-line.com/viewtopic.php?t=228025). Decision: enumerate only the fixed parent key and fixed `List` child, at most one numeric subkey level, with fixed entry/count bounds; never recurse through other subkeys or guess unrecognized layouts. |
+| FL Studio install path | `Software\Image-Line\Shared\Paths` | `Install path` string | HKCU current-user; HKLM explicit 32-bit and 64-bit | Design section 3.4 requires `%FLPath%` to resolve only from a separately allowlisted verified FL Studio path value. Public FL Studio integration notes identify `Shared\Paths` -> `Install path` as the install directory ([LYNX-SHARE `FL_INTEGRATION.md`](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/FL_INTEGRATION.md)). Decision: substitute `%FLPath%` only from this value, bound expansion and revalidate as a local path; unresolved, invalid, or cyclic values become a fixed `SourceGap`, never a guessed folder. |
 
 All registry tests use injected fixture ports only; no personal registry
 values, real user plugin folders, or binary plugin fixtures are read or
-committed. Unsupported value types are skipped and enumeration continues to the
-bounded end-of-values marker rather than treating the first non-string as the
-end of the list.
+committed. Synthesizing real HKCU/HKLM keys would require registry writes and
+reading personal registry values is out of bounds, so the formal record
+documents that limitation and the public verification basis. Unsupported value
+types are skipped and enumeration continues to the bounded end-of-values marker
+rather than treating the first non-string as the end of the list.
 
 ## Fixed value sets
 

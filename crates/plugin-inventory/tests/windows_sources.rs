@@ -829,3 +829,97 @@ fn large_directory_enumeration_reads_all_handle_relative_batches() {
     assert_eq!(report.counts().candidate_artifacts, 420);
     assert!(report.counts().visited_entries >= 420);
 }
+
+struct FlStudioRegistryFixture {
+    search_paths: Vec<RegistryValue>,
+    install_path: Option<RegistryValue>,
+}
+
+impl RegistryPort for FlStudioRegistryFixture {
+    fn read_vst2_path(
+        &mut self,
+        _hive: RegistryHive,
+        _view: RegistryView,
+    ) -> Result<Option<RegistryValue>, RegistryError> {
+        Ok(None)
+    }
+
+    fn read_fl_studio_search_paths(
+        &mut self,
+        hive: RegistryHive,
+        view: RegistryView,
+    ) -> Result<Vec<RegistryValue>, RegistryError> {
+        if hive == RegistryHive::CurrentUser && view == RegistryView::Default {
+            Ok(self.search_paths.clone())
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    fn read_fl_studio_install_path(
+        &mut self,
+        hive: RegistryHive,
+        view: RegistryView,
+    ) -> Result<Option<RegistryValue>, RegistryError> {
+        if hive == RegistryHive::CurrentUser && view == RegistryView::Default {
+            Ok(self.install_path.clone())
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+#[test]
+fn fl_studio_registry_fixture_resolves_placeholder_and_scans_synthetic_roots() {
+    let tree = TempTree::new("fl-registry-fixture");
+    tree.file(r"FlRoot\Plugins\Synth.dll", b"");
+    tree.file(r"FlDirect\Legacy.clap", b"");
+    let fl_root = tree.path("FlRoot");
+    let fl_direct = tree.path("FlDirect");
+    let mut registry = FlStudioRegistryFixture {
+        search_paths: vec![
+            RegistryValue::new(
+                fl_direct
+                    .to_str()
+                    .expect("synthetic UTF-8 fixture root")
+                    .to_owned(),
+                false,
+            ),
+            RegistryValue::new(r"%FLPath%\Plugins", false),
+        ],
+        install_path: Some(RegistryValue::new(
+            fl_root
+                .to_str()
+                .expect("synthetic UTF-8 fixture root")
+                .to_owned(),
+            false,
+        )),
+    };
+    let resolved = resolve_sources(
+        &mut MapKnownFolders {
+            paths: BTreeMap::new(),
+        },
+        &mut registry,
+        &mut EmptyEnvironment,
+        &InventoryBudgets::default(),
+    )
+    .expect("valid budget");
+    assert!(!resolved.has_gaps());
+    assert_eq!(resolved.roots().len(), 2);
+    assert!(
+        resolved
+            .roots()
+            .iter()
+            .all(|root| root.source_kind() == RootSourceKind::FlStudioRegistry)
+    );
+    let report = discover_roots(resolved.roots());
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    let synth = artifact_by_path(&report, "Synth.dll");
+    assert_eq!(synth.source_kind(), RootSourceKind::FlStudioRegistry);
+    assert_eq!(synth.format(), PluginFormat::Vst2);
+    assert_eq!(synth.verification(), Verification::FilenameOnly);
+    let legacy = artifact_by_path(&report, "Legacy.clap");
+    assert_eq!(legacy.source_kind(), RootSourceKind::FlStudioRegistry);
+    assert_eq!(legacy.format(), PluginFormat::Clap);
+    assert_eq!(legacy.verification(), Verification::FilenameOnly);
+}
