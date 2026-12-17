@@ -1,9 +1,10 @@
-//! Platform-independent installed-plugin inventory policy (PP-4 Slice 2).
+//! Installed-plugin inventory policy and gated Windows read-only source
+//! adapter (PP-4 Slices 2-3).
 //!
 //! This crate owns the fixed inventory vocabulary, budgets, injected ports,
-//! bounded metadata-only traversal, and bounded JSON5 `moduleinfo.json`
-//! parsing. It has no OS, filesystem, registry, environment, storage, IPC,
-//! command, network, process, or UI activation.
+//! bounded metadata-only traversal, bounded JSON5 `moduleinfo.json` parsing,
+//! and the Windows source adapter behind those ports. The adapter stays
+//! inactive in application storage, commands, and UI.
 //!
 //! Security boundary:
 //! - Candidate `.vst3`, `.dll`, and `.clap` files/bundles are never opened for
@@ -16,11 +17,13 @@
 //!   no partial artifacts.
 //! - Metadata and paths are untrusted and device-local. Renderer payloads and
 //!   diagnostics in later slices must stay path-free and use fixed codes.
-#![forbid(unsafe_code)]
+#![cfg_attr(not(windows), forbid(unsafe_code))]
+#![cfg_attr(windows, deny(unsafe_code))]
 
 mod budgets;
 mod model;
 mod moduleinfo;
+pub mod native;
 mod normalize;
 mod ports;
 mod traversal;

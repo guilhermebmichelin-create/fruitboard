@@ -1,26 +1,30 @@
-# Installed-plugin inventory policy
+# Installed-plugin inventory policy and Windows adapter
 
-PP-4 Slice 2 implementation (plan
+PP-4 Slice 2 and Slice 3 implementation (plan
 [`docs/review/plugin-explorer-mvp-implementation-plan-20261216.md`](../../docs/review/plugin-explorer-mvp-implementation-plan-20261216.md),
 design
 [`docs/review/installed-plugin-inventory-design-20261216.md`](../../docs/review/installed-plugin-inventory-design-20261216.md)).
-This crate is the platform-independent policy for a read-only,
-metadata-only inventory of installed VST2, VST3, and CLAP plugins. The
-prerequisite Slice 1 records are
+This crate contains the platform-independent policy for a read-only,
+metadata-only inventory of installed VST2, VST3, and CLAP plugins and the
+Windows read-only source adapter behind its injected ports. The prerequisite
+Slice 1 records are
 [ADR-010](../../docs/adr/010-installed-plugin-inventory-boundary.md) and the
 [ten delegated decisions](../../docs/review/plugin-explorer-mvp-decisions-20261216.md).
 
-**Inactive boundary.** This slice adds no OS adapter, filesystem/registry
-access, storage schema, native command, sync projection, telemetry, or UI.
-Default application builds do not link or activate this crate. The Windows
-source adapter is Slice 3; storage/query indexes are Slice 4; commands are
-Slice 5; UI is Slice 6.
+**Inactive boundary.** The Windows adapter is compiled behind
+`cfg(windows)`, but this slice adds no storage schema, native command, sync
+projection, telemetry, or UI, and default desktop builds do not link or
+activate it. Storage/query indexes are Slice 4; commands are Slice 5; UI is
+Slice 6. Non-Windows builds expose the fixed unavailable adapter and keep the
+portable dependency set empty.
 
 ## Security boundary
 
 - Candidate `.vst3`, `.dll`, and `.clap` files/bundles are never opened for
   content, loaded, validated, or executed. The package has no dynamic-loading,
-  process, shell, network, or write API and no third-party dependencies.
+  process, shell, network, registry-write, elevation, or write API. Portable
+  builds have no third-party dependencies; Windows builds add only the
+  target-gated, exact-pinned `windows-sys` crate with narrow features.
 - The only content reads in the contract are the two allowlisted VST3 sidecar
   paths beneath an already-opened VST3 bundle handle:
   `Contents\Resources\moduleinfo.json` (preferred) and
@@ -44,6 +48,42 @@ Slice 5; UI is Slice 6.
 - Paths, file identities, and raw metadata stay in native policy/storage.
   `RootPath`, `RootSpec`, `FileIdentity`, and `ArtifactObservation` redact
   sensitive fields in `Debug`. No production source logs.
+
+## Windows source adapter (Slice 3)
+
+`native::resolve_sources` resolves standard, registry-hinted, and
+`CLAP_PATH` roots through injected Known Folder, registry, and environment
+ports, so deterministic unit tests run on every platform without reading
+personal folders or registry values. The concrete Windows ports are:
+
+- Known Folder resolution with `SHGetKnownFolderPath` and
+  `KF_FLAG_DONT_VERIFY` for the user common-program-files base, global common
+  files (64-bit and 32-bit bases), Program Files, and Program Files (x86) bases.
+  VST3, VST2, and CLAP standard roots are built from those bases in the design
+  table order; missing optional bases are normal absence.
+- Read-only allowlisted registry hints: the current-user view plus explicit
+  32-bit and 64-bit local-machine views for the VST2 `VSTPluginsPath` value and
+  the FL Studio shared plugin-search-path list. Redirected registry paths are
+  never hard-coded. Only `REG_SZ` and bounded `REG_EXPAND_SZ` values are
+  accepted; `%FLPath%` resolves only from the allowlisted FL Studio install
+  path value. Invalid or unresolved values become fixed `SourceGap` codes, not
+  roots or diagnostic text.
+- `CLAP_PATH` is parsed with the same bounded semicolon-separated local-path
+  validator; malformed entries reject the list without partial roots.
+- `WindowsInventoryPort` opens validated roots read-only, traverses with
+  handle-relative `NtCreateFile`/directory-handle metadata, and reports opened
+  file identity from `GetFileInformationByHandleEx`. Traversal refuses reparse,
+  offline, and recall entries, deduplicates roots by opened directory identity,
+  and never hydrates or writes anything. Sidecar reads use only
+  `Contents\Resources\moduleinfo.json` or `Contents\moduleinfo.json` beneath an
+  opened `.vst3` bundle handle; each sidecar path component is checked for
+  reparse/recall/offline flags, the sidecar is pre-checked and rechecked for
+  identity/size after open, and its bytes are read only under the 256 KiB bound.
+- `src/native.rs` contains only injected-port resolution and fixed outcome
+  mapping. No paths, filenames, registry values, plugin metadata, file
+  identities, or raw OS errors leave the adapter; only fixed reason codes and
+  bounded observations do. `NativeAdapterError` is a fixed unavailable/invalid
+  budget vocabulary on non-Windows builds.
 
 ## Fixed value sets
 
@@ -148,8 +188,16 @@ cargo test -p fruitboard-plugin-inventory --locked
 ```
 
 Unit tests in `src/tests.rs` use an in-memory fake `InventoryPort` and fake
-cancellation/monotonic clocks only. Boundary tests in `tests/policy.rs` scan the
-crate sources and manifest to prove no binary-open, dynamic-loading, process,
-shell, network, or write API is exposed and that fixtures are synthetic
-metadata-only text. No real user plugin folders, registry values, or plugin
-binaries are used or committed.
+cancellation/monotonic clocks only. `src/native/tests.rs` uses injected
+Known Folder, registry, environment, and inventory ports for deterministic
+resolution, bounds, fixed-reason, and sidecar-race tests.
+`tests/windows_sources.rs` creates temporary synthetic directory trees under
+the test temp directory and uses injected Known Folder ports (never personal
+registry values); synthetic `.dll`/`.clap`/`.vst3` files are zero-byte or text
+metadata-only fixtures and are never opened for content, including while held
+exclusively by the test. Boundary tests in `tests/policy.rs` scan the crate
+sources and manifest to prove no binary-open, dynamic-loading, process, shell,
+network, registry-write, elevation, or write API is exposed, that only the two
+allowlisted sidecar paths are opened beneath a bundle handle, and that
+fixtures are synthetic metadata-only text. No real user plugin folders,
+registry values, or plugin binaries are used or committed.
