@@ -48,6 +48,7 @@ import {
   normalizeBoardTag,
   progressSegments,
   PROJECT_NOTE_BODY_MAX_LENGTH,
+  PROJECT_NOTE_DOCUMENT_VERSION,
   PROJECT_NOTE_TITLE_MAX_LENGTH,
   sortBoardProjects,
   type BoardAdapter,
@@ -68,7 +69,13 @@ import {
   type ProjectNote,
 } from "./contracts";
 import { ProjectNoteHistoryPanel } from "./ProjectNoteHistory";
+import { ProjectNoteBodyPreview } from "./ProjectNotePreview";
 import { formatProjectNoteDate, isClearedProjectNote } from "./projectNote";
+import {
+  prefixNoteLines,
+  wrapNoteSelection,
+  type NoteTextEdit,
+} from "./projectNoteFormat";
 import { ProjectTaskChecklist } from "./ProjectTaskChecklist";
 import type { TimelineReader } from "./timeline";
 import { TimelineSection } from "./TimelineSection";
@@ -2223,9 +2230,12 @@ function NoteLatestPreview({
             <bdi>{note.title.trim() === "" ? "untitled note" : note.title}</bdi>
           </p>
           {note.body.trim() !== "" && (
-            <p className="note-history__body">
-              <bdi>{note.body}</bdi>
-            </p>
+            <div className="note-history__body">
+              <ProjectNoteBodyPreview
+                body={note.body}
+                documentVersion={note.documentVersion}
+              />
+            </div>
           )}
         </>
       )}
@@ -2260,6 +2270,82 @@ function ProjectNoteEditor({
   useLayoutEffect(() => {
     latestDraft.current = { savedNote, title, body };
   });
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingSelection = useRef<{
+    readonly start: number;
+    readonly end: number;
+  } | null>(null);
+  const [formatStatus, setFormatStatus] = useState({
+    message: "",
+    sequence: 0,
+  });
+  const [previewOpen, setPreviewOpen] = useState(false);
+  useLayoutEffect(() => {
+    const pending = pendingSelection.current;
+    if (pending !== null && bodyRef.current !== null) {
+      bodyRef.current.focus();
+      bodyRef.current.setSelectionRange(pending.start, pending.end);
+      pendingSelection.current = null;
+    }
+  });
+
+  const applyBodyEdit = (edit: NoteTextEdit, message: string) => {
+    setBody(edit.text);
+    pendingSelection.current = {
+      start: edit.selectionStart,
+      end: edit.selectionEnd,
+    };
+    // A fresh object re-renders even when the action text repeats, so the
+    // pending focus/selection is always applied back to the textarea.
+    setFormatStatus((current) => ({
+      message,
+      sequence: current.sequence + 1,
+    }));
+  };
+
+  const currentSelection = (): {
+    readonly start: number;
+    readonly end: number;
+  } => {
+    const textarea = bodyRef.current;
+    return {
+      start: textarea?.selectionStart ?? body.length,
+      end: textarea?.selectionEnd ?? body.length,
+    };
+  };
+
+  const applyWrap = (marker: "**" | "*", placeholder: string) => {
+    const { start, end } = currentSelection();
+    applyBodyEdit(
+      wrapNoteSelection(body, start, end, marker, placeholder),
+      marker === "**" ? "bold applied." : "italic applied.",
+    );
+  };
+
+  const applyPrefix = (
+    kind: "heading" | "bullet" | "numbered",
+    message: string,
+  ) => {
+    const { start, end } = currentSelection();
+    applyBodyEdit(prefixNoteLines(body, start, end, kind), message);
+  };
+
+  const onBodyKeyDown = (event: {
+    readonly key: string;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    preventDefault(): void;
+  }) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "b") {
+      event.preventDefault();
+      applyWrap("**", "bold text");
+    } else if (key === "i") {
+      event.preventDefault();
+      applyWrap("*", "italic text");
+    }
+  };
 
   const applyLoadedNote = (note: ProjectNote) => {
     setSavedNote(note);
@@ -2329,6 +2415,8 @@ function ProjectNoteEditor({
     savedNote === null ? null : formatProjectNoteDate(savedNote.updatedAtMs);
   const titleId = `board-note-title-${project.locationId}`;
   const bodyId = `board-note-body-${project.locationId}`;
+  const formatHelpId = `board-note-format-help-${project.locationId}`;
+  const previewId = `board-note-preview-${project.locationId}`;
   const historyId = `board-note-history-${project.locationId}`;
   const cleared = savedNote !== null && isClearedProjectNote(savedNote);
 
@@ -2373,14 +2461,90 @@ function ProjectNoteEditor({
             <label className="index-field" htmlFor={bodyId}>
               <span>note body</span>
               <textarea
+                aria-describedby={formatHelpId}
                 id={bodyId}
                 maxLength={PROJECT_NOTE_BODY_MAX_LENGTH}
                 placeholder="bassline ideas, references, next steps"
+                ref={bodyRef}
                 rows={5}
                 value={body}
                 onChange={(event) => setBody(event.target.value)}
+                onKeyDown={onBodyKeyDown}
               />
             </label>
+            <div
+              aria-label="note formatting"
+              className="board-note-toolbar"
+              role="toolbar"
+            >
+              <button
+                className="board-clear"
+                type="button"
+                onClick={() => applyPrefix("heading", "heading applied.")}
+              >
+                heading
+              </button>
+              <button
+                aria-keyshortcuts="Control+B Meta+B"
+                className="board-clear"
+                type="button"
+                onClick={() => applyWrap("**", "bold text")}
+              >
+                bold
+              </button>
+              <button
+                aria-keyshortcuts="Control+I Meta+I"
+                className="board-clear"
+                type="button"
+                onClick={() => applyWrap("*", "italic text")}
+              >
+                italic
+              </button>
+              <button
+                className="board-clear"
+                type="button"
+                onClick={() => applyPrefix("bullet", "bullet list applied.")}
+              >
+                bullet list
+              </button>
+              <button
+                className="board-clear"
+                type="button"
+                onClick={() =>
+                  applyPrefix("numbered", "numbered list applied.")
+                }
+              >
+                numbered list
+              </button>
+            </div>
+            <p className="board-hint" id={formatHelpId}>
+              formatting: ## heading, **bold**, *italic*, - bullet list, 1.
+              numbered list. other symbols show as typed.
+            </p>
+            <p aria-atomic="true" className="board-hint" role="status">
+              {formatStatus.message}
+            </p>
+            <button
+              aria-controls={previewOpen ? previewId : undefined}
+              aria-pressed={previewOpen}
+              className="library-button library-button--secondary"
+              type="button"
+              onClick={() => setPreviewOpen((open) => !open)}
+            >
+              preview
+            </button>
+            {previewOpen && (
+              <div aria-label="formatted preview" id={previewId} role="group">
+                {body.trim() === "" ? (
+                  <p className="board-hint">nothing to preview.</p>
+                ) : (
+                  <ProjectNoteBodyPreview
+                    body={body}
+                    documentVersion={PROJECT_NOTE_DOCUMENT_VERSION}
+                  />
+                )}
+              </div>
+            )}
             {cleared && (
               <p className="board-hint">
                 this note is cleared. earlier versions stay in history.

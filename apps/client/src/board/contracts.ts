@@ -214,9 +214,15 @@ export interface BoardData {
   readonly freshness: BoardFreshness;
 }
 
-/** Bounds mirror the storage writer and the desktop command (migration 014). */
+/**
+ * Bounds mirror the storage writer and the desktop command (migrations
+ * 014 and 028). The v2 stored body holds Markdown-subset source text;
+ * 40,000 guarantees every 20,000-character v1 body escapes losslessly.
+ */
 export const PROJECT_NOTE_TITLE_MAX_LENGTH = 200;
-export const PROJECT_NOTE_BODY_MAX_LENGTH = 20_000;
+export const PROJECT_NOTE_BODY_MAX_LENGTH = 40_000;
+/** Current note document version (migration 028); v1 stays readable. */
+export const PROJECT_NOTE_DOCUMENT_VERSION = 2;
 /**
  * Per-read page ceiling for note revision history (migration 026). This is
  * never a cap on accessible history: older pages stay reachable through
@@ -557,6 +563,10 @@ const isNoteBody = (value: unknown): value is string =>
   value.length <= PROJECT_NOTE_BODY_MAX_LENGTH &&
   !value.includes("\0");
 
+/** Document versions 1 (plain text) and 2 (Markdown subset) are readable. */
+const isNoteDocumentVersion = (value: unknown): value is 1 | 2 =>
+  value === 1 || value === 2;
+
 export function parseProjectNote(value: unknown): ProjectNote {
   if (!isRecord(value)) throw new BoardAdapterError("internal");
   const projectFileId = value["projectFileId"];
@@ -570,7 +580,7 @@ export function parseProjectNote(value: unknown): ProjectNote {
     !isNoteTitle(title) ||
     !isNoteBody(body) ||
     !isSafeNonNegativeInteger(revisionNumber) ||
-    documentVersion !== 1 ||
+    !isNoteDocumentVersion(documentVersion) ||
     (updatedAtMs !== null && !isSafeNonNegativeInteger(updatedAtMs)) ||
     (revisionNumber === 0 && updatedAtMs !== null) ||
     (revisionNumber > 0 && updatedAtMs === null)
@@ -605,7 +615,7 @@ export function parseProjectNoteRevision(value: unknown): ProjectNoteRevision {
     revisionNumber < 1 ||
     !isNoteTitle(title) ||
     !isNoteBody(body) ||
-    documentVersion !== 1 ||
+    !isNoteDocumentVersion(documentVersion) ||
     !isSafeNonNegativeInteger(createdAtMs)
   ) {
     throw new BoardAdapterError("internal");

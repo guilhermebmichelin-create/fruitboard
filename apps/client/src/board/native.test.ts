@@ -416,10 +416,10 @@ describe("createNativeBoardAdapter", () => {
     const note = {
       projectFileId: "file-1",
       title: "Bassline ideas",
-      body: "Second bar needs a shorter tail.",
+      body: "## Mix\n**Second bar** needs a shorter tail.",
       updatedAtMs: 1_700_000_000_000,
       revisionNumber: 1,
-      documentVersion: 1,
+      documentVersion: 2,
     };
     const invoke = vi.fn().mockResolvedValue({
       status: "ok",
@@ -557,7 +557,7 @@ describe("createNativeBoardAdapter", () => {
       code: "internal",
     });
     await expect(
-      adapter.setProjectNote("file-1", "", "x".repeat(20_001), 0),
+      adapter.setProjectNote("file-1", "", "x".repeat(40_001), 0),
     ).rejects.toMatchObject({ code: "internal" });
     await expect(
       adapter.setProjectNote("file-1", "Title", "Body", -1),
@@ -605,7 +605,7 @@ describe("createNativeBoardAdapter", () => {
       },
       {
         note,
-        revisions: [{ ...revision, documentVersion: 2 }],
+        revisions: [{ ...revision, documentVersion: 3 }],
         totalRevisions: 1,
         hasMore: false,
         nextBeforeRevision: null,

@@ -149,11 +149,19 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     },
     // Numbered 027: live origin/main held 001-024 and open PR #567 held 025,
     // open PR #566 held 026 when this slice was prepared on 2026-12-17; see
-    // the header of 027_plugin_inventory.sql. It stays last positionally
-    // after 024 until those predecessor migrations land.
+    // the header of 027_plugin_inventory.sql. It landed via #570 as ledger
+    // version 27 after 025 and 026.
     Migration {
         name: "027_plugin_inventory",
         sql: include_str!("../migrations/027_plugin_inventory.sql"),
+    },
+    // Numbered 028: live origin/main held 001-027 after #570 landed (PR #570
+    // had claimed 027 while this slice was prepared), so this rich-formatting
+    // migration uses 028 and never collides with 027; see the header of
+    // 028_project_note_rich_format.sql. It is ledger version 28 after 027.
+    Migration {
+        name: "028_project_note_rich_format",
+        sql: include_str!("../migrations/028_project_note_rich_format.sql"),
     },
 ];
 

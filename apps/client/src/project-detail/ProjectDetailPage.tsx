@@ -18,6 +18,7 @@ import {
   type ProjectNote,
 } from "../board/contracts";
 import { ProjectNoteHistoryPanel } from "../board/ProjectNoteHistory";
+import { ProjectNoteBodyPreview } from "../board/ProjectNotePreview";
 import {
   formatProjectNoteDate,
   isClearedProjectNote,
@@ -1346,9 +1347,12 @@ function MetadataSection({
                   manual
                 </span>
                 {note.body.trim() !== "" && (
-                  <p className="project-detail-note">
-                    <bdi>{note.body}</bdi>
-                  </p>
+                  <div className="project-detail-note">
+                    <ProjectNoteBodyPreview
+                      body={note.body}
+                      documentVersion={note.documentVersion}
+                    />
+                  </div>
                 )}
               </>
             )}

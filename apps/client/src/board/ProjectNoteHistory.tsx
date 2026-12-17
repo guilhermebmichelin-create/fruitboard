@@ -5,6 +5,7 @@ import type {
   ProjectNoteRevision,
 } from "./contracts";
 import { formatProjectNoteDate, isClearedProjectNote } from "./projectNote";
+import { ProjectNoteBodyPreview } from "./ProjectNotePreview";
 
 function getErrorCode(error: unknown): string {
   if (
@@ -52,9 +53,12 @@ function NoteStatePreview({
             <bdi>{note.title.trim() === "" ? "untitled note" : note.title}</bdi>
           </p>
           {note.body.trim() !== "" && (
-            <p className="note-history__body">
-              <bdi>{note.body}</bdi>
-            </p>
+            <div className="note-history__body">
+              <ProjectNoteBodyPreview
+                body={note.body}
+                documentVersion={note.documentVersion}
+              />
+            </div>
           )}
         </>
       )}
@@ -299,9 +303,12 @@ export function ProjectNoteHistoryPanel({
               {selectedRevision.body.trim() === "" ? (
                 <p className="board-hint">no body text.</p>
               ) : (
-                <p className="note-history__body">
-                  <bdi>{selectedRevision.body}</bdi>
-                </p>
+                <div className="note-history__body">
+                  <ProjectNoteBodyPreview
+                    body={selectedRevision.body}
+                    documentVersion={selectedRevision.documentVersion}
+                  />
+                </div>
               )}
               <button
                 className="library-button library-button--primary"
