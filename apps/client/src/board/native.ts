@@ -50,6 +50,10 @@ export const GET_JOURNAL_COMMAND = "get_journal";
 export const CREATE_JOURNAL_ENTRY_COMMAND = "create_journal_entry";
 export const UPDATE_JOURNAL_ENTRY_COMMAND = "update_journal_entry";
 export const GET_JOURNAL_HISTORY_COMMAND = "get_journal_history";
+export const DELETE_JOURNAL_ENTRY_COMMAND = "delete_journal_entry";
+export const RESTORE_JOURNAL_ENTRY_COMMAND = "restore_journal_entry";
+export const PURGE_JOURNAL_ENTRY_COMMAND = "purge_journal_entry";
+export const REMOVE_JOURNAL_REVISION_COMMAND = "remove_journal_revision";
 export const LIST_PROJECT_TASKS_COMMAND = "list_project_tasks";
 export const ADD_PROJECT_TASK_COMMAND = "add_project_task";
 export const UPDATE_PROJECT_TASK_COMMAND = "update_project_task";
@@ -362,6 +366,91 @@ export function createNativeBoardAdapter(
           },
         },
         parseJournalHistory,
+      );
+    },
+    async deleteJournalEntry(entryId: string): Promise<JournalEntry> {
+      if (entryId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        DELETE_JOURNAL_ENTRY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            entryId,
+          },
+        },
+        parseJournalEntry,
+      );
+    },
+    async restoreJournalEntry(entryId: string): Promise<JournalEntry> {
+      if (entryId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        RESTORE_JOURNAL_ENTRY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            entryId,
+          },
+        },
+        parseJournalEntry,
+      );
+    },
+    async purgeJournalEntry(entryId: string): Promise<string> {
+      if (entryId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        PURGE_JOURNAL_ENTRY_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            entryId,
+          },
+        },
+        (data: unknown) => {
+          if (
+            typeof data !== "object" ||
+            data === null ||
+            (data as Record<string, unknown>)["entryId"] !== entryId
+          ) {
+            throw new LibraryAdapterError("internal");
+          }
+          return entryId;
+        },
+      );
+    },
+    async removeJournalRevision(
+      entryId: string,
+      revisionId: string,
+    ): Promise<string> {
+      if (entryId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      if (revisionId === "") {
+        throw new LibraryAdapterError("not_found");
+      }
+      return execute(
+        REMOVE_JOURNAL_REVISION_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            entryId,
+            revisionId,
+          },
+        },
+        (data: unknown) => {
+          if (
+            typeof data !== "object" ||
+            data === null ||
+            (data as Record<string, unknown>)["revisionId"] !== revisionId
+          ) {
+            throw new LibraryAdapterError("internal");
+          }
+          return revisionId;
+        },
       );
     },
 

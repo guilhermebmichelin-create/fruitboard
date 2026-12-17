@@ -20,7 +20,8 @@ annotates; it does not rewrite the schema below.
   counts kept separate from active totals. Archive is a reversible flag,
   distinct from disposition (`normal`/`abandoned`/`deprecated`, BW-2) and
   from the protected built-in Finalized stage (BW-3).
-- Journal (LP-5): entries can be deleted; revision history is kept for the
+- Journal (LP-5): entries can be deleted/moved to history and restored;
+  revision history is kept for the
   user and can also be deleted from history.
 - Releases (RL-2a/RL-2b/RL-2c/RL-5/RL-6/RL-8): first slice is title plus
   kind only; notes are plain text with a stated v1 bound (bound value
@@ -120,8 +121,8 @@ was prepared.
 | `workflow_stage`              | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                                                                                    | Device-local workflow configuration                                              |
 | `project_board_state`         | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts                                                                    | Device-local manual project state                                                |
 | `project_note`                | One user-authored note per `project_file_id`: bounded plain-text heading and body, derived plain text, document version 1, `updated_at_ms`                                                                                                                                                                                                                                       | Device-local user-authored note (sync classification is deferred to Phase 12)    |
-| `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time                                                                                                                                                                                                | Device-local user-authored journal (sync classification is deferred to Phase 12) |
-| `journal_entry_revision`      | One preserved version per entry edit (revision 1 is the creation), ordered by revision number; cascades with the entry                                                                                                                                                                                                                                                           | Device-local journal revision history                                            |
+| `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time, nullable `deleted_at_ms` tombstone (NULL active, timestamp while in history; migration 025)                                                                                                   | Device-local user-authored journal (sync classification deferred to Phase 12)    |
+| `journal_entry_revision`      | One preserved version per entry edit (revision 1 is creation), ordered by revision number; older revisions removable individually without renumbering, current revision not; cascades with entry/purge                                                                                                                                                                           | Device-local journal revision history                                            |
 | `project_task`                | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                                                                                | Device-local manual project state                                                |
 | `tag`                         | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`            | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                                                                                       | Device-local manual join                                                         |
@@ -399,35 +400,74 @@ revision. Document v1 is plain text only, so the v1 sanitization rule is
 "bounded plain text without NUL, never blank"; nothing is rendered as HTML or
 markup, and the client renders values as text.
 
+Migration 025 (file-numbered 025, verified free against live `main` and open
+PRs; the sibling project-note revisions slice reserves 026) adds the nullable
+`deleted_at_ms` tombstone plus the `journal_entry_project_deleted_occurred`
+index for the two-stage deletion flow (NQ-10, option J3). Stage 1 stamps
+`deleted_at_ms`: the entry and all its revisions leave the active list, active
+totals, and merged Project Detail timeline, and wait in a separate journal
+history section where it can be restored until purge. Restore clears only the
+tombstone, preserving the journal date, body, timestamps, and every retained
+revision. From an entry's revision history an individual older revision can be
+removed without renumbering the remaining revisions or changing the current
+snapshot; the latest/current revision cannot be removed individually. To
+remove the last saved text, a deleted entry can be purged together with all
+remaining revisions. **Deletion and both history removals affect only the
+active database with no UI undo; they do not erase earlier schema backups.**
+Earlier `.backup.db` copies stay intact, and restoring a pre-deletion backup
+can bring removed text (including purged entries and removed revisions) back.
+Deleting the underlying file row still cascades entries and their revisions.
+No journal action (create, edit, delete, history removal, or restore) emits an
+`activity_event` row, so no deleted text enters immutable activity history.
+
 `Database::create_journal_entry` inserts the entry with revision 1 in one
-IMMEDIATE transaction; `list_journal_entries` returns the per-project list
-ordered by journal timestamp (then entry ID) with an exact total and a 500-row
-v1 read bound; `update_journal_entry` appends the next revision and advances
-only `updated_at_ms`, leaving `created_at_ms` untouched; and
-`journal_history` returns the entry with every revision oldest-first, so the
-latest revision always matches the entry row. Saving the identical timestamp
-and body is a no-op that appends nothing. Unknown files and unknown entries
-are `NotFound`; oversize, NUL, blank, or negative-stamp writes are `Conflict`.
-Rescans publish the same `project_file` row and never write these tables, so
-entries survive rescans and restarts; deleting the file row cascades its
-entries and their revisions.
+IMMEDIATE transaction; `list_journal_entries` returns active entries ordered
+by journal timestamp (then entry ID, exact active total, 500-row read bound)
+together with a separately bounded deleted section ordered newest tombstone
+first (exact deleted total, 500-row read bound); `update_journal_entry`
+appends the next revision and advances only `updated_at_ms`, leaving
+`created_at_ms` untouched, and rejects edits to deleted entries with
+`Conflict`; `journal_history` returns either active or deleted entries with
+their revisions oldest-first, so the latest revision always matches the entry
+row. `delete_journal_entry` moves an active entry to history (`NotFound` when
+missing, `Conflict` when already deleted or given a negative stamp);
+`restore_journal_entry` returns a deleted entry to the active journal
+(`Conflict` when already active); `purge_journal_entry` removes a deleted
+entry and every remaining revision (`Conflict` for an active entry);
+`remove_journal_revision` deletes one older revision without renumbering
+(`NotFound` for unknown entry/revision, `Conflict` for the current revision).
+Saving the identical timestamp and body is a no-op that appends nothing.
+Unknown files and unknown entries are `NotFound`; oversize, NUL, blank, or
+negative-stamp writes are `Conflict`. Rescans publish the same `project_file`
+row and never write these tables, so active and deleted entries survive
+rescans and restarts.
 
 The desktop journal surface exposes exactly `get_journal`,
-`create_journal_entry`, `update_journal_entry`, and `get_journal_history`
-(schema version 1, `deny_unknown_fields`, fixed diagnostics: unknown file is
-`not_found` with `unknown_board_project`, unknown entry is `not_found` with
-`unknown_journal_entry`, oversize or malformed input is `invalid_request`),
-permitted through `board.toml`. Each Board card has a keyboard-operable
-"Journal" toggle button (`aria-expanded`/`aria-controls`) opening an inline
-panel with the entry list, an add form (date plus body), per-entry editing,
-and on-demand revision history. States covered: loading, load-error with
-retry, empty journal, add/edit validation errors, save error (draft retained),
-and the bounded-list total. No new navigation was added.
+`create_journal_entry`, `update_journal_entry`, `get_journal_history`,
+`delete_journal_entry`, `restore_journal_entry`, `purge_journal_entry`, and
+`remove_journal_revision` (schema version 1, `deny_unknown_fields`, fixed
+diagnostics: unknown file is `not_found` with `unknown_board_project`, unknown
+entry/revision is `not_found` with `unknown_journal_entry`, journal state
+conflicts including editing a deleted entry are retryable `conflict` with
+`journal_entry_conflict`, oversize or malformed input is `invalid_request`),
+permitted through `board.toml` and the `main` capability. Each Board card has
+a keyboard-operable "Journal" toggle button (`aria-expanded`/`aria-controls`)
+opening an inline panel with the active entry list, a separate journal history
+section for deleted entries, an add form (date plus body), per-entry editing,
+on-demand revision history, two-step inline confirmation for deletion and each
+history removal (cancel focused first, cancel returns focus to its trigger,
+success focuses the next available entry or list heading, and a persistent
+live region announces success/failure with failed actions retryable), and
+restore available until purge with no timed undo. States covered: loading,
+load-error with retry, empty journal, saved entries, add/edit validation
+errors, save error (draft retained), delete/history confirmation, restore,
+history removal, purge, and bounded-list totals. No new navigation was added.
+User text stays out of logs, diagnostics, and path-bearing payloads.
 
-Deletion, FTS indexing of `plain_text`, sync classification, base-revision
-conflict detection, and rekeying to `project_id` remain deferred. Tasks and
-checklists, the semantic-activity timeline, and backup/recovery are separate
-Phase 5 items and are untouched.
+FTS indexing of `plain_text`, sync classification, base-revision conflict
+detection, and rekeying to `project_id` remain deferred. Tasks and checklists,
+the semantic-activity timeline, and backup/recovery are separate Phase 5 items
+and are untouched.
 
 ## Modeling principles
 
@@ -668,8 +708,8 @@ remain proposals
 - `updated_at_ms`; base-revision conflict detection is deferred until a
   second writer (sync/PWA) exists
 
-`journal_entry` — migration 015 ships the v1 subset below; tombstone,
-sync, and FTS behavior remain proposals
+`journal_entry` — migrations 015 and 025 ship the v1 subset below; sync and
+FTS behavior remain proposals
 
 - `project_file_id` (interim keying, as in `project_board_state`; becomes the
   logical `project_id` when the Phase 4 entity exists)
@@ -679,9 +719,17 @@ sync, and FTS behavior remain proposals
   derived `plain_text` copy for future search
 - `document_version` fixed to 1 (the sanitization schema version: v1 stores
   and renders text only)
+- `deleted_at_ms` nullable tombstone (migration 025): NULL while active, set
+  while the entry waits in the separate journal history section; restore
+  clears it and preserves the journal date and retained revisions; purge
+  removes the deleted entry and all remaining revisions together; deletion and
+  history removals affect the active database only with no UI undo, while
+  earlier schema backups stay intact and can restore removed text
 - `journal_entry_revision` preserves every version (revision 1 is the
   creation), ordered by revision number; saving identical content appends
-  nothing
+  nothing; older revisions can be removed individually without renumbering or
+  changing the current snapshot, while the current revision requires
+  deleting and purging the entry
 
 `task` — migration 016 ships the v1 subset below; category and revision
 history remain proposals

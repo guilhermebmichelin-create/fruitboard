@@ -139,6 +139,10 @@ export function createFakeBoardAdapter(
     readonly createJournalEntry: number;
     readonly updateJournalEntry: number;
     readonly getJournalHistory: number;
+    readonly deleteJournalEntry: number;
+    readonly restoreJournalEntry: number;
+    readonly purgeJournalEntry: number;
+    readonly removeJournalRevision: number;
     readonly listProjectTasks: number;
     readonly addProjectTask: number;
     readonly updateProjectTask: number;
@@ -220,6 +224,10 @@ export function createFakeBoardAdapter(
   let createJournalEntryCalls = 0;
   let updateJournalEntryCalls = 0;
   let getJournalHistoryCalls = 0;
+  let deleteJournalEntryCalls = 0;
+  let restoreJournalEntryCalls = 0;
+  let purgeJournalEntryCalls = 0;
+  let removeJournalRevisionCalls = 0;
   let getTimelineCalls = 0;
   let scanListener: (() => void) | null = null;
   let journalSequence = 0;
@@ -342,6 +350,18 @@ export function createFakeBoardAdapter(
       },
       get getJournalHistory() {
         return getJournalHistoryCalls;
+      },
+      get deleteJournalEntry() {
+        return deleteJournalEntryCalls;
+      },
+      get restoreJournalEntry() {
+        return restoreJournalEntryCalls;
+      },
+      get purgeJournalEntry() {
+        return purgeJournalEntryCalls;
+      },
+      get removeJournalRevision() {
+        return removeJournalRevisionCalls;
       },
       get listProjectTasks() {
         return listTasksCalls;
@@ -682,15 +702,32 @@ export function createFakeBoardAdapter(
         throw new LibraryAdapterError("not_found");
       }
       const entries = journalEntries
-        .filter((entry) => entry.projectFileId === projectFileId)
+        .filter(
+          (entry) =>
+            entry.projectFileId === projectFileId && entry.deletedAtMs === null,
+        )
         .sort(
           (a, b) => a.occurredAtMs - b.occurredAtMs || (a.id < b.id ? -1 : 1),
+        )
+        .map((entry) => ({ ...entry }));
+      const deletedEntries = journalEntries
+        .filter(
+          (entry) =>
+            entry.projectFileId === projectFileId && entry.deletedAtMs !== null,
+        )
+        .sort(
+          (a, b) =>
+            (b.deletedAtMs ?? 0) - (a.deletedAtMs ?? 0) ||
+            (a.id < b.id ? 1 : -1),
         )
         .map((entry) => ({ ...entry }));
       return {
         entries,
         totalEntries: entries.length,
         truncated: false,
+        deletedEntries,
+        deletedTotalEntries: deletedEntries.length,
+        deletedTruncated: false,
       };
     },
     async createJournalEntry(
@@ -722,6 +759,7 @@ export function createFakeBoardAdapter(
         body,
         createdAtMs: journalStamp,
         updatedAtMs: journalStamp,
+        deletedAtMs: null,
       };
       journalEntries.push(entry);
       journalRevisions.push({
@@ -755,15 +793,21 @@ export function createFakeBoardAdapter(
       }
       const current = journalEntries[index];
       if (current === undefined) throw new Error("missing journal entry");
+      if (current.deletedAtMs !== null) {
+        throw new LibraryAdapterError("conflict");
+      }
       if (current.occurredAtMs === occurredAtMs && current.body === body) {
         return { ...current };
       }
       journalSequence += 1;
       journalStamp += 1_000;
       const revisionNumber =
-        journalRevisions.filter(
-          (revision) => revision.journalEntryId === entryId,
-        ).length + 1;
+        journalRevisions
+          .filter((revision) => revision.journalEntryId === entryId)
+          .reduce(
+            (max, revision) => Math.max(max, revision.revisionNumber),
+            0,
+          ) + 1;
       journalRevisions.push({
         id: `journal-revision-${journalSequence}-${revisionNumber}`,
         journalEntryId: entryId,
@@ -799,6 +843,85 @@ export function createFakeBoardAdapter(
         totalRevisions: revisions.length,
         truncated: false,
       };
+    },
+    async deleteJournalEntry(entryId: string): Promise<JournalEntry> {
+      await Promise.resolve();
+      deleteJournalEntryCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const index = journalEntries.findIndex((entry) => entry.id === entryId);
+      if (index === -1) throw new LibraryAdapterError("not_found");
+      const current = journalEntries[index];
+      if (current === undefined) throw new Error("missing journal entry");
+      if (current.deletedAtMs !== null) {
+        throw new LibraryAdapterError("conflict");
+      }
+      journalStamp += 1_000;
+      const deleted: JournalEntry = { ...current, deletedAtMs: journalStamp };
+      journalEntries[index] = deleted;
+      return { ...deleted };
+    },
+    async restoreJournalEntry(entryId: string): Promise<JournalEntry> {
+      await Promise.resolve();
+      restoreJournalEntryCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const index = journalEntries.findIndex((entry) => entry.id === entryId);
+      if (index === -1) throw new LibraryAdapterError("not_found");
+      const current = journalEntries[index];
+      if (current === undefined) throw new Error("missing journal entry");
+      if (current.deletedAtMs === null) {
+        throw new LibraryAdapterError("conflict");
+      }
+      const restored: JournalEntry = { ...current, deletedAtMs: null };
+      journalEntries[index] = restored;
+      return { ...restored };
+    },
+    async purgeJournalEntry(entryId: string): Promise<string> {
+      await Promise.resolve();
+      purgeJournalEntryCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const index = journalEntries.findIndex((entry) => entry.id === entryId);
+      if (index === -1) throw new LibraryAdapterError("not_found");
+      const current = journalEntries[index];
+      if (current === undefined) throw new Error("missing journal entry");
+      if (current.deletedAtMs === null) {
+        throw new LibraryAdapterError("conflict");
+      }
+      journalEntries.splice(index, 1);
+      for (let cursor = journalRevisions.length - 1; cursor >= 0; cursor -= 1) {
+        if (journalRevisions[cursor]?.journalEntryId === entryId) {
+          journalRevisions.splice(cursor, 1);
+        }
+      }
+      return entryId;
+    },
+    async removeJournalRevision(
+      entryId: string,
+      revisionId: string,
+    ): Promise<string> {
+      await Promise.resolve();
+      removeJournalRevisionCalls += 1;
+      const { LibraryAdapterError } = await import("../library/contracts");
+      const entry = journalEntries.find((item) => item.id === entryId);
+      if (entry === undefined) throw new LibraryAdapterError("not_found");
+      if (revisionId === "") throw new LibraryAdapterError("not_found");
+      const revisions = journalRevisions.filter(
+        (revision) => revision.journalEntryId === entryId,
+      );
+      const target = revisions.find((revision) => revision.id === revisionId);
+      if (target === undefined) throw new LibraryAdapterError("not_found");
+      const latestNumber = revisions.reduce(
+        (max, revision) => Math.max(max, revision.revisionNumber),
+        0,
+      );
+      if (target.revisionNumber >= latestNumber) {
+        throw new LibraryAdapterError("conflict");
+      }
+      const index = journalRevisions.findIndex(
+        (revision) =>
+          revision.id === revisionId && revision.journalEntryId === entryId,
+      );
+      if (index !== -1) journalRevisions.splice(index, 1);
+      return revisionId;
     },
     async listProjectTasks(projectFileId: string) {
       await Promise.resolve();

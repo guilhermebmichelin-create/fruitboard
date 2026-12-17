@@ -220,6 +220,7 @@ describe("project detail helpers", () => {
         body: "Same instant journal B",
         createdAtMs: 10,
         updatedAtMs: 20,
+        deletedAtMs: null,
       },
       {
         id: "journal-a",
@@ -228,6 +229,7 @@ describe("project detail helpers", () => {
         body: "Same instant journal A",
         createdAtMs: 10,
         updatedAtMs: 10,
+        deletedAtMs: null,
       },
       {
         id: "journal-old",
@@ -236,6 +238,16 @@ describe("project detail helpers", () => {
         body: "Older journal",
         createdAtMs: 10,
         updatedAtMs: 10,
+        deletedAtMs: null,
+      },
+      {
+        id: "journal-deleted",
+        projectFileId: "f",
+        occurredAtMs: 3000,
+        body: "Deleted journal text must stay out of the timeline",
+        createdAtMs: 10,
+        updatedAtMs: 10,
+        deletedAtMs: 4000,
       },
     ];
     const events: readonly TimelineEvent[] = [

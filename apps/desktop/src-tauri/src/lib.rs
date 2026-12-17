@@ -17,7 +17,9 @@ use foundation::board::{
 };
 use foundation::journal::{
     JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
-    handle_create_journal_entry, handle_get_journal, handle_get_journal_history,
+    PurgeJournalEntryResponse, RemoveJournalRevisionResponse, handle_create_journal_entry,
+    handle_delete_journal_entry, handle_get_journal, handle_get_journal_history,
+    handle_purge_journal_entry, handle_remove_journal_revision, handle_restore_journal_entry,
     handle_update_journal_entry,
 };
 use foundation::media_associations::{
@@ -1138,6 +1140,38 @@ fn get_journal_history(
 }
 
 #[tauri::command]
+fn delete_journal_entry(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<JournalEntryResponse> {
+    handle_delete_journal_entry(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
+fn restore_journal_entry(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<JournalEntryResponse> {
+    handle_restore_journal_entry(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
+fn purge_journal_entry(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<PurgeJournalEntryResponse> {
+    handle_purge_journal_entry(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
+fn remove_journal_revision(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<RemoveJournalRevisionResponse> {
+    handle_remove_journal_revision(&state.commands, &state.journal, request)
+}
+
+#[tauri::command]
 fn set_board_fields(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1341,6 +1375,10 @@ pub fn run() -> tauri::Result<()> {
             create_journal_entry,
             update_journal_entry,
             get_journal_history,
+            delete_journal_entry,
+            restore_journal_entry,
+            purge_journal_entry,
+            remove_journal_revision,
             list_project_tasks,
             add_project_task,
             update_project_task,

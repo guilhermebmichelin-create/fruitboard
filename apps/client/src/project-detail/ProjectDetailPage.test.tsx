@@ -233,7 +233,7 @@ function renderDetail({
         ? ""
         : `?location=${encodeURIComponent(locationId)}`
     }`;
-  render(
+  const view = render(
     <MemoryRouter initialEntries={[entry]}>
       <main>
         <NavigationProbe />
@@ -254,6 +254,7 @@ function renderDetail({
   return {
     boardAdapter,
     libraryAdapter,
+    unmount: view.unmount,
     go: (to: string) => {
       act(() => {
         void navigateFn?.(to);
@@ -1031,6 +1032,38 @@ describe("ProjectDetailPage", () => {
     expect(mergedItems[1]?.textContent).toContain("journal");
     expect(mergedItems[2]?.textContent).toContain("moved from Idea to Mix");
     expect(adapter.calls.getTimeline).toBe(2);
+  });
+
+  it("removes deleted journal entries from the timeline and restores them at their journal date", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+    });
+    const entry = await adapter.createJournalEntry(
+      "song-1",
+      Date.parse("2026-01-02T00:00:00Z"),
+      "Bridge idea",
+    );
+
+    const first = renderDetail({ boardAdapter: adapter });
+    expect(await screen.findByText("Bridge idea")).toBeTruthy();
+    expect(within(sectionFor("timeline")).getByText("2026-01-02")).toBeTruthy();
+    first.unmount();
+
+    await adapter.deleteJournalEntry(entry.id);
+    const deleted = renderDetail({ boardAdapter: adapter });
+    expect(await screen.findByText("nothing recorded yet")).toBeTruthy();
+    expect(screen.queryByText("Bridge idea")).toBeNull();
+    deleted.unmount();
+
+    await adapter.restoreJournalEntry(entry.id);
+    const restored = renderDetail({ boardAdapter: adapter });
+    expect(await screen.findByText("Bridge idea")).toBeTruthy();
+    expect(within(sectionFor("timeline")).getByText("2026-01-02")).toBeTruthy();
+    // Journal create/edit/delete/restore never emit activity events.
+    const timeline = await adapter.getTimeline("song-1");
+    expect(timeline.totalCount).toBe(0);
+    expect(timeline.events).toEqual([]);
+    restored.unmount();
   });
 
   it("shows timeline load errors with retry instead of an empty claim", async () => {

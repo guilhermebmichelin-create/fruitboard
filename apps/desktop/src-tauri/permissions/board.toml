@@ -71,6 +71,26 @@ description = "Allows the local main window to read a journal entry's revision h
 commands.allow = ["get_journal_history"]
 
 [[permission]]
+identifier = "allow-delete-journal-entry"
+description = "Allows the local main window to move a journal entry to journal history."
+commands.allow = ["delete_journal_entry"]
+
+[[permission]]
+identifier = "allow-restore-journal-entry"
+description = "Allows the local main window to restore a journal entry from journal history."
+commands.allow = ["restore_journal_entry"]
+
+[[permission]]
+identifier = "allow-purge-journal-entry"
+description = "Allows the local main window to remove a deleted journal entry and all its revisions from this database."
+commands.allow = ["purge_journal_entry"]
+
+[[permission]]
+identifier = "allow-remove-journal-revision"
+description = "Allows the local main window to remove an older journal revision from this database."
+commands.allow = ["remove_journal_revision"]
+
+[[permission]]
 identifier = "allow-list-project-tasks"
 description = "Allows the local main window to read a Board project's ordered task checklist and completion summary."
 commands.allow = ["list_project_tasks"]

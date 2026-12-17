@@ -108,6 +108,10 @@ pub(crate) enum DiagnosticCode {
     BoardStageConflict,
     /// A journal entry reference does not exist.
     UnknownJournalEntry,
+    /// A journal action conflicted with the entry's current state (for example
+    /// editing a deleted entry, purging an active entry, or removing the
+    /// current revision).
+    JournalEntryConflict,
     /// Export enumeration commands are compiled out in default builds.
     #[cfg_attr(feature = "media-enumeration", allow(dead_code))]
     MediaEnumerationDisabled,
@@ -199,6 +203,7 @@ impl DiagnosticCode {
             Self::BoardStageInUse => "board_stage_in_use",
             Self::BoardStageConflict => "board_stage_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",
+            Self::JournalEntryConflict => "journal_entry_conflict",
             Self::WatcherSupervisorThreadPanicked => "watcher_supervisor_thread_panicked",
             Self::MediaEnumerationDisabled => "media_enumeration_disabled",
             Self::MediaEnumerationBusy => "media_enumeration_busy",

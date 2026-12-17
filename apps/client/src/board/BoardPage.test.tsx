@@ -770,6 +770,18 @@ describe("BoardPage", () => {
       getJournalHistory() {
         return Promise.reject(new Error("not used"));
       },
+      deleteJournalEntry() {
+        return Promise.reject(new Error("not used"));
+      },
+      restoreJournalEntry() {
+        return Promise.reject(new Error("not used"));
+      },
+      purgeJournalEntry() {
+        return Promise.reject(new Error("not used"));
+      },
+      removeJournalRevision() {
+        return Promise.reject(new Error("not used"));
+      },
       listProjectTasks() {
         return Promise.reject(new Error("not used"));
       },
@@ -1352,7 +1364,9 @@ describe("BoardPage", () => {
     const today = new Date().toISOString().slice(0, 10);
     expect(await screen.findByText(today)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "edit" }));
+    await user.click(
+      screen.getByRole("button", { name: `edit journal entry ${today}` }),
+    );
     const editForm = screen.getByRole("form", { name: "edit journal entry" });
     const editBody = within(editForm).getByLabelText("entry");
     await user.clear(editBody);
@@ -1363,7 +1377,11 @@ describe("BoardPage", () => {
     expect(await screen.findByText("First sketch, refined.")).toBeTruthy();
     expect(await screen.findByText(/edited/)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "history" }));
+    await user.click(
+      screen.getByRole("button", {
+        name: `history for journal entry ${today}`,
+      }),
+    );
     expect(await screen.findByText(/revision 1/)).toBeTruthy();
     expect(screen.getByText(/revision 2/)).toBeTruthy();
     expect(screen.getAllByText("First sketch.").length).toBeGreaterThan(0);
@@ -1401,6 +1419,505 @@ describe("BoardPage", () => {
     await user.click(screen.getByRole("button", { name: "add entry" }));
     expect(await screen.findByText("enter a valid journal date.")).toBeTruthy();
     expect(adapter.calls.createJournalEntry).toBe(0);
+  });
+
+  it("confirms journal deletion inline with cancel focus first and moves focus on success", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    const first = await adapter.createJournalEntry(
+      "song-a",
+      Date.parse("2026-01-01T00:00:00Z"),
+      "Older entry.",
+    );
+    const second = await adapter.createJournalEntry(
+      "song-a",
+      Date.parse("2026-01-02T00:00:00Z"),
+      "Newer entry.",
+    );
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-a.flp" });
+    await user.click(screen.getByRole("button", { name: "journal" }));
+    expect(await screen.findByText("Older entry.")).toBeTruthy();
+
+    const statusRegion = document.querySelector(
+      ".board-card__journal-status",
+    ) as HTMLElement;
+    expect(statusRegion.getAttribute("role")).toBe("status");
+    expect(statusRegion.getAttribute("aria-live")).toBe("polite");
+
+    // Cancel is focused first; cancelling returns focus to the trigger.
+    const firstDelete = screen.getByRole("button", {
+      name: "delete journal entry 2026-01-01",
+    });
+    await user.click(firstDelete);
+    expect(
+      await screen.findByText(
+        "move this entry to history? you can restore it later.",
+      ),
+    ).toBeTruthy();
+    const cancel = screen.getByRole("button", { name: "cancel" });
+    expect(document.activeElement).toBe(cancel);
+    await user.click(cancel);
+    expect(
+      screen.queryByText(
+        "move this entry to history? you can restore it later.",
+      ),
+    ).toBeNull();
+    const firstDeleteAfterCancel = screen.getByRole("button", {
+      name: "delete journal entry 2026-01-01",
+    });
+    expect(document.activeElement).toBe(firstDeleteAfterCancel);
+    expect(adapter.calls.deleteJournalEntry).toBe(0);
+
+    // Confirming moves the entry to the separate history section, removes it
+    // from active totals, and focuses the next available entry.
+    await user.click(firstDeleteAfterCancel);
+    await user.click(screen.getByRole("button", { name: "confirm delete" }));
+    expect(await screen.findByText("entry moved to history.")).toBeTruthy();
+    expect(statusRegion.textContent).toBe("entry moved to history.");
+    const activeList = screen.getByRole("list", { name: "journal entries" });
+    expect(within(activeList).queryByText("Older entry.")).toBeNull();
+    expect(within(activeList).getByText("Newer entry.")).toBeTruthy();
+    const historyList = screen.getByRole("list", { name: "journal history" });
+    expect(within(historyList).getByText("Older entry.")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      document.getElementById(`board-journal-entry-${second.id}`),
+    );
+    expect(adapter.calls.deleteJournalEntry).toBe(1);
+
+    // Deleting the last active entry focuses the list heading.
+    await user.click(
+      screen.getByRole("button", {
+        name: "delete journal entry 2026-01-02",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "confirm delete" }));
+    expect(await screen.findByText("no journal entries yet.")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      document.getElementById("board-journal-entries-heading-location-song-a"),
+    );
+    expect(
+      within(screen.getByRole("list", { name: "journal history" })).getByText(
+        "Newer entry.",
+      ),
+    ).toBeTruthy();
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it("restores at the journal date, removes one older revision, and purges with exact prompts", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    const occurredAtMs = Date.parse("2026-02-01T00:00:00Z");
+    const entry = await adapter.createJournalEntry(
+      "song-a",
+      occurredAtMs,
+      "Draft one.",
+    );
+    await adapter.updateJournalEntry(entry.id, occurredAtMs, "Draft two.");
+    await adapter.updateJournalEntry(entry.id, occurredAtMs, "Draft three.");
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-a.flp" });
+    await user.click(screen.getByRole("button", { name: "journal" }));
+    expect(await screen.findByText("Draft three.")).toBeTruthy();
+
+    // Remove one older revision with the revision-specific prompt.
+    await user.click(
+      screen.getByRole("button", {
+        name: "history for journal entry 2026-02-01",
+      }),
+    );
+    expect(await screen.findByText(/revision 1 ·/)).toBeTruthy();
+    const removeRevisionOne = screen.getByRole("button", {
+      name: "remove revision 1",
+    });
+    await user.click(removeRevisionOne);
+    expect(
+      await screen.findByText(
+        "remove revision 1 from this database? this cannot be undone here. restoring an earlier backup may bring them back.",
+      ),
+    ).toBeTruthy();
+    const revisionCancel = screen.getByRole("button", { name: "cancel" });
+    expect(document.activeElement).toBe(revisionCancel);
+    await user.click(revisionCancel);
+    const removeRevisionOneAfterCancel = screen.getByRole("button", {
+      name: "remove revision 1",
+    });
+    expect(document.activeElement).toBe(removeRevisionOneAfterCancel);
+    await user.click(removeRevisionOneAfterCancel);
+    await user.click(screen.getByRole("button", { name: "confirm removal" }));
+    expect(
+      await screen.findByText("revision removed from this database."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/revision 1 ·/)).toBeNull();
+    expect(screen.getByText(/revision 2 ·/)).toBeTruthy();
+    expect(screen.getByText(/revision 3 ·/)).toBeTruthy();
+    expect(screen.getAllByText("Draft three.").length).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(
+      document.getElementById(`board-journal-entry-${entry.id}`),
+    );
+    expect(adapter.calls.removeJournalRevision).toBe(1);
+
+    // Move to history and restore at the original journal date.
+    await user.click(
+      screen.getByRole("button", {
+        name: "delete journal entry 2026-02-01",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "move this entry to history? you can restore it later.",
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "confirm delete" }));
+    expect(await screen.findByText("entry moved to history.")).toBeTruthy();
+    const restoredButton = screen.getByRole("button", {
+      name: "restore journal entry 2026-02-01",
+    });
+    expect(restoredButton).toBeTruthy();
+    await user.click(restoredButton);
+    expect(await screen.findByText("entry restored.")).toBeTruthy();
+    const activeList = screen.getByRole("list", { name: "journal entries" });
+    expect(within(activeList).getByText("Draft three.")).toBeTruthy();
+    expect(within(activeList).getByText(/2026-02-01/)).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "journal history" }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      document.getElementById(`board-journal-entry-${entry.id}`),
+    );
+    expect(adapter.calls.restoreJournalEntry).toBe(1);
+    // Restored revisions remain readable after the earlier history removal.
+    await user.click(
+      screen.getByRole("button", {
+        name: "history for journal entry 2026-02-01",
+      }),
+    );
+    expect(await screen.findByText(/revision 2 ·/)).toBeTruthy();
+    expect(screen.getByText(/revision 3 ·/)).toBeTruthy();
+    expect(screen.queryByText(/revision 1 ·/)).toBeNull();
+
+    // Move to history again, then purge with the entry-level prompt.
+    await user.click(
+      screen.getByRole("button", {
+        name: "delete journal entry 2026-02-01",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "confirm delete" }));
+    expect(await screen.findByText("entry moved to history.")).toBeTruthy();
+    const removeFromDatabase = screen.getByRole("button", {
+      name: "remove from database: journal entry 2026-02-01",
+    });
+    await user.click(removeFromDatabase);
+    expect(
+      await screen.findByText(
+        "remove this entry and all its revisions from this database? this cannot be undone here. restoring an earlier backup may bring them back.",
+      ),
+    ).toBeTruthy();
+    const purgeCancel = screen.getByRole("button", { name: "cancel" });
+    expect(document.activeElement).toBe(purgeCancel);
+    await user.click(purgeCancel);
+    const removeFromDatabaseAfterCancel = screen.getByRole("button", {
+      name: "remove from database: journal entry 2026-02-01",
+    });
+    expect(document.activeElement).toBe(removeFromDatabaseAfterCancel);
+    await user.click(removeFromDatabaseAfterCancel);
+    await user.click(screen.getByRole("button", { name: "confirm removal" }));
+    expect(
+      await screen.findByText("entry removed from this database."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Draft three.")).toBeNull();
+    expect(screen.getByText("no journal entries yet.")).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "journal history" }),
+    ).toBeNull();
+    expect(await screen.findByText("no journal entries yet.")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      document.getElementById("board-journal-entries-heading-location-song-a"),
+    );
+    expect(adapter.calls.purgeJournalEntry).toBe(1);
+    await expect(adapter.getJournalHistory(entry.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    // Journal actions emit no activity timeline events.
+    const timeline = await adapter.getTimeline("song-a");
+    expect(timeline.totalCount).toBe(0);
+    expect(timeline.events).toEqual([]);
+  });
+
+  it("keeps failed delete, restore, purge, and revision removal actions retryable", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    const occurredAtMs = Date.parse("2026-03-01T00:00:00Z");
+    const toDelete = await adapter.createJournalEntry(
+      "song-a",
+      occurredAtMs,
+      "Delete retry entry.",
+    );
+    await adapter.updateJournalEntry(
+      toDelete.id,
+      occurredAtMs,
+      "Delete retry entry, edited.",
+    );
+    const deletedBeforeRender = await adapter.createJournalEntry(
+      "song-a",
+      Date.parse("2026-03-02T00:00:00Z"),
+      "Restore retry entry.",
+    );
+    await adapter.deleteJournalEntry(deletedBeforeRender.id);
+
+    const originalDelete = adapter.deleteJournalEntry.bind(adapter);
+    const originalRestore = adapter.restoreJournalEntry.bind(adapter);
+    const originalPurge = adapter.purgeJournalEntry.bind(adapter);
+    const originalRemoveRevision = adapter.removeJournalRevision.bind(adapter);
+    let deleteAttempts = 0;
+    let restoreAttempts = 0;
+    let purgeAttempts = 0;
+    let revisionAttempts = 0;
+    adapter.deleteJournalEntry = async (entryId: string) => {
+      deleteAttempts += 1;
+      if (deleteAttempts === 1) throw new Error("delete failed");
+      return originalDelete(entryId);
+    };
+    adapter.restoreJournalEntry = async (entryId: string) => {
+      restoreAttempts += 1;
+      if (restoreAttempts === 1) throw new Error("restore failed");
+      return originalRestore(entryId);
+    };
+    adapter.purgeJournalEntry = async (entryId: string) => {
+      purgeAttempts += 1;
+      if (purgeAttempts === 1) throw new Error("purge failed");
+      return originalPurge(entryId);
+    };
+    adapter.removeJournalRevision = async (
+      entryId: string,
+      revisionId: string,
+    ) => {
+      revisionAttempts += 1;
+      if (revisionAttempts === 1) throw new Error("revision failed");
+      return originalRemoveRevision(entryId, revisionId);
+    };
+
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-a.flp" });
+    await user.click(screen.getByRole("button", { name: "journal" }));
+    expect(await screen.findByText("Delete retry entry, edited.")).toBeTruthy();
+    const statusRegion = document.querySelector(
+      ".board-card__journal-status",
+    ) as HTMLElement;
+
+    // Delete failure keeps the inline confirmation open and focused.
+    await user.click(
+      screen.getByRole("button", {
+        name: "delete journal entry 2026-03-01",
+      }),
+    );
+    const confirmDelete = screen.getByRole("button", {
+      name: "confirm delete",
+    });
+    await user.click(confirmDelete);
+    expect(
+      await screen.findByText("the entry could not be deleted. try again."),
+    ).toBeTruthy();
+    expect(statusRegion.textContent).toBe(
+      "the entry could not be deleted. try again.",
+    );
+    expect(screen.getByRole("button", { name: "confirm delete" })).toBeTruthy();
+    expect(
+      screen.getByText("move this entry to history? you can restore it later."),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      document.getElementById(`board-journal-delete-confirm-${toDelete.id}`),
+    );
+
+    // Revision removal failure keeps its confirmation open and retryable.
+    await user.click(screen.getByRole("button", { name: "cancel" }));
+    await user.click(
+      screen.getByRole("button", {
+        name: "history for journal entry 2026-03-01",
+      }),
+    );
+    expect(await screen.findByText(/revision 1 ·/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "remove revision 1" }));
+    await user.click(screen.getByRole("button", { name: "confirm removal" }));
+    expect(
+      await screen.findByText("the revision could not be removed. try again."),
+    ).toBeTruthy();
+    expect(screen.getByText(/revision 1 ·/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "remove revision 1 from this database? this cannot be undone here. restoring an earlier backup may bring them back.",
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "cancel" }));
+
+    // Delete now succeeds on retry.
+    await user.click(
+      screen.getByRole("button", {
+        name: "delete journal entry 2026-03-01",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "confirm delete" }));
+    expect(await screen.findByText("entry moved to history.")).toBeTruthy();
+    expect(deleteAttempts).toBe(2);
+
+    // Restore failure stays in history and is retryable.
+    const restoreButton = screen.getByRole("button", {
+      name: "restore journal entry 2026-03-02",
+    });
+    await user.click(restoreButton);
+    expect(
+      await screen.findByText("the entry could not be restored. try again."),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "restore journal entry 2026-03-02",
+      }),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", {
+        name: "restore journal entry 2026-03-02",
+      }),
+    );
+    expect(await screen.findByText("entry restored.")).toBeTruthy();
+    expect(restoreAttempts).toBe(2);
+
+    // Purge failure keeps the entry in history and its confirmation open.
+    const purgeButton = screen.getByRole("button", {
+      name: "remove from database: journal entry 2026-03-01",
+    });
+    await user.click(purgeButton);
+    await user.click(screen.getByRole("button", { name: "confirm removal" }));
+    expect(
+      await screen.findByText("the entry could not be removed. try again."),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "confirm removal" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "remove this entry and all its revisions from this database? this cannot be undone here. restoring an earlier backup may bring them back.",
+      ),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      document.getElementById(`board-journal-remove-confirm-${toDelete.id}`),
+    );
+    await user.click(screen.getByRole("button", { name: "confirm removal" }));
+    expect(
+      await screen.findByText("entry removed from this database."),
+    ).toBeTruthy();
+    expect(purgeAttempts).toBe(2);
+  });
+
+  it("has no axe violations across journal loading, empty, error, saved, and delete states", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    const originalGetJournal = adapter.getJournal.bind(adapter);
+    let journalCalls = 0;
+    let rejectFirst!: (error: unknown) => void;
+    adapter.getJournal = async (projectFileId: string) => {
+      journalCalls += 1;
+      if (journalCalls === 1) {
+        return new Promise((_, reject) => {
+          rejectFirst = reject;
+        });
+      }
+      if (journalCalls === 2) {
+        return {
+          entries: [],
+          totalEntries: 0,
+          truncated: false,
+          deletedEntries: [],
+          deletedTotalEntries: 0,
+          deletedTruncated: false,
+        };
+      }
+      return originalGetJournal(projectFileId);
+    };
+    const view = renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-a.flp" });
+    await user.click(screen.getByRole("button", { name: "journal" }));
+    expect(await screen.findByText("loading journal…")).toBeTruthy();
+    expect(
+      (
+        await axe.run(view.container, {
+          rules: { "color-contrast": { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+
+    await act(async () => {
+      rejectFirst(new Error("journal failed"));
+      await Promise.resolve();
+    });
+    expect(
+      await screen.findByText("the journal could not be loaded."),
+    ).toBeTruthy();
+    expect(
+      (
+        await axe.run(view.container, {
+          rules: { "color-contrast": { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    expect(await screen.findByText("no journal entries yet.")).toBeTruthy();
+    expect(
+      (
+        await axe.run(view.container, {
+          rules: { "color-contrast": { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+
+    await user.type(screen.getByLabelText("entry"), "Saved entry.");
+    await user.click(screen.getByRole("button", { name: "add entry" }));
+    expect(await screen.findByText("Saved entry.")).toBeTruthy();
+    expect(
+      (
+        await axe.run(view.container, {
+          rules: { "color-contrast": { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+
+    const today = new Date().toISOString().slice(0, 10);
+    await user.click(
+      screen.getByRole("button", {
+        name: `delete journal entry ${today}`,
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "move this entry to history? you can restore it later.",
+      ),
+    ).toBeTruthy();
+    expect(
+      (
+        await axe.run(view.container, {
+          rules: { "color-contrast": { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "confirm delete" }));
+    expect(await screen.findByText("entry moved to history.")).toBeTruthy();
+    expect(
+      (
+        await axe.run(view.container, {
+          rules: { "color-contrast": { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+    view.unmount();
   });
 
   it("parses ordered task lists and validates count consistency", () => {
@@ -2007,6 +2524,10 @@ describe("BoardPage", () => {
       createJournalEntry: () => Promise.reject(new Error("not used")),
       updateJournalEntry: () => Promise.reject(new Error("not used")),
       getJournalHistory: () => Promise.reject(new Error("not used")),
+      deleteJournalEntry: () => Promise.reject(new Error("not used")),
+      restoreJournalEntry: () => Promise.reject(new Error("not used")),
+      purgeJournalEntry: () => Promise.reject(new Error("not used")),
+      removeJournalRevision: () => Promise.reject(new Error("not used")),
       getTimeline: () => Promise.reject(new Error("not used")),
       createStage: () => Promise.reject(new Error("not used")),
       renameStage: () => Promise.reject(new Error("not used")),
@@ -2087,6 +2608,10 @@ describe("BoardPage", () => {
       createJournalEntry: () => Promise.reject(new Error("not used")),
       updateJournalEntry: () => Promise.reject(new Error("not used")),
       getJournalHistory: () => Promise.reject(new Error("not used")),
+      deleteJournalEntry: () => Promise.reject(new Error("not used")),
+      restoreJournalEntry: () => Promise.reject(new Error("not used")),
+      purgeJournalEntry: () => Promise.reject(new Error("not used")),
+      removeJournalRevision: () => Promise.reject(new Error("not used")),
       getTimeline: () => Promise.reject(new Error("not used")),
       createStage: () => Promise.reject(new Error("not used")),
       renameStage: () => Promise.reject(new Error("not used")),
