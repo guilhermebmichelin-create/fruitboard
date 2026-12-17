@@ -966,6 +966,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "fruitboard-plugin-inventory"
+version = "0.1.0"
+
+[[package]]
 name = "fruitboard-reconciliation"
 version = "0.1.0"
 

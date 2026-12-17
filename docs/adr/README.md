@@ -16,3 +16,4 @@ silently rewriting implementation history.
 | [ADR-007](007-sample-presence-boundary.md) | Bounded checks for saved sample paths | Accepted; absolute-path slice |
 | [ADR-008](008-project-relative-sample-candidates.md) | Project-relative sample candidates | Accepted 2026-10-21; scoped #332 native review; implementation #347 pending |
 | [ADR-009](009-dedicated-rust-audio-transport.md) | Dedicated Rust-protocol audio transport | Accepted 2026-12-16 (AU-5); #506 protocol (PR #527) and #507 player (PR #530) merged; installed acceptance evidence partial |
+| [ADR-010](010-installed-plugin-inventory-boundary.md) | Installed-plugin inventory boundary | Accepted 2026-12-16 (PP-4); Slice 2 policy crate; later slices follow implementation plan |
