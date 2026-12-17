@@ -12,9 +12,10 @@ decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-17** against `origin/main` at
-`5980d88c12cf63c3b182798de353d376a8f40954` (PR #561,
-`docs(review): re-audit DS-10 accessibility findings against 1c004cef`).
-Earlier baselines: `b7a0ebc3` (#564), `8bdfbd12` (#565),
+`456306a67b99306435a529762f89d0057b7ece3d` (PR #567,
+`feat(journal): implement Phase 5 notes slice 1 journal deletion history`).
+Earlier baselines: `bc2b3869` (#542), `5980d88c` (#561), `b7a0ebc3` (#564),
+`8bdfbd12` (#565),
 `a0358131a0adaabec10124219721996711f52a4e` (#560), `4a3a0e9b` (#562),
 `be2b6bab` (#563), `c2e6307c` (#559), `f4921ddf` (#557), `1c004cef` (#558),
 `19398bdb` (#555), `3e74e5ed` (#556), `cbc3c33f` (#546), `1860d2b0` (#553),
@@ -23,6 +24,35 @@ Earlier baselines: `b7a0ebc3` (#564), `8bdfbd12` (#565),
 `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538), `9740d7da` (#535,
 F3 design approved/merged, closing F3), `b066849f` (#537 F3 measurement),
 `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
+PR #542 is docs-only: it adds this `docs/review/phase-gate-status-note.md`
+(RM-1) to main (`bc2b38692a4db6efa177928bdf5247cdea406671`, merged
+2026-12-17 15:45 BRT after the owner's merge go at 15:44 BRT). The merge puts
+the accepted note on main; it is not phase acceptance, changes no phase
+status, and preserves the owner scope decision (broader note scope; #556
+updates ride with it) recorded above.
+PR #567 is Phase 5 notes slice 1 implementation (code, storage migration 025,
+desktop commands, client UI, tests, CI and docs): it implements journal entry
+deletion/history from plan NQ-10 J3, NQ-11 and NQ-12 - migration
+`025_journal_history.sql` adds nullable `deleted_at_ms` and a
+`(project_file_id, deleted_at_ms, occurred_at_ms, id)` index; storage adds
+delete/restore/purge and older-revision removal with active/deleted sections
+bounded at 500 rows each and exact totals; desktop adds four Board commands
+with strict schemas, permission/capability entries and fixed diagnostics;
+Board shows a separate journal history section with restore, revision history,
+remove-one-older-revision and purge controls using the exact plan prompts,
+two-step inline confirmation/focus return/persistent live region, while
+Project Detail filters deleted entries from the timeline and no journal action
+emits `activity_event` rows; `DATA_MODEL.md` and
+`docs/review/journal/README.md` document the semantics. Dots's concurrency
+finding (comment 7809972100: late restore/remove responses overwriting newer
+state) was addressed in the final head by atomic updates to one latest
+JournalList state, stale-getJournal sequence guarding, same-row pending-action
+gating and a controlled out-of-order regression test; PR #567 checks were
+15/15 green on the final head. It closes no issue and its merge alone is not
+owner acceptance: Phase 5 remains `working-ahead`, acceptance stays held under
+RM-10, and the other pulled-in notes improvements (rich formatting, FTS
+inside notes, note revision history) remain unimplemented on main; the merged
+journal review README still carries stale pre-merge status wording (C14).
 PR #561 is docs-only: it re-audits all 19 DS-10 accessibility findings at
 source/component-test level against main `1c004cef` (all nine fixing
 PRs #517, #528, #532, #533, #534, #535, #539, #541 and #558 verified merged)
@@ -139,9 +169,10 @@ The plan remains plan-only: no code, migration, dependency, command,
 permission, UI, other existing-doc rewrite or owner-question wording change;
 it closes no issue.
 Phase 5 remains `working-ahead` and acceptance stays on hold under RM-10
-pending implementation (the NQ decisions are delegated plan choices, not owner
-acceptance); no other phase status changed and a merge alone is not owner
-acceptance.
+pending the remaining notes implementation (the NQ decisions are delegated
+plan choices, not owner acceptance; the same-day PR #567 journal-deletion
+slice is recorded above, not owner acceptance); no other phase status changed
+and a merge alone is not owner acceptance.
 PR #559 is a Phase 3 PP-4 implementation PR (code plus prerequisite docs and
 tests): it adds the Slice 1 records
 `docs/adr/010-installed-plugin-inventory-boundary.md`,
@@ -219,10 +250,12 @@ PR #559 PP-4 slices 1-2 and PR #564 Slice 3 Windows adapter are
 status-neutral), Phase 4 remains `not
 started` (#559/#564 plugin inventory is not the project-identity spine), Phase 6
 remains `working-ahead` with no checkpoint (#558, #562 and #565 are code only
-and #561 is docs-only re-audit; not acceptance), and Phase 5 acceptance still waits on the notes implementation
-landing after PR #539's docs-only plan (updated by PR #563 with the NQ-1
-through NQ-13 delegated plan decisions; still plan-only and not owner
-acceptance). PR #560 is a docs-only sync and status-neutral; its "Phase 3
+and #561 is docs-only re-audit; not acceptance), and Phase 5 acceptance still
+waits on the remaining notes implementation after PR #539's docs-only plan
+(updated by PR #563 with the NQ-1 through NQ-13 delegated plan decisions) and
+the merged PR #567 journal-deletion slice (one of four pulled-in items; rich
+formatting, FTS and note revision history remain pending; no owner acceptance).
+PR #560 is a docs-only sync and status-neutral; its "Phase 3
 FLP Intelligence active" status wording is recorded in C11, not a status
 change.
 Live GitHub merged-PR and issue state was checked with `gh` on the same date.
@@ -287,8 +320,8 @@ label after `->`; no phase status changed.
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
 | 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
 | 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc); #559 (PP-4 slices 1-2: ADR-010/decisions records + pure inventory policy crate); #564 (PP-4 slice-3 Windows read-only source adapter code/tests/CI/docs) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate merged #559 (`c2e6307c`, 2026-12-17 07:19 BRT; adds ADR-010, plugin-explorer MVP decisions record, ADR index row, and `fruitboard-plugin-inventory` crate with fixed vocabulary/budgets/ports/metadata-only traversal/JSON5 moduleinfo parser/normalization/tests; no OS adapter, storage schema, native command, sync, telemetry or UI; binaries never opened/loaded/validated/executed; closes no issue; alias merging/saved-reference linkage still open; Phase 3 remains accepted with backlog; Phase 4 remains not started; no phase status change); PP-4 Slice 3 Windows read-only source adapter merged #564 (`b7a0ebc3`, 2026-12-17 12:41 BRT; Windows Known Folder/registry/`CLAP_PATH`/handle-relative source adapter behind Slice 2 injected ports, read-only allowlisted registry views and `%FLPath%` verification, fixed sidecar reads and reparse/recall refusal, never opens candidate plugin binaries for content, non-Windows unavailable adapter; tests/policy checks, target-gated `windows-sys` features, `Cargo.lock`, rust-portable CI + DEVELOPMENT row 570, Slice 3 registry allowlist record and ADR-010/decisions references; no migration; adapter inactive in desktop app/storage/commands/UI; closes no issue; alias merging/saved-reference linkage open; Dots deadline/cancellation comment addressed in final code; Phase 3 remains accepted with backlog, slices 4-7 pending; Phase 4 remains not started; no phase status change) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected; PP-4 implementation partial: slices 2-3 merged (policy crate + Windows read-only source adapter; no migration; adapter inactive in app/storage/commands/UI), slices 4-7 pending (storage/query indexes, commands/feature gate, UI, installed-device qualification/MVP closure), alias merging/saved-reference linkage open); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
-| 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559/#564 plugin-inventory slices 2-3 are Phase 3 PP-4 work, not the Phase 4 project-identity spine (no #564 migration); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
-| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only: no implementation code; F1/S2/R1/J3 choices and delivery order recorded; merge alone is not owner acceptance), so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; implementation pending) |
+| 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-025 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559/#564 plugin-inventory slices 2-3 are Phase 3 PP-4 work, not the Phase 4 project-identity spine (no #564 migration); PR #567 migration 025 is Phase 5 journal history, not the project-identity spine; RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
+| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation); #567 (Phase 5 notes slice 1 journal deletion/history; migration 025; code/tests/CI/docs) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands (journal deletion landed via #567; three notes items still pending; no owner acceptance) | Notes improvements pulled into scope: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only; merge alone is not owner acceptance); PR #567 implements journal deletion/history (migration 025; code/tests/CI/docs; final head Dots concurrency comment addressed; merge alone is not owner acceptance), while rich formatting, FTS and note revision history remain pending on main (open PR #566 slice 2 unmerged); plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held under RM-10 pending remaining notes implementation (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; #567 journal deletion landed; rich formatting, FTS, note revision history pending) |
 | 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending); #565 (compact tab nav visible/unwrapped + desktop top-tab grid project fix; code/tests only; Luna capture and Dots label/scroll findings pending); #561 (DS-10 a11y re-audit doc/status table; source/test closed 02/06/07/12, partial 01/08/13, others open; rendered/installed evidence pending) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; #561 DS-10 a11y re-audit: source/test CLOSED 02/06/07/12, PARTIAL 01/08/13, OPEN 03/04/05/09/10/11/14/15/16/17/18/19; all seven gate blockers remain not closed; rendered/installed evidence absent; Dots regression gaps for A11Y-07/12 recorded C13; Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flags Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10); #565 post-merge Luna capture pending and Dots findings unresolved (desktop Project reason truncation vs DS-2; `.app-shell` scroll position missing from navigation history; Section 8 C12) | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase -> 7 Performance (inserted after Phase 6 / before former Phase 7) | `not started` | Decision recorded 2026-12-16; `ROADMAP.md` renumbered by PR #545 (`6c877538`) | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending | New phase checkpoint; current label Phase 7 Performance |
 | 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
@@ -304,16 +337,23 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-17 against `origin/main`
-  `5980d88c12cf63c3b182798de353d376a8f40954` (PR #561 merged, docs-only: adds
-  `docs/review/a11y-ds10-reaudit-20261217.md` and updates the DS-10 status
-  table/re-audit notice in `docs/review/visual-unification-guide/README.md`;
-  source/test classification CLOSED for A11Y-02/06/07/12, PARTIAL for
-  A11Y-01/08/13, OPEN for A11Y-03/04/05/09/10/11/14/15/16/17/18/19; rendered
-  axe/contrast, keyboard/focus traces, NVDA, forced-colors, reduced-motion and
-  installed Luna evidence were not executed and remain pending; all seven
-  DS-10 gate blockers remain not closed; no client code or test changes; no
-  phase status change and no Phase 6 acceptance; Dots's PR #561 regression
-  gaps for A11Y-07/12 recorded C13). Earlier baselines: `b7a0ebc3` (#564
+  `456306a67b99306435a529762f89d0057b7ece3d` (PR #567 merged, Phase 5 notes
+  slice 1 journal deletion/history with code, storage migration 025, desktop
+  commands, client UI, tests, CI and docs: two-stage delete/restore/purge and
+  older-revision removal, separate bounded history section, exact prompts,
+  focus/live-region behavior, timeline filtering and no journal activity
+  events; final head `6736a3dd` addresses Dots concurrency comment 7809972100
+  with atomic latest-state updates, stale-refresh sequence guard, same-row
+  pending gating and controlled out-of-order test; PR checks 15/15 green;
+  closes no issue; status-neutral: journal delete is one of four RM-10 notes
+  items, rich formatting/FTS/note revision history still pending, Phase 5
+  remains `working-ahead` and acceptance stays held under RM-10 with no owner
+  acceptance; merged journal review README pre-merge status wording recorded
+  C14). Earlier baselines: `bc2b3869` (#542 docs-only: adds this RM-1 note;
+  the merge puts the accepted note on main and is not phase acceptance),
+  `5980d88c` (#561 docs-only DS-10 accessibility re-audit: source/test CLOSED
+  02/06/07/12, PARTIAL 01/08/13, OPEN others; rendered/installed evidence
+  pending; Dots A11Y-07/12 regression gaps C13), `b7a0ebc3` (#564
   Phase 3 PP-4 Slice 3 code/tests/CI/docs: Windows read-only inventory source
   adapter behind Slice 2 injected ports; tests/policy/CI/DEVELOPMENT row 570,
   Slice 3 registry allowlist record + ADR-010/decisions references; no
@@ -350,8 +390,9 @@ label after `->`; no phase status changed.
   `8c18ec0a` (#554 docs-only Phase 2 p95 clarification), `1860d2b0` (#553
   docs-only parser license-wording update), `cbc3c33f` (#546 docs-only design
   decisions and DS-7b icon set).
-  PR #561, #560, #563, #557, #556, #555, #546, #553, #554, #552, #543, #547,
-  #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537 are docs-only;
+  PR #542, #561, #560, #563, #557, #556, #555, #546, #553, #554, #552, #543,
+  #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537 are
+  docs-only;
   PR #549 is measurement
   tooling plus record; PR #545 applies decision docs plus test-expectation
   wording, with no application behavior change; PR #558 is application code
@@ -368,7 +409,11 @@ label after `->`; no phase status changed.
   native/policy/windows-synthetic tests, rust-portable CI/DEVELOPMENT row,
   Slice 3 registry allowlist record and ADR-010/decisions references, Cargo
   files; no migration and no desktop app/storage/command/UI activation) and
-  closes no issue.
+  closes no issue; PR #567 is code, storage migration 025, tests/CI and docs
+  (Phase 5 notes slice 1 journal deletion/history; Board history UI, desktop
+  commands/permissions, tombstone/restore/purge/older-revision removal,
+  timeline filtering, no journal activity events; closes no issue; no owner
+  acceptance or phase status change).
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -427,7 +472,16 @@ label after `->`; no phase status changed.
   update (including the stale DS-8b/DS-8c packaging/sign-off statements in
   C8), Phase 3 checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh and the #563-updated Phase 5 notes/journal plan
-  (NQ-1 through NQ-13 delegated decisions), the Phase 7 threat-model and slice
+  (NQ-1 through NQ-13 delegated decisions), the merged #567 journal
+  deletion/history implementation (`crates/storage-sqlite/migrations/
+  025_journal_history.sql`, `crates/storage-sqlite/src/journal.rs` and
+  `migrations.rs`, `apps/desktop/src-tauri/src/foundation/journal.rs`,
+  `apps/desktop/src-tauri/src/lib.rs`, `capabilities/main.json` and
+  `permissions/board.toml`, `apps/client/src/board/BoardPage.tsx` and
+  `BoardPage.test.tsx`, `apps/client/src/project-detail/projectDetail.ts` and
+  tests, `tests/desktop-boundary.test.mjs`, `DATA_MODEL.md`,
+  `docs/review/journal/README.md`, PR body/comments/checks), this
+  phase-gate-status note (merged via PR #542), the Phase 7 threat-model and slice
   review
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
   dedicated Rust-protocol audio transport, the
@@ -435,10 +489,11 @@ label after `->`; no phase status changed.
   `README.md`, `docs/PHASE_2_EXECUTION_PLAN.md`, owner decisions/questions,
   PR body and Dots comment), `owner-open-questions-20261215.md`,
   `owner-decisions-20261216.md`,
-  migrations 001-024, and relevant client/native/parser source for the
+  migrations 001-025, and relevant client/native/parser source for the
   P2-08 finding. Live `gh` state was checked on 2026-12-17 for the merged
-  PR list, all listed issues, and the open PR list; every PR/SHA cited below
-  was verified against its live merged commit.
+  PR list (including #542 and #567), all listed issues, and the open PR list
+  (including unmerged open PR #566 for Phase 5 slice 2); every PR/SHA cited
+  below was verified against its live merged commit.
 
 ## 4. Phase detail (0-13, depth on 3-8)
 
@@ -1092,17 +1147,20 @@ label after `->`; no phase status changed.
 
 ### Phase 4 - Project Identity & Versions (`not started`)
 
-- **Done:** none. No Phase 4 issues or PRs exist; migrations 001-024 contain no
-  logical `project` table. Migration 017 states the logical `project` table
+- **Done:** none. No Phase 4 issues or PRs exist; migrations 001-025 contain no
+  logical `project` table (PR #567 migration 025 adds journal history only;
+  PR #559/#564 add plugin-inventory work only). Migration 017 states the
+  logical `project` table
   "does not exist yet (Phase 4 grouping is still open)"
   (`crates/storage-sqlite/migrations/017_board_quick_fields.sql:3-8`); manual
   state is keyed by `project_file_id`.
 - **Re-verification check (2026-12-17):** PR #559 (`c2e6307c`) adds the Phase 3
   PP-4 Slice 1 records and Slice 2 `fruitboard-plugin-inventory` policy crate,
-  and PR #564 (`b7a0ebc3`) adds the Slice 3 Windows read-only source adapter
-  with no migration; plugin inventory is not the project-identity spine. No
-  Phase 4 issue/PR or logical `project` table exists; Phase 4 remains
-  `not started`.
+  PR #564 (`b7a0ebc3`) adds the Slice 3 Windows read-only source adapter with
+  no migration, and PR #567 (`456306a6`) adds journal history with migration
+  025; plugin inventory and journal history are not the project-identity
+  spine. No Phase 4 issue/PR or logical `project` table exists; Phase 4
+  remains `not started`.
 - **Accepted:** none. G1 minimal logical project spine is decided as Phase 8
   technical direction (P8-D1/P8-D2), not implemented.
 - **Missing/blocking:** no Phase 4 issue set or checkpoint; G1 spine absent;
@@ -1133,7 +1191,10 @@ label after `->`; no phase status changed.
   `be2b6bab359291619253676006d556adb859018e` (docs-only plan update: NQ-1
   through NQ-13 settled by delegation on 2026-12-17; no code, migration,
   dependency, command, permission, UI, other existing-doc rewrite or
-  acceptance change).
+  acceptance change), and #567
+  `456306a67b99306435a529762f89d0057b7ece3d` (Phase 5 notes slice 1 journal
+  deletion/history implementation: storage migration 025, desktop commands,
+  Board history UI, tests, CI and docs; no owner phase acceptance).
 - **Accepted:** **RM-10 NOT ACCEPTED as-is (owner decision 2026-12-16).** The
   Phase 5 shipped slices (project note, journal, tasks, activity timeline,
   quick fields, drag-and-drop) are not accepted with their v1 limits: the
@@ -1144,10 +1205,11 @@ label after `->`; no phase status changed.
   (`phase5-checkpoint-refresh-20261215.md`, merged via #521) remains a
   "Refreshed verification checkpoint for owner review".
 - **Pulled into scope now (RM-10):**
-  1. rich formatting in notes (not plain-text only);
-  2. full-text search inside notes;
-  3. revision/version history for notes;
-  4. journal entry delete (currently impossible).
+  1. rich formatting in notes (not plain-text only) - pending;
+  2. full-text search inside notes - pending;
+  3. revision/version history for notes - pending (open PR #566 is unmerged);
+  4. journal entry delete (not possible at the 2026-12-16 decision) -
+     implemented by merged PR #567 (below), without owner acceptance.
 - **Improvement plan merged/updated (docs-only):** PR #539
   `35ce6c058c1155187477f2a8d841b54c3cac2a99` merged
   `docs/review/phase-5-notes-improvement-plan.md` as a draft plan with owner
@@ -1207,11 +1269,41 @@ label after `->`; no phase status changed.
     restore.
   - **Delivery order NQ-13:** journal deletion, project-note revisions, rich
     formatting, then full-text search; deletion can ship independently.
-  The plan remains plan-only: no code, migration, dependency, command,
-  permission, UI, migration number, implementation start, merge, other
-  existing-doc rewrite or phase acceptance; merge alone is not owner
-  acceptance. Phase 5 acceptance remains held under RM-10 until the notes
-  work lands.
+  The #563 plan update itself remained docs-only: no code, migration,
+  dependency, command, permission, UI, migration number, implementation start,
+  merge, other existing-doc rewrite or phase acceptance; merge alone is not
+  owner acceptance. Phase 5 acceptance remains held under RM-10 until the
+  remaining notes work lands; see implementation progress next.
+- **Notes implementation progress (2026-12-17):** PR #567 merged
+  (`456306a67b99306435a529762f89d0057b7ece3d`, 2026-12-17 16:10 BRT; final
+  head `6736a3dd`) implements **Phase 5 notes
+  slice 1 - journal deletion/history** from plan NQ-10 J3, NQ-11 and NQ-12
+  (code, storage migration 025, desktop commands, client UI, tests, CI and
+  docs). Migration `025_journal_history.sql` adds nullable `deleted_at_ms` and
+  the `journal_entry_project_deleted_occurred` index; storage adds
+  `delete_journal_entry`, `restore_journal_entry`, `purge_journal_entry` and
+  `remove_journal_revision`, with active and deleted sections each bounded at
+  500 rows and exact totals, restore preserving journal date/stamps/body and
+  retained revisions, current/active guards, conflict on editing deleted
+  entries, and no journal `activity_event` rows. Desktop exposes the four new
+  Board commands with schema version 1, fixed diagnostics, `board.toml`
+  permissions and `main` capability entries. Board adds a separate journal
+  history section with restore, revision history, remove-one-older-revision
+  and purge controls using the exact plan prompts, two-step inline
+  confirmation, cancel-focused-first/focus-return and persistent polite live
+  region; Project Detail filters deleted entries from the merged timeline.
+  `DATA_MODEL.md` and `docs/review/journal/README.md` are updated (the latter
+  retains stale pre-merge status wording, C14). Dots's concurrency comment
+  7809972100 was addressed in the final head by applying changes atomically to
+  one latest JournalList state, discarding stale `getJournal` refreshes with a
+  monotonic request-sequence guard, gating same-row restore/purge overlap and
+  adding a controlled out-of-order regression test; PR checks were 15/15 green
+  on the final head. It closes no issue. This is one of four pulled-in notes
+  improvements, and a merge alone is not owner acceptance: Phase 5 remains
+  `working-ahead` with acceptance held under RM-10 while rich formatting, FTS
+  inside notes and project-note revision history remain pending on main (open
+  PR #566, Phase 5 slice 2 project-note revision history, is unmerged; a
+  storage migration 026 is not on main).
 - **Owner decision LP-5 (2026-12-16) - DECIDED (journal delete):** journal
   entries **can be deleted**. A revision history is kept for the user, but the
   user can also choose to delete from the history (i.e. delete the history
@@ -1221,7 +1313,11 @@ label after `->`; no phase status changed.
   active database with no undo, earlier backups stay intact and can restore
   removed text; separate prompts state that backup scope. This is consistent
   with LP-5; the Dots Medium 7770898784 caveat remains a wording clarification
-  for the plan, not a change to this decision.
+  for the plan, not a change to this decision. Implemented by merged PR #567
+  (`456306a67b99306435a529762f89d0057b7ece3d`, Phase 5 notes slice 1 journal
+  deletion/history, storage migration 025, code/tests/CI/docs; final head
+  `6736a3dd`; closes no issue; merge alone is not owner acceptance of
+  Phase 5).
 - **Owner decision BR-1 (2026-12-16) - DECIDED (backup/restore workflow):**
   follow the doc recommendation - keep never-overwriting-live safety; add a
   native backup-now action and a guided restore that validates into a fresh
@@ -1251,11 +1347,13 @@ label after `->`; no phase status changed.
 - **Missing/blocking (current main):**
   - Phase 5 acceptance held pending the pulled-in notes improvements; PR #539
     docs-only improvement plan is merged (`35ce6c05`) and updated by PR #563
-    (`be2b6bab`) settling NQ-1 through NQ-13 by delegation, but no
-    implementation code exists, so acceptance still waits on the notes
-    implementation landing (a merge is not owner acceptance); the delegated
-    NQ choices govern implementation and owner acceptance remains held under
-    RM-10.
+    (`be2b6bab`) settling NQ-1 through NQ-13 by delegation, and PR #567 merged
+    (`456306a6`) implementing notes slice 1 journal deletion/history (migration
+    025; code/tests/CI/docs), but that is one of four pulled-in items and a
+    merge is not owner acceptance: rich formatting, FTS inside notes and
+    project-note revision history remain unimplemented on main (open PR #566,
+    slice 2, is unmerged), so Phase 5 acceptance remains held under RM-10 and
+    the delegated NQ choices govern the remaining implementation.
   - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16,
     A11Y-17 remain open/partial; no installed-app/interactive GUI verification
     in the checkpoint refresh.
@@ -1270,14 +1368,17 @@ label after `->`; no phase status changed.
     that PR explicitly made "No UI change"; UI clearing remains deferred.
   - Deliberate v1 limits not pulled into scope: plain-text v1 limits remain for
     journal/tasks (while note rich formatting/FTS/revision history and journal
-    delete are now pulled into scope), no task categories/history, per-project
+    delete are now pulled into scope; journal delete is implemented via #567),
+    no task categories/history, per-project
     timeline only, no renderer backup/recovery UI; all manual state keyed by
     `project_file_id` until Phase 4.
-- **Next checkpoint:** Phase 5 checkpoint acceptance is held pending the notes
-  implementation landing (PR #539 merged the docs-only plan and PR #563
-  updated it, settling NQ-1 through NQ-13 by delegation); the notes
-  implementation has not started and the plan's delegated choices govern it,
-  with Phase 5 acceptance still under RM-10 hold.
+- **Next checkpoint:** Phase 5 checkpoint acceptance is held under RM-10
+  pending the remaining notes implementation (PR #539 merged the docs-only
+  plan, PR #563 updated it settling NQ-1 through NQ-13 by delegation, and PR
+  #567 implemented journal deletion/history; rich formatting, FTS inside notes
+  and project-note revision history remain pending on main, with open PR #566
+  for slice 2 unmerged). The plan's delegated choices govern remaining
+  implementation, with Phase 5 acceptance still under the RM-10 hold.
 
 ### Phase 6 - Project Workspace & Polish (`working-ahead`)
 
@@ -1748,7 +1849,7 @@ label after `->`; no phase status changed.
   `3fbf0668c460f2dc395833f2473eefa279af2004`. All are documentation-only.
 - **Accepted:** P8-D1 through P8-D17 decisions recorded 2026-12-15; the phase
   gate itself is not accepted. No release, album, genre, cover, or Board-filter
-  implementation exists on verified main: migrations 001-024 contain no
+  implementation exists on verified main: migrations 001-025 contain no
   logical `project`, `release`, `release_track`, `artwork`, or genre tables;
   Board filtering is client-side over at most 100 cards/lane.
 - **Additional owner decisions (2026-12-16):**
@@ -2217,7 +2318,7 @@ Phase 2 acceptance stands as recorded. Disposition remains
 
 - Phase 7 threat model `README.md:860`: "**Phase 7 has not started.**
   Repository migrations end at 018 at the pinned source boundary..." - true at
-  pinned boundary `3f4c502`; migrations now run 001-024 and PRs #510-#531 are
+  pinned boundary `3f4c502`; migrations now run 001-025 and PRs #510-#531 are
   merged. Historical baseline, not a live claim.
 - Phase 8 prep `README.md:4,38-47` (now annotated by PR #545 `6c877538` as
   Phase 9): "Source baseline: `origin/main` at `e9138e3f` (PR #510 export
@@ -2394,10 +2495,13 @@ leave versions beyond the 500 most recent unreachable without pagination
 beyond the ceiling, and suggested stating that the ceiling is per read, not on
 accessible history. The merged plan still carries both sentences.
 
-Label: the plan-only wording is internally in tension; no code, migration, or
-Phase 5 acceptance is recorded, and implementation must make clear/enforce
-that the bound applies per read while every revision remains reachable (or
-reconcile the wording) before relying on R1.
+Label: the plan-only wording is internally in tension; no project-note
+revision-history code, migration, or Phase 5 acceptance is recorded on main
+(PR #567's migration 025 is journal deletion/history, separate from this
+note-history pagination bound; open PR #566 would address note revisions but
+is unmerged), and implementation must make clear/enforce that the bound
+applies per read while every revision remains reachable (or reconcile the
+wording) before relying on R1.
 
 ### C10. PR #562 hairline refinement vs A11Y-13 functional border contrast (audit finding unresolved; no Phase 6 acceptance)
 
@@ -2546,6 +2650,26 @@ coverage; all seven DS-10 gate blockers remain not closed, rendered/installed
 evidence remains absent, and no Phase 6 acceptance or owner acceptance is
 recorded.
 
+### C14. PR #567 merged journal review README retains pre-merge status wording (stale docs wording; no acceptance change)
+
+`docs/review/journal/README.md:3-5` on verified main `456306a6` says:
+
+> Status: **Implemented v1 journal (merged) and Phase 5 notes slice 1 journal
+> deletion/history (current PR, awaiting delegated review and owner merge; storage
+> migration is CRITICAL)**
+
+PR #567 merged on 2026-12-17 (`456306a67b99306435a529762f89d0057b7ece3d`) with
+migration 025, storage, desktop commands, Board UI and tests on main, so
+"current PR, awaiting delegated review and owner merge; storage migration is
+CRITICAL" is stale pre-merge wording. The same doc still says "this PR"/"this
+branch" for migration 025 at lines 107-112 and instructs rebasing before
+merge. The implementation and migration are on main; this is stale
+documentation only and does not change phase status or imply owner acceptance.
+
+Label: stale docs wording left by merged #567; no code, migration or status
+rollback is implied. Phase 5 remains `working-ahead` with acceptance held
+under RM-10.
+
 ## 9. Owner decisions status and remaining pending list
 
 **Recorded DECIDED on 2026-12-16 call (this note is the decision-status
@@ -2654,17 +2778,23 @@ repository docs):**
     improvement and the whole thing feels incomplete; acceptance is held until
     the notes work lands. Pulled into scope now: rich formatting in notes,
     full-text search inside notes, revision/version history for notes, and
-    journal entry delete (currently impossible). Tasks, timeline, quick fields,
-    and drag-and-drop were not objected to, but acceptance is held with the
-    notes work. The docs-only improvement plan (formatting options, FTS
-    approach, revision-history storage, journal-delete behavior) merged via PR
-    #539 `35ce6c058c1155187477f2a8d841b54c3cac2a99` as a draft plan with owner
+    journal entry delete (not possible at the 2026-12-16 decision). Tasks,
+    timeline, quick fields, and drag-and-drop were not objected to, but
+    acceptance is held with the notes work. The docs-only improvement plan
+    (formatting options, FTS approach, revision-history storage, journal-delete
+    behavior) merged via PR #539
+    `35ce6c058c1155187477f2a8d841b54c3cac2a99` as a draft plan with owner
     questions flagged; PR #563 `be2b6bab359291619253676006d556adb859018e`
     later updated that plan only, settling NQ-1 through NQ-13 by delegation on
     2026-12-17 (Gui delegated the follow-up decisions to Astra; see Phase 5
     detail); the plan implements no code, and its merge is not owner
-    acceptance - Phase 5 acceptance still waits on the notes implementation
-    landing.
+    acceptance. **Implementation progress:** PR #567 (`456306a6`) merged
+    2026-12-17 implements journal deletion/history (migration 025,
+    code/tests/CI/docs; final head `6736a3dd`; closes no issue), one of the
+    four pulled-in items; rich formatting, FTS inside notes and note revision
+    history remain pending on main (open PR #566 for slice 2 is unmerged), and
+    a merge alone is not owner acceptance - Phase 5 acceptance remains held
+    under RM-10.
 19. BW-1a archived projects on the Board: **DECIDED.** Archived projects
     disappear from the default active Board lanes and go to a separate Archive
     view - they do not appear in the same place as active projects. Archived
@@ -2769,7 +2899,12 @@ repository docs):**
     affects only the active database with no undo, earlier backups remain and
     can restore removed text, separate prompts state that scope), consistent
     with this decision; the Dots Medium 7770898784 caveat remains a wording
-    clarification for the plan, not a change to this decision.
+    clarification for the plan, not a change to this decision. Implemented by
+    merged PR #567 (`456306a67b99306435a529762f89d0057b7ece3d`, 2026-12-17
+    16:10 BRT, Phase 5 notes slice 1 journal deletion/history, migration 025,
+    code/tests/CI/docs; final head `6736a3dd`; closes no issue); its merge
+    alone is not owner acceptance and Phase 5 acceptance remains held under
+    RM-10.
 30. LP-6 Library root scope: **DECIDED** (accepted the recommendation).
     Library keeps showing one scan root at a time as the default (isolation
     keeps reads bounded); an explicit multi-root view only if cross-root
@@ -3255,7 +3390,29 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #561 is merged
+**Implementation status (not done in this note):** PR #567 is merged
+(`456306a67b99306435a529762f89d0057b7ece3d`, 2026-12-17 16:10 BRT; final head
+`6736a3dd`), Phase 5 notes slice 1
+implementation with code, storage migration 025, desktop commands, client UI,
+tests, CI and docs: journal deletion/history per plan NQ-10 J3, NQ-11 and
+NQ-12 (nullable `deleted_at_ms` + index, delete/restore/purge and
+older-revision removal, active/deleted sections bounded at 500 rows each with
+exact totals, Board history controls with exact prompts/two-step inline
+confirmation/focus return/persistent live region, timeline filtering, no
+journal activity events, `DATA_MODEL.md` and journal review README updates);
+final head addresses Dots concurrency comment 7809972100 with atomic latest
+JournalList state updates, stale `getJournal` request-sequence guarding,
+same-row pending-action gating and a controlled out-of-order regression test;
+PR checks 15/15 green on the final head; closes no issue. Status-neutral:
+Phase 5 remains `working-ahead` and acceptance stays held under RM-10 because
+journal deletion is only one of four pulled-in notes items (rich formatting,
+FTS inside notes and note revision history remain pending on main; open
+PR #566 for slice 2 is unmerged) and a merge alone is not owner acceptance;
+the merged journal review README retains stale pre-merge wording (C14).
+PR #542 is merged (`bc2b38692a4db6efa177928bdf5247cdea406671`, 2026-12-17 15:45
+BRT; owner merge go 15:44 BRT), docs-only: adds this phase-gate-status note
+(RM-1) to main; the merge is not phase acceptance and no phase status changed.
+PR #561 is merged
 (`5980d88c`, 2026-12-17 13:55 BRT), docs-only: adds
 `docs/review/a11y-ds10-reaudit-20261217.md` and updates the DS-10 status
 table/re-audit notice in `docs/review/visual-unification-guide/README.md`;
@@ -3356,7 +3513,8 @@ changed and P0-C legal review remains pending. PR #553 (`1860d2b0`,
 `FLP_PARSER.md`/ADR-002 to the RM-6 decision (docs-only; P0-C legal review
 remains pending). PR #539 docs-only Phase 5
 notes/journal improvement plan is merged (`35ce6c05`); it is a plan only and
-implements no code (Phase 5 acceptance remains held pending implementation).
+implements no code (Phase 5 acceptance remains held pending remaining notes
+implementation; PR #567 later implements journal deletion only).
 LP-8 docs corrections/decisions were merged via PR #541 `43e1f840`. F3
 measurement PR #537 is merged (`b066849f`) and the F3 design PR #535 is
 approved and merged (`9740d7da`, 2026-12-16 13:22 BRT), closing F3; no code,
@@ -3478,17 +3636,23 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    resolution
    deferred; older-FL inventory recorded 2026-12-16: 2,938 owner .flp files,
    FL21 853; Phase 5 improvement plan updated via PR #563 `be2b6bab` settling
-   NQ-1..NQ-13 by delegation - plan only, Phase 5 acceptance still held under
-   RM-10); RM-3 additional budget items and proposed split/homes.
+   NQ-1..NQ-13 by delegation - plan only; PR #567 later implements journal
+   deletion/history slice only (`456306a6`, migration 025), remaining notes
+   work pending and Phase 5 acceptance still held under RM-10); RM-3
+   additional budget items and proposed split/homes.
 4. Phase 5 acceptance held pending the notes improvements pulled into scope by
    RM-10 (rich formatting, FTS inside notes, note revision history, journal
    delete); PR #539 docs-only improvement plan merged 2026-12-16
    (`35ce6c05`) and PR #563 (`be2b6bab`) updated it only, settling NQ-1
    through NQ-13 by delegation on 2026-12-17 (F1/S2/R1/J3 and order recorded;
-   plan only: no implementation code yet, and a merge alone is not owner
-   acceptance, so acceptance still waits on the notes implementation landing);
-   the delegated choices govern implementation and which remaining checkpoint
-   gaps #3-#7 are accepted deferrals vs
+   plan only); PR #567 merged 2026-12-17 (`456306a6`) implements notes slice 1
+   journal deletion/history with storage migration 025 (code/tests/CI/docs;
+   final head 6736a3dd, closes no issue), but that is one of four items and a
+   merge alone is not owner acceptance - rich formatting, FTS inside notes and
+   project-note revision history remain pending on main (open PR #566 for
+   slice 2 is unmerged), so acceptance still waits on the remaining notes
+   work; the delegated choices govern implementation and which remaining
+   checkpoint gaps #3-#7 are accepted deferrals vs
    blocking follow-ups; Phase 6 checkpoint/acceptance and pending Gui visual
    sign-off for the DS-8b app icon and revised DS-8c wordmark applied by #558
    (with installed captures pending), plus #562 hairline/prism-depth visual
