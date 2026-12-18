@@ -15,6 +15,28 @@ describe("root-scoped plugin explorer contract", () => {
     expect(fixture.groups[2]?.plugin.name.status).toBe("inferred");
   });
 
+  it("does not match or merge saved groups using installed inventory claims", () => {
+    const fixture = explorerFixture();
+    const augmented = {
+      ...fixture,
+      installedInventory: [
+        { id: "artifact_1", displayLabel: "3x Osc", sharedVst3Class: true },
+      ],
+      groups: fixture.groups.map((group) => ({
+        ...group,
+        installedArtifactId: "artifact_1",
+      })),
+    };
+    const parsed = parsePluginExplorer(augmented, fixture.rootId, parseRecord);
+    expect(parsed).toEqual(fixture);
+    expect(parsed.state).toBe("ready");
+    if (parsed.state !== "ready") throw new Error("Expected saved references");
+    expect(parsed.groups[0]?.plugin.name.value).toBe("3x Osc");
+    expect(parsed.groups[1]?.plugin.name.value).toBe("3X Osc");
+    expect(parsed.groups[0]?.referenceCount).toBe(3);
+    expect(parsed.groups[1]?.referenceCount).toBe(1);
+  });
+
   it("projects only allowlisted fields and keeps saved text inert", () => {
     const fixture = explorerFixture();
     const raw = {

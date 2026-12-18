@@ -103,6 +103,39 @@ async function expectNoViolations(container: HTMLElement) {
 }
 
 describe("Librarypage accessibility", () => {
+  it("keeps the device inventory and its inline clear confirmation accessible without a project root", async () => {
+    const adapter = createFakeLibraryScanAdapter({ roots: [], files: [] });
+    const view = render(
+      <MemoryRouter initialEntries={["/library?view=plugins"]}>
+        <LibraryPage adapter={adapter} />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { name: "On this device" });
+    const clear = await screen.findByRole("button", {
+      name: "Clear inventory",
+    });
+    await waitFor(() =>
+      expect((clear as HTMLButtonElement).disabled).toBe(false),
+    );
+    await expectNoViolations(view.container);
+
+    clear.focus();
+    expect(document.activeElement).toBe(clear);
+    await userEvent.keyboard("{Enter}");
+    const confirmation =
+      "Clear inventory and refresh history? Your search folders, plugin files and saved references will stay.";
+    expect(screen.getByText(confirmation)).toBeTruthy();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(document.activeElement).toBe(cancel));
+    await expectNoViolations(view.container);
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(clear));
+    expect(screen.queryByText(confirmation)).toBeNull();
+    expect(adapter.calls.inventoryClears).toBe(0);
+    expect(adapter.calls.inventoryRefreshes).toBe(0);
+  });
+
   it("rechecks an audit crossed by a DOM transition", async () => {
     const view = render(
       <section>
