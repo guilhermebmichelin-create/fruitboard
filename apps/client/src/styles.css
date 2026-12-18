@@ -8128,6 +8128,42 @@ button.library-status-chip {
   grid-area: details;
 }
 
+@media (max-width: 66rem) {
+  .library-record-item article {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "file presence"
+      "facts action"
+      "strip strip"
+      "details details";
+  }
+}
+
+@container library (max-width: 50rem) {
+  .library-record-item article {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "file presence"
+      "facts action"
+      "strip strip"
+      "details details";
+  }
+}
+
+@media (max-width: 48rem) {
+  .library-record-item article {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "file" "strip" "presence" "facts" "action" "details";
+  }
+}
+
+@container library (max-width: 30rem) {
+  .library-record-item article {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "file" "strip" "presence" "facts" "action" "details";
+  }
+}
+
 /* Board lanes join into one 1px frame with 0.5px dashed internal divisions;
    cards carry a 10px radius and 1px ink outline. */
 .board-columns {
