@@ -12,6 +12,7 @@ const defaultHealth: AppHealth = {
   status: "ok",
   runtime: "desktop",
   version: "0.1.0-test",
+  mediaPlaybackAvailable: true,
 };
 
 export function createFakePlatform(

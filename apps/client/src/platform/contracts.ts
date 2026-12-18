@@ -22,6 +22,8 @@ export interface AppHealth {
   readonly status: "ok";
   readonly runtime: PlatformRuntime;
   readonly version: string;
+  /** Null means an older host did not report playback availability. */
+  readonly mediaPlaybackAvailable: boolean | null;
 }
 
 export interface StartupViewPreference {
@@ -166,7 +168,9 @@ export function parseAppHealth(value: unknown): AppHealth {
     value["status"] !== "ok" ||
     (value["runtime"] !== "desktop" && value["runtime"] !== "web") ||
     typeof value["version"] !== "string" ||
-    value["version"].length === 0
+    value["version"].length === 0 ||
+    (value["mediaPlaybackAvailable"] !== undefined &&
+      typeof value["mediaPlaybackAvailable"] !== "boolean")
   ) {
     throw new Error("The platform returned an invalid health response.");
   }
@@ -175,6 +179,7 @@ export function parseAppHealth(value: unknown): AppHealth {
     status: value["status"],
     runtime: value["runtime"],
     version: value["version"],
+    mediaPlaybackAvailable: value["mediaPlaybackAvailable"] ?? null,
   };
 }
 

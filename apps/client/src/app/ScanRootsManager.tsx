@@ -45,6 +45,10 @@ export function ScanRootsManager({
   readonly platform: PlatformPort;
 }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [capabilityAttempt, setCapabilityAttempt] = useState(0);
+  const [playback, setPlayback] = useState<
+    "loading" | "available" | "unavailable" | "unknown"
+  >("loading");
   const [loadState, setLoadState] = useState<LoadState>({ kind: "loading" });
   const [actionState, setActionState] = useState<ActionState>({ kind: "idle" });
   const [confirmingRemoval, setConfirmingRemoval] = useState<string | null>(
@@ -94,6 +98,28 @@ export function ScanRootsManager({
       current = false;
     };
   }, [loadAttempt, platform]);
+
+  useEffect(() => {
+    let current = true;
+    void platform.getAppHealth().then(
+      (health) => {
+        if (current)
+          setPlayback(
+            health.mediaPlaybackAvailable === true
+              ? "available"
+              : health.mediaPlaybackAvailable === false
+                ? "unavailable"
+                : "unknown",
+          );
+      },
+      () => {
+        if (current) setPlayback("unknown");
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [platform, capabilityAttempt]);
 
   const retry = () => {
     setActionState({ kind: "idle" });
@@ -308,6 +334,28 @@ export function ScanRootsManager({
           </p>
         </div>
 
+        {loadState.roots.length > 0 && playback !== "available" && (
+          <div id="playback-availability" className="preference-hint">
+            {playback === "unavailable"
+              ? "audio playback is unavailable in this version of Fruitboard."
+              : playback === "loading"
+                ? "checking audio playback availability..."
+                : "audio playback availability could not be checked."}
+            {playback === "unknown" && (
+              <button
+                className="preference-button preference-button--secondary"
+                type="button"
+                onClick={() => {
+                  setPlayback("loading");
+                  setCapabilityAttempt((attempt) => attempt + 1);
+                }}
+              >
+                try again
+              </button>
+            )}
+          </div>
+        )}
+
         {loadState.roots.length === 0 ? (
           <div className="scan-roots-onboarding">
             <p className="preference-hint" role="status">
@@ -418,7 +466,12 @@ export function ScanRootsManager({
                     <input
                       aria-label={`${controlName(root)} audio playback allowed`}
                       checked={root.mediaReadGranted}
-                      disabled={busy}
+                      aria-describedby={
+                        playback === "available"
+                          ? undefined
+                          : "playback-availability"
+                      }
+                      disabled={busy || playback !== "available"}
                       onChange={(event) =>
                         void toggleMediaRead(root, event.currentTarget)
                       }
