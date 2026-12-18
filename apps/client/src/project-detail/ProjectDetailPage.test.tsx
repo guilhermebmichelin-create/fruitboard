@@ -635,16 +635,21 @@ describe("ProjectDetailPage", () => {
           await screen.findByText("the project could not be moved. try again."),
         ).toBeTruthy();
         expect(
-          screen.getByRole("button", { name: "advance to Mix" }).getAttribute("aria-disabled"),
+          screen
+            .getByRole("button", { name: "advance to Mix" })
+            .getAttribute("aria-disabled"),
         ).toBeNull();
       } else {
         act(() => pending.resolve({ ...a, stageId: "ws_mix" }));
         await waitFor(() =>
           expect(
-            document.querySelector(".project-detail-header__stage")?.textContent,
+            document.querySelector(".project-detail-header__stage")
+              ?.textContent,
           ).toContain("Mix"),
         );
-        expect(screen.getByText(/current file:/).textContent).toContain("B.flp");
+        expect(screen.getByText(/current file:/).textContent).toContain(
+          "B.flp",
+        );
       }
     },
   );
