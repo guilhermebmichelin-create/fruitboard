@@ -1,4 +1,4 @@
-﻿import { readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -95,18 +95,13 @@ describe("reduced motion", () => {
       adapter.advanceRun(root.id);
     });
     await waitFor(() => {
-      const progress = document.querySelector<HTMLElement>(
-        '[data-scan-progress="running"]',
-      );
-      expect(progress).not.toBeNull();
+      const scanBar = document.querySelector<HTMLElement>(".library-scan-bar");
+      expect(scanBar).not.toBeNull();
       expect(
-        within(progress!).getByText("files observed").nextElementSibling
-          ?.textContent,
-      ).toBe("2");
-      expect(
-        within(progress!).getByText("directories visited").nextElementSibling
-          ?.textContent,
-      ).toBe("1");
+        within(scanBar!).getByText("execution").nextElementSibling?.textContent,
+      ).toBe("running");
+      expect(within(scanBar!).getByText("files observed 2")).toBeTruthy();
+      expect(within(scanBar!).getByText("total work unknown")).toBeTruthy();
     });
     await user.click(
       screen.getByRole("button", { name: "cancel scan Projects" }),
