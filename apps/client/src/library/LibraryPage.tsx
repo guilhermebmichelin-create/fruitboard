@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { EMPTY_BOARD_FILTERS, type BoardFilters } from "../board/contracts";
@@ -317,10 +324,18 @@ function ConnectedLibraryPage({
   const [statusState, setStatusState] = useState<StatusState>({
     kind: "loading",
   });
+  const statusKind = useRef<StatusState["kind"]>("loading");
+  const statusErrorAnnounced = useRef<"initial" | "refresh" | null>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const [paginationNotice, setPaginationNotice] = useState<string | null>(null);
   const [pageAnnouncement, setPageAnnouncement] = useState("");
+  const [scanNotice, setScanNotice] = useState("");
+  const [scanAlert, setScanAlert] = useState("");
+  const announcedStatuses = useRef<readonly ScanStatus[] | null>(null);
+  const announcementRoot = useRef<string | null>(null);
+  const actionRootSelection = useRef<string | null>(null);
+  const lastPageAnnouncement = useRef("");
   const [actionState, setActionState] = useState<ActionState>({ kind: "idle" });
   const mounted = useRef(true);
   const pageRequestSequence = useRef(0);
@@ -381,6 +396,7 @@ function ConnectedLibraryPage({
     "unknown" | "enabled" | "disabled"
   >("unknown");
   const [runtimeAvailable, setRuntimeAvailable] = useState(true);
+  const runtimeAvailableReference = useRef(true);
   const [subscriptionStateForAdapter, setSubscriptionStateForAdapter] =
     useState<{
       adapter: LibraryScanAdapter;
@@ -406,6 +422,12 @@ function ConnectedLibraryPage({
         if (!mounted.current || runtimeHealthRefresh.current !== refresh)
           return;
         setConsoleState(state.enabled ? "enabled" : "disabled");
+        if (!state.runtimeAvailable && runtimeAvailableReference.current) {
+          setScanAlert(
+            "scanning has stopped in this session. restart Fruitboard to continue. your saved library results are still available.",
+          );
+        }
+        runtimeAvailableReference.current = state.runtimeAvailable;
         setRuntimeAvailable(state.runtimeAvailable);
       } catch {
         // The saved Library page and last known scan health remain useful when
@@ -455,6 +477,79 @@ function ConnectedLibraryPage({
   useEffect(() => {
     resolvedRootIdReference.current = resolvedRootId;
   }, [resolvedRootId]);
+
+  useEffect(() => {
+    if (announcementRoot.current !== resolvedRootId) {
+      if (announcementRoot.current !== null) {
+        setScanNotice("");
+        setScanAlert("");
+      }
+      announcementRoot.current = resolvedRootId;
+    }
+  }, [resolvedRootId]);
+
+  useEffect(() => {
+    if (statusState.kind !== "ready") return;
+    const previous = announcedStatuses.current;
+    announcedStatuses.current = statusState.statuses;
+    if (previous === null) return;
+    const names = new Map<string, number>();
+    for (const { root } of statusState.statuses) {
+      names.set(root.displayName, (names.get(root.displayName) ?? 0) + 1);
+    }
+    const changes = statusState.statuses.filter((status) => {
+      const before = previous.find((item) => item.root.id === status.root.id);
+      return (
+        before !== undefined &&
+        before.state !== status.state &&
+        status.state !== "idle"
+      );
+    });
+    const describe = (status: ScanStatus) => {
+      const name =
+        (names.get(status.root.displayName) ?? 0) > 1
+          ? `${status.root.displayName} (${status.root.canonicalPath})`
+          : status.root.displayName;
+      return `scan for ${name} ${status.state}.`;
+    };
+    const polite = changes.filter(
+      (status) => status.state !== "failed" && status.state !== "interrupted",
+    );
+    const urgent = changes.filter(
+      (status) => status.state === "failed" || status.state === "interrupted",
+    );
+    if (polite.length) {
+      if (!urgent.length) setScanAlert("");
+      setScanNotice(polite.map(describe).join(" "));
+    }
+    if (urgent.length) {
+      if (!polite.length) setScanNotice("");
+      setScanAlert(urgent.map(describe).join(" "));
+    }
+  }, [statusState]);
+
+  const updateActionState = (next: ActionState) => {
+    setActionState(next);
+    if (
+      next.kind === "idle" ||
+      actionRootSelection.current !== resolvedRootIdReference.current
+    )
+      return;
+    if (next.kind === "working") {
+      setScanAlert("");
+      setScanNotice(next.message);
+    } else {
+      setScanNotice("");
+      const root = lastKnownStatuses.current?.find(
+        (status) => status.root.id === next.rootId,
+      )?.root;
+      setScanAlert(
+        root
+          ? `${root.displayName} (${root.canonicalPath}): ${next.message}`
+          : next.message,
+      );
+    }
+  };
 
   const hasNoRoots = statusState.kind === "ready" && statuses.length === 0;
 
@@ -760,6 +855,8 @@ function ConnectedLibraryPage({
           if (!isCurrentRequest()) return;
           const previousStatuses = lastKnownStatuses.current;
           lastKnownStatuses.current = statuses;
+          statusKind.current = "ready";
+          statusErrorAnnounced.current = null;
           setStatusState({ kind: "ready", statuses, refreshError: false });
           const selectedRootPublished = statuses.some((status) => {
             if (
@@ -778,6 +875,17 @@ function ConnectedLibraryPage({
           }
         } catch {
           if (!isCurrentRequest()) return;
+          const errorKind =
+            statusKind.current === "ready" ? "refresh" : "initial";
+          if (statusErrorAnnounced.current !== errorKind) {
+            setScanAlert(
+              errorKind === "initial"
+                ? "scan status is unavailable. committed library results are unchanged."
+                : "scan status could not be refreshed. the last known status is shown.",
+            );
+            statusErrorAnnounced.current = errorKind;
+          }
+          if (errorKind === "initial") statusKind.current = "error";
           setStatusState((previous) =>
             previous.kind === "ready"
               ? { ...previous, refreshError: true }
@@ -929,11 +1037,14 @@ function ConnectedLibraryPage({
       count === 0
         ? "no projects to show."
         : `${count} committed ${count === 1 ? "location" : "locations"} on page ${pageNumber}`;
+    const key = `${resolvedRootId}:${pageNumber}:${announcement}`;
+    if (lastPageAnnouncement.current === key) return;
     const timer = window.setTimeout(() => {
+      lastPageAnnouncement.current = key;
       if (mounted.current) setPageAnnouncement(announcement);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [pageState, pageNumber]);
+  }, [pageState, pageNumber, resolvedRootId]);
 
   const refreshAfterAction = useCallback(
     async (requestId: number) => {
@@ -963,7 +1074,8 @@ function ConnectedLibraryPage({
       mounted.current && actionSequence.current === requestId;
     const rootId = status.root.id;
     const name = rootControlName(status, duplicateDisplayNames);
-    setActionState({
+    actionRootSelection.current = resolvedRootId;
+    updateActionState({
       kind: "working",
       rootId,
       message: retry ? `retrying ${name}…` : `queueing a scan for ${name}…`,
@@ -998,7 +1110,7 @@ function ConnectedLibraryPage({
       }
       if (!isCurrentAction()) return;
       if (!(await refreshAfterAction(requestId))) return;
-      setActionState({ kind: "idle" });
+      updateActionState({ kind: "idle" });
       restoreFocus(
         () =>
           cancelButtonReferences.current.get(rootId) ??
@@ -1017,7 +1129,7 @@ function ConnectedLibraryPage({
         error.code !== "invalid_cursor"
           ? error.code
           : "internal";
-      setActionState({
+      updateActionState({
         kind: "error",
         rootId,
         message:
@@ -1041,7 +1153,8 @@ function ConnectedLibraryPage({
     const restoreFocus = prepareFocus();
     const rootId = status.root.id;
     if (status.jobId === null) {
-      setActionState({
+      actionRootSelection.current = resolvedRootId;
+      updateActionState({
         kind: "error",
         rootId,
         message: cancelUnavailableMessage,
@@ -1054,7 +1167,8 @@ function ConnectedLibraryPage({
     const isCurrentAction = () =>
       mounted.current && actionSequence.current === requestId;
     const name = rootControlName(status, duplicateDisplayNames);
-    setActionState({
+    actionRootSelection.current = resolvedRootId;
+    updateActionState({
       kind: "working",
       rootId,
       message: `cancelling the scan for ${name}…`,
@@ -1063,7 +1177,7 @@ function ConnectedLibraryPage({
       await adapter.cancelScan(status.jobId);
       if (!isCurrentAction()) return;
       if (!(await refreshAfterAction(requestId))) return;
-      setActionState({ kind: "idle" });
+      updateActionState({ kind: "idle" });
       restoreFocus(
         () =>
           retryButtonReferences.current.get(rootId) ??
@@ -1075,7 +1189,7 @@ function ConnectedLibraryPage({
       if (!isCurrentAction()) return;
       await refreshAfterAction(requestId);
       if (!isCurrentAction()) return;
-      setActionState({
+      updateActionState({
         kind: "error",
         rootId,
         message: cancelUnavailableMessage,
@@ -1444,6 +1558,12 @@ function ConnectedLibraryPage({
     >
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {pageAnnouncement}
+      </p>
+      <p aria-atomic="true" className="library-visually-hidden" role="status">
+        {scanNotice}
+      </p>
+      <p aria-atomic="true" className="library-visually-hidden" role="alert">
+        {scanAlert}
       </p>
       <section
         className="library-toolbar"
@@ -2097,6 +2217,8 @@ function ConnectedLibraryPage({
             statusRefresh.current.rerun = true;
           }
           statusRequestSequence.current += 1;
+          statusKind.current = "loading";
+          statusErrorAnnounced.current = null;
           setStatusState({ kind: "loading" });
           setStatusAttempt((attempt) => attempt + 1);
         }}
@@ -2185,11 +2307,19 @@ function SelectedRootScanBar({
   >;
   readonly status: ScanStatus;
 }) {
+  const reasonId = useId();
   const name = rootControlName(status, duplicateDisplayNames);
   const busy =
     actionState.kind === "working" && actionState.rootId === status.root.id;
   const isActive = status.state === "queued" || status.state === "running";
   const showRetry = status.retryAvailable;
+  const disabledReason = busy
+    ? "a scan action is already in progress for this root."
+    : !runtimeAvailable
+      ? "restart Fruitboard to resume scanning."
+      : !isActive && !status.root.enabled
+        ? "enable this root in preferences."
+        : null;
   const known = knownScanProgress(status);
   return (
     <div className="library-scan-bar">
@@ -2263,6 +2393,7 @@ function SelectedRootScanBar({
       <div className="library-scan-item__actions">
         {isActive ? (
           <button
+            aria-describedby={disabledReason ? reasonId : undefined}
             aria-label={`cancel scan ${name}`}
             className="library-button library-button--secondary"
             disabled={busy || !runtimeAvailable}
@@ -2279,6 +2410,7 @@ function SelectedRootScanBar({
           </button>
         ) : showRetry ? (
           <button
+            aria-describedby={disabledReason ? reasonId : undefined}
             aria-label={`retry scan ${name}`}
             className="library-button library-button--primary"
             disabled={busy || !status.root.enabled || !runtimeAvailable}
@@ -2295,6 +2427,7 @@ function SelectedRootScanBar({
           </button>
         ) : (
           <button
+            aria-describedby={disabledReason ? reasonId : undefined}
             aria-label={`scan now ${name}`}
             className="library-button library-button--primary"
             disabled={busy || !status.root.enabled || !runtimeAvailable}
@@ -2310,14 +2443,9 @@ function SelectedRootScanBar({
             scan now
           </button>
         )}
-        {!status.root.enabled && (
-          <span className="library-scan-item__hint">
-            enable this root in preferences.
-          </span>
-        )}
-        {!runtimeAvailable && (
-          <span className="library-scan-item__hint">
-            restart Fruitboard to resume scanning.
+        {disabledReason && (
+          <span className="library-scan-item__hint" id={reasonId}>
+            {disabledReason}
           </span>
         )}
       </div>
@@ -2384,7 +2512,7 @@ function ScanStatusPanel({
       </div>
 
       {!runtimeAvailable && (
-        <p className="library-inline-error" role="alert">
+        <p className="library-inline-error">
           scanning has stopped in this session. restart Fruitboard to continue.
           your saved library results are still available.
         </p>
@@ -2398,16 +2526,13 @@ function ScanStatusPanel({
       )}
 
       {actionState.kind === "working" && (
-        <p aria-live="polite" className="library-action-message" role="status">
+        <p className="library-action-message">
           <RefreshFrameIcon className="library-action-message__icon" />
           {actionState.message}
         </p>
       )}
       {actionState.kind === "error" && (
-        <p
-          className="library-action-message library-action-message--error"
-          role="alert"
-        >
+        <p className="library-action-message library-action-message--error">
           <AlertFrameIcon className="library-action-message__icon" />
           {actionState.message}
         </p>
@@ -2419,7 +2544,7 @@ function ScanStatusPanel({
         </p>
       )}
       {statusState.kind === "error" && (
-        <div className="library-status-error" role="alert">
+        <div className="library-status-error">
           <p>
             scan status is unavailable. committed library results are unchanged.
           </p>
@@ -2435,7 +2560,7 @@ function ScanStatusPanel({
       {statusState.kind === "ready" && (
         <>
           {statusState.refreshError && (
-            <p className="library-inline-error" role="alert">
+            <p className="library-inline-error">
               scan status could not be refreshed. the last known status is
               shown.
             </p>
@@ -2501,12 +2626,20 @@ function ScanStatusCard({
   readonly runtimeAvailable: boolean;
   readonly status: ScanStatus;
 }) {
+  const reasonId = useId();
   const name = rootControlName(status, duplicateDisplayNames);
   const busy =
     actionState.kind === "working" && actionState.rootId === status.root.id;
   const canScan = status.root.enabled;
   const isActive = status.state === "queued" || status.state === "running";
   const showRetry = status.retryAvailable;
+  const disabledReason = busy
+    ? "a scan action is already in progress for this root."
+    : !runtimeAvailable
+      ? "restart Fruitboard to resume scanning."
+      : !isActive && !status.root.enabled
+        ? "enable this root in preferences."
+        : null;
 
   return (
     <li className="library-scan-item" data-root-id={status.root.id}>
@@ -2556,11 +2689,7 @@ function ScanStatusCard({
       </div>
 
       {(isActive || status.state === "completed") && (
-        <div
-          aria-live="polite"
-          className="library-progress"
-          data-scan-progress={status.state}
-        >
+        <div className="library-progress" data-scan-progress={status.state}>
           <div className="library-progress__heading">
             <strong>
               {status.state === "completed" ? "committed" : "progress counters"}
@@ -2618,6 +2747,7 @@ function ScanStatusCard({
       <div className="library-scan-item__actions">
         {isActive ? (
           <button
+            aria-describedby={disabledReason ? reasonId : undefined}
             aria-label={`cancel scan ${name}`}
             className="library-button library-button--secondary"
             disabled={busy || !runtimeAvailable}
@@ -2634,6 +2764,7 @@ function ScanStatusCard({
           </button>
         ) : showRetry ? (
           <button
+            aria-describedby={disabledReason ? reasonId : undefined}
             aria-label={`retry scan ${name}`}
             className="library-button library-button--secondary"
             disabled={busy || !status.root.enabled || !runtimeAvailable}
@@ -2650,6 +2781,7 @@ function ScanStatusCard({
           </button>
         ) : (
           <button
+            aria-describedby={disabledReason ? reasonId : undefined}
             aria-label={`scan now ${name}`}
             className="library-button library-button--secondary"
             disabled={busy || !canScan || !runtimeAvailable}
@@ -2665,14 +2797,9 @@ function ScanStatusCard({
             scan now
           </button>
         )}
-        {!status.root.enabled && (
-          <span className="library-scan-item__hint">
-            enable this root in preferences.
-          </span>
-        )}
-        {!runtimeAvailable && (
-          <span className="library-scan-item__hint">
-            restart Fruitboard to resume scanning.
+        {disabledReason && (
+          <span className="library-scan-item__hint" id={reasonId}>
+            {disabledReason}
           </span>
         )}
       </div>
