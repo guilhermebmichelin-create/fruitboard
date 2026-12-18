@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { LibraryScanAdapter } from "./contracts";
 import { channelLabel } from "./projectDetails";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
@@ -28,6 +28,23 @@ export function PluginExplorerPanel({
   const instanceId = useId();
   const titleId = `${instanceId}-title`;
   const bodyId = `${instanceId}-body`;
+  // Library and the app shell use this legacy ID to focus the Explorer on
+  // navigation. Only one instance owns it; labels remain instance-specific.
+  const headingRef = useCallback((heading: HTMLHeadingElement | null) => {
+    if (heading === null) return;
+    if (document.getElementById("plugin-explorer-title") === null) {
+      heading.id = "plugin-explorer-title";
+    }
+    return () => {
+      if (heading.id !== "plugin-explorer-title") return;
+      const next = Array.from(
+        document.querySelectorAll<HTMLHeadingElement>(
+          "[data-plugin-explorer-heading]",
+        ),
+      ).find((candidate) => candidate !== heading);
+      if (next !== undefined) next.id = "plugin-explorer-title";
+    };
+  }, []);
   const [announcement, setAnnouncement] = useState("");
   const [localOpen, setLocalOpen] = useState(false);
   const open = expanded ?? localOpen;
@@ -46,8 +63,8 @@ export function PluginExplorerPanel({
     >
       <div className="library-results__heading">
         <div>
-          <h2 tabIndex={-1} id={titleId}>
-            plugin explorer
+          <h2 tabIndex={-1} ref={headingRef} data-plugin-explorer-heading>
+            <span id={titleId}>plugin explorer</span>
           </h2>
         </div>
         <button

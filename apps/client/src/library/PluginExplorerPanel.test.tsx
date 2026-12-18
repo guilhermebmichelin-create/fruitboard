@@ -131,6 +131,32 @@ describe("saved plugin explorer", () => {
     expect(detailsRead).not.toHaveBeenCalled();
   });
 
+  it("preserves the navigation focus hook and transfers it when an instance unmounts", () => {
+    const adapter = adapterWith(() => Promise.resolve(explorerFixture()));
+    const panel = (key: string) => (
+      <PluginExplorerPanel key={key} {...props} adapter={adapter} />
+    );
+    const view = render(
+      <>
+        {panel("first")}
+        {panel("second")}
+      </>,
+    );
+    const headings = screen.getAllByRole("heading", {
+      name: "plugin explorer",
+    });
+    expect(document.getElementById("plugin-explorer-title")).toBe(headings[0]);
+    headings[0]!.focus();
+    expect(document.activeElement).toBe(headings[0]);
+    expect(
+      view.container.querySelectorAll('[id="plugin-explorer-title"]'),
+    ).toHaveLength(1);
+    view.rerender(<>{panel("second")}</>);
+    expect(document.getElementById("plugin-explorer-title")).toBe(headings[1]);
+    headings[1]!.focus();
+    expect(document.activeElement).toBe(headings[1]);
+  });
+
   it("announces each refresh transition in one persistent live region", async () => {
     const pending: {
       resolve: (data: PluginExplorerResult) => void;
