@@ -112,12 +112,12 @@ describe("Librarypage accessibility", () => {
     const user = userEvent.setup();
     const view = renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Accessible.flp" });
-    const regions = () =>
-      view.container.querySelectorAll<HTMLElement>(
-        ".library-visually-hidden[aria-atomic=true]",
-      );
-    const polite = regions()[0]!;
-    const urgent = regions()[1]!;
+    const polite = view.container.querySelector<HTMLElement>(
+      ".library-scan-announcement",
+    )!;
+    const urgent = view.container.querySelector<HTMLElement>(
+      ".library-scan-alert",
+    )!;
     expect(polite.textContent).toBe("");
     expect(urgent.textContent).toBe("");
     await user.click(
@@ -483,6 +483,9 @@ describe("Librarypage accessibility", () => {
     const user = userEvent.setup();
     const view = renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Accessible.flp" });
+    const originalStatuses = Array.from(
+      view.container.querySelectorAll('[role="status"][aria-atomic="true"]'),
+    );
     await expectNoViolations(view.container);
 
     await user.click(screen.getByRole("button", { name: "next library page" }));
@@ -491,6 +494,10 @@ describe("Librarypage accessibility", () => {
 
     adapter.completeScan(root.id);
     await screen.findByRole("heading", { name: "Accessible.flp" });
+    const notice = await screen.findByText(
+      "the committed library snapshot changed. pagination restarted at page 1.",
+    );
+    expect(originalStatuses).toContain(notice);
     // The scan refresh also restores keyboard focus asynchronously. Audit the
     // completed transition rather than a document still being replaced.
     await waitFor(() =>

@@ -1018,11 +1018,7 @@ function ConnectedLibraryPage({
   ]);
 
   useEffect(() => {
-    if (
-      pageState.kind === "ready" &&
-      pendingPageFocus.current &&
-      listHeadingReference.current !== null
-    ) {
+    if (pageState.kind !== "loading" && pendingPageFocus.current) {
       const restoreFocus = pendingPageFocus.current;
       pendingPageFocus.current = null;
       restoreFocus(() => listHeadingReference.current);
@@ -1035,7 +1031,7 @@ function ConnectedLibraryPage({
     const count = pageState.page.records.length;
     const announcement =
       count === 0
-        ? "no projects to show."
+        ? `no projects to show on page ${pageNumber}.`
         : `${count} committed ${count === 1 ? "location" : "locations"} on page ${pageNumber}`;
     const key = `${resolvedRootId}:${pageNumber}:${announcement}`;
     if (lastPageAnnouncement.current === key) return;
@@ -1556,13 +1552,26 @@ function ConnectedLibraryPage({
         renderContext === "review-harness" ? "fake-or-proposed" : "native"
       }
     >
-      <p aria-live="polite" className="library-visually-hidden" role="status">
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="library-visually-hidden"
+        role="status"
+      >
         {pageAnnouncement}
       </p>
-      <p aria-atomic="true" className="library-visually-hidden" role="status">
+      <p
+        aria-atomic="true"
+        className="library-visually-hidden library-scan-announcement"
+        role="status"
+      >
         {scanNotice}
       </p>
-      <p aria-atomic="true" className="library-visually-hidden" role="alert">
+      <p
+        aria-atomic="true"
+        className="library-visually-hidden library-scan-alert"
+        role="alert"
+      >
         {scanAlert}
       </p>
       <section
@@ -1865,7 +1874,11 @@ function ConnectedLibraryPage({
         >
           <AlertFrameIcon className="library-state-panel__icon" />
           <div role="alert">
-            <h2 id="library-error-title" tabIndex={-1}>
+            <h2
+              id="library-error-title"
+              ref={listHeadingReference}
+              tabIndex={-1}
+            >
               library results unavailable
             </h2>
             <p>
@@ -1888,11 +1901,18 @@ function ConnectedLibraryPage({
         </section>
       )}
 
-      {paginationNotice !== null && (
-        <p aria-live="polite" className="library-inline-notice" role="status">
-          {paginationNotice}
-        </p>
-      )}
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className={
+          paginationNotice === null
+            ? "library-visually-hidden"
+            : "library-inline-notice"
+        }
+        role="status"
+      >
+        {paginationNotice}
+      </p>
 
       {pageState.kind === "ready" && pageState.refreshError && (
         <p className="library-inline-error" role="alert">
@@ -1933,7 +1953,11 @@ function ConnectedLibraryPage({
             aria-labelledby="library-no-matches"
           >
             <SearchFrameIcon className="library-state-panel__icon" />
-            <h2 id="library-no-matches" tabIndex={-1}>
+            <h2
+              id="library-no-matches"
+              ref={listHeadingReference}
+              tabIndex={-1}
+            >
               no matching projects
             </h2>
             <p>try another name, folder or file status.</p>
@@ -1959,7 +1983,11 @@ function ConnectedLibraryPage({
             ) : (
               <FolderSearchIcon className="library-state-panel__icon" />
             )}
-            <h2 id="library-empty-title" tabIndex={-1}>
+            <h2
+              id="library-empty-title"
+              ref={listHeadingReference}
+              tabIndex={-1}
+            >
               {rootUnavailable
                 ? "a scan root is unavailable"
                 : "no committed files yet"}
