@@ -122,7 +122,9 @@ it("shows Board archives in the Library and restores them to both active views",
       <LibraryPage adapter={adapter} boardAdapter={boardAdapter} />
     </MemoryRouter>,
   );
-  await screen.findByRole("heading", { name: "no committed files yet" });
+  await screen.findByRole("heading", { name: "No active projects" });
+  expect(screen.getByText(/restore them from the Archive view/i)).toBeTruthy();
+  expect(screen.queryByText(/add and scan a root/i)).toBeNull();
   const scope = screen.getByRole("button", { name: "Archive" });
   await user.click(scope);
   await user.click(
@@ -136,7 +138,8 @@ it("shows Board archives in the Library and restores them to both active views",
   await user.click(
     await screen.findByRole("button", { name: "Archive project Demo.flp" }),
   );
-  await screen.findByRole("heading", { name: "no committed files yet" });
+  await screen.findByRole("heading", { name: "No active projects" });
+  expect(screen.getByText(/restore them from the Archive view/i)).toBeTruthy();
   expect((await boardAdapter.getBoard()).totalProjects).toBe(0);
 });
 

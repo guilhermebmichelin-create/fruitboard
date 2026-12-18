@@ -89,7 +89,9 @@ it("archives and restores a Board project across separate views", async () => {
       name: "Archive project Archive demo.flp",
     }),
   );
-  await screen.findByRole("heading", { name: "no projects on the board yet" });
+  await screen.findByRole("heading", { name: "No active projects" });
+  expect(screen.getByText(/restore them from the Archive view/i)).toBeTruthy();
+  expect(screen.queryByText(/add and scan a folder/i)).toBeNull();
   expect(document.activeElement).toBe(scope);
 
   await user.click(scope);

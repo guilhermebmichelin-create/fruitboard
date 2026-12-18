@@ -67,6 +67,7 @@ type PageState =
   | {
       readonly kind: "ready";
       readonly page: LibraryPageData;
+      readonly hasArchivedProjects: boolean;
       readonly refreshError: boolean;
     };
 
@@ -777,7 +778,33 @@ function ConnectedLibraryPage({
             restartPagination();
             return;
           }
-          setPageState({ kind: "ready", page, refreshError: false });
+          const hasArchivedProjects =
+            boardAdapter !== undefined &&
+            !archived &&
+            !filtered &&
+            requestPosition.cursor === null &&
+            page.records.length === 0 &&
+            (await adapter
+              .getLibraryPage({
+                rootId: requestRootId,
+                limit: 1,
+                cursor: null,
+                view: { ...DEFAULT_LIBRARY_VIEW, archiveScope: "archived" },
+              })
+              .then(
+                (archivePage) =>
+                  archivePage.rootId === requestRootId &&
+                  archivePage.snapshotId === page.snapshotId &&
+                  archivePage.records.length > 0,
+                () => false,
+              ));
+          if (!isCurrentRequest()) return;
+          setPageState({
+            kind: "ready",
+            page,
+            hasArchivedProjects,
+            refreshError: false,
+          });
           setLoadedSnapshotId(page.snapshotId);
           const expectedSnapshot = restoredSnapshotRef.current;
           if (expectedSnapshot !== null) {
@@ -832,6 +859,7 @@ function ConnectedLibraryPage({
     [
       adapter,
       archived,
+      boardAdapter,
       filtered,
       pagePosition,
       resolvedRootId,
@@ -1511,6 +1539,8 @@ function ConnectedLibraryPage({
 
   const page = pageState.kind === "ready" ? pageState.page : null;
   const pageHasRecords = page !== null && page.records.length > 0;
+  const hasArchivedProjects =
+    pageState.kind === "ready" && pageState.hasArchivedProjects;
   const selectedStatus =
     resolvedRootId === null
       ? null
@@ -2031,14 +2061,18 @@ function ConnectedLibraryPage({
                 ? "a scan root is unavailable"
                 : archived
                   ? "No archived projects"
-                  : "no committed files yet"}
+                  : hasArchivedProjects
+                    ? "No active projects"
+                    : "no committed files yet"}
             </h2>
             <p>
               {rootUnavailable
                 ? "the last committed results were not changed. restore access or retry the root before expecting new locations."
                 : archived
                   ? "Archived projects in this folder appear here."
-                  : "add and scan a root to discover FLP-named files. a run must complete authoritatively before anything is published here."}
+                  : hasArchivedProjects
+                    ? "Your projects in this folder are archived. Restore them from the Archive view."
+                    : "add and scan a root to discover FLP-named files. a run must complete authoritatively before anything is published here."}
             </p>
             {rootUnavailable && selectedStatus !== null ? (
               <div className="library-state-panel__actions">
@@ -2085,7 +2119,8 @@ function ConnectedLibraryPage({
                 )}
               </div>
             ) : (
-              !rootUnavailable && (
+              !rootUnavailable &&
+              !hasArchivedProjects && (
                 <Link
                   className="inline-action inline-action--primary"
                   to="/preferences"

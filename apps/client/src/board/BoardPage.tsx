@@ -112,6 +112,7 @@ type BoardState =
   | {
       readonly kind: "ready";
       readonly data: BoardData;
+      readonly hasArchivedProjects: boolean;
       readonly refreshing: boolean;
       readonly refreshError: boolean;
     };
@@ -371,7 +372,17 @@ function ConnectedBoardPage({
       }
     });
     void adapter.getBoard(filters).then(
-      (data) => {
+      async (data) => {
+        if (!active) return;
+        const hasArchivedProjects =
+          !archived &&
+          data.totalProjects === 0 &&
+          (await adapter
+            .getBoard({ ...EMPTY_BOARD_FILTERS, archiveScope: "archived" })
+            .then(
+              (archiveData) => archiveData.totalProjects > 0,
+              () => false,
+            ));
         if (active) {
           const applied = JSON.stringify(filters);
           if (
@@ -385,6 +396,7 @@ function ConnectedBoardPage({
           setBoardState({
             kind: "ready",
             data,
+            hasArchivedProjects,
             refreshing: false,
             refreshError: false,
           });
@@ -407,7 +419,7 @@ function ConnectedBoardPage({
     return () => {
       active = false;
     };
-  }, [adapter, attempt, filters]);
+  }, [adapter, archived, attempt, filters]);
 
   useEffect(() => {
     return adapter.subscribe?.(() => {
@@ -1244,6 +1256,7 @@ function ConnectedBoardPage({
   }
 
   if (totalProjects === 0) {
+    const { hasArchivedProjects } = boardState;
     const ideaStage = boardState.data.stages.find(
       (stage) => stage.builtInKey === "idea",
     );
@@ -1257,9 +1270,16 @@ function ConnectedBoardPage({
       >
         <h2 className="library-visually-hidden">production board</h2>
         <h2 id="board-empty-title" tabIndex={-1}>
-          {archived ? "No archived projects" : "no projects on the board yet"}
+          {archived
+            ? "No archived projects"
+            : hasArchivedProjects
+              ? "No active projects"
+              : "no projects on the board yet"}
         </h2>
-        {!archived && (
+        {hasArchivedProjects && (
+          <p>Your projects are archived. Restore them from the Archive view.</p>
+        )}
+        {!archived && !hasArchivedProjects && (
           <p>
             add and scan a folder.
             {ideaStage !== undefined && (
@@ -1279,12 +1299,16 @@ function ConnectedBoardPage({
           groupReference={freshnessGroupReference}
         />
         <p className="board-empty-links">
-          <Link
-            className="inline-action inline-action--primary"
-            to="/preferences"
-          >
-            manage folders
-          </Link>{" "}
+          {!hasArchivedProjects && (
+            <>
+              <Link
+                className="inline-action inline-action--primary"
+                to="/preferences"
+              >
+                manage folders
+              </Link>{" "}
+            </>
+          )}
           <Link className="inline-action" to="/library">
             open library
           </Link>
