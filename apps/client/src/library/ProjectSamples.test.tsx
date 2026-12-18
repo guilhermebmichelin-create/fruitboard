@@ -138,7 +138,11 @@ describe("saved sample reference view", () => {
         name: "refresh details Example.flp",
       }),
     );
-    await screen.findByRole("alert");
+    expect(
+      await screen.findByText(
+        "project details could not be read safely. refresh details to try again.",
+      ),
+    ).toHaveProperty("role", "alert");
     expect(screen.queryByText(/private sample path/)).toBeNull();
     expect(screen.queryByText("..\\Samples\\Kick.wav")).toBeNull();
     expect(read).toHaveBeenCalledTimes(2);

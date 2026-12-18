@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, it, expect, vi } from "vitest";
 import { ProjectSamples } from "./ProjectSamples";
+import { SamplePresenceControls } from "./SamplePresenceControls";
 import { createFakeLibraryScanAdapter } from "./fake";
 import type { PublishedFileLocation } from "./contracts";
 import type { ProjectSampleReference } from "./sampleReferences";
@@ -339,10 +340,135 @@ describe("explicit sample check controls", () => {
     await user.click(
       screen.getByRole("button", { name: "check saved samples" }),
     );
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      "samples could not be checked safely. try again.",
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveProperty(
+        "textContent",
+        "samples could not be checked safely. try again.",
+      ),
     );
     expect(screen.queryByText(/private OS diagnostic/)).toBeNull();
+  });
+  it("keeps separate live regions and focus through delayed failure, retry and success", async () => {
+    let reject!: (error: Error) => void;
+    let resolve!: (result: SampleCheckResult) => void;
+    const check = vi
+      .fn<
+        (
+          request: SampleCheckRequest,
+          references: readonly ProjectSampleReference[],
+        ) => Promise<SampleCheckResult>
+      >()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, fail) => {
+            reject = fail;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+    const { view } = setup(check);
+    const user = userEvent.setup();
+    const rendered = render(
+      <ProjectSamples samples={samples} checkView={view} />,
+    );
+    const controls = rendered.container.querySelector(".sample-presence")!;
+    const status = controls.querySelector('[role="status"]')!;
+    const alert = controls.querySelector('[role="alert"]')!;
+    const button = screen.getByRole("button", { name: "check saved samples" });
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toBe("");
+    await user.click(button);
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await user.click(button);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(status.textContent).toContain("checking saved samples");
+    await act(async () => {
+      reject(new Error("private"));
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(button);
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toContain("could not be checked safely");
+    await user.click(button);
+    expect(alert.textContent).toBe("");
+    const cancel = screen.getByRole("button", { name: "cancel sample check" });
+    cancel.focus();
+    await act(async () => {
+      resolve(complete);
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(button);
+    expect(status.textContent).toContain("checked 3 channel references");
+    expect(controls.querySelector('[role="status"]')).toBe(status);
+    expect(controls.querySelector('[role="alert"]')).toBe(alert);
+  });
+  it("does not steal focus after leaving a pending sample check", async () => {
+    let resolve!: (result: SampleCheckResult) => void;
+    const check = vi
+      .fn<
+        (
+          request: SampleCheckRequest,
+          references: readonly ProjectSampleReference[],
+        ) => Promise<SampleCheckResult>
+      >()
+      .mockImplementation(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+    const { view } = setup(check);
+    const user = userEvent.setup();
+    render(
+      <>
+        <ProjectSamples samples={samples} checkView={view} />
+        <button>elsewhere</button>
+      </>,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "check saved samples" }),
+    );
+    screen.getByRole("button", { name: "cancel sample check" }).focus();
+    await user.tab();
+    const elsewhere = screen.getByRole("button", { name: "elsewhere" });
+    expect(document.activeElement).toBe(elsewhere);
+    await act(async () => {
+      resolve(complete);
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(elsewhere);
+  });
+  it("associates unique visible reasons with unavailable instances", () => {
+    const props = {
+      state: { state: "idle" as const },
+      canCheck: false,
+      available: true,
+      folder: "Projects",
+      onCheck: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    render(
+      <>
+        <SamplePresenceControls {...props} />
+        <SamplePresenceControls {...props} available={false} />
+      </>,
+    );
+    const buttons = screen.getAllByRole("button", {
+      name: "check saved samples",
+    });
+    const first = buttons[0]!.getAttribute("aria-describedby")!;
+    const second = buttons[1]!.getAttribute("aria-describedby")!;
+    expect(first).not.toBe(second);
+    expect(document.getElementById(first)?.textContent).toContain(
+      "present project and at least one saved sample reference",
+    );
+    expect(document.getElementById(second)?.textContent).toContain(
+      "unavailable in this version",
+    );
   });
 });

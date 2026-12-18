@@ -1515,4 +1515,58 @@ describe("ProjectDetailPage", () => {
     expect(request?.snapshotId).toBe(savedDetails().snapshotId);
     expect(JSON.stringify(request)).not.toContain("Synthetic");
   });
+
+  it("keeps sample check announcements and focus stable in Project Detail", async () => {
+    const user = userEvent.setup();
+    let finish!: (result: { state: "failed" }) => void;
+    const checkSavedSamples = vi.fn(
+      () =>
+        new Promise<{ state: "failed" }>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const cancelSampleCheck = vi.fn(() =>
+      Promise.resolve({ state: "cancelled" as const }),
+    );
+    renderDetail({
+      details: {
+        sampleReferences: [
+          { position: 1, status: "extracted", value: "Kick.wav" },
+        ],
+      } as never,
+      checkSavedSamples,
+      cancelSampleCheck,
+    });
+    await screen.findByRole("button", { name: "check saved samples" });
+    const controls =
+      sectionFor("dependencies").querySelector(".sample-presence")!;
+    const status = controls.querySelector('[role="status"]')!;
+    const alert = controls.querySelector('[role="alert"]')!;
+    const button = within(controls as HTMLElement).getByRole("button", {
+      name: "check saved samples",
+    });
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toBe("");
+    await user.click(button);
+    expect(document.activeElement).toBe(button);
+    expect(status.textContent).toContain("checking saved samples");
+    await act(async () => {
+      finish({ state: "failed" });
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(button);
+    expect(alert.textContent).toContain("could not be checked safely");
+    expect(status.textContent).toBe("");
+    await user.click(button);
+    expect(alert.textContent).toBe("");
+    const cancel = within(controls as HTMLElement).getByRole("button", {
+      name: "cancel sample check",
+    });
+    await user.click(cancel);
+    expect(document.activeElement).toBe(button);
+    expect(status.textContent).toContain("sample check cancelled");
+    expect(controls.querySelector('[role="status"]')).toBe(status);
+    expect(controls.querySelector('[role="alert"]')).toBe(alert);
+    expect(cancelSampleCheck).toHaveBeenCalledTimes(1);
+  });
 });
