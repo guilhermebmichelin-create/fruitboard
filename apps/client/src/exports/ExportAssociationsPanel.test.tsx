@@ -242,6 +242,77 @@ describe("ExportAssociationsPanel", () => {
     );
   });
 
+  it("keeps the picker trigger and its target accessible across instances and reopening", async () => {
+    const adapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        candidates: [makeCandidate({ exportedAudioId: "audio-1" })],
+      }),
+    );
+    const user = userEvent.setup();
+    const first = renderPanel(adapter);
+    const second = renderPanel(adapter);
+    const firstPanel = within(first.container);
+    const secondPanel = within(second.container);
+    const trigger = await firstPanel.findByRole("button", {
+      name: "Associate an export manually",
+    });
+    const otherTrigger = await secondPanel.findByRole("button", {
+      name: "Associate an export manually",
+    });
+    expect(adapter.listCandidates).not.toHaveBeenCalled();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(trigger.hasAttribute("aria-controls")).toBe(false);
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(
+      firstPanel.getByRole("button", { name: "Close manual association" }),
+    ).toBe(trigger);
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const firstId = trigger.getAttribute("aria-controls");
+    expect(firstId).toBeTruthy();
+    expect(document.getElementById(firstId!)).toBe(
+      first.container.querySelector(".export-associations__picker"),
+    );
+    const select = await firstPanel.findByLabelText("Export candidate");
+    await user.tab();
+    expect(document.activeElement).toBe(select);
+
+    await user.click(otherTrigger);
+    await secondPanel.findByLabelText("Export candidate");
+    const secondId = otherTrigger.getAttribute("aria-controls");
+    expect(secondId).toBeTruthy();
+    expect(secondId).not.toBe(firstId);
+    expect(document.getElementById(secondId!)).toBe(
+      second.container.querySelector(".export-associations__picker"),
+    );
+    expect(select.id).not.toBe(
+      secondPanel.getByLabelText("Export candidate").id,
+    );
+    expect(adapter.listCandidates).toHaveBeenCalledTimes(2);
+
+    trigger.focus();
+    await user.keyboard(" ");
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(trigger.hasAttribute("aria-controls")).toBe(false);
+    expect(document.getElementById(firstId!)).toBeNull();
+    expect(otherTrigger.getAttribute("aria-expanded")).toBe("true");
+    await user.keyboard("{Enter}");
+    expect(
+      firstPanel.getByRole("button", { name: "Close manual association" }),
+    ).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(trigger.getAttribute("aria-controls")).toBe(firstId);
+    expect(document.getElementById(firstId!)).toBe(
+      first.container.querySelector(".export-associations__picker"),
+    );
+    expect(document.activeElement).toBe(trigger);
+    await firstPanel.findByLabelText("Export candidate");
+    expect(adapter.listCandidates).toHaveBeenCalledTimes(3);
+  });
+
   it("manual association requires opening, selecting, and clicking with opaque IDs only", async () => {
     const base = createFakeExportAssociationsAdapter({
       projectDisplayFilename: "Song.flp",
