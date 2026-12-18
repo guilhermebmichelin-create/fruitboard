@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type MutableRefObject,
@@ -409,6 +410,9 @@ export function ExportAssociationsPanel({
   readonly rootId: string;
   readonly headingId?: string;
 }) {
+  const pickerId = useId();
+  const candidateSelectId = useId();
+  const manualTitleId = useId();
   const [state, setState] = useState<PanelState>({ kind: "loading" });
   const [announcement, setAnnouncement] = useState("");
   const [actionState, setActionState] = useState<ActionState>({
@@ -1507,17 +1511,17 @@ export function ExportAssociationsPanel({
           )}
 
           <section
-            aria-labelledby="export-manual-title"
+            aria-labelledby={manualTitleId}
             className="export-associations__group"
           >
-            <h3 id="export-manual-title">Manual association</h3>
+            <h3 id={manualTitleId}>Manual association</h3>
             <p className="export-associations__note">
               Associate an already-enumerated export candidate inside this
               project folder. There is no path entry, folder browser, directory
               search, or external-folder selection here.
             </p>
             <button
-              aria-controls="export-manual-picker"
+              aria-controls={pickerOpen ? pickerId : undefined}
               aria-expanded={pickerOpen}
               aria-label={
                 pickerOpen
@@ -1537,7 +1541,7 @@ export function ExportAssociationsPanel({
               <div
                 className="export-associations__picker"
                 data-candidate-state={pickerState.kind}
-                id="export-manual-picker"
+                id={pickerId}
               >
                 {pickerState.kind === "loading" && (
                   <p role="status">Loading export candidates...</p>
@@ -1584,11 +1588,11 @@ export function ExportAssociationsPanel({
                     <>
                       <label
                         className="export-associations__field"
-                        htmlFor="export-candidate-select"
+                        htmlFor={candidateSelectId}
                       >
                         <span>Export candidate</span>
                         <select
-                          id="export-candidate-select"
+                          id={candidateSelectId}
                           onChange={(event) =>
                             setSelectedCandidateId(event.target.value)
                           }
