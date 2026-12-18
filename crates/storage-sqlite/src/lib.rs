@@ -65,7 +65,8 @@ pub use plugin_inventory::{
     PluginInventoryPage, PluginInventoryPresence, PluginInventoryQuery, PluginInventoryReasonCode,
     PluginInventoryRefreshCommit, PluginInventoryRefreshCommitResult, PluginInventoryRefreshCounts,
     PluginInventoryRefreshSummary, PluginInventoryRootObservation, PluginInventoryRootSourceKind,
-    PluginInventoryRootStatus, PluginInventoryRootSummary, PluginInventoryVerification,
+    PluginInventoryRootStatus, PluginInventoryRootSummary, PluginInventoryUserFolder,
+    PluginInventoryVerification,
 };
 mod journal;
 mod media;

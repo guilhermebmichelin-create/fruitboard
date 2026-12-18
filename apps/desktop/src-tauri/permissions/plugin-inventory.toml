@@ -1,0 +1,37 @@
+"$schema" = "../gen/schemas/schema.json"
+
+[[permission]]
+identifier = "allow-get-plugin-inventory"
+description = "Allows the local main window to read one bounded, path-free installed-plugin inventory page, status, outcomes, coverage counts, and fixed source-type disclosure using only opaque IDs, cursors, and fixed filters."
+
+commands.allow = ["get_plugin_inventory"]
+
+[[permission]]
+identifier = "allow-refresh-plugin-inventory"
+description = "Allows the local main window to start one explicit bounded installed-plugin inventory refresh. No paths or metadata inputs are accepted; discovery runs on one native worker with cooperative cancellation and complete-only publication."
+
+commands.allow = ["refresh_plugin_inventory"]
+
+[[permission]]
+identifier = "allow-cancel-plugin-inventory-refresh"
+description = "Allows the local main window to request cooperative cancellation of the matching active installed-plugin inventory refresh by its opaque request ID."
+
+commands.allow = ["cancel_plugin_inventory_refresh"]
+
+[[permission]]
+identifier = "allow-clear-plugin-inventory"
+description = "Allows the local main window to clear app-owned installed-plugin inventory observations, refresh history, and stale cursors while keeping configured search folders, plugin files, and saved data."
+
+commands.allow = ["clear_plugin_inventory"]
+
+[[permission]]
+identifier = "allow-add-plugin-search-folder"
+description = "Allows the local main window to open the native folder picker in Rust and store one validated, canonicalized plugin search folder natively. No renderer path is accepted or returned; only an opaque root ID and derived bounded label are returned."
+
+commands.allow = ["add_plugin_search_folder"]
+
+[[permission]]
+identifier = "allow-remove-plugin-search-folder"
+description = "Allows the local main window to remove one configured plugin search folder by opaque root ID without touching plugin files or other saved data."
+
+commands.allow = ["remove_plugin_search_folder"]

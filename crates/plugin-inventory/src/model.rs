@@ -6,6 +6,7 @@
 
 use crate::normalize::{BoundedText, CanonicalClassUid};
 use crate::ports::FileIdentity;
+use crate::traversal::RootPath;
 use std::fmt;
 
 /// Current inventory policy/model version.
@@ -338,7 +339,7 @@ impl fmt::Debug for ArtifactObservation {
     }
 }
 
-/// Root outcome recorded in a complete report. It contains no path or identity.
+/// Root outcome recorded in a complete report. It contains no path.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RootStatus {
     Scanned,
@@ -346,11 +347,55 @@ pub enum RootStatus {
     Deduplicated { first_index: usize },
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub struct RootOutcome {
     pub index: usize,
     pub source_kind: RootSourceKind,
     pub status: RootStatus,
+    path: RootPath,
+    /// Opened directory identity for scanned or deduplicated roots; `None`
+    /// for a missing optional root. Native/storage only: never serialized,
+    /// logged, or returned to the renderer.
+    directory_identity: Option<FileIdentity>,
+}
+
+impl RootOutcome {
+    pub(crate) fn new(
+        index: usize,
+        source_kind: RootSourceKind,
+        status: RootStatus,
+        path: RootPath,
+        directory_identity: Option<FileIdentity>,
+    ) -> Self {
+        Self {
+            index,
+            source_kind,
+            status,
+            path,
+            directory_identity,
+        }
+    }
+
+    pub fn directory_identity(&self) -> Option<FileIdentity> {
+        self.directory_identity
+    }
+
+    /// Device-local root path for native storage commits. `Debug` redacts it.
+    pub fn path(&self) -> &RootPath {
+        &self.path
+    }
+}
+
+impl fmt::Debug for RootOutcome {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RootOutcome")
+            .field("index", &self.index)
+            .field("source_kind", &self.source_kind)
+            .field("status", &self.status)
+            .field("path", &"<redacted>")
+            .finish_non_exhaustive()
+    }
 }
 
 /// Counts collected during one refresh attempt. Present on authoritative and

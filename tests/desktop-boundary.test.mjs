@@ -134,6 +134,9 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   const mediaPlaybackPermission = readRootFile(
     "apps/desktop/src-tauri/permissions/media-playback.toml",
   );
+  const pluginInventoryPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/plugin-inventory.toml",
+  );
 
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
@@ -155,6 +158,12 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-get-library-page",
     "allow-get-project-details",
     "allow-get-plugin-explorer",
+    "allow-get-plugin-inventory",
+    "allow-refresh-plugin-inventory",
+    "allow-cancel-plugin-inventory-refresh",
+    "allow-clear-plugin-inventory",
+    "allow-add-plugin-search-folder",
+    "allow-remove-plugin-search-folder",
     "allow-request-project-analysis",
     "allow-check-saved-samples",
     "allow-cancel-sample-check",
@@ -251,7 +260,7 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     );
   }
   assert.doesNotMatch(
-    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}\n${mediaAssociationsPermission}\n${mediaPlaybackPermission}`,
+    `${JSON.stringify(capability)}\n${permission}\n${preferencesPermission}\n${scanRootsPermission}\n${scanConsolePermission}\n${boardPermission}\n${openActionsPermission}\n${mediaExportsPermission}\n${mediaAssociationsPermission}\n${mediaPlaybackPermission}\n${pluginInventoryPermission}`,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
   const samplePermission = readRootFile(
@@ -300,6 +309,27 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
   }
   assert.doesNotMatch(
     mediaPlaybackPermission,
+    /(?:dialog|fs|shell|sql|process|opener):/,
+  );
+  for (const command of [
+    "get_plugin_inventory",
+    "refresh_plugin_inventory",
+    "cancel_plugin_inventory_refresh",
+    "clear_plugin_inventory",
+    "add_plugin_search_folder",
+    "remove_plugin_search_folder",
+  ]) {
+    assert.match(
+      pluginInventoryPermission,
+      new RegExp(`commands\\.allow = \\["${command}"\\]`),
+    );
+    assert.ok(
+      capability.permissions.includes(`allow-${command.replaceAll("_", "-")}`),
+      `main capability should include only the scoped ${command} permission`,
+    );
+  }
+  assert.doesNotMatch(
+    pluginInventoryPermission,
     /(?:dialog|fs|shell|sql|process|opener):/,
   );
 
@@ -481,6 +511,93 @@ test("export matcher recomputation runs off the command path", () => {
   assert.doesNotMatch(
     nativeHost,
     /fn recompute_export_associations\([^)]*\)[^{]*\{\s*handle_recompute_export_associations/,
+  );
+});
+
+test("plugin inventory commands stay scoped, feature-gated, and off the command path", () => {
+  const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const pluginInventory = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/plugin_inventory.rs",
+  );
+  const pluginInventoryHost = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/plugin_inventory/host.rs",
+  );
+  const pluginInventoryRequest = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/plugin_inventory/request.rs",
+  );
+  const cargoManifest = readRootFile("apps/desktop/src-tauri/Cargo.toml");
+  const pluginInventoryPermission = readRootFile(
+    "apps/desktop/src-tauri/permissions/plugin-inventory.toml",
+  );
+
+  assert.match(nativeHost, /async fn refresh_plugin_inventory\(/);
+  assert.match(nativeHost, /spawn_blocking\(move \|\| service\.refresh\(\)\)/);
+  assert.doesNotMatch(
+    nativeHost,
+    /fn refresh_plugin_inventory\([^)]*\)[^{]*\{\s*handle_refresh_plugin_inventory/,
+  );
+  assert.match(nativeHost, /async fn add_plugin_search_folder\(/);
+  assert.match(nativeHost, /preflight_add_plugin_search_folder\(/);
+  assert.match(
+    nativeHost,
+    /spawn_blocking\(move \|\| \{?\s*dialog_app\s*\.dialog\(\)\s*\.file\(\)\s*\.blocking_pick_folder\(\)/,
+  );
+  assert.doesNotMatch(pluginInventory, /pick_scan_root/);
+  assert.doesNotMatch(pluginInventoryHost, /pick_scan_root/);
+  assert.match(
+    pluginInventoryRequest,
+    /struct AddPluginSearchFolderRequest \{\s*schema_version: u64,\s*\}/,
+  );
+  for (const command of [
+    "get_plugin_inventory",
+    "cancel_plugin_inventory_refresh",
+    "clear_plugin_inventory",
+    "remove_plugin_search_folder",
+  ]) {
+    assert.match(nativeHost, new RegExp(`fn ${command}\\(`));
+    assert.match(
+      pluginInventory,
+      new RegExp(`commands\\.execute\\("${command}"`),
+    );
+  }
+  assert.match(
+    pluginInventory,
+    /commands\.execute\("add_plugin_search_folder"/,
+  );
+  assert.match(
+    pluginInventory,
+    /commands\.execute\("refresh_plugin_inventory"/,
+  );
+  for (const command of [
+    "get_plugin_inventory",
+    "refresh_plugin_inventory",
+    "cancel_plugin_inventory_refresh",
+    "clear_plugin_inventory",
+    "add_plugin_search_folder",
+    "remove_plugin_search_folder",
+  ]) {
+    assert.match(
+      pluginInventoryPermission,
+      new RegExp(`identifier = "allow-${command.replaceAll("_", "-")}"`),
+    );
+  }
+  assert.match(cargoManifest, /^default = \[\]$/m);
+  assert.match(
+    cargoManifest,
+    /^plugin-inventory = \["dep:fruitboard-plugin-inventory"\]$/m,
+  );
+  assert.match(
+    cargoManifest,
+    /fruitboard-plugin-inventory = \{ path = "\.\.\/\.\.\/\.\.\/crates\/plugin-inventory", optional = true \}/,
+  );
+  assert.doesNotMatch(cargoManifest, /default = \[[^\]]*plugin-inventory/);
+  assert.doesNotMatch(
+    pluginInventoryHost,
+    /LoadLibrary|GetProcAddress|std::process|Command::/,
+  );
+  assert.doesNotMatch(
+    pluginInventoryPermission,
+    /(?:dialog|fs|shell|sql|process|opener):/,
   );
 });
 

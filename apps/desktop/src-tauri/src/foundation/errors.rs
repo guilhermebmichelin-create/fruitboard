@@ -171,6 +171,33 @@ pub(crate) enum DiagnosticCode {
     /// The native media authority refused the resolved file.
     #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
     MediaAuthorityRefused,
+    /// Installed-plugin inventory commands are compiled out in default builds.
+    #[cfg_attr(feature = "plugin-inventory", allow(dead_code))]
+    PluginInventoryDisabled,
+    /// One bounded inventory refresh worker is already active.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryBusy,
+    /// An inventory page cursor is malformed or bound to another query.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryInvalidCursor,
+    /// An inventory cursor refers to a replaced committed generation.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryStaleCursor,
+    /// An inventory root or artifact identity was not found.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryNotFound,
+    /// A cancel named no matching active inventory refresh request.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryUnknownRefresh,
+    /// An inventory folder configuration or refresh request conflicted.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryConflict,
+    /// A selected plugin folder could not be validated, canonicalized, or stored.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryFolderUnavailable,
+    /// The bounded inventory worker could not start or stopped unexpectedly.
+    #[cfg_attr(not(feature = "plugin-inventory"), allow(dead_code))]
+    PluginInventoryWorkerFailed,
     #[allow(
         dead_code,
         reason = "reserved for adapters added after the command foundation"
@@ -229,6 +256,15 @@ impl DiagnosticCode {
             Self::MediaFormatUnsupported => "media_format_unsupported",
             Self::MediaFileTooLarge => "media_file_too_large",
             Self::MediaAuthorityRefused => "media_authority_refused",
+            Self::PluginInventoryDisabled => "plugin_inventory_disabled",
+            Self::PluginInventoryBusy => "plugin_inventory_busy",
+            Self::PluginInventoryInvalidCursor => "plugin_inventory_invalid_cursor",
+            Self::PluginInventoryStaleCursor => "plugin_inventory_stale_cursor",
+            Self::PluginInventoryNotFound => "plugin_inventory_not_found",
+            Self::PluginInventoryUnknownRefresh => "plugin_inventory_unknown_refresh",
+            Self::PluginInventoryConflict => "plugin_inventory_conflict",
+            Self::PluginInventoryFolderUnavailable => "plugin_inventory_folder_unavailable",
+            Self::PluginInventoryWorkerFailed => "plugin_inventory_worker_failed",
             Self::UnexpectedFailure => "unexpected_failure",
         }
     }

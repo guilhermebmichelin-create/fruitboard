@@ -18,6 +18,7 @@ mod packaged_parser;
 #[cfg(feature = "packaging-smoke")]
 pub(crate) mod packaging_smoke;
 pub(crate) mod plugin_explorer;
+pub(crate) mod plugin_inventory;
 pub(crate) mod project_analysis;
 pub(crate) mod project_details;
 pub(crate) mod sample_check;

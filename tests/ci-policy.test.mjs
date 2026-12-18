@@ -167,6 +167,14 @@ test("required Windows foundation runs both feature-off and feature-on desktop c
     windowsFoundation,
     /^        run: cargo clippy -p fruitboard-desktop --features scan-console --all-targets --locked -- -D warnings$/m,
   );
+  assert.match(
+    windowsFoundation,
+    /^        run: cargo test -p fruitboard-desktop --features plugin-inventory --locked$/m,
+  );
+  assert.match(
+    windowsFoundation,
+    /^        run: cargo clippy -p fruitboard-desktop --features plugin-inventory --all-targets --locked -- -D warnings$/m,
+  );
   assert.doesNotMatch(windowsFoundation, /^\s+if:/m);
   assert.doesNotMatch(windowsFoundation, /^\s+continue-on-error:/m);
 });

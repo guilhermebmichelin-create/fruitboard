@@ -77,6 +77,34 @@ pub struct PluginInventoryRootObservation {
     pub status: PluginInventoryRootStatus,
 }
 
+/// Native-only configured user folder. Paths remain device-local and this type
+/// is intentionally not serializable; `Debug` is redacted.
+#[derive(Clone)]
+pub struct PluginInventoryUserFolder {
+    id: String,
+    path: String,
+}
+
+impl PluginInventoryUserFolder {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+}
+
+impl fmt::Debug for PluginInventoryUserFolder {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PluginInventoryUserFolder")
+            .field("id", &self.id)
+            .field("path", &"<redacted>")
+            .finish()
+    }
+}
+
 /// One declared VST3 class observation under an artifact.
 #[derive(Clone)]
 pub struct PluginInventoryDeclaredClassObservation {
@@ -154,12 +182,28 @@ fn validate_timestamps(started_at_ms: i64, completed_at_ms: i64) -> Result<()> {
     Ok(())
 }
 
+fn windows_path_covers(parent: &str, child: &str) -> bool {
+    fn normalize(path: &str) -> String {
+        path.trim_end_matches('\\').to_lowercase()
+    }
+    let parent = normalize(parent);
+    let child = normalize(child);
+    if parent.is_empty() {
+        return false;
+    }
+    child == parent
+        || child
+            .strip_prefix(&parent)
+            .is_some_and(|rest| rest.starts_with('\\'))
+}
+
 fn validate_root_observations(roots: &[PluginInventoryRootObservation]) -> Result<()> {
     if roots.len() > MAX_PLUGIN_INVENTORY_ROOTS {
         return Err(StorageError::Conflict);
     }
     let mut seen_paths = BTreeSet::new();
     let mut scanned_identities = BTreeSet::new();
+    let mut scanned_paths: Vec<&str> = Vec::new();
     for root in roots {
         validate_device_local_root_path(&root.path)?;
         if !seen_paths.insert((root.source_kind.as_str(), root.path.as_str())) {
@@ -174,6 +218,7 @@ fn validate_root_observations(roots: &[PluginInventoryRootObservation]) -> Resul
                 if !scanned_identities.insert(identity_key(identity)) {
                     return Err(StorageError::Conflict);
                 }
+                scanned_paths.push(&root.path);
             }
             PluginInventoryRootStatus::Missing => {
                 if root.directory_identity.is_some() {
@@ -181,8 +226,17 @@ fn validate_root_observations(roots: &[PluginInventoryRootObservation]) -> Resul
                 }
             }
             PluginInventoryRootStatus::Deduplicated => {
+                // Slice 5 contract: a deduplicated root is either the same
+                // opened directory identity as an earlier scanned root, or a
+                // nested root already covered as a descendant of an earlier
+                // scanned root. Storage cannot re-open the tree, so it checks
+                // both the opened identity and the path-containment relation.
                 let identity = root.directory_identity.ok_or(StorageError::Conflict)?;
-                if !scanned_identities.contains(&identity_key(identity)) {
+                let same_opened_identity = scanned_identities.contains(&identity_key(identity));
+                let nested_under_scanned = scanned_paths
+                    .iter()
+                    .any(|parent| windows_path_covers(parent, &root.path));
+                if !same_opened_identity && !nested_under_scanned {
                     return Err(StorageError::Conflict);
                 }
             }
@@ -768,6 +822,51 @@ pub(super) fn read_state_generation(connection: &Connection) -> Result<i64> {
     Ok(generation)
 }
 
+fn canonicalize_user_folder_path(path: &str) -> Result<String> {
+    validate_device_local_root_path(path)?;
+    #[cfg(windows)]
+    {
+        let canonical = std::fs::canonicalize(path).map_err(|_| StorageError::Conflict)?;
+        if !canonical.is_dir() {
+            return Err(StorageError::Conflict);
+        }
+        let text = canonical.to_string_lossy().into_owned();
+        if text.starts_with(r"\\?\UNC\") || text.starts_with(r"\\.\") {
+            return Err(StorageError::Conflict);
+        }
+        let without_prefix = text.strip_prefix(r"\\?\").unwrap_or(&text);
+        let mut normalized = without_prefix.trim_end_matches('\\').to_owned();
+        if normalized.len() == 2 && normalized.ends_with(':') {
+            normalized.push('\\');
+        }
+        normalize_drive_letter(&mut normalized);
+        validate_device_local_root_path(&normalized)?;
+        Ok(normalized)
+    }
+    #[cfg(not(windows))]
+    {
+        let mut canonical = path.to_owned();
+        while canonical.len() > 3 && canonical.ends_with('\\') {
+            canonical.pop();
+        }
+        if canonical.len() == 2 && canonical.ends_with(':') {
+            canonical.push('\\');
+        }
+        normalize_drive_letter(&mut canonical);
+        validate_device_local_root_path(&canonical)?;
+        Ok(canonical)
+    }
+}
+
+fn normalize_drive_letter(path: &mut String) {
+    if let Some(first) = path.chars().next()
+        && first.is_ascii_lowercase()
+    {
+        let uppercase = first.to_ascii_uppercase().to_string();
+        path.replace_range(0..1, &uppercase);
+    }
+}
+
 impl Database {
     /// Current committed inventory generation. Capturing this before a refresh
     /// gives the complete commit a stale-generation fence; clear/reset and
@@ -776,18 +875,47 @@ impl Database {
         read_state_generation(&self.connection)
     }
 
+    /// Device-local configured user folders for the native refresh host. Paths
+    /// are native-only and never serialized or returned to the renderer.
+    pub fn plugin_inventory_user_folders(&self) -> Result<Vec<PluginInventoryUserFolder>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, path FROM plugin_inventory_root
+             WHERE source_kind = 'user-folder'
+             ORDER BY id
+             LIMIT ?1",
+        )?;
+        let rows = statement
+            .query_map([(MAX_PLUGIN_INVENTORY_ROOTS + 1) as i64], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if rows.len() > MAX_PLUGIN_INVENTORY_ROOTS {
+            return Err(StorageError::InvalidSchema);
+        }
+        let mut folders = Vec::with_capacity(rows.len());
+        for (id, path) in rows {
+            if !valid_opaque_id(&id) {
+                return Err(StorageError::InvalidSchema);
+            }
+            validate_device_local_root_path(&path).map_err(|_| StorageError::InvalidSchema)?;
+            folders.push(PluginInventoryUserFolder { id, path });
+        }
+        Ok(folders)
+    }
+
     /// Add an optional user-managed plugin search folder. Configuration is
-    /// device-local and survives clear/reset; the path is never returned.
-    /// The generation advances in the same transaction so cursors and late
-    /// results started before this configuration change are fenced, while
-    /// already-published inventory remains intact.
+    /// device-local and survives clear/reset; the path is canonicalized before
+    /// storage and never returned. The generation advances in the same
+    /// transaction so cursors and late results started before this
+    /// configuration change are fenced, while already-published inventory
+    /// remains intact.
     pub fn add_plugin_inventory_user_folder(
         &mut self,
         path: &str,
     ) -> Result<super::PluginInventoryRootSummary> {
-        validate_device_local_root_path(path)?;
+        let path = canonicalize_user_folder_path(path)?;
         let label =
-            bounded_label_from_path(path, PluginInventoryRootSourceKind::UserFolder.as_str());
+            bounded_label_from_path(&path, PluginInventoryRootSourceKind::UserFolder.as_str());
         let id = uuid::Uuid::now_v7().to_string();
         self.transaction(|transaction| {
             let count: i64 =
@@ -802,7 +930,7 @@ impl Database {
                     SELECT 1 FROM plugin_inventory_root
                     WHERE source_kind = 'user-folder' AND path = ?1
                  )",
-                [path],
+                [&path],
                 |row| row.get(0),
             )?;
             if duplicate {
@@ -815,7 +943,7 @@ impl Database {
                       directory_volume_serial, directory_file_id,
                       active, last_outcome)
                      VALUES (?1, 'user-folder', ?2, ?3, NULL, NULL, 1, NULL)",
-                    params![&id, path, &label],
+                    params![&id, &path, &label],
                 )
                 .map_err(|error| match error.sqlite_error_code() {
                     Some(rusqlite::ErrorCode::ConstraintViolation) => StorageError::Conflict,

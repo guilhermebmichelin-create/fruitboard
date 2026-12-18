@@ -33,7 +33,7 @@ pub use refresh::{
     PluginInventoryArtifactObservation, PluginInventoryDeclaredClassObservation,
     PluginInventoryFileIdentity, PluginInventoryOutcomeInput, PluginInventoryRefreshCommit,
     PluginInventoryRefreshCommitResult, PluginInventoryRefreshCounts,
-    PluginInventoryRootObservation,
+    PluginInventoryRootObservation, PluginInventoryUserFolder,
 };
 
 use crate::{Result, StorageError};
