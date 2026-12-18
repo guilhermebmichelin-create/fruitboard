@@ -1448,7 +1448,26 @@ pub fn run() -> tauri::Result<()> {
                         {
                             return Err(storage_failed());
                         }
-                        Ok((before.startup_view, after.startup_view))
+                        let mut database = foundation
+                            .preferences
+                            .database
+                            .lock()
+                            .map_err(|_| storage_failed())?;
+                        let stage = match request.mode {
+                            SmokeMode::Seed => database
+                                .create_workflow_stage("Smoke preservation stage")
+                                .map_err(map_storage_error)?,
+                            SmokeMode::Verify | SmokeMode::ParserMissing => database
+                                .list_workflow_stages()
+                                .map_err(map_storage_error)?
+                                .into_iter()
+                                .find(|stage| {
+                                    stage.name == "Smoke preservation stage"
+                                        && stage.built_in_key.is_none()
+                                })
+                                .ok_or_else(storage_failed)?,
+                        };
+                        Ok((before.startup_view, after.startup_view, stage.id))
                     })
                     .and_then(|value| value)
                     .map_err(|_| "storage_preservation_failed");

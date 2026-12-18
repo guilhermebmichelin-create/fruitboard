@@ -162,6 +162,10 @@ test("analysis packaging is opt-in and retains baseline and uninstall data guard
   );
   assert.match(
     harness,
+    /\$verifyEvidence\.storage\.customStageId -ne \$seedEvidence\.storage\.customStageId/,
+  );
+  assert.match(
+    harness,
     /throw "Uninstall changed the synthetic user database\."/,
   );
   assert.match(

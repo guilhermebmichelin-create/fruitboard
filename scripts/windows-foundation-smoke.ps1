@@ -465,6 +465,10 @@ $verifyEvidence = Invoke-AppSmokeMode -ApplicationPath $applicationPath -Mode "v
 if ($verifyEvidence.storage.startupViewBefore -ne "library" -or $verifyEvidence.storage.startupViewAfter -ne "library") {
     throw "The reinstalled app did not recover the persisted startup preference."
 }
+if ([string]::IsNullOrWhiteSpace($seedEvidence.storage.customStageId) -or
+    $verifyEvidence.storage.customStageId -ne $seedEvidence.storage.customStageId) {
+    throw "The reinstalled app did not recover the custom workflow stage."
+}
 # Scanner sessions change operational rows on restart. Both uninstalls still
 # require byte preservation, and the preference above must survive relaunch.
 if ($AnalysisJobs) {
