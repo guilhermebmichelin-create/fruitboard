@@ -13,6 +13,18 @@ const readHexToken = (css, name) => {
   return value;
 };
 
+// Resolve semantic aliases instead of assuming every role is a literal color.
+const resolveColorToken = (css, name, seen = new Set()) => {
+  assert.ok(!seen.has(name), `cyclic color alias --${name}`);
+  seen.add(name);
+  const value = css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
+  assert.ok(value, `missing color token --${name}`);
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value;
+  const alias = value.match(/^var\(--([a-z0-9-]+)\)$/i);
+  assert.ok(alias, `unsupported color token --${name}: ${value}`);
+  return resolveColorToken(css, alias[1], seen);
+};
+
 const relativeLuminance = (hex) => {
   const channels = hex
     .slice(1)
@@ -232,6 +244,82 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
       ) >= 3,
       `${foreground} must retain 3:1 non-text contrast on ${background}`,
     );
+  }
+});
+
+test("desktop stage marks, control fills and focus colors retain calculated contrast", () => {
+  const tokens = readRootFile("packages/ui/src/tokens.css");
+  const styles = readRootFile("apps/client/src/styles.css");
+  const treatment = readRootFile("apps/client/src/visual-treatment.css");
+  const entry = readRootFile("apps/client/src/entries/desktop.tsx");
+
+  // The later desktop treatment paints keys and fields by fill, not by the
+  // zero-width borders in the older rules. These assertions tie the color
+  // pairs below to those declarations; this is not a rendered measurement.
+  assert.ok(entry.includes('import "../styles.css"'));
+  assert.ok(
+    entry.indexOf('import "../visual-treatment.css"') >
+      entry.indexOf('import "../styles.css"'),
+  );
+  for (const role of [
+    "key-primary",
+    "key-primary-hover",
+    "key-primary-press",
+  ]) {
+    assert.ok(treatment.includes(`--prism-face: var(--${role})`));
+  }
+  assert.match(treatment, /--prism-face:\s*var\(--key-secondary\)/);
+  assert.match(treatment, /--prism-face:\s*var\(--key-secondary-hover\)/);
+  assert.match(treatment, /--prism-face:\s*var\(--key-secondary-press\)/);
+  assert.match(treatment, /background-color:\s*var\(--key-secondary\)/);
+  assert.match(treatment, /background-color:\s*var\(--key-secondary-hover\)/);
+  assert.match(
+    treatment,
+    /\.library-jumps button,[\s\S]*?\.library-jumps__link/,
+  );
+  assert.match(
+    styles,
+    /outline:\s*var\(--focus-outline-width\) solid var\(--color-focus\)/,
+  );
+  assert.match(tokens, /--focus-outline-width:\s*0\.1875rem/);
+  for (const stage of [
+    "idea",
+    "sketch",
+    "arrangement",
+    "mix",
+    "finalized",
+    "custom",
+  ]) {
+    for (const background of ["surface", "panel", "card", "inset"]) {
+      assert.ok(
+        contrastRatio(
+          resolveColorToken(tokens, `color-stage-${stage}`),
+          resolveColorToken(tokens, background),
+        ) >= 3,
+        `stage ${stage} on ${background}`,
+      );
+    }
+  }
+  // Jump controls and search sit on dark planes. Hover and press are distinct
+  // painted faces; focus has an offset, so the surrounding plane is adjacent.
+  for (const foreground of [
+    "key-primary",
+    "key-primary-hover",
+    "key-primary-press",
+    "key-secondary",
+    "key-secondary-hover",
+    "key-secondary-press",
+    "color-focus",
+  ]) {
+    for (const background of ["surface", "panel", "card", "inset"]) {
+      assert.ok(
+        contrastRatio(
+          resolveColorToken(tokens, foreground),
+          resolveColorToken(tokens, background),
+        ) >= 3,
+        `${foreground} on ${background}`,
+      );
+    }
   }
 });
 
