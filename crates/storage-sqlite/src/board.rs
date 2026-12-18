@@ -145,10 +145,29 @@ pub struct BoardRead {
     pub truncated: bool,
 }
 
+/// Board and Library browse active projects by default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ArchiveScope {
+    #[default]
+    Active,
+    Archived,
+}
+
+impl ArchiveScope {
+    pub(crate) fn predicate(self) -> &'static str {
+        match self {
+            Self::Active => "bs.archived_at_ms IS NULL",
+            Self::Archived => "bs.archived_at_ms IS NOT NULL",
+        }
+    }
+}
+
 /// Filter values supplied by the Board. Categories compose with AND.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct BoardFilters {
+    pub archive_scope: ArchiveScope,
     pub search: String,
     pub query: String,
     pub presence: Option<String>,
@@ -1329,6 +1348,7 @@ impl Database {
     }
 
     pub fn read_board_filtered(&self, filters: &BoardFilters) -> Result<BoardRead> {
+        let archive_predicate = filters.archive_scope.predicate();
         let placeholder = "CASE WHEN ws.id IS NULL THEN \
              (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1) \
              ELSE ws.id END";
@@ -1362,7 +1382,7 @@ impl Database {
                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
                  LEFT JOIN metadata_snapshot AS ms
                         ON ms.id = pf.current_metadata_snapshot_id
-                 WHERE fl.scan_root_id IS NOT NULL {predicate}
+                 WHERE fl.scan_root_id IS NOT NULL AND {archive_predicate} {predicate}
              )
              SELECT location_id, project_file_id, scan_root_id,
                     display_name, canonical_path, relative_path, byte_size,
@@ -1420,7 +1440,7 @@ impl Database {
                             bs.workflow_stage_id,
                             (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
-             WHERE fl.scan_root_id IS NOT NULL {predicate}
+             WHERE fl.scan_root_id IS NOT NULL AND {archive_predicate} {predicate}
              GROUP BY stage_id
              ORDER BY stage_id"
         );
@@ -1444,6 +1464,61 @@ impl Database {
             columns,
             total_projects,
             truncated,
+        })
+    }
+
+    /// Counts attached locations in the requested scope, matching Board cards.
+    pub fn board_scope_total(&self, scope: ArchiveScope) -> Result<i64> {
+        Ok(self.connection.query_row(
+            &format!(
+                "SELECT count(*) FROM file_location AS fl
+                 LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+                 WHERE fl.scan_root_id IS NOT NULL AND {}",
+                scope.predicate()
+            ),
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Change one shared project file's archive status. Retried operations
+    /// preserve the original timestamp and do not invalidate more cursors.
+    pub fn set_project_archived(
+        &mut self,
+        project_file_id: &str,
+        archived: bool,
+        now_ms: i64,
+    ) -> Result<()> {
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            let changed = if archived {
+                transaction.execute(
+                    "INSERT INTO project_board_state
+                         (project_file_id, workflow_stage_id, archived_at_ms)
+                     VALUES (?1, COALESCE(
+                         (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                         (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1)
+                     ), ?2)
+                     ON CONFLICT (project_file_id) DO UPDATE
+                     SET archived_at_ms = excluded.archived_at_ms
+                     WHERE project_board_state.archived_at_ms IS NULL",
+                    rusqlite::params![project_file_id, now_ms],
+                )?
+            } else {
+                transaction.execute(
+                    "UPDATE project_board_state SET archived_at_ms = NULL
+                     WHERE project_file_id = ?1 AND archived_at_ms IS NOT NULL",
+                    [project_file_id],
+                )?
+            };
+            if changed != 0 {
+                transaction.execute(
+                    "UPDATE project_archive_revision SET revision = revision + 1
+                     WHERE singleton = 1",
+                    [],
+                )?;
+            }
+            Ok(())
         })
     }
 
@@ -4154,6 +4229,19 @@ mod tests {
         assert_eq!(stored_plain, "Refs\n\n[x](https://example.com) <b>hi</b>");
     }
 
+    // Migration fixtures open older schemas, so look up the scanned file without the Board reader.
+    fn fixture_project_file_id(fixture: &Database, root_id: &str, relative_path: &str) -> String {
+        fixture
+            .connection
+            .query_row(
+                "SELECT project_file_id FROM file_location
+                 WHERE scan_root_id = ?1 AND relative_path = ?2",
+                [root_id, relative_path],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
     #[test]
     fn project_note_restore_of_legacy_cleared_v1_state_is_a_no_op() {
         use crate::migrations::MIGRATIONS;
@@ -4165,9 +4253,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("cleared.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "cleared.flp");
             fixture
                 .connection
                 .execute(
@@ -4279,11 +4365,9 @@ mod tests {
                 &root.id,
                 &[("a.flp", 10, 10), ("b.flp", 10, 10), ("c.flp", 10, 10)],
             );
-            let entries = fixture.read_board().unwrap().entries;
-            let by_name: std::collections::HashMap<String, String> = entries
-                .iter()
-                .map(|entry| (entry.file_name.clone(), entry.project_file_id.clone()))
-                .collect();
+            let id_a = fixture_project_file_id(&fixture, &root.id, "a.flp");
+            let id_b = fixture_project_file_id(&fixture, &root.id, "b.flp");
+            let id_c = fixture_project_file_id(&fixture, &root.id, "c.flp");
             // Populated note A with its v1 snapshot (state after 026).
             fixture
                 .connection
@@ -4292,7 +4376,7 @@ mod tests {
                          (project_file_id, title, body, plain_text,
                           document_version, updated_at_ms)
                      VALUES (?1, 'A title', ?2, ?3, 1, 7777)",
-                    rusqlite::params![by_name["a.flp"], body_a, format!("A title\n\n{body_a}")],
+                    rusqlite::params![id_a, body_a, format!("A title\n\n{body_a}")],
                 )
                 .unwrap();
             fixture
@@ -4302,7 +4386,7 @@ mod tests {
                          (id, project_file_id, revision_number, title, body,
                           plain_text, document_version, created_at_ms)
                      VALUES ('note-revision-1:' || ?1, ?1, 1, 'A title', ?2, ?3, 1, 7777)",
-                    rusqlite::params![by_name["a.flp"], body_a, format!("A title\n\n{body_a}")],
+                    rusqlite::params![id_a, body_a, format!("A title\n\n{body_a}")],
                 )
                 .unwrap();
             // Title-only note B (populated row, empty body).
@@ -4313,7 +4397,7 @@ mod tests {
                          (project_file_id, title, body, plain_text,
                           document_version, updated_at_ms)
                      VALUES (?1, 'Only title', '', 'Only title', 1, 8888)",
-                    rusqlite::params![by_name["b.flp"]],
+                    rusqlite::params![id_b],
                 )
                 .unwrap();
             fixture
@@ -4323,7 +4407,7 @@ mod tests {
                          (id, project_file_id, revision_number, title, body,
                           plain_text, document_version, created_at_ms)
                      VALUES ('note-revision-1:' || ?1, ?1, 1, 'Only title', '', 'Only title', 1, 8888)",
-                    rusqlite::params![by_name["b.flp"]],
+                    rusqlite::params![id_b],
                 )
                 .unwrap();
             // Cleared note C: clear revision only, no current row.
@@ -4334,14 +4418,10 @@ mod tests {
                          (id, project_file_id, revision_number, title, body,
                           plain_text, document_version, created_at_ms)
                      VALUES ('clear-c', ?1, 1, '', '', '', 1, 9999)",
-                    rusqlite::params![by_name["c.flp"]],
+                    rusqlite::params![id_c],
                 )
                 .unwrap();
-            (
-                by_name["a.flp"].clone(),
-                by_name["b.flp"].clone(),
-                by_name["c.flp"].clone(),
-            )
+            (id_a, id_b, id_c)
         };
         let (id_a, id_b, id_c) = ids;
 
@@ -4431,9 +4511,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("rollback.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "rollback.flp");
             fixture
                 .connection
                 .execute(
@@ -4517,9 +4595,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "song.flp");
             fixture
                 .connection
                 .execute(
@@ -4594,9 +4670,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "song.flp");
             // The v24 schema is the last prior schema before note revisions.
             // Seed a populated v1 note row exactly as the old writer stored it.
             fixture

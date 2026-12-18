@@ -3154,6 +3154,8 @@ fn opaque_tokens_round_trip_and_reject_malformed_input() {
     assert!(decode_snapshot_token("{\"v\":1,\"lastSuccessfulRunId\":\"r\",\"lastSuccessfulGeneration\":null,\"lastSuccessfulAtMs\":null}").is_err());
 
     let cursor = LibraryCursor {
+        archive_revision: 7,
+        archive_scope: fruitboard_storage::ArchiveScope::Active,
         scan_root_id: "root-1".to_owned(),
         snapshot: snapshot.clone(),
         locator_key: "v1:i:a.flp".to_owned(),
@@ -3175,6 +3177,20 @@ fn opaque_tokens_round_trip_and_reject_malformed_input() {
         "wrong root rejected"
     );
     assert!(decode_cursor_token("{\"v\":1,\"rootId\":\"root-1\",\"snapshot\":null,\"locatorKey\":\"\",\"locationId\":\"l\"}", "root-1", &view).is_err());
+
+    let archive_view = LibraryView {
+        archive_scope: fruitboard_storage::ArchiveScope::Archived,
+        ..view.clone()
+    };
+    assert!(decode_cursor_token(&encoded, "root-1", &archive_view).is_err());
+    let mut legacy: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+    legacy.as_object_mut().unwrap().remove("archiveRevision");
+    assert_eq!(
+        decode_cursor_token(&legacy.to_string(), "root-1", &view)
+            .unwrap()
+            .archive_revision,
+        -1
+    );
 
     assert_eq!(parse_canonical_i64("0"), Ok(0));
     assert_eq!(parse_canonical_i64("42"), Ok(42));

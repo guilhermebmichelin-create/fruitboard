@@ -1032,6 +1032,8 @@ struct SnapshotToken {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
 struct CursorToken {
+    #[serde(default)]
+    archive_revision: Option<String>,
     #[serde(rename = "v")]
     version: u64,
     root_id: String,
@@ -1063,6 +1065,7 @@ fn encode_snapshot_token(snapshot: &LibrarySnapshot) -> String {
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
 fn encode_cursor_token(cursor: &LibraryCursor, view: &LibraryView) -> String {
     serde_json::to_string(&CursorToken {
+        archive_revision: Some(cursor.archive_revision.to_string()),
         version: OPAQUE_TOKEN_VERSION,
         root_id: cursor.scan_root_id.clone(),
         snapshot: SnapshotToken {
@@ -1146,6 +1149,14 @@ fn decode_cursor_token(
         return Err(());
     }
     Ok(LibraryCursor {
+        // Previously issued cursors have no revision and expire on upgrade.
+        archive_revision: token
+            .archive_revision
+            .as_deref()
+            .map(parse_canonical_i64)
+            .transpose()?
+            .unwrap_or(-1),
+        archive_scope: token.view.archive_scope,
         scan_root_id: token.root_id,
         snapshot: decode_snapshot_token(&serde_json::to_string(&token.snapshot).map_err(|_| ())?)?,
         locator_key: token.locator_key,

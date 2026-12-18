@@ -40,6 +40,7 @@ import {
 } from "./timeline";
 
 export const GET_BOARD_COMMAND = "get_board";
+export const SET_PROJECT_ARCHIVED_COMMAND = "set_project_archived";
 export const GET_PROJECT_DETAIL_COMMAND = "get_project_detail";
 export const SET_BOARD_STAGE_COMMAND = "set_board_stage";
 export const SET_BOARD_PROGRESS_COMMAND = "set_board_progress";
@@ -217,6 +218,26 @@ export function createNativeBoardAdapter(
               },
             },
         parseBoardData,
+      );
+    },
+    async setProjectArchived(projectFileId, archived) {
+      if (!/^[a-z0-9_-]{1,128}$/i.test(projectFileId)) {
+        throw new LibraryAdapterError("internal");
+      }
+      return execute(
+        SET_PROJECT_ARCHIVED_COMMAND,
+        {
+          request: {
+            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+            projectFileId,
+            archived,
+          },
+        },
+        (value) => {
+          if (!isRecord(value) || value["archived"] !== archived) {
+            throw new LibraryAdapterError("internal");
+          }
+        },
       );
     },
     async getTimeline(

@@ -75,6 +75,37 @@ function renderBoard(adapter: BoardAdapter) {
   );
 }
 
+it("archives and restores a Board project across separate views", async () => {
+  const adapter = createFakeBoardAdapter({
+    projects: [
+      makeBoardProject({ projectFileId: "demo", fileName: "Archive demo.flp" }),
+    ],
+  });
+  const user = userEvent.setup();
+  renderBoard(adapter);
+  const scope = screen.getByRole("button", { name: "Archive" });
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Archive project Archive demo.flp",
+    }),
+  );
+  await screen.findByRole("heading", { name: "No active projects" });
+  expect(screen.getByText(/restore them from the Archive view/i)).toBeTruthy();
+  expect(screen.queryByText(/add and scan a folder/i)).toBeNull();
+  expect(document.activeElement).toBe(scope);
+
+  await user.click(scope);
+  expect(scope.getAttribute("aria-pressed")).toBe("true");
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Restore project Archive demo.flp",
+    }),
+  );
+  await screen.findByRole("heading", { name: "No archived projects" });
+  await user.click(scope);
+  await screen.findByRole("heading", { name: "Archive demo.flp" });
+});
+
 describe("board contracts", () => {
   it("groups projects by stage in rank order", () => {
     const adapter = createFakeBoardAdapter({
@@ -878,6 +909,9 @@ describe("BoardPage", () => {
         return Promise.reject(new Error("not used"));
       },
       reorderProjectTasks() {
+        return Promise.reject(new Error("not used"));
+      },
+      setProjectArchived() {
         return Promise.reject(new Error("not used"));
       },
     };
@@ -3827,6 +3861,7 @@ describe("BoardPage", () => {
       setTaskCompleted: () => Promise.reject(new Error("not used")),
       deleteProjectTask: () => Promise.reject(new Error("not used")),
       reorderProjectTasks: () => Promise.reject(new Error("not used")),
+      setProjectArchived: () => Promise.reject(new Error("not used")),
     };
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
@@ -3914,6 +3949,7 @@ describe("BoardPage", () => {
       setTaskCompleted: () => Promise.reject(new Error("not used")),
       deleteProjectTask: () => Promise.reject(new Error("not used")),
       reorderProjectTasks: () => Promise.reject(new Error("not used")),
+      setProjectArchived: () => Promise.reject(new Error("not used")),
     };
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });

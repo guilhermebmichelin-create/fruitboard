@@ -6,6 +6,11 @@ description = "Allows the local main window to read the Board workflow stages an
 commands.allow = ["get_board"]
 
 [[permission]]
+identifier = "allow-set-project-archived"
+description = "Allows the local main window to archive or restore one project."
+commands.allow = ["set_project_archived"]
+
+[[permission]]
 identifier = "allow-get-project-detail"
 description = "Allows the local main window to read one Board project's detail (current entry, locations, stages, and freshness)."
 commands.allow = ["get_project_detail"]

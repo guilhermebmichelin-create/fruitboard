@@ -10,6 +10,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScanRoot } from "../platform/contracts";
+import {
+  createFakeBoardAdapter,
+  createFakeProjectArchive,
+  makeBoardProject,
+} from "../board/fake";
 import { LibraryAdapterError } from "./contracts";
 import { createFakeLibraryScanAdapter } from "./fake";
 import {
@@ -95,6 +100,48 @@ function renderLibrary(
     </MemoryRouter>,
   );
 }
+
+it("shows Board archives in the Library and restores them to both active views", async () => {
+  const projectFileId = "project-demo";
+  const projectArchive = createFakeProjectArchive();
+  const boardAdapter = createFakeBoardAdapter({
+    projectArchive,
+    projects: [makeBoardProject({ projectFileId })],
+  });
+  const adapter = createFakeLibraryScanAdapter({
+    projectArchive,
+    roots: [rootA],
+    files: [
+      { ...makeRecord(rootA, "demo", "Demo.flp", "Demo.flp"), projectFileId },
+    ],
+  });
+  await boardAdapter.setProjectArchived(projectFileId, true);
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <LibraryPage adapter={adapter} boardAdapter={boardAdapter} />
+    </MemoryRouter>,
+  );
+  await screen.findByRole("heading", { name: "No active projects" });
+  expect(screen.getByText(/restore them from the Archive view/i)).toBeTruthy();
+  expect(screen.queryByText(/add and scan a root/i)).toBeNull();
+  const scope = screen.getByRole("button", { name: "Archive" });
+  await user.click(scope);
+  await user.click(
+    await screen.findByRole("button", { name: "Restore project Demo.flp" }),
+  );
+  await screen.findByRole("heading", { name: "No archived projects" });
+  expect(document.activeElement).toBe(scope);
+  expect((await boardAdapter.getBoard()).totalProjects).toBe(1);
+
+  await user.click(scope);
+  await user.click(
+    await screen.findByRole("button", { name: "Archive project Demo.flp" }),
+  );
+  await screen.findByRole("heading", { name: "No active projects" });
+  expect(screen.getByText(/restore them from the Archive view/i)).toBeTruthy();
+  expect((await boardAdapter.getBoard()).totalProjects).toBe(0);
+});
 
 type Deferred<T> = {
   readonly promise: Promise<T>;
@@ -2045,7 +2092,7 @@ describe("LibraryPage", () => {
     expect(screen.getByText("page 1")).toBeTruthy();
     expect(
       screen.getByText(
-        "the committed library snapshot changed. pagination restarted at page 1.",
+        "the library results changed. pagination restarted at page 1.",
       ),
     ).toBeTruthy();
 

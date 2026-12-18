@@ -8,7 +8,12 @@ import {
 } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
-import { EMPTY_BOARD_FILTERS, type BoardFilters } from "../board/contracts";
+import {
+  EMPTY_BOARD_FILTERS,
+  type BoardAdapter,
+  type BoardFilters,
+} from "../board/contracts";
+import { useProjectArchive } from "../board/useProjectArchive";
 import {
   captureScrollSnapshot,
   restoreScrollSnapshot,
@@ -62,6 +67,7 @@ type PageState =
   | {
       readonly kind: "ready";
       readonly page: LibraryPageData;
+      readonly hasArchivedProjects: boolean;
       readonly refreshError: boolean;
     };
 
@@ -235,9 +241,11 @@ function LibraryIntegrationDisabled({
 
 export function LibraryPage({
   adapter,
+  boardAdapter,
   renderContext = "native",
 }: {
   readonly adapter: LibraryScanAdapter | undefined;
+  readonly boardAdapter?: BoardAdapter | undefined;
   readonly renderContext?: LibraryRenderContext;
 }) {
   if (adapter === undefined)
@@ -245,6 +253,7 @@ export function LibraryPage({
   return (
     <ConnectedLibraryPage
       adapter={adapter}
+      boardAdapter={boardAdapter}
       key={getAdapterKey(adapter)}
       renderContext={renderContext}
     />
@@ -253,9 +262,11 @@ export function LibraryPage({
 
 function ConnectedLibraryPage({
   adapter,
+  boardAdapter,
   renderContext,
 }: {
   readonly adapter: LibraryScanAdapter;
+  readonly boardAdapter: BoardAdapter | undefined;
   readonly renderContext: LibraryRenderContext;
 }) {
   const shell = useShellSession();
@@ -280,6 +291,9 @@ function ConnectedLibraryPage({
   const [view, setView] = useState<LibraryView>(
     savedLibrary?.view ?? DEFAULT_LIBRARY_VIEW,
   );
+  const archived = view.archiveScope === "archived";
+  const archive = useProjectArchive(boardAdapter);
+  const archiveScopeButton = useRef<HTMLButtonElement>(null);
   const [searchDraft, setSearchDraft] = useState(
     savedLibrary?.searchDraft ?? "",
   );
@@ -587,16 +601,16 @@ function ConnectedLibraryPage({
   const pendingRestartNoticeReference = useRef<string | undefined>(undefined);
 
   const performPaginationRestart = useCallback(
-    (notice?: string) => {
+    (notice?: string, restorePageFocus = true) => {
       pageRequestSequence.current += 1;
-      pendingPageFocus.current = prepareFocus();
+      pendingPageFocus.current = restorePageFocus ? prepareFocus() : null;
       setPagePosition({ cursor: null, snapshotId: null });
       setCursorHistory([]);
       setPageState({ kind: "loading" });
       setExplorerSnapshot(null);
       setPaginationNotice(
         notice ??
-          "the committed library snapshot changed. pagination restarted at page 1.",
+          "the library results changed. pagination restarted at page 1.",
       );
       setPageAttempt((attempt) => attempt + 1);
     },
@@ -734,7 +748,7 @@ function ConnectedLibraryPage({
             rootId: requestRootId,
             cursor: requestPosition.cursor,
             limit: LIBRARY_PAGE_LIMIT,
-            ...((filtered || view.sort !== "path") && {
+            ...((archived || filtered || view.sort !== "path") && {
               view,
             }),
           });
@@ -764,7 +778,33 @@ function ConnectedLibraryPage({
             restartPagination();
             return;
           }
-          setPageState({ kind: "ready", page, refreshError: false });
+          const hasArchivedProjects =
+            boardAdapter !== undefined &&
+            !archived &&
+            !filtered &&
+            requestPosition.cursor === null &&
+            page.records.length === 0 &&
+            (await adapter
+              .getLibraryPage({
+                rootId: requestRootId,
+                limit: 1,
+                cursor: null,
+                view: { ...DEFAULT_LIBRARY_VIEW, archiveScope: "archived" },
+              })
+              .then(
+                (archivePage) =>
+                  archivePage.rootId === requestRootId &&
+                  archivePage.snapshotId === page.snapshotId &&
+                  archivePage.records.length > 0,
+                () => false,
+              ));
+          if (!isCurrentRequest()) return;
+          setPageState({
+            kind: "ready",
+            page,
+            hasArchivedProjects,
+            refreshError: false,
+          });
           setLoadedSnapshotId(page.snapshotId);
           const expectedSnapshot = restoredSnapshotRef.current;
           if (expectedSnapshot !== null) {
@@ -816,7 +856,16 @@ function ConnectedLibraryPage({
       refresh.promise = promise;
       return promise;
     },
-    [adapter, filtered, pagePosition, resolvedRootId, restartPagination, view],
+    [
+      adapter,
+      archived,
+      boardAdapter,
+      filtered,
+      pagePosition,
+      resolvedRootId,
+      restartPagination,
+      view,
+    ],
   );
 
   const loadStatuses = useCallback(
@@ -1490,6 +1539,8 @@ function ConnectedLibraryPage({
 
   const page = pageState.kind === "ready" ? pageState.page : null;
   const pageHasRecords = page !== null && page.records.length > 0;
+  const hasArchivedProjects =
+    pageState.kind === "ready" && pageState.hasArchivedProjects;
   const selectedStatus =
     resolvedRootId === null
       ? null
@@ -1574,6 +1625,7 @@ function ConnectedLibraryPage({
       >
         {scanAlert}
       </p>
+      {archive.error !== null && <p role="alert">{archive.error}</p>}
       <section
         className="library-toolbar"
         aria-labelledby="library-content-title"
@@ -1581,9 +1633,26 @@ function ConnectedLibraryPage({
         <header className="library-index-heading">
           <h2 id="library-content-title">
             <LibraryIndexIcon className="app-icon" />
-            project index
+            {archived ? "Archive" : "project index"}
           </h2>
           <div className="library-jumps">
+            <button
+              aria-disabled={archive.pending}
+              aria-pressed={archived}
+              className="library-button library-button--secondary"
+              onClick={() => {
+                if (!archive.pending) {
+                  changeView({
+                    ...view,
+                    archiveScope: archived ? undefined : "archived",
+                  });
+                }
+              }}
+              ref={archiveScopeButton}
+              type="button"
+            >
+              Archive
+            </button>
             {selectedStatus && (
               <Link
                 className="library-jumps__link"
@@ -1990,12 +2059,20 @@ function ConnectedLibraryPage({
             >
               {rootUnavailable
                 ? "a scan root is unavailable"
-                : "no committed files yet"}
+                : archived
+                  ? "No archived projects"
+                  : hasArchivedProjects
+                    ? "No active projects"
+                    : "no committed files yet"}
             </h2>
             <p>
               {rootUnavailable
                 ? "the last committed results were not changed. restore access or retry the root before expecting new locations."
-                : "add and scan a root to discover FLP-named files. a run must complete authoritatively before anything is published here."}
+                : archived
+                  ? "Archived projects in this folder appear here."
+                  : hasArchivedProjects
+                    ? "Your projects in this folder are archived. Restore them from the Archive view."
+                    : "add and scan a root to discover FLP-named files. a run must complete authoritatively before anything is published here."}
             </p>
             {rootUnavailable && selectedStatus !== null ? (
               <div className="library-state-panel__actions">
@@ -2042,7 +2119,8 @@ function ConnectedLibraryPage({
                 )}
               </div>
             ) : (
-              !rootUnavailable && (
+              !rootUnavailable &&
+              !hasArchivedProjects && (
                 <Link
                   className="inline-action inline-action--primary"
                   to="/preferences"
@@ -2066,7 +2144,7 @@ function ConnectedLibraryPage({
                 ref={listHeadingReference}
                 tabIndex={-1}
               >
-                project files
+                {archived ? "Archived project files" : "project files"}
               </h2>
             </div>
             <p>
@@ -2110,6 +2188,32 @@ function ConnectedLibraryPage({
                   })
                 }
                 record={record}
+                archiveAction={
+                  boardAdapter !== undefined && record.projectFileId
+                    ? {
+                        archived,
+                        pending: archive.pending,
+                        submit: async () => {
+                          if (!record.projectFileId) return;
+                          const focus = prepareFocus();
+                          if (
+                            await archive.setArchived(
+                              record.projectFileId,
+                              !archived,
+                            )
+                          ) {
+                            performPaginationRestart(
+                              archived
+                                ? "Project restored."
+                                : "Project archived.",
+                              false,
+                            );
+                            focus(() => archiveScopeButton.current);
+                          }
+                        },
+                      }
+                    : undefined
+                }
               />
             ))}
           </ul>
@@ -2853,7 +2957,15 @@ function LibraryRecord({
   duplicateDisplayNames,
   onOpenProject,
   record,
+  archiveAction,
 }: {
+  readonly archiveAction?:
+    | {
+        readonly archived: boolean;
+        readonly pending: boolean;
+        readonly submit: () => Promise<void>;
+      }
+    | undefined;
   readonly adapter: LibraryScanAdapter;
   readonly ordinal: string;
   readonly sourceSnapshotId: string;
@@ -2930,6 +3042,17 @@ function LibraryRecord({
           >
             open project
           </Link>
+        )}
+        {archiveAction !== undefined && (
+          <button
+            aria-label={`${archiveAction.archived ? "Restore project" : "Archive project"} ${record.fileName}`}
+            className="library-button library-button--secondary"
+            disabled={archiveAction.pending}
+            onClick={() => void archiveAction.submit()}
+            type="button"
+          >
+            {archiveAction.archived ? "Restore project" : "Archive project"}
+          </button>
         )}
         <ProjectDetailsPanel
           adapter={adapter}

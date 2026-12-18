@@ -45,6 +45,7 @@
     "allow-stop-media-session",
     "allow-get-scan-console-state",
     "allow-get-board",
+    "allow-set-project-archived",
     "allow-get-project-detail",
     "allow-set-board-stage",
     "allow-set-board-progress",

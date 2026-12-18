@@ -197,7 +197,10 @@ export interface BoardFieldPatch {
   readonly disposition?: BoardDisposition;
 }
 
+export type ArchiveScope = "active" | "archived";
+
 export interface BoardFilters {
+  readonly archiveScope?: ArchiveScope | undefined;
   readonly search: string;
   readonly presence: BoardPresence | null;
   readonly stageId: string | null;
@@ -292,6 +295,7 @@ export interface ProjectDetailData {
 
 export interface BoardAdapter {
   getBoard(filters?: BoardFilters): Promise<BoardData>;
+  setProjectArchived(projectFileId: string, archived: boolean): Promise<void>;
   /**
    * Optional single-project composed read. Adapters without it fall back to
    * locating the project in the bounded Board snapshot.

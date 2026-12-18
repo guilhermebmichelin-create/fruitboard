@@ -39,7 +39,27 @@ export interface FakeTaskSeed {
   readonly dueDateMs?: number | null;
 }
 
+export function createFakeProjectArchive() {
+  const projectIds = new Set<string>();
+  let revision = 0;
+  return {
+    get revision() {
+      return revision;
+    },
+    has(projectFileId: string) {
+      return projectIds.has(projectFileId);
+    },
+    set(projectFileId: string, archived: boolean) {
+      if (projectIds.has(projectFileId) === archived) return;
+      if (archived) projectIds.add(projectFileId);
+      else projectIds.delete(projectFileId);
+      revision++;
+    },
+  };
+}
+
 export interface FakeBoardOptions {
+  readonly projectArchive?: ReturnType<typeof createFakeProjectArchive>;
   readonly stages?: BoardData["stages"];
   readonly projects?: readonly BoardProject[];
   readonly counts?: readonly BoardStageCount[];
@@ -168,6 +188,7 @@ export function createFakeBoardAdapter(
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
 } {
+  const archive = options.projectArchive ?? createFakeProjectArchive();
   let projects: BoardProject[] = [...(options.projects ?? [])];
   let stages: BoardStage[] = [...(options.stages ?? DEFAULT_STAGES)].sort(
     (a, b) => a.rankKey - b.rankKey || (a.id < b.id ? -1 : 1),
@@ -501,6 +522,13 @@ export function createFakeBoardAdapter(
         freshness: { ...freshness },
       };
     },
+    async setProjectArchived(projectFileId, archived) {
+      if (!hasNoteProject(projectFileId)) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      archive.set(projectFileId, archived);
+    },
     async getBoard(filters) {
       await Promise.resolve();
       getBoardCalls += 1;
@@ -517,26 +545,36 @@ export function createFakeBoardAdapter(
           filters.rating != null ||
           filters.priority != null ||
           filters.disposition != null);
+      const archived = filters?.archiveScope === "archived";
+      const scoped = projects.filter(
+        (project) => archive.has(project.projectFileId) === archived,
+      );
       const matching = active
-        ? applyBoardFilters(projects, filters, stages)
-        : projects;
-      const counts = active
-        ? stages.map((stage) => ({
-            stageId: stage.id,
-            totalCount: matching.filter(
-              (project) => project.stageId === stage.id,
-            ).length,
-          }))
-        : currentCounts();
-      const totalProjects =
-        fixedTotalProjects ??
-        currentCounts().reduce((total, count) => total + count.totalCount, 0);
+        ? applyBoardFilters(scoped, filters, stages)
+        : scoped;
+      const scopeChanged = archived || archive.revision !== 0;
+      const counts =
+        active || scopeChanged
+          ? stages.map((stage) => ({
+              stageId: stage.id,
+              totalCount: matching.filter(
+                (project) => project.stageId === stage.id,
+              ).length,
+            }))
+          : currentCounts();
+      const totalProjects = scopeChanged
+        ? scoped.length
+        : (fixedTotalProjects ??
+          currentCounts().reduce(
+            (total, count) => total + count.totalCount,
+            0,
+          ));
       const matchedProjects = counts.reduce(
         (total, count) => total + count.totalCount,
         0,
       );
       const truncated =
-        (active ? undefined : fixedTruncated) ??
+        (active || scopeChanged ? undefined : fixedTruncated) ??
         counts.some((count) => count.totalCount > freshness.cardLimit);
       return {
         stages: orderedStages(),

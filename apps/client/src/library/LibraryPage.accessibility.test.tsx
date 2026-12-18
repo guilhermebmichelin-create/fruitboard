@@ -495,7 +495,7 @@ describe("Librarypage accessibility", () => {
     adapter.completeScan(root.id);
     await screen.findByRole("heading", { name: "Accessible.flp" });
     const notice = await screen.findByText(
-      "the committed library snapshot changed. pagination restarted at page 1.",
+      "the library results changed. pagination restarted at page 1.",
     );
     expect(originalStatuses).toContain(notice);
     // The scan refresh also restores keyboard focus asynchronously. Audit the
