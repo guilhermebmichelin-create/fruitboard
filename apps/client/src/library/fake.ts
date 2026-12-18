@@ -30,8 +30,11 @@ import {
   type CancelScanResult,
 } from "./contracts";
 import { applyBoardFilters, type BoardProject } from "../board/contracts";
+import { createFakeProjectNoteSearch } from "../board/fakeNoteSearch";
+import { hasNoteSearch, validNoteSearch } from "../board/noteSearch";
 
 export interface FakeLibraryAdapterOptions {
+  readonly projectNoteSearch?: ReturnType<typeof createFakeProjectNoteSearch>;
   readonly projectArchive?: ReturnType<
     typeof import("../board/fake").createFakeProjectArchive
   >;
@@ -201,6 +204,7 @@ const cloneStatus = (status: ScanStatus): ScanStatus => ({
 
 interface FakeCursorPayload {
   readonly archiveRevision: number;
+  readonly noteSearchRevision?: number | undefined;
   readonly viewKey?: string;
   readonly v: 1;
   readonly rootId: string;
@@ -245,6 +249,7 @@ const decodeCursor = (
   cursor: string,
   viewKey: string,
   archiveRevision: number,
+  noteSearchRevision: number | undefined,
 ): number => {
   let payload: unknown;
   try {
@@ -281,7 +286,8 @@ const decodeCursor = (
     throw new LibraryAdapterError("invalid_cursor");
   if (
     typed.snapshotId !== currentSnapshotId ||
-    typed.archiveRevision !== archiveRevision
+    typed.archiveRevision !== archiveRevision ||
+    typed.noteSearchRevision !== noteSearchRevision
   ) {
     throw new LibraryAdapterError("stale_cursor");
   }
@@ -291,6 +297,7 @@ const decodeCursor = (
 export function createFakeLibraryScanAdapter(
   options: FakeLibraryAdapterOptions = {},
 ): FakeLibraryScanAdapter {
+  const noteSearch = options.projectNoteSearch ?? createFakeProjectNoteSearch();
   let inventoryGeneration = 0;
   let inventorySequence = 0;
   let inventoryActive: InventorySnapshot["activeRefresh"] = null;
@@ -687,17 +694,24 @@ export function createFakeLibraryScanAdapter(
       calls.pageRequests.push({ ...request });
       if (pageErrorCode !== null) throw new LibraryAdapterError(pageErrorCode);
       const view = request.view ?? DEFAULT_LIBRARY_VIEW;
+      const noteQuery = view.filters?.noteSearch;
+      if (!validNoteSearch(noteQuery))
+        throw new LibraryAdapterError("internal");
+      const matchesNote = noteSearch.matches(noteQuery);
       const archived = view.archiveScope === "archived";
       const records = browseRecords(
         getRootRecords(request.rootId).filter(
           (record) =>
             (options.projectArchive?.has(record.projectFileId ?? "") ??
-              false) === archived,
+              false) === archived && matchesNote(record.projectFileId ?? ""),
         ),
         view,
       );
       const viewKey = encodeURIComponent(JSON.stringify(view));
       const archiveRevision = options.projectArchive?.revision ?? 0;
+      const noteSearchRevision = hasNoteSearch(noteQuery ?? "")
+        ? noteSearch.revision
+        : undefined;
       const snapshotId = snapshotIdFor(request.rootId);
       const start =
         request.cursor === null
@@ -708,6 +722,7 @@ export function createFakeLibraryScanAdapter(
               request.cursor,
               viewKey,
               archiveRevision,
+              noteSearchRevision,
             );
       const limit = Math.min(clampPageLimit(request.limit), pageLimit);
       const pageRecords = records.slice(start, start + limit);
@@ -722,6 +737,7 @@ export function createFakeLibraryScanAdapter(
             ? encodeCursor({
                 v: 1,
                 archiveRevision,
+                noteSearchRevision,
                 rootId: request.rootId,
                 snapshotId,
                 index: nextIndex,

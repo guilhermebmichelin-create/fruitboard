@@ -75,6 +75,60 @@ function renderBoard(adapter: BoardAdapter) {
   );
 }
 
+it("debounces note search, preserves its terms across scopes, and refreshes after note edits", async () => {
+  const archive = createFakeBoardAdapter({
+    projects: [
+      makeBoardProject({ projectFileId: "active", fileName: "Active.flp" }),
+      makeBoardProject({
+        projectFileId: "archived",
+        fileName: "Archived.flp",
+        locationId: "archived-1",
+      }),
+    ],
+    notes: {
+      active: { title: "Báss", body: "- **verse**" },
+      archived: { title: "Báss", body: "verse" },
+    },
+  });
+  await archive.setProjectArchived("archived", true);
+  const getBoard = vi.fn((filters: Parameters<BoardAdapter["getBoard"]>[0]) =>
+    archive.getBoard(filters),
+  );
+  renderBoard({ ...archive, getBoard });
+  await screen.findByRole("heading", { name: "Active.flp" });
+  const noteInput = screen.getByRole("searchbox", { name: "Search notes" });
+  await userEvent.click(
+    screen.getByRole("searchbox", { name: "find a project" }),
+  );
+  await userEvent.tab();
+  expect(document.activeElement).toBe(noteInput);
+  fireEvent.change(noteInput, { target: { value: "unknown" } });
+  fireEvent.change(noteInput, { target: { value: 'verse "bass"' } });
+  expect(getBoard).not.toHaveBeenCalledWith(
+    expect.objectContaining({ noteSearch: "unknown" }),
+  );
+  await waitFor(() =>
+    expect(getBoard).toHaveBeenCalledWith(
+      expect.objectContaining({ noteSearch: 'verse "bass"' }),
+    ),
+  );
+  await screen.findByText("1 match.");
+  expect(screen.queryByRole("heading", { name: "Archived.flp" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Archive" }));
+  await screen.findByRole("heading", { name: "Archived.flp" });
+  expect(screen.queryByRole("heading", { name: "Active.flp" })).toBeNull();
+  expect(
+    screen.getByRole<HTMLInputElement>("searchbox", { name: "Search notes" })
+      .value,
+  ).toBe('verse "bass"');
+  await act(async () => {
+    await archive.setProjectNote("archived", "", "", 1);
+  });
+  await waitFor(() => {
+    expect(screen.queryByRole("heading", { name: "Archived.flp" })).toBeNull();
+  });
+});
+
 it("archives and restores a Board project across separate views", async () => {
   const adapter = createFakeBoardAdapter({
     projects: [

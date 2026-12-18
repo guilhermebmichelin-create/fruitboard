@@ -41,7 +41,7 @@ use super::command::CommandRuntime;
 use super::errors::{AppError, DiagnosticCode, ErrorCode};
 use fruitboard_storage::{
     Database, FilePresence, LibraryCursor, LibrarySnapshot, LibraryView, PublishedLocation,
-    SavedCompactFacts, ScanRoot, StorageError,
+    SavedCompactFacts, ScanRoot, StorageError, note_search_fingerprint, valid_note_search,
 };
 #[cfg(feature = "scan-console")]
 use fruitboard_storage::{
@@ -1034,6 +1034,10 @@ struct SnapshotToken {
 struct CursorToken {
     #[serde(default)]
     archive_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note_search_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note_search_fingerprint: Option<[u8; 32]>,
     #[serde(rename = "v")]
     version: u64,
     root_id: String,
@@ -1066,6 +1070,10 @@ fn encode_snapshot_token(snapshot: &LibrarySnapshot) -> String {
 fn encode_cursor_token(cursor: &LibraryCursor, view: &LibraryView) -> String {
     serde_json::to_string(&CursorToken {
         archive_revision: Some(cursor.archive_revision.to_string()),
+        note_search_revision: cursor
+            .note_search_revision
+            .map(|revision| revision.to_string()),
+        note_search_fingerprint: cursor.note_search_fingerprint,
         version: OPAQUE_TOKEN_VERSION,
         root_id: cursor.scan_root_id.clone(),
         snapshot: SnapshotToken {
@@ -1082,9 +1090,20 @@ fn encode_cursor_token(cursor: &LibraryCursor, view: &LibraryView) -> String {
         },
         locator_key: cursor.locator_key.clone(),
         location_id: cursor.location_id.clone(),
-        view: view.clone(),
+        view: cursor_view(view),
     })
     .expect("the opaque cursor token always serializes")
+}
+
+// The cursor binds note search by fingerprint so its view carries only the
+// existing filter data.
+#[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
+fn cursor_view(view: &LibraryView) -> LibraryView {
+    let mut view = view.clone();
+    if let Some(filters) = &mut view.filters {
+        filters.note_search.clear();
+    }
+    view
 }
 
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
@@ -1141,7 +1160,13 @@ fn decode_cursor_token(
     }
     let token: CursorToken = serde_json::from_str(token).map_err(|_| ())?;
     if token.version != OPAQUE_TOKEN_VERSION
-        || &token.view != view
+        || token.view != cursor_view(view)
+        || token.note_search_fingerprint
+            != view
+                .filters
+                .as_ref()
+                .and_then(|filters| note_search_fingerprint(&filters.note_search))
+        || token.note_search_revision.is_some() != token.note_search_fingerprint.is_some()
         || token.root_id != root_id
         || token.locator_key.is_empty()
         || token.location_id.is_empty()
@@ -1157,6 +1182,12 @@ fn decode_cursor_token(
             .transpose()?
             .unwrap_or(-1),
         archive_scope: token.view.archive_scope,
+        note_search_revision: token
+            .note_search_revision
+            .as_deref()
+            .map(parse_canonical_i64)
+            .transpose()?,
+        note_search_fingerprint: token.note_search_fingerprint,
         scan_root_id: token.root_id,
         snapshot: decode_snapshot_token(&serde_json::to_string(&token.snapshot).map_err(|_| ())?)?,
         locator_key: token.locator_key,
@@ -1374,7 +1405,13 @@ pub(crate) fn handle_get_library_page(
 ) -> super::CommandEnvelope<LibraryPageResponse> {
     commands.execute("get_library_page", move || {
         let request: GetLibraryPageRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION
+            || request
+                .view
+                .filters
+                .as_ref()
+                .is_some_and(|filters| !valid_note_search(&filters.note_search))
+        {
             return Err(invalid_request());
         }
         scan.get_library_page(

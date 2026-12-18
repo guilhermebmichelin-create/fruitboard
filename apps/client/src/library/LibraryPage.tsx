@@ -15,6 +15,11 @@ import {
 } from "../board/contracts";
 import { useProjectArchive } from "../board/useProjectArchive";
 import {
+  hasNoteSearch,
+  NOTE_SEARCH_DEBOUNCE_MS,
+  subscribeProjectNoteChanges,
+} from "../board/noteSearch";
+import {
   captureScrollSnapshot,
   restoreScrollSnapshot,
   useShellSession,
@@ -296,6 +301,11 @@ function ConnectedLibraryPage({
   const archiveScopeButton = useRef<HTMLButtonElement>(null);
   const [searchDraft, setSearchDraft] = useState(
     savedLibrary?.searchDraft ?? "",
+  );
+  const [noteSearchDraft, setNoteSearchDraft] = useState(
+    savedLibrary?.noteSearchDraft ??
+      savedLibrary?.view.filters?.noteSearch ??
+      "",
   );
   const [loadedSnapshotId, setLoadedSnapshotId] = useState<string | null>(
     savedLibrary?.snapshotId ?? null,
@@ -680,8 +690,37 @@ function ConnectedLibraryPage({
     return () => window.clearTimeout(timer);
   }, [changeView, searchDraft, view]);
 
+  const noteSearch = view.filters?.noteSearch ?? "";
+  const requestedNoteSearch = hasNoteSearch(noteSearchDraft)
+    ? noteSearchDraft
+    : "";
+  const noteFilters = useMemo(() => {
+    const filters = {
+      ...(view.filters ?? EMPTY_BOARD_FILTERS),
+      noteSearch: requestedNoteSearch || undefined,
+    };
+    return JSON.stringify(filters) === JSON.stringify(EMPTY_BOARD_FILTERS)
+      ? null
+      : filters;
+  }, [requestedNoteSearch, view.filters]);
+  useEffect(() => {
+    if (requestedNoteSearch === noteSearch) return;
+    const timer = window.setTimeout(() => {
+      changeView({ ...view, filters: noteFilters });
+    }, NOTE_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [changeView, noteFilters, noteSearch, requestedNoteSearch, view]);
+
+  useEffect(() => {
+    if (noteSearch === "") return;
+    return subscribeProjectNoteChanges(() =>
+      performPaginationRestart("Note search results updated.", false),
+    );
+  }, [noteSearch, performPaginationRestart]);
+
   const clearFilters = () => {
     setSearchDraft("");
+    setNoteSearchDraft("");
     changeView({
       ...view,
       search: "",
@@ -1277,6 +1316,7 @@ function ConnectedLibraryPage({
       rootId: selectedRootId,
       view,
       searchDraft,
+      noteSearchDraft,
       cursorHistory,
       pagePosition,
       snapshotId: loadedSnapshotId,
@@ -1294,6 +1334,7 @@ function ConnectedLibraryPage({
     loadedSnapshotId,
     pagePosition,
     searchDraft,
+    noteSearchDraft,
     selectedRootId,
     shellSession,
     view,
@@ -1645,6 +1686,9 @@ function ConnectedLibraryPage({
                   changeView({
                     ...view,
                     archiveScope: archived ? undefined : "archived",
+                    ...(requestedNoteSearch !== noteSearch && {
+                      filters: noteFilters,
+                    }),
                   });
                 }
               }}
@@ -1729,6 +1773,15 @@ function ConnectedLibraryPage({
                 maxLength={160}
                 value={searchDraft}
                 onChange={(event) => setSearchDraft(event.target.value)}
+              />
+            </label>
+            <label className="index-field" htmlFor="library-note-search">
+              <span>Search notes</span>
+              <input
+                id="library-note-search"
+                type="search"
+                value={noteSearchDraft}
+                onChange={(event) => setNoteSearchDraft(event.target.value)}
               />
             </label>
             <label className="index-field" htmlFor="library-presence">
@@ -1982,6 +2035,18 @@ function ConnectedLibraryPage({
       >
         {paginationNotice}
       </p>
+      <p
+        aria-live="polite"
+        aria-atomic="true"
+        className="library-visually-hidden"
+        role="status"
+      >
+        {noteSearch !== "" && page !== null
+          ? page.records.length === 0
+            ? "No matching projects."
+            : `${page.records.length} ${page.records.length === 1 ? "match" : "matches"} on page ${cursorHistory.length + 1}.`
+          : ""}
+      </p>
 
       {pageState.kind === "ready" && pageState.refreshError && (
         <p className="library-inline-error" role="alert">
@@ -2029,7 +2094,11 @@ function ConnectedLibraryPage({
             >
               no matching projects
             </h2>
-            <p>try another name, folder or file status.</p>
+            <p>
+              {noteSearch === ""
+                ? "try another name, folder or file status."
+                : "Try different note terms or clear filters."}
+            </p>
             <button
               className="library-button library-button--secondary"
               type="button"

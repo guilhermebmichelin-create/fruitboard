@@ -29,6 +29,7 @@ export interface LibrarySessionState {
   readonly rootId: string | null;
   readonly view: LibraryView;
   readonly searchDraft: string;
+  readonly noteSearchDraft?: string;
   readonly cursorHistory: readonly {
     readonly cursor: string | null;
     readonly snapshotId: string | null;
@@ -45,6 +46,7 @@ export interface LibrarySessionState {
 export interface BoardSessionState {
   readonly filters?: BoardFilters;
   readonly searchDraft: string;
+  readonly noteSearchDraft?: string;
   readonly presence: BoardPresence | null;
   readonly stageFilter: string | null;
   readonly favoritesOnly: boolean;

@@ -4319,6 +4319,349 @@ fn archive_upgrade_scopes_board_and_library_before_paging_and_preserves_manual_s
 }
 
 #[test]
+fn note_search_upgrade_backfills_only_current_notes_and_retries_atomically() {
+    let directory = TestDirectory::new();
+    let (root_id, active_id, archived_id, cleared_id, observations, active_note, history) = {
+        let mut db = Database::open_with_migrations(directory.path(), &MIGRATIONS[..29]).unwrap();
+        let root = db.add_scan_root("Projects", "C:\\Music\\Projects").unwrap();
+        db.begin_scan_session("note-search", 1).unwrap();
+        db.enqueue_scan(&root.id, ScanKind::Manual, 2).unwrap();
+        let lease = db.lease_next_scan("note-search", 3, 100).unwrap().unwrap();
+        let mut files = vec![
+            staged_observation("a-cleared.flp", 1, 1, None),
+            staged_observation("a-never-saved.flp", 1, 1, None),
+        ];
+        // Both scopes have duplicate locations beyond the Board cap.
+        for num in 0..=BOARD_CARDS_PER_COLUMN_LIMIT {
+            files.push(staged_observation(
+                &format!("active/{num:03}.flp"),
+                2,
+                2,
+                Some("active"),
+            ));
+            files.push(staged_observation(
+                &format!("archive/{num:03}.flp"),
+                3,
+                3,
+                Some("archive"),
+            ));
+        }
+        publish_observations(&mut db, &lease, 4, &files);
+        let rows = db.list_published_locations(&root.id).unwrap();
+        let find = |path: &str| {
+            rows.iter()
+                .find(|row| row.relative_path == path)
+                .unwrap()
+                .project_file_id
+                .clone()
+        };
+        let active_id = find("active/000.flp");
+        let archived_id = find("archive/000.flp");
+        let cleared_id = find("a-cleared.flp");
+        assert_eq!(find("active/100.flp"), active_id);
+
+        // A retained v1 revision can be restored after the upgrade.
+        db.connection.execute(
+            "INSERT INTO project_note_revision
+             (id, project_file_id, revision_number, title, body, plain_text, document_version, created_at_ms)
+             VALUES ('legacy-note', ?1, 1, '', '## inherited', '## inherited', 1, 8)",
+            [&active_id],
+        ).unwrap();
+        let active_note = db
+            .set_project_note(&active_id, "Café", "## Visible\n**東京** OR blue", 1, 9)
+            .unwrap();
+        let max_body = "é ".repeat(MAX_PROJECT_NOTE_BODY_CHARS / 2);
+        db.set_project_note(&archived_id, "Café", &max_body, 0, 10)
+            .unwrap();
+        db.set_project_archived(&archived_id, true, 11).unwrap();
+        db.set_project_note(&cleared_id, "Café", "clearedtext", 0, 12)
+            .unwrap();
+        db.set_project_note(&cleared_id, "", "", 1, 13).unwrap();
+        db.create_journal_entry(&active_id, 14, "journalonly", 14)
+            .unwrap();
+        let history = db.get_project_note_history(&active_id, None).unwrap();
+        (
+            root.id,
+            active_id,
+            archived_id,
+            cleared_id,
+            files,
+            active_note,
+            history,
+        )
+    };
+
+    let before = fs::read(directory.database()).unwrap();
+    // Fail after the real FTS backfill, exercising the same transaction and retry.
+    let failure = upgraded_migrations("INSERT INTO missing_note_search_table VALUES (1);");
+    assert!(matches!(
+        Database::open_with_migrations(directory.path(), &failure),
+        Err(StorageError::MigrationFailed),
+    ));
+    assert_eq!(fs::read(directory.database()).unwrap(), before);
+    {
+        let old = Database::open_with_migrations(directory.path(), &MIGRATIONS[..29]).unwrap();
+        assert_eq!(old.schema_version().unwrap(), 29);
+    }
+    for backup in fs::read_dir(directory.path().join("storage/backups")).unwrap() {
+        let backup = Connection::open(backup.unwrap().path()).unwrap();
+        assert_eq!(migrations::version(&backup, MIGRATIONS).unwrap(), 29);
+        migrations::validate_integrity(&backup).unwrap();
+    }
+
+    let mut db = Database::open(directory.path()).unwrap();
+    assert_eq!(db.schema_version().unwrap(), 30);
+    assert!(
+        fs::read_dir(directory.path().join("storage/backups"))
+            .unwrap()
+            .count()
+            >= 1
+    );
+    assert_eq!(db.get_project_note(&active_id).unwrap(), active_note);
+    assert_eq!(
+        db.get_project_note_history(&active_id, None).unwrap(),
+        history
+    );
+    assert_eq!(db.get_project_note(&cleared_id).unwrap().revision_number, 2);
+    assert_note_search_index(&db, 2);
+
+    let board_filters = |note_search: &str, archive_scope| BoardFilters {
+        note_search: note_search.to_owned(),
+        archive_scope,
+        ..Default::default()
+    };
+    let search = |db: &Database, text: &str| {
+        db.read_board_filtered(&board_filters(text, ArchiveScope::Active))
+    };
+    for text in [
+        "CAFE",
+        "東京 visible",
+        "'blue' (OR) 東京",
+        "blue OR",
+        "visible AND blue",
+    ] {
+        let expected = if text == "visible AND blue" {
+            0
+        } else {
+            BOARD_CARDS_PER_COLUMN_LIMIT + 1
+        };
+        assert_eq!(
+            search(&db, text).unwrap().total_projects,
+            expected,
+            "{text}"
+        );
+    }
+    for text in [
+        "none",
+        "café* nonexistent",
+        "caf",
+        "!! \" * ()",
+        "journalonly",
+        "inherited",
+        "clearedtext",
+    ] {
+        assert_eq!(search(&db, text).unwrap().total_projects, 0, "{text}");
+    }
+    for text in ["\t", "\0", &"界".repeat(161)] {
+        assert!(matches!(
+            search(&db, text),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+    assert_eq!(
+        search(&db, "  ").unwrap().total_projects,
+        BOARD_CARDS_PER_COLUMN_LIMIT + 3
+    );
+    let query = LibraryQuery {
+        scan_root_id: root_id.clone(),
+        page_size: 17,
+        cursor: None,
+        snapshot: None,
+    };
+    let library_view = |note_search: &str, archive_scope| LibraryView {
+        archive_scope,
+        filters: Some(board_filters(note_search, archive_scope)),
+        ..Default::default()
+    };
+    for (scope, id) in [
+        (ArchiveScope::Active, &active_id),
+        (ArchiveScope::Archived, &archived_id),
+    ] {
+        let board = db
+            .read_board_filtered(&board_filters("cafe", scope))
+            .unwrap();
+        assert_eq!(board.total_projects, BOARD_CARDS_PER_COLUMN_LIMIT + 1);
+        assert_eq!(board.columns[0].total_count, board.total_projects);
+        assert_eq!(
+            board.entries.len(),
+            usize::try_from(BOARD_CARDS_PER_COLUMN_LIMIT).unwrap()
+        );
+        assert!(board.entries.iter().all(|row| &row.project_file_id == id));
+
+        let mut next = query.clone();
+        let mut seen = std::collections::BTreeSet::new();
+        loop {
+            let page = db
+                .browse_library(&next, &library_view("cafe", scope))
+                .unwrap();
+            assert!(page.locations.iter().all(|row| &row.project_file_id == id));
+            assert!(page.locations.iter().all(|row| seen.insert(row.id.clone())));
+            if !page.has_more {
+                break;
+            }
+            next.cursor = page.next_cursor;
+            next.snapshot = Some(page.snapshot);
+        }
+        assert_eq!(seen.len(), usize::try_from(board.total_projects).unwrap());
+    }
+
+    let view = library_view("cafe", ArchiveScope::Active);
+    let composed = LibraryView {
+        search: "active\\100".into(),
+        presence: Some(FilePresence::Present),
+        sort: LibrarySort::Largest,
+        ..view.clone()
+    };
+    let result = db.browse_library(&query, &composed).unwrap();
+    assert_eq!(result.locations.len(), 1);
+    assert_eq!(result.locations[0].relative_path, "active/100.flp");
+    assert!(!result.has_more);
+    let first = db.browse_library(&query, &view).unwrap();
+    let next = LibraryQuery {
+        cursor: first.next_cursor,
+        snapshot: Some(first.snapshot),
+        ..query.clone()
+    };
+    for changed in [
+        library_view("blue", ArchiveScope::Active),
+        library_view("cafe", ArchiveScope::Archived),
+    ] {
+        assert!(matches!(
+            db.browse_library(&next, &changed),
+            Err(StorageError::InvalidCursor)
+        ));
+    }
+    let same = db
+        .set_project_note(&active_id, &active_note.title, &active_note.body, 2, 15)
+        .unwrap();
+    assert_eq!(same, active_note);
+    assert!(matches!(
+        db.set_project_note(&active_id, "staletext", "", 1, 16),
+        Err(StorageError::StaleRevision)
+    ));
+    let rolled_back: Result<()> = db.transaction(|tx| {
+        tx.execute(
+            "UPDATE project_note SET plain_text = 'rolledback' WHERE project_file_id = ?1",
+            [&active_id],
+        )?;
+        Err(StorageError::Conflict)
+    });
+    assert_eq!(rolled_back, Err(StorageError::Conflict));
+    assert!(db.browse_library(&next, &view).is_ok());
+    for text in ["staletext", "rolledback"] {
+        assert_eq!(search(&db, text).unwrap().total_projects, 0);
+    }
+
+    db.set_project_note(&active_id, "Café", "## Visible\n*東京* OR blue", 2, 17)
+        .unwrap();
+    assert!(matches!(
+        db.browse_library(&next, &view),
+        Err(StorageError::StaleCursor)
+    ));
+    assert_eq!(
+        search(&db, "blue").unwrap().total_projects,
+        BOARD_CARDS_PER_COLUMN_LIMIT + 1
+    );
+    db.set_project_note(&active_id, "Changed", "newtext", 3, 18)
+        .unwrap();
+    assert_eq!(search(&db, "blue").unwrap().total_projects, 0);
+    db.set_project_note(&active_id, "", "", 4, 19).unwrap();
+    assert_eq!(search(&db, "newtext").unwrap().total_projects, 0);
+    assert_note_search_index(&db, 1);
+    db.restore_project_note_revision(&active_id, 1, 5, 20)
+        .unwrap();
+    assert_eq!(
+        search(&db, "inherited").unwrap().total_projects,
+        BOARD_CARDS_PER_COLUMN_LIMIT + 1
+    );
+    db.restore_project_note_revision(&active_id, 2, 6, 21)
+        .unwrap();
+    assert_eq!(search(&db, "inherited").unwrap().total_projects, 0);
+    assert_note_search_index(&db, 2);
+    let first = db.browse_library(&query, &view).unwrap();
+    let next = LibraryQuery {
+        cursor: first.next_cursor,
+        snapshot: Some(first.snapshot),
+        ..query.clone()
+    };
+    db.set_project_archived(&active_id, true, 22).unwrap();
+    assert_eq!(search(&db, "cafe").unwrap().total_projects, 0);
+    assert!(matches!(
+        db.browse_library(&next, &view),
+        Err(StorageError::StaleCursor)
+    ));
+    let archived_view = library_view("cafe", ArchiveScope::Archived);
+    let archived = db.browse_library(&query, &archived_view).unwrap();
+    let archive_next = LibraryQuery {
+        cursor: archived.next_cursor,
+        snapshot: Some(archived.snapshot),
+        ..query
+    };
+    db.set_project_archived(&active_id, false, 23).unwrap();
+    assert!(matches!(
+        db.browse_library(&archive_next, &archived_view),
+        Err(StorageError::StaleCursor)
+    ));
+    drop(db);
+
+    let mut db = Database::open(directory.path()).unwrap();
+    db.begin_scan_session("note-search-reopen", 30).unwrap();
+    db.enqueue_scan(&root_id, ScanKind::Manual, 31).unwrap();
+    let lease = db
+        .lease_next_scan("note-search-reopen", 32, 100)
+        .unwrap()
+        .unwrap();
+    publish_observations(&mut db, &lease, 33, &observations);
+    assert_eq!(
+        search(&db, "blue").unwrap().total_projects,
+        BOARD_CARDS_PER_COLUMN_LIMIT + 1
+    );
+    db.connection
+        .execute(
+            "DELETE FROM file_location WHERE project_file_id = ?1",
+            [&active_id],
+        )
+        .unwrap();
+    db.connection
+        .execute("DELETE FROM project_file WHERE id = ?1", [&active_id])
+        .unwrap();
+    assert_note_search_index(&db, 1);
+    assert_eq!(search(&db, "blue").unwrap().total_projects, 0);
+}
+
+fn assert_note_search_index(db: &Database, expected: i64) {
+    migrations::validate_integrity(&db.connection).unwrap();
+    db.connection
+        .execute(
+            "INSERT INTO project_note_fts (project_note_fts) VALUES ('integrity-check')",
+            [],
+        )
+        .unwrap();
+    let (indexed, notes, matching): (i64, i64, i64) = db
+        .connection
+        .query_row(
+            "SELECT (SELECT count(*) FROM project_note_fts),
+                (SELECT count(*) FROM project_note),
+                (SELECT count(*) FROM project_note_fts f JOIN project_note n
+                 ON f.rowid = n.rowid AND f.plain_text = n.plain_text)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!((indexed, notes, matching), (expected, expected, expected));
+}
+
+#[test]
 fn library_view_filters_and_sorts_before_paging() {
     let directory = TestDirectory::new();
     let mut db = Database::open(directory.path()).unwrap();

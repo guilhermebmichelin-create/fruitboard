@@ -15,6 +15,7 @@ import {
   createFakeProjectArchive,
   makeBoardProject,
 } from "../board/fake";
+import { createFakeProjectNoteSearch } from "../board/fakeNoteSearch";
 import { LibraryAdapterError } from "./contracts";
 import { createFakeLibraryScanAdapter } from "./fake";
 import {
@@ -100,6 +101,131 @@ function renderLibrary(
     </MemoryRouter>,
   );
 }
+
+it("filters current notes before pagination and restarts when a note changes", async () => {
+  const projectNoteSearch = createFakeProjectNoteSearch();
+  const board = createFakeBoardAdapter({
+    projectNoteSearch,
+    projects: ["first", "second", "third"].map((projectFileId) =>
+      makeBoardProject({ projectFileId, locationId: projectFileId }),
+    ),
+    notes: {
+      first: { title: "Draft", body: "Other" },
+      second: { title: "Café", body: "## Mix" },
+      third: { title: "Mix", body: "**café**" },
+    },
+  });
+  const adapter = createFakeLibraryScanAdapter({
+    projectNoteSearch,
+    roots: [rootA],
+    pageLimit: 1,
+    files: ["first", "second", "third"].map((projectFileId) => ({
+      ...makeRecord(
+        rootA,
+        projectFileId,
+        `${projectFileId}.flp`,
+        `${projectFileId}.flp`,
+      ),
+      projectFileId,
+    })),
+  });
+  renderLibrary(adapter);
+  await screen.findByRole("heading", { name: "first.flp" });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search notes" }), {
+    target: { value: "mix cafe" },
+  });
+  await screen.findByRole("heading", { name: "second.flp" });
+  const firstMatchRequest = adapter.calls.pageRequests.at(-1);
+  expect(firstMatchRequest?.cursor).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "next library page" }),
+  );
+  await screen.findByRole("heading", { name: "third.flp" });
+  const secondPageRequest = adapter.calls.pageRequests.at(-1);
+  if (secondPageRequest === undefined) throw new Error("missing page request");
+  await act(async () => {
+    await board.setProjectNote("second", "Changed", "", 1);
+  });
+  await screen.findByText("1 match on page 1.");
+  expect(screen.queryByRole("heading", { name: "second.flp" })).toBeNull();
+  await expect(adapter.getLibraryPage(secondPageRequest)).rejects.toMatchObject(
+    {
+      code: "stale_cursor",
+    },
+  );
+  expect(firstMatchRequest?.view?.filters?.noteSearch).toBe("mix cafe");
+});
+
+it("ignores an active note search response arriving after switching to Archive", async () => {
+  const projectArchive = createFakeProjectArchive();
+  const projectNoteSearch = createFakeProjectNoteSearch();
+  const board = createFakeBoardAdapter({
+    projectArchive,
+    projectNoteSearch,
+    projects: ["active", "archived"].map((projectFileId) =>
+      makeBoardProject({ projectFileId, locationId: projectFileId }),
+    ),
+    notes: {
+      active: { title: "Mix", body: "" },
+      archived: { title: "Mix", body: "" },
+    },
+  });
+  await board.setProjectArchived("archived", true);
+  const base = createFakeLibraryScanAdapter({
+    projectArchive,
+    projectNoteSearch,
+    roots: [rootA],
+    files: ["active", "archived"].map((projectFileId) => ({
+      ...makeRecord(
+        rootA,
+        projectFileId,
+        `${projectFileId}.flp`,
+        `${projectFileId}.flp`,
+      ),
+      projectFileId,
+    })),
+  });
+  const delayed = deferred<void>();
+  const activeStarted = vi.fn();
+  const adapter: LibraryScanAdapter = {
+    ...base,
+    async getLibraryPage(request) {
+      const page = await base.getLibraryPage(request);
+      if (
+        request.view?.filters?.noteSearch &&
+        request.view.archiveScope !== "archived"
+      ) {
+        activeStarted();
+        await delayed.promise;
+      }
+      return page;
+    },
+  };
+  renderLibrary(adapter);
+  await screen.findByRole("heading", { name: "active.flp" });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search notes" }), {
+    target: { value: "mix" },
+  });
+  await waitFor(() => expect(activeStarted).toHaveBeenCalledOnce());
+  await userEvent.click(screen.getByRole("button", { name: "Archive" }));
+  await screen.findByRole("heading", { name: "archived.flp" });
+  await act(async () => {
+    delayed.resolve();
+    await delayed.promise;
+  });
+  expect(screen.queryByRole("heading", { name: "active.flp" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "archived.flp" })).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search notes" }), {
+    target: { value: "unmatched" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+  await screen.findByText("No matching projects.", {
+    selector: '[role="status"]',
+  });
+  expect(base.calls.pageRequests.at(-1)?.view?.filters?.noteSearch).toBe(
+    "unmatched",
+  );
+});
 
 it("shows Board archives in the Library and restores them to both active views", async () => {
   const projectFileId = "project-demo";

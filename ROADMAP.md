@@ -386,6 +386,13 @@ lands (plan PR #539, open at time of writing). NQ-1..NQ-13 remain owner
 decisions and are not decided here. Full record:
 [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
+The Phase 5 project note search implementation adds a **Search notes** filter
+to Board and Library. It searches the current note's title and visible text
+within the selected Active or Archive view. See the [implementation plan][note-search-plan]
+and [storage contract](DATA_MODEL.md#implemented-project-note-search).
+
+[note-search-plan]: docs/notes/phase-5/note-search-implementation-plan.md
+
 ### Epic: Phase 5 — Project management
 
 1. Workflow-stage configuration with safe migration on delete.

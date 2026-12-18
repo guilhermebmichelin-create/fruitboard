@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { EMPTY_BOARD_FILTERS } from "../board/contracts";
 import {
   createNativeLibraryScanAdapter,
   clampLibraryLimit,
@@ -18,7 +19,7 @@ import {
   SCAN_STATUS_CHANGED_EVENT,
   type NativeLibraryTransport,
 } from "./native";
-import { LibraryAdapterError } from "./contracts";
+import { DEFAULT_LIBRARY_VIEW, LibraryAdapterError } from "./contracts";
 import { INVENTORY_SOURCE_KINDS } from "./installedPlugins";
 
 const correlationId = "correlation_00000000000000000000000000000001";
@@ -693,6 +694,36 @@ describe("native status list seam", () => {
 });
 
 describe("native library page seam", () => {
+  it("forwards note search with the archive view and rejects control characters", async () => {
+    const { transport, invoke } = transportWith(() =>
+      okEnvelope({
+        rootId: "root-1",
+        snapshotId: "snapshot-1",
+        records: [],
+        nextCursor: null,
+      }),
+    );
+    const adapter = createNativeLibraryScanAdapter(transport);
+    const filters = { ...EMPTY_BOARD_FILTERS, noteSearch: "café 東京" };
+    const view = {
+      ...DEFAULT_LIBRARY_VIEW,
+      archiveScope: "archived" as const,
+      filters,
+    };
+    const request = { rootId: "root-1", cursor: null, limit: 4, view };
+    await adapter.getLibraryPage(request);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(GET_LIBRARY_PAGE_COMMAND, {
+      request: { ...request, schemaVersion: 1, snapshotId: null },
+    });
+    await expect(
+      adapter.getLibraryPage({
+        ...request,
+        view: { ...view, filters: { ...filters, noteSearch: "pitch\u007f" } },
+      }),
+    ).rejects.toMatchObject({ code: "internal" });
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
   it("clamps the limit to 1..200 and sends a null snapshot", async () => {
     expect(clampLibraryLimit(0)).toBe(1);
     expect(clampLibraryLimit(500)).toBe(200);

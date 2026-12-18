@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { LibraryAdapterError } from "../library/contracts";
-import { parseBoardData } from "./contracts";
+import { EMPTY_BOARD_FILTERS, parseBoardData } from "./contracts";
 import {
   ADD_PROJECT_TASK_COMMAND,
   CREATE_BOARD_STAGE_COMMAND,
@@ -116,6 +116,25 @@ const boardData: BoardData = {
 };
 
 describe("createNativeBoardAdapter", () => {
+  it("forwards literal note search within the existing Board filter request", async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: boardData,
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    const filters = { ...EMPTY_BOARD_FILTERS, noteSearch: 'café OR "mix"' };
+    await expect(adapter.getBoard(filters)).resolves.toEqual(boardData);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(GET_BOARD_COMMAND, {
+      request: { schemaVersion: 1, filters },
+    });
+    await expect(
+      adapter.getBoard({ ...filters, noteSearch: "x".repeat(161) }),
+    ).rejects.toMatchObject({ code: "internal" });
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
   it("reads the board with the typed command and schema version", async () => {
     const invoke = vi.fn().mockResolvedValue({
       status: "ok",

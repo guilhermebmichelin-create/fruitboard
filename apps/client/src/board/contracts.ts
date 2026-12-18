@@ -200,6 +200,7 @@ export interface BoardFieldPatch {
 export type ArchiveScope = "active" | "archived";
 
 export interface BoardFilters {
+  readonly noteSearch?: string | undefined;
   readonly archiveScope?: ArchiveScope | undefined;
   readonly search: string;
   readonly presence: BoardPresence | null;

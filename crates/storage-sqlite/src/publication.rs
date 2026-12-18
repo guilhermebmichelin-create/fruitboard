@@ -277,6 +277,10 @@ pub struct ScanRootPublication {
 pub struct LibraryCursor {
     pub archive_revision: i64,
     pub archive_scope: crate::ArchiveScope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note_search_revision: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note_search_fingerprint: Option<[u8; 32]>,
     pub scan_root_id: String,
     pub snapshot: LibrarySnapshot,
     pub locator_key: String,
@@ -573,6 +577,10 @@ fn valid_cursor(cursor: &LibraryCursor) -> bool {
         && is_valid_locator_key_v1(&cursor.locator_key)
         && !cursor.location_id.is_empty()
         && !cursor.location_id.contains('\0')
+        && cursor.note_search_revision.is_some() == cursor.note_search_fingerprint.is_some()
+        && cursor
+            .note_search_revision
+            .is_none_or(|revision| revision >= 0)
         && valid_snapshot(&cursor.snapshot)
 }
 
@@ -2002,6 +2010,12 @@ impl Database {
         if view.search.chars().count() > 160 || view.search.chars().any(char::is_control) {
             return Err(StorageError::InvalidSchema);
         }
+        let default_filters = crate::board::BoardFilters::default();
+        let filters = view.filters.as_ref().unwrap_or(&default_filters);
+        if !crate::valid_note_search(&filters.note_search) {
+            return Err(StorageError::InvalidSchema);
+        }
+        let note_search_fingerprint = crate::note_search_fingerprint(&filters.note_search);
         if query.scan_root_id.is_empty()
             || query.scan_root_id.contains('\0')
             || query.page_size == 0
@@ -2020,6 +2034,7 @@ impl Database {
             && (!valid_cursor(cursor)
                 || cursor.scan_root_id != query.scan_root_id
                 || cursor.archive_scope != view.archive_scope
+                || cursor.note_search_fingerprint != note_search_fingerprint
                 || query.snapshot.as_ref() != Some(&cursor.snapshot))
         {
             return Err(StorageError::InvalidCursor);
@@ -2057,6 +2072,22 @@ impl Database {
             .cursor
             .as_ref()
             .is_some_and(|cursor| cursor.archive_revision != archive_revision)
+        {
+            return Err(StorageError::StaleCursor);
+        }
+        let note_search_revision = if note_search_fingerprint.is_some() {
+            Some(transaction.query_row(
+                "SELECT revision FROM project_note_search_revision WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )?)
+        } else {
+            None
+        };
+        if query
+            .cursor
+            .as_ref()
+            .is_some_and(|cursor| cursor.note_search_revision != note_search_revision)
         {
             return Err(StorageError::StaleCursor);
         }
@@ -2111,12 +2142,8 @@ impl Database {
         });
         let search = view.search.trim().replace('\\', "/").to_lowercase();
         let placeholder = "CASE WHEN ws.id IS NULL THEN (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1) ELSE ws.id END";
-        let (predicate, filter_values) = crate::board::board_filter_predicate(
-            view.filters
-                .as_ref()
-                .unwrap_or(&crate::board::BoardFilters::default()),
-            placeholder,
-        )?;
+        let (predicate, filter_values) =
+            crate::board::board_filter_predicate(filters, placeholder)?;
         let mut next_parameter = 6;
         let mut numbered_predicate = String::new();
         for c in predicate.chars() {
@@ -2192,6 +2219,8 @@ impl Database {
         }
         let next_cursor = locations.last().map(|location| LibraryCursor {
             archive_revision,
+            note_search_revision,
+            note_search_fingerprint,
             archive_scope: view.archive_scope,
             scan_root_id: query.scan_root_id.clone(),
             snapshot: snapshot.clone(),

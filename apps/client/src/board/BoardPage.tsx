@@ -71,6 +71,11 @@ import {
   type ProjectNote,
 } from "./contracts";
 import { ProjectNoteHistoryPanel } from "./ProjectNoteHistory";
+import {
+  hasNoteSearch,
+  NOTE_SEARCH_DEBOUNCE_MS,
+  subscribeProjectNoteChanges,
+} from "./noteSearch";
 import { ProjectNoteBodyPreview } from "./ProjectNotePreview";
 import { formatProjectNoteDate, isClearedProjectNote } from "./projectNote";
 import {
@@ -149,6 +154,22 @@ export function BoardPage({
   const [archived, setArchived] = useState(
     shell?.session.board?.filters?.archiveScope === "archived",
   );
+  const [noteSearchDraft, setNoteSearchDraft] = useState(
+    shell?.session.board?.noteSearchDraft ??
+      shell?.session.board?.filters?.noteSearch ??
+      "",
+  );
+  const [noteSearch, setNoteSearch] = useState(
+    shell?.session.board?.filters?.noteSearch ?? "",
+  );
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () =>
+        setNoteSearch(hasNoteSearch(noteSearchDraft) ? noteSearchDraft : ""),
+      NOTE_SEARCH_DEBOUNCE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [noteSearchDraft]);
   const archive = useProjectArchive(adapter);
   const scopeButton = useRef<HTMLButtonElement>(null);
   const { prepareFocus } = useFocusAfterCommit();
@@ -179,6 +200,13 @@ export function BoardPage({
         archived={archived}
         archivePending={archive.pending}
         key={String(archived)}
+        noteSearch={noteSearch}
+        noteSearchDraft={noteSearchDraft}
+        onNoteSearchChange={setNoteSearchDraft}
+        onNoteSearchClear={() => {
+          setNoteSearchDraft("");
+          setNoteSearch("");
+        }}
         onArchive={async (project) => {
           const focus = prepareFocus();
           setNotice("");
@@ -263,12 +291,20 @@ function ConnectedBoardPage({
   adapter,
   archived,
   archivePending,
+  noteSearch,
+  noteSearchDraft,
   onArchive,
+  onNoteSearchChange,
+  onNoteSearchClear,
 }: {
   readonly adapter: BoardAdapter;
   readonly archived: boolean;
   readonly archivePending: boolean;
+  readonly noteSearch: string;
+  readonly noteSearchDraft: string;
   readonly onArchive: (project: BoardProject) => Promise<boolean>;
+  readonly onNoteSearchChange: (value: string) => void;
+  readonly onNoteSearchClear: () => void;
 }) {
   const shell = useShellSession();
   const shellSession = shell?.session ?? null;
@@ -279,6 +315,7 @@ function ConnectedBoardPage({
     shell !== null && shell.navigation.navigationType === "POP";
   const [boardState, setBoardState] = useState<BoardState>({ kind: "loading" });
   const [searchDraft, setSearchDraft] = useState(savedBoard?.searchDraft ?? "");
+  const filterRefreshSequence = useRef(0);
   const [presence, setPresence] = useState<BoardPresence | null>(
     savedBoard?.presence ?? null,
   );
@@ -344,6 +381,7 @@ function ConnectedBoardPage({
       ...extraFilters,
       archiveScope: archived ? "archived" : undefined,
       search: searchDraft,
+      noteSearch: noteSearch || undefined,
       presence,
       stageId: stageFilter,
       favoritesOnly,
@@ -353,6 +391,7 @@ function ConnectedBoardPage({
       extraFilters,
       archived,
       searchDraft,
+      noteSearch,
       presence,
       stageFilter,
       favoritesOnly,
@@ -361,9 +400,20 @@ function ConnectedBoardPage({
   );
 
   useEffect(() => {
+    if (noteSearch === "") return;
+    return subscribeProjectNoteChanges(() => {
+      filterRefreshSequence.current += 1;
+      setAttempt((count) => count + 1);
+    });
+  }, [noteSearch]);
+
+  useEffect(() => {
     let active = true;
+    const refreshSequence = filterRefreshSequence.current;
+    const isCurrent = () =>
+      active && refreshSequence === filterRefreshSequence.current;
     queueMicrotask(() => {
-      if (active) {
+      if (isCurrent()) {
         if (lastAppliedFilters.current !== JSON.stringify(filters)) {
           setFilterAnnouncement("");
         }
@@ -373,7 +423,7 @@ function ConnectedBoardPage({
     });
     void adapter.getBoard(filters).then(
       async (data) => {
-        if (!active) return;
+        if (!isCurrent()) return;
         const hasArchivedProjects =
           !archived &&
           data.totalProjects === 0 &&
@@ -383,7 +433,7 @@ function ConnectedBoardPage({
               (archiveData) => archiveData.totalProjects > 0,
               () => false,
             ));
-        if (active) {
+        if (isCurrent()) {
           const applied = JSON.stringify(filters);
           if (
             lastAppliedFilters.current !== null &&
@@ -403,7 +453,7 @@ function ConnectedBoardPage({
         }
       },
       () => {
-        if (active) {
+        if (isCurrent()) {
           setFilterPending(false);
           setFilterError(
             lastAppliedFilters.current !== JSON.stringify(filters),
@@ -477,6 +527,7 @@ function ConnectedBoardPage({
 
   const isFiltered =
     searchDraft.trim() !== "" ||
+    noteSearch !== "" ||
     presence !== null ||
     stageFilter !== null ||
     favoritesOnly ||
@@ -491,7 +542,7 @@ function ConnectedBoardPage({
     boardState.kind === "ready" ? boardState.data.totalProjects : 0;
   useEffect(() => {
     if (
-      !filtersChanged ||
+      (!filtersChanged && noteSearch === "") ||
       filterPending ||
       filterError ||
       boardState.kind !== "ready" ||
@@ -509,6 +560,7 @@ function ConnectedBoardPage({
     filters,
     filtersChanged,
     isFiltered,
+    noteSearch,
     totalProjects,
   ]);
   const stageCounts = useMemo(() => {
@@ -1018,6 +1070,7 @@ function ConnectedBoardPage({
 
   const clearFilters = () => {
     setSearchDraft("");
+    onNoteSearchClear();
     setPresence(null);
     setStageFilter(null);
     setFavoritesOnly(false);
@@ -1056,6 +1109,7 @@ function ConnectedBoardPage({
   useEffect(() => {
     latestBoardState.current = {
       searchDraft,
+      noteSearchDraft,
       presence,
       stageFilter,
       favoritesOnly,
@@ -1077,6 +1131,7 @@ function ConnectedBoardPage({
   }, [
     favoritesOnly,
     filters,
+    noteSearchDraft,
     presence,
     searchDraft,
     shellSession,
@@ -1381,6 +1436,15 @@ function ConnectedBoardPage({
               maxLength={160}
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
+            />
+          </label>
+          <label className="index-field" htmlFor="board-note-search">
+            <span>Search notes</span>
+            <input
+              id="board-note-search"
+              type="search"
+              value={noteSearchDraft}
+              onChange={(event) => onNoteSearchChange(event.target.value)}
             />
           </label>
           <label className="index-field" htmlFor="board-presence">
@@ -1782,6 +1846,7 @@ function ConnectedBoardPage({
                           onArchive={() => {
                             void onArchive(project).then((changed) => {
                               if (changed) {
+                                filterRefreshSequence.current += 1;
                                 setBoardState({ kind: "loading" });
                                 setAttempt((count) => count + 1);
                               }

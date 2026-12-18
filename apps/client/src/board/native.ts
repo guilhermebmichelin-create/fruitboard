@@ -1,4 +1,5 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
+import { notifyProjectNoteChanged, validNoteSearch } from "./noteSearch";
 import { LibraryAdapterError } from "../library/contracts";
 import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
 import {
@@ -207,6 +208,9 @@ export function createNativeBoardAdapter(
       );
     },
     async getBoard(filters?: BoardFilters): Promise<BoardData> {
+      if (!validNoteSearch(filters?.noteSearch)) {
+        throw new LibraryAdapterError("internal");
+      }
       return execute(
         GET_BOARD_COMMAND,
         filters === undefined
@@ -730,7 +734,7 @@ export function createNativeBoardAdapter(
       ) {
         throw new LibraryAdapterError("internal");
       }
-      return execute(
+      const note = await execute(
         SET_PROJECT_NOTE_COMMAND,
         {
           request: {
@@ -743,6 +747,8 @@ export function createNativeBoardAdapter(
         },
         parseProjectNote,
       );
+      notifyProjectNoteChanged();
+      return note;
     },
     async getProjectNoteHistory(
       projectFileId: string,
@@ -784,7 +790,7 @@ export function createNativeBoardAdapter(
       ) {
         throw new LibraryAdapterError("internal");
       }
-      return execute(
+      const note = await execute(
         RESTORE_PROJECT_NOTE_REVISION_COMMAND,
         {
           request: {
@@ -796,6 +802,8 @@ export function createNativeBoardAdapter(
         },
         parseProjectNote,
       );
+      notifyProjectNoteChanged();
+      return note;
     },
 
     async setFields(
