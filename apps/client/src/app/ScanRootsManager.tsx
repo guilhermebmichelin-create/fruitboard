@@ -266,322 +266,334 @@ export function ScanRootsManager({
     restoreFocus(() => button);
   };
 
-  if (loadState.kind === "loading") {
-    return (
-      <section
-        aria-busy="true"
-        aria-labelledby="scan-roots-title"
-        className="preferences-card preference-state"
-      >
-        <h2 id="scan-roots-title">scan roots</h2>
-        <p aria-live="polite" role="status">
-          loading your folders…
-        </p>
-      </section>
-    );
-  }
-
-  if (loadState.kind === "error") {
-    return (
-      <section
-        aria-labelledby="scan-roots-error-title"
-        className="preferences-card preference-state preference-state--error"
-      >
-        <div role="alert">
-          <h2 id="scan-roots-error-title">folders unavailable</h2>
-          <p>your folders were not changed.</p>
-        </div>
-        <button className="preference-button" onClick={retry} type="button">
-          try again
-        </button>
-      </section>
-    );
-  }
-
-  const busy = actionState.kind === "working";
-  const controlName = (root: ScanRoot) =>
-    loadState.roots.some(
-      (other) => other.id !== root.id && other.displayName === root.displayName,
-    )
-      ? `${root.displayName} (${root.canonicalPath})`
-      : root.displayName;
-
-  return (
-    <section
-      aria-labelledby="scan-roots-title"
-      className="preferences-card settings-module"
-    >
-      <div className="section-heading section-heading--compact">
-        <div>
+  const renderContent = () => {
+    if (loadState.kind === "loading") {
+      return (
+        <section
+          aria-busy="true"
+          aria-labelledby="scan-roots-title"
+          className="preferences-card preference-state"
+        >
           <h2 id="scan-roots-title">scan roots</h2>
-        </div>
-        <p>
-          choose the folders shown in your library. removing a folder keeps its
-          files on disk.
-        </p>
-      </div>
+        </section>
+      );
+    }
 
-      {loadState.roots.length === 0 ? (
-        <div className="scan-roots-onboarding">
-          <p className="preference-hint" role="status">
-            no folders yet. add one, then open library to run its first scan.
+    if (loadState.kind === "error") {
+      return (
+        <section
+          aria-labelledby="scan-roots-error-title"
+          className="preferences-card preference-state preference-state--error"
+        >
+          <h2 id="scan-roots-error-title">folders unavailable</h2>
+          <button className="preference-button" onClick={retry} type="button">
+            try again
+          </button>
+        </section>
+      );
+    }
+
+    const busy = actionState.kind === "working";
+    const controlName = (root: ScanRoot) =>
+      loadState.roots.some(
+        (other) =>
+          other.id !== root.id && other.displayName === root.displayName,
+      )
+        ? `${root.displayName} (${root.canonicalPath})`
+        : root.displayName;
+
+    return (
+      <section
+        aria-labelledby="scan-roots-title"
+        className="preferences-card settings-module"
+      >
+        <div className="section-heading section-heading--compact">
+          <div>
+            <h2 id="scan-roots-title">scan roots</h2>
+          </div>
+          <p>
+            choose the folders shown in your library. removing a folder keeps
+            its files on disk.
           </p>
         </div>
-      ) : (
-        <ul className="scan-roots-list">
-          {loadState.roots.map((root) => (
-            <li className="scan-roots-item" key={root.id}>
-              <FolderFrameIcon className="scan-roots-item__icon" />
-              <div className="scan-roots-item__copy">
-                {renameState.kind === "editing" &&
-                renameState.id === root.id ? (
-                  <form
-                    className="scan-roots-rename"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void saveRename(root.id, renameState.draft);
-                    }}
-                  >
-                    <label htmlFor={`rename-${root.id}`}>folder name</label>
-                    <input
-                      disabled={busy}
-                      id={`rename-${root.id}`}
-                      onChange={(event) => {
-                        setRenameState({
-                          kind: "editing",
-                          id: root.id,
-                          draft: event.target.value,
-                        });
+
+        {loadState.roots.length === 0 ? (
+          <div className="scan-roots-onboarding">
+            <p className="preference-hint" role="status">
+              no folders yet. add one, then open library to run its first scan.
+            </p>
+          </div>
+        ) : (
+          <ul className="scan-roots-list">
+            {loadState.roots.map((root) => (
+              <li className="scan-roots-item" key={root.id}>
+                <FolderFrameIcon className="scan-roots-item__icon" />
+                <div className="scan-roots-item__copy">
+                  {renameState.kind === "editing" &&
+                  renameState.id === root.id ? (
+                    <form
+                      className="scan-roots-rename"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void saveRename(root.id, renameState.draft);
                       }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          setRenameState({ kind: "closed" });
-                          setActionState({ kind: "idle" });
-                          requestFocus(
-                            () =>
-                              renameButtonReferences.current.get(root.id) ??
-                              null,
-                          );
-                        }
-                      }}
-                      ref={renameInputReference}
-                      value={renameState.draft}
-                    />
-                    <div className="scan-roots-item__actions">
-                      <button
-                        className="preference-button"
-                        disabled={busy || renameState.draft.trim() === ""}
-                        type="submit"
-                      >
-                        save name
-                      </button>
-                      <button
-                        className="preference-button preference-button--secondary"
-                        disabled={busy}
-                        onClick={() => {
-                          setRenameState({ kind: "closed" });
-                          setActionState({ kind: "idle" });
-                          requestFocus(
-                            () =>
-                              renameButtonReferences.current.get(root.id) ??
-                              null,
-                          );
-                        }}
-                        type="button"
-                      >
-                        cancel
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <>
-                    <strong>
-                      <bdi>{root.displayName}</bdi>
-                    </strong>
-                    <span className="scan-roots-item__path">
-                      <bdi>{root.canonicalPath}</bdi>
-                    </span>
-                    {root.mode === "driveVirtual" && (
-                      <span className="scan-roots-item__status">
-                        Google Drive virtual drive · experimental
-                      </span>
-                    )}
-                    {root.mediaReadGranted && (
-                      <span className="scan-roots-item__status">
-                        audio playback allowed for this folder
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-              <div className="scan-roots-item__settings">
-                <label className="scan-roots-toggle">
-                  <input
-                    aria-label={`${controlName(root)} enabled`}
-                    checked={root.enabled}
-                    disabled={busy}
-                    onChange={(event) =>
-                      void toggleEnabled(root, event.currentTarget)
-                    }
-                    type="checkbox"
-                  />
-                  enabled
-                </label>
-                <label className="scan-roots-toggle">
-                  <input
-                    aria-label={`${controlName(root)} audio playback allowed`}
-                    checked={root.mediaReadGranted}
-                    disabled={busy}
-                    onChange={(event) =>
-                      void toggleMediaRead(root, event.currentTarget)
-                    }
-                    type="checkbox"
-                  />
-                  allow audio playback
-                </label>
-                {renameState.kind !== "editing" && (
-                  <div className="scan-roots-item__actions">
-                    <button
-                      aria-label={`rename ${controlName(root)}`}
-                      className="preference-button preference-button--secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setRenameState({
-                          kind: "editing",
-                          id: root.id,
-                          draft: root.displayName,
-                        });
-                        setActionState({ kind: "idle" });
-                        requestFocus(() => renameInputReference.current);
-                      }}
-                      ref={(element) => {
-                        if (element) {
-                          renameButtonReferences.current.set(root.id, element);
-                        } else {
-                          renameButtonReferences.current.delete(root.id);
-                        }
-                      }}
-                      type="button"
                     >
-                      rename
-                    </button>
-                    {confirmingRemoval === root.id ? (
-                      <>
+                      <label htmlFor={`rename-${root.id}`}>folder name</label>
+                      <input
+                        disabled={busy}
+                        id={`rename-${root.id}`}
+                        onChange={(event) => {
+                          setRenameState({
+                            kind: "editing",
+                            id: root.id,
+                            draft: event.target.value,
+                          });
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setRenameState({ kind: "closed" });
+                            setActionState({ kind: "idle" });
+                            requestFocus(
+                              () =>
+                                renameButtonReferences.current.get(root.id) ??
+                                null,
+                            );
+                          }
+                        }}
+                        ref={renameInputReference}
+                        value={renameState.draft}
+                      />
+                      <div className="scan-roots-item__actions">
                         <button
-                          aria-label={`confirm removal of ${controlName(root)}`}
                           className="preference-button"
-                          disabled={busy}
-                          onClick={() => void removeRoot(root.id)}
-                          type="button"
+                          disabled={busy || renameState.draft.trim() === ""}
+                          type="submit"
                         >
-                          confirm removal
+                          save name
                         </button>
                         <button
-                          aria-label={`keep ${controlName(root)}`}
                           className="preference-button preference-button--secondary"
                           disabled={busy}
                           onClick={() => {
-                            setConfirmingRemoval(null);
+                            setRenameState({ kind: "closed" });
+                            setActionState({ kind: "idle" });
                             requestFocus(
                               () =>
-                                removeButtonReferences.current.get(root.id) ??
+                                renameButtonReferences.current.get(root.id) ??
+                                null,
+                            );
+                          }}
+                          type="button"
+                        >
+                          cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <strong>
+                        <bdi>{root.displayName}</bdi>
+                      </strong>
+                      <span className="scan-roots-item__path">
+                        <bdi>{root.canonicalPath}</bdi>
+                      </span>
+                      {root.mode === "driveVirtual" && (
+                        <span className="scan-roots-item__status">
+                          Google Drive virtual drive {"\u00b7"} experimental
+                        </span>
+                      )}
+                      {root.mediaReadGranted && (
+                        <span className="scan-roots-item__status">
+                          audio playback allowed for this folder
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                <div className="scan-roots-item__settings">
+                  <label className="scan-roots-toggle">
+                    <input
+                      aria-label={`${controlName(root)} enabled`}
+                      checked={root.enabled}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void toggleEnabled(root, event.currentTarget)
+                      }
+                      type="checkbox"
+                    />
+                    enabled
+                  </label>
+                  <label className="scan-roots-toggle">
+                    <input
+                      aria-label={`${controlName(root)} audio playback allowed`}
+                      checked={root.mediaReadGranted}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void toggleMediaRead(root, event.currentTarget)
+                      }
+                      type="checkbox"
+                    />
+                    allow audio playback
+                  </label>
+                  {renameState.kind !== "editing" && (
+                    <div className="scan-roots-item__actions">
+                      <button
+                        aria-label={`rename ${controlName(root)}`}
+                        className="preference-button preference-button--secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          setRenameState({
+                            kind: "editing",
+                            id: root.id,
+                            draft: root.displayName,
+                          });
+                          setActionState({ kind: "idle" });
+                          requestFocus(() => renameInputReference.current);
+                        }}
+                        ref={(element) => {
+                          if (element) {
+                            renameButtonReferences.current.set(
+                              root.id,
+                              element,
+                            );
+                          } else {
+                            renameButtonReferences.current.delete(root.id);
+                          }
+                        }}
+                        type="button"
+                      >
+                        rename
+                      </button>
+                      {confirmingRemoval === root.id ? (
+                        <>
+                          <button
+                            aria-label={`confirm removal of ${controlName(root)}`}
+                            className="preference-button"
+                            disabled={busy}
+                            onClick={() => void removeRoot(root.id)}
+                            type="button"
+                          >
+                            confirm removal
+                          </button>
+                          <button
+                            aria-label={`keep ${controlName(root)}`}
+                            className="preference-button preference-button--secondary"
+                            disabled={busy}
+                            onClick={() => {
+                              setConfirmingRemoval(null);
+                              requestFocus(
+                                () =>
+                                  removeButtonReferences.current.get(root.id) ??
+                                  null,
+                              );
+                            }}
+                            ref={(element) => {
+                              if (element) {
+                                keepButtonReferences.current.set(
+                                  root.id,
+                                  element,
+                                );
+                              } else {
+                                keepButtonReferences.current.delete(root.id);
+                              }
+                            }}
+                            type="button"
+                          >
+                            keep
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          aria-label={`remove ${controlName(root)}`}
+                          className="preference-button preference-button--secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            setConfirmingRemoval(root.id);
+                            requestFocus(
+                              () =>
+                                keepButtonReferences.current.get(root.id) ??
                                 null,
                             );
                           }}
                           ref={(element) => {
                             if (element) {
-                              keepButtonReferences.current.set(
+                              removeButtonReferences.current.set(
                                 root.id,
                                 element,
                               );
                             } else {
-                              keepButtonReferences.current.delete(root.id);
+                              removeButtonReferences.current.delete(root.id);
                             }
                           }}
                           type="button"
                         >
-                          keep
+                          remove
                         </button>
-                      </>
-                    ) : (
-                      <button
-                        aria-label={`remove ${controlName(root)}`}
-                        className="preference-button preference-button--secondary"
-                        disabled={busy}
-                        onClick={() => {
-                          setConfirmingRemoval(root.id);
-                          requestFocus(
-                            () =>
-                              keepButtonReferences.current.get(root.id) ?? null,
-                          );
-                        }}
-                        ref={(element) => {
-                          if (element) {
-                            removeButtonReferences.current.set(
-                              root.id,
-                              element,
-                            );
-                          } else {
-                            removeButtonReferences.current.delete(root.id);
-                          }
-                        }}
-                        type="button"
-                      >
-                        remove
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      <div className="scan-roots-item__actions">
-        <button
-          aria-busy={busy}
-          className="preference-button"
-          disabled={busy}
-          onClick={(event) => addFolderFromButton(event.currentTarget)}
-          ref={addButtonReference}
-          type="button"
-        >
-          add folder
-        </button>
-        <button
-          aria-busy={busy}
-          aria-describedby="drive-virtual-help"
-          className="preference-button preference-button--secondary"
-          disabled={busy}
-          onClick={(event) =>
-            addFolderFromButton(event.currentTarget, "driveVirtual")
-          }
-          type="button"
-        >
-          add Google Drive virtual drive (experimental)
-        </button>
-      </div>
+        <div className="scan-roots-item__actions">
+          <button
+            aria-busy={busy}
+            className="preference-button"
+            disabled={busy}
+            onClick={(event) => addFolderFromButton(event.currentTarget)}
+            ref={addButtonReference}
+            type="button"
+          >
+            add folder
+          </button>
+          <button
+            aria-busy={busy}
+            aria-describedby="drive-virtual-help"
+            className="preference-button preference-button--secondary"
+            disabled={busy}
+            onClick={(event) =>
+              addFolderFromButton(event.currentTarget, "driveVirtual")
+            }
+            type="button"
+          >
+            add Google Drive virtual drive (experimental)
+          </button>
+        </div>
 
-      <p className="preference-hint" id="drive-virtual-help">
-        virtual drives use manual scans. files keep their status if a drive is
-        offline. for mirrored Google Drive folders, choose add folder.
-      </p>
+        <p className="preference-hint" id="drive-virtual-help">
+          virtual drives use manual scans. files keep their status if a drive is
+          offline. for mirrored Google Drive folders, choose add folder.
+        </p>
+      </section>
+    );
+  };
 
+  return (
+    <>
+      {renderContent()}
       <p aria-atomic="true" className="preference-message" role="status">
-        {actionState.kind === "working"
-          ? actionState.action
-          : actionState.kind === "notice"
-            ? actionState.message
-            : ""}
+        {loadState.kind === "loading"
+          ? "loading your folders..."
+          : loadState.kind === "ready" && actionState.kind === "working"
+            ? actionState.action
+            : loadState.kind === "ready" && actionState.kind === "notice"
+              ? actionState.message
+              : ""}
       </p>
       <p
         aria-atomic="true"
         className="preference-message preference-message--error"
         role="alert"
       >
-        {actionState.kind === "error" ? actionState.message : ""}
+        {loadState.kind === "error"
+          ? "folders unavailable. your folders were not changed."
+          : loadState.kind === "ready" && actionState.kind === "error"
+            ? actionState.message
+            : ""}
       </p>
-    </section>
+    </>
   );
 }

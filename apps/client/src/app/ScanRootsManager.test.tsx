@@ -221,6 +221,57 @@ describe("ScanRootsManager", () => {
     expect(listScanRoots).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the same live regions through load failure, retry, and success", async () => {
+    const user = userEvent.setup();
+    let fail!: (reason: Error) => void;
+    let succeed!: (
+      value: Awaited<ReturnType<PlatformPort["listScanRoots"]>>,
+    ) => void;
+    const first = new Promise<
+      Awaited<ReturnType<PlatformPort["listScanRoots"]>>
+    >((_resolve, reject) => {
+      fail = reject;
+    });
+    const second = new Promise<
+      Awaited<ReturnType<PlatformPort["listScanRoots"]>>
+    >((resolve) => {
+      succeed = resolve;
+    });
+    const platform = createFakePlatform();
+    vi.spyOn(platform, "listScanRoots")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second);
+    render(<ScanRootsManager platform={platform} />);
+    const status = screen.getByRole("status");
+    const alert = screen.getByRole("alert");
+    expect(status.textContent).toContain("loading your folders");
+    expect(alert.textContent).toBe("");
+    await act(async () => {
+      fail(new Error("private"));
+      await first.catch(() => {});
+    });
+    expect(screen.getByRole("status")).toBe(status);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toContain("your folders were not changed");
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    expect(screen.getByRole("status")).toBe(status);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.textContent).toContain("loading your folders");
+    expect(alert.textContent).toBe("");
+    await act(async () => {
+      succeed([]);
+      await second;
+    });
+    expect(
+      await screen.findByRole("button", { name: "add folder" }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("status")).toContain(status);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toBe("");
+  });
+
   it("onboards with honest copy that never claims scanning", async () => {
     render(<ScanRootsManager platform={createFakePlatform()} />);
 

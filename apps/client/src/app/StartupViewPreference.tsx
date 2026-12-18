@@ -111,111 +111,116 @@ export function StartupViewPreference({
     }
   };
 
-  if (loadState.kind === "loading") {
+  const renderContent = () => {
+    if (loadState.kind === "loading") {
+      return (
+        <section
+          aria-busy="true"
+          aria-labelledby="startup-view-title"
+          className="preferences-card preference-state"
+        >
+          <h2 id="startup-view-title">startup view</h2>
+        </section>
+      );
+    }
+
+    if (loadState.kind === "error") {
+      return (
+        <section
+          aria-labelledby="startup-view-error-title"
+          className="preferences-card preference-state preference-state--error"
+        >
+          <h2 id="startup-view-error-title">startup preference unavailable</h2>
+          <button
+            className="preference-button"
+            onClick={() => {
+              setLoadState({ kind: "loading" });
+              setSaveState("idle");
+              setLoadAttempt((attempt) => attempt + 1);
+            }}
+            type="button"
+          >
+            try again
+          </button>
+        </section>
+      );
+    }
+
+    const changed = loadState.draft !== loadState.saved;
+
     return (
       <section
-        aria-busy="true"
         aria-labelledby="startup-view-title"
-        className="preferences-card preference-state"
+        className="preferences-card settings-module"
       >
-        <h2 id="startup-view-title">startup view</h2>
-        <p aria-live="polite" role="status">
-          loading your preference…
+        <div className="section-heading section-heading--compact">
+          <div>
+            <h2 id="startup-view-title">startup view</h2>
+          </div>
+        </div>
+
+        <form
+          aria-busy={saveState === "saving"}
+          className="preference-form"
+          onSubmit={(event) => void save(event)}
+        >
+          <div className="preference-field">
+            <label htmlFor="startup-view">open Fruitboard on</label>
+            <select
+              disabled={saveState === "saving"}
+              id="startup-view"
+              onChange={selectView}
+              ref={selectReference}
+              value={loadState.draft}
+            >
+              {STARTUP_VIEWS.map((startupView) => (
+                <option key={startupView} value={startupView}>
+                  {labels[startupView]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            className="preference-button"
+            disabled={!changed || saveState === "saving"}
+            type="submit"
+          >
+            {saveState === "saving" ? "saving\u2026" : "save preference"}
+          </button>
+        </form>
+        <p className="preference-hint">
+          {loadState.saved === "home"
+            ? "home is the default startup view."
+            : `Fruitboard currently starts on ${labels[loadState.saved]}.`}
         </p>
       </section>
     );
-  }
-
-  if (loadState.kind === "error") {
-    return (
-      <section
-        aria-labelledby="startup-view-error-title"
-        className="preferences-card preference-state preference-state--error"
-      >
-        <div role="alert">
-          <h2 id="startup-view-error-title">startup preference unavailable</h2>
-          <p>your existing preference was not changed.</p>
-        </div>
-        <button
-          className="preference-button"
-          onClick={() => {
-            setLoadState({ kind: "loading" });
-            setSaveState("idle");
-            setLoadAttempt((attempt) => attempt + 1);
-          }}
-          type="button"
-        >
-          try again
-        </button>
-      </section>
-    );
-  }
-
-  const changed = loadState.draft !== loadState.saved;
+  };
 
   return (
-    <section
-      aria-labelledby="startup-view-title"
-      className="preferences-card settings-module"
-    >
-      <div className="section-heading section-heading--compact">
-        <div>
-          <h2 id="startup-view-title">startup view</h2>
-        </div>
-      </div>
-
-      <form
-        aria-busy={saveState === "saving"}
-        className="preference-form"
-        onSubmit={(event) => void save(event)}
-      >
-        <div className="preference-field">
-          <label htmlFor="startup-view">open Fruitboard on</label>
-          <select
-            disabled={saveState === "saving"}
-            id="startup-view"
-            onChange={selectView}
-            ref={selectReference}
-            value={loadState.draft}
-          >
-            {STARTUP_VIEWS.map((startupView) => (
-              <option key={startupView} value={startupView}>
-                {labels[startupView]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button
-          className="preference-button"
-          disabled={!changed || saveState === "saving"}
-          type="submit"
-        >
-          {saveState === "saving" ? "saving…" : "save preference"}
-        </button>
-      </form>
-      <p className="preference-hint">
-        {loadState.saved === "home"
-          ? "home is the default startup view."
-          : `Fruitboard currently starts on ${labels[loadState.saved]}.`}
-      </p>
-
+    <>
+      {renderContent()}
       <p aria-atomic="true" className="preference-message" role="status">
-        {saveState === "saving"
-          ? "saving preference…"
-          : saveState === "saved"
-            ? "startup view saved."
-            : ""}
+        {loadState.kind === "loading"
+          ? "loading your preference..."
+          : loadState.kind === "ready" && saveState === "saving"
+            ? "saving preference..."
+            : loadState.kind === "ready" && saveState === "saved"
+              ? "startup view saved."
+              : ""}
       </p>
       <p
         aria-atomic="true"
         className="preference-message preference-message--error"
         role="alert"
       >
-        {saveState === "error"
-          ? "Fruitboard could not save this preference. try again."
-          : ""}
+        {loadState.kind === "error"
+          ? "startup preference unavailable. your existing preference was not changed."
+          : loadState.kind === "ready" && saveState === "error"
+            ? "Fruitboard could not save this preference. try again."
+            : ""}
       </p>
-    </section>
+    </>
   );
 }

@@ -87,6 +87,51 @@ describe("StartupViewPreference", () => {
     expect(getStartupView).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the same live regions through load failure, retry, and success", async () => {
+    const user = userEvent.setup();
+    let fail!: (reason: Error) => void;
+    let succeed!: (value: { startupView: "home" }) => void;
+    const first = new Promise<{ startupView: "home" }>((_resolve, reject) => {
+      fail = reject;
+    });
+    const second = new Promise<{ startupView: "home" }>((resolve) => {
+      succeed = resolve;
+    });
+    const platform = createFakePlatform();
+    vi.spyOn(platform, "getStartupView")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second);
+    render(<StartupViewPreference platform={platform} />);
+    const status = screen.getByRole("status");
+    const alert = screen.getByRole("alert");
+    expect(status.textContent).toContain("loading your preference");
+    expect(alert.textContent).toBe("");
+    await act(async () => {
+      fail(new Error("private"));
+      await first.catch(() => {});
+    });
+    expect(screen.getByRole("status")).toBe(status);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toContain(
+      "your existing preference was not changed",
+    );
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    expect(screen.getByRole("status")).toBe(status);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.textContent).toContain("loading your preference");
+    expect(alert.textContent).toBe("");
+    await act(async () => {
+      succeed({ startupView: "home" });
+      await second;
+    });
+    expect(await screen.findByRole("combobox")).toBeTruthy();
+    expect(screen.getByRole("status")).toBe(status);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.textContent).toBe("");
+    expect(alert.textContent).toBe("");
+  });
+
   it("keeps the draft selected when saving fails", async () => {
     const user = userEvent.setup();
     const platform: PlatformPort = {
