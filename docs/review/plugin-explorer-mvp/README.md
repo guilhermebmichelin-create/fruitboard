@@ -1,7 +1,9 @@
 # Plugin Explorer MVP Closure
 
-This record closes the PP-4 Slice 7 synthetic installed-device qualification
-for the Plugin Explorer MVP boundary. The qualified source baseline was
+This record documents the PP-4 Slice 7 synthetic installed-device qualification
+for the Plugin Explorer MVP boundary, with the installed accessibility-tree
+path check still unverified because its capture was not retained. The qualified
+source baseline was
 `8634b1409bc5deea871b158a5e6dd85eac1e89de` (the merged Slice 6 head). Slice 7
 adds this closure record and a bounded architecture note; product code is
 unchanged.
@@ -31,10 +33,11 @@ remains Phase 3 item 9.
 - No real plugin folders, real registry values, real `CLAP_PATH`, or personal
   Fruitboard profile data were read or included in evidence. No plugin binary
   was installed, opened, loaded, tested, or executed.
-- The renderer and its accessibility tree exposed bounded labels, fixed
-  values, counts, and opaque IDs only. The synthetic root path remained in
-  device-local storage. The saved-reference section stayed separate and stated
-  that Fruitboard does not match installed files to saved references.
+- The storage helper reported a path-free renderer-shaped payload. No installed
+  accessibility-tree capture was retained, so the installed tree and renderer
+  cannot be confirmed path-free from that evidence. The saved-reference section
+  stayed separate and stated that Fruitboard does not match installed files to
+  saved references.
 
 ## Synthetic fixture manifest
 
@@ -51,26 +54,28 @@ The sidecar declared one synthetic VST3 class: `Luna Synth`, vendor
 `Synthetic Labs`, version `1.0`, category `Audio Module Class`, and subcategory
 `Instrument`. The storage helper committed a complete synthetic generation
 with one configured folder, three candidates, and one declared class. Its
-renderer-shaped payload and the installed app accessibility tree contained no
-fixture path.
+renderer-shaped payload was reported path-free in the retained helper log.
+The installed accessibility-tree path check remains unverified: the named
+`synthetic-ui-accessibility-tree.txt` capture was not found in the private
+evidence directory or its descendants.
 
 ## Qualification results
 
 | Step | Result | Evidence |
 | --- | --- | --- |
 | Fresh profile, schema migration, feature-enabled Windows package | PASS | Package build provenance and installer hash in private evidence. |
-| Complete synthetic storage refresh and installed UI rendering | PASS | `synthetic-storage-helper-current-timestamp.log`, `synthetic-desktop-inventory.png`, and `synthetic-ui-accessibility-tree.txt`. |
+| Complete synthetic storage refresh and installed UI rendering | PASS | `synthetic-storage-helper-current-timestamp.log` and `synthetic-desktop-inventory.png`. |
 | No-folder absence, missing roots, denied/offline/recall/reparse outcomes, budgets, deadline, cancellation, and stale-result fencing | PASS | Injected policy, storage, and desktop-host tests listed below. No machine-wide discovery was run. |
 | Complete-or-nothing and preservation of the previous committed inventory | PASS | Policy tests reject partial authoritative results; storage and host tests verify non-authoritative outcomes preserve committed rows. |
 | Metadata-only candidates and no binary open/load behavior | PASS | Windows source fixture tests include metadata-only traversal and filename-only VST2/CLAP candidates. Fixtures contain no binary data. |
-| Path-free renderer, strict request decoding, and opaque folder operations | PASS | Storage helper payload, installed UI accessibility tree, and desktop-host tests. |
+| Path-free renderer, strict request decoding, and opaque folder operations | PARTIAL | The storage helper reports a path-free renderer-shaped payload, and desktop-host tests cover strict decoding and opaque folder operations. The installed renderer and accessibility tree are not verified path-free without the missing capture. |
 | Installed inventory stays separate from saved-reference identity | PASS | Separate page sections and explicit UI copy; no saved-reference matching code changed. |
 | Restart/reinstall inventory persistence | PASS | The app was closed and reopened. The NSIS app was then uninstalled and reinstalled; the synthetic database SHA-256 stayed `ACA58AD204B34781389B27237BB1F4B9596E7316FED183F43879F7088772B4BF`, and all three rows reappeared. The synthetic sidecar and zero-byte placeholders were unchanged. |
 | Clear confirmation cancellation and clear/reset | PASS | Cancel preserved rows. Confirmed clear removed artifacts and refresh history while retaining the configured synthetic folder and all fixture files; schema version remained 28. The final cleared profile snapshot SHA-256 is `8277DA15B3C8E6303A92DE50A39CA4AC35DD70D70D26949C80721C00C4C50F37`. See `synthetic-clear-confirmation.png`, `synthetic-cleared.png`, and `synthetic-clear-storage-verification-final.log`. |
 | Default feature-off behavior | PASS | The default desktop test returned fixed disabled envelopes without storage or picker work. |
 | Desktop and narrow screenshots | PASS | `synthetic-desktop.png`, `synthetic-desktop-inventory.png`, `synthetic-narrow.png`, and `synthetic-narrow-inventory.png`. |
 | 200% WebView display scale | PARTIAL | `synthetic-200pct-heading.png` and `synthetic-200pct.png` use WebView device scale factor 2.0. At the normal Windows 125% display scale, UI Automation measured the heading at 29 pixels normally and 46 pixels at the forced scale (ratio 1.59, consistent with 2.0 / 1.25). The enlarged layout clips content at the right edge; this is recorded as a visual limitation. |
-| Axe checks on the installed inventory view | PARTIAL | Axe 4.14.0 ran in the installed synthetic inventory view and reported zero violations plus one incomplete `color-contrast` rule covering eight nodes (`installed-axe-inventory.json`). The existing UI test reports zero violations and zero incomplete results in the clear-confirmation state with color contrast disabled. The UIA path-free check is not an axe substitute. |
+| Axe checks on the installed inventory view | PARTIAL | Axe 4.14.0 ran in the installed synthetic inventory view and reported zero violations plus one incomplete `color-contrast` rule covering eight nodes (`installed-axe-inventory.json`). The existing UI test reports zero violations and zero incomplete results in the clear-confirmation state with color contrast disabled. The missing UI Automation capture does not establish a path-free installed accessibility tree; axe is not a substitute for that check. |
 | Actual downgrade to a pre-feature app binary | NOT RUN | Uninstall/reinstall continuity passed, and migration recovery plus default-disabled behavior passed in tests. No older feature-off installer was built and installed over the populated review profile, so an actual binary downgrade remains unqualified. |
 | Performance qualification | NOT RUN | Remains Phase 3 item 9 and was not decided by this slice. |
 
