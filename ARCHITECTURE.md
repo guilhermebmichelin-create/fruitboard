@@ -277,6 +277,26 @@ root route also owns the same safe error element and the `RouterProvider` error
 callback discards raw payloads. No renderer diagnostic transport or crash
 reporter exists in Phase 1.
 
+### Installed plugin inventory
+
+PP-4 adds the feature-gated `fruitboard-plugin-inventory` crate for bounded,
+metadata-only installed-plugin discovery. The desktop foundation owns the
+inventory service and Tauri commands for listing, refreshing, cancelling,
+clearing, and adding or removing search folders. The default desktop build
+keeps the commands registered with fixed disabled responses and does not link
+the Windows inventory adapter.
+
+`crates/storage-sqlite` owns the additive migration 027, configured folder
+records, inventory rows, declared classes, and refresh history. A refresh
+publishes only after a complete authoritative traversal; cancelled, stale,
+denied, offline, skipped-link, or over-budget results leave the last committed
+inventory intact. Paths, file identities, and raw sidecar data stay in native
+storage. Renderer responses contain bounded labels, fixed values, counts, and
+opaque IDs only. Installed inventory remains separate from saved plugin
+references: it does not identify, merge, or alias them, and inventory state is
+not projected to sync or diagnostics. App rollback leaves the additive schema
+in place and does not delete configured folders or files.
+
 Issue #16 proves the first complete application use case through that boundary.
 `get_startup_view` and `set_startup_view` accept exact schema-versioned objects
 and return only `home`, `library`, `board`, or `preferences`. The service locks
