@@ -183,7 +183,7 @@ describe("saved plugin reference view", () => {
     await user.click(
       screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByRole("region", { name: "saved plugin references" });
+    await screen.findByRole("heading", { name: "plugin references" });
     await user.click(
       screen.getByRole("button", { name: "show next 20 plugin references" }),
     );
@@ -204,7 +204,7 @@ describe("saved plugin reference view", () => {
     await screen.findByRole("alert");
     expect(screen.queryByText(/private plugin/)).toBeNull();
     expect(
-      screen.queryByRole("region", { name: "saved plugin references" }),
+      screen.queryByRole("heading", { name: "plugin references" }),
     ).toBeNull();
     expect(read).toHaveBeenCalledTimes(3);
     expect(request).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe("saved plugin reference view", () => {
       await Promise.resolve();
     });
     expect(
-      screen.queryByRole("region", { name: "saved plugin references" }),
+      screen.queryByRole("heading", { name: "plugin references" }),
     ).toBeNull();
     expect(document.activeElement).toBe(toggle);
   });
@@ -297,7 +297,7 @@ describe("saved plugin reference view", () => {
           name: "project details Example.flp",
         }),
       );
-      await screen.findByRole("region", { name: "saved plugin references" });
+      await screen.findByRole("heading", { name: "plugin references" });
       await user.click(
         screen.getByRole("button", {
           name: "refresh details Example.flp",
@@ -319,7 +319,7 @@ describe("saved plugin reference view", () => {
       );
       await waitFor(() =>
         expect(
-          screen.queryByRole("region", { name: "saved plugin references" }),
+          screen.queryByRole("heading", { name: "plugin references" }),
         ).toBeNull(),
       );
       await act(async () => {
@@ -327,7 +327,7 @@ describe("saved plugin reference view", () => {
         await Promise.resolve();
       });
       expect(
-        screen.queryByRole("region", { name: "saved plugin references" }),
+        screen.queryByRole("heading", { name: "plugin references" }),
       ).toBeNull();
       expect(screen.queryByText("Synthetic Vendor")).toBeNull();
     },

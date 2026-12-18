@@ -132,7 +132,7 @@ describe("saved sample reference view", () => {
     await user.click(
       screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByRole("region", { name: "saved sample references" });
+    await screen.findByRole("heading", { name: "sample references" });
     await user.click(
       screen.getByRole("button", {
         name: "refresh details Example.flp",
@@ -203,7 +203,7 @@ describe("saved sample reference view", () => {
           name: "project details Example.flp",
         }),
       );
-      await screen.findByRole("region", { name: "saved sample references" });
+      await screen.findByRole("heading", { name: "sample references" });
       await user.click(
         screen.getByRole("button", {
           name: "refresh details Example.flp",
@@ -227,7 +227,7 @@ describe("saved sample reference view", () => {
         await Promise.resolve();
       });
       expect(
-        screen.queryByRole("region", { name: "saved sample references" }),
+        screen.queryByRole("heading", { name: "sample references" }),
       ).toBeNull();
       expect(screen.queryByText("..\\Samples\\Kick.wav")).toBeNull();
     },

@@ -14,7 +14,7 @@ export function SavedAutomationCounts({
   readonly counts?: ProjectAutomationCounts | undefined;
 }) {
   return (
-    <section className="project-channels" aria-label="saved automation">
+    <section className="project-channels">
       <h5>saved automation</h5>
       {counts?.state === "available" ? (
         <>

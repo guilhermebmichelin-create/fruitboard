@@ -21,12 +21,12 @@ describe("saved note sequence view", () => {
     const toggle = screen.getByText("saved note sequence for pattern 1");
     toggle.focus();
     await user.keyboard("{Enter}");
-    const first = screen.getByRole("region", {
-      name: "pattern 1, channel 1 note records",
-    });
-    const second = screen.getByRole("region", {
-      name: "pattern 1, channel 2 note records",
-    });
+    const first = screen.getByRole("heading", {
+      name: "pattern 1, channel 1 - NoteOne note records",
+    }).parentElement!;
+    const second = screen.getByRole("heading", {
+      name: "pattern 1, channel 2 - NoteTwo note records",
+    }).parentElement!;
     expect(within(first).getByText("NoteOne")).toBeTruthy();
     expect(within(second).getByText("NoteTwo")).toBeTruthy();
     expect(within(first).getAllByRole("listitem")).toHaveLength(2);
@@ -119,4 +119,37 @@ describe("saved note sequence view", () => {
     expect(screen.getByText("<img src=x>\\u202e\\u000a")).toBeTruthy();
     expect(view.container.querySelector("img")).toBeNull();
   });
+});
+
+it("keeps two expanded records navigable by contextual headings without repeated landmarks", async () => {
+  const details = sequenceDetails(3);
+  const user = userEvent.setup();
+  render(
+    <>
+      <ProjectPatterns
+        patterns={details.patterns}
+        notes={details.patternNoteCounts}
+        sequences={details.patternNoteSequences}
+        channels={details.channels}
+      />
+      <ProjectPatterns
+        patterns={details.patterns}
+        notes={details.patternNoteCounts}
+        sequences={details.patternNoteSequences}
+        channels={details.channels}
+      />
+    </>,
+  );
+  for (const toggle of screen.getAllByText("saved note sequence for pattern 1"))
+    await user.click(toggle);
+  expect(screen.queryAllByRole("region")).toHaveLength(0);
+  expect(
+    screen.getAllByRole("heading", { name: "saved patterns" }),
+  ).toHaveLength(2);
+  expect(screen.getAllByRole("heading", { name: "pattern 1" })).toHaveLength(2);
+  expect(
+    screen.getAllByRole("heading", {
+      name: "pattern 1, channel 1 - NoteOne note records",
+    }),
+  ).toHaveLength(2);
 });

@@ -28,7 +28,7 @@ export function ProjectPatterns({
   if (!patterns || patterns.state !== "available") {
     const reason = patterns?.reason ?? "not_saved";
     return (
-      <section className="project-channels" aria-label="saved patterns">
+      <section className="project-channels">
         <h5>saved patterns</h5>
         <p>{PATTERN_REASONS[reason]}</p>
       </section>
@@ -36,7 +36,7 @@ export function ProjectPatterns({
   }
   const shown = Math.min(visible, patterns.count);
   return (
-    <section className="project-channels" aria-label="saved patterns">
+    <section className="project-channels">
       <h5>saved patterns</h5>
       <p className="project-channels__note">
         counts describe distinct stored patterns, not Playlist placements. saved

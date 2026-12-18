@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
 import { createFakeLibraryScanAdapter } from "./fake";
 import { identity, savedDetails } from "./projectDetails.fixture";
+import { sequenceDetails } from "./noteSequences.fixture";
 import {
   LibraryAdapterError,
   type LibraryScanAdapter,
@@ -28,6 +29,58 @@ const record: PublishedFileLocation = {
 };
 
 describe("project details panel", () => {
+  it("keeps two expanded records distinct in landmark and heading navigation", async () => {
+    const user = userEvent.setup();
+    const second = {
+      ...record,
+      locationId: "location-second",
+      fileName: "Second.flp",
+      relativePath: "Second.flp",
+    };
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn(
+        (requested: Pick<PublishedFileLocation, "rootId" | "locationId">) =>
+          Promise.resolve({
+            ...sequenceDetails(3),
+            rootId: requested.rootId,
+            locationId: requested.locationId,
+          }),
+      ),
+    };
+    render(
+      <>
+        <ProjectDetailsPanel record={record} adapter={adapter} />
+        <ProjectDetailsPanel record={second} adapter={adapter} />
+      </>,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "project details Second.flp" }),
+    );
+    const first = await screen.findByRole("region", {
+      name: "saved project details Example.flp",
+    });
+    const other = await screen.findByRole("region", {
+      name: "saved project details Second.flp",
+    });
+    await within(first).findByRole("heading", { name: "saved patterns" });
+    await within(other).findByRole("heading", { name: "saved patterns" });
+    for (const section of [first, other]) {
+      await user.click(
+        within(section).getByText("saved note sequence for pattern 1"),
+      );
+      expect(
+        within(section).getByRole("heading", {
+          name: "pattern 1, channel 1 - NoteOne note records",
+        }),
+      ).toBeTruthy();
+      expect(within(section).queryAllByRole("region")).toHaveLength(0);
+    }
+    expect(screen.getAllByRole("region")).toHaveLength(2);
+  });
   it("shows the detected unverified build and removes it while refreshing or losing source authority", async () => {
     const user = userEvent.setup();
     let finish!: (details: ProjectDetails) => void;
@@ -186,7 +239,9 @@ describe("project details panel", () => {
       await Promise.resolve();
     });
     await screen.findByText(/no current saved project details/);
-    expect(screen.queryByRole("region", { name: "saved patterns" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "saved patterns" }),
+    ).toBeNull();
     expect(adapter.requestProjectAnalysis).not.toHaveBeenCalled();
     expect(diagnostics).not.toHaveBeenCalled();
     diagnostics.mockRestore();

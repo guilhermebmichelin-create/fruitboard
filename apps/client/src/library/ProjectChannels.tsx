@@ -14,10 +14,7 @@ export function ProjectChannels({
   const [visible, setVisible] = useState(BATCH_SIZE);
   const shown = Math.min(visible, channels.length);
   return (
-    <section
-      className="project-channels"
-      aria-label="saved channels and instruments"
-    >
+    <section className="project-channels">
       <h5>channels and instruments</h5>
       <p className="project-channels__note">
         channels are listed in saved parser order. a channel label can be

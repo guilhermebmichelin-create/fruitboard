@@ -562,7 +562,13 @@ describe("ProjectDetailPage", () => {
       projectId: "song-a",
     });
     await screen.findByRole("heading", { name: "Slow A.flp" });
-    await user.click(screen.getByRole("button", { name: "advance to Mix" }));
+    const advance = screen.getByRole("button", { name: "advance to Mix" });
+    await user.click(advance);
+    expect(document.activeElement).toBe(advance);
+    expect(advance.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("moving...").getAttribute("role")).toBe("status");
+    await user.click(advance);
+    expect(setStage).toHaveBeenCalledTimes(1);
     expect(setStage).toHaveBeenCalledWith("song-a", "ws_mix");
     go("/project/song-b");
     expect(
@@ -581,6 +587,53 @@ describe("ProjectDetailPage", () => {
     expect(
       document.querySelector(".project-detail-header__stage")?.textContent,
     ).toContain("Arrangement");
+  });
+
+  it("keeps focus during open and ignores its late result after changing location", async () => {
+    const user = userEvent.setup();
+    const a = makeBoardProject({
+      projectFileId: "project-1",
+      locationId: "loc-a",
+      rootId: "root-1",
+      fileName: "A.flp",
+    });
+    const b = makeBoardProject({
+      projectFileId: "project-1",
+      locationId: "loc-b",
+      rootId: "root-1",
+      fileName: "B.flp",
+    });
+    const pending = deferred<{ action: "flStudio" }>();
+    const { libraryAdapter } = renderDetail({
+      boardProjects: [a, b],
+      projectId: "project-1",
+    });
+    libraryAdapter.openInFlStudio.mockReturnValueOnce(pending.promise);
+    const button = await screen.findByRole("button", {
+      name: "open in FL Studio A.flp",
+    });
+    await waitFor(() => expect(button).toHaveProperty("disabled", false));
+    const status = within(button.closest("section")!).getAllByRole(
+      "status",
+    )[0]!;
+    await user.click(button);
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(status.textContent).toBe("opening...");
+    await user.click(button);
+    expect(libraryAdapter.openInFlStudio).toHaveBeenCalledTimes(1);
+    await user.click(
+      screen.getByRole("button", { name: "make B.flp the current file" }),
+    );
+    act(() => pending.resolve({ action: "flStudio" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("FL Studio is opening the project."),
+      ).toBeNull(),
+    );
+    expect(
+      screen.getByRole("button", { name: "open in FL Studio B.flp" }),
+    ).toBeTruthy();
   });
 
   it("disables open actions until source eligibility is known", async () => {
