@@ -167,6 +167,10 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "029_project_archive",
         sql: include_str!("../migrations/029_project_archive.sql"),
     },
+    Migration {
+        name: "030_project_note_fts",
+        sql: include_str!("../migrations/030_project_note_fts.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

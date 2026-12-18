@@ -43,7 +43,8 @@ pub use board::{
     MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES, MAX_PROJECT_NOTE_BODY_CHARS,
     MAX_PROJECT_NOTE_PLAIN_TEXT_CHARS, MAX_PROJECT_NOTE_REVISIONS_PER_READ,
     MAX_PROJECT_NOTE_TITLE_CHARS, MAX_TAGS_PER_FILE, PROJECT_NOTE_DOCUMENT_VERSION, ProjectNote,
-    ProjectNoteHistory, ProjectNoteRevision, WorkflowStage, normalize_tag_name, parse_board_query,
+    ProjectNoteHistory, ProjectNoteRevision, WorkflowStage, normalize_tag_name,
+    note_search_fingerprint, parse_board_query, valid_note_search,
 };
 pub use fruitboard_export_matcher::{
     EXPORT_MATCH_ALGORITHM_VERSION, ExportMatcher, MatchAmbiguity, MatchEvidence,
@@ -162,7 +163,12 @@ fn verify_policy(policy_json: &str) -> Result<()> {
 
 /// Reads the same committed policy as the JavaScript verification gate.
 pub fn verify_embedded_version() -> Result<()> {
-    verify_policy(include_str!("../../../tools/toolchain-policy.json"))
+    verify_policy(include_str!("../../../tools/toolchain-policy.json"))?;
+    // SAFETY: The compile-option name is a static NUL-terminated C string.
+    if unsafe { rusqlite::ffi::sqlite3_compileoption_used(c"ENABLE_FTS5".as_ptr()) } == 0 {
+        return Err(StorageError::UnsupportedSqlite);
+    }
+    Ok(())
 }
 
 fn connect(path: &Path, read_only: bool) -> Result<Connection> {

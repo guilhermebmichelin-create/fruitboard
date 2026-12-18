@@ -2512,6 +2512,100 @@ fn library_pages_are_snapshot_fenced_against_publication() {
 }
 
 #[test]
+fn library_note_search_validates_queries_and_invalidates_filtered_cursors() {
+    let harness = Harness::new("note-search-cursor");
+    let (runtime, logs) = test_runtime();
+    ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    harness.tick(tree(vec![
+        file_entry("a.flp", 101),
+        file_entry("b.flp", 102),
+    ]));
+    let unfiltered = ok_data(handle_get_library_page(
+        &runtime,
+        &harness.service,
+        page_request(&harness.root_id, 2, None, None),
+    ));
+    {
+        let mut database = harness.database.lock().unwrap();
+        for record in unfiltered["records"].as_array().unwrap() {
+            database
+                .set_project_note(
+                    record["projectFileId"].as_str().unwrap(),
+                    "privatequerymarker",
+                    "**private-note-marker**",
+                    0,
+                    T0_MS,
+                )
+                .unwrap();
+        }
+    }
+    let read = |filters: Value, cursor: Option<&str>| {
+        handle_get_library_page(
+            &runtime,
+            &harness.service,
+            Some(json!({
+                "schemaVersion": 1,
+                "rootId": harness.root_id,
+                "limit": 1,
+                "cursor": cursor,
+                "view": {"search": "", "sort": "path", "filters": filters},
+            })),
+        )
+    };
+    let search = json!({"noteSearch": "privatequerymarker"});
+    let first = ok_data(read(search.clone(), None));
+    assert_eq!(first["records"][0]["fileName"], "a.flp");
+    assert!(!first.to_string().contains("privatequerymarker"));
+    assert!(!first.to_string().contains("private-note-marker"));
+    let cursor = first["nextCursor"].as_str().unwrap();
+    assert_eq!(
+        ok_data(read(search.clone(), Some(cursor)))["records"][0]["fileName"],
+        "b.flp"
+    );
+    assert_eq!(
+        error_code(read(json!({"noteSearch": "other"}), Some(cursor))),
+        "invalid_cursor"
+    );
+    for filters in [
+        json!({"noteSearch": "privatequerymarker\u{0000}"}),
+        json!({"noteSearch": "楽".repeat(161)}),
+        json!({"noteSearch": false}),
+        json!({"noteSearch": "", "unknown": ""}),
+    ] {
+        let error = serde_json::to_value(read(filters, None)).unwrap();
+        assert_eq!(error["error"]["code"], "invalid_request");
+        assert!(!error.to_string().contains("privatequerymarker"));
+    }
+
+    harness
+        .database
+        .lock()
+        .unwrap()
+        .set_project_note(
+            first["records"][0]["projectFileId"].as_str().unwrap(),
+            "Changed title",
+            "",
+            1,
+            T0_MS + 1,
+        )
+        .unwrap();
+    assert_eq!(
+        error_code(read(search.clone(), Some(cursor))),
+        "stale_cursor"
+    );
+    let restarted = ok_data(read(search, None));
+    assert_eq!(restarted["records"][0]["fileName"], "b.flp");
+    assert!(restarted["nextCursor"].is_null());
+    let events = format!("{:?}", logs.events());
+    assert!(!events.contains("privatequerymarker"));
+    assert!(!events.contains("private-note-marker"));
+}
+
+#[test]
 fn malformed_and_wrong_root_cursors_return_typed_invalid_cursor() {
     let harness = Harness::new("invalid-cursors");
     let (runtime, _) = test_runtime();
@@ -3156,6 +3250,8 @@ fn opaque_tokens_round_trip_and_reject_malformed_input() {
     let cursor = LibraryCursor {
         archive_revision: 7,
         archive_scope: fruitboard_storage::ArchiveScope::Active,
+        note_search_revision: None,
+        note_search_fingerprint: None,
         scan_root_id: "root-1".to_owned(),
         snapshot: snapshot.clone(),
         locator_key: "v1:i:a.flp".to_owned(),

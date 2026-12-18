@@ -29,6 +29,12 @@ import {
   type TaskList,
 } from "./contracts";
 import { escapeV1ProjectNoteBody } from "./projectNoteFormat";
+import { createFakeProjectNoteSearch } from "./fakeNoteSearch";
+import {
+  hasNoteSearch,
+  notifyProjectNoteChanged,
+  validNoteSearch,
+} from "./noteSearch";
 import type { TimelineCursor, TimelineEvent, TimelinePage } from "./timeline";
 
 export interface FakeTaskSeed {
@@ -60,6 +66,7 @@ export function createFakeProjectArchive() {
 
 export interface FakeBoardOptions {
   readonly projectArchive?: ReturnType<typeof createFakeProjectArchive>;
+  readonly projectNoteSearch?: ReturnType<typeof createFakeProjectNoteSearch>;
   readonly stages?: BoardData["stages"];
   readonly projects?: readonly BoardProject[];
   readonly counts?: readonly BoardStageCount[];
@@ -189,6 +196,7 @@ export function createFakeBoardAdapter(
   triggerScanCompleted(): void;
 } {
   const archive = options.projectArchive ?? createFakeProjectArchive();
+  const noteSearch = options.projectNoteSearch ?? createFakeProjectNoteSearch();
   let projects: BoardProject[] = [...(options.projects ?? [])];
   let stages: BoardStage[] = [...(options.stages ?? DEFAULT_STAGES)].sort(
     (a, b) => a.rankKey - b.rankKey || (a.id < b.id ? -1 : 1),
@@ -201,6 +209,12 @@ export function createFakeBoardAdapter(
     options.noteHistoryPageSize ?? PROJECT_NOTE_HISTORY_PAGE_LIMIT;
   const noteRevisions = new Map<string, ProjectNoteRevision[]>();
   for (const [projectFileId, note] of Object.entries(options.notes ?? {})) {
+    noteSearch.set({
+      projectFileId,
+      title: note.title.trim(),
+      body: note.body,
+      documentVersion: note.documentVersion ?? 2,
+    });
     noteRevisions.set(projectFileId, [
       {
         id: `note-revision-${projectFileId}-1`,
@@ -403,7 +417,10 @@ export function createFakeBoardAdapter(
       documentVersion: PROJECT_NOTE_DOCUMENT_VERSION,
       createdAtMs: noteStamp,
     });
-    return currentNote(projectFileId, revisionList);
+    const note = currentNote(projectFileId, revisionList);
+    noteSearch.set(note);
+    notifyProjectNoteChanged();
+    return note;
   };
 
   return {
@@ -532,9 +549,12 @@ export function createFakeBoardAdapter(
     async getBoard(filters) {
       await Promise.resolve();
       getBoardCalls += 1;
+      if (!validNoteSearch(filters?.noteSearch))
+        return fakeAdapterError("internal");
       const active =
         filters !== undefined &&
         (filters.search.trim() !== "" ||
+          hasNoteSearch(filters.noteSearch ?? "") ||
           (filters.query ?? "").trim() !== "" ||
           filters.presence !== null ||
           filters.stageId !== null ||
@@ -549,8 +569,11 @@ export function createFakeBoardAdapter(
       const scoped = projects.filter(
         (project) => archive.has(project.projectFileId) === archived,
       );
+      const matchesNote = noteSearch.matches(filters?.noteSearch);
       const matching = active
-        ? applyBoardFilters(scoped, filters, stages)
+        ? applyBoardFilters(scoped, filters, stages).filter((project) =>
+            matchesNote(project.projectFileId),
+          )
         : scoped;
       const scopeChanged = archived || archive.revision !== 0;
       const counts =

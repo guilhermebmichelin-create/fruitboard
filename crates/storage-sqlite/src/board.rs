@@ -169,6 +169,8 @@ impl ArchiveScope {
 pub struct BoardFilters {
     pub archive_scope: ArchiveScope,
     pub search: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub note_search: String,
     pub query: String,
     pub presence: Option<String>,
     pub stage_id: Option<String>,
@@ -228,6 +230,36 @@ pub fn parse_board_query(query: &str) -> Option<Vec<(String, String)>> {
     Some(clauses)
 }
 
+/// Validate the original input before trimming so surrounding controls are rejected.
+pub fn valid_note_search(search: &str) -> bool {
+    search.chars().count() <= 160 && !search.chars().any(char::is_control)
+}
+
+/// Bind cursors to the note filter without storing the input in the cursor.
+pub fn note_search_fingerprint(search: &str) -> Option<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    let search = search.trim();
+    (!search.is_empty()).then(|| Sha256::digest(search).into())
+}
+
+fn note_search_match(search: &str) -> Result<Option<String>> {
+    // Use the same tokenizer as the index. The scratch index is in memory
+    // and isolated from the on-disk database and the Library read transaction.
+    let connection = rusqlite::Connection::open_in_memory()?;
+    connection.execute_batch(
+        "CREATE VIRTUAL TABLE input USING fts5(text, tokenize = 'unicode61');
+         CREATE VIRTUAL TABLE words USING fts5vocab(input, 'row');",
+    )?;
+    connection.execute("INSERT INTO input (text) VALUES (?1)", [search])?;
+    let mut vocabulary = connection.prepare("SELECT term FROM words ORDER BY term")?;
+    let expression = vocabulary
+        .query_map([], |row| row.get::<_, String>(0))?
+        .map(|word| word.map(|word| format!("\"{}\"", word.replace('"', "\"\""))))
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .join(" AND ");
+    Ok((!expression.is_empty()).then_some(expression))
+}
+
 /// SQL predicate shared by Board and Library; both queries use fl/bs/ws aliases.
 pub(crate) fn board_filter_predicate(
     filters: &BoardFilters,
@@ -237,6 +269,23 @@ pub(crate) fn board_filter_predicate(
     // a matching card beyond the per-lane limit remains visible.
     let mut conditions = Vec::<String>::new();
     let mut values = Vec::<rusqlite::types::Value>::new();
+    if !valid_note_search(&filters.note_search) {
+        return Err(StorageError::InvalidSchema);
+    }
+    let note_search = filters.note_search.trim();
+    if !note_search.is_empty() {
+        if let Some(expression) = note_search_match(note_search)? {
+            conditions.push(
+                "EXISTS (SELECT 1 FROM project_note AS note
+                 JOIN project_note_fts ON project_note_fts.rowid = note.rowid
+                 WHERE note.project_file_id = fl.project_file_id AND project_note_fts MATCH ?)"
+                    .into(),
+            );
+            values.push(expression.into());
+        } else {
+            conditions.push("0".into());
+        }
+    }
     let term = filters.search.trim().replace('\\', "/").to_lowercase();
     if !term.is_empty() {
         conditions.push("instr(fb_search_path(fl.relative_path), ?) > 0".into());
@@ -2707,6 +2756,16 @@ mod tests {
         assert_eq!(single.relative_path, "song-100.flp");
         assert_eq!(single.file_name, "song-100.flp");
         database
+            .set_project_note(&project_file_id, "Late match", "## **Visible**", 0, 50)
+            .unwrap();
+        let note_only = BoardFilters {
+            note_search: "late visible".into(),
+            ..BoardFilters::default()
+        };
+        let matched = database.read_board_filtered(&note_only).unwrap();
+        assert_eq!(matched.total_projects, 1);
+        assert_eq!(matched.entries[0].project_file_id, project_file_id);
+        database
             .set_project_tags(&project_file_id, &["Demo".into(), "Live".into()])
             .unwrap();
         let filters = BoardFilters {
@@ -2718,6 +2777,86 @@ mod tests {
         assert_eq!(matched.total_projects, 1);
         assert_eq!(matched.entries[0].project_file_id, project_file_id);
         assert!(!matched.truncated);
+        database
+            .set_project_fields(
+                &project_file_id,
+                &BoardFieldUpdate {
+                    rating: Some(Some(4)),
+                    priority: Some("high".into()),
+                    is_favorite: Some(true),
+                    disposition: Some("normal".into()),
+                },
+            )
+            .unwrap();
+        let combined = BoardFilters {
+            search: "song-100".into(),
+            query: "name:song-100 stage:idea tag:live".into(),
+            presence: Some("present".into()),
+            stage_id: Some("ws_idea".into()),
+            favorites_only: true,
+            tags: vec!["demo".into()],
+            rating: Some(4),
+            priority: Some("high".into()),
+            disposition: Some("normal".into()),
+            ..note_only
+        };
+        assert_eq!(
+            database
+                .read_board_filtered(&combined)
+                .unwrap()
+                .total_projects,
+            1
+        );
+        for nonmatching in [
+            BoardFilters {
+                search: "song-000".into(),
+                ..combined.clone()
+            },
+            BoardFilters {
+                query: "name:song-000".into(),
+                ..combined.clone()
+            },
+            BoardFilters {
+                presence: Some("missing".into()),
+                ..combined.clone()
+            },
+            BoardFilters {
+                stage_id: Some("ws_mix".into()),
+                ..combined.clone()
+            },
+            BoardFilters {
+                tags: vec!["absent".into()],
+                ..combined.clone()
+            },
+            BoardFilters {
+                rating: Some(5),
+                ..combined.clone()
+            },
+            BoardFilters {
+                priority: Some("none".into()),
+                ..combined.clone()
+            },
+            BoardFilters {
+                disposition: Some("deprecated".into()),
+                ..combined.clone()
+            },
+            BoardFilters {
+                albums: vec!["album".into()],
+                ..combined.clone()
+            },
+            BoardFilters {
+                genres: vec!["genre".into()],
+                ..combined
+            },
+        ] {
+            assert_eq!(
+                database
+                    .read_board_filtered(&nonmatching)
+                    .unwrap()
+                    .total_projects,
+                0
+            );
+        }
         let all_tags = BoardFilters {
             tag_mode: "and".into(),
             ..filters

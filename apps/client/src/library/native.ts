@@ -1,4 +1,5 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
+import { validNoteSearch } from "../board/noteSearch";
 import { parseProjectDetails } from "./projectDetails";
 import { parseSampleCheckResult, sampleCheckArguments } from "./samplePresence";
 import { parsePluginExplorer } from "./pluginExplorer";
@@ -891,6 +892,9 @@ export function createNativeLibraryScanAdapter(
 
     async getLibraryPage(request: LibraryPageRequest): Promise<LibraryPage> {
       if (request.rootId === "") throw new LibraryAdapterError("not_found");
+      if (!validNoteSearch(request.view?.filters?.noteSearch)) {
+        throw new LibraryAdapterError("internal");
+      }
       return execute(
         GET_LIBRARY_PAGE_COMMAND,
         createGetLibraryPageArguments(

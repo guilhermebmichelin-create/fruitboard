@@ -18,6 +18,7 @@ use fruitboard_storage::{
     BoardScanFreshness, Database, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
     MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_TITLE_CHARS, ProjectNote, ProjectNoteHistory,
     ProjectNoteRevision, StorageError, WorkflowStage, normalize_tag_name, parse_board_query,
+    valid_note_search,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -897,7 +898,9 @@ pub(crate) fn handle_get_board(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        if parse_board_query(&request.filters.query).is_none() {
+        if parse_board_query(&request.filters.query).is_none()
+            || !valid_note_search(&request.filters.note_search)
+        {
             return Err(invalid_request());
         }
         board.get_board(&request.filters)
@@ -1291,6 +1294,63 @@ mod tests {
         assert_eq!(change(false)["data"]["archived"], false);
         assert_eq!(read("active")["data"]["totalProjects"], 1);
         assert_eq!(read("archived")["data"]["totalProjects"], 0);
+    }
+
+    #[test]
+    fn board_note_search_validates_requests_and_keeps_query_and_note_text_private() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+        let (commands, logs) = runtime();
+        let saved = serde_json::to_value(handle_set_project_note(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Café",
+                "body": "**arrangement** private-note-marker",
+                "baseRevision": 0,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(saved["status"], "ok");
+
+        let read = |filters| {
+            serde_json::to_value(handle_get_board(
+                &commands,
+                &board,
+                Some(json!({"schemaVersion": 1, "filters": filters})),
+            ))
+            .unwrap()
+        };
+        let matching = read(json!({"noteSearch": "arrangement CAFE", "search": "song"}));
+        assert_eq!(matching["schemaVersion"], 1);
+        assert_eq!(matching["data"]["matchedProjects"], 1);
+        assert_eq!(
+            matching["data"]["projects"][0]["projectFileId"],
+            project_file_id
+        );
+        assert!(!matching.to_string().contains("private-note-marker"));
+        assert_eq!(
+            read(json!({"noteSearch": "!!!"}))["data"]["matchedProjects"],
+            0
+        );
+        assert_eq!(read(json!({}))["data"]["matchedProjects"], 1);
+        for filters in [
+            json!({"noteSearch": "private-query-marker\n"}),
+            json!({"noteSearch": "楽".repeat(161)}),
+            json!({"noteSearch": 123}),
+            json!({"noteSearch": "", "unknown": ""}),
+        ] {
+            let error = read(filters);
+            assert_eq!(error["error"]["code"], "invalid_request");
+            assert!(!error.to_string().contains("private-query-marker"));
+        }
+        let events = format!("{:?}", logs.events());
+        for private in ["arrangement", "private-query-marker", "private-note-marker"] {
+            assert!(!events.contains(private));
+        }
     }
 
     #[test]

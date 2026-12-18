@@ -47,10 +47,11 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 29 (migrations 001-029; migration 027 is
+The executable schema is version 30 (migrations 001-030; migration 027 is
 file-numbered 027 because live `main` held 001-024 and open PRs #567/#566
 claimed 025/026 when PP-4 Slice 4 was prepared; migration 028 is the Phase 5
-notes slice 3 rich-formatting migration, and migration 029 adds project archive).
+notes slice 3 rich-formatting migration, migration 029 adds project archive,
+and migration 030 adds project note search).
 Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
@@ -198,6 +199,28 @@ A future album track view will reflect the project's archive status.
 Album archive is a separate operation and will never cascade to projects.
 See [BW-1a, BW-1b and BW-2](docs/review/owner-decisions-20261216.md)
 and [P8-D6](docs/review/phase8-grouping-release-rules/README.md).
+
+### Implemented project note search
+
+Migration 030 backfills the local `project_note_fts` index from the current
+note's `plain_text` (title and visible body). The FTS rowid refers to the
+current note row. Current-note inserts, updates, and deletes maintain the
+index and advance `project_note_search_revision` in the same transaction.
+Revision history and journal entries are outside the search index.
+
+The **Search notes** filter on Board and Library matches all literal word
+tokens using SQLite's `unicode61` tokenizer. Matching is case-insensitive and
+uses its default Latin diacritic folding. Blank input clears the filter, and
+punctuation without any word tokens yields zero matches. The filter combines
+with existing filters inside the selected Active or Archive view before Board
+lane counts and Library paging. Library cursors for note searches bind to both
+the filter and the current-note revision. Search results contain the existing
+project locations within scope.
+
+Recovery uses the verified pre-030 backup and the existing recovery procedure.
+Restoring that backup discards changes made after it was taken. A released
+index correction uses a forward migration and derives its data from current
+notes.
 
 ### Implemented ordered project tasks
 
