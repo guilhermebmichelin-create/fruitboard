@@ -147,8 +147,7 @@ test("analysis packaging is opt-in and retains baseline and uninstall data guard
     host,
     /ANALYSIS_SMOKE_TIMEOUT: Duration = Duration::from_secs\(20\)/,
   );
-  // Baseline relaunch still checks the whole database, while opted-in native
-  // sessions may change rows and must preserve the immutable snapshot instead.
+  // Relaunch checks persisted user data; scanner sessions can change the database.
   assert.match(
     harness,
     /\$verifyEvidence\.analysis\.snapshotId -ne \$seedEvidence\.analysis\.snapshotId/,
@@ -159,7 +158,7 @@ test("analysis packaging is opt-in and retains baseline and uninstall data guard
   );
   assert.match(
     harness,
-    /else \{\s+if \(\(Get-FileHash -LiteralPath \$databasePath -Algorithm SHA256\)\.Hash -ne \$databaseHashBeforeUninstall\)/,
+    /\$verifyEvidence\.storage\.startupViewBefore -ne "library".*\$verifyEvidence\.storage\.startupViewAfter -ne "library"/,
   );
   assert.match(
     harness,

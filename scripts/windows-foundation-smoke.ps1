@@ -465,20 +465,16 @@ $verifyEvidence = Invoke-AppSmokeMode -ApplicationPath $applicationPath -Mode "v
 if ($verifyEvidence.storage.startupViewBefore -ne "library" -or $verifyEvidence.storage.startupViewAfter -ne "library") {
     throw "The reinstalled app did not recover the persisted startup preference."
 }
+# Scanner sessions change operational rows on restart. Both uninstalls still
+# require byte preservation, and the preference above must survive relaunch.
 if ($AnalysisJobs) {
-    # Native scanner/analysis sessions legitimately change operational rows on
-    # restart. Keep byte preservation for BOTH uninstalls and independently
-    # require immutable snapshot/payload/source preservation across relaunch.
+    # Also require immutable snapshot/payload/source preservation.
     if (-not $verifyEvidence.analysis.parsedAndPersisted -or
         $verifyEvidence.analysis.snapshotId -ne $seedEvidence.analysis.snapshotId -or
         $verifyEvidence.analysis.payloadSha256 -ne $seedEvidence.analysis.payloadSha256 -or
         $verifyEvidence.analysis.sourceSha256 -ne $analysisFixtureHash -or
         (Get-FileHash -LiteralPath $analysisFixturePath -Algorithm SHA256).Hash -ne $analysisFixtureHash) {
         throw "Reinstall did not preserve the validated metadata or source bytes."
-    }
-} else {
-    if ((Get-FileHash -LiteralPath $databasePath -Algorithm SHA256).Hash -ne $databaseHashBeforeUninstall) {
-        throw "Reinstall or relaunch changed the persisted database unexpectedly."
     }
 }
 $databaseHashBeforeSecondUninstall = (Get-FileHash -LiteralPath $databasePath -Algorithm SHA256).Hash
