@@ -301,19 +301,17 @@ export function ProjectTaskChecklist({
   return (
     <>
       <p aria-atomic="true" aria-live="polite" role="status">
-        {statusMessage ?? ""}
+        {loadState === "loading" ? "loading tasks…" : (statusMessage ?? "")}
       </p>
       <p aria-atomic="true" className="library-inline-error" role="alert">
-        {actionError ?? ""}
+        {loadState === "error"
+          ? variant === "detail"
+            ? "tasks could not be read."
+            : "the checklist could not be loaded."
+          : (actionError ?? addError ?? "")}
       </p>
-      {loadState === "loading" && <p role="status">loading tasks…</p>}
       {loadState === "error" && (
         <>
-          <p className="library-inline-error" role="alert">
-            {variant === "detail"
-              ? "tasks could not be read."
-              : "the checklist could not be loaded."}
-          </p>
           <button
             className="library-button library-button--secondary"
             type="button"
@@ -560,11 +558,6 @@ export function ProjectTaskChecklist({
             onChange={(event) => setAddingDue(event.target.value)}
           />
         </label>
-        {addError !== null && (
-          <p className="board-card__error" role="alert">
-            {addError}
-          </p>
-        )}
         <button
           className="library-button library-button--primary"
           disabled={addDisabled}

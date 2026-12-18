@@ -1283,6 +1283,105 @@ describe("BoardPage", () => {
     expect(adapter.calls.setTags).toBe(1);
   });
 
+  it("restores focus to board field and tag editors after saves", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    let releaseFields = () => {};
+    const fieldsGate = new Promise<void>((resolve) => {
+      releaseFields = resolve;
+    });
+    const adapter: BoardAdapter = {
+      ...base,
+      setFields: async (projectFileId, patch) => {
+        await fieldsGate;
+        return base.setFields(projectFileId, patch);
+      },
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+
+    const star = screen.getByRole("button", { name: "rate 4 of 5" });
+    star.focus();
+    await user.click(star);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "rate 4 of 5" }),
+      ).toHaveProperty("disabled", true),
+    );
+    releaseFields();
+    expect(
+      await screen.findByText("rated 4 of 5 · none · normal"),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "rate 4 of 5" }),
+      ),
+    );
+
+    const priority = screen.getByLabelText("priority for Song A.flp");
+    await user.selectOptions(priority, "high");
+    expect(
+      await screen.findByText("rated 4 of 5 · high · normal"),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText("priority for Song A.flp"),
+      ),
+    );
+
+    const tags = screen.getByLabelText("tags (comma-separated)");
+    await user.clear(tags);
+    await user.type(tags, "Demo, live");
+    await user.click(screen.getByRole("button", { name: "save tags" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "save tags" }),
+      ),
+    );
+    expect(base.calls.setTags).toBe(1);
+  });
+
+  it("restores focus to a board field editor after a failed save", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song-a",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+      ],
+    });
+    const adapter: BoardAdapter = {
+      ...base,
+      setFields: () => Promise.reject(new LibraryAdapterError("unavailable")),
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song A.flp" });
+
+    await user.click(screen.getByRole("button", { name: "rate 3 of 5" }));
+    expect(
+      await screen.findByText(
+        "the board service is unavailable. the quick field was reverted. try again.",
+      ),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "rate 3 of 5" }),
+      ),
+    );
+  });
+
   it("filters by stage, favorites, tags and sorts by tempo", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({
@@ -2008,6 +2107,11 @@ describe("BoardPage", () => {
         name: "load older versions",
       }),
     ).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        noteSection.querySelector(".note-history"),
+      ),
+    );
     await user.click(
       within(noteSection).getByRole("button", { name: "preview revision 1" }),
     );
@@ -3513,11 +3617,18 @@ describe("BoardPage", () => {
       await screen.findByRole("heading", { name: "song-a.flp" });
 
       await user.click(screen.getByRole("button", { name: "tasks" }));
+      const tasksPanel = document.querySelector(
+        ".board-card__tasks",
+      ) as HTMLElement;
+      const loadAlert = within(tasksPanel).getByRole("alert");
       expect(
         await screen.findByText("the checklist could not be loaded."),
       ).toBeTruthy();
+      expect(within(tasksPanel).getByRole("alert")).toBe(loadAlert);
       await user.click(screen.getByRole("button", { name: "try again" }));
       expect(await screen.findByText("no tasks yet.")).toBeTruthy();
+      expect(within(tasksPanel).getByRole("alert")).toBe(loadAlert);
+      expect(loadAlert.textContent).toBe("");
 
       await user.type(screen.getByLabelText("new task title"), "Kept draft");
       await user.click(screen.getByRole("button", { name: "add task" }));

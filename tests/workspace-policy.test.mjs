@@ -271,6 +271,7 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
   assert.match(treatment, /--prism-face:\s*var\(--key-secondary\)/);
   assert.match(treatment, /--prism-face:\s*var\(--key-secondary-hover\)/);
   assert.match(treatment, /--prism-face:\s*var\(--key-secondary-press\)/);
+  assert.match(treatment, /--prism-face:\s*var\(--key-selected\)/);
   assert.match(treatment, /background-color:\s*var\(--key-secondary\)/);
   assert.match(treatment, /background-color:\s*var\(--key-secondary-hover\)/);
   assert.match(
@@ -309,6 +310,7 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
     "key-secondary",
     "key-secondary-hover",
     "key-secondary-press",
+    "key-selected",
     "color-focus",
   ]) {
     for (const background of ["surface", "panel", "card", "inset"]) {
@@ -321,6 +323,135 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
       );
     }
   }
+
+  // Text painted on the key fills. Secondary keys and text fields carry ink
+  // text at rest and on hover (visual-treatment sets --ink for both) and
+  // on-accent text while pressed; primary and selected keys carry on-accent
+  // text. Disabled keys keep secondary text on the disabled face; the face
+  // itself is an inactive component and exempt from boundary contrast.
+  assert.match(treatment, /background-color:\s*var\(--key-secondary-hover\)/);
+  assert.match(treatment, /color:\s*var\(--ink\);/);
+  assert.match(treatment, /color:\s*var\(--on-accent\);/);
+  assert.match(treatment, /--key-disabled/);
+  for (const [foreground, background] of [
+    ["ink", "key-secondary"],
+    ["ink", "key-secondary-hover"],
+    ["on-accent", "key-secondary-press"],
+    ["on-accent", "key-primary"],
+    ["on-accent", "key-primary-hover"],
+    ["on-accent", "key-primary-press"],
+    ["on-accent", "key-selected"],
+    ["on-accent", "action"],
+    ["secondary", "key-disabled"],
+  ]) {
+    assert.ok(
+      contrastRatio(
+        resolveColorToken(tokens, foreground),
+        resolveColorToken(tokens, background),
+      ) >= 4.5,
+      `${foreground} text on ${background} must retain AA contrast`,
+    );
+  }
+
+  // Body text on the desktop planes the treatment paints (panel sections,
+  // card records, inset columns), not only the shell surface. Stage names
+  // also appear as text, so they are locked at text contrast on those
+  // planes in addition to the 3:1 mark contrast above.
+  assert.match(treatment, /background-color:\s*var\(--panel\)/);
+  assert.match(treatment, /background-color:\s*var\(--card\)/);
+  assert.match(treatment, /background:\s*var\(--inset\)/);
+  for (const foreground of ["color-text", "color-text-muted"]) {
+    for (const background of ["panel", "card", "inset"]) {
+      assert.ok(
+        contrastRatio(
+          resolveColorToken(tokens, foreground),
+          resolveColorToken(tokens, background),
+        ) >= 4.5,
+        `${foreground} text on ${background}`,
+      );
+    }
+  }
+  for (const stage of [
+    "idea",
+    "sketch",
+    "arrangement",
+    "mix",
+    "finalized",
+    "custom",
+  ]) {
+    for (const background of ["surface", "panel", "card", "inset"]) {
+      assert.ok(
+        contrastRatio(
+          resolveColorToken(tokens, `color-stage-${stage}`),
+          resolveColorToken(tokens, background),
+        ) >= 4.5,
+        `stage text ${stage} on ${background}`,
+      );
+    }
+  }
+
+  // The original weak-boundary pairs: jump/search boundary tokens on the
+  // inset plane they sit on. In the shipped path the boundary these tokens
+  // name is carried by the key fills locked above; the token pair itself is
+  // locked here so the tokens cannot drift below boundary contrast.
+  for (const foreground of [
+    "secondary",
+    "color-border-strong",
+    "color-focus",
+  ]) {
+    assert.ok(
+      contrastRatio(
+        resolveColorToken(tokens, foreground),
+        resolveColorToken(tokens, "inset"),
+      ) >= 3,
+      `${foreground} boundary on inset`,
+    );
+  }
+
+  // Presence LEDs and scrollbar thumbs are the remaining painted state
+  // cues. The filled progress segment is locked against the card it fills;
+  // the unfilled segment is a decorative track whose value is carried by
+  // the adjacent percentage text, and the navigation tab face is identified
+  // by its high-contrast label and fin rather than its boundary against
+  // the rail, so those two boundaries are documented exemptions, not locks.
+  assert.match(styles, /background:\s*var\(--present\)/);
+  assert.match(styles, /background:\s*var\(--missing\)/);
+  assert.match(treatment, /scrollbar-color:\s*var\(--scroll-thumb\)/);
+  assert.match(
+    treatment,
+    /\.library-progress__segment--filled\s*{\s*background:\s*var\(--ink\)/,
+  );
+  for (const foreground of ["present", "missing"]) {
+    for (const background of ["surface", "panel", "card", "inset"]) {
+      assert.ok(
+        contrastRatio(
+          resolveColorToken(tokens, foreground),
+          resolveColorToken(tokens, background),
+        ) >= 3,
+        `${foreground} LED on ${background}`,
+      );
+    }
+  }
+  for (const foreground of [
+    "scroll-thumb",
+    "scroll-thumb-hover",
+    "scroll-thumb-drag",
+  ]) {
+    assert.ok(
+      contrastRatio(
+        resolveColorToken(tokens, foreground),
+        resolveColorToken(tokens, "scroll-track"),
+      ) >= 3,
+      `${foreground} on scroll-track`,
+    );
+  }
+  assert.ok(
+    contrastRatio(
+      resolveColorToken(tokens, "ink"),
+      resolveColorToken(tokens, "card"),
+    ) >= 3,
+    "filled progress segment on card",
+  );
 });
 
 test("Step 2 uses role-based typography and shared stage roles", () => {

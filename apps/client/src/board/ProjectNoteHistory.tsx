@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import type {
   BoardAdapter,
   ProjectNote,
@@ -102,6 +103,8 @@ export function ProjectNoteHistoryPanel({
   const [conflict, setConflict] = useState<RestoreConflict | null>(null);
   const [conflictLoading, setConflictLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const { prepareFocus } = useFocusAfterCommit();
+  const loadOlderButtonReference = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -125,6 +128,7 @@ export function ProjectNoteHistoryPanel({
 
   const loadOlder = async () => {
     if (loadingOlder || nextBeforeRevision === null) return;
+    const restoreFocus = prepareFocus();
     setLoadingOlder(true);
     setOlderError(false);
     try {
@@ -139,6 +143,11 @@ export function ProjectNoteHistoryPanel({
     } catch {
       setOlderError(true);
     } finally {
+      restoreFocus(
+        () =>
+          loadOlderButtonReference.current ??
+          document.getElementById(historyId),
+      );
       setLoadingOlder(false);
     }
   };
@@ -196,16 +205,26 @@ export function ProjectNoteHistoryPanel({
       aria-label="note revision history"
       className="note-history"
       id={historyId}
+      tabIndex={-1}
     >
-      <p className="note-history__status" role="status">
-        {statusMessage ?? ""}
+      <p aria-atomic="true" className="note-history__status" role="status">
+        {state === "loading" ? "loading history…" : (statusMessage ?? "")}
       </p>
-      {state === "loading" && <p role="status">loading history…</p>}
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {conflict !== null
+          ? conflict.kind === "error"
+            ? "the latest saved version could not be loaded. try again."
+            : "this note changed since this history was loaded. no restore was written."
+          : state === "error"
+            ? "the note history could not be loaded."
+            : olderError
+              ? "older versions could not be loaded. try again."
+              : restoreError
+                ? "the revision could not be restored. try again."
+                : ""}
+      </p>
       {state === "error" && (
         <>
-          <p className="library-inline-error" role="alert">
-            the note history could not be loaded.
-          </p>
           <button
             className="library-button library-button--secondary"
             type="button"
@@ -262,8 +281,9 @@ export function ProjectNoteHistoryPanel({
               </ol>
               {hasMore && (
                 <button
+                  aria-disabled={loadingOlder || undefined}
                   className="library-button library-button--secondary"
-                  disabled={loadingOlder}
+                  ref={loadOlderButtonReference}
                   type="button"
                   onClick={() => void loadOlder()}
                 >
@@ -271,11 +291,6 @@ export function ProjectNoteHistoryPanel({
                     ? "loading older versions…"
                     : "load older versions"}
                 </button>
-              )}
-              {olderError && (
-                <p className="library-inline-error" role="alert">
-                  older versions could not be loaded. try again.
-                </p>
               )}
             </>
           )}
@@ -323,19 +338,10 @@ export function ProjectNoteHistoryPanel({
               >
                 {restoring ? "restoring…" : "restore as new revision"}
               </button>
-              {restoreError && (
-                <p className="library-inline-error" role="alert">
-                  the revision could not be restored. try again.
-                </p>
-              )}
             </section>
           )}
           {conflict !== null && (
-            <div className="note-history__conflict" role="alert">
-              <p>
-                this note changed since this history was loaded. no restore was
-                written.
-              </p>
+            <div className="note-history__conflict">
               {conflict.kind === "ready" ? (
                 <>
                   <NoteStatePreview

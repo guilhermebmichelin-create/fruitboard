@@ -1152,6 +1152,82 @@ describe("ProjectDetailPage", () => {
     expect(adapter.calls.getTimeline).toBe(2);
   });
 
+  it("keeps focus on show older entries while loading and moves it to the timeline heading at the end", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+      timelinePageSize: 1,
+      timelines: {
+        "song-1": [
+          {
+            id: "event-2",
+            projectFileId: "song-1",
+            eventType: "progress_changed",
+            occurredAt: "2026-01-03T00:00:00Z",
+            actor: "local_user",
+            detail: {
+              kind: "progress_changed",
+              fromProgress: null,
+              toProgress: 40,
+            },
+            sourceId: null,
+          },
+          {
+            id: "event-1",
+            projectFileId: "song-1",
+            eventType: "stage_changed",
+            occurredAt: "2026-01-01T00:00:00Z",
+            actor: "local_user",
+            detail: {
+              kind: "stage_changed",
+              fromStageId: "ws_idea",
+              toStageId: "ws_mix",
+            },
+            sourceId: null,
+          },
+        ],
+      },
+    });
+    let releaseLoadMore = () => {};
+    const loadMoreGate = new Promise<void>((resolve) => {
+      releaseLoadMore = resolve;
+    });
+    let timelineCalls = 0;
+    const adapter = {
+      ...base,
+      getTimeline: async (...args: Parameters<typeof base.getTimeline>) => {
+        timelineCalls += 1;
+        if (timelineCalls > 1) await loadMoreGate;
+        return base.getTimeline(...args);
+      },
+    };
+    renderDetail({ boardAdapter: adapter });
+    expect(await screen.findByText("progress set to 40%")).toBeTruthy();
+    const timeline = sectionFor("timeline");
+    const timelineStatus = within(timeline).getByRole("status");
+    expect(timelineStatus.textContent).toBe("");
+    const button = within(timeline).getByRole("button", {
+      name: "show older entries",
+    });
+    button.focus();
+    await user.click(button);
+    await waitFor(() => {
+      const loading = within(timeline).getByRole("button", {
+        name: "loading…",
+      });
+      expect(loading.getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(loading);
+      expect(timelineStatus.textContent).toBe("loading older entries…");
+    });
+    releaseLoadMore();
+    expect(await screen.findByText("moved from Idea to Mix")).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        document.getElementById("project-detail-timeline-title"),
+      ),
+    );
+  });
+
   it("removes deleted journal entries from the timeline and restores them at their journal date", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [makeBoardProject({ projectFileId: "song-1" })],
