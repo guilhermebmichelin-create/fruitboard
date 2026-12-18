@@ -42,6 +42,7 @@ export function createRoutes(
           element: (
             <LibraryPage
               adapter={libraryAdapter}
+              boardAdapter={boardAdapter}
               renderContext={libraryRenderContext}
             />
           ),

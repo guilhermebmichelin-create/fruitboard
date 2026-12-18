@@ -145,10 +145,29 @@ pub struct BoardRead {
     pub truncated: bool,
 }
 
+/// Board and Library browse active projects by default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ArchiveScope {
+    #[default]
+    Active,
+    Archived,
+}
+
+impl ArchiveScope {
+    pub(crate) fn predicate(self) -> &'static str {
+        match self {
+            Self::Active => "bs.archived_at_ms IS NULL",
+            Self::Archived => "bs.archived_at_ms IS NOT NULL",
+        }
+    }
+}
+
 /// Filter values supplied by the Board. Categories compose with AND.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct BoardFilters {
+    pub archive_scope: ArchiveScope,
     pub search: String,
     pub query: String,
     pub presence: Option<String>,
@@ -1329,6 +1348,7 @@ impl Database {
     }
 
     pub fn read_board_filtered(&self, filters: &BoardFilters) -> Result<BoardRead> {
+        let archive_predicate = filters.archive_scope.predicate();
         let placeholder = "CASE WHEN ws.id IS NULL THEN \
              (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1) \
              ELSE ws.id END";
@@ -1362,7 +1382,7 @@ impl Database {
                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
                  LEFT JOIN metadata_snapshot AS ms
                         ON ms.id = pf.current_metadata_snapshot_id
-                 WHERE fl.scan_root_id IS NOT NULL {predicate}
+                 WHERE fl.scan_root_id IS NOT NULL AND {archive_predicate} {predicate}
              )
              SELECT location_id, project_file_id, scan_root_id,
                     display_name, canonical_path, relative_path, byte_size,
@@ -1420,7 +1440,7 @@ impl Database {
                             bs.workflow_stage_id,
                             (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
                             (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))
-             WHERE fl.scan_root_id IS NOT NULL {predicate}
+             WHERE fl.scan_root_id IS NOT NULL AND {archive_predicate} {predicate}
              GROUP BY stage_id
              ORDER BY stage_id"
         );
@@ -1444,6 +1464,61 @@ impl Database {
             columns,
             total_projects,
             truncated,
+        })
+    }
+
+    /// Counts attached locations in the requested scope, matching Board cards.
+    pub fn board_scope_total(&self, scope: ArchiveScope) -> Result<i64> {
+        Ok(self.connection.query_row(
+            &format!(
+                "SELECT count(*) FROM file_location AS fl
+                 LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+                 WHERE fl.scan_root_id IS NOT NULL AND {}",
+                scope.predicate()
+            ),
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Change one shared project file's archive status. Retried operations
+    /// preserve the original timestamp and do not invalidate more cursors.
+    pub fn set_project_archived(
+        &mut self,
+        project_file_id: &str,
+        archived: bool,
+        now_ms: i64,
+    ) -> Result<()> {
+        self.transaction(|transaction| {
+            Self::require_project_file(transaction, project_file_id)?;
+            let changed = if archived {
+                transaction.execute(
+                    "INSERT INTO project_board_state
+                         (project_file_id, workflow_stage_id, archived_at_ms)
+                     VALUES (?1, COALESCE(
+                         (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                         (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1)
+                     ), ?2)
+                     ON CONFLICT (project_file_id) DO UPDATE
+                     SET archived_at_ms = excluded.archived_at_ms
+                     WHERE project_board_state.archived_at_ms IS NULL",
+                    rusqlite::params![project_file_id, now_ms],
+                )?
+            } else {
+                transaction.execute(
+                    "UPDATE project_board_state SET archived_at_ms = NULL
+                     WHERE project_file_id = ?1 AND archived_at_ms IS NOT NULL",
+                    [project_file_id],
+                )?
+            };
+            if changed != 0 {
+                transaction.execute(
+                    "UPDATE project_archive_revision SET revision = revision + 1
+                     WHERE singleton = 1",
+                    [],
+                )?;
+            }
+            Ok(())
         })
     }
 

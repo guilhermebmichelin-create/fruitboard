@@ -32,6 +32,19 @@ struct GetBoardRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetProjectArchiveRequest {
+    schema_version: u64,
+    project_file_id: String,
+    archived: bool,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ProjectArchiveResponse {
+    archived: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SetProjectStageRequest {
     schema_version: u64,
     project_file_id: String,
@@ -306,9 +319,8 @@ impl BoardService {
             .read_board_filtered(filters)
             .map_err(map_storage_error)?;
         let total_projects = database
-            .read_board()
-            .map_err(map_storage_error)?
-            .total_projects;
+            .board_scope_total(filters.archive_scope)
+            .map_err(map_storage_error)?;
         let freshness = database.board_scan_freshness().map_err(map_storage_error)?;
         Ok(to_board_response(
             &stages,
@@ -906,6 +918,36 @@ pub(crate) fn handle_get_project_detail(
     })
 }
 
+pub(crate) fn handle_set_project_archived(
+    commands: &CommandRuntime,
+    board: &BoardService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectArchiveResponse> {
+    commands.execute("set_project_archived", move || {
+        let request: SetProjectArchiveRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION
+            || request.project_file_id.is_empty()
+            || request.project_file_id.len() > 128
+            || !request
+                .project_file_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        {
+            return Err(invalid_request());
+        }
+        let now_ms = i64::try_from(commands.now_millis()).map_err(|_| storage_failed())?;
+        board
+            .database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .set_project_archived(&request.project_file_id, request.archived, now_ms)
+            .map_err(map_project_detail_error)?;
+        Ok(ProjectArchiveResponse {
+            archived: request.archived,
+        })
+    })
+}
+
 pub(crate) fn handle_set_board_stage(
     commands: &CommandRuntime,
     board: &BoardService,
@@ -1196,6 +1238,59 @@ mod tests {
             ),
             logs,
         )
+    }
+
+    #[test]
+    fn archive_command_validates_the_request_and_separates_board_totals() {
+        let directory = TestDirectory::new();
+        let board = test_service(&directory);
+        let project_file_id = seed_scan(&board);
+        let (commands, _) = runtime();
+        let set_archived = |request| {
+            serde_json::to_value(handle_set_project_archived(
+                &commands,
+                &board,
+                Some(request),
+            ))
+            .unwrap()
+        };
+        for invalid in [
+            json!({"schemaVersion": 2, "projectFileId": project_file_id, "archived": true}),
+            json!({"schemaVersion": 1, "projectFileId": project_file_id}),
+            json!({"schemaVersion": 1, "projectFileId": "C:/private.flp", "archived": true}),
+            json!({"schemaVersion": 1, "projectFileId": "p".repeat(129), "archived": true}),
+        ] {
+            assert_eq!(set_archived(invalid)["error"]["code"], "invalid_request");
+        }
+        assert_eq!(
+            set_archived(json!({"schemaVersion": 1, "projectFileId": "unknown", "archived": true}))
+                ["error"]["code"],
+            "not_found"
+        );
+        let change = |archived| {
+            set_archived(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "archived": archived,
+            }))
+        };
+        let read = |scope| {
+            serde_json::to_value(handle_get_board(
+                &commands,
+                &board,
+                Some(json!({"schemaVersion": 1, "filters": {"archiveScope": scope}})),
+            ))
+            .unwrap()
+        };
+        let archived = change(true);
+        assert_eq!(archived["schemaVersion"], 1);
+        assert_eq!(archived["data"]["archived"], true);
+        assert_eq!(read("active")["data"]["totalProjects"], 0);
+        assert_eq!(read("archived")["data"]["totalProjects"], 1);
+
+        assert_eq!(change(false)["data"]["archived"], false);
+        assert_eq!(read("active")["data"]["totalProjects"], 1);
+        assert_eq!(read("archived")["data"]["totalProjects"], 0);
     }
 
     #[test]

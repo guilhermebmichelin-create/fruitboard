@@ -47,10 +47,11 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 28 (migrations 001-028; migration 027 is
+The executable schema is version 29 (migrations 001-029; migration 027 is
 file-numbered 027 because live `main` held 001-024 and open PRs #567/#566
 claimed 025/026 when PP-4 Slice 4 was prepared; migration 028 is the Phase 5
-notes slice 3 rich-formatting migration). Migration 005 is the shared Phase 2
+notes slice 3 rich-formatting migration, and migration 029 adds project archive).
+Migration 005 is the shared Phase 2
 integration boundary; its exact locator, timestamp, identity, job/run, and
 root-scoped pagination contract is documented in
 [`docs/PHASE_2_INTEGRATION_CONTRACT.md`](docs/PHASE_2_INTEGRATION_CONTRACT.md).
@@ -174,6 +175,29 @@ response also carries a freshness marker: the snapshot instant, the newest
 successful scan timestamp/generation across roots, and how many roots have a
 completed publication. The marker is database freshness, not proof that the
 filesystem still matches the committed projection.
+
+### Implemented project archive
+
+Migration 029 adds nullable `project_board_state.archived_at_ms`. A missing
+manual row or a null timestamp means active. The current identity boundary is
+`project_file_id`, so every discovered location sharing that ID changes scope
+together. A replacement assigned a new ID starts active. Archive and restore
+preserve stage, progress, disposition, tags, notes, tasks, and per-location
+presence. Creative dispositions remain independent of archive status.
+
+Board and Library query active projects by default. Their Archive views apply
+the opposite storage scope before computing Board lane counts, ranking cards,
+or selecting Library pages. Counts keep the existing location-based semantics
+within each scope. Archive changes advance a database revision in the same
+transaction. Library continuation tokens bind to the scope and revision, so
+archive and restore invalidate older pages even when the committed scan
+snapshot stays the same. Retrying a committed operation preserves its
+timestamp and the current revision.
+
+A future album track view will reflect the project's archive status.
+Album archive is a separate operation and will never cascade to projects.
+See [BW-1a, BW-1b and BW-2](docs/review/owner-decisions-20261216.md)
+and [P8-D6](docs/review/phase8-grouping-release-rules/README.md).
 
 ### Implemented ordered project tasks
 

@@ -4183,6 +4183,142 @@ fn same_scan_rename_replacement_and_surviving_aliases_are_order_independent() {
 }
 
 #[test]
+fn archive_upgrade_scopes_board_and_library_before_paging_and_preserves_manual_state() {
+    use crate::{ActivityActor, ArchiveScope, BoardFieldUpdate, BoardFilters};
+
+    let directory = TestDirectory::new();
+    let (root_id, project_id) = {
+        let mut db = Database::open_with_migrations(directory.path(), &MIGRATIONS[..28]).unwrap();
+        let root = db.add_scan_root("Projects", "C:\\Music\\Projects").unwrap();
+        db.begin_scan_session("archive-test", 1).unwrap();
+        db.enqueue_scan(&root.id, ScanKind::Manual, 2).unwrap();
+        let lease = db.lease_next_scan("archive-test", 3, 100).unwrap().unwrap();
+        publish_observations(
+            &mut db,
+            &lease,
+            4,
+            &[
+                staged_observation("a.flp", 10, 2, Some("shared")),
+                staged_observation("b.flp", 10, 2, Some("shared")),
+                staged_observation("c.flp", 20, 3, None),
+            ],
+        );
+        let rows = db.list_published_locations(&root.id).unwrap();
+        let project_id = rows[0].project_file_id.clone();
+        assert_eq!(rows[1].project_file_id, project_id);
+        assert_ne!(rows[2].project_file_id, project_id);
+        db.set_project_stage(&project_id, "ws_mix", 10, ActivityActor::LocalUser)
+            .unwrap();
+        db.set_project_progress(&project_id, Some(40), 11, ActivityActor::LocalUser)
+            .unwrap();
+        db.set_project_fields(
+            &project_id,
+            &BoardFieldUpdate {
+                disposition: Some("deprecated".into()),
+                is_favorite: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        db.set_project_tags(&project_id, &["Demo".into()]).unwrap();
+        db.set_project_note(&project_id, "Keep", "This note", 0, 12)
+            .unwrap();
+        db.add_project_task(&project_id, "Mix it", "", None, 13)
+            .unwrap();
+        (root.id, project_id)
+    };
+
+    let mut db = Database::open(directory.path()).unwrap();
+    assert_eq!(db.schema_version().unwrap(), MIGRATIONS.len());
+    assert_eq!(
+        fs::read_dir(directory.path().join("storage/backups"))
+            .unwrap()
+            .count(),
+        1
+    );
+    let board = db.read_board().unwrap();
+    let note = db.get_project_note(&project_id).unwrap();
+    let tasks = db.list_project_tasks(&project_id).unwrap();
+    assert_eq!(board.total_projects, 3);
+    let archived_filters = BoardFilters {
+        archive_scope: ArchiveScope::Archived,
+        ..Default::default()
+    };
+    assert_eq!(db.board_scope_total(ArchiveScope::Archived).unwrap(), 0);
+
+    let first_query = LibraryQuery {
+        scan_root_id: root_id,
+        page_size: 1,
+        cursor: None,
+        snapshot: None,
+    };
+    let first = db.query_library(&first_query).unwrap();
+    let next_query = LibraryQuery {
+        cursor: first.next_cursor,
+        snapshot: Some(first.snapshot),
+        ..first_query.clone()
+    };
+    let archived_view = LibraryView {
+        archive_scope: ArchiveScope::Archived,
+        ..Default::default()
+    };
+    assert!(matches!(
+        db.browse_library(&next_query, &archived_view),
+        Err(StorageError::InvalidCursor)
+    ));
+
+    db.set_project_archived(&project_id, true, 20).unwrap();
+    assert!(matches!(
+        db.query_library(&next_query),
+        Err(StorageError::StaleCursor)
+    ));
+    let active = db.query_library(&first_query).unwrap();
+    assert_eq!(active.locations[0].relative_path, "c.flp");
+    assert!(!active.has_more);
+    assert_eq!(db.read_board().unwrap().total_projects, 1);
+
+    let archived = db.browse_library(&first_query, &archived_view).unwrap();
+    assert_eq!(archived.locations[0].relative_path, "a.flp");
+    assert!(archived.has_more);
+    let archive_next = LibraryQuery {
+        cursor: archived.next_cursor,
+        snapshot: Some(archived.snapshot),
+        ..first_query
+    };
+    db.set_project_archived(&project_id, true, 21).unwrap();
+    let recorded: i64 = db
+        .connection
+        .query_row(
+            "SELECT archived_at_ms FROM project_board_state WHERE project_file_id = ?1",
+            [&project_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(recorded, 20);
+    assert_eq!(
+        db.browse_library(&archive_next, &archived_view)
+            .unwrap()
+            .locations[0]
+            .relative_path,
+        "b.flp",
+    );
+    let archived_board = db.read_board_filtered(&archived_filters).unwrap();
+    assert_eq!(archived_board.total_projects, 2);
+    assert_eq!(archived_board.columns[0].stage_id, "ws_mix");
+    assert_eq!(archived_board.columns[0].total_count, 2);
+    assert_eq!(db.board_scope_total(ArchiveScope::Archived).unwrap(), 2);
+
+    db.set_project_archived(&project_id, false, 22).unwrap();
+    assert!(matches!(
+        db.browse_library(&archive_next, &archived_view),
+        Err(StorageError::StaleCursor)
+    ));
+    assert_eq!(db.read_board().unwrap(), board);
+    assert_eq!(db.get_project_note(&project_id).unwrap(), note);
+    assert_eq!(db.list_project_tasks(&project_id).unwrap(), tasks);
+}
+
+#[test]
 fn library_view_filters_and_sorts_before_paging() {
     let directory = TestDirectory::new();
     let mut db = Database::open(directory.path()).unwrap();

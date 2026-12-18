@@ -1,3 +1,4 @@
+import { useProjectArchive } from "./useProjectArchive";
 import {
   useEffect,
   useLayoutEffect,
@@ -143,8 +144,53 @@ export function BoardPage({
 }: {
   readonly adapter: BoardAdapter | undefined;
 }) {
+  const shell = useShellSession();
+  const [archived, setArchived] = useState(
+    shell?.session.board?.filters?.archiveScope === "archived",
+  );
+  const archive = useProjectArchive(adapter);
+  const scopeButton = useRef<HTMLButtonElement>(null);
+  const { prepareFocus } = useFocusAfterCommit();
+  const [notice, setNotice] = useState("");
   if (adapter === undefined) return <BoardDisabled />;
-  return <ConnectedBoardPage adapter={adapter} />;
+  return (
+    <>
+      <button
+        aria-disabled={archive.pending}
+        aria-pressed={archived}
+        className="library-button library-button--secondary"
+        ref={scopeButton}
+        type="button"
+        onClick={() => {
+          if (archive.pending) return;
+          setNotice("");
+          setArchived((current) => !current);
+        }}
+      >
+        Archive
+      </button>
+      <p className="library-visually-hidden" role="status">
+        {notice}
+      </p>
+      {archive.error !== null && <p role="alert">{archive.error}</p>}
+      <ConnectedBoardPage
+        adapter={adapter}
+        archived={archived}
+        archivePending={archive.pending}
+        key={String(archived)}
+        onArchive={async (project) => {
+          const focus = prepareFocus();
+          setNotice("");
+          if (!(await archive.setArchived(project.projectFileId, !archived))) {
+            return false;
+          }
+          focus(() => scopeButton.current);
+          setNotice(archived ? "Project restored." : "Project archived.");
+          return true;
+        }}
+      />
+    </>
+  );
 }
 
 function getAdapterErrorCode(error: unknown): string {
@@ -212,7 +258,17 @@ function parseTagDraft(draft: string): readonly string[] {
     .filter((tag) => tag.length > 0);
 }
 
-function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
+function ConnectedBoardPage({
+  adapter,
+  archived,
+  archivePending,
+  onArchive,
+}: {
+  readonly adapter: BoardAdapter;
+  readonly archived: boolean;
+  readonly archivePending: boolean;
+  readonly onArchive: (project: BoardProject) => Promise<boolean>;
+}) {
   const shell = useShellSession();
   const shellSession = shell?.session ?? null;
   const navigation = shell?.navigation ?? null;
@@ -285,13 +341,22 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const filters: BoardFilters = useMemo(
     () => ({
       ...extraFilters,
+      archiveScope: archived ? "archived" : undefined,
       search: searchDraft,
       presence,
       stageId: stageFilter,
       favoritesOnly,
       tags: parseTagDraft(tagDraft),
     }),
-    [extraFilters, searchDraft, presence, stageFilter, favoritesOnly, tagDraft],
+    [
+      extraFilters,
+      archived,
+      searchDraft,
+      presence,
+      stageFilter,
+      favoritesOnly,
+      tagDraft,
+    ],
   );
 
   useEffect(() => {
@@ -1138,7 +1203,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       >
         <div aria-hidden="true" className="board-state-panel__frame" />
         <h2 className="library-visually-hidden">production board</h2>
-        <h2 id="board-loading-title">loading your board</h2>
+        <h2 id="board-loading-title">
+          {archived ? "Loading Archive" : "loading your board"}
+        </h2>
         <p role="status">reading stages and projects…</p>
       </section>
     );
@@ -1190,18 +1257,20 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       >
         <h2 className="library-visually-hidden">production board</h2>
         <h2 id="board-empty-title" tabIndex={-1}>
-          no projects on the board yet
+          {archived ? "No archived projects" : "no projects on the board yet"}
         </h2>
-        <p>
-          add and scan a folder.
-          {ideaStage !== undefined && (
-            <>
-              {" "}
-              new projects start in{" "}
-              <bdi>{displayBoardStageName(ideaStage)}</bdi>.
-            </>
-          )}
-        </p>
+        {!archived && (
+          <p>
+            add and scan a folder.
+            {ideaStage !== undefined && (
+              <>
+                {" "}
+                new projects start in{" "}
+                <bdi>{displayBoardStageName(ideaStage)}</bdi>.
+              </>
+            )}
+          </p>
+        )}
         <BoardFreshnessLine
           data={boardState.data}
           refreshing={boardState.refreshing}
@@ -1268,10 +1337,10 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         <header className="library-index-heading">
           <h2
             id="board-title"
-            className="library-visually-hidden"
+            className={archived ? undefined : "library-visually-hidden"}
             tabIndex={-1}
           >
-            production board
+            {archived ? "Archived projects" : "production board"}
           </h2>
         </header>
         <div className="library-controls board-controls">
@@ -1493,12 +1562,12 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                 {matchCount} {matchCount === 1 ? "match" : "matches"}
                 {" · "}
                 {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
-                on the board
+                {archived ? "in Archive" : "on the board"}
               </>
             ) : (
               <>
                 {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
-                on the board
+                {archived ? "in Archive" : "on the board"}
                 {boardState.data.truncated
                   ? ` · ${cardLimit} per stage on load`
                   : ""}
@@ -1545,7 +1614,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
               ? `no matches for “${searchDraft.trim()}”. `
               : ""}
             try another filter. {totalProjects}{" "}
-            {totalProjects === 1 ? "project" : "projects"} on the board.
+            {totalProjects === 1 ? "project" : "projects"}{" "}
+            {archived ? "in Archive." : "on the board."}
           </p>
           <button
             className="library-button library-button--secondary"
@@ -1683,6 +1753,16 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
                             void updateFields(project, patch)
                           }
                           onTags={(tags) => void updateTags(project, tags)}
+                          archived={archived}
+                          archivePending={archivePending}
+                          onArchive={() => {
+                            void onArchive(project).then((changed) => {
+                              if (changed) {
+                                setBoardState({ kind: "loading" });
+                                setAttempt((count) => count + 1);
+                              }
+                            });
+                          }}
                           adapter={adapter}
                         />
                       ))}
@@ -1854,7 +1934,13 @@ function BoardCard({
   onSaveProgress,
   onFields,
   onTags,
+  archived,
+  archivePending,
+  onArchive,
 }: {
+  readonly archived: boolean;
+  readonly archivePending: boolean;
+  readonly onArchive: () => void;
   readonly project: BoardProject;
   readonly stages: readonly BoardStage[];
   readonly stageNameOf: (stageId: string) => string;
@@ -2242,6 +2328,15 @@ function BoardCard({
             </Link>
           </>
         )}
+        <button
+          aria-label={`${archived ? "Restore project" : "Archive project"} ${project.fileName}`}
+          className="library-button library-button--secondary board-card__action"
+          disabled={pending || archivePending}
+          onClick={onArchive}
+          type="button"
+        >
+          {archived ? "Restore project" : "Archive project"}
+        </button>
         <button
           aria-controls={noteOpen ? notePanelId : undefined}
           aria-expanded={noteOpen}

@@ -9,13 +9,13 @@ use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
 use foundation::activity::{TimelineResponse, TimelineService, handle_get_project_timeline};
 use foundation::board::{
-    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectDetailResponse,
-    ProjectNoteHistoryResponse, ProjectNoteResponse, handle_create_board_stage,
-    handle_delete_board_stage, handle_get_board, handle_get_project_detail,
-    handle_get_project_note, handle_get_project_note_history, handle_rename_board_stage,
-    handle_reorder_board_stages, handle_restore_project_note_revision, handle_set_board_fields,
-    handle_set_board_progress, handle_set_board_stage, handle_set_board_tags,
-    handle_set_project_note,
+    BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectArchiveResponse,
+    ProjectDetailResponse, ProjectNoteHistoryResponse, ProjectNoteResponse,
+    handle_create_board_stage, handle_delete_board_stage, handle_get_board,
+    handle_get_project_detail, handle_get_project_note, handle_get_project_note_history,
+    handle_rename_board_stage, handle_reorder_board_stages, handle_restore_project_note_revision,
+    handle_set_board_fields, handle_set_board_progress, handle_set_board_stage,
+    handle_set_board_tags, handle_set_project_archived, handle_set_project_note,
 };
 use foundation::journal::{
     JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
@@ -1100,6 +1100,14 @@ fn get_project_timeline(
 }
 
 #[tauri::command]
+fn set_project_archived(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectArchiveResponse> {
+    handle_set_project_archived(&state.commands, &state.board, request)
+}
+
+#[tauri::command]
 fn get_board(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1508,6 +1516,7 @@ pub fn run() -> tauri::Result<()> {
             stop_export_playback_session,
             get_scan_console_state,
             get_board,
+            set_project_archived,
             get_project_detail,
             set_board_stage,
             set_board_progress,

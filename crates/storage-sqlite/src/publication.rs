@@ -275,6 +275,8 @@ pub struct ScanRootPublication {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryCursor {
+    pub archive_revision: i64,
+    pub archive_scope: crate::ArchiveScope,
     pub scan_root_id: String,
     pub snapshot: LibrarySnapshot,
     pub locator_key: String,
@@ -305,6 +307,8 @@ pub enum LibrarySort {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct LibraryView {
+    #[serde(default, skip_serializing_if = "is_active_scope")]
+    pub archive_scope: crate::ArchiveScope,
     pub search: String,
     pub presence: Option<FilePresence>,
     pub sort: LibrarySort,
@@ -314,6 +318,10 @@ pub struct LibraryView {
     pub created_from: Option<String>,
     #[serde(default)]
     pub created_to: Option<String>,
+}
+
+fn is_active_scope(scope: &crate::ArchiveScope) -> bool {
+    *scope == crate::ArchiveScope::Active
 }
 
 pub(crate) fn register_library_functions(
@@ -2011,6 +2019,7 @@ impl Database {
         if let Some(cursor) = query.cursor.as_ref()
             && (!valid_cursor(cursor)
                 || cursor.scan_root_id != query.scan_root_id
+                || cursor.archive_scope != view.archive_scope
                 || query.snapshot.as_ref() != Some(&cursor.snapshot))
         {
             return Err(StorageError::InvalidCursor);
@@ -2039,14 +2048,32 @@ impl Database {
             return Err(StorageError::StaleCursor);
         }
 
+        let archive_revision: i64 = transaction.query_row(
+            "SELECT revision FROM project_archive_revision WHERE singleton = 1",
+            [],
+            |row| row.get(0),
+        )?;
+        if query
+            .cursor
+            .as_ref()
+            .is_some_and(|cursor| cursor.archive_revision != archive_revision)
+        {
+            return Err(StorageError::StaleCursor);
+        }
+
+        let archive_predicate = view.archive_scope.predicate();
         let cursor_id = query
             .cursor
             .as_ref()
             .map(|cursor| cursor.location_id.as_str());
         if let Some(cursor) = query.cursor.as_ref() {
             let exists: i64 = transaction.query_row(
-                "SELECT count(*) FROM file_location
-                 WHERE scan_root_id = ?1 AND locator_key = ?2 AND id = ?3",
+                &format!(
+                    "SELECT count(*) FROM file_location AS fl
+                     LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
+                     WHERE fl.scan_root_id = ?1 AND fl.locator_key = ?2 AND fl.id = ?3
+                       AND {archive_predicate}"
+                ),
                 params![
                     &query.scan_root_id,
                     &cursor.locator_key,
@@ -2147,6 +2174,7 @@ impl Database {
                AND (?3 = '' OR instr(fb_search_path(file_location.relative_path), ?3) > 0)
                AND (?4 IS NULL OR ({key}, file_location.id) {comparison}
                     (SELECT {key}, id FROM file_location WHERE id = ?4))
+               AND {archive_predicate}
                {numbered_predicate}
              ORDER BY {key} {direction}, file_location.id {direction}
              LIMIT ?5"
@@ -2163,6 +2191,8 @@ impl Database {
             locations.pop();
         }
         let next_cursor = locations.last().map(|location| LibraryCursor {
+            archive_revision,
+            archive_scope: view.archive_scope,
             scan_root_id: query.scan_root_id.clone(),
             snapshot: snapshot.clone(),
             locator_key: location.locator_key.clone(),

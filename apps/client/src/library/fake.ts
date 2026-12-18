@@ -32,6 +32,9 @@ import {
 import { applyBoardFilters, type BoardProject } from "../board/contracts";
 
 export interface FakeLibraryAdapterOptions {
+  readonly projectArchive?: ReturnType<
+    typeof import("../board/fake").createFakeProjectArchive
+  >;
   readonly inventoryDisabled?: boolean;
   readonly inventoryArtifacts?: readonly InventoryArtifact[];
   readonly inventoryClasses?: readonly InventoryClass[];
@@ -197,6 +200,7 @@ const cloneStatus = (status: ScanStatus): ScanStatus => ({
 });
 
 interface FakeCursorPayload {
+  readonly archiveRevision: number;
   readonly viewKey?: string;
   readonly v: 1;
   readonly rootId: string;
@@ -240,6 +244,7 @@ const decodeCursor = (
   currentSnapshotId: string,
   cursor: string,
   viewKey: string,
+  archiveRevision: number,
 ): number => {
   let payload: unknown;
   try {
@@ -274,7 +279,10 @@ const decodeCursor = (
   }
   if (typed.viewKey !== viewKey || typed.rootId !== rootId)
     throw new LibraryAdapterError("invalid_cursor");
-  if (typed.snapshotId !== currentSnapshotId) {
+  if (
+    typed.snapshotId !== currentSnapshotId ||
+    typed.archiveRevision !== archiveRevision
+  ) {
     throw new LibraryAdapterError("stale_cursor");
   }
   return typed.index;
@@ -679,13 +687,28 @@ export function createFakeLibraryScanAdapter(
       calls.pageRequests.push({ ...request });
       if (pageErrorCode !== null) throw new LibraryAdapterError(pageErrorCode);
       const view = request.view ?? DEFAULT_LIBRARY_VIEW;
-      const records = browseRecords(getRootRecords(request.rootId), view);
+      const archived = view.archiveScope === "archived";
+      const records = browseRecords(
+        getRootRecords(request.rootId).filter(
+          (record) =>
+            (options.projectArchive?.has(record.projectFileId ?? "") ??
+              false) === archived,
+        ),
+        view,
+      );
       const viewKey = encodeURIComponent(JSON.stringify(view));
+      const archiveRevision = options.projectArchive?.revision ?? 0;
       const snapshotId = snapshotIdFor(request.rootId);
       const start =
         request.cursor === null
           ? 0
-          : decodeCursor(request.rootId, snapshotId, request.cursor, viewKey);
+          : decodeCursor(
+              request.rootId,
+              snapshotId,
+              request.cursor,
+              viewKey,
+              archiveRevision,
+            );
       const limit = Math.min(clampPageLimit(request.limit), pageLimit);
       const pageRecords = records.slice(start, start + limit);
       const nextIndex = start + pageRecords.length;
@@ -698,6 +721,7 @@ export function createFakeLibraryScanAdapter(
           nextIndex < records.length && last !== undefined
             ? encodeCursor({
                 v: 1,
+                archiveRevision,
                 rootId: request.rootId,
                 snapshotId,
                 index: nextIndex,

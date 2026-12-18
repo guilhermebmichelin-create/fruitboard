@@ -1,5 +1,5 @@
 import type { ScanRoot, ScanRootAvailability } from "../platform/contracts";
-import type { BoardFilters } from "../board/contracts";
+import type { ArchiveScope, BoardFilters } from "../board/contracts";
 
 /**
  * Per-root Library/scan seam used by the fake-adapter review harness.
@@ -361,6 +361,7 @@ export type LibrarySort =
   | "createdNewest"
   | "createdOldest";
 export interface LibraryView {
+  readonly archiveScope?: ArchiveScope | undefined;
   readonly search: string;
   readonly presence: LibraryFilePresence | null;
   readonly sort: LibrarySort;
