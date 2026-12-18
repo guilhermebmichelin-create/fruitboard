@@ -394,7 +394,11 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
   // inset plane they sit on. In the shipped path the boundary these tokens
   // name is carried by the key fills locked above; the token pair itself is
   // locked here so the tokens cannot drift below boundary contrast.
-  for (const foreground of ["secondary", "color-border-strong", "color-focus"]) {
+  for (const foreground of [
+    "secondary",
+    "color-border-strong",
+    "color-focus",
+  ]) {
     assert.ok(
       contrastRatio(
         resolveColorToken(tokens, foreground),

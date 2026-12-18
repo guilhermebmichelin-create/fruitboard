@@ -1364,8 +1364,7 @@ describe("BoardPage", () => {
     });
     const adapter: BoardAdapter = {
       ...base,
-      setFields: () =>
-        Promise.reject(new LibraryAdapterError("unavailable")),
+      setFields: () => Promise.reject(new LibraryAdapterError("unavailable")),
     };
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Song A.flp" });

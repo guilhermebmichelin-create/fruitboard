@@ -1436,11 +1436,7 @@ function ConnectedBoardPage({
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {announcement}
       </p>
-      <p
-        aria-atomic="true"
-        className="library-inline-error"
-        role="alert"
-      >
+      <p aria-atomic="true" className="library-inline-error" role="alert">
         {actionError ?? ""}
       </p>
       <p
@@ -2824,8 +2820,7 @@ function ProjectNoteEditor({
       <p aria-atomic="true" aria-live="polite" role="status">
         {restoredDraftNotice && savedNote !== null
           ? `your unsaved draft is still here. the restored note is saved as revision ${savedNote.revisionNumber}.`
-          : (savedMessage ??
-            (loadState === "loading" ? "loading note…" : ""))}
+          : (savedMessage ?? (loadState === "loading" ? "loading note…" : ""))}
       </p>
       <p aria-atomic="true" className="library-inline-error" role="alert">
         {saveConflict !== null
@@ -4098,11 +4093,7 @@ function JournalHistoryView({
       <p aria-atomic="true" aria-live="polite" role="status">
         {state === "loading" ? "loading history…" : ""}
       </p>
-      <p
-        aria-atomic="true"
-        className="library-inline-error"
-        role="alert"
-      >
+      <p aria-atomic="true" className="library-inline-error" role="alert">
         {state === "error" ? "the history could not be loaded." : ""}
       </p>
       {state === "error" && (

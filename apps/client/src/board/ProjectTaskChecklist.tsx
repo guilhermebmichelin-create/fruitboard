@@ -301,9 +301,7 @@ export function ProjectTaskChecklist({
   return (
     <>
       <p aria-atomic="true" aria-live="polite" role="status">
-        {loadState === "loading"
-          ? "loading tasks…"
-          : (statusMessage ?? "")}
+        {loadState === "loading" ? "loading tasks…" : (statusMessage ?? "")}
       </p>
       <p aria-atomic="true" className="library-inline-error" role="alert">
         {loadState === "error"

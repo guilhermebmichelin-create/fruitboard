@@ -32,9 +32,9 @@ export function TimelineSection({
   const { prepareFocus } = useFocusAfterCommit();
   const toggleButtonReference = useRef<HTMLButtonElement>(null);
   const loadMoreButtonReference = useRef<HTMLButtonElement>(null);
-  const loadMoreRestoreFocus = useRef<ReturnType<
-    typeof prepareFocus
-  > | null>(null);
+  const loadMoreRestoreFocus = useRef<ReturnType<typeof prepareFocus> | null>(
+    null,
+  );
   const wasLoadingMore = useRef(false);
   useLayoutEffect(() => {
     const loadingMore = state.kind === "ready" && state.loadingMore;
@@ -42,9 +42,7 @@ export function TimelineSection({
       const restoreFocus = loadMoreRestoreFocus.current;
       loadMoreRestoreFocus.current = null;
       restoreFocus?.(
-        () =>
-          loadMoreButtonReference.current ??
-          toggleButtonReference.current,
+        () => loadMoreButtonReference.current ?? toggleButtonReference.current,
       );
     }
     wasLoadingMore.current = loadingMore;

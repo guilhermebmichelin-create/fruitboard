@@ -1690,14 +1690,10 @@ function DependenciesSection({
       title="dependencies"
     >
       <p aria-atomic="true" aria-live="polite" role="status">
-        {sectionState.kind === "loading"
-          ? "loading saved dependencies…"
-          : ""}
+        {sectionState.kind === "loading" ? "loading saved dependencies…" : ""}
       </p>
       <p aria-atomic="true" role="alert">
-        {sectionState.kind === "error"
-          ? "dependencies could not be read."
-          : ""}
+        {sectionState.kind === "error" ? "dependencies could not be read." : ""}
       </p>
       {sectionState.kind === "error" && (
         <>
@@ -1881,9 +1877,9 @@ function ProjectTimelineSection({
   const timeline = usePagedTimeline(boardAdapter, project.projectFileId, true);
   const { prepareFocus } = useFocusAfterCommit();
   const loadMoreButtonReference = useRef<HTMLButtonElement>(null);
-  const loadMoreRestoreFocus = useRef<ReturnType<
-    typeof prepareFocus
-  > | null>(null);
+  const loadMoreRestoreFocus = useRef<ReturnType<typeof prepareFocus> | null>(
+    null,
+  );
   const wasLoadingMore = useRef(false);
   useLayoutEffect(() => {
     const loadingMore =
@@ -1891,9 +1887,10 @@ function ProjectTimelineSection({
     if (!loadingMore && wasLoadingMore.current) {
       const restoreFocus = loadMoreRestoreFocus.current;
       loadMoreRestoreFocus.current = null;
-      restoreFocus?.(() =>
-        loadMoreButtonReference.current ??
-        document.getElementById("project-detail-timeline-title"),
+      restoreFocus?.(
+        () =>
+          loadMoreButtonReference.current ??
+          document.getElementById("project-detail-timeline-title"),
       );
     }
     wasLoadingMore.current = loadingMore;

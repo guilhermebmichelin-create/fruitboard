@@ -207,20 +207,10 @@ export function ProjectNoteHistoryPanel({
       id={historyId}
       tabIndex={-1}
     >
-      <p
-        aria-atomic="true"
-        className="note-history__status"
-        role="status"
-      >
-        {state === "loading"
-          ? "loading history…"
-          : (statusMessage ?? "")}
+      <p aria-atomic="true" className="note-history__status" role="status">
+        {state === "loading" ? "loading history…" : (statusMessage ?? "")}
       </p>
-      <p
-        aria-atomic="true"
-        className="library-inline-error"
-        role="alert"
-      >
+      <p aria-atomic="true" className="library-inline-error" role="alert">
         {conflict !== null
           ? conflict.kind === "error"
             ? "the latest saved version could not be loaded. try again."
@@ -302,7 +292,6 @@ export function ProjectNoteHistoryPanel({
                     : "load older versions"}
                 </button>
               )}
-
             </>
           )}
           {selectedRevision !== null && (
@@ -349,7 +338,6 @@ export function ProjectNoteHistoryPanel({
               >
                 {restoring ? "restoring…" : "restore as new revision"}
               </button>
-
             </section>
           )}
           {conflict !== null && (

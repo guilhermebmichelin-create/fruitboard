@@ -1195,9 +1195,7 @@ describe("ProjectDetailPage", () => {
     let timelineCalls = 0;
     const adapter = {
       ...base,
-      getTimeline: async (
-        ...args: Parameters<typeof base.getTimeline>
-      ) => {
+      getTimeline: async (...args: Parameters<typeof base.getTimeline>) => {
         timelineCalls += 1;
         if (timelineCalls > 1) await loadMoreGate;
         return base.getTimeline(...args);

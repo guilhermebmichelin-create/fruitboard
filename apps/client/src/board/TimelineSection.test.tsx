@@ -262,9 +262,7 @@ describe("TimelineSection", () => {
     let timelineCalls = 0;
     const reader = {
       ...adapter,
-      getTimeline: async (
-        ...args: Parameters<typeof adapter.getTimeline>
-      ) => {
+      getTimeline: async (...args: Parameters<typeof adapter.getTimeline>) => {
         timelineCalls += 1;
         if (timelineCalls > 1) await loadMoreGate;
         return adapter.getTimeline(...args);

@@ -1259,11 +1259,7 @@ export function ExportAssociationsPanel({
               ? actionState.message
               : ""}
       </p>
-      <p
-        aria-atomic="true"
-        className="library-inline-error"
-        role="alert"
-      >
+      <p aria-atomic="true" className="library-inline-error" role="alert">
         {actionError ??
           (state.kind === "error"
             ? "Export associations could not be read. Try again."
@@ -1544,8 +1540,7 @@ export function ExportAssociationsPanel({
                     ? "Loading export candidates..."
                     : pickerState.kind === "offline"
                       ? "Export candidates are offline or unavailable in this build. Saved decisions were not changed."
-                      : pickerState.kind === "ready" &&
-                          pickerState.loadingMore
+                      : pickerState.kind === "ready" && pickerState.loadingMore
                         ? "Loading more candidates..."
                         : ""}
                 </p>
@@ -1556,8 +1551,7 @@ export function ExportAssociationsPanel({
                 >
                   {pickerState.kind === "error"
                     ? "Export candidates could not be read. Try again."
-                    : pickerState.kind === "ready" &&
-                        pickerState.loadMoreError
+                    : pickerState.kind === "ready" && pickerState.loadMoreError
                       ? "More export candidates could not be loaded. Try again."
                       : ""}
                 </p>
