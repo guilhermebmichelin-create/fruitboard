@@ -231,7 +231,7 @@ export function ScanRootsManager({
       if (mounted.current) {
         setActionState({
           kind: "error",
-          message: "Fruitboard could not save that setting. try again.",
+          message: "Fruitboard could not save the enabled setting. try again.",
         });
       }
       restoreFocus(() => button);
@@ -256,7 +256,8 @@ export function ScanRootsManager({
       if (mounted.current) {
         setActionState({
           kind: "error",
-          message: "Fruitboard could not save that setting. try again.",
+          message:
+            "Fruitboard could not save the audio playback setting. try again.",
         });
       }
       restoreFocus(() => button);

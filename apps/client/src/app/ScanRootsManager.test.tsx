@@ -566,10 +566,61 @@ describe("ScanRootsManager", () => {
           return alert;
         })
       ).textContent,
-    ).toContain("could not save that setting");
+    ).toContain("Fruitboard could not save the enabled setting. try again.");
     expect(
       screen.getByRole("checkbox", { name: "Projects enabled" }),
     ).toHaveProperty("checked", true);
+  });
+
+  it("keeps a disabled folder disabled when enabling fails", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    const [root] = await platform.listScanRoots();
+    await platform.setScanRootEnabled(root!.id, false);
+    const setEnabled = vi
+      .spyOn(platform, "setScanRootEnabled")
+      .mockRejectedValue(new PlatformError("unavailable"));
+    render(<ScanRootsManager platform={platform} />);
+
+    const toggle = await screen.findByRole("checkbox", {
+      name: "Projects enabled",
+    });
+    expect(toggle).toHaveProperty("checked", false);
+    await user.click(toggle);
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Fruitboard could not save the enabled setting. try again.",
+      ),
+    );
+    expect(setEnabled).toHaveBeenCalledExactlyOnceWith(root!.id, true);
+    expect(toggle).toHaveProperty("checked", false);
+  });
+
+  it("keeps audio playback unchanged when saving fails", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    const [root] = await platform.listScanRoots();
+    const grant = vi
+      .spyOn(platform, "grantScanRootMediaRead")
+      .mockRejectedValue(new PlatformError("unavailable"));
+    render(<ScanRootsManager platform={platform} />);
+
+    const toggle = await screen.findByRole("checkbox", {
+      name: "Projects audio playback allowed",
+    });
+    expect(toggle).toHaveProperty("checked", false);
+    await user.click(toggle);
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Fruitboard could not save the audio playback setting. try again.",
+      ),
+    );
+    expect(grant).toHaveBeenCalledExactlyOnceWith(root!.id);
+    expect(toggle).toHaveProperty("checked", false);
   });
 
   it("focuses the editor on rename and restores focus on save and cancel", async () => {
@@ -891,7 +942,9 @@ describe("ScanRootsManager", () => {
       await pending;
     });
     await waitFor(() =>
-      expect(alert.textContent).toContain("could not save that setting"),
+      expect(alert.textContent).toContain(
+        "Fruitboard could not save the enabled setting. try again.",
+      ),
     );
     expect(document.activeElement).toBe(focused);
     expect(screen.getByRole("alert")).toBe(alert);
