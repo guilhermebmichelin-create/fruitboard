@@ -1,0 +1,1140 @@
+﻿{
+    "metadata":  {
+                     "view":  "board",
+                     "viewportCss":  "400x844",
+                     "sourceCommit":  "2076cef3e72d6f510fc553b6856ce2e11e3c6680",
+                     "capturedAtUtc":  "2026-12-18T01:50:43.2277228Z",
+                     "tabCount":  30,
+                     "keyboardInput":  "Win32 user32.dll keybd_event VK_TAB"
+                 },
+    "initialActive":  {
+                          "instrumented":  true,
+                          "initial":  {
+                                          "tag":  "H1",
+                                          "text":  "board",
+                                          "id":  "page-title",
+                                          "tabIndex":  -1
+                                      }
+                      },
+    "uiaFocusAfterEachTab":  [
+                                 {
+                                     "step":  1,
+                                     "name":  "find a project",
+                                     "controlType":  "ControlType.Edit",
+                                     "automationId":  "board-search",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  388,
+                                                    "width":  367,
+                                                    "height":  54,
+                                                    "x":  767
+                                                }
+                                 },
+                                 {
+                                     "step":  2,
+                                     "name":  "file status",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "board-presence",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  483,
+                                                    "width":  367,
+                                                    "height":  53,
+                                                    "x":  767
+                                                }
+                                 },
+                                 {
+                                     "step":  3,
+                                     "name":  "stage",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "board-stage-filter",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  578,
+                                                    "width":  367,
+                                                    "height":  53,
+                                                    "x":  767
+                                                }
+                                 },
+                                 {
+                                     "step":  4,
+                                     "name":  "filter tags",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "board-tag-filter",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  672,
+                                                    "width":  367,
+                                                    "height":  54,
+                                                    "x":  767
+                                                }
+                                 },
+                                 {
+                                     "step":  5,
+                                     "name":  "sort by",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "board-sort",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  767,
+                                                    "width":  367,
+                                                    "height":  54,
+                                                    "x":  767
+                                                }
+                                 },
+                                 {
+                                     "step":  6,
+                                     "name":  "direction",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "board-direction",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  820,
+                                                    "width":  367,
+                                                    "height":  53,
+                                                    "x":  767
+                                                }
+                                 },
+                                 {
+                                     "step":  7,
+                                     "name":  "favorites only",
+                                     "controlType":  "ControlType.CheckBox",
+                                     "automationId":  "board-favorites-only",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  513,
+                                                    "width":  17,
+                                                    "height":  18,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  8,
+                                     "name":  "Idea",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  752,
+                                                    "width":  63,
+                                                    "height":  51,
+                                                    "x":  752
+                                                }
+                                 },
+                                 {
+                                     "step":  9,
+                                     "name":  "Sketch",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  752,
+                                                    "width":  84,
+                                                    "height":  51,
+                                                    "x":  824
+                                                }
+                                 },
+                                 {
+                                     "step":  10,
+                                     "name":  "Arrangement",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  752,
+                                                    "width":  132,
+                                                    "height":  51,
+                                                    "x":  917
+                                                }
+                                 },
+                                 {
+                                     "step":  11,
+                                     "name":  "Mix",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  752,
+                                                    "width":  58,
+                                                    "height":  51,
+                                                    "x":  1058
+                                                }
+                                 },
+                                 {
+                                     "step":  12,
+                                     "name":  "Finalized",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  812,
+                                                    "width":  100,
+                                                    "height":  51,
+                                                    "x":  752
+                                                }
+                                 },
+                                 {
+                                     "step":  13,
+                                     "name":  "rate 1 of 5",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  507,
+                                                    "width":  30,
+                                                    "height":  31,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  14,
+                                     "name":  "rate 2 of 5",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  507,
+                                                    "width":  30,
+                                                    "height":  31,
+                                                    "x":  807
+                                                }
+                                 },
+                                 {
+                                     "step":  15,
+                                     "name":  "rate 3 of 5",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  507,
+                                                    "width":  30,
+                                                    "height":  31,
+                                                    "x":  842
+                                                }
+                                 },
+                                 {
+                                     "step":  16,
+                                     "name":  "rate 4 of 5",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  507,
+                                                    "width":  30,
+                                                    "height":  31,
+                                                    "x":  877
+                                                }
+                                 },
+                                 {
+                                     "step":  17,
+                                     "name":  "rate 5 of 5",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  507,
+                                                    "width":  30,
+                                                    "height":  31,
+                                                    "x":  912
+                                                }
+                                 },
+                                 {
+                                     "step":  18,
+                                     "name":  "priority for DS10 Sample.flp",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  578,
+                                                    "width":  357,
+                                                    "height":  23,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  19,
+                                     "name":  "disposition for DS10 Sample.flp",
+                                     "controlType":  "ControlType.ComboBox",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  641,
+                                                    "width":  357,
+                                                    "height":  23,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  20,
+                                     "name":  "mark DS10 Sample.flp as favorite",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  673,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  21,
+                                     "name":  "tags (comma-separated)",
+                                     "controlType":  "ControlType.Edit",
+                                     "automationId":  "board-tags-01a286c4-aedf-75c6-bccf-357daf74cd1d",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  764,
+                                                    "width":  357,
+                                                    "height":  54,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  22,
+                                     "name":  "save tags",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  822,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  23,
+                                     "name":  "edit project",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  497,
+                                                    "width":  337,
+                                                    "height":  51,
+                                                    "x":  782
+                                                }
+                                 },
+                                 {
+                                     "step":  24,
+                                     "name":  "tasks",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "board-tasks-toggle-01a286c4-aedf-75c6-bccf-357daf74cd1d",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  557,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  25,
+                                     "name":  "show history",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  607,
+                                                    "width":  134,
+                                                    "height":  21,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  26,
+                                     "name":  "advance to Sketch",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  644,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  27,
+                                     "name":  "open project",
+                                     "controlType":  "ControlType.Hyperlink",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  704,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  28,
+                                     "name":  "project note",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  764,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  29,
+                                     "name":  "journal",
+                                     "controlType":  "ControlType.Button",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  822,
+                                                    "width":  357,
+                                                    "height":  51,
+                                                    "x":  772
+                                                }
+                                 },
+                                 {
+                                     "step":  30,
+                                     "name":  "library",
+                                     "controlType":  "ControlType.Hyperlink",
+                                     "automationId":  "",
+                                     "offscreen":  false,
+                                     "hasKeyboardFocus":  true,
+                                     "bounds":  {
+                                                    "y":  893,
+                                                    "width":  213,
+                                                    "height":  60,
+                                                    "x":  742
+                                                }
+                                 }
+                             ],
+    "cdpFocusEvents":  [
+                           {
+                               "time":  "2026-12-18T01:50:38.732Z",
+                               "tag":  "INPUT",
+                               "text":  "name or folder…",
+                               "role":  null,
+                               "id":  "board-search",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  46,
+                                            "y":  311,
+                                            "width":  294,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:38.956Z",
+                               "tag":  "SELECT",
+                               "text":  "all files\npresent files\nmissing files",
+                               "role":  null,
+                               "id":  "board-presence",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  46,
+                                            "y":  387,
+                                            "width":  294,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.107Z",
+                               "tag":  "SELECT",
+                               "text":  "all stages\nIdea\nSketch\nArrangement\nMix\nFinalized",
+                               "role":  null,
+                               "id":  "board-stage-filter",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  46,
+                                            "y":  463,
+                                            "width":  294,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.244Z",
+                               "tag":  "INPUT",
+                               "text":  "demo, live",
+                               "role":  null,
+                               "id":  "board-tag-filter",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  46,
+                                            "y":  538,
+                                            "width":  294,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.385Z",
+                               "tag":  "SELECT",
+                               "text":  "name\ntempo\nprogress\nstage",
+                               "role":  null,
+                               "id":  "board-sort",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  46,
+                                            "y":  614,
+                                            "width":  294,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.539Z",
+                               "tag":  "SELECT",
+                               "text":  "ascending\ndescending",
+                               "role":  null,
+                               "id":  "board-direction",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  46,
+                                            "y":  656,
+                                            "width":  294,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.696Z",
+                               "tag":  "INPUT",
+                               "text":  "",
+                               "role":  null,
+                               "id":  "board-favorites-only",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(255, 255, 255)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  411,
+                                            "width":  13,
+                                            "height":  13
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.849Z",
+                               "tag":  "BUTTON",
+                               "text":  "Idea",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  34,
+                                            "y":  602,
+                                            "width":  50,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:39.989Z",
+                               "tag":  "BUTTON",
+                               "text":  "Sketch",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  92,
+                                            "y":  602,
+                                            "width":  66,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.130Z",
+                               "tag":  "BUTTON",
+                               "text":  "Arrangement",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  166,
+                                            "y":  602,
+                                            "width":  105,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.270Z",
+                               "tag":  "BUTTON",
+                               "text":  "Mix",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  279,
+                                            "y":  602,
+                                            "width":  46,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.411Z",
+                               "tag":  "BUTTON",
+                               "text":  "Finalized",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  34,
+                                            "y":  650,
+                                            "width":  80,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.551Z",
+                               "tag":  "BUTTON",
+                               "text":  "rate 1 of 5",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgba(0, 0, 0, 0)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  406,
+                                            "width":  24,
+                                            "height":  24
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.692Z",
+                               "tag":  "BUTTON",
+                               "text":  "rate 2 of 5",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgba(0, 0, 0, 0)",
+                               "rect":  {
+                                            "x":  78,
+                                            "y":  406,
+                                            "width":  24,
+                                            "height":  24
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.832Z",
+                               "tag":  "BUTTON",
+                               "text":  "rate 3 of 5",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgba(0, 0, 0, 0)",
+                               "rect":  {
+                                            "x":  106,
+                                            "y":  406,
+                                            "width":  24,
+                                            "height":  24
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:40.972Z",
+                               "tag":  "BUTTON",
+                               "text":  "rate 4 of 5",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgba(0, 0, 0, 0)",
+                               "rect":  {
+                                            "x":  134,
+                                            "y":  406,
+                                            "width":  24,
+                                            "height":  24
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.112Z",
+                               "tag":  "BUTTON",
+                               "text":  "rate 5 of 5",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgba(0, 0, 0, 0)",
+                               "rect":  {
+                                            "x":  162,
+                                            "y":  406,
+                                            "width":  24,
+                                            "height":  24
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.252Z",
+                               "tag":  "SELECT",
+                               "text":  "no priority\nlow\nmedium\nhigh",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  463,
+                                            "width":  286,
+                                            "height":  18
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.393Z",
+                               "tag":  "SELECT",
+                               "text":  "normal\nabandoned\ndeprecated",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  513,
+                                            "width":  286,
+                                            "height":  18
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.533Z",
+                               "tag":  "BUTTON",
+                               "text":  "favorite",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  539,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.672Z",
+                               "tag":  "INPUT",
+                               "text":  "demo, live",
+                               "role":  null,
+                               "id":  "board-tags-01a286c4-aedf-75c6-bccf-357daf74cd1d",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  612,
+                                            "width":  286,
+                                            "height":  42
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.828Z",
+                               "tag":  "BUTTON",
+                               "text":  "save tags",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  658,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:41.966Z",
+                               "tag":  "SUMMARY",
+                               "text":  "edit project",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "auto",
+                                               "width":  "0.8px",
+                                               "color":  "rgb(16, 16, 16)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  58,
+                                            "y":  398,
+                                            "width":  270,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.108Z",
+                               "tag":  "BUTTON",
+                               "text":  "tasks",
+                               "role":  null,
+                               "id":  "board-tasks-toggle-01a286c4-aedf-75c6-bccf-357daf74cd1d",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  446,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.248Z",
+                               "tag":  "BUTTON",
+                               "text":  "show history",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "rgba(0, 0, 0, 0) 0px 0px 0px 5px",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  486,
+                                            "width":  106,
+                                            "height":  16
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.389Z",
+                               "tag":  "BUTTON",
+                               "text":  "advance to\nSketch",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  516,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.526Z",
+                               "tag":  "A",
+                               "text":  "open project",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  564,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.667Z",
+                               "tag":  "BUTTON",
+                               "text":  "project note",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  612,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.807Z",
+                               "tag":  "BUTTON",
+                               "text":  "journal",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  50,
+                                            "y":  658,
+                                            "width":  286,
+                                            "height":  40
+                                        },
+                               "offViewport":  false
+                           },
+                           {
+                               "time":  "2026-12-18T01:50:42.946Z",
+                               "tag":  "A",
+                               "text":  "library",
+                               "role":  null,
+                               "id":  "",
+                               "tabIndex":  0,
+                               "focusVisible":  true,
+                               "outline":  {
+                                               "style":  "solid",
+                                               "width":  "2.4px",
+                                               "color":  "rgb(157, 206, 255)"
+                                           },
+                               "boxShadow":  "none",
+                               "borderColor":  "rgb(240, 240, 234)",
+                               "rect":  {
+                                            "x":  26,
+                                            "y":  714,
+                                            "width":  170,
+                                            "height":  48
+                                        },
+                               "offViewport":  false
+                           }
+                       ],
+    "finalActive":  {
+                        "tag":  "A",
+                        "text":  "library",
+                        "id":  "",
+                        "tabIndex":  0,
+                        "focusVisible":  true
+                    }
+}

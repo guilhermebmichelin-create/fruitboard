@@ -1,0 +1,307 @@
+[
+    {
+        "kind":  "mode",
+        "setting":  "Windows Settings \u003e Accessibility \u003e Visual effects \u003e Animation effects",
+        "automationId":  "SystemSettings_Accessibility_IsAnimationsEnabled_ToggleSwitch",
+        "originalToggle":  "On",
+        "toggleDuringCheck":  "Off",
+        "systemAnimationEnabledDuringCheck":  false,
+        "webView":  {
+                        "reduced":  true,
+                        "noPreference":  false,
+                        "forced":  false,
+                        "viewport":  {
+                                         "width":  1280,
+                                         "height":  800,
+                                         "dpr":  1.25
+                                     },
+                        "computed":  [
+                                         {
+                                             "selector":  "body",
+                                             "animationDuration":  "1e-05s",
+                                             "animationIterationCount":  "1",
+                                             "transitionDuration":  "1e-05s",
+                                             "scrollBehavior":  "auto"
+                                         },
+                                         {
+                                             "selector":  "button",
+                                             "animationDuration":  "1e-05s",
+                                             "animationIterationCount":  "1",
+                                             "transitionDuration":  "1e-05s",
+                                             "scrollBehavior":  "auto"
+                                         },
+                                         {
+                                             "selector":  "a",
+                                             "animationDuration":  "1e-05s",
+                                             "animationIterationCount":  "1",
+                                             "transitionDuration":  "1e-05s",
+                                             "scrollBehavior":  "auto"
+                                         }
+                                     ],
+                        "runningAnimations":  0,
+                        "totalAnimations":  0,
+                        "url":  "http://tauri.localhost/#/project/01a286c4-aedf-75c6-bccf-357c5798a4aa?location=01a286c4-aedf-75c6-bccf-357daf74cd1d"
+                    },
+        "checkedAtUtc":  "2026-12-18T02:10:28.4162752Z"
+    },
+    {
+        "kind":  "view",
+        "view":  "library",
+        "navigation":  [
+                           {
+                               "name":  "library 01 · collection"
+                           }
+                       ],
+        "mode":  {
+                     "reduced":  true,
+                     "noPreference":  false,
+                     "forced":  false,
+                     "viewport":  {
+                                      "width":  1280,
+                                      "height":  800,
+                                      "dpr":  1.25
+                                  },
+                     "computed":  [
+                                      {
+                                          "selector":  "body",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      },
+                                      {
+                                          "selector":  "button",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      },
+                                      {
+                                          "selector":  "a",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      }
+                                  ],
+                     "runningAnimations":  0,
+                     "totalAnimations":  0,
+                     "url":  "http://tauri.localhost/#/library"
+                 },
+        "screenshot":  {
+                           "Path":  "reduced-motion-library-1280x800-css.png",
+                           "CssViewport":  "1280x800",
+                           "Raster":  "1600x1000",
+                           "Dpi":  120,
+                           "Dpr":  1.25,
+                           "ClientOrigin":  "160,0",
+                           "Screen":  "1920x1080",
+                           "WorkArea":  "0,0-1920,1020",
+                           "SetTopmost":  true,
+                           "Sha256":  "ab6936d16496d8732da4fa8ef83ebc0821bd1b9ab09a29e83a86219161c444c7"
+                       },
+        "axe":  {
+                    "path":  "axe-reduced-motion-library-1280x800.json",
+                    "totals":  {
+                                   "passes":  48,
+                                   "violations":  0,
+                                   "incomplete":  1,
+                                   "inapplicable":  42
+                               },
+                    "contrast":  {
+                                     "passing":  54,
+                                     "failing":  null,
+                                     "incomplete":  14
+                                 }
+                }
+    },
+    {
+        "kind":  "view",
+        "view":  "board",
+        "navigation":  [
+                           {
+                               "name":  "board 03 · production"
+                           }
+                       ],
+        "mode":  {
+                     "reduced":  true,
+                     "noPreference":  false,
+                     "forced":  false,
+                     "viewport":  {
+                                      "width":  1280,
+                                      "height":  800,
+                                      "dpr":  1.25
+                                  },
+                     "computed":  [
+                                      {
+                                          "selector":  "body",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      },
+                                      {
+                                          "selector":  "button",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      },
+                                      {
+                                          "selector":  "a",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      }
+                                  ],
+                     "runningAnimations":  0,
+                     "totalAnimations":  0,
+                     "url":  "http://tauri.localhost/#/board"
+                 },
+        "screenshot":  {
+                           "Path":  "reduced-motion-board-1280x800-css.png",
+                           "CssViewport":  "1280x800",
+                           "Raster":  "1600x1000",
+                           "Dpi":  120,
+                           "Dpr":  1.25,
+                           "ClientOrigin":  "160,0",
+                           "Screen":  "1920x1080",
+                           "WorkArea":  "0,0-1920,1020",
+                           "SetTopmost":  true,
+                           "Sha256":  "8b5982e9dccabd23fa1f740f4be517e07031a4a78a50754494206c5798de810d"
+                       },
+        "axe":  {
+                    "path":  "axe-reduced-motion-board-1280x800.json",
+                    "totals":  {
+                                   "passes":  50,
+                                   "violations":  0,
+                                   "incomplete":  2,
+                                   "inapplicable":  40
+                               },
+                    "contrast":  {
+                                     "passing":  35,
+                                     "failing":  null,
+                                     "incomplete":  14
+                                 }
+                }
+    },
+    {
+        "kind":  "view",
+        "view":  "project-detail",
+        "navigation":  [
+                           {
+                               "name":  "library 01 · collection"
+                           },
+                           {
+                               "name":  "open project DS10 Sample.flp"
+                           }
+                       ],
+        "mode":  {
+                     "reduced":  true,
+                     "noPreference":  false,
+                     "forced":  false,
+                     "viewport":  {
+                                      "width":  1280,
+                                      "height":  800,
+                                      "dpr":  1.25
+                                  },
+                     "computed":  [
+                                      {
+                                          "selector":  "body",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      },
+                                      {
+                                          "selector":  "button",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      },
+                                      {
+                                          "selector":  "a",
+                                          "animationDuration":  "1e-05s",
+                                          "animationIterationCount":  "1",
+                                          "transitionDuration":  "1e-05s",
+                                          "scrollBehavior":  "auto"
+                                      }
+                                  ],
+                     "runningAnimations":  0,
+                     "totalAnimations":  0,
+                     "url":  "http://tauri.localhost/#/project/01a286c4-aedf-75c6-bccf-357c5798a4aa?location=01a286c4-aedf-75c6-bccf-357daf74cd1d"
+                 },
+        "screenshot":  {
+                           "Path":  "reduced-motion-project-detail-1280x800-css.png",
+                           "CssViewport":  "1280x800",
+                           "Raster":  "1600x1000",
+                           "Dpi":  120,
+                           "Dpr":  1.25,
+                           "ClientOrigin":  "160,0",
+                           "Screen":  "1920x1080",
+                           "WorkArea":  "0,0-1920,1020",
+                           "SetTopmost":  true,
+                           "Sha256":  "3e74ba9b387f35f3c0fcbfcc766e8286374e4647902857eb642f6adb9961bae8"
+                       },
+        "axe":  {
+                    "path":  "axe-reduced-motion-project-detail-1280x800.json",
+                    "totals":  {
+                                   "passes":  48,
+                                   "violations":  0,
+                                   "incomplete":  1,
+                                   "inapplicable":  42
+                               },
+                    "contrast":  {
+                                     "passing":  40,
+                                     "failing":  null,
+                                     "incomplete":  21
+                                 }
+                }
+    },
+    {
+        "kind":  "restore",
+        "originalToggle":  "On",
+        "restoredToggle":  "On",
+        "systemAnimationEnabled":  true,
+        "restoredMatch":  true,
+        "webView":  {
+                        "reduced":  false,
+                        "noPreference":  true,
+                        "forced":  false,
+                        "viewport":  {
+                                         "width":  1280,
+                                         "height":  800,
+                                         "dpr":  1.25
+                                     },
+                        "computed":  [
+                                         {
+                                             "selector":  "body",
+                                             "animationDuration":  "0s",
+                                             "animationIterationCount":  "1",
+                                             "transitionDuration":  "0s",
+                                             "scrollBehavior":  "auto"
+                                         },
+                                         {
+                                             "selector":  "button",
+                                             "animationDuration":  "0s",
+                                             "animationIterationCount":  "1",
+                                             "transitionDuration":  "0.18s",
+                                             "scrollBehavior":  "auto"
+                                         },
+                                         {
+                                             "selector":  "a",
+                                             "animationDuration":  "0s",
+                                             "animationIterationCount":  "1",
+                                             "transitionDuration":  "0.18s",
+                                             "scrollBehavior":  "auto"
+                                         }
+                                     ],
+                        "runningAnimations":  0,
+                        "totalAnimations":  0,
+                        "url":  "http://tauri.localhost/#/project/01a286c4-aedf-75c6-bccf-357c5798a4aa?location=01a286c4-aedf-75c6-bccf-357daf74cd1d"
+                    },
+        "restoredAtUtc":  "2026-12-18T02:10:41.9263027Z"
+    }
+]

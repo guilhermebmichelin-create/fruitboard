@@ -1,0 +1,1516 @@
+{
+  "metadata": {
+    "title": "library · Fruitboard",
+    "url": "http://tauri.localhost/#/library",
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "devicePixelRatio": 1.25
+    },
+    "runAt": "2026-12-18T02:10:31.432Z",
+    "axeVersion": "4.14.0"
+  },
+  "totals": {
+    "passes": 48,
+    "violations": 0,
+    "incomplete": 1,
+    "inapplicable": 42
+  },
+  "violations": [],
+  "colorContrast": {
+    "passing": {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+      "nodeCount": 54,
+      "nodes": [
+        {
+          "target": [
+            ".rail-wordmark__fruit"
+          ],
+          "html": "<span class=\"rail-wordmark__fruit\">fruit</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 18.35",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#000000",
+                "contrastRatio": 18.35,
+                "fontSize": "16.5pt (22px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".rail-wordmark__board"
+          ],
+          "html": "<span class=\"rail-wordmark__board\">board</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.41",
+              "data": {
+                "fgColor": "#62a9ed",
+                "bgColor": "#000000",
+                "contrastRatio": 8.41,
+                "fontSize": "16.5pt (22px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".rail-model"
+          ],
+          "html": "<span class=\"rail-model\">fb-01</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 10.48",
+              "data": {
+                "fgColor": "#35d07f",
+                "bgColor": "#000000",
+                "contrastRatio": 10.48,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".connection-status > span:nth-child(2)"
+          ],
+          "html": "<span>connected</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 18.35",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#000000",
+                "contrastRatio": 18.35,
+                "fontSize": "9.4pt (12.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".connection-status__version"
+          ],
+          "html": "<span class=\"connection-status__version\">v0.1.0</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 10.62",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#000000",
+                "contrastRatio": 10.62,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".rail-footer__root > bdi"
+          ],
+          "html": "<bdi>synthetic-projects</bdi>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 18.35",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#000000",
+                "contrastRatio": 18.35,
+                "fontSize": "9.4pt (12.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".rail-footer__meta:nth-child(2) > bdi"
+          ],
+          "html": "<bdi>enabled · local folder · available</bdi>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 10.62",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#000000",
+                "contrastRatio": 10.62,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".rail-footer__meta:nth-child(3)"
+          ],
+          "html": "<p class=\"rail-footer__meta\">last scan <span class=\"rail-footer__time\">Dec 18, 2026, 1:34 AM UTC</span></p>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 10.62",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#000000",
+                "contrastRatio": 10.62,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".rail-footer__time"
+          ],
+          "html": "<span class=\"rail-footer__time\">Dec 18, 2026, 1:34 AM UTC</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 18.35",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#000000",
+                "contrastRatio": 18.35,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#page-title"
+          ],
+          "html": "<h1 id=\"page-title\" tabindex=\"-1\">library</h1>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 16.08",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#141416",
+                "contrastRatio": 16.08,
+                "fontSize": "38.4pt (51.2px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "3:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".screen-head__description"
+          ],
+          "html": "<p class=\"screen-head__description\">browse your FL Studio projects and inspect saved details.</p>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.31",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#141416",
+                "contrastRatio": 9.31,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-content-title"
+          ],
+          "html": "<h2 id=\"library-content-title\">",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 15.17",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#1a1a1d",
+                "contrastRatio": 15.17,
+                "fontSize": "14.3pt (19px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "strong > bdi"
+          ],
+          "html": "<bdi>synthetic-projects</bdi>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "bold",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-status-chip"
+          ],
+          "html": "<span class=\"library-status-chip library-status-chip--available\">available</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.95",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 9.95,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__facts > div:nth-child(1) > dt"
+          ],
+          "html": "<dt>root availability</dt>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.95",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 9.95,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__facts > div:nth-child(1) > dd"
+          ],
+          "html": "<dd>available</dd>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__facts > div:nth-child(2) > dt"
+          ],
+          "html": "<dt>execution</dt>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.95",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 9.95,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__facts > div:nth-child(2) > dd"
+          ],
+          "html": "<dd>completed</dd>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__facts > div:nth-child(3) > dt"
+          ],
+          "html": "<dt>last successful results</dt>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.95",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 9.95,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__facts > div:nth-child(3) > dd"
+          ],
+          "html": "<dd>Dec 18, 2026, 1:34 AM UTC</dd>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "div[data-last-finished-attempt=\"completed\"] > dt"
+          ],
+          "html": "<dt>last finished attempt</dt>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.95",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 9.95,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "div[data-last-finished-attempt=\"completed\"] > dd"
+          ],
+          "html": "<dd>completed · Dec 18, 2026, 1:34 AM UTC</dd>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-scan-bar__summary > span:nth-child(4)"
+          ],
+          "html": "<span>files observed 1</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "span:nth-child(5)"
+          ],
+          "html": "<span>total work unknown</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 17.18",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 17.18,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "label[for=\"library-root-select\"] > span"
+          ],
+          "html": "<span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.78",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#1a1a1d",
+                "contrastRatio": 8.78,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-root-select"
+          ],
+          "html": "<select id=\"library-root-select\"><option value=\"01a286bf-65a0-76d9-944b-9f7cf5985dd9\">synthetic-projects</option></select>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 4.64",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#686b75",
+                "contrastRatio": 4.64,
+                "fontSize": "10.9pt (14.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "label[for=\"library-search\"] > span"
+          ],
+          "html": "<span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.78",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#1a1a1d",
+                "contrastRatio": 8.78,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-search"
+          ],
+          "html": "<input id=\"library-search\" placeholder=\"name or folder…\" maxlength=\"160\" type=\"search\" value=\"\">",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 4.64",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#686b75",
+                "contrastRatio": 4.64,
+                "fontSize": "10.9pt (14.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "label[for=\"library-presence\"] > span"
+          ],
+          "html": "<span>file status</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.78",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#1a1a1d",
+                "contrastRatio": 8.78,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-presence"
+          ],
+          "html": "<select id=\"library-presence\"><option value=\"\">all files</option><option value=\"present\">present files</option><option value=\"missing\">missing files</option></select>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 4.64",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#686b75",
+                "contrastRatio": 4.64,
+                "fontSize": "10.9pt (14.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "label[for=\"library-sort\"] > span"
+          ],
+          "html": "<span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.78",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#1a1a1d",
+                "contrastRatio": 8.78,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-sort"
+          ],
+          "html": "<select id=\"library-sort\"><option value=\"path\">folder order</option><option value=\"name\">name a–z</option><option value=\"newest\">newest modified</option><option value=\"oldest\">oldest modified</option><option value=\"largest\">largest first</option></select>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 4.64",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#686b75",
+                "contrastRatio": 4.64,
+                "fontSize": "10.9pt (14.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-list-title"
+          ],
+          "html": "<h2 id=\"library-list-title\" tabindex=\"-1\">project files</h2>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 16.08",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#141416",
+                "contrastRatio": 16.08,
+                "fontSize": "14.3pt (19px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-results__heading > p"
+          ],
+          "html": "<p>1 file on page 1 in <bdi>synthetic-projects</bdi></p>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.31",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#141416",
+                "contrastRatio": 9.31,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-results__heading > p > bdi"
+          ],
+          "html": "<bdi>synthetic-projects</bdi>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.31",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#141416",
+                "contrastRatio": 9.31,
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-record-01a286c4-aedf-75c6-bccf-357daf74cd1d > bdi"
+          ],
+          "html": "<bdi>DS10 Sample.flp</bdi>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "12.8pt (17px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-file__path > bdi"
+          ],
+          "html": "<bdi>synthetic-projects</bdi>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "9.4pt (12.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__ordinal"
+          ],
+          "html": "<span class=\"project-strip__ordinal\" aria-hidden=\"true\">01</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "9.8pt (13px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(1) > .project-strip__label"
+          ],
+          "html": "<span class=\"project-strip__label\">base tempo</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(1) > .project-strip__value"
+          ],
+          "html": "<span class=\"project-strip__value\">120 <span aria-hidden=\"true\">BPM</span><span class=\"library-visually-hidden\"> beats per minute</span></span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__value > span[aria-hidden=\"true\"]"
+          ],
+          "html": "<span aria-hidden=\"true\">BPM</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(1) > .project-strip__seal--extracted.project-strip__seal"
+          ],
+          "html": "<span class=\"project-strip__seal project-strip__seal--extracted\">extracted</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(2) > .project-strip__label"
+          ],
+          "html": "<span class=\"project-strip__label\">channels</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(2) > .project-strip__value"
+          ],
+          "html": "<span class=\"project-strip__value\">1</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(2) > .project-strip__seal--extracted.project-strip__seal"
+          ],
+          "html": "<span class=\"project-strip__seal project-strip__seal--extracted\">extracted</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(3) > .project-strip__label"
+          ],
+          "html": "<span class=\"project-strip__label\">patterns</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(3) > .project-strip__seal--unverified.project-strip__seal"
+          ],
+          "html": "<span class=\"project-strip__seal project-strip__seal--unverified\">unsupported</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(4) > .project-strip__label"
+          ],
+          "html": "<span class=\"project-strip__label\">mixer inserts</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-strip__reading:nth-child(4) > .project-strip__seal--unverified.project-strip__seal"
+          ],
+          "html": "<span class=\"project-strip__seal project-strip__seal--unverified\">unsupported</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-presence"
+          ],
+          "html": "<span class=\"library-presence library-presence--present\"><span aria-hidden=\"true\" class=\"presence-led\"></span>present</span>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 9.95",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#0b0b0d",
+                "contrastRatio": 9.95,
+                "fontSize": "8.3pt (11px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-record-facts > div:nth-child(2) > dt"
+          ],
+          "html": "<dt>size</dt>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-record-facts > div:nth-child(2) > dd"
+          ],
+          "html": "<dd>111,315 bytes</dd>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "9.4pt (12.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-record-facts > div:nth-child(3) > dt"
+          ],
+          "html": "<dt>modified</dt>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 8.22",
+              "data": {
+                "fgColor": "#b9b9b0",
+                "bgColor": "#202023",
+                "contrastRatio": 8.22,
+                "fontSize": "8.6pt (11.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-record-facts > div:nth-child(3) > dd"
+          ],
+          "html": "<dd>Dec 17, 2026, 8:35 PM UTC</dd>",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element has sufficient color contrast of 14.2",
+              "data": {
+                "fgColor": "#f0f0ea",
+                "bgColor": "#202023",
+                "contrastRatio": 14.2,
+                "fontSize": "9.4pt (12.5px)",
+                "fontWeight": "normal",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": []
+            }
+          ]
+        }
+      ]
+    },
+    "failing": null,
+    "incomplete": {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+      "nodeCount": 14,
+      "nodes": [
+        {
+          "target": [
+            ".rail-key > span"
+          ],
+          "html": "<span>preferences</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "10.1pt (13.5px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  ".rail-key"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            ".index-tab--current > .index-tab__copy > .index-tab__name"
+          ],
+          "html": "<span class=\"index-tab__name\">library</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  ".index-tab--current"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            ".index-tab--current > .index-tab__copy > .index-tab__subtitle"
+          ],
+          "html": "<span class=\"index-tab__subtitle\">01 · collection</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  ".index-tab--current"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[data-tab=\"project\"] > .index-tab__copy > .index-tab__name"
+          ],
+          "html": "<span class=\"index-tab__name\">project</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[data-tab=\"project\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[data-tab=\"project\"] > .index-tab__copy > .index-tab__subtitle"
+          ],
+          "html": "<span class=\"index-tab__subtitle\">02 · detail</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[data-tab=\"project\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[data-tab=\"board\"] > .index-tab__copy > .index-tab__name"
+          ],
+          "html": "<span class=\"index-tab__name\">board</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[data-tab=\"board\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[data-tab=\"board\"] > .index-tab__copy > .index-tab__subtitle"
+          ],
+          "html": "<span class=\"index-tab__subtitle\">03 · production</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[data-tab=\"board\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[data-tab=\"plugins\"] > .index-tab__copy > .index-tab__name"
+          ],
+          "html": "<span class=\"index-tab__name\">plugins</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "11.3pt (15px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[data-tab=\"plugins\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[data-tab=\"plugins\"] > .index-tab__copy > .index-tab__subtitle"
+          ],
+          "html": "<span class=\"index-tab__subtitle\">04 · explorer</span>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "7.5pt (10px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[data-tab=\"plugins\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "#library-plugins-jump"
+          ],
+          "html": "<a class=\"library-jumps__link\" id=\"library-plugins-jump\" href=\"#/library?view=plugins\" data-discover=\"true\">",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "10.5pt (14px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "#library-plugins-jump"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-jumps > button"
+          ],
+          "html": "<button type=\"button\">",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "10.1pt (13.5px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  ".library-jumps > button"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            ".library-button--primary"
+          ],
+          "html": "<button aria-label=\"scan now synthetic-projects\" class=\"library-button library-button--primary\" type=\"button\">",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "10.1pt (13.5px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  ".library-button--primary"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            "a[aria-label=\"open project DS10 Sample.flp\"]"
+          ],
+          "html": "<a aria-label=\"open project DS10 Sample.flp\" class=\"library-button library-button--secondary\" data-return-location=\"01a286c4-aedf-75c6-bccf-357daf74cd1d\" href=\"#/project/01a286c4-aedf-75c6-bccf-357c5798a4aa?location=01a286c4-aedf-75c6-bccf-357daf74cd1d\" data-discover=\"true\">open project</a>",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "10.1pt (13.5px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  "a[aria-label=\"open project DS10 Sample.flp\"]"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "target": [
+            ".project-details > .library-button--secondary"
+          ],
+          "html": "<button aria-controls=\"project-details-01a286c4-aedf-75c6-bccf-357daf74cd1d\" aria-expanded=\"false\" aria-label=\"project details DS10 Sample.flp\" class=\"library-button library-button--secondary\" type=\"button\">",
+          "failureSummary": "Fix any of the following:\n  Element's background color could not be determined due to a pseudo element",
+          "checks": [
+            {
+              "id": "color-contrast",
+              "message": "Element's background color could not be determined due to a pseudo element",
+              "data": {
+                "fontSize": "10.1pt (13.5px)",
+                "fontWeight": "normal",
+                "messageKey": "pseudoContent",
+                "expectedContrastRatio": "4.5:1"
+              },
+              "relatedNodes": [
+                [
+                  ".project-details > .library-button--secondary"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "inapplicable": null
+  },
+  "build": {
+    "sourceCommit": "2076cef3e72d6f510fc553b6856ce2e11e3c6680",
+    "feature": "analysis-jobs"
+  }
+}

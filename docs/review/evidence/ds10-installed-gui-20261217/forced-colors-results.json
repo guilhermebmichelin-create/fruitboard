@@ -1,0 +1,206 @@
+[
+    {
+        "kind":  "mode",
+        "originalFlags":  102,
+        "forcedFlags":  103,
+        "webView":  {
+                        "forcedColors":  true,
+                        "prefersContrastMore":  true,
+                        "bg":  "rgb(32, 32, 32)",
+                        "fg":  "rgb(255, 255, 255)"
+                    },
+        "checkedAtUtc":  "2026-12-18T01:57:11.2137131Z"
+    },
+    {
+        "kind":  "view",
+        "view":  "library",
+        "navigation":  {
+                           "action":  "UIA_Invoke",
+                           "name":  "library 01 · collection",
+                           "offscreen":  false,
+                           "atUtc":  "2026-12-18T01:57:13.3883313Z"
+                       },
+        "mode":  {
+                     "forcedColors":  true,
+                     "prefersContrastMore":  true,
+                     "bg":  "rgb(32, 32, 32)",
+                     "fg":  "rgb(255, 255, 255)"
+                 },
+        "screenshot":  {
+                           "Path":  "forced-colors-library-1280x800-css.png",
+                           "CssViewport":  "1280x800",
+                           "Raster":  "1600x1000",
+                           "Dpi":  120,
+                           "Dpr":  1.25,
+                           "ClientOrigin":  "160,0",
+                           "Screen":  "1920x1080",
+                           "WorkArea":  "0,0-1920,1020",
+                           "SetTopmost":  true,
+                           "Sha256":  "232139cae918934266501d6446c54ff16ec10b88f65cd1207ef1dd7dfc2a8902"
+                       },
+        "axe":  {
+                    "outPath":  "axe-forced-colors-library-1280x800.json",
+                    "metadata":  {
+                                     "title":  "library · Fruitboard",
+                                     "url":  "http://tauri.localhost/#/library",
+                                     "viewport":  {
+                                                      "width":  1280,
+                                                      "height":  800,
+                                                      "devicePixelRatio":  1.25
+                                                  },
+                                     "runAt":  "2026-12-18T01:57:14.696Z",
+                                     "axeVersion":  "4.14.0"
+                                 },
+                    "totals":  {
+                                   "passes":  48,
+                                   "violations":  0,
+                                   "incomplete":  1,
+                                   "inapplicable":  42
+                               },
+                    "violations":  [
+
+                                   ],
+                    "colorContrast":  {
+                                          "passingNodes":  54,
+                                          "failingNodes":  0,
+                                          "incompleteNodes":  14,
+                                          "passRatioCount":  54
+                                      }
+                }
+    },
+    {
+        "kind":  "view",
+        "view":  "board",
+        "navigation":  {
+                           "action":  "UIA_Invoke",
+                           "name":  "board 03 · production",
+                           "offscreen":  false,
+                           "atUtc":  "2026-12-18T01:57:16.7617910Z"
+                       },
+        "mode":  {
+                     "forcedColors":  true,
+                     "prefersContrastMore":  true,
+                     "bg":  "rgb(32, 32, 32)",
+                     "fg":  "rgb(255, 255, 255)"
+                 },
+        "screenshot":  {
+                           "Path":  "forced-colors-board-1280x800-css.png",
+                           "CssViewport":  "1280x800",
+                           "Raster":  "1600x1000",
+                           "Dpi":  120,
+                           "Dpr":  1.25,
+                           "ClientOrigin":  "160,0",
+                           "Screen":  "1920x1080",
+                           "WorkArea":  "0,0-1920,1020",
+                           "SetTopmost":  true,
+                           "Sha256":  "35309d4c4296610b0588821a5eff72c43affcbbe470e675458333b0185ce287f"
+                       },
+        "axe":  {
+                    "outPath":  "axe-forced-colors-board-1280x800.json",
+                    "metadata":  {
+                                     "title":  "board · Fruitboard",
+                                     "url":  "http://tauri.localhost/#/board",
+                                     "viewport":  {
+                                                      "width":  1280,
+                                                      "height":  800,
+                                                      "devicePixelRatio":  1.25
+                                                  },
+                                     "runAt":  "2026-12-18T01:57:18.058Z",
+                                     "axeVersion":  "4.14.0"
+                                 },
+                    "totals":  {
+                                   "passes":  50,
+                                   "violations":  0,
+                                   "incomplete":  2,
+                                   "inapplicable":  40
+                               },
+                    "violations":  [
+
+                                   ],
+                    "colorContrast":  {
+                                          "passingNodes":  35,
+                                          "failingNodes":  0,
+                                          "incompleteNodes":  14,
+                                          "passRatioCount":  30
+                                      }
+                }
+    },
+    {
+        "kind":  "view",
+        "view":  "project-detail",
+        "navigation":  [
+                           {
+                               "action":  "UIA_Invoke",
+                               "name":  "library 01 · collection",
+                               "offscreen":  false,
+                               "atUtc":  "2026-12-18T01:57:20.1460886Z"
+                           },
+                           {
+                               "action":  "UIA_Invoke",
+                               "name":  "open project DS10 Sample.flp",
+                               "offscreen":  false,
+                               "atUtc":  "2026-12-18T01:57:22.2162742Z"
+                           }
+                       ],
+        "mode":  {
+                     "forcedColors":  true,
+                     "prefersContrastMore":  true,
+                     "bg":  "rgb(32, 32, 32)",
+                     "fg":  "rgb(255, 255, 255)"
+                 },
+        "screenshot":  {
+                           "Path":  "forced-colors-project-detail-1280x800-css.png",
+                           "CssViewport":  "1280x800",
+                           "Raster":  "1600x1000",
+                           "Dpi":  120,
+                           "Dpr":  1.25,
+                           "ClientOrigin":  "160,0",
+                           "Screen":  "1920x1080",
+                           "WorkArea":  "0,0-1920,1020",
+                           "SetTopmost":  true,
+                           "Sha256":  "c91e88059942630ce8fb39e51aecf99deee2e0147d9fba8af00b0dffe6af8400"
+                       },
+        "axe":  {
+                    "outPath":  "axe-forced-colors-project-detail-1280x800.json",
+                    "metadata":  {
+                                     "title":  "DS10 Sample.flp · Fruitboard",
+                                     "url":  "http://tauri.localhost/#/project/01a286c4-aedf-75c6-bccf-357c5798a4aa?location=01a286c4-aedf-75c6-bccf-357daf74cd1d",
+                                     "viewport":  {
+                                                      "width":  1280,
+                                                      "height":  800,
+                                                      "devicePixelRatio":  1.25
+                                                  },
+                                     "runAt":  "2026-12-18T01:57:23.503Z",
+                                     "axeVersion":  "4.14.0"
+                                 },
+                    "totals":  {
+                                   "passes":  48,
+                                   "violations":  0,
+                                   "incomplete":  1,
+                                   "inapplicable":  42
+                               },
+                    "violations":  [
+
+                                   ],
+                    "colorContrast":  {
+                                          "passingNodes":  40,
+                                          "failingNodes":  0,
+                                          "incompleteNodes":  21,
+                                          "passRatioCount":  37
+                                      }
+                }
+    },
+    {
+        "kind":  "restore",
+        "originalFlags":  102,
+        "restoredFlags":  102,
+        "flagsMatch":  true,
+        "webView":  {
+                        "forcedColors":  false,
+                        "prefersContrastMore":  false,
+                        "bg":  "rgb(0, 0, 0)",
+                        "fg":  "rgb(240, 240, 234)"
+                    },
+        "restoredAtUtc":  "2026-12-18T01:57:25.6547838Z"
+    }
+]

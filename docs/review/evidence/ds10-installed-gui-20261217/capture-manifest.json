@@ -1,0 +1,295 @@
+{
+    "schemaVersion":  1,
+    "createdAtLocal":  "2026-12-17T23:18:37.4727354-03:00",
+    "task":  "DS-10 installed-app/GUI evidence",
+    "sourceHeadBuilt":  "2076cef3e72d6f510fc553b6856ce2e11e3c6680",
+    "sourceWorktreeState":  "clean; detached at source head",
+    "liveOriginMainObserved":  "db9aece1cf3f4b721f69e6ab49517a8bb5ff05b7",
+    "liveOriginMainTitle":  "Add full-store Board and Library filters (#573)",
+    "headRelation":  "main advanced after the installed build; all screenshots and checks below are for the 2076cef3 build only",
+    "packageFeature":  "analysis-jobs",
+    "packageIdentifier":  "com.fruitboard.desktop.ds10evidence20261217",
+    "appVersion":  "0.1.0",
+    "buildCommand":  "pnpm --filter @fruitboard/desktop exec tauri build --ci --no-sign --config src-tauri/tauri.package.conf.json --config \u003cexternal DS-10 overlay\u003e --features analysis-jobs --bundles nsis",
+    "overlay":  {
+                    "productName":  "Fruitboard",
+                    "identifier":  "com.fruitboard.desktop.ds10evidence20261217",
+                    "sha256":  "7FF65AB8000EBC21BE871F6E81FE39F0A4932533140EC7F71CBE5BC27D6F752C"
+                },
+    "installer":  {
+                      "name":  "Fruitboard_DS10_analysis-jobs_2076_x64-setup.exe",
+                      "bytes":  3885161,
+                      "sha256":  "8358D863D65A1B965A300F663E90FD58842FB302BF1C9F3876F3D8975B82C6C6"
+                  },
+    "installedExecutable":  {
+                                "name":  "fruitboard-desktop.exe",
+                                "bytes":  13395968,
+                                "sha256":  "7CC978BBFF2E7FEF8F90390303AF4663AEC646233D0829207E199968DCAF1771",
+                                "version":  "0.1.0"
+                            },
+    "webView2":  {
+                     "edgeVersion":  "159.0.4402.55",
+                     "cdpPort":  9228
+                 },
+    "capture":  {
+                    "physicalScreen":  "1920x1080",
+                    "dpi":  120,
+                    "devicePixelRatio":  1.25,
+                    "desktopCssViewport":  "1280x800",
+                    "desktopRaster":  "1600x1000",
+                    "narrowCssViewport":  "400x844",
+                    "narrowRaster":  "500x1055",
+                    "captureMethod":  "System.Drawing Graphics.CopyFromScreen of installed Fruitboard window",
+                    "syntheticFixture":  "DS10 Sample.flp",
+                    "fixtureSha256":  "d3caba4e6e1a2cd47074b7b6e0f115d9d896e6da2e95705baff0777ef06b30ae"
+                },
+    "modes":  {
+                  "forcedColors":  {
+                                       "verifiedActiveInWebView":  true,
+                                       "restoredOriginalWindowsFlags":  102,
+                                       "axeViolations":  0
+                                   },
+                  "reducedMotion":  {
+                                        "windowsAnimationEffectsDuringCheck":  "Off",
+                                        "webViewPrefersReducedMotion":  true,
+                                        "computedAnimationAndTransitionDuration":  "0.01ms",
+                                        "runningAnimationsAfterNavigation":  0,
+                                        "restoredWindowsAnimationEffects":  "On",
+                                        "restoredMatch":  true
+                                    },
+                  "nvda":  {
+                               "installed":  false,
+                               "softwareInstalled":  false,
+                               "speechLog":  "not available",
+                               "humanInterpretation":  "not available"
+                           }
+              },
+    "cache":  {
+                  "owner":  "Codex",
+                  "postBuildPreflight":  "reported hardlink aliases; not certified isolated for another build; no later Cargo build was run"
+              },
+    "files":  [
+                  {
+                      "name":  "axe-board-1280x800.json",
+                      "bytes":  35177,
+                      "sha256":  "D973352CB060C339316BFFB9E8044A9FD5E3EBA81414C102AD6A0C3A1B3E35D8"
+                  },
+                  {
+                      "name":  "axe-board-400x844.json",
+                      "bytes":  21725,
+                      "sha256":  "2534E7B11BF876C32734AEB2C5E4E6E2C772A24525B7FA781B64540CFB9CF5B0"
+                  },
+                  {
+                      "name":  "axe-forced-colors-board-1280x800.json",
+                      "bytes":  36969,
+                      "sha256":  "4F898FA4816F2125633C69C816BAD9DE8C681B71116350360343379C3FEC94C1"
+                  },
+                  {
+                      "name":  "axe-forced-colors-library-1280x800.json",
+                      "bytes":  51124,
+                      "sha256":  "2890C6EC9103BFFAECB6A7666FB01FA1456842FFA5D394B65BC5B8D24B5A0414"
+                  },
+                  {
+                      "name":  "axe-forced-colors-project-detail-1280x800.json",
+                      "bytes":  47811,
+                      "sha256":  "E7A64CEA4A47726925FB8BF9D24225465CDAA495B50A038ABA36496B2B13E29C"
+                  },
+                  {
+                      "name":  "axe-library-1280x800.json",
+                      "bytes":  49320,
+                      "sha256":  "D5705C13A4A6D73B5368B614F9ABAE1ACB1ECE2A546E7816E567FF2C702DAFAC"
+                  },
+                  {
+                      "name":  "axe-library-400x844.json",
+                      "bytes":  24260,
+                      "sha256":  "232A405B0B3393A741B51BFAF75ADDAC8DE2A8735FB798C9C671F40819A1C577"
+                  },
+                  {
+                      "name":  "axe-project-detail-1280x800.json",
+                      "bytes":  47819,
+                      "sha256":  "8A7C8F776A6B264981929109469C9967CCD567FF83B8E98B4F0B980E84112CB2"
+                  },
+                  {
+                      "name":  "axe-project-detail-400x844.json",
+                      "bytes":  30354,
+                      "sha256":  "BFB4346DFED6C63C9DB3C4C1FE9E0CB2A480E1C6A9F32822E1D57CD4593D1E4B"
+                  },
+                  {
+                      "name":  "axe-reduced-motion-board-1280x800.json",
+                      "bytes":  36965,
+                      "sha256":  "33989581D0FD8F6D2C81132AACC611F355C45B0E1C7B10F9A26DBD573D747CA2"
+                  },
+                  {
+                      "name":  "axe-reduced-motion-library-1280x800.json",
+                      "bytes":  51108,
+                      "sha256":  "EBEB1B6802EF19F451DDCBE160CF0860F77EA60C3C36D6B7B0EACC32918C3CFB"
+                  },
+                  {
+                      "name":  "axe-reduced-motion-project-detail-1280x800.json",
+                      "bytes":  47819,
+                      "sha256":  "4614ACBF0C09EF461F77934E5B7F7A105C9CF912A3708B98FC6E598125510AE5"
+                  },
+                  {
+                      "name":  "board-1280x800.json",
+                      "bytes":  3366,
+                      "sha256":  "236B640E87896F6A6E9076206DE3C49BAD0DB76E864CA984D8D7C3E8545036C4"
+                  },
+                  {
+                      "name":  "board-1280x800-css.png",
+                      "bytes":  74933,
+                      "sha256":  "587FDC127848A4C66B61C376B0DE92ACFDD5DA6F81B974012865344B8FFBC866",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "board-400x844-css.png",
+                      "bytes":  47529,
+                      "sha256":  "5DAD70404ACB5B5BEDD73B75877488C4201BD3CD075E592B1846FD7923F3C357",
+                      "widthPx":  500,
+                      "heightPx":  1055
+                  },
+                  {
+                      "name":  "board-card-1280x800-css.png",
+                      "bytes":  80099,
+                      "sha256":  "162B86200B516A446C6974C4CA3B88C65B36ED7C520B1D2E67B7117D558FF41B",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "board-focus-visible-tab-1280x800.png",
+                      "bytes":  74354,
+                      "sha256":  "15D63AD3B2F18B45D2F452F4BEA494D149DF1D22422DE46CACC968D318254CBB",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "focus-board-1280x800.json",
+                      "bytes":  62326,
+                      "sha256":  "5D22A23BF5EEABCD25B17371C4FBB3437C1AEA95FAC1D9CEDE8044E88C881BE0"
+                  },
+                  {
+                      "name":  "focus-board-400x844.json",
+                      "bytes":  63367,
+                      "sha256":  "5BC4FA2E10C0DBCA83CC866E2EADCBC021A26DA862B66B3BE3D39960243FDF92"
+                  },
+                  {
+                      "name":  "focus-library-1280x800.json",
+                      "bytes":  61043,
+                      "sha256":  "DC7B217635F7AD4A8001EFD5D25FE804A87818181E8D1BC7ED29B9B4FE0FDDCE"
+                  },
+                  {
+                      "name":  "focus-library-400x844.json",
+                      "bytes":  62038,
+                      "sha256":  "32CD7B71AFC00C043C0C207892676851982799BF26F44CA0E96569F1F9E08255"
+                  },
+                  {
+                      "name":  "focus-project-detail-1280x800.json",
+                      "bytes":  60600,
+                      "sha256":  "D46327050470EA9418980192C435ED855A1BEF6F6F9E4C926CEAC0BEC2971295"
+                  },
+                  {
+                      "name":  "focus-project-detail-400x844.json",
+                      "bytes":  60484,
+                      "sha256":  "F1A596284907C022731FC8D327064C04D62E60D940C2803C3E60ECF3C431A42A"
+                  },
+                  {
+                      "name":  "forced-colors-board-1280x800-css.png",
+                      "bytes":  66238,
+                      "sha256":  "35309D4C4296610B0588821A5EFF72C43AFFCBBE470E675458333B0185CE287F",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "forced-colors-library-1280x800-css.png",
+                      "bytes":  87835,
+                      "sha256":  "232139CAE918934266501D6446C54FF16EC10B88F65CD1207EF1DD7DFC2A8902",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "forced-colors-project-detail-1280x800-css.png",
+                      "bytes":  75958,
+                      "sha256":  "C91E88059942630CE8FB39E51AECF99DEEE2E0147D9FBA8AF00B0DFFE6AF8400",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "forced-colors-results.json",
+                      "bytes":  9614,
+                      "sha256":  "583936E8B947373929025A4420E74A5895AAE0443621B1439F1F43CA1D935BF4"
+                  },
+                  {
+                      "name":  "library-1280x800-css.png",
+                      "bytes":  100540,
+                      "sha256":  "ABCF5F2C4E54769F4866D9E853988387878A542C55623AAE203EB9280BE28771",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "library-400x844-css.png",
+                      "bytes":  60427,
+                      "sha256":  "05ABF33D680A5CD93F778388351B00FA0F9DB98444C8BBBD225098EC4AF91D52",
+                      "widthPx":  500,
+                      "heightPx":  1055
+                  },
+                  {
+                      "name":  "library-focus-skip-link-1280x800.png",
+                      "bytes":  90481,
+                      "sha256":  "CBA7CDD7838DEA943C382F571E5BB020A701E5E333A0013D9D3E693C42C974AC",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "project-detail-1280x800.json",
+                      "bytes":  4208,
+                      "sha256":  "BA732F441BFDAFAA305177545F9097AAF4542DDE8A2647A636B5789660D0FF1C"
+                  },
+                  {
+                      "name":  "project-detail-1280x800-css.png",
+                      "bytes":  84206,
+                      "sha256":  "8B495F56EEDAE63008029052D12A1DDBE942B069480A98078AB03C58282F5F0B",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "project-detail-400x844-css.png",
+                      "bytes":  49779,
+                      "sha256":  "28C18CC610A77FE1C0FF3EE690C139DF1F113AF8E49BB8F5DF10397E7E5C45CC",
+                      "widthPx":  500,
+                      "heightPx":  1055
+                  },
+                  {
+                      "name":  "project-detail-focus-visible-tab.png",
+                      "bytes":  84092,
+                      "sha256":  "79CEB39BB0228FD819E891A333228A4E64782AF8EBA9144DC88B6E0BAE34F8A9",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "reduced-motion-board-1280x800-css.png",
+                      "bytes":  73146,
+                      "sha256":  "8B5982E9DCCABD23FA1F740F4BE517E07031A4A78A50754494206C5798DE810D",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "reduced-motion-library-1280x800-css.png",
+                      "bytes":  98927,
+                      "sha256":  "AB6936D16496D8732DA4FA8EF83EBC0821BD1B9AB09A29E83A86219161C444C7",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "reduced-motion-project-detail-1280x800-css.png",
+                      "bytes":  83968,
+                      "sha256":  "3E74BA9B387F35F3C0FCBFCC766E8286374E4647902857EB642F6ADB9961BAE8",
+                      "widthPx":  1600,
+                      "heightPx":  1000
+                  },
+                  {
+                      "name":  "reduced-motion-results.json",
+                      "bytes":  15664,
+                      "sha256":  "E8FADFED3D7B6687B86208E9145874E8B9BD4E8899B7E1F3720497AE539F8AE6"
+                  }
+              ]
+}
