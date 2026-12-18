@@ -1,0 +1,147 @@
+{
+    "schemaVersion":  1,
+    "capturedAtUtc":  "2026-12-18T06:35:22.4287413Z",
+    "evidenceBranch":  "evidence/main-visual-review-8634b140-20261218",
+    "source":  {
+                   "branch":  "main",
+                   "sha":  "8634b1409bc5deea871b158a5e6dd85eac1e89de",
+                   "freshWorktree":  true
+               },
+    "build":  {
+                  "features":  [
+                                   "analysis-jobs",
+                                   "default",
+                                   "packaging-smoke",
+                                   "plugin-inventory",
+                                   "scan-console"
+                               ],
+                  "executableSha256":  "279B639E6BB363453482E7470DA2F28A79AE87EC4A8942A776E1F1B8018E9A9B",
+                  "launchedSuccessfully":  true,
+                  "wrapperExitCode":  1,
+                  "wrapperNote":  "PowerShell stopped on Tauri informational stderr after the executable was emitted; the emitted executable launched and was captured."
+              },
+    "storage":  {
+                    "reserveGiB":  30,
+                    "freeBeforeBuildGiB":  38.78,
+                    "preBuildProjectedFreeGiB":  30.28,
+                    "freeAfterCaptureBeforePushGiB":  36.92,
+                    "cacheOwner":  "Luna current-main visual capture session",
+                    "postBuildReuseCheck":  "Unsafe: hardlink aliases found while scanning 3607 regular files across 4272 entries; cache retained and not reused."
+                },
+    "capture":  {
+                    "method":  "PowerShell with Windows UI Automation and user32; Graphics.CopyFromScreen; no resampling",
+                    "dpi":  120,
+                    "viewportMeaning":  "CSS viewport dimensions; raw raster dimensions reflect 125% display scaling",
+                    "mobileTaskbar":  "Temporarily hidden for 400x844 captures because the 500x1055 physical client area uses the full 1080-pixel display height; restored after each capture."
+                },
+    "observations":  [
+                         "Dark theme is visible throughout. No unwanted white outline lines around the captured cards or panels.",
+                         "Library at 400x844 renders filenames in a very narrow column, stacking characters vertically; the FLP- prefix remains present but the name is effectively unreadable.",
+                         "Board at 400x844 shows FLP-01-Night-Drive.flp in full. The 1280x800 Library capture shows both filenames in full.",
+                         "The lower Library tags/albums/genres filter row looks crowded and its label/control alignment is hard to parse at 1280x800.",
+                         "Project Detail has no saved metadata for the sample. Plugin Explorer shows no named saved plugin groups and two coverage gaps. The device-local inventory was not refreshed and is shown in its empty state."
+                     ],
+    "limitations":  [
+                        "The visual evidence is from two synthetic FLP copies under an isolated app identity. Their saved metadata and plugin-analysis results are unavailable.",
+                        "The device-local inventory remains unrefreshed; the screenshots show its empty state, not an enumeration of plugins installed on this device.",
+                        "The post-build cache is not certified for reuse because the storage preflight found hardlink aliases; no cleanup was performed."
+                    ],
+    "screenshots":  [
+                        {
+                            "shows":  "Board at the 1280x800 CSS viewport; page title and main expanded filters.",
+                            "bytes":  81599,
+                            "viewportCss":  "1280x800",
+                            "rasterPixels":  "1600x1000",
+                            "sha256":  "769672FF264BCFBD10D89AB13A0DD55FEDFF80B27535C3D8BC500D9FD8E764B2",
+                            "file":  "board-1280x800.png"
+                        },
+                        {
+                            "shows":  "Board expanded filters through sort direction and favorites.",
+                            "bytes":  79954,
+                            "viewportCss":  "1280x800",
+                            "rasterPixels":  "1600x1000",
+                            "sha256":  "863331B9D874EB190C5C5877DD9511142569E3A01B747A055938CF3DCFC2C179",
+                            "file":  "board-1280x800-filters-end.png"
+                        },
+                        {
+                            "shows":  "Board stage columns and a project card at the 1280x800 CSS viewport.",
+                            "bytes":  82265,
+                            "viewportCss":  "1280x800",
+                            "rasterPixels":  "1600x1000",
+                            "sha256":  "330AA8D96DEFE30C5B5B9BEEB584F9D517538A7722869C7E95121B3BFEEF7655",
+                            "file":  "board-1280x800-project-card.png"
+                        },
+                        {
+                            "shows":  "Board at the 400x844 CSS viewport; responsive stacked filters.",
+                            "bytes":  42687,
+                            "viewportCss":  "400x844",
+                            "rasterPixels":  "500x1055",
+                            "sha256":  "4AACE8D5496BF711E5CDBB2632D9E628503CFA1B1CA8B370AC4DF657759277D6",
+                            "file":  "board-400x844-filters.png"
+                        },
+                        {
+                            "shows":  "Board stage card at the 400x844 CSS viewport; FLP-01 filename is visible in full.",
+                            "bytes":  43896,
+                            "viewportCss":  "400x844",
+                            "rasterPixels":  "500x1055",
+                            "sha256":  "CDB6A96B25BD1AE29A2692717F3538530FBA1BDCEDAAD3AF9B229489AF15A4DD",
+                            "file":  "board-400x844-project-card.png"
+                        },
+                        {
+                            "shows":  "Library at the 1280x800 CSS viewport; expanded filters and both FLP sample rows.",
+                            "bytes":  106833,
+                            "viewportCss":  "1280x800",
+                            "rasterPixels":  "1600x1000",
+                            "sha256":  "9D0869EABA22E0527E5B88E5C69E7AEF49A4355431D988C8BBBEC41942D25A5E",
+                            "file":  "library-1280x800.png"
+                        },
+                        {
+                            "shows":  "Library at the 400x844 CSS viewport; scan summary and top filters.",
+                            "bytes":  48545,
+                            "viewportCss":  "400x844",
+                            "rasterPixels":  "500x1055",
+                            "sha256":  "7D2A55C16FF5045923E1DE3B36755DD389690DDBAF72948221CBEBC402236FF9",
+                            "file":  "library-400x844-filters-top.png"
+                        },
+                        {
+                            "shows":  "Library project list at the 400x844 CSS viewport; first FLP filename wraps vertically in a narrow column.",
+                            "bytes":  36458,
+                            "viewportCss":  "400x844",
+                            "rasterPixels":  "500x1055",
+                            "sha256":  "59045977DDB4DCF57815462C5299FD9B2F9A84CAA767CCA9C9361B9B4AA2E1F1",
+                            "file":  "library-400x844-project-list-first.png"
+                        },
+                        {
+                            "shows":  "Plugins page with plugin-analysis coverage and the device-local inventory panel at 1280x800 CSS.",
+                            "bytes":  121445,
+                            "viewportCss":  "1280x800",
+                            "rasterPixels":  "1600x1000",
+                            "sha256":  "E42E0F799D3DF3751F8C75FEDA2B057E52FDF3A99E5E6A2CABEB3B9E437025B1",
+                            "file":  "plugins-1280x800-inventory.png"
+                        },
+                        {
+                            "shows":  "Plugins page with the device-local inventory panel at 400x844 CSS.",
+                            "bytes":  75800,
+                            "viewportCss":  "400x844",
+                            "rasterPixels":  "500x1055",
+                            "sha256":  "94445403F1AF21C3D570336B2985ED3BD40E60A6AF9B068AC83B64AC03DCC866",
+                            "file":  "plugins-400x844-inventory.png"
+                        },
+                        {
+                            "shows":  "Project Detail for the long FLP sample at the 1280x800 CSS viewport.",
+                            "bytes":  97041,
+                            "viewportCss":  "1280x800",
+                            "rasterPixels":  "1600x1000",
+                            "sha256":  "E50AF9EBE598FB4196B606B12A58FE9300F8082D5D7E5B91AD6CE2CF90B898A6",
+                            "file":  "project-detail-1280x800.png"
+                        },
+                        {
+                            "shows":  "Project Detail for the long FLP sample at the 400x844 CSS viewport.",
+                            "bytes":  43566,
+                            "viewportCss":  "400x844",
+                            "rasterPixels":  "500x1055",
+                            "sha256":  "6BD2AB47060CD0594BEE1A331B754A0810D3088BBDB07FE71C772329FFCFA8A1",
+                            "file":  "project-detail-400x844.png"
+                        }
+                    ]
+}
