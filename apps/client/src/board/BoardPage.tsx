@@ -261,6 +261,8 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
   const [filterError, setFilterError] = useState(false);
   const [filterPending, setFilterPending] = useState(false);
   const lastAppliedFilters = useRef<string | null>(null);
+  const [filtersChanged, setFiltersChanged] = useState(false);
+  const [filterAnnouncement, setFilterAnnouncement] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [movePending, setMovePending] = useState<ReadonlySet<string>>(
@@ -295,6 +297,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     let active = true;
     queueMicrotask(() => {
       if (active) {
+        if (lastAppliedFilters.current !== JSON.stringify(filters)) {
+          setFilterAnnouncement("");
+        }
         setFilterPending(true);
         setFilterError(false);
       }
@@ -302,7 +307,14 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     void adapter.getBoard(filters).then(
       (data) => {
         if (active) {
-          lastAppliedFilters.current = JSON.stringify(filters);
+          const applied = JSON.stringify(filters);
+          if (
+            lastAppliedFilters.current !== null &&
+            lastAppliedFilters.current !== applied
+          ) {
+            setFiltersChanged(true);
+          }
+          lastAppliedFilters.current = applied;
           setFilterPending(false);
           setBoardState({
             kind: "ready",
@@ -399,6 +411,28 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     (extraFilters.genres?.length ?? 0) > 0;
   const totalProjects =
     boardState.kind === "ready" ? boardState.data.totalProjects : 0;
+  useEffect(() => {
+    if (
+      !filtersChanged ||
+      filterPending ||
+      filterError ||
+      boardState.kind !== "ready" ||
+      lastAppliedFilters.current !== JSON.stringify(filters)
+    )
+      return;
+    const { matchedProjects, truncated, projects } = boardState.data;
+    const message = `${isFiltered ? `${matchedProjects} ${matchedProjects === 1 ? "match" : "matches"}.` : `filters cleared. showing ${totalProjects} ${totalProjects === 1 ? "project" : "projects"}.`}${truncated ? ` showing ${projects.length} listed ${projects.length === 1 ? "card" : "cards"}.` : ""}`;
+    const timer = window.setTimeout(() => setFilterAnnouncement(message), 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    boardState,
+    filterError,
+    filterPending,
+    filters,
+    filtersChanged,
+    isFiltered,
+    totalProjects,
+  ]);
   const stageCounts = useMemo(() => {
     if (boardState.kind !== "ready") return new Map<string, number>();
     return new Map(
@@ -670,10 +704,12 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
         };
       });
       setActionError(progressErrorMessage(getAdapterErrorCode(error)));
-      restoreFocus(() =>
-        initiator !== null && initiator.isConnected ? initiator : null,
-      );
     } finally {
+      restoreFocus(() =>
+        initiator !== null && initiator.isConnected
+          ? initiator
+          : document.getElementById("board-title"),
+      );
       setProgressPending((current) => {
         const nextSet = new Set(current);
         nextSet.delete(project.projectFileId);
@@ -1215,6 +1251,15 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {announcement}
       </p>
+      <p
+        aria-atomic="true"
+        aria-label="board filter results"
+        aria-live="polite"
+        className="library-visually-hidden"
+        role="status"
+      >
+        {filterAnnouncement}
+      </p>
       <section
         className="library-toolbar board-toolbar"
         aria-labelledby="board-title"
@@ -1437,7 +1482,7 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
           </label>
         </div>
         <div className="board-summary">
-          <p className="board-hint" aria-live="polite">
+          <p className="board-hint">
             {filterPending ? (
               "updating results..."
             ) : filterError ? (
@@ -2556,6 +2601,14 @@ function ProjectNoteEditor({
       className="board-card__note"
       id={panelId}
     >
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {savedMessage ?? ""}
+      </p>
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {!saveConflict && saveError
+          ? "the note could not be saved. try again."
+          : ""}
+      </p>
       {loadState === "loading" && <p role="status">loading note…</p>}
       {loadState === "error" && (
         <>
@@ -2682,12 +2735,6 @@ function ProjectNoteEditor({
             )}
             {savedDate !== null && (
               <p className="board-card__note-saved">last saved {savedDate}</p>
-            )}
-            {savedMessage !== null && <p role="status">{savedMessage}</p>}
-            {!saveConflict && saveError && (
-              <p className="library-inline-error" role="alert">
-                the note could not be saved. try again.
-              </p>
             )}
             <button
               className="library-button library-button--primary board-card__note-save"
@@ -3201,15 +3248,19 @@ function JournalPanel({
       id={panelId}
     >
       <p
+        aria-atomic="true"
         aria-live="polite"
-        className={
-          statusIsError
-            ? "board-card__journal-status library-inline-error"
-            : "board-card__journal-status"
-        }
+        className="board-card__journal-status"
         role="status"
       >
-        {statusMessage ?? ""}
+        {!statusIsError ? (statusMessage ?? "") : ""}
+      </p>
+      <p
+        aria-atomic="true"
+        className="board-card__journal-status library-inline-error"
+        role="alert"
+      >
+        {statusIsError ? (statusMessage ?? "") : ""}
       </p>
       {loadState === "loading" && <p role="status">loading journal…</p>}
       {loadState === "error" && (
@@ -3302,7 +3353,11 @@ function JournalPanel({
           <JournalAddForm
             adapter={adapter}
             projectFileId={project.projectFileId}
-            onAdded={reload}
+            onStarting={() => announce("")}
+            onAdded={() => {
+              announce("entry added.");
+              reload();
+            }}
           />
         </>
       )}
@@ -3314,16 +3369,17 @@ function JournalAddForm({
   adapter,
   projectFileId,
   onAdded,
+  onStarting,
 }: {
   readonly adapter: BoardAdapter;
   readonly projectFileId: string;
   readonly onAdded: () => void;
+  readonly onStarting: () => void;
 }) {
   const [date, setDate] = useState(todayJournalDate);
   const [body, setBody] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [addedMessage, setAddedMessage] = useState(false);
   const dateId = `board-journal-add-date-${projectFileId}`;
   const bodyId = `board-journal-add-body-${projectFileId}`;
 
@@ -3338,14 +3394,13 @@ function JournalAddForm({
       setError("write the entry before adding it.");
       return;
     }
+    onStarting();
     setAdding(true);
     setError(null);
-    setAddedMessage(false);
     try {
       await adapter.createJournalEntry(projectFileId, occurredAtMs, body);
       setBody("");
       setDate(todayJournalDate());
-      setAddedMessage(true);
       onAdded();
     } catch {
       setError("the entry could not be added. try again.");
@@ -3380,12 +3435,9 @@ function JournalAddForm({
           onChange={(event) => setBody(event.target.value)}
         />
       </label>
-      {addedMessage && <p role="status">entry added.</p>}
-      {error !== null && (
-        <p className="library-inline-error" role="alert">
-          {error}
-        </p>
-      )}
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {error ?? ""}
+      </p>
       <button
         className="library-button library-button--primary"
         disabled={adding}
@@ -3418,7 +3470,6 @@ function JournalEntryItem({
   );
   const [editBody, setEditBody] = useState(entry.body);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -3430,32 +3481,33 @@ function JournalEntryItem({
 
   const save = async (event: { preventDefault(): void }) => {
     event.preventDefault();
+    onAnnounce("");
     const occurredAtMs = parseJournalDateInput(editDate);
     if (occurredAtMs === null) {
-      setSaveError("enter a valid journal date.");
+      onAnnounce("enter a valid journal date.", true);
       return;
     }
     if (editBody.trim() === "") {
-      setSaveError("write the entry before saving it.");
+      onAnnounce("write the entry before saving it.", true);
       return;
     }
     setSaving(true);
-    setSaveError(null);
     try {
       await adapter.updateJournalEntry(entry.id, occurredAtMs, editBody);
       setEditing(false);
+      onAnnounce("entry saved.");
       onChanged();
     } catch {
-      setSaveError("the entry could not be saved. try again.");
+      onAnnounce("the entry could not be saved. try again.", true);
     } finally {
       setSaving(false);
     }
   };
 
   const startEditing = () => {
+    onAnnounce("");
     setEditDate(formatJournalDate(entry.occurredAtMs));
     setEditBody(entry.body);
-    setSaveError(null);
     setEditing(true);
   };
 
@@ -3468,6 +3520,7 @@ function JournalEntryItem({
   };
 
   const deleteEntry = async () => {
+    onAnnounce("");
     setDeleting(true);
     try {
       const deleted = await adapter.deleteJournalEntry(entry.id);
@@ -3520,11 +3573,6 @@ function JournalEntryItem({
               onChange={(event) => setEditBody(event.target.value)}
             />
           </label>
-          {saveError !== null && (
-            <p className="library-inline-error" role="alert">
-              {saveError}
-            </p>
-          )}
           <div className="board-card__journal-actions">
             <button
               className="library-button library-button--primary"
@@ -3537,7 +3585,10 @@ function JournalEntryItem({
               className="library-button library-button--secondary"
               disabled={saving}
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                onAnnounce("");
+                setEditing(false);
+              }}
             >
               cancel
             </button>
@@ -3628,6 +3679,7 @@ function DeletedJournalEntryItem({
   const restoreEntry = async () => {
     if (pendingAction.current !== null) return;
     pendingAction.current = "restore";
+    onAnnounce("");
     setRestoring(true);
     try {
       const restored = await adapter.restoreJournalEntry(entry.id);
@@ -3653,6 +3705,7 @@ function DeletedJournalEntryItem({
   const purgeEntry = async () => {
     if (pendingAction.current !== null) return;
     pendingAction.current = "purge";
+    onAnnounce("");
     setPurging(true);
     try {
       await adapter.purgeJournalEntry(entry.id);
@@ -3796,6 +3849,7 @@ function JournalHistoryView({
   };
 
   const removeRevision = async (revision: JournalRevision) => {
+    onStatus("");
     const restoreFocus = prepareFocus();
     setRemovingRevisionId(revision.id);
     try {

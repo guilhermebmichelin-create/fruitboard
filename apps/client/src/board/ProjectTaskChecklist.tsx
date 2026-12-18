@@ -53,7 +53,6 @@ export function ProjectTaskChecklist({
   const [editTitle, setEditTitle] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editDue, setEditDue] = useState("");
-  const [editError, setEditError] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
     null,
   );
@@ -110,6 +109,7 @@ export function ProjectTaskChecklist({
     const restoreFocus = prepareFocus();
     markPending(task.id);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const updated = await adapter.setTaskCompleted(
         task.id,
@@ -158,6 +158,7 @@ export function ProjectTaskChecklist({
     const restoreFocus = prepareFocus();
     markPending(taskId);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const list = await adapter.reorderProjectTasks(
         project.projectFileId,
@@ -178,6 +179,7 @@ export function ProjectTaskChecklist({
 
   const submitAdd = async (event: { preventDefault(): void }) => {
     event.preventDefault();
+    setActionError(null);
     if (addingTitle.trim() === "") {
       setAddError("enter a title for the task.");
       return;
@@ -193,6 +195,7 @@ export function ProjectTaskChecklist({
     setAdding(true);
     setAddError(null);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const created = await adapter.addProjectTask(project.projectFileId, {
         title: addingTitle,
@@ -218,7 +221,7 @@ export function ProjectTaskChecklist({
     setEditTitle(task.title);
     setEditNotes(task.notes);
     setEditDue(formatTaskDueDate(task.dueDateMs));
-    setEditError(null);
+    setActionError(null);
     setConfirmingDeleteId(null);
   };
 
@@ -226,21 +229,21 @@ export function ProjectTaskChecklist({
     event.preventDefault();
     if (editingId === null) return;
     if (editTitle.trim() === "") {
-      setEditError("enter a title for the task.");
+      setActionError("enter a title for the task.");
       return;
     }
     let dueDateMs: number | null;
     try {
       dueDateMs = parseTaskDueDateInput(editDue);
     } catch {
-      setEditError("enter a due date like 2026-12-20, or leave it blank.");
+      setActionError("enter a due date like 2026-12-20, or leave it blank.");
       return;
     }
     const editingTaskId = editingId;
     const restoreFocus = prepareFocus();
     markPending(editingTaskId);
-    setEditError(null);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const updated = await adapter.updateProjectTask(editingTaskId, {
         title: editTitle,
@@ -254,7 +257,7 @@ export function ProjectTaskChecklist({
       setStatusMessage(`"${updated.title}" saved.`);
       restoreFocus(() => document.getElementById(checkId(updated.id)));
     } catch {
-      setEditError("the task could not be saved. try again.");
+      setActionError("the task could not be saved. try again.");
       restoreFocus(() => document.getElementById(editTitleId(editingTaskId)));
     } finally {
       clearPending(editingTaskId);
@@ -267,6 +270,7 @@ export function ProjectTaskChecklist({
     const restoreFocus = prepareFocus();
     markPending(taskId);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const deletedId = await adapter.deleteProjectTask(taskId);
       setTasks((current) => current.filter((item) => item.id !== deletedId));
@@ -296,6 +300,12 @@ export function ProjectTaskChecklist({
 
   return (
     <>
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {statusMessage ?? ""}
+      </p>
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {actionError ?? ""}
+      </p>
       {loadState === "loading" && <p role="status">loading tasks…</p>}
       {loadState === "error" && (
         <>
@@ -327,12 +337,6 @@ export function ProjectTaskChecklist({
           ) : variant === "detail" ? null : (
             <p className="board-card__tasks-summary">
               {formatTaskSummary(tasks.length, completedCount)}
-            </p>
-          )}
-          {statusMessage !== null && <p role="status">{statusMessage}</p>}
-          {actionError !== null && (
-            <p className="library-inline-error" role="alert">
-              {actionError}
             </p>
           )}
           {tasks.length > 0 && (
@@ -432,6 +436,7 @@ export function ProjectTaskChecklist({
                           type="button"
                           onClick={() => {
                             setConfirmingDeleteId(task.id);
+                            setActionError(null);
                             setEditingId(null);
                           }}
                         >
@@ -487,11 +492,6 @@ export function ProjectTaskChecklist({
                             onChange={(event) => setEditDue(event.target.value)}
                           />
                         </label>
-                        {editError !== null && (
-                          <p className="board-card__error" role="alert">
-                            {editError}
-                          </p>
-                        )}
                         <div className="board-card__task-buttons">
                           <button
                             className="library-button library-button--primary"
@@ -504,7 +504,10 @@ export function ProjectTaskChecklist({
                             className="library-button library-button--secondary"
                             disabled={busy}
                             type="button"
-                            onClick={() => setEditingId(null)}
+                            onClick={() => {
+                              setActionError(null);
+                              setEditingId(null);
+                            }}
                           >
                             cancel
                           </button>
