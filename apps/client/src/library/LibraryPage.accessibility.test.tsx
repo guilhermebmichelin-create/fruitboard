@@ -103,6 +103,149 @@ async function expectNoViolations(container: HTMLElement) {
 }
 
 describe("Librarypage accessibility", () => {
+  it("announces scan transitions by root without announcing counter updates and clears on root switch", async () => {
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [root, sibling],
+      files: [record],
+      progressAfterMs: null,
+    });
+    const user = userEvent.setup();
+    const view = renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Accessible.flp" });
+    const regions = () =>
+      view.container.querySelectorAll<HTMLElement>(
+        ".library-visually-hidden[aria-atomic=true]",
+      );
+    const polite = regions()[0]!;
+    const urgent = regions()[1]!;
+    expect(polite.textContent).toBe("");
+    expect(urgent.textContent).toBe("");
+    await user.click(
+      screen.getByRole("button", { name: /scan now Accessible Projects.*C:/ }),
+    );
+    await waitFor(() => expect(polite.textContent).toContain("queued"));
+    expect(polite.textContent).toContain(root.canonicalPath);
+    act(() => adapter.advanceRun(root.id));
+    await waitFor(() => expect(polite.textContent).toContain("running"));
+    const running = polite.textContent;
+    act(() =>
+      adapter.updateProgress(root.id, {
+        filesObserved: 23,
+        directoriesVisited: 2,
+        totalFiles: 42,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("files observed 23")).toBeTruthy(),
+    );
+    expect(polite.textContent).toBe(running);
+    act(() => adapter.failScan(root.id, "access_denied"));
+    await waitFor(() => expect(urgent.textContent).toContain("failed"));
+    expect(urgent.textContent).toContain(root.canonicalPath);
+    await user.click(
+      screen.getByRole("button", {
+        name: /retry scan Accessible Projects.*C:/,
+      }),
+    );
+    await waitFor(() => expect(polite.textContent).toContain("queued"));
+    act(() => adapter.interruptScan(root.id));
+    await waitFor(() => expect(urgent.textContent).toContain("interrupted"));
+    await user.selectOptions(screen.getByLabelText("scan root"), sibling.id);
+    await waitFor(() => expect(urgent.textContent).toBe(""));
+    expect(polite.textContent).toBe("");
+    await user.click(
+      screen.getByRole("button", { name: /scan now Accessible Projects.*D:/ }),
+    );
+    await waitFor(() =>
+      expect(polite.textContent).toContain(sibling.canonicalPath),
+    );
+    act(() => adapter.completeScan(sibling.id));
+    await waitFor(() => expect(polite.textContent).toContain("completed"));
+    await user.click(
+      screen.getByRole("button", { name: /scan now Accessible Projects.*D:/ }),
+    );
+    await waitFor(() => expect(polite.textContent).toContain("queued"));
+    await user.click(
+      screen.getByRole("button", {
+        name: /cancel scan Accessible Projects.*D:/,
+      }),
+    );
+    await waitFor(() => expect(polite.textContent).toContain("cancelled"));
+  });
+
+  it("announces a stopped worker and associates the disabled scan reason", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    const adapter = {
+      ...fake,
+      getConsoleState: async () => ({ enabled: true, runtimeAvailable: false }),
+    };
+    const view = renderLibrary(adapter);
+    const scan = await screen.findByRole("button", {
+      name: "scan now Accessible Projects",
+    });
+    await waitFor(() =>
+      expect((scan as HTMLButtonElement).disabled).toBe(true),
+    );
+    expect(
+      document.getElementById(scan.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toContain("restart Fruitboard");
+    expect(
+      view.container.querySelector('[role="alert"][aria-atomic="true"]')
+        ?.textContent,
+    ).toContain("scanning has stopped");
+  });
+
+  it("announces a status read error in the persistent alert", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    const adapter = {
+      ...fake,
+      listScanStatuses: async () => {
+        throw new Error("offline");
+      },
+    };
+    const view = renderLibrary(adapter);
+    await screen.findByRole("button", { name: "retry status" });
+    expect(
+      view.container.querySelector('[role="alert"][aria-atomic="true"]')
+        ?.textContent,
+    ).toContain("scan status is unavailable");
+  });
+
+  it("connects each disabled scan control to its own visible explanation", async () => {
+    const disabled = { ...root, enabled: false };
+    const disabledSibling = { ...sibling, enabled: false };
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [disabled, disabledSibling],
+      files: [record],
+    });
+    renderLibrary(adapter);
+    const selected = await screen.findByRole("button", {
+      name: /scan now Accessible Projects.*C:/,
+    });
+    const other = screen.getByRole("button", {
+      name: /scan now Accessible Projects.*D:/,
+    });
+    const firstId = selected.getAttribute("aria-describedby");
+    const secondId = other.getAttribute("aria-describedby");
+    expect(firstId).toBeTruthy();
+    expect(secondId).toBeTruthy();
+    expect(firstId).not.toBe(secondId);
+    for (const id of [firstId, secondId]) {
+      expect(document.getElementById(id!)?.textContent).toContain(
+        "enable this root in preferences",
+      );
+    }
+    expect((selected as HTMLButtonElement).disabled).toBe(true);
+    expect((other as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("keeps the device inventory and its inline clear confirmation accessible without a project root", async () => {
     const adapter = createFakeLibraryScanAdapter({ roots: [], files: [] });
     const view = render(
