@@ -194,7 +194,7 @@ export function BoardPage({
       <p className="library-visually-hidden" role="status">
         {notice}
       </p>
-      {archive.error !== null && <p role="alert">{archive.error}</p>}
+      <p role="alert">{archive.error ?? ""}</p>
       <ConnectedBoardPage
         adapter={adapter}
         archived={archived}
@@ -872,6 +872,15 @@ function ConnectedBoardPage({
   ) => {
     if (boardState.kind !== "ready") return;
     const previous = project;
+    // The fields editors disable while the write is pending, which drops
+    // focus from the initiating control to the document. Capture the
+    // intent before that commit so the finally block can restore it.
+    const restoreFocus = prepareFocus();
+    const initiator =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+        ? document.activeElement
+        : null;
     setUpdating((current) => new Set(current).add(project.projectFileId));
     setActionError(null);
     setBoardState((current) => {
@@ -926,6 +935,13 @@ function ConnectedBoardPage({
       });
       setActionError(fieldErrorMessage(getAdapterErrorCode(error)));
     } finally {
+      if (initiator !== null) {
+        restoreFocus(() =>
+          initiator.isConnected
+            ? initiator
+            : document.getElementById(`board-card-${project.locationId}`),
+        );
+      }
       setUpdating((current) => {
         const nextSet = new Set(current);
         nextSet.delete(project.projectFileId);
@@ -937,6 +953,12 @@ function ConnectedBoardPage({
   const updateTags = async (project: BoardProject, tags: string[]) => {
     if (boardState.kind !== "ready") return;
     const previousTags = project.tags;
+    const restoreFocus = prepareFocus();
+    const initiator =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+        ? document.activeElement
+        : null;
     setUpdating((current) => new Set(current).add(project.projectFileId));
     setActionError(null);
     setBoardState((current) => {
@@ -991,6 +1013,13 @@ function ConnectedBoardPage({
       });
       setActionError(tagsErrorMessage(getAdapterErrorCode(error)));
     } finally {
+      if (initiator !== null) {
+        restoreFocus(() =>
+          initiator.isConnected
+            ? initiator
+            : document.getElementById(`board-card-${project.locationId}`),
+        );
+      }
       setUpdating((current) => {
         const nextSet = new Set(current);
         nextSet.delete(project.projectFileId);
@@ -1409,6 +1438,13 @@ function ConnectedBoardPage({
       </p>
       <p
         aria-atomic="true"
+        className="library-inline-error"
+        role="alert"
+      >
+        {actionError ?? ""}
+      </p>
+      <p
+        aria-atomic="true"
         aria-label="board filter results"
         aria-live="polite"
         className="library-visually-hidden"
@@ -1688,12 +1724,6 @@ function ConnectedBoardPage({
         onRefresh={refreshBoard}
         groupReference={freshnessGroupReference}
       />
-
-      {actionError !== null && (
-        <p className="library-inline-error" role="alert">
-          {actionError}
-        </p>
-      )}
 
       {filterPending || filterError ? null : missed ? (
         <section
@@ -2337,11 +2367,9 @@ function BoardCard({
             >
               save tags
             </button>
-            {tagError !== null && (
-              <p className="library-inline-error" role="alert">
-                {tagError}
-              </p>
-            )}
+            <p className="library-inline-error" role="alert">
+              {tagError ?? ""}
+            </p>
           </div>
         </div>
         <details className="board-card__editor">
@@ -2559,11 +2587,9 @@ function ProgressEditor({
           {saving ? "saving…" : "save"}
         </button>
       </div>
-      {progressError !== null && (
-        <p id={progressErrorId} className="board-card__error" role="alert">
-          {progressError}
-        </p>
-      )}
+      <p id={progressErrorId} className="board-card__error" role="alert">
+        {progressError ?? ""}
+      </p>
     </form>
   );
 }
@@ -2796,19 +2822,22 @@ function ProjectNoteEditor({
       id={panelId}
     >
       <p aria-atomic="true" aria-live="polite" role="status">
-        {savedMessage ?? ""}
+        {restoredDraftNotice && savedNote !== null
+          ? `your unsaved draft is still here. the restored note is saved as revision ${savedNote.revisionNumber}.`
+          : (savedMessage ??
+            (loadState === "loading" ? "loading note…" : ""))}
       </p>
       <p aria-atomic="true" className="library-inline-error" role="alert">
-        {!saveConflict && saveError
-          ? "the note could not be saved. try again."
-          : ""}
+        {saveConflict !== null
+          ? "this note changed since you loaded it. nothing was saved and your draft is still here."
+          : loadState === "error"
+            ? "the note could not be loaded."
+            : saveError
+              ? "the note could not be saved. try again."
+              : ""}
       </p>
-      {loadState === "loading" && <p role="status">loading note…</p>}
       {loadState === "error" && (
         <>
-          <p className="library-inline-error" role="alert">
-            the note could not be loaded.
-          </p>
           <button
             className="library-button library-button--secondary"
             type="button"
@@ -2939,11 +2968,7 @@ function ProjectNoteEditor({
             </button>
           </form>
           {saveConflict !== null && (
-            <div className="note-history__conflict" role="alert">
-              <p>
-                this note changed since you loaded it. nothing was saved and
-                your draft is still here.
-              </p>
+            <div className="note-history__conflict">
               {saveConflict.kind === "ready" ? (
                 <>
                   <NoteLatestPreview
@@ -3002,10 +3027,6 @@ function ProjectNoteEditor({
           )}
           {restoredDraftNotice && (
             <div className="note-history__notice">
-              <p role="status">
-                your unsaved draft is still here. the restored note is saved as
-                revision {savedNote.revisionNumber}.
-              </p>
               <div className="note-history__actions">
                 <button
                   className="library-button library-button--primary"
@@ -3447,21 +3468,25 @@ function JournalPanel({
         className="board-card__journal-status"
         role="status"
       >
-        {!statusIsError ? (statusMessage ?? "") : ""}
+        {loadState === "loading"
+          ? "loading journal…"
+          : !statusIsError
+            ? (statusMessage ?? "")
+            : ""}
       </p>
       <p
         aria-atomic="true"
         className="board-card__journal-status library-inline-error"
         role="alert"
       >
-        {statusIsError ? (statusMessage ?? "") : ""}
+        {loadState === "error"
+          ? "the journal could not be loaded."
+          : statusIsError
+            ? (statusMessage ?? "")
+            : ""}
       </p>
-      {loadState === "loading" && <p role="status">loading journal…</p>}
       {loadState === "error" && (
         <>
-          <p className="library-inline-error" role="alert">
-            the journal could not be loaded.
-          </p>
           <button
             className="library-button library-button--secondary"
             type="button"
@@ -4070,12 +4095,18 @@ function JournalHistoryView({
 
   return (
     <section aria-label="entry revision history" id={historyId}>
-      {state === "loading" && <p role="status">loading history…</p>}
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {state === "loading" ? "loading history…" : ""}
+      </p>
+      <p
+        aria-atomic="true"
+        className="library-inline-error"
+        role="alert"
+      >
+        {state === "error" ? "the history could not be loaded." : ""}
+      </p>
       {state === "error" && (
         <>
-          <p className="library-inline-error" role="alert">
-            the history could not be loaded.
-          </p>
           <button
             className="library-button library-button--secondary"
             type="button"

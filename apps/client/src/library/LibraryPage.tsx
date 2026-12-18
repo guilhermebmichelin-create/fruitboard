@@ -1642,6 +1642,13 @@ function ConnectedLibraryPage({
               ? "restart Fruitboard to resume scanning."
               : null;
   const unavailableRootDisabled = unavailableRootDisabledReason !== null;
+  // The stale-results banner mounts with its text, so its sentence is also
+  // composed into the persistent page announcement below.
+  const announcedPage = `${pageAnnouncement}${
+    staleResults && pageState.kind === "ready"
+      ? " showing previous committed results. the current scan is not authoritative yet."
+      : ""
+  }`;
 
   return (
     <div
@@ -1657,23 +1664,34 @@ function ConnectedLibraryPage({
         className="library-visually-hidden"
         role="status"
       >
-        {pageAnnouncement}
+        {announcedPage}
       </p>
       <p
         aria-atomic="true"
         className="library-visually-hidden library-scan-announcement"
         role="status"
       >
-        {scanNotice}
+        {scanNotice ||
+          (statusState.kind === "loading" ? "loading scan status…" : "")}
       </p>
       <p
         aria-atomic="true"
         className="library-visually-hidden library-scan-alert"
         role="alert"
       >
-        {scanAlert}
+        {scanAlert ||
+          archive.error ||
+          (pageState.kind === "ready" && pageState.refreshError
+            ? "the latest committed page could not be refreshed. previous results remain unchanged."
+            : "") ||
+          (statusState.kind === "error"
+            ? "scan status is unavailable. committed library results are unchanged."
+            : "") ||
+          (statusState.kind === "ready" && statusState.refreshError
+            ? "scan status could not be refreshed. the last known status is shown."
+            : "")}
       </p>
-      {archive.error !== null && <p role="alert">{archive.error}</p>}
+      {archive.error !== null && <p>{archive.error}</p>}
       <section
         className="library-toolbar"
         aria-labelledby="library-content-title"
@@ -2066,7 +2084,7 @@ function ConnectedLibraryPage({
       </p>
 
       {pageState.kind === "ready" && pageState.refreshError && (
-        <p className="library-inline-error" role="alert">
+        <p className="library-inline-error">
           the latest committed page could not be refreshed. previous results
           remain unchanged.
         </p>
@@ -2077,7 +2095,6 @@ function ConnectedLibraryPage({
           aria-labelledby="library-stale-title"
           className="library-stale-banner"
           data-library-state="stale-results"
-          role="status"
         >
           <FreshnessTicksIcon className="library-stale-banner__icon" />
           <div>
@@ -2091,9 +2108,13 @@ function ConnectedLibraryPage({
         </section>
       )}
 
-      {pageState.kind === "loading" &&
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {pageState.kind === "loading" &&
         !showEmptyForMissingRoots &&
-        resolvedRootId && <p role="status">loading projects…</p>}
+        resolvedRootId !== null
+          ? "loading projects…"
+          : ""}
+      </p>
       {pageState.kind === "ready" &&
         filtered &&
         !pageHasRecords &&
@@ -2390,17 +2411,19 @@ function ConnectedLibraryPage({
               </h2>
             </div>
           </div>
-          {statusState.kind === "loading" && (
-            <p aria-busy="true" role="status">
-              loading scan roots…
-            </p>
-          )}
-          {statusState.kind === "error" && (
-            <p role="alert">
-              scan roots could not be read. open preferences to review your
-              folders.
-            </p>
-          )}
+          <p
+            aria-atomic="true"
+            aria-busy={statusState.kind === "loading" || undefined}
+            aria-live="polite"
+            role="status"
+          >
+            {statusState.kind === "loading" ? "loading scan roots…" : ""}
+          </p>
+          <p aria-atomic="true" role="alert">
+            {statusState.kind === "error"
+              ? "scan roots could not be read. open preferences to review your folders."
+              : ""}
+          </p>
           {statusState.kind === "ready" && (
             <>
               <p>
@@ -2736,12 +2759,16 @@ function ScanStatusPanel({
         </p>
       )}
 
-      {runtimeAvailable && subscriptionState === "unavailable" && (
-        <p className="library-inline-notice" role="status">
-          live scan updates are not connected. status checks continue every five
-          seconds while work is active, and when you return to this window.
-        </p>
-      )}
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="library-inline-notice"
+        role="status"
+      >
+        {runtimeAvailable && subscriptionState === "unavailable"
+          ? "live scan updates are not connected. status checks continue every five seconds while work is active, and when you return to this window."
+          : ""}
+      </p>
 
       {actionState.kind === "working" && (
         <p className="library-action-message">
@@ -2757,9 +2784,7 @@ function ScanStatusPanel({
       )}
 
       {statusState.kind === "loading" && (
-        <p aria-live="polite" className="library-status-loading" role="status">
-          loading scan status…
-        </p>
+        <p className="library-status-loading">loading scan status…</p>
       )}
       {statusState.kind === "error" && (
         <div className="library-status-error">

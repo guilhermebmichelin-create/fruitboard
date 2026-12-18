@@ -218,7 +218,9 @@ describe("TimelineSection", () => {
     expect(
       screen.getByRole("button", { name: "show older history" }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "show older history" }));
+    const older = screen.getByRole("button", { name: "show older history" });
+    older.focus();
+    fireEvent.click(older);
     await waitFor(() => {
       expect(screen.getByText("moved from Idea to Mix")).toBeTruthy();
     });
@@ -226,6 +228,77 @@ describe("TimelineSection", () => {
     expect(
       screen.queryByRole("button", { name: "show older history" }),
     ).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "hide history" }),
+      ),
+    );
+  });
+
+  it("keeps focus on show older history while the next page loads", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+      timelinePageSize: 1,
+      timelines: {
+        "song-a": [
+          makeEvent({
+            id: "event-2",
+            occurredAt: "2026-01-03T00:00:00Z",
+            eventType: "progress_changed",
+            detail: {
+              kind: "progress_changed",
+              fromProgress: null,
+              toProgress: 40,
+            },
+          }),
+          makeEvent({ id: "event-1" }),
+        ],
+      },
+    });
+    let releaseLoadMore = () => {};
+    const loadMoreGate = new Promise<void>((resolve) => {
+      releaseLoadMore = resolve;
+    });
+    let timelineCalls = 0;
+    const reader = {
+      ...adapter,
+      getTimeline: async (
+        ...args: Parameters<typeof adapter.getTimeline>
+      ) => {
+        timelineCalls += 1;
+        if (timelineCalls > 1) await loadMoreGate;
+        return adapter.getTimeline(...args);
+      },
+    };
+    render(
+      <TimelineSection
+        reader={reader}
+        projectFileId="song-a"
+        fileName="song-a.flp"
+        stageNameOf={stageNameOf}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "show history" }));
+    await waitFor(() => {
+      expect(screen.getByText("progress set to 40%")).toBeTruthy();
+    });
+    const older = screen.getByRole("button", { name: "show older history" });
+    older.focus();
+    fireEvent.click(older);
+    await waitFor(() => {
+      const loading = screen.getByRole("button", { name: "loading…" });
+      expect(loading.getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(loading);
+    });
+    releaseLoadMore();
+    await waitFor(() => {
+      expect(screen.getByText("moved from Idea to Mix")).toBeTruthy();
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "hide history" }),
+      ),
+    );
   });
 
   it("retries after a load error without losing the toggle", async () => {

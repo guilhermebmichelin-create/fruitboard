@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useShellSession } from "../app/shellSession";
 import { ProjectTaskChecklist } from "../board/ProjectTaskChecklist";
@@ -55,6 +61,7 @@ import {
 import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SamplePresenceControls } from "../library/SamplePresenceControls";
 import { useSamplePresence } from "../library/useSamplePresence";
+import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { ProjectDetailCorner, ProjectDetailGlyph } from "./icons";
 import {
   aggregatePlugins,
@@ -1185,12 +1192,22 @@ function MetadataSection({
 
   return (
     <SectionFrame glyph="metadata" id="metadata" title="metadata">
-      {sectionState.kind === "loading" && (
-        <p role="status">loading saved metadata…</p>
-      )}
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {sectionState.kind === "loading"
+          ? "loading saved metadata…"
+          : noteState.kind === "loading"
+            ? "loading note…"
+            : ""}
+      </p>
+      <p aria-atomic="true" role="alert">
+        {sectionState.kind === "error"
+          ? "metadata could not be read safely."
+          : noteState.kind === "error"
+            ? "note could not be read."
+            : ""}
+      </p>
       {sectionState.kind === "error" && (
         <>
-          <p role="alert">metadata could not be read safely.</p>
           <button
             className="library-button library-button--secondary"
             onClick={onRefresh}
@@ -1339,7 +1356,7 @@ function MetadataSection({
           <dt>project note</dt>
           <dd>
             {noteState.kind === "loading" ? (
-              <span role="status">loading note…</span>
+              <span>loading note…</span>
             ) : noteState.kind === "error" ? (
               <>
                 note could not be read.{" "}
@@ -1672,12 +1689,18 @@ function DependenciesSection({
       id="dependencies"
       title="dependencies"
     >
-      {sectionState.kind === "loading" && (
-        <p role="status">loading saved dependencies…</p>
-      )}
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {sectionState.kind === "loading"
+          ? "loading saved dependencies…"
+          : ""}
+      </p>
+      <p aria-atomic="true" role="alert">
+        {sectionState.kind === "error"
+          ? "dependencies could not be read."
+          : ""}
+      </p>
       {sectionState.kind === "error" && (
         <>
-          <p role="alert">dependencies could not be read.</p>
           <button
             className="library-button library-button--secondary"
             onClick={onRetry}
@@ -1856,6 +1879,25 @@ function ProjectTimelineSection({
   readonly stages: ProjectDetailData["stages"];
 }) {
   const timeline = usePagedTimeline(boardAdapter, project.projectFileId, true);
+  const { prepareFocus } = useFocusAfterCommit();
+  const loadMoreButtonReference = useRef<HTMLButtonElement>(null);
+  const loadMoreRestoreFocus = useRef<ReturnType<
+    typeof prepareFocus
+  > | null>(null);
+  const wasLoadingMore = useRef(false);
+  useLayoutEffect(() => {
+    const loadingMore =
+      timeline.state.kind === "ready" && timeline.state.loadingMore;
+    if (!loadingMore && wasLoadingMore.current) {
+      const restoreFocus = loadMoreRestoreFocus.current;
+      loadMoreRestoreFocus.current = null;
+      restoreFocus?.(() =>
+        loadMoreButtonReference.current ??
+        document.getElementById("project-detail-timeline-title"),
+      );
+    }
+    wasLoadingMore.current = loadingMore;
+  });
   const [journalState, setJournalState] = useState<JournalState>({
     kind: "loading",
   });
@@ -1916,10 +1958,22 @@ function ProjectTimelineSection({
 
   return (
     <SectionFrame glyph="timeline" id="timeline" title="timeline">
-      {loading && <p role="status">loading timeline…</p>}
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {loading
+          ? "loading timeline…"
+          : timelineState.kind === "ready" && timelineState.loadingMore
+            ? "loading older entries…"
+            : ""}
+      </p>
+      <p aria-atomic="true" role="alert">
+        {!loading && error
+          ? "timeline could not be read."
+          : timelineState.kind === "ready" && timelineState.refreshError
+            ? "older history could not be loaded."
+            : ""}
+      </p>
       {!loading && error && (
         <>
-          <p role="alert">timeline could not be read.</p>
           <button
             className="library-button library-button--secondary"
             onClick={retry}
@@ -1984,14 +2038,16 @@ function ProjectTimelineSection({
               {journalReady.totalEntries} journal entries.
             </p>
           )}
-          {timelineState.refreshError && (
-            <p role="alert">older history could not be loaded.</p>
-          )}
           {timelineState.hasMore && (
             <button
+              aria-disabled={timelineState.loadingMore || undefined}
               className="library-button library-button--secondary"
-              disabled={timelineState.loadingMore}
-              onClick={timeline.loadMore}
+              onClick={() => {
+                if (timelineState.loadingMore) return;
+                loadMoreRestoreFocus.current = prepareFocus();
+                timeline.loadMore();
+              }}
+              ref={loadMoreButtonReference}
               type="button"
             >
               {timelineState.loadingMore ? "loading…" : "show older entries"}

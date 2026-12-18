@@ -1250,17 +1250,30 @@ export function ExportAssociationsPanel({
         automatically. Suggestions are likely matches only; every decision
         requires your explicit action.
       </p>
-
-      {state.kind === "loading" && (
-        <p role="status">Loading export associations...</p>
-      )}
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {state.kind === "loading"
+          ? "Loading export associations..."
+          : state.kind === "offline"
+            ? "Export associations are offline or unavailable in this build. Saved decisions were not changed."
+            : actionState.kind === "working"
+              ? actionState.message
+              : ""}
+      </p>
+      <p
+        aria-atomic="true"
+        className="library-inline-error"
+        role="alert"
+      >
+        {actionError ??
+          (state.kind === "error"
+            ? "Export associations could not be read. Try again."
+            : state.kind === "ready" && state.refreshError
+              ? "The latest export association list could not be refreshed. Previously loaded decisions remain visible."
+              : "")}
+      </p>
 
       {state.kind === "offline" && (
         <div className="export-associations__state">
-          <p role="status">
-            Export associations are offline or unavailable in this build. Saved
-            decisions were not changed.
-          </p>
           <button
             className="library-button library-button--secondary"
             onClick={retry}
@@ -1273,7 +1286,6 @@ export function ExportAssociationsPanel({
 
       {state.kind === "error" && (
         <div className="export-associations__state">
-          <p role="alert">Export associations could not be read. Try again.</p>
           <button
             className="library-button library-button--secondary"
             onClick={retry}
@@ -1286,12 +1298,6 @@ export function ExportAssociationsPanel({
 
       {state.kind === "ready" && (
         <>
-          {state.refreshError && (
-            <p className="library-inline-error" role="alert">
-              The latest export association list could not be refreshed.
-              Previously loaded decisions remain visible.
-            </p>
-          )}
           <div className="export-associations__toolbar">
             <button
               aria-label="Find likely matches"
@@ -1312,16 +1318,6 @@ export function ExportAssociationsPanel({
             </span>
           </div>
 
-          {actionState.kind === "working" && (
-            <p aria-live="polite" role="status">
-              {actionState.message}
-            </p>
-          )}
-          {actionError !== null && (
-            <p className="library-inline-error" role="alert">
-              {actionError}
-            </p>
-          )}
           {/* Changed/unavailable notices also render here when the target
               card left the Confirmed group (re-confirmation, history). */}
           {playbackNotice !== null &&
@@ -1543,15 +1539,30 @@ export function ExportAssociationsPanel({
                 data-candidate-state={pickerState.kind}
                 id={pickerId}
               >
-                {pickerState.kind === "loading" && (
-                  <p role="status">Loading export candidates...</p>
-                )}
+                <p aria-atomic="true" aria-live="polite" role="status">
+                  {pickerState.kind === "loading"
+                    ? "Loading export candidates..."
+                    : pickerState.kind === "offline"
+                      ? "Export candidates are offline or unavailable in this build. Saved decisions were not changed."
+                      : pickerState.kind === "ready" &&
+                          pickerState.loadingMore
+                        ? "Loading more candidates..."
+                        : ""}
+                </p>
+                <p
+                  aria-atomic="true"
+                  className="library-inline-error"
+                  role="alert"
+                >
+                  {pickerState.kind === "error"
+                    ? "Export candidates could not be read. Try again."
+                    : pickerState.kind === "ready" &&
+                        pickerState.loadMoreError
+                      ? "More export candidates could not be loaded. Try again."
+                      : ""}
+                </p>
                 {pickerState.kind === "offline" && (
                   <div>
-                    <p role="status">
-                      Export candidates are offline or unavailable in this
-                      build. Saved decisions were not changed.
-                    </p>
                     <button
                       className="library-button library-button--secondary"
                       onClick={() => void loadCandidates(null, false)}
@@ -1563,9 +1574,6 @@ export function ExportAssociationsPanel({
                 )}
                 {pickerState.kind === "error" && (
                   <div>
-                    <p role="alert">
-                      Export candidates could not be read. Try again.
-                    </p>
                     <button
                       className="library-button library-button--secondary"
                       onClick={() => void loadCandidates(null, false)}
@@ -1668,11 +1676,6 @@ export function ExportAssociationsPanel({
                             Only present exports can be associated manually.
                           </p>
                         )}
-                      {pickerState.loadMoreError && (
-                        <p className="library-inline-error" role="alert">
-                          More export candidates could not be loaded. Try again.
-                        </p>
-                      )}
                       {pickerState.page.hasMore && (
                         <button
                           className="library-button library-button--secondary"

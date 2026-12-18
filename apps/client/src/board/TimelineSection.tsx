@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { HistoryClockIcon } from "../icons";
 import { AppIcon } from "../app/AppIcon";
+import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { describeTimelineEvent, type TimelineReader } from "./timeline";
 import { formatBoardTime } from "./contracts";
 import { usePagedTimeline } from "./usePagedTimeline";
@@ -28,12 +29,33 @@ export function TimelineSection({
   const { state } = timeline;
   const instanceId = useId();
   const sectionId = `board-timeline-${instanceId}`;
+  const { prepareFocus } = useFocusAfterCommit();
+  const toggleButtonReference = useRef<HTMLButtonElement>(null);
+  const loadMoreButtonReference = useRef<HTMLButtonElement>(null);
+  const loadMoreRestoreFocus = useRef<ReturnType<
+    typeof prepareFocus
+  > | null>(null);
+  const wasLoadingMore = useRef(false);
+  useLayoutEffect(() => {
+    const loadingMore = state.kind === "ready" && state.loadingMore;
+    if (!loadingMore && wasLoadingMore.current) {
+      const restoreFocus = loadMoreRestoreFocus.current;
+      loadMoreRestoreFocus.current = null;
+      restoreFocus?.(
+        () =>
+          loadMoreButtonReference.current ??
+          toggleButtonReference.current,
+      );
+    }
+    wasLoadingMore.current = loadingMore;
+  });
 
   return (
     <>
       <button
         aria-controls={expanded ? sectionId : undefined}
         aria-expanded={expanded}
+        ref={toggleButtonReference}
         className="board-timeline__toggle"
         type="button"
         onClick={() => {
@@ -106,10 +128,15 @@ export function TimelineSection({
               )}
               {state.hasMore && (
                 <button
+                  aria-disabled={state.loadingMore || undefined}
                   className="board-clear"
-                  disabled={state.loadingMore}
+                  onClick={() => {
+                    if (state.loadingMore) return;
+                    loadMoreRestoreFocus.current = prepareFocus();
+                    timeline.loadMore();
+                  }}
+                  ref={loadMoreButtonReference}
                   type="button"
-                  onClick={timeline.loadMore}
                 >
                   {state.loadingMore ? "loading…" : "show older history"}
                 </button>
