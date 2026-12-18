@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -1882,9 +1883,10 @@ function BoardCard({
   readonly onTags: (tags: string[]) => void;
 }) {
   const [noteOpen, setNoteOpen] = useState(false);
-  const notePanelId = `board-note-${project.locationId}`;
+  const cardInstanceId = useId();
+  const notePanelId = `board-note-${cardInstanceId}`;
   const [journalOpen, setJournalOpen] = useState(false);
-  const journalPanelId = `board-journal-${project.locationId}`;
+  const journalPanelId = `board-journal-${cardInstanceId}`;
   const pending = moving || saving || updatingFields;
   const progressLabel =
     project.progressPercent === null
@@ -2241,7 +2243,7 @@ function BoardCard({
           </>
         )}
         <button
-          aria-controls={notePanelId}
+          aria-controls={noteOpen ? notePanelId : undefined}
           aria-expanded={noteOpen}
           className="library-button library-button--secondary board-card__action board-card__note-toggle"
           type="button"
@@ -2257,7 +2259,7 @@ function BoardCard({
           />
         )}
         <button
-          aria-controls={journalPanelId}
+          aria-controls={journalOpen ? journalPanelId : undefined}
           aria-expanded={journalOpen}
           className="library-button library-button--secondary board-card__action board-card__journal-toggle"
           type="button"
@@ -2591,8 +2593,8 @@ function ProjectNoteEditor({
   const titleId = `board-note-title-${project.locationId}`;
   const bodyId = `board-note-body-${project.locationId}`;
   const formatHelpId = `board-note-format-help-${project.locationId}`;
-  const previewId = `board-note-preview-${project.locationId}`;
-  const historyId = `board-note-history-${project.locationId}`;
+  const previewId = `${panelId}-preview`;
+  const historyId = `${panelId}-history`;
   const cleared = savedNote !== null && isClearedProjectNote(savedNote);
 
   return (
@@ -2834,7 +2836,7 @@ function ProjectNoteEditor({
             </div>
           )}
           <button
-            aria-controls={historyId}
+            aria-controls={historyOpen ? historyId : undefined}
             aria-expanded={historyOpen}
             className="library-button library-button--secondary board-card__note-history-toggle"
             type="button"
@@ -3473,7 +3475,7 @@ function JournalEntryItem({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const historyId = `board-journal-history-${entry.id}`;
+  const historyId = `board-journal-history-${useId()}`;
   const editDateId = `board-journal-edit-date-${entry.id}`;
   const editBodyId = `board-journal-edit-body-${entry.id}`;
   const deletePromptId = `board-journal-delete-prompt-${entry.id}`;
@@ -3615,7 +3617,7 @@ function JournalEntryItem({
             edit
           </button>
           <button
-            aria-controls={historyId}
+            aria-controls={historyOpen ? historyId : undefined}
             aria-expanded={historyOpen}
             aria-label={`history for journal entry ${formatJournalDate(entry.occurredAtMs)}`}
             className="board-clear"
@@ -3672,7 +3674,7 @@ function DeletedJournalEntryItem({
   const [restoring, setRestoring] = useState(false);
   const pendingAction = useRef<"restore" | "purge" | null>(null);
   const rowBusy = restoring || purging;
-  const historyId = `board-journal-history-${entry.id}`;
+  const historyId = `board-journal-history-${useId()}`;
   const purgePromptId = `board-journal-remove-prompt-${entry.id}`;
   const { prepareFocus } = useFocusAfterCommit();
 
@@ -3756,7 +3758,7 @@ function DeletedJournalEntryItem({
             {restoring ? "restoring…" : "restore"}
           </button>
           <button
-            aria-controls={historyId}
+            aria-controls={historyOpen ? historyId : undefined}
             aria-expanded={historyOpen}
             aria-label={`history for journal entry ${formatJournalDate(entry.occurredAtMs)}`}
             className="board-clear"
@@ -3953,14 +3955,14 @@ function ProjectTaskList({
 }) {
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
-  const panelId = `board-tasks-${project.locationId}`;
+  const panelId = `board-tasks-${useId()}`;
   const toggleId = `board-tasks-toggle-${project.locationId}`;
 
   return (
     <>
       <button
         id={toggleId}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         aria-expanded={open}
         className="library-button library-button--secondary board-card__action"
         type="button"
