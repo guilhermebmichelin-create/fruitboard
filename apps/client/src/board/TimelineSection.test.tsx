@@ -134,6 +134,7 @@ describe("TimelineSection", () => {
 
   it("announces a failed older page once and retries to exhaustion", async () => {
     const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
       timelinePageSize: 1,
       timelines: {
         "song-a": [
