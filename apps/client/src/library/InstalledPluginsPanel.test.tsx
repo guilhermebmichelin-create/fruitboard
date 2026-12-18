@@ -130,6 +130,7 @@ describe("installed plugin inventory", () => {
       within(confirmation).getByRole("button", { name: "Clear inventory" }),
     );
     await waitFor(() => expect(adapter.calls.inventoryClears).toBe(1));
+    await waitFor(() => expect(document.activeElement).toBe(clear));
   });
 
   it("renders hostile metadata as inert isolated text and queries classes separately", async () => {

@@ -147,11 +147,17 @@ export function InstalledPluginsPanel({
 
   useEffect(() => {
     if (confirming) cancelClearButton.current?.focus();
-    else if (restoreClearFocus.current) {
+    else if (
+      restoreClearFocus.current &&
+      !loading &&
+      operation === null &&
+      clearButton.current &&
+      !clearButton.current.disabled
+    ) {
       restoreClearFocus.current = false;
-      clearButton.current?.focus();
+      clearButton.current.focus();
     }
-  }, [confirming]);
+  }, [confirming, loading, operation]);
 
   function reload() {
     epoch.current += 1;
@@ -372,6 +378,7 @@ export function InstalledPluginsPanel({
             className="library-button library-button--secondary"
             type="button"
             onClick={() => {
+              restoreClearFocus.current = true;
               setConfirming(false);
               if (adapter.clearInstalledPlugins)
                 void runAction(
@@ -529,7 +536,8 @@ function RefreshSummary({
       ) : (
         <>
           <p>
-            Last refresh: {new Date(latest.completedAtMs).toLocaleString()} -{" "}
+            Last refresh:{" "}
+            {new Date(latest.completedAtMs).toLocaleString("en-US")} -{" "}
             {latest.outcome}
           </p>
           {latest.outcome !== "complete" && (
