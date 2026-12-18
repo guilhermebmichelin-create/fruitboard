@@ -18,6 +18,7 @@ const readyPlatform = createFakePlatform({
   status: "ok",
   runtime: "desktop",
   version: "1.2.3-test",
+  mediaPlaybackAvailable: true,
 });
 
 const rootAlpha: ScanRoot = {

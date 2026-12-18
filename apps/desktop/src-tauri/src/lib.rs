@@ -75,6 +75,7 @@ struct AppHealth {
     status: &'static str,
     runtime: &'static str,
     version: &'static str,
+    media_playback_available: bool,
 }
 
 #[derive(Deserialize)]
@@ -417,6 +418,7 @@ fn handle_get_app_health(
             status: "ok",
             runtime: "desktop",
             version: env!("CARGO_PKG_VERSION"),
+            media_playback_available: cfg!(feature = "media-playback"),
         })
     })
 }
@@ -1636,6 +1638,7 @@ mod tests {
                     "status": "ok",
                     "runtime": "desktop",
                     "version": env!("CARGO_PKG_VERSION"),
+                    "mediaPlaybackAvailable": cfg!(feature = "media-playback"),
                 },
             })
         );

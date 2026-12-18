@@ -29,11 +29,44 @@ describe("createTauriPlatform", () => {
       status: "ok",
       runtime: "desktop",
       version: "0.1.0",
+      mediaPlaybackAvailable: null,
     });
     expect(invokeCommand).toHaveBeenCalledExactlyOnceWith(
       GET_APP_HEALTH_COMMAND,
       GET_APP_HEALTH_ARGUMENTS,
     );
+  });
+
+  it("reads playback availability and rejects malformed capability values", async () => {
+    const invokeCommand = vi
+      .fn()
+      .mockResolvedValue({
+        status: "ok",
+        schemaVersion: 1,
+        correlationId,
+        data: {
+          status: "ok",
+          runtime: "desktop",
+          version: "test",
+          mediaPlaybackAvailable: false,
+        },
+      });
+    const platform = createTauriPlatform(invokeCommand);
+    expect((await platform.getAppHealth()).mediaPlaybackAvailable).toBe(false);
+    invokeCommand.mockResolvedValueOnce({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: {
+        status: "ok",
+        runtime: "desktop",
+        version: "test",
+        mediaPlaybackAvailable: "false",
+      },
+    });
+    await expect(platform.getAppHealth()).rejects.toMatchObject({
+      code: "internal",
+    });
   });
 
   it("reads and saves the startup view with exact typed arguments", async () => {

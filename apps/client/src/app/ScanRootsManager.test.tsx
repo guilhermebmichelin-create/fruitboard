@@ -793,6 +793,67 @@ describe("ScanRootsManager", () => {
     );
   });
 
+  it("explains unavailable playback while preserving the saved grant and scan control", async () => {
+    const platform = createFakePlatform();
+    const root = await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    await platform.grantScanRootMediaRead(root.id);
+    vi.spyOn(platform, "getAppHealth").mockResolvedValue({
+      status: "ok",
+      runtime: "desktop",
+      version: "test",
+      mediaPlaybackAvailable: false,
+    });
+    const revoke = vi.spyOn(platform, "revokeScanRootMediaRead");
+    render(<ScanRootsManager platform={platform} />);
+    expect(
+      await screen.findByText(
+        "audio playback is unavailable in this version of Fruitboard.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
+    ).toHaveProperty("checked", true);
+    expect(
+      screen.getByRole("checkbox", { name: "Projects enabled" }),
+    ).toHaveProperty("disabled", false);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it("retries an unknown capability without changing a grant", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    vi.spyOn(platform, "getAppHealth")
+      .mockRejectedValueOnce(new Error("private details"))
+      .mockResolvedValueOnce({
+        status: "ok",
+        runtime: "desktop",
+        version: "test",
+        mediaPlaybackAvailable: true,
+      });
+    render(<ScanRootsManager platform={platform} />);
+    expect(
+      await screen.findByText(
+        "audio playback availability could not be checked.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
+    ).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", {
+          name: "Projects audio playback allowed",
+        }),
+      ).toHaveProperty("disabled", false),
+    );
+    expect(screen.queryByText("private details")).toBeNull();
+  });
+
   it("grants and revokes media-read authority explicitly by root", async () => {
     const user = userEvent.setup();
     const platform = createFakePlatform();
