@@ -519,6 +519,33 @@ test("export matcher recomputation runs off the command path", () => {
   );
 });
 
+test("default desktop composition enables scanning and registers its Library commands", () => {
+  const manifest = readRootFile("apps/desktop/src-tauri/Cargo.toml");
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  assert.match(manifest, /^default = \["scan-console"\]$/m);
+  const handler = host.match(
+    /\.invoke_handler\(tauri::generate_handler!\[([\s\S]*?)\]\)/,
+  )?.[1];
+  assert.ok(handler, "Tauri invoke handler must be present");
+  for (const command of [
+    "add_scan_root",
+    "scan_now",
+    "cancel_scan",
+    "retry_scan",
+    "list_scan_statuses",
+    "get_library_page",
+    "get_scan_console_state",
+  ]) {
+    assert.match(handler, new RegExp(`\\b${command}\\s*,`));
+    assert.ok(
+      capability.permissions.includes(`allow-${command.replaceAll("_", "-")}`),
+    );
+  }
+});
+
 test("plugin inventory commands stay scoped, feature-gated, and off the command path", () => {
   const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
   const pluginInventory = readRootFile(
@@ -586,7 +613,7 @@ test("plugin inventory commands stay scoped, feature-gated, and off the command 
       new RegExp(`identifier = "allow-${command.replaceAll("_", "-")}"`),
     );
   }
-  assert.match(cargoManifest, /^default = \[\]$/m);
+  assert.doesNotMatch(cargoManifest, /^default = \[[^\]]*plugin-inventory/m);
   assert.match(
     cargoManifest,
     /^plugin-inventory = \["dep:fruitboard-plugin-inventory"\]$/m,
@@ -595,7 +622,6 @@ test("plugin inventory commands stay scoped, feature-gated, and off the command 
     cargoManifest,
     /fruitboard-plugin-inventory = \{ path = "\.\.\/\.\.\/\.\.\/crates\/plugin-inventory", optional = true \}/,
   );
-  assert.doesNotMatch(cargoManifest, /default = \[[^\]]*plugin-inventory/);
   assert.doesNotMatch(
     pluginInventoryHost,
     /LoadLibrary|GetProcAddress|std::process|Command::/,

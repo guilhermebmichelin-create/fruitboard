@@ -131,7 +131,7 @@ test("analysis packaging is opt-in and retains baseline and uninstall data guard
     desktop.scripts["package:windows:analysis-smoke"],
     /--features analysis-jobs/,
   );
-  assert.match(manifest, /^default = \[\]$/m);
+  assert.doesNotMatch(manifest, /^default = \[[^\]]*analysis-jobs/m);
   assert.match(manifest, /^analysis-jobs = .*scan-console.*packaging-smoke/m);
   assert.match(workflow, /run: pnpm\.cmd smoke:windows:foundation:hosted\n/);
   assert.match(

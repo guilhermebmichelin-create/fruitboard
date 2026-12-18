@@ -15,8 +15,8 @@
 //! the `scan-console` cargo feature off, every console command returns the
 //! typed `unavailable`/`scan_console_disabled` envelope and
 //! `get_scan_console_state` reports `{enabled: false, runtimeAvailable: false}`;
-//! the scanner crates are not even compiled into default builds. With the
-//! feature on, the same command separately reports whether its process-local
+//! scanner crates are excluded in that configuration. Standard builds enable
+//! the feature, and the same command reports whether its process-local
 //! worker is still available. A contained lifecycle panic keeps committed
 //! Library reads available but requires an application restart before more
 //! scans can be accepted. The host (`scan_console_host`) owns the one worker,

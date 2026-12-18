@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish = false
 
 [features]
-default = []
+default = ["scan-console"]
 packaging-smoke = ["dep:tauri-plugin-shell"]
 # Explicit development composition; default builds still read no FLP contents.
 analysis-jobs = ["scan-console", "packaging-smoke", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
@@ -28,9 +28,8 @@ media-playback = ["dep:fruitboard-media-enumeration"]
 # unavailable/plugin_inventory_disabled envelopes and do not link the Windows
 # read-only inventory adapter; storage tables are always upgraded by migration.
 plugin-inventory = ["dep:fruitboard-plugin-inventory"]
-# Hidden scan-console IPC: commands are always registered, but the host wiring
-# and worker thread only exist with this feature enabled. Default builds must
-# not compile the scanner crates at all.
+# Scan IPC commands are always registered; the host and worker require this
+# feature, which is enabled in the standard build.
 scan-console = [
   "dep:fruitboard-scan-execution",
   "dep:fruitboard-filesystem-enumeration",
