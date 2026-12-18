@@ -136,7 +136,9 @@ describe("Librarypage accessibility", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.getByText("files observed 23")).toBeTruthy(),
+      expect(
+        screen.getByRole("img", { name: "scan progress 23 of 42 files" }),
+      ).toBeTruthy(),
     );
     expect(polite.textContent).toBe(running);
     act(() => adapter.failScan(root.id, "access_denied"));
@@ -180,7 +182,8 @@ describe("Librarypage accessibility", () => {
     });
     const adapter = {
       ...fake,
-      getConsoleState: async () => ({ enabled: true, runtimeAvailable: false }),
+      getConsoleState: () =>
+        Promise.resolve({ enabled: true, runtimeAvailable: false }),
     };
     const view = renderLibrary(adapter);
     const scan = await screen.findByRole("button", {
@@ -206,9 +209,7 @@ describe("Librarypage accessibility", () => {
     });
     const adapter = {
       ...fake,
-      listScanStatuses: async () => {
-        throw new Error("offline");
-      },
+      listScanStatuses: () => Promise.reject(new Error("offline")),
     };
     const view = renderLibrary(adapter);
     await screen.findByRole("button", { name: "retry status" });

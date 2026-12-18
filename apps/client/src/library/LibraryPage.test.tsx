@@ -1210,10 +1210,12 @@ describe("LibraryPage", () => {
     });
     await waitFor(() => expect(retryScan).toHaveBeenCalledTimes(1));
     expect(action).toHaveProperty("disabled", true);
-    const reason = screen.getByText(
+    const reason = document.getElementById(
+      action.getAttribute("aria-describedby") ?? "",
+    );
+    expect(reason?.textContent).toBe(
       "a scan action is already in progress for this root.",
     );
-    expect(action.getAttribute("aria-describedby")).toBe(reason.id);
     expect(scanNow).not.toHaveBeenCalled();
 
     await act(async () => {

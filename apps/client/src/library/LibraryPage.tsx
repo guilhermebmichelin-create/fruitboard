@@ -324,6 +324,8 @@ function ConnectedLibraryPage({
   const [statusState, setStatusState] = useState<StatusState>({
     kind: "loading",
   });
+  const statusKind = useRef<StatusState["kind"]>("loading");
+  const statusErrorAnnounced = useRef<"initial" | "refresh" | null>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const [paginationNotice, setPaginationNotice] = useState<string | null>(null);
@@ -394,6 +396,7 @@ function ConnectedLibraryPage({
     "unknown" | "enabled" | "disabled"
   >("unknown");
   const [runtimeAvailable, setRuntimeAvailable] = useState(true);
+  const runtimeAvailableReference = useRef(true);
   const [subscriptionStateForAdapter, setSubscriptionStateForAdapter] =
     useState<{
       adapter: LibraryScanAdapter;
@@ -419,6 +422,12 @@ function ConnectedLibraryPage({
         if (!mounted.current || runtimeHealthRefresh.current !== refresh)
           return;
         setConsoleState(state.enabled ? "enabled" : "disabled");
+        if (!state.runtimeAvailable && runtimeAvailableReference.current) {
+          setScanAlert(
+            "scanning has stopped in this session. restart Fruitboard to continue. your saved library results are still available.",
+          );
+        }
+        runtimeAvailableReference.current = state.runtimeAvailable;
         setRuntimeAvailable(state.runtimeAvailable);
       } catch {
         // The saved Library page and last known scan health remain useful when
@@ -519,51 +528,28 @@ function ConnectedLibraryPage({
     }
   }, [statusState]);
 
-  useEffect(() => {
+  const updateActionState = (next: ActionState) => {
+    setActionState(next);
     if (
-      actionState.kind === "idle" ||
+      next.kind === "idle" ||
       actionRootSelection.current !== resolvedRootIdReference.current
     )
       return;
-    if (actionState.kind === "working") {
+    if (next.kind === "working") {
       setScanAlert("");
-      setScanNotice(actionState.message);
+      setScanNotice(next.message);
     } else {
       setScanNotice("");
       const root = lastKnownStatuses.current?.find(
-        (status) => status.root.id === actionState.rootId,
+        (status) => status.root.id === next.rootId,
       )?.root;
       setScanAlert(
         root
-          ? `${root.displayName} (${root.canonicalPath}): ${actionState.message}`
-          : actionState.message,
+          ? `${root.displayName} (${root.canonicalPath}): ${next.message}`
+          : next.message,
       );
     }
-  }, [actionState]);
-
-  useEffect(() => {
-    if (!runtimeAvailable)
-      setScanAlert(
-        "scanning has stopped in this session. restart Fruitboard to continue. your saved library results are still available.",
-      );
-  }, [runtimeAvailable]);
-
-  const statusError =
-    statusState.kind === "error"
-      ? "initial"
-      : statusState.kind === "ready" && statusState.refreshError
-        ? "refresh"
-        : null;
-  useEffect(() => {
-    if (statusError === "initial")
-      setScanAlert(
-        "scan status is unavailable. committed library results are unchanged.",
-      );
-    else if (statusError === "refresh")
-      setScanAlert(
-        "scan status could not be refreshed. the last known status is shown.",
-      );
-  }, [statusError]);
+  };
 
   const hasNoRoots = statusState.kind === "ready" && statuses.length === 0;
 
@@ -869,6 +855,8 @@ function ConnectedLibraryPage({
           if (!isCurrentRequest()) return;
           const previousStatuses = lastKnownStatuses.current;
           lastKnownStatuses.current = statuses;
+          statusKind.current = "ready";
+          statusErrorAnnounced.current = null;
           setStatusState({ kind: "ready", statuses, refreshError: false });
           const selectedRootPublished = statuses.some((status) => {
             if (
@@ -887,6 +875,17 @@ function ConnectedLibraryPage({
           }
         } catch {
           if (!isCurrentRequest()) return;
+          const errorKind =
+            statusKind.current === "ready" ? "refresh" : "initial";
+          if (statusErrorAnnounced.current !== errorKind) {
+            setScanAlert(
+              errorKind === "initial"
+                ? "scan status is unavailable. committed library results are unchanged."
+                : "scan status could not be refreshed. the last known status is shown.",
+            );
+            statusErrorAnnounced.current = errorKind;
+          }
+          if (errorKind === "initial") statusKind.current = "error";
           setStatusState((previous) =>
             previous.kind === "ready"
               ? { ...previous, refreshError: true }
@@ -1076,7 +1075,7 @@ function ConnectedLibraryPage({
     const rootId = status.root.id;
     const name = rootControlName(status, duplicateDisplayNames);
     actionRootSelection.current = resolvedRootId;
-    setActionState({
+    updateActionState({
       kind: "working",
       rootId,
       message: retry ? `retrying ${name}…` : `queueing a scan for ${name}…`,
@@ -1111,7 +1110,7 @@ function ConnectedLibraryPage({
       }
       if (!isCurrentAction()) return;
       if (!(await refreshAfterAction(requestId))) return;
-      setActionState({ kind: "idle" });
+      updateActionState({ kind: "idle" });
       restoreFocus(
         () =>
           cancelButtonReferences.current.get(rootId) ??
@@ -1130,7 +1129,7 @@ function ConnectedLibraryPage({
         error.code !== "invalid_cursor"
           ? error.code
           : "internal";
-      setActionState({
+      updateActionState({
         kind: "error",
         rootId,
         message:
@@ -1155,7 +1154,7 @@ function ConnectedLibraryPage({
     const rootId = status.root.id;
     if (status.jobId === null) {
       actionRootSelection.current = resolvedRootId;
-      setActionState({
+      updateActionState({
         kind: "error",
         rootId,
         message: cancelUnavailableMessage,
@@ -1169,7 +1168,7 @@ function ConnectedLibraryPage({
       mounted.current && actionSequence.current === requestId;
     const name = rootControlName(status, duplicateDisplayNames);
     actionRootSelection.current = resolvedRootId;
-    setActionState({
+    updateActionState({
       kind: "working",
       rootId,
       message: `cancelling the scan for ${name}…`,
@@ -1178,7 +1177,7 @@ function ConnectedLibraryPage({
       await adapter.cancelScan(status.jobId);
       if (!isCurrentAction()) return;
       if (!(await refreshAfterAction(requestId))) return;
-      setActionState({ kind: "idle" });
+      updateActionState({ kind: "idle" });
       restoreFocus(
         () =>
           retryButtonReferences.current.get(rootId) ??
@@ -1190,7 +1189,7 @@ function ConnectedLibraryPage({
       if (!isCurrentAction()) return;
       await refreshAfterAction(requestId);
       if (!isCurrentAction()) return;
-      setActionState({
+      updateActionState({
         kind: "error",
         rootId,
         message: cancelUnavailableMessage,
@@ -2218,6 +2217,8 @@ function ConnectedLibraryPage({
             statusRefresh.current.rerun = true;
           }
           statusRequestSequence.current += 1;
+          statusKind.current = "loading";
+          statusErrorAnnounced.current = null;
           setStatusState({ kind: "loading" });
           setStatusAttempt((attempt) => attempt + 1);
         }}
