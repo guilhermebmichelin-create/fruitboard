@@ -104,6 +104,10 @@ describe("StartupViewPreference", () => {
     render(<StartupViewPreference platform={platform} />);
     const status = screen.getByRole("status");
     const alert = screen.getByRole("alert");
+    const card = status.closest("section");
+    expect(card).not.toBeNull();
+    expect(alert.closest("section")).toBe(card);
+    expect(alert.style.position).toBe("absolute");
     expect(status.textContent).toContain("loading your preference");
     expect(alert.textContent).toBe("");
     await act(async () => {
@@ -112,6 +116,9 @@ describe("StartupViewPreference", () => {
     });
     expect(screen.getByRole("status")).toBe(status);
     expect(screen.getByRole("alert")).toBe(alert);
+    expect(status.closest("section")).toBe(card);
+    expect(alert.closest("section")).toBe(card);
+    expect(status.style.position).toBe("absolute");
     expect(status.textContent).toBe("");
     expect(alert.textContent).toContain(
       "your existing preference was not changed",
@@ -130,6 +137,10 @@ describe("StartupViewPreference", () => {
     expect(screen.getByRole("alert")).toBe(alert);
     expect(status.textContent).toBe("");
     expect(alert.textContent).toBe("");
+    expect(status.closest("section")).toBe(card);
+    expect(alert.closest("section")).toBe(card);
+    expect(status.style.position).toBe("absolute");
+    expect(alert.style.position).toBe("absolute");
   });
 
   it("keeps the draft selected when saving fails", async () => {

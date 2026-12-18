@@ -269,27 +269,20 @@ export function ScanRootsManager({
   const renderContent = () => {
     if (loadState.kind === "loading") {
       return (
-        <section
-          aria-busy="true"
-          aria-labelledby="scan-roots-title"
-          className="preferences-card preference-state"
-        >
+        <>
           <h2 id="scan-roots-title">scan roots</h2>
-        </section>
+        </>
       );
     }
 
     if (loadState.kind === "error") {
       return (
-        <section
-          aria-labelledby="scan-roots-error-title"
-          className="preferences-card preference-state preference-state--error"
-        >
+        <>
           <h2 id="scan-roots-error-title">folders unavailable</h2>
           <button className="preference-button" onClick={retry} type="button">
             try again
           </button>
-        </section>
+        </>
       );
     }
 
@@ -303,10 +296,7 @@ export function ScanRootsManager({
         : root.displayName;
 
     return (
-      <section
-        aria-labelledby="scan-roots-title"
-        className="preferences-card settings-module"
-      >
+      <>
         <div className="section-heading section-heading--compact">
           <div>
             <h2 id="scan-roots-title">scan roots</h2>
@@ -567,14 +557,39 @@ export function ScanRootsManager({
           virtual drives use manual scans. files keep their status if a drive is
           offline. for mirrored Google Drive folders, choose add folder.
         </p>
-      </section>
+      </>
     );
   };
 
   return (
-    <>
+    <section
+      aria-labelledby={
+        loadState.kind === "error"
+          ? "scan-roots-error-title"
+          : "scan-roots-title"
+      }
+      className={
+        loadState.kind === "ready"
+          ? "preferences-card settings-module"
+          : loadState.kind === "error"
+            ? "preferences-card preference-state preference-state--error"
+            : "preferences-card preference-state"
+      }
+    >
       {renderContent()}
-      <p aria-atomic="true" className="preference-message" role="status">
+      <p
+        aria-atomic="true"
+        className="preference-message"
+        role="status"
+        style={
+          loadState.kind === "error" ||
+          (loadState.kind === "ready" &&
+            actionState.kind !== "working" &&
+            actionState.kind !== "notice")
+            ? { position: "absolute", margin: 0 }
+            : undefined
+        }
+      >
         {loadState.kind === "loading"
           ? "loading your folders..."
           : loadState.kind === "ready" && actionState.kind === "working"
@@ -587,6 +602,12 @@ export function ScanRootsManager({
         aria-atomic="true"
         className="preference-message preference-message--error"
         role="alert"
+        style={
+          loadState.kind !== "error" &&
+          (loadState.kind !== "ready" || actionState.kind !== "error")
+            ? { position: "absolute", margin: 0 }
+            : undefined
+        }
       >
         {loadState.kind === "error"
           ? "folders unavailable. your folders were not changed."
@@ -594,6 +615,6 @@ export function ScanRootsManager({
             ? actionState.message
             : ""}
       </p>
-    </>
+    </section>
   );
 }

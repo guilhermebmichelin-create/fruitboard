@@ -114,22 +114,15 @@ export function StartupViewPreference({
   const renderContent = () => {
     if (loadState.kind === "loading") {
       return (
-        <section
-          aria-busy="true"
-          aria-labelledby="startup-view-title"
-          className="preferences-card preference-state"
-        >
+        <>
           <h2 id="startup-view-title">startup view</h2>
-        </section>
+        </>
       );
     }
 
     if (loadState.kind === "error") {
       return (
-        <section
-          aria-labelledby="startup-view-error-title"
-          className="preferences-card preference-state preference-state--error"
-        >
+        <>
           <h2 id="startup-view-error-title">startup preference unavailable</h2>
           <button
             className="preference-button"
@@ -142,17 +135,14 @@ export function StartupViewPreference({
           >
             try again
           </button>
-        </section>
+        </>
       );
     }
 
     const changed = loadState.draft !== loadState.saved;
 
     return (
-      <section
-        aria-labelledby="startup-view-title"
-        className="preferences-card settings-module"
-      >
+      <>
         <div className="section-heading section-heading--compact">
           <div>
             <h2 id="startup-view-title">startup view</h2>
@@ -194,14 +184,39 @@ export function StartupViewPreference({
             ? "home is the default startup view."
             : `Fruitboard currently starts on ${labels[loadState.saved]}.`}
         </p>
-      </section>
+      </>
     );
   };
 
   return (
-    <>
+    <section
+      aria-labelledby={
+        loadState.kind === "error"
+          ? "startup-view-error-title"
+          : "startup-view-title"
+      }
+      className={
+        loadState.kind === "ready"
+          ? "preferences-card settings-module"
+          : loadState.kind === "error"
+            ? "preferences-card preference-state preference-state--error"
+            : "preferences-card preference-state"
+      }
+    >
       {renderContent()}
-      <p aria-atomic="true" className="preference-message" role="status">
+      <p
+        aria-atomic="true"
+        className="preference-message"
+        role="status"
+        style={
+          loadState.kind === "error" ||
+          (loadState.kind === "ready" &&
+            saveState !== "saving" &&
+            saveState !== "saved")
+            ? { position: "absolute", margin: 0 }
+            : undefined
+        }
+      >
         {loadState.kind === "loading"
           ? "loading your preference..."
           : loadState.kind === "ready" && saveState === "saving"
@@ -214,6 +229,12 @@ export function StartupViewPreference({
         aria-atomic="true"
         className="preference-message preference-message--error"
         role="alert"
+        style={
+          loadState.kind !== "error" &&
+          (loadState.kind !== "ready" || saveState !== "error")
+            ? { position: "absolute", margin: 0 }
+            : undefined
+        }
       >
         {loadState.kind === "error"
           ? "startup preference unavailable. your existing preference was not changed."
@@ -221,6 +242,6 @@ export function StartupViewPreference({
             ? "Fruitboard could not save this preference. try again."
             : ""}
       </p>
-    </>
+    </section>
   );
 }
