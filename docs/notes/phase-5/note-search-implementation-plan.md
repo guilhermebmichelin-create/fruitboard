@@ -1,7 +1,7 @@
 # Project note search implementation plan
 
-Status: preparatory, 2026-12-18. Issue #399 remains open. No implementation
-or migration is delivered by this document.
+Status: preparatory, 2026-12-18. No implementation or migration is delivered
+by this document.
 
 ## Starting boundary and decisions
 
@@ -17,7 +17,7 @@ Gui decided on 2026-12-18: use FTS5 over note title and visible text and
 respect the active or archive view. This is the current main project note,
 not revision history, journal entries, tasks, filenames, or a general project
 search index. Keep the app UI in English, without emojis. The roadmap holds
-Phase 5 acceptance for note improvements; this plan does not close #399.
+Phase 5 acceptance for note improvements.
 
 Main already has journal deletion (#567, migration 025), note revisions
 (#566, 026), and rich formatting (#574, 028). The authoritative current row
