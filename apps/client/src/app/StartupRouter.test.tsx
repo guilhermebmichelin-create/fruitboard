@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlatformPort } from "../platform/contracts";
@@ -168,7 +168,7 @@ describe("StartupRouter", () => {
     const heading = await screen.findByRole("heading", {
       name: "startup preference unavailable",
     });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByRole("alert").textContent).toContain(
       "your saved data was not changed",
     );
@@ -192,7 +192,7 @@ describe("StartupRouter", () => {
     const nextHeading = await screen.findByRole("heading", {
       name: "startup preference unavailable",
     });
-    expect(document.activeElement).toBe(nextHeading);
+    await waitFor(() => expect(document.activeElement).toBe(nextHeading));
     expect(getStartupView).toHaveBeenCalledTimes(2);
   });
 });
