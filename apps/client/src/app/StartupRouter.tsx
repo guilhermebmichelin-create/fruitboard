@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { RouterProvider } from "react-router/dom";
 import type { PlatformPort, StartupView } from "../platform/contracts";
 import type {
@@ -85,6 +85,13 @@ export function StartupRouter({
   const [state, setState] = useState<StartupState>(() =>
     loadPreference ? { kind: "loading" } : { kind: "ready", startupView: null },
   );
+  const errorHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (state.kind === "error") {
+      errorHeadingRef.current?.focus();
+    }
+  }, [state.kind]);
 
   useEffect(() => {
     if (!loadPreference) {
@@ -134,7 +141,7 @@ export function StartupRouter({
           <ProjectDetailCorner className="projected-frame__corner" />
           <div role="alert">
             <p className="eyebrow">startup preference</p>
-            <h1 id="startup-error-title" tabIndex={-1}>
+            <h1 id="startup-error-title" ref={errorHeadingRef} tabIndex={-1}>
               startup preference unavailable
             </h1>
             <p>

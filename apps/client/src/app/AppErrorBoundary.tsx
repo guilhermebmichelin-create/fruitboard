@@ -1,4 +1,4 @@
-import { Component, useEffect, type ReactNode } from "react";
+import { Component, useEffect, useRef, type ReactNode } from "react";
 import { ProjectDetailCorner } from "../project-detail/icons";
 
 interface AppErrorBoundaryProps {
@@ -10,8 +10,10 @@ interface AppErrorBoundaryState {
 }
 
 export function SafeApplicationError() {
+  const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = "application error · Fruitboard";
+    headingRef.current?.focus();
   }, []);
 
   return (
@@ -23,7 +25,7 @@ export function SafeApplicationError() {
       >
         <ProjectDetailCorner className="projected-frame__corner" />
         <p className="eyebrow">application error</p>
-        <h1 id="fatal-error-title" tabIndex={-1}>
+        <h1 id="fatal-error-title" ref={headingRef} tabIndex={-1}>
           Fruitboard needs to restart
         </h1>
         <p>the current view stopped safely. restart Fruitboard to continue.</p>
