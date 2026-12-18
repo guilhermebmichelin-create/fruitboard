@@ -297,6 +297,9 @@ function ConnectedBoardPage({ adapter }: { readonly adapter: BoardAdapter }) {
     let active = true;
     queueMicrotask(() => {
       if (active) {
+        if (lastAppliedFilters.current !== JSON.stringify(filters)) {
+          setFilterAnnouncement("");
+        }
         setFilterPending(true);
         setFilterError(false);
       }
@@ -3467,7 +3470,6 @@ function JournalEntryItem({
   );
   const [editBody, setEditBody] = useState(entry.body);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -3479,24 +3481,24 @@ function JournalEntryItem({
 
   const save = async (event: { preventDefault(): void }) => {
     event.preventDefault();
+    onAnnounce("");
     const occurredAtMs = parseJournalDateInput(editDate);
     if (occurredAtMs === null) {
-      setSaveError("enter a valid journal date.");
+      onAnnounce("enter a valid journal date.", true);
       return;
     }
     if (editBody.trim() === "") {
-      setSaveError("write the entry before saving it.");
+      onAnnounce("write the entry before saving it.", true);
       return;
     }
     setSaving(true);
-    setSaveError(null);
     try {
       await adapter.updateJournalEntry(entry.id, occurredAtMs, editBody);
       setEditing(false);
       onAnnounce("entry saved.");
       onChanged();
     } catch {
-      setSaveError("the entry could not be saved. try again.");
+      onAnnounce("the entry could not be saved. try again.", true);
     } finally {
       setSaving(false);
     }
@@ -3506,7 +3508,6 @@ function JournalEntryItem({
     onAnnounce("");
     setEditDate(formatJournalDate(entry.occurredAtMs));
     setEditBody(entry.body);
-    setSaveError(null);
     setEditing(true);
   };
 
@@ -3572,11 +3573,6 @@ function JournalEntryItem({
               onChange={(event) => setEditBody(event.target.value)}
             />
           </label>
-          {saveError !== null && (
-            <p className="library-inline-error" role="alert">
-              {saveError}
-            </p>
-          )}
           <div className="board-card__journal-actions">
             <button
               className="library-button library-button--primary"
@@ -3589,7 +3585,10 @@ function JournalEntryItem({
               className="library-button library-button--secondary"
               disabled={saving}
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                onAnnounce("");
+                setEditing(false);
+              }}
             >
               cancel
             </button>

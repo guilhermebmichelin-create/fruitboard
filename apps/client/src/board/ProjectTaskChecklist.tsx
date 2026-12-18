@@ -305,7 +305,7 @@ export function ProjectTaskChecklist({
         {statusMessage ?? ""}
       </p>
       <p aria-atomic="true" className="library-inline-error" role="alert">
-        {actionError ?? ""}
+        {editError ?? actionError ?? ""}
       </p>
       {loadState === "loading" && <p role="status">loading tasks…</p>}
       {loadState === "error" && (
@@ -492,11 +492,6 @@ export function ProjectTaskChecklist({
                             onChange={(event) => setEditDue(event.target.value)}
                           />
                         </label>
-                        {editError !== null && (
-                          <p className="board-card__error" role="alert">
-                            {editError}
-                          </p>
-                        )}
                         <div className="board-card__task-buttons">
                           <button
                             className="library-button library-button--primary"
@@ -509,7 +504,10 @@ export function ProjectTaskChecklist({
                             className="library-button library-button--secondary"
                             disabled={busy}
                             type="button"
-                            onClick={() => setEditingId(null)}
+                            onClick={() => {
+                              setEditError(null);
+                              setEditingId(null);
+                            }}
                           >
                             cancel
                           </button>

@@ -1250,6 +1250,23 @@ describe("BoardPage", () => {
     ).toBeTruthy();
   });
 
+  it("announces consecutive settled filters with the same match count", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    renderBoard(adapter);
+    const search = await screen.findByLabelText("find a project");
+    const status = screen.getByRole("status", { name: "board filter results" });
+
+    await user.type(search, "no-such-project");
+    await waitFor(() => expect(status.textContent).toContain("0 matches"));
+    fireEvent.change(search, { target: { value: "another-missing-project" } });
+    await waitFor(() => expect(status.textContent).toBe(""));
+    await waitFor(() => expect(status.textContent).toContain("0 matches"));
+    expect(document.activeElement).toBe(search);
+  });
+
   it("uses a visually hidden production board heading in state panels", async () => {
     const loading = renderBoard({
       ...createFakeBoardAdapter(),
@@ -2759,6 +2776,51 @@ describe("BoardPage", () => {
     },
   );
 
+  it("announces journal edit failures in the existing alert and allows retry", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-a" })],
+    });
+    await adapter.createJournalEntry(
+      "song-a",
+      Date.parse("2026-03-01T00:00:00Z"),
+      "Original entry.",
+    );
+    const update = adapter.updateJournalEntry.bind(adapter);
+    let attempts = 0;
+    adapter.updateJournalEntry = async (...args) => {
+      if (++attempts === 1) throw new Error("save failed");
+      return update(...args);
+    };
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "song-a.flp" });
+    await user.click(screen.getByRole("button", { name: "journal" }));
+    await screen.findByText("Original entry.");
+    const alert = document.querySelector(
+      '.board-card__journal-status[role="alert"]',
+    ) as HTMLElement;
+    expect(alert.textContent).toBe("");
+    await user.click(
+      screen.getByRole("button", { name: "edit journal entry 2026-03-01" }),
+    );
+    const form = screen.getByRole("form", { name: "edit journal entry" });
+    await user.clear(within(form).getByLabelText("entry"));
+    await user.type(within(form).getByLabelText("entry"), "Edited entry.");
+    await user.click(within(form).getByRole("button", { name: "save entry" }));
+    await waitFor(() =>
+      expect(alert.textContent).toBe(
+        "the entry could not be saved. try again.",
+      ),
+    );
+    expect(within(form).getByLabelText("entry")).toHaveProperty(
+      "value",
+      "Edited entry.",
+    );
+    await user.click(within(form).getByRole("button", { name: "save entry" }));
+    expect(await screen.findByText("Edited entry.")).toBeTruthy();
+    expect(alert.textContent).toBe("");
+  });
+
   it("keeps failed delete, restore, purge, and revision removal actions retryable", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({
@@ -3187,6 +3249,47 @@ describe("BoardPage", () => {
       expect(await screen.findByText("task deleted.")).toBeTruthy();
       expect(await screen.findByText("no tasks yet.")).toBeTruthy();
       expect(adapter.calls.deleteProjectTask).toBe(1);
+    });
+
+    it("announces task edit failures in the existing alert and allows retry", async () => {
+      const user = userEvent.setup();
+      const adapter = createFakeBoardAdapter({
+        projects: [makeBoardProject({ projectFileId: "song-a" })],
+        tasks: { "song-a": [{ title: "Draft" }] },
+      });
+      const update = adapter.updateProjectTask.bind(adapter);
+      let attempts = 0;
+      adapter.updateProjectTask = async (...args) => {
+        if (++attempts === 1) throw new Error("save failed");
+        return update(...args);
+      };
+      renderBoard(adapter);
+      await screen.findByRole("heading", { name: "song-a.flp" });
+      await user.click(screen.getByRole("button", { name: "tasks" }));
+      await screen.findByText("Draft");
+      const panel = document.querySelector(".board-card__tasks") as HTMLElement;
+      const alert = within(panel).getByRole("alert");
+      expect(alert.textContent).toBe("");
+      await user.click(within(panel).getByRole("button", { name: "edit" }));
+      const title = within(panel).getByLabelText("task title");
+      await user.clear(title);
+      await user.type(title, "Edited draft");
+      await user.click(
+        within(panel).getByRole("button", { name: "save task" }),
+      );
+      await waitFor(() =>
+        expect(alert.textContent).toBe(
+          "the task could not be saved. try again.",
+        ),
+      );
+      expect(title).toHaveProperty("value", "Edited draft");
+      await user.click(
+        within(panel).getByRole("button", { name: "save task" }),
+      );
+      expect(
+        await within(panel).findByText('"Edited draft" saved.'),
+      ).toBeTruthy();
+      expect(alert.textContent).toBe("");
     });
 
     it("shows a load error with retry and keeps the add form on a save error", async () => {
