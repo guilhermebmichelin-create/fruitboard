@@ -20,6 +20,7 @@ import {
   type NativeLibraryTransport,
 } from "./native";
 import { LibraryPage } from "./LibraryPage";
+import { explorerFixture } from "./pluginExplorer.fixture";
 import type {
   LibraryPage as LibraryPageData,
   LibraryPageRequest,
@@ -227,6 +228,91 @@ function page(
 }
 
 describe("LibraryPage", () => {
+  it("keeps saved references and device inventory independent on the Plugins route", async () => {
+    const base = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "location-a", "First.flp", "First.flp")],
+    });
+    const readSaved = vi.fn(async () => explorerFixture(rootA.id));
+    const discover = vi.fn(async () => {
+      throw new Error("Inventory discovery must be explicit");
+    });
+    const adapter: LibraryScanAdapter = {
+      ...base,
+      getPluginExplorer: readSaved,
+      refreshInstalledPlugins: discover,
+    };
+    render(
+      <MemoryRouter initialEntries={["/library?view=plugins"]}>
+        <LibraryPage adapter={adapter} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Saved references" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "On this device" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "These lists are independent. Fruitboard does not match files to saved references.",
+      ),
+    ).toBeTruthy();
+    await screen.findByText(/5 exact saved plugin groups across/);
+    expect(discover).not.toHaveBeenCalled();
+    expect(readSaved).toHaveBeenCalledWith(rootA.id);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "refresh plugin explorer" }),
+    );
+    await waitFor(() => expect(readSaved).toHaveBeenCalledTimes(2));
+    await screen.findByText(/5 exact saved plugin groups across/);
+    expect(discover).not.toHaveBeenCalled();
+  });
+
+  it("offers device inventory even when no saved-reference root exists", async () => {
+    const base = createFakeLibraryScanAdapter({ roots: [], files: [] });
+    const discover = vi.fn(async () => {
+      throw new Error("Inventory discovery must be explicit");
+    });
+    render(
+      <MemoryRouter initialEntries={["/library?view=plugins"]}>
+        <LibraryPage adapter={{ ...base, refreshInstalledPlugins: discover }} />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "On this device" }),
+    ).toBeTruthy();
+    expect(await screen.findByText(/no scan root is selected/)).toBeTruthy();
+    expect(discover).not.toHaveBeenCalled();
+  });
+
+  it("keeps saved references readable when device inventory is unavailable", async () => {
+    const base = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "location-a", "First.flp", "First.flp")],
+    });
+    const readSaved = vi.fn(async () => explorerFixture(rootA.id));
+    const adapter: LibraryScanAdapter = {
+      ...base,
+      getPluginExplorer: readSaved,
+      getInstalledPlugins: async () => {
+        throw new LibraryAdapterError("unavailable");
+      },
+    };
+    render(
+      <MemoryRouter initialEntries={["/library?view=plugins"]}>
+        <LibraryPage adapter={adapter} />
+      </MemoryRouter>,
+    );
+    await screen.findByText(/5 exact saved plugin groups across/);
+    expect(
+      screen.getByRole("heading", { name: "On this device" }),
+    ).toBeTruthy();
+    expect(readSaved).toHaveBeenCalledWith(rootA.id);
+  });
+
   it("keeps harness labeling out of the native product rendering", async () => {
     const adapter = createFakeLibraryScanAdapter({
       roots: [rootA],

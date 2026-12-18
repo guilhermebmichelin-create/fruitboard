@@ -1,6 +1,17 @@
 import type { ScanRoot } from "../platform/contracts";
 import type { ProjectDetails } from "./projectDetails";
 import {
+  INVENTORY_SOURCE_KINDS,
+  inventoryQueryArguments,
+  isInventoryId,
+  type InventoryArtifact,
+  type InventoryClass,
+  type InventoryQuery,
+  type InventoryRefreshSummary,
+  type InventoryRoot,
+  type InventorySnapshot,
+} from "./installedPlugins";
+import {
   LIBRARY_PAGE_LIMIT,
   DEFAULT_LIBRARY_VIEW,
   type LibraryView,
@@ -21,6 +32,12 @@ import {
 import { applyBoardFilters, type BoardProject } from "../board/contracts";
 
 export interface FakeLibraryAdapterOptions {
+  readonly inventoryDisabled?: boolean;
+  readonly inventoryArtifacts?: readonly InventoryArtifact[];
+  readonly inventoryClasses?: readonly InventoryClass[];
+  readonly inventoryRoots?: readonly InventoryRoot[];
+  readonly inventoryLatestRefresh?: InventoryRefreshSummary | null;
+  readonly inventoryPickerResult?: InventoryRoot | null;
   readonly projectDetails?: Readonly<Record<string, ProjectDetails>>;
   readonly roots?: readonly ScanRoot[];
   readonly files?: readonly PublishedFileLocation[];
@@ -34,6 +51,7 @@ export interface FakeLibraryAdapterOptions {
 }
 
 export interface FakeLibraryScanAdapter extends LibraryScanAdapter {
+  completeInventoryRefresh(outcome?: InventoryRefreshSummary["outcome"]): void;
   advanceRun(rootId: string): void;
   updateProgress(rootId: string, counters: ScanProgressCounters): void;
   completeScan(
@@ -58,6 +76,12 @@ export interface FakeLibraryScanAdapter extends LibraryScanAdapter {
     readonly openContainingFolder: readonly string[];
     readonly pages: readonly number[];
     readonly pageRequests: readonly LibraryPageRequest[];
+    readonly inventoryGets: readonly InventoryQuery[];
+    readonly inventoryRefreshes: number;
+    readonly inventoryCancels: readonly string[];
+    readonly inventoryClears: number;
+    readonly inventoryFolderAdds: number;
+    readonly inventoryFolderRemovals: readonly string[];
   };
 }
 
@@ -82,6 +106,14 @@ const compareBinary = (left: string, right: string): number => {
   if (left < right) return -1;
   if (left > right) return 1;
   return 0;
+};
+
+const inventoryTag = (query: InventoryQuery): string => {
+  const shape = `${query.artifactId ?? ""}|${query.format ?? ""}|${query.presence ?? ""}`;
+  let hash = 2166136261;
+  for (const char of shape)
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0).toString(16).padStart(8, "0").repeat(2);
 };
 
 const orderRootRecords = (records: readonly PublishedFileLocation[]) =>
@@ -251,6 +283,16 @@ const decodeCursor = (
 export function createFakeLibraryScanAdapter(
   options: FakeLibraryAdapterOptions = {},
 ): FakeLibraryScanAdapter {
+  let inventoryGeneration = 0;
+  let inventorySequence = 0;
+  let inventoryActive: InventorySnapshot["activeRefresh"] = null;
+  let inventoryLatest = options.inventoryLatestRefresh ?? null;
+  let inventoryArtifacts = [...(options.inventoryArtifacts ?? [])];
+  let inventoryRoots = [...(options.inventoryRoots ?? [])];
+  let inventoryClasses = [...(options.inventoryClasses ?? [])];
+  const checkInventoryEnabled = () => {
+    if (options.inventoryDisabled) throw new LibraryAdapterError("unavailable");
+  };
   const roots = [...(options.roots ?? [])];
   const recordsByRoot = new Map<string, PublishedFileLocation[]>();
   const snapshotSequenceByRoot = new Map<string, number>();
@@ -282,6 +324,12 @@ export function createFakeLibraryScanAdapter(
     openContainingFolder: [] as string[],
     pages: [] as number[],
     pageRequests: [] as LibraryPageRequest[],
+    inventoryGets: [] as InventoryQuery[],
+    inventoryRefreshes: 0,
+    inventoryCancels: [] as string[],
+    inventoryClears: 0,
+    inventoryFolderAdds: 0,
+    inventoryFolderRemovals: [] as string[],
   };
 
   for (const root of roots) {
@@ -392,6 +440,195 @@ export function createFakeLibraryScanAdapter(
   };
 
   const adapter: FakeLibraryScanAdapter = {
+    async getInstalledPlugins(query) {
+      inventoryQueryArguments(query);
+      calls.inventoryGets.push({ ...query });
+      checkInventoryEnabled();
+      const tag = inventoryTag(query);
+      let start = 0;
+      if (query.cursor !== undefined) {
+        const parts = query.cursor.split("|");
+        if (Number(parts[1]) !== inventoryGeneration)
+          throw new LibraryAdapterError("stale_cursor");
+        if (parts[2] !== tag) throw new LibraryAdapterError("invalid_cursor");
+        if (query.artifactId !== undefined)
+          start = Number.parseInt((parts[3] ?? "").slice(5), 16);
+        else {
+          const filtered = inventoryArtifacts.filter(
+            (item) =>
+              (query.format === undefined || item.format === query.format) &&
+              (query.presence === undefined ||
+                item.presence === query.presence),
+          );
+          const index = filtered.findIndex(
+            (item) =>
+              item.id === parts[5] &&
+              item.presence === parts[3] &&
+              item.format === parts[4],
+          );
+          if (index < 0) throw new LibraryAdapterError("invalid_cursor");
+          start = index + 1;
+        }
+      }
+      const base = {
+        generation: inventoryGeneration,
+        activeRefresh: inventoryActive === null ? null : { ...inventoryActive },
+        latestRefresh: inventoryLatest,
+        sourceKinds: [...INVENTORY_SOURCE_KINDS],
+        roots: inventoryRoots.map((root) => ({ ...root })),
+      };
+      if (query.artifactId !== undefined) {
+        const filtered = inventoryClasses.filter(
+          (item) => item.artifactId === query.artifactId,
+        );
+        if (start > filtered.length)
+          throw new LibraryAdapterError("invalid_cursor");
+        const items = filtered.slice(start, start + 100);
+        const hasMore = start + items.length < filtered.length;
+        const nextCursor = hasMore
+          ? `pic1|${inventoryGeneration}|${tag}|vst3:${(start + items.length).toString(16).toUpperCase().padStart(32, "0")}`
+          : null;
+        return {
+          ...base,
+          artifacts: null,
+          classes: { items, hasMore, nextCursor },
+        };
+      }
+      const filtered = inventoryArtifacts.filter(
+        (item) =>
+          (query.format === undefined || item.format === query.format) &&
+          (query.presence === undefined || item.presence === query.presence),
+      );
+      const items = filtered.slice(start, start + 100);
+      const last = items.at(-1);
+      const hasMore = start + items.length < filtered.length;
+      const nextCursor =
+        hasMore && last !== undefined
+          ? `pi1|${inventoryGeneration}|${tag}|${last.presence}|${last.format}|${last.id}`
+          : null;
+      return {
+        ...base,
+        artifacts: { items, hasMore, nextCursor },
+        classes: null,
+      };
+    },
+    async refreshInstalledPlugins() {
+      calls.inventoryRefreshes += 1;
+      checkInventoryEnabled();
+      if (inventoryActive !== null)
+        throw new LibraryAdapterError("unavailable");
+      inventorySequence += 1;
+      inventoryActive = {
+        requestId: `inventory-${inventorySequence}`,
+        generation: inventoryGeneration,
+        startedAtMs: 1700000000000 + inventorySequence,
+        cancellationRequested: false,
+      };
+      return {
+        requestId: inventoryActive.requestId,
+        generation: inventoryActive.generation,
+        status: "started",
+        startedAtMs: inventoryActive.startedAtMs,
+      };
+    },
+    async cancelInstalledPlugins(requestId) {
+      if (!isInventoryId(requestId)) throw new LibraryAdapterError("internal");
+      calls.inventoryCancels.push(requestId);
+      checkInventoryEnabled();
+      if (inventoryActive === null || inventoryActive.requestId !== requestId)
+        throw new LibraryAdapterError("not_found");
+      inventoryActive = { ...inventoryActive, cancellationRequested: true };
+      return { requestId, status: "cancelling" };
+    },
+    async clearInstalledPlugins() {
+      calls.inventoryClears += 1;
+      checkInventoryEnabled();
+      inventoryGeneration += 1;
+      inventoryArtifacts = [];
+      inventoryClasses = [];
+      inventoryLatest = null;
+      inventoryRoots = inventoryRoots
+        .filter((root) => root.sourceKind === "user-folder")
+        .map((root) => ({ ...root, lastOutcome: null }));
+      if (inventoryActive !== null)
+        inventoryActive = { ...inventoryActive, cancellationRequested: true };
+      return { cleared: true, generation: inventoryGeneration };
+    },
+    async addPluginSearchFolder() {
+      calls.inventoryFolderAdds += 1;
+      checkInventoryEnabled();
+      const root = options.inventoryPickerResult ?? null;
+      if (root === null) return { status: "cancelled", root: null };
+      if (
+        root.sourceKind !== "user-folder" ||
+        !root.active ||
+        !isInventoryId(root.id)
+      )
+        throw new LibraryAdapterError("internal");
+      if (inventoryRoots.some((entry) => entry.id === root.id))
+        throw new LibraryAdapterError("conflict");
+      inventoryRoots = [
+        ...inventoryRoots.filter((entry) => entry.id !== root.id),
+        { ...root },
+      ];
+      inventoryGeneration += 1;
+      if (inventoryActive !== null)
+        inventoryActive = { ...inventoryActive, cancellationRequested: true };
+      return { status: "added", root: { ...root } };
+    },
+    async removePluginSearchFolder(rootId) {
+      if (!isInventoryId(rootId)) throw new LibraryAdapterError("internal");
+      calls.inventoryFolderRemovals.push(rootId);
+      checkInventoryEnabled();
+      if (
+        !inventoryRoots.some(
+          (root) => root.id === rootId && root.sourceKind === "user-folder",
+        )
+      )
+        throw new LibraryAdapterError("not_found");
+      inventoryRoots = inventoryRoots.filter((root) => root.id !== rootId);
+      inventoryGeneration += 1;
+      if (inventoryActive !== null)
+        inventoryActive = { ...inventoryActive, cancellationRequested: true };
+      return { rootId, removed: true };
+    },
+    completeInventoryRefresh(outcome = "complete") {
+      const active = inventoryActive;
+      if (active === null) return;
+      inventoryActive = null;
+      if (active.generation !== inventoryGeneration) return;
+      const actual = active.cancellationRequested ? "cancelled" : outcome;
+      if (actual === "complete") inventoryGeneration += 1;
+      inventoryLatest = {
+        id: active.requestId,
+        generation: active.generation,
+        outcome: actual,
+        reasonCode:
+          actual === "complete"
+            ? null
+            : actual === "cancelled"
+              ? "cancelled"
+              : actual === "limited"
+                ? "time_limit"
+                : "unreadable",
+        startedAtMs: active.startedAtMs,
+        completedAtMs: active.startedAtMs + 1,
+        counts: {
+          rootsSeen: inventoryRoots.length,
+          rootsScanned: inventoryRoots.length,
+          rootsMissing: 0,
+          rootsDeduplicated: 0,
+          visitedEntries: inventoryArtifacts.length,
+          candidateArtifacts: inventoryArtifacts.length,
+          declaredClasses: inventoryClasses.length,
+          totalPathUtf16: 0,
+          elapsedMs: 1,
+        },
+        budgetExceeded: actual === "limited",
+        inventoryVersion: 1,
+        normalizationVersion: 1,
+      };
+    },
     async openInFlStudio(record) {
       await Promise.resolve();
       calls.openInFlStudio.push(record.locationId);

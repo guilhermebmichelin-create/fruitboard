@@ -3,6 +3,16 @@ import { parseProjectDetails } from "./projectDetails";
 import { parseSampleCheckResult, sampleCheckArguments } from "./samplePresence";
 import { parsePluginExplorer } from "./pluginExplorer";
 import {
+  inventoryQueryArguments,
+  isInventoryId,
+  parseInventorySnapshot,
+  parseInventoryRefreshStarted,
+  parseInventoryCancellation,
+  parseInventoryClear,
+  parseInventoryFolderAdd,
+  parseInventoryFolderRemoval,
+} from "./installedPlugins";
+import {
   parseProjectAnalysisRequestResult,
   validAnalysisRequestKey,
 } from "./projectAnalysisRequest";
@@ -167,6 +177,43 @@ function unwrapLibraryEnvelope<T>(
     if (error instanceof LibraryAdapterError) throw error;
     throw new LibraryAdapterError("internal");
   }
+}
+
+function unwrapInventoryEnvelope<T>(
+  value: unknown,
+  parseData: (data: unknown) => T,
+): T {
+  if (!isRecord(value)) throw new LibraryAdapterError("internal");
+  const keys =
+    value["status"] === "ok"
+      ? ["status", "schemaVersion", "correlationId", "data"]
+      : ["status", "schemaVersion", "correlationId", "error"];
+  if (
+    Object.keys(value).length !== keys.length ||
+    keys.some((key) => !Object.hasOwn(value, key))
+  )
+    throw new LibraryAdapterError("internal");
+  if (
+    value["status"] === "error" &&
+    (!isRecord(value["error"]) ||
+      Object.keys(value["error"]).length !== 3 ||
+      !["code", "message", "retryable"].every((key) =>
+        Object.hasOwn(value["error"] as object, key),
+      ))
+  )
+    throw new LibraryAdapterError("internal");
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(value);
+  } catch {
+    throw new LibraryAdapterError("internal");
+  }
+  if (
+    typeof serialized !== "string" ||
+    new TextEncoder().encode(serialized).length > 1024 * 1024 + 1024
+  )
+    throw new LibraryAdapterError("internal");
+  return unwrapLibraryEnvelope(value, parseData);
 }
 
 export const clampLibraryLimit = (limit: number): number => {
@@ -681,7 +728,66 @@ export function createNativeLibraryScanAdapter(
     return unwrapLibraryEnvelope(envelope, parseData);
   };
 
+  const executeInventory = async <Result>(
+    command: string,
+    request: Record<string, unknown>,
+    parse: (value: unknown) => Result,
+  ): Promise<Result> => {
+    let envelope: unknown;
+    try {
+      envelope = await transport.invoke(command, {
+        request: { schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION, ...request },
+      });
+    } catch {
+      throw new LibraryAdapterError("unavailable");
+    }
+    return unwrapInventoryEnvelope(envelope, parse);
+  };
+
   return {
+    async getInstalledPlugins(query) {
+      const args = inventoryQueryArguments(query);
+      return executeInventory("get_plugin_inventory", args, (value) =>
+        parseInventorySnapshot(value, query),
+      );
+    },
+    async refreshInstalledPlugins() {
+      return executeInventory(
+        "refresh_plugin_inventory",
+        {},
+        parseInventoryRefreshStarted,
+      );
+    },
+    async cancelInstalledPlugins(requestId) {
+      if (!isInventoryId(requestId)) throw new LibraryAdapterError("internal");
+      return executeInventory(
+        "cancel_plugin_inventory_refresh",
+        { requestId },
+        (value) => parseInventoryCancellation(value, requestId),
+      );
+    },
+    async clearInstalledPlugins() {
+      return executeInventory(
+        "clear_plugin_inventory",
+        {},
+        parseInventoryClear,
+      );
+    },
+    async addPluginSearchFolder() {
+      return executeInventory(
+        "add_plugin_search_folder",
+        {},
+        parseInventoryFolderAdd,
+      );
+    },
+    async removePluginSearchFolder(rootId) {
+      if (!isInventoryId(rootId)) throw new LibraryAdapterError("internal");
+      return executeInventory(
+        "remove_plugin_search_folder",
+        { rootId },
+        (value) => parseInventoryFolderRemoval(value, rootId),
+      );
+    },
     async openInFlStudio(record) {
       return execute(
         OPEN_IN_FL_STUDIO_COMMAND,

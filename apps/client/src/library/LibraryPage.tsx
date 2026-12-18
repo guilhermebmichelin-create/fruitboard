@@ -14,6 +14,7 @@ import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
 import { ProjectStrip } from "./ProjectStrip";
 import { stripQualifier, stripReadings } from "./projectStripModel";
 import { PluginExplorerPanel } from "./PluginExplorerPanel";
+import { InstalledPluginsPanel } from "./InstalledPluginsPanel";
 import {
   AlertFrameIcon,
   CancelFrameIcon,
@@ -1338,7 +1339,23 @@ function ConnectedLibraryPage({
   };
 
   if (consoleState === "disabled") {
-    return <LibraryIntegrationDisabled variant="feature-disabled" />;
+    return (
+      <>
+        <LibraryIntegrationDisabled variant="feature-disabled" />
+        {pluginsView && (
+          <div className="library-page">
+            <div className="library-results">
+              <h2>Saved references</h2>
+              <p>
+                These lists are independent. Fruitboard does not match files to
+                saved references.
+              </p>
+            </div>
+            <InstalledPluginsPanel adapter={adapter} />
+          </div>
+        )}
+      </>
+    );
   }
 
   if (pageState.kind === "loading" && statusState.kind === "loading") {
@@ -1976,6 +1993,15 @@ function ConnectedLibraryPage({
           )}
         </section>
       )}
+      {pluginsView && (
+        <div className="library-results">
+          <h2>Saved references</h2>
+          <p>
+            These lists are independent. Fruitboard does not match files to
+            saved references.
+          </p>
+        </div>
+      )}
       {selectedStatus !== null && resolvedRootId !== null && (
         <PluginExplorerPanel
           key={`${resolvedRootId}:${selectedStatus.root.enabled}:${selectedStatus.root.mode}`}
@@ -2058,6 +2084,8 @@ function ConnectedLibraryPage({
           )}
         </section>
       )}
+
+      {pluginsView && <InstalledPluginsPanel adapter={adapter} />}
 
       <ScanStatusPanel
         actionState={actionState}

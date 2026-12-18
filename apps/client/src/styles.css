@@ -8186,6 +8186,55 @@ button.library-status-chip {
   border-color: var(--ink);
 }
 /* Phase 7 export association confirmation and manual override */
+.installed-plugins {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.installed-plugins__actions,
+.installed-plugins__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.installed-plugins__filters label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.installed-plugins__filters select {
+  min-block-size: 2.625rem;
+  max-inline-size: 100%;
+  border: var(--border-width-outline) solid var(--secondary);
+  border-radius: var(--radius-input);
+  background: var(--inset);
+  color: var(--ink);
+}
+
+.installed-plugins__list {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: 1.5rem;
+}
+
+.installed-plugins__item,
+.installed-plugins__confirmation {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--border-width-outline) solid var(--secondary);
+  border-radius: var(--radius-card);
+}
+
+@media (forced-colors: active) {
+  .installed-plugins__item,
+  .installed-plugins__confirmation,
+  .installed-plugins__filters select {
+    border-color: CanvasText;
+  }
+}
+
 .export-associations {
   display: grid;
   min-inline-size: 0;

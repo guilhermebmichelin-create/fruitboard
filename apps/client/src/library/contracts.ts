@@ -500,6 +500,25 @@ export type ProjectOpenRecord = Pick<
 >;
 
 export interface LibraryScanAdapter {
+  /** Inventory reads never start discovery; the native picker owns paths. */
+  getInstalledPlugins?(
+    query: import("./installedPlugins").InventoryQuery,
+  ): Promise<import("./installedPlugins").InventorySnapshot>;
+  refreshInstalledPlugins?(): Promise<
+    import("./installedPlugins").InventoryRefreshStarted
+  >;
+  cancelInstalledPlugins?(
+    requestId: string,
+  ): Promise<import("./installedPlugins").InventoryCancelResult>;
+  clearInstalledPlugins?(): Promise<
+    import("./installedPlugins").InventoryClearResult
+  >;
+  addPluginSearchFolder?(): Promise<
+    import("./installedPlugins").InventoryFolderAddResult
+  >;
+  removePluginSearchFolder?(
+    rootId: string,
+  ): Promise<import("./installedPlugins").InventoryFolderRemoveResult>;
   /** Explicit metadata check; the local projection is decoder context only. */
   checkSavedSamples?(
     request: import("./samplePresence").SampleCheckRequest,

@@ -19,6 +19,7 @@ import {
   type NativeLibraryTransport,
 } from "./native";
 import { LibraryAdapterError } from "./contracts";
+import { INVENTORY_SOURCE_KINDS } from "./installedPlugins";
 
 const correlationId = "correlation_00000000000000000000000000000001";
 
@@ -34,6 +35,159 @@ const errorEnvelope = (code: string, message: string, retryable: boolean) => ({
   schemaVersion: 1,
   correlationId,
   error: { code, message, retryable },
+});
+
+describe("installed inventory native boundary", () => {
+  const root = {
+    id: "root_1",
+    sourceKind: "user-folder",
+    displayLabel: "Synthetic",
+    active: true,
+    lastOutcome: null,
+  };
+  const snapshot = {
+    generation: 0,
+    activeRefresh: null,
+    latestRefresh: null,
+    sourceKinds: [...INVENTORY_SOURCE_KINDS],
+    roots: [],
+    artifacts: { items: [], hasMore: false, nextCursor: null },
+    classes: null,
+  };
+  const responses: Record<string, unknown> = {
+    get_plugin_inventory: snapshot,
+    refresh_plugin_inventory: {
+      requestId: "request_1",
+      generation: 0,
+      status: "started",
+      startedAtMs: 42,
+    },
+    cancel_plugin_inventory_refresh: {
+      requestId: "request_1",
+      status: "cancelling",
+    },
+    clear_plugin_inventory: { cleared: true, generation: 1 },
+    add_plugin_search_folder: { status: "added", root },
+    remove_plugin_search_folder: { rootId: "root_1", removed: true },
+  };
+
+  it("uses the six commands with bounded requests and an explicit native page size", async () => {
+    const invoke = vi.fn(async (command: string) =>
+      okEnvelope(responses[command]),
+    );
+    const adapter = createNativeLibraryScanAdapter({
+      invoke,
+      listen: () => () => {},
+    });
+    await adapter.getInstalledPlugins?.({ format: "vst3" });
+    await adapter.refreshInstalledPlugins?.();
+    await adapter.cancelInstalledPlugins?.("request_1");
+    await adapter.clearInstalledPlugins?.();
+    await adapter.addPluginSearchFolder?.();
+    await adapter.removePluginSearchFolder?.("root_1");
+    expect(invoke.mock.calls).toEqual([
+      [
+        "get_plugin_inventory",
+        { request: { schemaVersion: 1, pageSize: 100, format: "vst3" } },
+      ],
+      ["refresh_plugin_inventory", { request: { schemaVersion: 1 } }],
+      [
+        "cancel_plugin_inventory_refresh",
+        { request: { schemaVersion: 1, requestId: "request_1" } },
+      ],
+      ["clear_plugin_inventory", { request: { schemaVersion: 1 } }],
+      ["add_plugin_search_folder", { request: { schemaVersion: 1 } }],
+      [
+        "remove_plugin_search_folder",
+        { request: { schemaVersion: 1, rootId: "root_1" } },
+      ],
+    ]);
+  });
+
+  it("rejects malformed input before invoking native and rejects malformed envelopes", async () => {
+    const invoke = vi.fn(async () => okEnvelope(snapshot));
+    const adapter = createNativeLibraryScanAdapter({
+      invoke,
+      listen: () => () => {},
+    });
+    await expect(
+      adapter.getInstalledPlugins?.({ artifactId: "C:\\private" }),
+    ).rejects.toMatchObject({ code: "internal" });
+    await expect(
+      adapter.removePluginSearchFolder?.("../private"),
+    ).rejects.toMatchObject({ code: "internal" });
+    expect(invoke).not.toHaveBeenCalled();
+    for (const envelope of [
+      { ...okEnvelope(snapshot), path: "C:\\private" },
+      { ...okEnvelope(snapshot), schemaVersion: 2 },
+      { ...okEnvelope(snapshot), correlationId: "../private" },
+      { ...okEnvelope(snapshot), data: { ...snapshot, path: "C:\\private" } },
+      {
+        ...errorEnvelope(
+          "unavailable",
+          "The requested service is temporarily unavailable.",
+          true,
+        ),
+        error: { code: "unavailable", message: "C:\\private", retryable: true },
+      },
+      {
+        ...errorEnvelope(
+          "unavailable",
+          "The requested service is temporarily unavailable.",
+          true,
+        ),
+        extra: true,
+      },
+    ]) {
+      const invalidAdapter = createNativeLibraryScanAdapter({
+        invoke: async () => envelope,
+        listen: () => () => {},
+      });
+      await expect(
+        invalidAdapter.getInstalledPlugins?.({}),
+      ).rejects.toMatchObject({ code: "internal" });
+    }
+  });
+
+  it("maps the default disabled envelope without exposing raw transport errors", async () => {
+    const disabled = createNativeLibraryScanAdapter({
+      invoke: async () =>
+        errorEnvelope(
+          "unavailable",
+          "The requested service is temporarily unavailable.",
+          true,
+        ),
+      listen: () => () => {},
+    });
+    await expect(disabled.getInstalledPlugins?.({})).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await expect(disabled.refreshInstalledPlugins?.()).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await expect(
+      disabled.cancelInstalledPlugins?.("request_1"),
+    ).rejects.toMatchObject({ code: "unavailable" });
+    await expect(disabled.clearInstalledPlugins?.()).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await expect(disabled.addPluginSearchFolder?.()).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await expect(
+      disabled.removePluginSearchFolder?.("root_1"),
+    ).rejects.toMatchObject({ code: "unavailable" });
+    const broken = createNativeLibraryScanAdapter({
+      invoke: async () => {
+        throw new Error("C:\\private");
+      },
+      listen: () => () => {},
+    });
+    await expect(broken.getInstalledPlugins?.({})).rejects.toMatchObject({
+      code: "unavailable",
+      message: "unavailable",
+    });
+  });
 });
 
 const scanRoot = {

@@ -3,6 +3,11 @@ import type { ScanRoot } from "../platform/contracts";
 import { LibraryAdapterError } from "./contracts";
 import type { PublishedFileLocation } from "./contracts";
 import { createFakeLibraryScanAdapter } from "./fake";
+import type {
+  InventoryArtifact,
+  InventoryClass,
+  InventoryRoot,
+} from "./installedPlugins";
 
 const rootA: ScanRoot = {
   id: "root-a",
@@ -15,6 +20,136 @@ const rootA: ScanRoot = {
   mediaReadGranted: false,
   mediaReadGrantedAtMs: null,
 };
+
+describe("fake installed inventory", () => {
+  const artifacts: InventoryArtifact[] = Array.from(
+    { length: 125 },
+    (_, index) => ({
+      id: `artifact_${index}`,
+      format: "vst3",
+      artifactKind: "bundle",
+      displayLabel: `Synthetic ${index}`,
+      verification: "metadata_backed",
+      metadataStatus: "valid",
+      presence: index === 124 ? "missing" : "present",
+      vendor: null,
+      version: null,
+      kind: "effect",
+      classCount: 1,
+      sharedVst3Class: index === 0 || index === 100,
+    }),
+  );
+  const classes: InventoryClass[] = Array.from({ length: 105 }, (_, index) => ({
+    id: `class_${index}`,
+    artifactId: "artifact_0",
+    format: "vst3",
+    displayName: `Class ${index}`,
+    vendor: null,
+    version: null,
+    category: "Audio Module Class",
+    subCategories: [],
+    kind: "effect",
+    metadataSource: "resources",
+    inventoryVersion: 1,
+    normalizationVersion: 1,
+    sharedVst3Class: true,
+  }));
+  const folder: InventoryRoot = {
+    id: "folder_1",
+    sourceKind: "user-folder",
+    displayLabel: "Synthetic",
+    active: true,
+    lastOutcome: null,
+  };
+
+  it("does not discover on read, filters before native-sized paging, and pages classes independently", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      inventoryArtifacts: artifacts,
+      inventoryClasses: classes,
+    });
+    const first = await fake.getInstalledPlugins!({ presence: "present" });
+    expect(fake.calls.inventoryRefreshes).toBe(0);
+    expect(first.artifacts?.items).toHaveLength(100);
+    const cursor = first.artifacts?.nextCursor;
+    expect(cursor).toBeTruthy();
+    const second = await fake.getInstalledPlugins!({
+      presence: "present",
+      cursor: cursor!,
+    });
+    expect(second.artifacts?.items).toHaveLength(24);
+    expect(first.artifacts?.items[0]?.sharedVst3Class).toBe(true);
+    expect(second.artifacts?.items[0]?.sharedVst3Class).toBe(true);
+    expect(
+      (await fake.getInstalledPlugins!({ presence: "missing" })).artifacts
+        ?.items,
+    ).toHaveLength(1);
+    const classFirst = await fake.getInstalledPlugins!({
+      artifactId: "artifact_0",
+    });
+    expect(classFirst.classes?.items).toHaveLength(100);
+    const classSecond = await fake.getInstalledPlugins!({
+      artifactId: "artifact_0",
+      cursor: classFirst.classes!.nextCursor!,
+    });
+    expect(classSecond.classes?.items).toHaveLength(5);
+    await expect(
+      fake.getInstalledPlugins!({ presence: "missing", cursor: cursor! }),
+    ).rejects.toMatchObject({ code: "invalid_cursor" });
+  });
+
+  it("models picker cancellation, folder changes, clear and late refresh fencing", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      inventoryArtifacts: artifacts,
+      inventoryPickerResult: folder,
+    });
+    const first = await fake.getInstalledPlugins!({});
+    const active = await fake.refreshInstalledPlugins!();
+    await expect(fake.refreshInstalledPlugins!()).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    expect((await fake.addPluginSearchFolder!()).status).toBe("added");
+    fake.completeInventoryRefresh();
+    expect((await fake.getInstalledPlugins!({})).latestRefresh).toBeNull();
+    await expect(
+      fake.getInstalledPlugins!({ cursor: first.artifacts!.nextCursor! }),
+    ).rejects.toMatchObject({ code: "stale_cursor" });
+    const next = await fake.refreshInstalledPlugins!();
+    await expect(
+      fake.cancelInstalledPlugins!(active.requestId),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await fake.cancelInstalledPlugins!(next.requestId);
+    fake.completeInventoryRefresh();
+    expect((await fake.getInstalledPlugins!({})).latestRefresh?.outcome).toBe(
+      "cancelled",
+    );
+    await fake.refreshInstalledPlugins!();
+    await fake.clearInstalledPlugins!();
+    fake.completeInventoryRefresh();
+    const cleared = await fake.getInstalledPlugins!({});
+    expect(cleared.latestRefresh).toBeNull();
+    expect(cleared.artifacts?.items).toHaveLength(0);
+    expect(cleared.roots).toEqual([folder]);
+    await fake.removePluginSearchFolder!(folder.id);
+    expect((await fake.getInstalledPlugins!({})).roots).toEqual([]);
+    expect(
+      (await createFakeLibraryScanAdapter().addPluginSearchFolder!()).status,
+    ).toBe("cancelled");
+  });
+
+  it("models the disabled feature for every command", async () => {
+    const fake = createFakeLibraryScanAdapter({ inventoryDisabled: true });
+    for (const request of [
+      fake.getInstalledPlugins!({}),
+      fake.refreshInstalledPlugins!(),
+      fake.cancelInstalledPlugins!("request_1"),
+      fake.clearInstalledPlugins!(),
+      fake.addPluginSearchFolder!(),
+      fake.removePluginSearchFolder!("root_1"),
+    ]) {
+      await expect(request).rejects.toMatchObject({ code: "unavailable" });
+    }
+  });
+});
 
 const rootB: ScanRoot = {
   id: "root-b",
