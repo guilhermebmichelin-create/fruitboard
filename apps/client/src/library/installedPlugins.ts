@@ -417,7 +417,7 @@ function parsePage<T>(
   return {
     items,
     hasMore: r["hasMore"],
-    nextCursor: r["nextCursor"] as string | null,
+    nextCursor: r["nextCursor"],
   };
 }
 const REASONS = [

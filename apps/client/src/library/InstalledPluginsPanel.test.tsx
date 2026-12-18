@@ -221,8 +221,8 @@ describe("installed plugin inventory", () => {
     const fake = createFakeLibraryScanAdapter();
     const adapter = {
       ...fake,
-      async cancelInstalledPlugins() {
-        throw new Error("C:\\private\\plugin.dll");
+      cancelInstalledPlugins() {
+        return Promise.reject(new Error("C:\\private\\plugin.dll"));
       },
     };
     const user = userEvent.setup();

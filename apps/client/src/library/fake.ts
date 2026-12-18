@@ -441,6 +441,7 @@ export function createFakeLibraryScanAdapter(
 
   const adapter: FakeLibraryScanAdapter = {
     async getInstalledPlugins(query) {
+      await Promise.resolve();
       inventoryQueryArguments(query);
       calls.inventoryGets.push({ ...query });
       checkInventoryEnabled();
@@ -513,6 +514,7 @@ export function createFakeLibraryScanAdapter(
       };
     },
     async refreshInstalledPlugins() {
+      await Promise.resolve();
       calls.inventoryRefreshes += 1;
       checkInventoryEnabled();
       if (inventoryActive !== null)
@@ -532,6 +534,7 @@ export function createFakeLibraryScanAdapter(
       };
     },
     async cancelInstalledPlugins(requestId) {
+      await Promise.resolve();
       if (!isInventoryId(requestId)) throw new LibraryAdapterError("internal");
       calls.inventoryCancels.push(requestId);
       checkInventoryEnabled();
@@ -541,6 +544,7 @@ export function createFakeLibraryScanAdapter(
       return { requestId, status: "cancelling" };
     },
     async clearInstalledPlugins() {
+      await Promise.resolve();
       calls.inventoryClears += 1;
       checkInventoryEnabled();
       inventoryGeneration += 1;
@@ -555,6 +559,7 @@ export function createFakeLibraryScanAdapter(
       return { cleared: true, generation: inventoryGeneration };
     },
     async addPluginSearchFolder() {
+      await Promise.resolve();
       calls.inventoryFolderAdds += 1;
       checkInventoryEnabled();
       const root = options.inventoryPickerResult ?? null;
@@ -577,6 +582,7 @@ export function createFakeLibraryScanAdapter(
       return { status: "added", root: { ...root } };
     },
     async removePluginSearchFolder(rootId) {
+      await Promise.resolve();
       if (!isInventoryId(rootId)) throw new LibraryAdapterError("internal");
       calls.inventoryFolderRemovals.push(rootId);
       checkInventoryEnabled();

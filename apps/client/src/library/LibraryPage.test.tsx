@@ -233,10 +233,10 @@ describe("LibraryPage", () => {
       roots: [rootA],
       files: [makeRecord(rootA, "location-a", "First.flp", "First.flp")],
     });
-    const readSaved = vi.fn(async () => explorerFixture(rootA.id));
-    const discover = vi.fn(async () => {
-      throw new Error("Inventory discovery must be explicit");
-    });
+    const readSaved = vi.fn(() => Promise.resolve(explorerFixture(rootA.id)));
+    const discover = vi.fn(() =>
+      Promise.reject(new Error("Inventory discovery must be explicit")),
+    );
     const adapter: LibraryScanAdapter = {
       ...base,
       getPluginExplorer: readSaved,
@@ -273,9 +273,9 @@ describe("LibraryPage", () => {
 
   it("offers device inventory even when no saved-reference root exists", async () => {
     const base = createFakeLibraryScanAdapter({ roots: [], files: [] });
-    const discover = vi.fn(async () => {
-      throw new Error("Inventory discovery must be explicit");
-    });
+    const discover = vi.fn(() =>
+      Promise.reject(new Error("Inventory discovery must be explicit")),
+    );
     render(
       <MemoryRouter initialEntries={["/library?view=plugins"]}>
         <LibraryPage adapter={{ ...base, refreshInstalledPlugins: discover }} />
@@ -293,13 +293,12 @@ describe("LibraryPage", () => {
       roots: [rootA],
       files: [makeRecord(rootA, "location-a", "First.flp", "First.flp")],
     });
-    const readSaved = vi.fn(async () => explorerFixture(rootA.id));
+    const readSaved = vi.fn(() => Promise.resolve(explorerFixture(rootA.id)));
     const adapter: LibraryScanAdapter = {
       ...base,
       getPluginExplorer: readSaved,
-      getInstalledPlugins: async () => {
-        throw new LibraryAdapterError("unavailable");
-      },
+      getInstalledPlugins: () =>
+        Promise.reject(new LibraryAdapterError("unavailable")),
     };
     render(
       <MemoryRouter initialEntries={["/library?view=plugins"]}>

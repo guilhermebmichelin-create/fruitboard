@@ -72,8 +72,8 @@ describe("installed inventory native boundary", () => {
   };
 
   it("uses the six commands with bounded requests and an explicit native page size", async () => {
-    const invoke = vi.fn(async (command: string) =>
-      okEnvelope(responses[command]),
+    const invoke = vi.fn((command: string) =>
+      Promise.resolve(okEnvelope(responses[command])),
     );
     const adapter = createNativeLibraryScanAdapter({
       invoke,
@@ -105,7 +105,7 @@ describe("installed inventory native boundary", () => {
   });
 
   it("rejects malformed input before invoking native and rejects malformed envelopes", async () => {
-    const invoke = vi.fn(async () => okEnvelope(snapshot));
+    const invoke = vi.fn(() => Promise.resolve(okEnvelope(snapshot)));
     const adapter = createNativeLibraryScanAdapter({
       invoke,
       listen: () => () => {},
@@ -140,7 +140,7 @@ describe("installed inventory native boundary", () => {
       },
     ]) {
       const invalidAdapter = createNativeLibraryScanAdapter({
-        invoke: async () => envelope,
+        invoke: () => Promise.resolve(envelope),
         listen: () => () => {},
       });
       await expect(
@@ -151,11 +151,13 @@ describe("installed inventory native boundary", () => {
 
   it("maps the default disabled envelope without exposing raw transport errors", async () => {
     const disabled = createNativeLibraryScanAdapter({
-      invoke: async () =>
-        errorEnvelope(
-          "unavailable",
-          "The requested service is temporarily unavailable.",
-          true,
+      invoke: () =>
+        Promise.resolve(
+          errorEnvelope(
+            "unavailable",
+            "The requested service is temporarily unavailable.",
+            true,
+          ),
         ),
       listen: () => () => {},
     });
@@ -178,9 +180,7 @@ describe("installed inventory native boundary", () => {
       disabled.removePluginSearchFolder?.("root_1"),
     ).rejects.toMatchObject({ code: "unavailable" });
     const broken = createNativeLibraryScanAdapter({
-      invoke: async () => {
-        throw new Error("C:\\private");
-      },
+      invoke: () => Promise.reject(new Error("C:\\private")),
       listen: () => () => {},
     });
     await expect(broken.getInstalledPlugins?.({})).rejects.toMatchObject({

@@ -76,7 +76,6 @@ export function InstalledPluginsPanel({
   }, []);
 
   useEffect(() => {
-    const read = adapter.getInstalledPlugins;
     const current = ++epoch.current;
     let disposed = false;
     void Promise.resolve().then(async () => {
@@ -86,13 +85,15 @@ export function InstalledPluginsPanel({
       setItems([]);
       setNextCursor(null);
       setVisible(SHOWN_STEP);
-      if (!read) {
+      if (!adapter.getInstalledPlugins) {
         setSnapshot(null);
         setLoading(false);
         return;
       }
       try {
-        const result = await read(queryFor(format, presence));
+        const result = await adapter.getInstalledPlugins(
+          queryFor(format, presence),
+        );
         if (disposed || current !== epoch.current) return;
         setSnapshot(result);
         setItems(result.artifacts?.items ?? []);
