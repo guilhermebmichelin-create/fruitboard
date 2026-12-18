@@ -152,4 +152,47 @@ describe("StartupRouter", () => {
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/");
   });
+
+  it("focuses each startup error entry and preserves keyboard order and later focus", async () => {
+    const user = userEvent.setup();
+    const getStartupView = vi
+      .fn()
+      .mockRejectedValue(new Error("private diagnostic"));
+    const platform: PlatformPort = {
+      ...createFakePlatform(),
+      getStartupView,
+    };
+    const view = render(
+      <StartupRouter onError={containDiagnostic} platform={platform} />,
+    );
+    const heading = await screen.findByRole("heading", {
+      name: "startup preference unavailable",
+    });
+    expect(document.activeElement).toBe(heading);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "your saved data was not changed",
+    );
+    expect(document.body.textContent).not.toContain("private diagnostic");
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "try again" }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "open home" }),
+    );
+    view.rerender(
+      <StartupRouter onError={containDiagnostic} platform={platform} />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "open home" }),
+    );
+    await user.tab({ shift: true });
+    await user.keyboard("{Enter}");
+    const nextHeading = await screen.findByRole("heading", {
+      name: "startup preference unavailable",
+    });
+    expect(document.activeElement).toBe(nextHeading);
+    expect(getStartupView).toHaveBeenCalledTimes(2);
+  });
 });
