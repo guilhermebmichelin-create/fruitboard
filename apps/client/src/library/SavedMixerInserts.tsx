@@ -11,14 +11,14 @@ export function SavedMixerInserts({
   const [visible, setVisible] = useState(BATCH_SIZE);
   if (!mixer || mixer.state !== "available")
     return (
-      <section className="project-channels" aria-label="saved mixer inserts">
+      <section className="project-channels">
         <h5>saved mixer inserts</h5>
         <p>{MIXER_REASONS[mixer?.reason ?? "not_saved"]}</p>
       </section>
     );
   const shown = Math.min(visible, mixer.count);
   return (
-    <section className="project-channels" aria-label="saved mixer inserts">
+    <section className="project-channels">
       <h5>saved mixer inserts</h5>
       <p className="project-channels__note">
         these are explicit saved records. the count does not show which inserts

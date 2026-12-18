@@ -19,7 +19,7 @@ export function ProjectSamples({
   const savedCount =
     samples?.filter((sample) => sample.status === "extracted").length ?? 0;
   return (
-    <section className="project-samples" aria-label="saved sample references">
+    <section className="project-samples">
       <h5>sample references</h5>
       <p className="project-samples__note">
         these are references saved per channel, in parser order. Fruitboard has

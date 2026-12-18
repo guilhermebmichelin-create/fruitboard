@@ -54,13 +54,11 @@ export function SavedNoteSequence({
                   ? "empty saved channel name"
                   : channelLabel(name);
             return (
-              <section
-                key={channel.position}
-                aria-label={`pattern ${patternId}, channel ${channel.position} note records`}
-              >
-                <p>
+              <section key={channel.position}>
+                <p role="heading" aria-level={7}>
                   <strong>
-                    channel {channel.position} · <bdi>{label}</bdi>
+                    pattern {patternId}, channel {channel.position} -{" "}
+                    <bdi>{label}</bdi> note records
                   </strong>
                 </p>
                 {name !== null && label !== name && name.length > 0 && (

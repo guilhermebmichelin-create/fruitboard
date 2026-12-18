@@ -43,7 +43,7 @@ export function ProjectPlugins({
   const [visible, setVisible] = useState(20);
   const shown = Math.min(visible, plugins?.items.length ?? 0);
   return (
-    <section className="project-plugins" aria-label="saved plugin references">
+    <section className="project-plugins">
       <h5>plugin references</h5>
       <p className="project-plugins__note">
         these are top-level references saved in the project, in reference order.

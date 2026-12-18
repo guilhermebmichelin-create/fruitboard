@@ -228,6 +228,8 @@ function ConnectedProjectDetailPage({
   });
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [announcement, setAnnouncement] = useState("");
+  const [stagePending, setStagePending] = useState(false);
+  const [stageError, setStageError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedLocationId = searchParams.get("location");
   const readyFileName =
@@ -415,12 +417,17 @@ function ConnectedProjectDetailPage({
         {announcement}
       </p>
       <ProjectDetailHeader
+        key={`header-${selectedLocationKey}`}
         boardAdapter={boardAdapter}
         data={data}
         currentEntry={currentEntry}
         libraryAdapter={libraryAdapter}
         refreshing={refreshing}
         refreshFailed={refreshFailed}
+        stagePending={stagePending}
+        stageError={stageError}
+        setStagePending={setStagePending}
+        setStageError={setStageError}
         onAdvance={(updated) => {
           setDetailState((current) =>
             current.kind === "ready"
@@ -545,6 +552,10 @@ function ProjectDetailHeader({
   libraryAdapter,
   refreshing,
   refreshFailed,
+  stagePending,
+  stageError,
+  setStagePending,
+  setStageError,
   onAdvance,
   onRefresh,
 }: {
@@ -554,6 +565,10 @@ function ProjectDetailHeader({
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly refreshing: boolean;
   readonly refreshFailed: boolean;
+  readonly stagePending: boolean;
+  readonly stageError: string | null;
+  readonly setStagePending: (pending: boolean) => void;
+  readonly setStageError: (error: string | null) => void;
   readonly onAdvance: (project: BoardProject) => void;
   readonly onRefresh: () => void;
 }) {
@@ -568,14 +583,21 @@ function ProjectDetailHeader({
   const nextId = stage === undefined ? null : nextStageId(stages, stage.id);
   const nextStage = stages.find((entry) => entry.id === nextId);
   const [openState, setOpenState] = useState<OpenActionState>({ kind: "idle" });
-  const [stagePending, setStagePending] = useState(false);
-  const [stageError, setStageError] = useState<string | null>(null);
   const [eligibility, setEligibility] = useState<{
     readonly key: string;
     readonly eligible: boolean;
   } | null>(null);
   const openRequest = useRef(0);
   const locationKey = locationFingerprint(project.projectFileId, currentEntry);
+  const headerRef = useRef<HTMLElement>(null);
+  const advanceRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(
+    () => () => {
+      openRequest.current += 1;
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
@@ -648,7 +670,7 @@ function ProjectDetailHeader({
   const showLocationPath = currentEntry.relativePath !== currentEntry.fileName;
 
   const submitOpen = async (action: ProjectOpenAction) => {
-    if (openDisabledReason !== null || libraryAdapter === undefined) return;
+    if (openDisabled || libraryAdapter === undefined) return;
     const targetKey = locationKey;
     const targetRecord = openRecordFor(currentEntry);
     const requestId = openRequest.current + 1;
@@ -685,6 +707,12 @@ function ProjectDetailHeader({
       const updated = await boardAdapter.setStage(requestedFileId, nextId);
       if (updated.projectFileId !== requestedFileId) {
         throw new Error("board write returned another project file.");
+      }
+      if (
+        nextStage?.isTerminal &&
+        document.activeElement === advanceRef.current
+      ) {
+        headerRef.current?.focus();
       }
       onAdvance(updated);
     } catch {
@@ -736,6 +764,8 @@ function ProjectDetailHeader({
       }
       aria-labelledby={shell === null ? "project-detail-title" : undefined}
       className="project-detail-header"
+      ref={headerRef}
+      tabIndex={-1}
       data-stage={stage?.builtInKey ?? undefined}
     >
       <div className="project-detail-header__corner" aria-hidden="true">
@@ -821,14 +851,12 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--primary"
-          disabled={openDisabled}
+          disabled={openDisabledReason !== null}
+          aria-disabled={currentOpenState.kind === "pending" || undefined}
           onClick={() => void submitOpen("flStudio")}
           type="button"
         >
-          {currentOpenState.kind === "pending" &&
-          currentOpenState.action === "flStudio"
-            ? "opening…"
-            : "open in FL Studio"}
+          open in FL Studio
         </button>
         <button
           aria-label={`open folder ${currentEntry.fileName}`}
@@ -836,14 +864,12 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--secondary"
-          disabled={openDisabled}
+          disabled={openDisabledReason !== null}
+          aria-disabled={currentOpenState.kind === "pending" || undefined}
           onClick={() => void submitOpen("containingFolder")}
           type="button"
         >
-          {currentOpenState.kind === "pending" &&
-          currentOpenState.action === "containingFolder"
-            ? "opening…"
-            : "open folder"}
+          open folder
         </button>
         {openDisabledReason !== null && (
           <p
@@ -867,7 +893,8 @@ function ProjectDetailHeader({
         ) : (
           <button
             className="library-button library-button--secondary"
-            disabled={stagePending}
+            aria-disabled={stagePending || undefined}
+            ref={advanceRef}
             onClick={() => void advance()}
             type="button"
           >
@@ -882,27 +909,27 @@ function ProjectDetailHeader({
           </button>
         )}
       </div>
-      {currentOpenState.kind === "pending" && <p role="status">opening…</p>}
-      {currentOpenState.kind === "done" && (
-        <p role="status">
-          {currentOpenState.action === "flStudio"
-            ? "FL Studio is opening the project."
-            : "opening the containing folder in Explorer."}
-        </p>
-      )}
-      {currentOpenState.kind === "error" && (
-        <p role="alert">
-          {openActionErrorMessage(
-            currentOpenState.action,
-            currentOpenState.code,
-          )}
-        </p>
-      )}
-      {stageError !== null && (
-        <p className="library-inline-error" role="alert">
-          {stageError}
-        </p>
-      )}
+      <p role="status">
+        {currentOpenState.kind === "pending"
+          ? "opening..."
+          : currentOpenState.kind === "done"
+            ? currentOpenState.action === "flStudio"
+              ? "FL Studio is opening the project."
+              : "opening the containing folder in Explorer."
+            : ""}
+      </p>
+      <p role="status">{stagePending ? "moving..." : ""}</p>
+      <p className="library-inline-error" role="alert">
+        {currentOpenState.kind === "error"
+          ? openActionErrorMessage(
+              currentOpenState.action,
+              currentOpenState.code,
+            )
+          : ""}
+      </p>
+      <p className="library-inline-error" role="alert">
+        {stageError ?? ""}
+      </p>
       <div
         className="project-detail-freshness"
         data-freshness={stale || refreshFailed ? "stale" : "current"}

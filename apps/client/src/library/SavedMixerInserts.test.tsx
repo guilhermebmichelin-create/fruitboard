@@ -66,7 +66,9 @@ describe("saved mixer inserts", () => {
         }}
       />,
     );
-    const region = screen.getByRole("region", { name: "saved mixer inserts" });
+    const region = screen.getByRole("heading", {
+      name: "saved mixer inserts",
+    }).parentElement!;
     const more = within(region).getByRole("button");
     more.focus();
     await user.keyboard("{Enter}");
@@ -119,7 +121,7 @@ describe("saved mixer inserts", () => {
       await Promise.resolve();
     });
     expect(
-      screen.queryByRole("region", { name: "saved mixer inserts" }),
+      screen.queryByRole("heading", { name: "saved mixer inserts" }),
     ).toBeNull();
     expect(adapter.requestProjectAnalysis).not.toHaveBeenCalled();
   });
