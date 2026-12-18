@@ -398,7 +398,7 @@ function PluginGroup({
                         <bdi>{channelLabel(entry.fileName)}</bdi>
                       </h4>
                       <p>
-                        <bdi>{channelLabel(entry.relativePath)}</bdi> ·{" "}
+                        <bdi>{channelLabel(entry.relativePath)}</bdi> -{" "}
                         {match.referenceCount} saved references
                       </p>
                       <ProjectDetailsPanel
