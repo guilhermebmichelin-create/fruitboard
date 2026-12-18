@@ -228,6 +228,8 @@ function ConnectedProjectDetailPage({
   });
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [announcement, setAnnouncement] = useState("");
+  const [stagePending, setStagePending] = useState(false);
+  const [stageError, setStageError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedLocationId = searchParams.get("location");
   const readyFileName =
@@ -422,6 +424,10 @@ function ConnectedProjectDetailPage({
         libraryAdapter={libraryAdapter}
         refreshing={refreshing}
         refreshFailed={refreshFailed}
+        stagePending={stagePending}
+        stageError={stageError}
+        setStagePending={setStagePending}
+        setStageError={setStageError}
         onAdvance={(updated) => {
           setDetailState((current) =>
             current.kind === "ready"
@@ -546,6 +552,10 @@ function ProjectDetailHeader({
   libraryAdapter,
   refreshing,
   refreshFailed,
+  stagePending,
+  stageError,
+  setStagePending,
+  setStageError,
   onAdvance,
   onRefresh,
 }: {
@@ -555,6 +565,10 @@ function ProjectDetailHeader({
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly refreshing: boolean;
   readonly refreshFailed: boolean;
+  readonly stagePending: boolean;
+  readonly stageError: string | null;
+  readonly setStagePending: (pending: boolean) => void;
+  readonly setStageError: (error: string | null) => void;
   readonly onAdvance: (project: BoardProject) => void;
   readonly onRefresh: () => void;
 }) {
@@ -569,8 +583,6 @@ function ProjectDetailHeader({
   const nextId = stage === undefined ? null : nextStageId(stages, stage.id);
   const nextStage = stages.find((entry) => entry.id === nextId);
   const [openState, setOpenState] = useState<OpenActionState>({ kind: "idle" });
-  const [stagePending, setStagePending] = useState(false);
-  const [stageError, setStageError] = useState<string | null>(null);
   const [eligibility, setEligibility] = useState<{
     readonly key: string;
     readonly eligible: boolean;

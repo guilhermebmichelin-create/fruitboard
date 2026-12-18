@@ -589,6 +589,66 @@ describe("ProjectDetailPage", () => {
     ).toContain("Arrangement");
   });
 
+  it.each(["failure", "success"] as const)(
+    "keeps a project-wide stage update pending across a location switch (%s)",
+    async (outcome) => {
+      const user = userEvent.setup();
+      const a = makeBoardProject({
+        projectFileId: "project-1",
+        locationId: "loc-a",
+        rootId: "root-1",
+        fileName: "A.flp",
+        stageId: "ws_arrangement",
+      });
+      const b = makeBoardProject({
+        ...a,
+        locationId: "loc-b",
+        fileName: "B.flp",
+      });
+      const pending = deferred<BoardProject>();
+      const setStage = vi.fn(() => pending.promise);
+      const boardAdapter: BoardAdapter = {
+        ...createFakeBoardAdapter({ projects: [a, b] }),
+        setStage,
+      };
+      renderDetail({
+        boardAdapter,
+        boardProjects: [a, b],
+        projectId: "project-1",
+      });
+      const advance = await screen.findByRole("button", {
+        name: "advance to Mix",
+      });
+      await user.click(advance);
+      expect(setStage).toHaveBeenCalledTimes(1);
+      await user.click(
+        screen.getByRole("button", { name: "make B.flp the current file" }),
+      );
+      const pendingButton = screen.getByRole("button", { name: /moving/ });
+      expect(pendingButton.getAttribute("aria-disabled")).toBe("true");
+      expect(screen.getByText("moving...").getAttribute("role")).toBe("status");
+      await user.click(pendingButton);
+      expect(setStage).toHaveBeenCalledTimes(1);
+      if (outcome === "failure") {
+        act(() => pending.reject(new Error("write failed")));
+        expect(
+          await screen.findByText("the project could not be moved. try again."),
+        ).toBeTruthy();
+        expect(
+          screen.getByRole("button", { name: "advance to Mix" }).getAttribute("aria-disabled"),
+        ).toBeNull();
+      } else {
+        act(() => pending.resolve({ ...a, stageId: "ws_mix" }));
+        await waitFor(() =>
+          expect(
+            document.querySelector(".project-detail-header__stage")?.textContent,
+          ).toContain("Mix"),
+        );
+        expect(screen.getByText(/current file:/).textContent).toContain("B.flp");
+      }
+    },
+  );
+
   it("keeps focus during open and ignores its late result after changing location", async () => {
     const user = userEvent.setup();
     const a = makeBoardProject({
