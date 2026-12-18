@@ -1560,10 +1560,18 @@ function ConnectedLibraryPage({
       >
         {pageAnnouncement}
       </p>
-      <p aria-atomic="true" className="library-visually-hidden" role="status">
+      <p
+        aria-atomic="true"
+        className="library-visually-hidden library-scan-announcement"
+        role="status"
+      >
         {scanNotice}
       </p>
-      <p aria-atomic="true" className="library-visually-hidden" role="alert">
+      <p
+        aria-atomic="true"
+        className="library-visually-hidden library-scan-alert"
+        role="alert"
+      >
         {scanAlert}
       </p>
       <section

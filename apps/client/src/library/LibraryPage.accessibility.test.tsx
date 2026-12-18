@@ -112,12 +112,12 @@ describe("Librarypage accessibility", () => {
     const user = userEvent.setup();
     const view = renderLibrary(adapter);
     await screen.findByRole("heading", { name: "Accessible.flp" });
-    const regions = () =>
-      view.container.querySelectorAll<HTMLElement>(
-        ".library-visually-hidden[aria-atomic=true]",
-      );
-    const polite = regions()[0]!;
-    const urgent = regions()[1]!;
+    const polite = view.container.querySelector<HTMLElement>(
+      ".library-scan-announcement",
+    )!;
+    const urgent = view.container.querySelector<HTMLElement>(
+      ".library-scan-alert",
+    )!;
     expect(polite.textContent).toBe("");
     expect(urgent.textContent).toBe("");
     await user.click(
