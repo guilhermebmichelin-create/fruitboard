@@ -387,7 +387,10 @@ describe("explicit sample check controls", () => {
     await user.click(button);
     expect(check).toHaveBeenCalledTimes(1);
     expect(status.textContent).toContain("checking saved samples");
-    await act(async () => reject(new Error("private")));
+    await act(async () => {
+      reject(new Error("private"));
+      await Promise.resolve();
+    });
     expect(document.activeElement).toBe(button);
     expect(status.textContent).toBe("");
     expect(alert.textContent).toContain("could not be checked safely");
@@ -395,7 +398,10 @@ describe("explicit sample check controls", () => {
     expect(alert.textContent).toBe("");
     const cancel = screen.getByRole("button", { name: "cancel sample check" });
     cancel.focus();
-    await act(async () => resolve(complete));
+    await act(async () => {
+      resolve(complete);
+      await Promise.resolve();
+    });
     expect(document.activeElement).toBe(button);
     expect(status.textContent).toContain("checked 3 channel references");
     expect(controls.querySelector('[role="status"]')).toBe(status);
@@ -431,7 +437,10 @@ describe("explicit sample check controls", () => {
     await user.tab();
     const elsewhere = screen.getByRole("button", { name: "elsewhere" });
     expect(document.activeElement).toBe(elsewhere);
-    await act(async () => resolve(complete));
+    await act(async () => {
+      resolve(complete);
+      await Promise.resolve();
+    });
     expect(document.activeElement).toBe(elsewhere);
   });
   it("associates unique visible reasons with unavailable instances", () => {

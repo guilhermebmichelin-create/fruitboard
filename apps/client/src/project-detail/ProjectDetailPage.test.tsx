@@ -1520,14 +1520,14 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     let finish!: (result: { state: "failed" }) => void;
     const checkSavedSamples = vi.fn(
-      (_request: SampleCheckRequest) =>
+      () =>
         new Promise<{ state: "failed" }>((resolve) => {
           finish = resolve;
         }),
     );
-    const cancelSampleCheck = vi.fn(async (_request: SampleCheckRequest) => ({
-      state: "cancelled" as const,
-    }));
+    const cancelSampleCheck = vi.fn(() =>
+      Promise.resolve({ state: "cancelled" as const }),
+    );
     renderDetail({
       details: {
         sampleReferences: [
@@ -1550,7 +1550,10 @@ describe("ProjectDetailPage", () => {
     await user.click(button);
     expect(document.activeElement).toBe(button);
     expect(status.textContent).toContain("checking saved samples");
-    await act(async () => finish({ state: "failed" }));
+    await act(async () => {
+      finish({ state: "failed" });
+      await Promise.resolve();
+    });
     expect(document.activeElement).toBe(button);
     expect(alert.textContent).toContain("could not be checked safely");
     expect(status.textContent).toBe("");
