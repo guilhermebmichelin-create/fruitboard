@@ -4479,3 +4479,72 @@ describe("BoardPage", () => {
     expect(within(cardB).getByText("B")).toBeTruthy();
   });
 });
+
+describe("Board disclosure references", () => {
+  it("keeps alias targets unique and reads panels only after opening", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "shared",
+          locationId: "loc-a",
+          fileName: "Song.flp",
+        }),
+        makeBoardProject({
+          projectFileId: "shared",
+          locationId: "loc-b",
+          fileName: "Song.flp",
+        }),
+      ],
+    });
+    await adapter.createJournalEntry(
+      "shared",
+      Date.parse("2026-01-01T00:00:00Z"),
+      "Entry.",
+    );
+    renderBoard(adapter);
+    await screen.findAllByRole("heading", { name: "Song.flp" });
+    expect(adapter.calls.getProjectNote).toBe(0);
+    expect(adapter.calls.getJournal).toBe(0);
+    expect(adapter.calls.getTimeline).toBe(0);
+    expect(adapter.calls.getProjectNoteHistory).toBe(0);
+    expect(adapter.calls.getJournalHistory).toBe(0);
+    const cards = ["loc-a", "loc-b"].map(
+      (id) =>
+        document
+          .querySelector(`[data-board-action="${id}"]`)
+          ?.closest("li") as HTMLElement,
+    );
+    const checkPair = async (name: string) => {
+      const buttons = cards.map((card) =>
+        within(card).getByRole("button", { name }),
+      );
+      for (const button of buttons) {
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+        expect(button.getAttribute("aria-controls")).toBeNull();
+        await user.click(button);
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+      }
+      const ids = buttons.map(
+        (button) => button.getAttribute("aria-controls") as string,
+      );
+      expect(new Set(ids).size).toBe(2);
+      ids.forEach((id) => expect(document.getElementById(id)).toBeTruthy());
+      await user.click(buttons[0]!);
+      expect(buttons[0]!.getAttribute("aria-controls")).toBeNull();
+      expect(document.activeElement).toBe(buttons[0]);
+      await user.click(buttons[0]!);
+      expect(buttons[0]!.getAttribute("aria-controls")).toBe(ids[0]);
+    };
+    await checkPair("project note");
+    await screen.findAllByRole("button", { name: "note history" });
+    await checkPair("note history");
+    await checkPair("journal");
+    await screen.findAllByRole("button", {
+      name: "history for journal entry 2026-01-01",
+    });
+    await checkPair("history for journal entry 2026-01-01");
+    await checkPair("tasks");
+  });
+});

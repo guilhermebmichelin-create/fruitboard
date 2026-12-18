@@ -82,6 +82,107 @@ describe("TimelineSection", () => {
     expect(screen.getByRole("button", { name: "hide history" })).toBeTruthy();
   });
 
+  it("keeps the focused trigger and valid references across reopen", async () => {
+    const adapter = renderTimeline({});
+    const toggle = screen.getByRole("button", { name: "show history" });
+    expect(adapter.calls.getTimeline).toBe(0);
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const id = toggle.getAttribute("aria-controls") as string;
+    expect(document.getElementById(id)).toBeTruthy();
+    await screen.findByText("no history yet.");
+    fireEvent.click(toggle);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
+    expect(document.getElementById(id)).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-controls")).toBe(id);
+    await screen.findByText("no history yet.");
+    expect(adapter.calls.getTimeline).toBe(2);
+  });
+
+  it("uses distinct targets for simultaneous instances of the same location", async () => {
+    const adapter = createFakeBoardAdapter({});
+    render(
+      <>
+        {[1, 2].map((key) => (
+          <TimelineSection
+            key={key}
+            reader={adapter}
+            projectFileId="song-a"
+            locationId="same"
+            fileName="song-a.flp"
+            stageNameOf={stageNameOf}
+          />
+        ))}
+      </>,
+    );
+    const toggles = screen.getAllByRole("button", { name: "show history" });
+    expect(adapter.calls.getTimeline).toBe(0);
+    toggles.forEach((toggle) => fireEvent.click(toggle));
+    const ids = toggles.map((toggle) => toggle.getAttribute("aria-controls"));
+    expect(new Set(ids).size).toBe(2);
+    ids.forEach((id) =>
+      expect(document.getElementById(id as string)).toBeTruthy(),
+    );
+    await waitFor(() => expect(adapter.calls.getTimeline).toBe(2));
+  });
+
+  it("announces a failed older page once and retries to exhaustion", async () => {
+    const adapter = createFakeBoardAdapter({
+      timelinePageSize: 1,
+      timelines: {
+        "song-a": [
+          makeEvent({ id: "2", occurredAt: "2026-01-03T00:00:00Z" }),
+          makeEvent({ id: "1" }),
+        ],
+      },
+    });
+    let fail = true;
+    const reader = {
+      ...adapter,
+      getTimeline: vi.fn(
+        async (...args: Parameters<typeof adapter.getTimeline>) => {
+          if (args[1] && fail) {
+            fail = false;
+            throw new Error("private");
+          }
+          return adapter.getTimeline(...args);
+        },
+      ),
+    };
+    render(
+      <TimelineSection
+        reader={reader}
+        projectFileId="song-a"
+        fileName="song-a.flp"
+        stageNameOf={stageNameOf}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    const status = screen.getByRole("status");
+    expect(alert.textContent).toBe("");
+    expect(status.textContent).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "show history" }));
+    await screen.findByRole("button", { name: "show older history" });
+    fireEvent.click(screen.getByRole("button", { name: "show older history" }));
+    await waitFor(() =>
+      expect(alert.textContent).toBe("older history could not be loaded."),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "show older history" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "show older history" }),
+      ).toBeNull(),
+    );
+    expect(alert.textContent).toBe("");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("shows an empty state when the project has no history", async () => {
     renderTimeline({});
     fireEvent.click(screen.getByRole("button", { name: "show history" }));
