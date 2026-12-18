@@ -7,6 +7,7 @@ import { InstalledPluginsPanel } from "./InstalledPluginsPanel";
 import type {
   InventoryArtifact,
   InventoryClass,
+  InventoryRefreshSummary,
   InventoryRoot,
 } from "./installedPlugins";
 
@@ -28,6 +29,50 @@ function artifact(index: number): InventoryArtifact {
 }
 
 describe("installed plugin inventory", () => {
+  it.each([
+    ["partial", "access_denied", "A location could not be accessed."],
+    ["limited", "time_limit", "The refresh time limit was reached."],
+    ["cancelled", "cancelled", "The refresh was cancelled."],
+    ["failed", "unreadable", "A location could not be read."],
+  ] as const)(
+    "explains a %s refresh without treating it as complete",
+    async (outcome, reasonCode, explanation) => {
+      const latest: InventoryRefreshSummary = {
+        id: "request_1",
+        generation: 0,
+        outcome,
+        reasonCode,
+        startedAtMs: 1,
+        completedAtMs: 2,
+        budgetExceeded: outcome === "limited",
+        inventoryVersion: 1,
+        normalizationVersion: 1,
+        counts: {
+          rootsSeen: 1,
+          rootsScanned: 0,
+          rootsMissing: 0,
+          rootsDeduplicated: 0,
+          visitedEntries: 0,
+          candidateArtifacts: 0,
+          declaredClasses: 0,
+          totalPathUtf16: 0,
+          elapsedMs: 1,
+        },
+      };
+      const adapter = createFakeLibraryScanAdapter({
+        inventoryLatestRefresh: latest,
+      });
+      render(<InstalledPluginsPanel adapter={adapter} />);
+      expect(
+        await screen.findByText(
+          new RegExp(explanation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/The previous inventory was kept/)).toBeTruthy();
+      expect(adapter.calls.inventoryRefreshes).toBe(0);
+    },
+  );
+
   it("discloses sources before explicit refresh and never discovers on opening or filter changes", async () => {
     const adapter = createFakeLibraryScanAdapter();
     const user = userEvent.setup();
