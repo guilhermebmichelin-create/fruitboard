@@ -222,7 +222,8 @@ export function ScanRootsManager({
     restoreFocus(() => renameButtonReferences.current.get(id) ?? null);
   };
 
-  const toggleEnabled = async (root: ScanRoot) => {
+  const toggleEnabled = async (root: ScanRoot, button: HTMLInputElement) => {
+    const restoreFocus = prepareFocus();
     setActionState({ kind: "working", action: "saving the setting…" });
     try {
       await platform.setScanRootEnabled(root.id, !root.enabled);
@@ -233,14 +234,17 @@ export function ScanRootsManager({
           message: "Fruitboard could not save that setting. try again.",
         });
       }
+      restoreFocus(() => button);
       return;
     }
-    await refreshAfterMutation(null);
+    await refreshAfterMutation("setting saved.");
+    restoreFocus(() => button);
   };
 
   // A1: reading audio content needs a separate explicit grant. Scanning a
   // folder never implies it, and existing folders start without it.
-  const toggleMediaRead = async (root: ScanRoot) => {
+  const toggleMediaRead = async (root: ScanRoot, button: HTMLInputElement) => {
+    const restoreFocus = prepareFocus();
     setActionState({ kind: "working", action: "saving the setting…" });
     try {
       if (root.mediaReadGranted) {
@@ -255,9 +259,11 @@ export function ScanRootsManager({
           message: "Fruitboard could not save that setting. try again.",
         });
       }
+      restoreFocus(() => button);
       return;
     }
-    await refreshAfterMutation(null);
+    await refreshAfterMutation("setting saved.");
+    restoreFocus(() => button);
   };
 
   if (loadState.kind === "loading") {
@@ -414,7 +420,9 @@ export function ScanRootsManager({
                     aria-label={`${controlName(root)} enabled`}
                     checked={root.enabled}
                     disabled={busy}
-                    onChange={() => void toggleEnabled(root)}
+                    onChange={(event) =>
+                      void toggleEnabled(root, event.currentTarget)
+                    }
                     type="checkbox"
                   />
                   enabled
@@ -424,7 +432,9 @@ export function ScanRootsManager({
                     aria-label={`${controlName(root)} audio playback allowed`}
                     checked={root.mediaReadGranted}
                     disabled={busy}
-                    onChange={() => void toggleMediaRead(root)}
+                    onChange={(event) =>
+                      void toggleMediaRead(root, event.currentTarget)
+                    }
                     type="checkbox"
                   />
                   allow audio playback
@@ -537,9 +547,7 @@ export function ScanRootsManager({
           ref={addButtonReference}
           type="button"
         >
-          {busy && actionState.kind === "working"
-            ? actionState.action
-            : "add folder"}
+          add folder
         </button>
         <button
           aria-busy={busy}
@@ -560,19 +568,20 @@ export function ScanRootsManager({
         offline. for mirrored Google Drive folders, choose add folder.
       </p>
 
-      {actionState.kind === "notice" && (
-        <p aria-live="polite" className="preference-message" role="status">
-          {actionState.message}
-        </p>
-      )}
-      {actionState.kind === "error" && (
-        <p
-          className="preference-message preference-message--error"
-          role="alert"
-        >
-          {actionState.message}
-        </p>
-      )}
+      <p aria-atomic="true" className="preference-message" role="status">
+        {actionState.kind === "working"
+          ? actionState.action
+          : actionState.kind === "notice"
+            ? actionState.message
+            : ""}
+      </p>
+      <p
+        aria-atomic="true"
+        className="preference-message preference-message--error"
+        role="alert"
+      >
+        {actionState.kind === "error" ? actionState.message : ""}
+      </p>
     </section>
   );
 }

@@ -75,7 +75,7 @@ describe("ScanRootsManager", () => {
     await user.click(screen.getByRole("button", { name: "add folder" }));
 
     expect(screen.getByText("No folders yet.", { exact: false }));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("");
     expect(listScanRoots.mock.calls.length).toBe(calls);
   });
 
@@ -91,9 +91,15 @@ describe("ScanRootsManager", () => {
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "already tracked or overlaps",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("already tracked or overlaps");
     expect(addScanRoot).toHaveBeenCalledOnce();
   });
 
@@ -141,9 +147,15 @@ describe("ScanRootsManager", () => {
     );
     await user.click(screen.getByRole("button", { name: "add folder" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "saved, but the list could not be refreshed.",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("saved, but the list could not be refreshed.");
     expect(
       (await platform.listScanRoots()).map((root) => root.displayName),
     ).toEqual(["Projects"]);
@@ -167,9 +179,15 @@ describe("ScanRootsManager", () => {
       screen.getByRole("button", { name: "confirm removal of Projects" }),
     );
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "saved, but the list could not be refreshed.",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("saved, but the list could not be refreshed.");
     await expect(platform.listScanRoots()).resolves.toEqual([]);
   });
 
@@ -185,9 +203,15 @@ describe("ScanRootsManager", () => {
     };
     render(<ScanRootsManager platform={platform} />);
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "your folders were not changed.",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("your folders were not changed.");
     expect(document.body.textContent).not.toContain("C:\\Private");
 
     await user.click(screen.getByRole("button", { name: "try again" }));
@@ -267,9 +291,15 @@ describe("ScanRootsManager", () => {
     await user.type(input, "Draft name");
     await user.click(screen.getByRole("button", { name: "save name" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "could not save that name",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("could not save that name");
     const draft = screen.getByLabelText("folder name");
     if (!(draft instanceof HTMLInputElement)) {
       throw new Error("rename should use a native input");
@@ -435,9 +465,15 @@ describe("ScanRootsManager", () => {
       screen.getByRole("checkbox", { name: "Projects enabled" }),
     );
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "saved, but the list could not be refreshed.",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("saved, but the list could not be refreshed.");
     await expect(platform.listScanRoots()).resolves.toEqual([
       expect.objectContaining({ displayName: "Projects", enabled: false }),
     ]);
@@ -460,9 +496,15 @@ describe("ScanRootsManager", () => {
       screen.getByRole("checkbox", { name: "Projects enabled" }),
     );
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "could not save that setting",
-    );
+    expect(
+      (
+        await waitFor(() => {
+          const alert = screen.getByRole("alert");
+          expect(alert.textContent).not.toBe("");
+          return alert;
+        })
+      ).textContent,
+    ).toContain("could not save that setting");
     expect(
       screen.getByRole("checkbox", { name: "Projects enabled" }),
     ).toHaveProperty("checked", true);
@@ -666,5 +708,130 @@ describe("ScanRootsManager", () => {
     expect(
       (await platform.listScanRoots())[0]?.mediaReadGrantedAtMs,
     ).toBeNull();
+  });
+  it.each(["add folder", "add Google Drive virtual drive (experimental)"])(
+    "keeps action names stable while %s is pending",
+    async (name) => {
+      const user = userEvent.setup();
+      const platform = createFakePlatform();
+      let finish!: (path: string | null) => void;
+      const pending = new Promise<string | null>((resolve) => {
+        finish = resolve;
+      });
+      vi.spyOn(platform, "pickScanRootDirectory").mockReturnValue(pending);
+      render(<ScanRootsManager platform={platform} />);
+      const button = await screen.findByRole("button", { name });
+      const status = screen
+        .getAllByRole("status")
+        .find((node) => node.className === "preference-message")!;
+      const alert = screen.getByRole("alert");
+      await user.click(button);
+      expect(screen.getByRole("button", { name: "add folder" })).toHaveProperty(
+        "disabled",
+        true,
+      );
+      expect(
+        screen.getByRole("button", {
+          name: "add Google Drive virtual drive (experimental)",
+        }),
+      ).toHaveProperty("disabled", true);
+      expect(status.textContent).toContain("opening the folder picker");
+      await act(async () => {
+        finish(null);
+        await pending;
+      });
+      await waitFor(() => expect(button).toHaveProperty("disabled", false));
+      expect(status.textContent).toBe("");
+      expect(screen.getByRole("alert")).toBe(alert);
+      expect(document.activeElement).toBe(button);
+    },
+  );
+
+  it.each(["enabled", "audio playback allowed"])(
+    "restores focus and announces delayed %s toggle outcomes",
+    async (setting) => {
+      const user = userEvent.setup();
+      const platform = createFakePlatform();
+      await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+      let finish!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      if (setting === "enabled") {
+        const original = platform.setScanRootEnabled.bind(platform);
+        vi.spyOn(platform, "setScanRootEnabled").mockImplementation(
+          async (id, enabled) => {
+            await pending;
+            return original(id, enabled);
+          },
+        );
+      } else {
+        const original = platform.grantScanRootMediaRead.bind(platform);
+        vi.spyOn(platform, "grantScanRootMediaRead").mockImplementation(
+          async (id) => {
+            await pending;
+            return original(id);
+          },
+        );
+      }
+      render(
+        <>
+          <button>elsewhere</button>
+          <ScanRootsManager platform={platform} />
+        </>,
+      );
+      const toggle = await screen.findByRole("checkbox", {
+        name: `Projects ${setting}`,
+      });
+      const status = screen.getByRole("status");
+      const alert = screen.getByRole("alert");
+      await user.click(toggle);
+      expect(status.textContent).toContain("saving the setting");
+      await act(async () => {
+        finish();
+        await pending;
+      });
+      await waitFor(() =>
+        expect(status.textContent).toContain("setting saved"),
+      );
+      expect(document.activeElement).toBe(toggle);
+      expect(screen.getByRole("alert")).toBe(alert);
+    },
+  );
+
+  it("preserves later focus and reports a failed toggle", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(platform, "setScanRootEnabled").mockImplementation(async () => {
+      await pending;
+      throw new Error("private");
+    });
+    render(
+      <>
+        <button>elsewhere</button>
+        <ScanRootsManager platform={platform} />
+      </>,
+    );
+    const toggle = await screen.findByRole("checkbox", {
+      name: "Projects enabled",
+    });
+    const alert = screen.getByRole("alert");
+    await user.click(toggle);
+    await user.tab();
+    const focused = document.activeElement;
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    await waitFor(() =>
+      expect(alert.textContent).toContain("could not save that setting"),
+    );
+    expect(document.activeElement).toBe(focused);
+    expect(screen.getByRole("alert")).toBe(alert);
   });
 });

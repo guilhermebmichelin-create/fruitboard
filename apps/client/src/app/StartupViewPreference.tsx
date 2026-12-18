@@ -10,6 +10,7 @@ import {
   type PlatformPort,
   type StartupView,
 } from "../platform/contracts";
+import { useFocusAfterCommit } from "./useFocusAfterCommit";
 
 const labels: Readonly<Record<StartupView, string>> = {
   home: "home",
@@ -38,6 +39,8 @@ export function StartupViewPreference({
   const [loadState, setLoadState] = useState<LoadState>({ kind: "loading" });
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const mounted = useRef(true);
+  const selectReference = useRef<HTMLSelectElement | null>(null);
+  const { prepareFocus } = useFocusAfterCommit();
 
   useEffect(() => {
     mounted.current = true;
@@ -87,6 +90,7 @@ export function StartupViewPreference({
       return;
     }
 
+    const restoreFocus = prepareFocus();
     setSaveState("saving");
     try {
       const { startupView } = await platform.setStartupView(loadState.draft);
@@ -97,10 +101,12 @@ export function StartupViewPreference({
           draft: startupView,
         });
         setSaveState("saved");
+        restoreFocus(() => selectReference.current);
       }
     } catch {
       if (mounted.current) {
         setSaveState("error");
+        restoreFocus(() => selectReference.current);
       }
     }
   };
@@ -169,6 +175,7 @@ export function StartupViewPreference({
             disabled={saveState === "saving"}
             id="startup-view"
             onChange={selectView}
+            ref={selectReference}
             value={loadState.draft}
           >
             {STARTUP_VIEWS.map((startupView) => (
@@ -193,19 +200,22 @@ export function StartupViewPreference({
           : `Fruitboard currently starts on ${labels[loadState.saved]}.`}
       </p>
 
-      {saveState === "saved" && (
-        <p aria-live="polite" className="preference-message" role="status">
-          startup view saved.
-        </p>
-      )}
-      {saveState === "error" && (
-        <p
-          className="preference-message preference-message--error"
-          role="alert"
-        >
-          Fruitboard could not save this preference. try again.
-        </p>
-      )}
+      <p aria-atomic="true" className="preference-message" role="status">
+        {saveState === "saving"
+          ? "saving preference…"
+          : saveState === "saved"
+            ? "startup view saved."
+            : ""}
+      </p>
+      <p
+        aria-atomic="true"
+        className="preference-message preference-message--error"
+        role="alert"
+      >
+        {saveState === "error"
+          ? "Fruitboard could not save this preference. try again."
+          : ""}
+      </p>
     </section>
   );
 }
