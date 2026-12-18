@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { LibraryScanAdapter } from "./contracts";
 import { channelLabel } from "./projectDetails";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
@@ -25,6 +25,27 @@ export function PluginExplorerPanel({
   readonly expanded?: boolean | undefined;
   readonly onExpandedChange?: ((next: boolean) => void) | undefined;
 }) {
+  const instanceId = useId();
+  const titleId = `${instanceId}-title`;
+  const bodyId = `${instanceId}-body`;
+  // Library and the app shell use this legacy ID to focus the Explorer on
+  // navigation. Only one instance owns it; labels remain instance-specific.
+  const headingRef = useCallback((heading: HTMLHeadingElement | null) => {
+    if (heading === null) return;
+    if (document.getElementById("plugin-explorer-title") === null) {
+      heading.id = "plugin-explorer-title";
+    }
+    return () => {
+      if (heading.id !== "plugin-explorer-title") return;
+      const next = Array.from(
+        document.querySelectorAll<HTMLHeadingElement>(
+          "[data-plugin-explorer-heading]",
+        ),
+      ).find((candidate) => candidate !== heading);
+      if (next !== undefined) next.id = "plugin-explorer-title";
+    };
+  }, []);
+  const [announcement, setAnnouncement] = useState("");
   const [localOpen, setLocalOpen] = useState(false);
   const open = expanded ?? localOpen;
   const setOpen = (next: boolean) => {
@@ -38,19 +59,19 @@ export function PluginExplorerPanel({
   return (
     <section
       className="library-results plugin-explorer"
-      aria-labelledby="plugin-explorer-title"
+      aria-labelledby={titleId}
     >
       <div className="library-results__heading">
         <div>
-          <h2 tabIndex={-1} id="plugin-explorer-title">
-            plugin explorer
+          <h2 tabIndex={-1} ref={headingRef} data-plugin-explorer-heading>
+            <span id={titleId}>plugin explorer</span>
           </h2>
         </div>
         <button
           type="button"
           className="library-button library-button--secondary"
           aria-expanded={open}
-          aria-controls="plugin-explorer-body"
+          aria-controls={bodyId}
           onClick={() => setOpen(!open)}
         >
           {open ? "close plugin explorer" : "open plugin explorer"}
@@ -61,22 +82,28 @@ export function PluginExplorerPanel({
         matching counts refer to library file entries; copies and repeated
         references are kept.
       </p>
-      {open && (
-        <div id="plugin-explorer-body">
-          <button
-            type="button"
-            className="library-button library-button--secondary"
-            onClick={() => setRefresh(refresh + 1)}
-          >
-            refresh plugin explorer
-          </button>
-          <ExplorerResult
-            key={`${rootId}:${sourceSnapshotId}:${refresh}`}
-            adapter={adapter}
-            rootId={rootId}
-          />
-        </div>
-      )}
+      <p role="status" aria-atomic="true">
+        {open ? announcement : ""}
+      </p>
+      <div id={bodyId} hidden={!open}>
+        {open && (
+          <>
+            <button
+              type="button"
+              className="library-button library-button--secondary"
+              onClick={() => setRefresh(refresh + 1)}
+            >
+              refresh plugin explorer
+            </button>
+            <ExplorerResult
+              key={`${rootId}:${sourceSnapshotId}:${refresh}`}
+              adapter={adapter}
+              rootId={rootId}
+              announce={setAnnouncement}
+            />
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -84,9 +111,11 @@ export function PluginExplorerPanel({
 function ExplorerResult({
   adapter,
   rootId,
+  announce,
 }: {
   readonly adapter: LibraryScanAdapter;
   readonly rootId: string;
+  readonly announce: (message: string) => void;
 }) {
   const [response, setResponse] = useState<{
     readonly adapter: LibraryScanAdapter;
@@ -94,6 +123,7 @@ function ExplorerResult({
   } | null>(null);
   useEffect(() => {
     let disposed = false;
+    announce("loading saved plugin references...");
     const pending = Promise.resolve().then(
       () =>
         adapter.getPluginExplorer?.(rootId) ??
@@ -101,48 +131,38 @@ function ExplorerResult({
     );
     void pending.then(
       (data) => {
-        if (!disposed) setResponse({ adapter, data });
+        if (!disposed) {
+          setResponse({ adapter, data });
+          announce(
+            data.rootId !== rootId
+              ? "plugin explorer could not be read. refresh to try again."
+              : data.state === "ready"
+                ? "plugin explorer updated."
+                : data.state === "limited"
+                  ? "this folder exceeds the supported explorer query budget. no partial totals or matching lists are shown. choose a smaller scan root."
+                  : "plugin explorer is unavailable for this folder or app version. an enabled local folder with saved analysis is required.",
+          );
+        }
       },
       () => {
-        if (!disposed) setResponse({ adapter, data: null });
+        if (!disposed) {
+          setResponse({ adapter, data: null });
+          announce("plugin explorer could not be read. refresh to try again.");
+        }
       },
     );
     return () => {
       disposed = true;
     };
-  }, [adapter, rootId]);
-  if (response === null || response.adapter !== adapter)
-    return (
-      <p role="status" aria-busy="true">
-        loading saved plugin references…
-      </p>
-    );
-  if (response.data === null)
-    return (
-      <p role="alert">
-        plugin explorer could not be read. refresh to try again.
-      </p>
-    );
-  if (response.data.rootId !== rootId)
-    return (
-      <p role="alert">
-        plugin explorer could not be read. refresh to try again.
-      </p>
-    );
-  if (response.data.state === "limited")
-    return (
-      <p role="status">
-        this folder exceeds the supported explorer query budget. no partial
-        totals or matching lists are shown. choose a smaller scan root.
-      </p>
-    );
-  if (response.data.state !== "ready")
-    return (
-      <p role="status">
-        plugin explorer is unavailable for this folder or app version. an
-        enabled local folder with saved analysis is required.
-      </p>
-    );
+  }, [adapter, rootId, announce]);
+  if (
+    response === null ||
+    response.adapter !== adapter ||
+    response.data === null ||
+    response.data.rootId !== rootId ||
+    response.data.state !== "ready"
+  )
+    return null;
   return <ReadyExplorer key={rootId} data={response.data} adapter={adapter} />;
 }
 
@@ -304,6 +324,8 @@ function PluginGroup({
   readonly current: number;
   readonly id: number;
 }) {
+  const groupId = useId();
+  const matchesId = `${groupId}-matches`;
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(20);
   const pluginName = channelLabel(group.plugin.name.value ?? "");
@@ -354,55 +376,57 @@ function PluginGroup({
         type="button"
         className="library-button library-button--secondary"
         aria-expanded={open}
-        aria-controls={`plugin-matches-${id}`}
+        aria-controls={matchesId}
         onClick={() => setOpen(!open)}
       >
         {open ? "hide" : "show"} matching entries for{" "}
         <bdi>{channelLabel(group.plugin.name.value ?? "")}</bdi>
       </button>
-      {open && (
-        <div id={`plugin-matches-${id}`}>
-          <ul
-            className="plugin-explorer__matches"
-            aria-label={`matching entries for ${channelLabel(group.plugin.name.value ?? "")}`}
-          >
-            {group.matches.slice(0, visible).map((match) => {
-              const entry = entries.get(match.locationId);
-              return (
-                entry && (
-                  <li key={entry.locationId}>
-                    <h4>
-                      <bdi>{channelLabel(entry.fileName)}</bdi>
-                    </h4>
-                    <p>
-                      <bdi>{channelLabel(entry.relativePath)}</bdi> ·{" "}
-                      {match.referenceCount} saved references
-                    </p>
-                    <ProjectDetailsPanel
-                      adapter={adapter}
-                      record={entry}
-                      idPrefix={`explorer-details-${id}`}
-                    />
-                  </li>
-                )
-              );
-            })}
-          </ul>
-          <p>
-            showing {Math.min(visible, group.matches.length)} of{" "}
-            {group.matches.length} matching entries.
-          </p>
-          {group.matches.length > visible && (
-            <button
-              type="button"
-              className="library-button library-button--secondary"
-              onClick={() => setVisible(visible + 20)}
+      <div id={matchesId} hidden={!open}>
+        {open && (
+          <>
+            <ul
+              className="plugin-explorer__matches"
+              aria-label={`matching entries for ${channelLabel(group.plugin.name.value ?? "")}`}
             >
-              show more matching entries
-            </button>
-          )}
-        </div>
-      )}
+              {group.matches.slice(0, visible).map((match) => {
+                const entry = entries.get(match.locationId);
+                return (
+                  entry && (
+                    <li key={entry.locationId}>
+                      <h4>
+                        <bdi>{channelLabel(entry.fileName)}</bdi>
+                      </h4>
+                      <p>
+                        <bdi>{channelLabel(entry.relativePath)}</bdi> -{" "}
+                        {match.referenceCount} saved references
+                      </p>
+                      <ProjectDetailsPanel
+                        adapter={adapter}
+                        record={entry}
+                        idPrefix={`${groupId}-details`}
+                      />
+                    </li>
+                  )
+                );
+              })}
+            </ul>
+            <p>
+              showing {Math.min(visible, group.matches.length)} of{" "}
+              {group.matches.length} matching entries.
+            </p>
+            {group.matches.length > visible && (
+              <button
+                type="button"
+                className="library-button library-button--secondary"
+                onClick={() => setVisible(visible + 20)}
+              >
+                show more matching entries
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </li>
   );
 }
