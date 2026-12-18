@@ -4229,6 +4229,19 @@ mod tests {
         assert_eq!(stored_plain, "Refs\n\n[x](https://example.com) <b>hi</b>");
     }
 
+    // Migration fixtures open older schemas, so look up the scanned file without the Board reader.
+    fn fixture_project_file_id(fixture: &Database, root_id: &str, relative_path: &str) -> String {
+        fixture
+            .connection
+            .query_row(
+                "SELECT project_file_id FROM file_location
+                 WHERE scan_root_id = ?1 AND relative_path = ?2",
+                [root_id, relative_path],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
     #[test]
     fn project_note_restore_of_legacy_cleared_v1_state_is_a_no_op() {
         use crate::migrations::MIGRATIONS;
@@ -4240,9 +4253,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("cleared.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "cleared.flp");
             fixture
                 .connection
                 .execute(
@@ -4354,11 +4365,9 @@ mod tests {
                 &root.id,
                 &[("a.flp", 10, 10), ("b.flp", 10, 10), ("c.flp", 10, 10)],
             );
-            let entries = fixture.read_board().unwrap().entries;
-            let by_name: std::collections::HashMap<String, String> = entries
-                .iter()
-                .map(|entry| (entry.file_name.clone(), entry.project_file_id.clone()))
-                .collect();
+            let id_a = fixture_project_file_id(&fixture, &root.id, "a.flp");
+            let id_b = fixture_project_file_id(&fixture, &root.id, "b.flp");
+            let id_c = fixture_project_file_id(&fixture, &root.id, "c.flp");
             // Populated note A with its v1 snapshot (state after 026).
             fixture
                 .connection
@@ -4367,7 +4376,7 @@ mod tests {
                          (project_file_id, title, body, plain_text,
                           document_version, updated_at_ms)
                      VALUES (?1, 'A title', ?2, ?3, 1, 7777)",
-                    rusqlite::params![by_name["a.flp"], body_a, format!("A title\n\n{body_a}")],
+                    rusqlite::params![id_a, body_a, format!("A title\n\n{body_a}")],
                 )
                 .unwrap();
             fixture
@@ -4377,7 +4386,7 @@ mod tests {
                          (id, project_file_id, revision_number, title, body,
                           plain_text, document_version, created_at_ms)
                      VALUES ('note-revision-1:' || ?1, ?1, 1, 'A title', ?2, ?3, 1, 7777)",
-                    rusqlite::params![by_name["a.flp"], body_a, format!("A title\n\n{body_a}")],
+                    rusqlite::params![id_a, body_a, format!("A title\n\n{body_a}")],
                 )
                 .unwrap();
             // Title-only note B (populated row, empty body).
@@ -4388,7 +4397,7 @@ mod tests {
                          (project_file_id, title, body, plain_text,
                           document_version, updated_at_ms)
                      VALUES (?1, 'Only title', '', 'Only title', 1, 8888)",
-                    rusqlite::params![by_name["b.flp"]],
+                    rusqlite::params![id_b],
                 )
                 .unwrap();
             fixture
@@ -4398,7 +4407,7 @@ mod tests {
                          (id, project_file_id, revision_number, title, body,
                           plain_text, document_version, created_at_ms)
                      VALUES ('note-revision-1:' || ?1, ?1, 1, 'Only title', '', 'Only title', 1, 8888)",
-                    rusqlite::params![by_name["b.flp"]],
+                    rusqlite::params![id_b],
                 )
                 .unwrap();
             // Cleared note C: clear revision only, no current row.
@@ -4409,14 +4418,10 @@ mod tests {
                          (id, project_file_id, revision_number, title, body,
                           plain_text, document_version, created_at_ms)
                      VALUES ('clear-c', ?1, 1, '', '', '', 1, 9999)",
-                    rusqlite::params![by_name["c.flp"]],
+                    rusqlite::params![id_c],
                 )
                 .unwrap();
-            (
-                by_name["a.flp"].clone(),
-                by_name["b.flp"].clone(),
-                by_name["c.flp"].clone(),
-            )
+            (id_a, id_b, id_c)
         };
         let (id_a, id_b, id_c) = ids;
 
@@ -4506,9 +4511,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("rollback.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "rollback.flp");
             fixture
                 .connection
                 .execute(
@@ -4592,9 +4595,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "song.flp");
             fixture
                 .connection
                 .execute(
@@ -4669,9 +4670,7 @@ mod tests {
                 .add_scan_root("Projects", "C:\\Music\\Projects")
                 .unwrap();
             stage_scan(&mut fixture, &root.id, &[("song.flp", 10, 10)]);
-            let project_file_id = fixture.read_board().unwrap().entries[0]
-                .project_file_id
-                .clone();
+            let project_file_id = fixture_project_file_id(&fixture, &root.id, "song.flp");
             // The v24 schema is the last prior schema before note revisions.
             // Seed a populated v1 note row exactly as the old writer stored it.
             fixture

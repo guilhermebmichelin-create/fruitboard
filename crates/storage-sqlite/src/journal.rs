@@ -574,9 +574,16 @@ mod tests {
             &[("song.flp", 10, 10)],
             1,
         );
-        let project_file_id = database.read_board().unwrap().entries[0]
-            .project_file_id
-            .clone();
+        // This helper also seeds pre-upgrade databases.
+        let project_file_id = database
+            .connection
+            .query_row(
+                "SELECT project_file_id FROM file_location
+                 WHERE scan_root_id = ?1 AND relative_path = 'song.flp'",
+                [&root.id],
+                |row| row.get(0),
+            )
+            .unwrap();
         (root.id, project_file_id)
     }
 

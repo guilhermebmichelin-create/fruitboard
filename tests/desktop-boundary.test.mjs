@@ -103,7 +103,7 @@ const libraryErrors = [
   },
 ];
 
-test("desktop capability exposes only health, preference, scan-root, and scan-console commands", () => {
+test("desktop capability exposes only the allowed local main-window commands", () => {
   const capability = JSON.parse(
     readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
   );
@@ -182,6 +182,7 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "allow-stop-media-session",
     "allow-get-scan-console-state",
     "allow-get-board",
+    "allow-set-project-archived",
     "allow-get-project-detail",
     "allow-set-board-stage",
     "allow-set-board-progress",
@@ -215,6 +216,10 @@ test("desktop capability exposes only health, preference, scan-root, and scan-co
     "core:event:allow-listen",
     "core:event:allow-unlisten",
   ]);
+  assert.match(
+    boardPermission,
+    /(?:^|\n)identifier = "allow-set-project-archived"\r?\ndescription = [^\r\n]+\r?\ncommands\.allow = \["set_project_archived"\]\s*(?=\[\[permission\]\]|$)/,
+  );
   assert.match(permission, /commands\.allow = \["get_app_health"\]/);
   assert.match(
     preferencesPermission,
