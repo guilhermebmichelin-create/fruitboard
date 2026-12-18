@@ -864,6 +864,83 @@ describe("LibraryPage", () => {
     expect(document.activeElement).toBe(selector);
   });
 
+  it("focuses an empty next page and does not move focus on a later refresh", async () => {
+    const harness = makeDeferredAdapter([rootA]);
+    renderLibrary(harness.adapter);
+    await waitFor(() => expect(harness.statusRequests).toHaveLength(1));
+    await settle(harness.statusRequests[0]!, [makeStatus(rootA)]);
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(1));
+    await settle(
+      harness.pageRequests[0]!.deferred,
+      page(
+        rootA.id,
+        "snapshot",
+        [makeRecord(rootA, "a", "First.flp", "First.flp")],
+        "next",
+      ),
+    );
+    await screen.findByRole("heading", { name: "First.flp" });
+    const user = userEvent.setup();
+    const next = screen.getByRole("button", { name: "next library page" });
+    next.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
+    await settle(
+      harness.pageRequests[1]!.deferred,
+      page(rootA.id, "snapshot", []),
+    );
+    const empty = await screen.findByRole("heading", {
+      name: "no committed files yet",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(empty));
+    await screen.findByText("no projects to show on page 2.");
+
+    const selector = screen.getByRole("combobox", { name: "scan root" });
+    selector.focus();
+    act(() => harness.emit());
+    await waitFor(() =>
+      expect(harness.pageRequests.length).toBeGreaterThanOrEqual(3),
+    );
+    await settle(
+      harness.pageRequests[2]!.deferred,
+      page(rootA.id, "snapshot", [
+        makeRecord(rootA, "b", "Later.flp", "Later.flp"),
+      ]),
+    );
+    await screen.findByRole("heading", { name: "Later.flp" });
+    expect(document.activeElement).toBe(selector);
+  });
+
+  it("focuses the error heading when a requested page fails", async () => {
+    const harness = makeDeferredAdapter([rootA]);
+    renderLibrary(harness.adapter);
+    await waitFor(() => expect(harness.statusRequests).toHaveLength(1));
+    await settle(harness.statusRequests[0]!, [makeStatus(rootA)]);
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(1));
+    await settle(
+      harness.pageRequests[0]!.deferred,
+      page(
+        rootA.id,
+        "snapshot",
+        [makeRecord(rootA, "a", "First.flp", "First.flp")],
+        "next",
+      ),
+    );
+    await screen.findByRole("heading", { name: "First.flp" });
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "next library page" }));
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
+    await act(async () => {
+      harness.pageRequests[1]!.deferred.reject(new Error("unavailable"));
+      await Promise.resolve();
+    });
+    const heading = await screen.findByRole("heading", {
+      name: "library results unavailable",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
   it("discards a stale response when switching roots while a request is pending", async () => {
     const harness = makeDeferredAdapter([rootA, rootB]);
     renderLibrary(harness.adapter);
