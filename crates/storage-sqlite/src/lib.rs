@@ -39,11 +39,11 @@ pub use associations::{
 };
 pub use board::{
     BOARD_CARDS_PER_COLUMN_LIMIT, BOARD_STAGE_IDEA, BoardColumnCount, BoardEntry, BoardFieldUpdate,
-    BoardQuickFields, BoardRead, BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS, MAX_BOARD_STAGES,
-    MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_PLAIN_TEXT_CHARS,
+    BoardFilters, BoardQuickFields, BoardRead, BoardScanFreshness, MAX_BOARD_STAGE_NAME_CHARS,
+    MAX_BOARD_STAGES, MAX_PROJECT_NOTE_BODY_CHARS, MAX_PROJECT_NOTE_PLAIN_TEXT_CHARS,
     MAX_PROJECT_NOTE_REVISIONS_PER_READ, MAX_PROJECT_NOTE_TITLE_CHARS, MAX_TAGS_PER_FILE,
     PROJECT_NOTE_DOCUMENT_VERSION, ProjectNote, ProjectNoteHistory, ProjectNoteRevision,
-    WorkflowStage, normalize_tag_name,
+    WorkflowStage, normalize_tag_name, parse_board_query,
 };
 pub use fruitboard_export_matcher::{
     EXPORT_MATCH_ALGORITHM_VERSION, ExportMatcher, MatchAmbiguity, MatchEvidence,

@@ -1,4 +1,5 @@
 import type { ScanRoot, ScanRootAvailability } from "../platform/contracts";
+import type { BoardFilters } from "../board/contracts";
 
 /**
  * Per-root Library/scan seam used by the fake-adapter review harness.
@@ -351,11 +352,21 @@ export function validateSavedCompactFacts(
   };
 }
 
-export type LibrarySort = "path" | "name" | "newest" | "oldest" | "largest";
+export type LibrarySort =
+  | "path"
+  | "name"
+  | "newest"
+  | "oldest"
+  | "largest"
+  | "createdNewest"
+  | "createdOldest";
 export interface LibraryView {
   readonly search: string;
   readonly presence: LibraryFilePresence | null;
   readonly sort: LibrarySort;
+  readonly filters?: BoardFilters | null;
+  readonly createdFrom?: string | null;
+  readonly createdTo?: string | null;
 }
 export const DEFAULT_LIBRARY_VIEW: LibraryView = {
   search: "",

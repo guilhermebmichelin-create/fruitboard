@@ -18,6 +18,7 @@ import {
   type ScanStatus,
   type CancelScanResult,
 } from "./contracts";
+import { applyBoardFilters, type BoardProject } from "../board/contracts";
 
 export interface FakeLibraryAdapterOptions {
   readonly projectDetails?: Readonly<Record<string, ProjectDetails>>;
@@ -101,13 +102,41 @@ function browseRecords(
       (!view.presence || file.presence === view.presence) &&
       fold(file.relativePath).includes(term),
   );
-  if (view.sort === "path") return matches;
+  const boardMatches = view.filters
+    ? new Set(
+        applyBoardFilters(
+          matches.map((file): BoardProject => ({
+            ...file,
+            projectFileId: file.projectFileId ?? file.locationId,
+            stageId: "ws_idea",
+            progressPercent: null,
+            rating: null,
+            priority: "none",
+            isFavorite: false,
+            disposition: "normal",
+            tags: [],
+            bpm: null,
+            flTimeMs: null,
+          })),
+          view.filters,
+        ).map((file) => file.locationId),
+      )
+    : null;
+  const filtered = matches.filter(
+    (file) =>
+      (!boardMatches || boardMatches.has(file.locationId)) &&
+      !view.createdFrom &&
+      !view.createdTo,
+  );
+  if (view.sort === "path") return filtered;
   // RFC3339 fractions have variable precision. Normalize before comparing so
   // records separated by less than one millisecond keep their native order.
   const stamp = (value: string) =>
     value.slice(0, 19) + value.slice(19, -1).replace(".", "").padEnd(9, "0");
-  return matches.sort((a, b) => {
+  return filtered.sort((a, b) => {
     const tie = compareBinary(a.locationId, b.locationId);
+    if (view.sort === "createdNewest" || view.sort === "createdOldest")
+      return view.sort === "createdNewest" ? -tie : tie;
     if (view.sort === "name")
       return (
         compareBinary(a.fileName.toLowerCase(), b.fileName.toLowerCase()) || tie
@@ -408,9 +437,7 @@ export function createFakeLibraryScanAdapter(
       if (pageErrorCode !== null) throw new LibraryAdapterError(pageErrorCode);
       const view = request.view ?? DEFAULT_LIBRARY_VIEW;
       const records = browseRecords(getRootRecords(request.rootId), view);
-      const viewKey = encodeURIComponent(
-        JSON.stringify([view.search, view.presence, view.sort]),
-      );
+      const viewKey = encodeURIComponent(JSON.stringify(view));
       const snapshotId = snapshotIdFor(request.rootId);
       const start =
         request.cursor === null

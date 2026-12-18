@@ -634,6 +634,75 @@ describe("LibraryPage", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it("applies the advanced Library filter controls and clears them", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [
+        makeRecord(rootA, "s1", "Alpha.flp", "A/Alpha.flp"),
+        makeRecord(rootA, "s2", "Beta.flp", "B/Beta.flp"),
+      ],
+    });
+    const latestView = () =>
+      adapter.calls.pageRequests[adapter.calls.pageRequests.length - 1]?.view;
+    renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Alpha.flp" });
+    expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
+
+    const query = screen.getByLabelText("query");
+    fireEvent.change(query, { target: { value: "name:alpha" } });
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Alpha.flp" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
+    });
+    expect(latestView()?.filters?.query).toBe("name:alpha");
+
+    const stageId = screen.getByLabelText("stage ID");
+    fireEvent.change(stageId, { target: { value: "ws_idea" } });
+    await waitFor(() => expect(latestView()?.filters?.stageId).toBe("ws_idea"));
+    await screen.findByRole("heading", { name: "Alpha.flp" });
+    fireEvent.change(stageId, { target: { value: "ws_missing" } });
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await screen.findByRole("heading", { name: "Beta.flp" });
+    expect(query).toHaveProperty("value", "");
+
+    await user.click(screen.getByLabelText("favorites only"));
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await screen.findByRole("heading", { name: "Beta.flp" });
+
+    const tags = screen.getByLabelText("tags");
+    fireEvent.change(tags, { target: { value: "demo, live" } });
+    fireEvent.blur(tags);
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    await waitFor(() =>
+      expect(latestView()?.filters?.tags).toEqual(["demo", "live"]),
+    );
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await screen.findByRole("heading", { name: "Beta.flp" });
+
+    await user.selectOptions(screen.getByLabelText("rating"), "4");
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    expect(await waitFor(() => latestView()?.filters?.rating)).toBe(4);
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await screen.findByRole("heading", { name: "Beta.flp" });
+
+    await user.selectOptions(screen.getByLabelText("priority"), "high");
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("priority"), "none");
+    await screen.findByRole("heading", { name: "Beta.flp" });
+    await user.selectOptions(screen.getByLabelText("disposition"), "abandoned");
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("disposition"), "normal");
+    await screen.findByRole("heading", { name: "Beta.flp" });
+
+    expect(screen.getByLabelText("albums")).toHaveProperty("disabled", true);
+    expect(screen.getByLabelText("genres")).toHaveProperty("disabled", true);
+    await user.selectOptions(screen.getByLabelText("tags matching"), "or");
+    expect(await waitFor(() => latestView()?.filters?.tagMode)).toBe("or");
+  });
+
   it("navigates per-root pages back without losing focus", async () => {
     const adapter = createFakeLibraryScanAdapter({
       roots: [rootA],

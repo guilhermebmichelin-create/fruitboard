@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
+import { EMPTY_BOARD_FILTERS, type BoardFilters } from "../board/contracts";
 import {
   captureScrollSnapshot,
   restoreScrollSnapshot,
@@ -571,10 +572,25 @@ function ConnectedLibraryPage({
 
   const clearFilters = () => {
     setSearchDraft("");
-    changeView({ ...view, search: "", presence: null });
+    changeView({
+      ...view,
+      search: "",
+      presence: null,
+      filters: null,
+      createdFrom: null,
+      createdTo: null,
+    });
     searchInput.current?.focus();
   };
-  const filtered = view.search !== "" || view.presence !== null;
+  const filtered =
+    view.search !== "" ||
+    view.presence !== null ||
+    view.filters != null ||
+    !!view.createdFrom ||
+    !!view.createdTo;
+  const libraryFilters = view.filters ?? EMPTY_BOARD_FILTERS;
+  const setLibraryFilter = (patch: Partial<BoardFilters>) =>
+    changeView({ ...view, filters: { ...libraryFilters, ...patch } });
 
   const loadPage = useCallback(
     async (ensureFresh = false) => {
@@ -622,7 +638,7 @@ function ConnectedLibraryPage({
             rootId: requestRootId,
             cursor: requestPosition.cursor,
             limit: LIBRARY_PAGE_LIMIT,
-            ...((view.search || view.presence || view.sort !== "path") && {
+            ...((filtered || view.sort !== "path") && {
               view,
             }),
           });
@@ -704,7 +720,7 @@ function ConnectedLibraryPage({
       refresh.promise = promise;
       return promise;
     },
-    [adapter, pagePosition, resolvedRootId, restartPagination, view],
+    [adapter, filtered, pagePosition, resolvedRootId, restartPagination, view],
   );
 
   const loadStatuses = useCallback(
@@ -1540,8 +1556,166 @@ function ConnectedLibraryPage({
                 <option value="newest">newest modified</option>
                 <option value="oldest">oldest modified</option>
                 <option value="largest">largest first</option>
+                <option value="createdNewest">newest project creation</option>
+                <option value="createdOldest">oldest project creation</option>
               </select>
             </label>
+            <label className="index-field">
+              created from
+              <input
+                type="date"
+                value={view.createdFrom ?? ""}
+                onChange={(event) =>
+                  changeView({
+                    ...view,
+                    createdFrom: event.target.value || null,
+                  })
+                }
+              />
+            </label>
+            <label className="index-field">
+              created to
+              <input
+                type="date"
+                value={view.createdTo ?? ""}
+                onChange={(event) =>
+                  changeView({ ...view, createdTo: event.target.value || null })
+                }
+              />
+            </label>
+            <label className="index-field">
+              query
+              <input
+                value={libraryFilters.query ?? ""}
+                onChange={(event) =>
+                  setLibraryFilter({ query: event.target.value })
+                }
+                placeholder={"name:word tag:word"}
+              />
+            </label>
+            <label className="index-field">
+              stage ID
+              <input
+                value={libraryFilters.stageId ?? ""}
+                onChange={(event) =>
+                  setLibraryFilter({ stageId: event.target.value || null })
+                }
+              />
+            </label>
+            <label className="index-field">
+              favorites only
+              <input
+                type="checkbox"
+                checked={libraryFilters.favoritesOnly}
+                onChange={(event) =>
+                  setLibraryFilter({ favoritesOnly: event.target.checked })
+                }
+              />
+            </label>
+            <label className="index-field">
+              rating
+              <select
+                value={libraryFilters.rating ?? ""}
+                onChange={(event) =>
+                  setLibraryFilter({
+                    rating: event.target.value
+                      ? Number(event.target.value)
+                      : null,
+                  })
+                }
+              >
+                <option value="">all ratings</option>
+                {[1, 2, 3, 4, 5].map((rating) => (
+                  <option key={rating} value={rating}>
+                    {rating}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="index-field">
+              priority
+              <select
+                value={libraryFilters.priority ?? ""}
+                onChange={(event) =>
+                  setLibraryFilter({
+                    priority: (event.target.value || null) as Exclude<
+                      BoardFilters["priority"],
+                      undefined
+                    >,
+                  })
+                }
+              >
+                <option value="">all priorities</option>
+                {["none", "low", "medium", "high"].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="index-field">
+              disposition
+              <select
+                value={libraryFilters.disposition ?? ""}
+                onChange={(event) =>
+                  setLibraryFilter({
+                    disposition: (event.target.value || null) as Exclude<
+                      BoardFilters["disposition"],
+                      undefined
+                    >,
+                  })
+                }
+              >
+                <option value="">all dispositions</option>
+                {["normal", "abandoned", "deprecated"].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {(
+              [
+                ["tags", "tagMode", "tags"],
+                ["albums", "albumMode", "albums"],
+                ["genres", "genreMode", "genres"],
+              ] as const
+            ).map(([field, mode, label]) => (
+              <div key={field}>
+                <label>
+                  {label}
+                  <input
+                    disabled={field !== "tags"}
+                    key={(libraryFilters[field] ?? []).join(", ")}
+                    defaultValue={(libraryFilters[field] ?? []).join(", ")}
+                    onBlur={(event) =>
+                      setLibraryFilter({
+                        [field]: event.target.value
+                          .split(",")
+                          .map((value) => value.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  {label} matching
+                  <select
+                    disabled={field !== "tags"}
+                    value={libraryFilters[mode] ?? "and"}
+                    onChange={(event) =>
+                      setLibraryFilter({ [mode]: event.target.value })
+                    }
+                  >
+                    <option value="and">all</option>
+                    <option value="or">any</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+            <p>
+              Albums and genres will be available when their data is stored.
+            </p>
           </div>
         )}
       </section>

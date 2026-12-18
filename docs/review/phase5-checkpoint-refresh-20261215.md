@@ -600,6 +600,9 @@ gate.
    `docs/review/a11y-audit-20261214.md:538-568`). None is fixed by this
    docs-only checkpoint.
 4. **Board filter model is partial against the expanded Phase 5 item 4.**
+   Owner decision, 2026-12-17: the remaining filter-model work blocks the
+   checkpoint and is not deferred to Phase 9. This item describes the state
+   observed at the checkpoint; see the implementing change for current status.
    Combined filters cover search, presence, stage, favorite, and tags only;
    rating, priority, and disposition are editable but not filterable, and there
    is no free-form query parser (`apps/client/src/board/contracts.ts:162-168`,

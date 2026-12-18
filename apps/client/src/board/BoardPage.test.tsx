@@ -182,6 +182,56 @@ describe("board contracts", () => {
     expect(validateBoardTags(["a", "A"])).not.toBeNull();
   });
 
+  it("combines tag modes, quick fields, and query clauses", () => {
+    const projects = [
+      makeBoardProject({
+        projectFileId: "a",
+        fileName: "Alpha.flp",
+        relativePath: "mix/Alpha.flp",
+        tags: ["demo"],
+        rating: 4,
+        priority: "high",
+        disposition: "normal",
+        isFavorite: true,
+      }),
+      makeBoardProject({
+        projectFileId: "b",
+        fileName: "Beta.flp",
+        relativePath: "mix/Beta.flp",
+        tags: ["live"],
+        rating: 2,
+        priority: "low",
+      }),
+    ];
+    const filters = {
+      search: "",
+      presence: null,
+      stageId: null,
+      favoritesOnly: false,
+      tags: ["demo", "live"],
+    } as const;
+    expect(applyBoardFilters(projects, filters)).toHaveLength(0);
+    expect(
+      applyBoardFilters(projects, { ...filters, tagMode: "or" }),
+    ).toHaveLength(2);
+    expect(
+      applyBoardFilters(projects, {
+        ...filters,
+        tagMode: "or",
+        rating: 4,
+        priority: "high",
+        disposition: "normal",
+        query: 'path:mix name:"Alpha" favorite:true',
+      }).map((p) => p.projectFileId),
+    ).toEqual(["a"]);
+    expect(() =>
+      applyBoardFilters(projects, { ...filters, query: "rating:9" }),
+    ).toThrow();
+    expect(() =>
+      applyBoardFilters(projects, { ...filters, query: 'name:"unfinished' }),
+    ).toThrow();
+  });
+
   it("sorts by name, tempo, progress, and stage", () => {
     const adapter = createFakeBoardAdapter({ projects: [] });
     return adapter.getBoard().then(({ stages }) => {
@@ -710,6 +760,7 @@ describe("BoardPage", () => {
         { stageId: "ws_finished", totalCount: 0 },
       ],
       totalProjects: 3,
+      matchedProjects: 3,
       truncated: false,
       freshness: { ...freshness },
     };
@@ -726,6 +777,7 @@ describe("BoardPage", () => {
         { stageId: "ws_finished", totalCount: 0 },
       ],
       totalProjects: 3,
+      matchedProjects: 3,
       truncated: true,
       freshness: { ...freshness },
     };
@@ -836,7 +888,7 @@ describe("BoardPage", () => {
     ).toBeNull();
   });
 
-  it("discloses the bounded search scope when a truncated lane has no match", async () => {
+  it("shows the full-store no-match state after filtering a truncated lane", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({
       projects: [
@@ -860,11 +912,34 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "production board" });
     await user.type(screen.getByLabelText("find a project"), "zzz-no-match");
-    expect(await screen.findByText("no matches in listed cards")).toBeTruthy();
-    expect(
-      screen.getByText(/search covers only the listed cards/),
-    ).toBeTruthy();
-    expect(screen.getByText(/filters search listed cards only/)).toBeTruthy();
+    expect(await screen.findByText("no matching projects")).toBeTruthy();
+    expect(screen.queryByText(/filters search listed cards only/)).toBeNull();
+  });
+
+  it("keeps clear filters available after an invalid query follows zero matches", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song",
+          fileName: "Song.flp",
+          relativePath: "Song.flp",
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    await screen.findByRole("heading", { name: "Song.flp" });
+    await user.type(screen.getByLabelText("find a project"), "no-match");
+    await screen.findByText("no matching projects");
+    await user.type(screen.getByRole("textbox", { name: /^query/ }), 'name:"');
+    await screen.findByText(/filters could not be applied/);
+    await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await screen.findByRole("heading", { name: "Song.flp" });
+    expect(screen.getByRole("textbox", { name: /^query/ })).toHaveProperty(
+      "value",
+      "",
+    );
+    expect(screen.getByLabelText("find a project")).toHaveProperty("value", "");
   });
 
   it("moves a card to another lane with pointer drag-and-drop", async () => {
@@ -3496,6 +3571,7 @@ describe("BoardPage", () => {
         { stageId: "ws_finished", totalCount: 0 },
       ],
       totalProjects: 101,
+      matchedProjects: 101,
       truncated: true,
       freshness: { ...freshness },
     };
@@ -3510,6 +3586,7 @@ describe("BoardPage", () => {
         { stageId: "ws_finished", totalCount: 0 },
       ],
       totalProjects: 101,
+      matchedProjects: 101,
       truncated: false,
       freshness: { ...freshness },
     };
@@ -3595,6 +3672,7 @@ describe("BoardPage", () => {
         { stageId: "ws_finished", totalCount: 0 },
       ],
       totalProjects: 1,
+      matchedProjects: 1,
       truncated: false,
       freshness: { ...freshness },
     };
