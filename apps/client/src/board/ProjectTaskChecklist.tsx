@@ -110,6 +110,7 @@ export function ProjectTaskChecklist({
     const restoreFocus = prepareFocus();
     markPending(task.id);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const updated = await adapter.setTaskCompleted(
         task.id,
@@ -158,6 +159,7 @@ export function ProjectTaskChecklist({
     const restoreFocus = prepareFocus();
     markPending(taskId);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const list = await adapter.reorderProjectTasks(
         project.projectFileId,
@@ -193,6 +195,7 @@ export function ProjectTaskChecklist({
     setAdding(true);
     setAddError(null);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const created = await adapter.addProjectTask(project.projectFileId, {
         title: addingTitle,
@@ -241,6 +244,7 @@ export function ProjectTaskChecklist({
     markPending(editingTaskId);
     setEditError(null);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const updated = await adapter.updateProjectTask(editingTaskId, {
         title: editTitle,
@@ -267,6 +271,7 @@ export function ProjectTaskChecklist({
     const restoreFocus = prepareFocus();
     markPending(taskId);
     setActionError(null);
+    setStatusMessage(null);
     try {
       const deletedId = await adapter.deleteProjectTask(taskId);
       setTasks((current) => current.filter((item) => item.id !== deletedId));
@@ -296,6 +301,12 @@ export function ProjectTaskChecklist({
 
   return (
     <>
+      <p aria-atomic="true" aria-live="polite" role="status">
+        {statusMessage ?? ""}
+      </p>
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {actionError ?? ""}
+      </p>
       {loadState === "loading" && <p role="status">loading tasks…</p>}
       {loadState === "error" && (
         <>
@@ -327,12 +338,6 @@ export function ProjectTaskChecklist({
           ) : variant === "detail" ? null : (
             <p className="board-card__tasks-summary">
               {formatTaskSummary(tasks.length, completedCount)}
-            </p>
-          )}
-          {statusMessage !== null && <p role="status">{statusMessage}</p>}
-          {actionError !== null && (
-            <p className="library-inline-error" role="alert">
-              {actionError}
             </p>
           )}
           {tasks.length > 0 && (

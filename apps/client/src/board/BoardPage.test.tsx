@@ -562,6 +562,11 @@ describe("BoardPage", () => {
       await screen.findByText("Song A.flp progress set to 75 percent."),
     ).toBeTruthy();
     expect(adapter.calls.setProgress).toBe(1);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "save" }),
+      ),
+    );
     const { projects } = await adapter.getBoard();
     expect(projects[0]?.progressPercent).toBe(75);
     expect(projects[0]?.stageId).toBe("ws_idea");
@@ -690,6 +695,11 @@ describe("BoardPage", () => {
     expect(
       screen.getByLabelText("progress for Song A.flp, 0 to 100"),
     ).toHaveProperty("value", "40");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "save" }),
+      ),
+    );
   });
 
   it("re-reads the bounded snapshot after advancing a card", async () => {
@@ -1219,7 +1229,22 @@ describe("BoardPage", () => {
     await user.selectOptions(screen.getByLabelText("file status"), "");
     await user.type(screen.getByLabelText("find a project"), "zzz-no-match");
     expect(await screen.findByText("no matching projects")).toBeTruthy();
+    const filterStatus = screen.getByRole("status", {
+      name: "board filter results",
+    });
+    await waitFor(() =>
+      expect(filterStatus.textContent).toContain("0 matches"),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("find a project"),
+    );
     await user.click(screen.getByRole("button", { name: "clear filters" }));
+    await waitFor(() =>
+      expect(filterStatus.textContent).toContain("filters cleared"),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("find a project"),
+    );
     expect(
       await screen.findByRole("heading", { name: "Alpha.flp" }),
     ).toBeTruthy();
@@ -2262,6 +2287,9 @@ describe("BoardPage", () => {
     await user.type(screen.getByLabelText("entry"), "First sketch.");
     await user.click(screen.getByRole("button", { name: "add entry" }));
     expect(await screen.findByText("First sketch.")).toBeTruthy();
+    expect(screen.getByText("entry added.").getAttribute("role")).toBe(
+      "status",
+    );
     expect(adapter.calls.createJournalEntry).toBe(1);
 
     // The journal date defaults to today; the saved entry shows that date.
@@ -2279,6 +2307,9 @@ describe("BoardPage", () => {
       within(editForm).getByRole("button", { name: "save entry" }),
     );
     expect(await screen.findByText("First sketch, refined.")).toBeTruthy();
+    expect(screen.getByText("entry saved.").getAttribute("role")).toBe(
+      "status",
+    );
     expect(await screen.findByText(/edited/)).toBeTruthy();
 
     await user.click(
@@ -2788,7 +2819,10 @@ describe("BoardPage", () => {
     await user.click(screen.getByRole("button", { name: "journal" }));
     expect(await screen.findByText("Delete retry entry, edited.")).toBeTruthy();
     const statusRegion = document.querySelector(
-      ".board-card__journal-status",
+      '.board-card__journal-status[role="status"]',
+    ) as HTMLElement;
+    const alertRegion = document.querySelector(
+      '.board-card__journal-status[role="alert"]',
     ) as HTMLElement;
 
     // Delete failure keeps the inline confirmation open and focused.
@@ -2804,7 +2838,8 @@ describe("BoardPage", () => {
     expect(
       await screen.findByText("the entry could not be deleted. try again."),
     ).toBeTruthy();
-    expect(statusRegion.textContent).toBe(
+    expect(statusRegion.textContent).toBe("");
+    expect(alertRegion.textContent).toBe(
       "the entry could not be deleted. try again.",
     );
     expect(screen.getByRole("button", { name: "confirm delete" })).toBeTruthy();
@@ -3100,7 +3135,9 @@ describe("BoardPage", () => {
 
       await user.click(screen.getByRole("checkbox", { name: "First" }));
       expect(await screen.findByText("1 of 2 done")).toBeTruthy();
-      expect(screen.getByText('"First" done.')).toBeTruthy();
+      const taskStatus = screen.getByText('"First" done.');
+      expect(taskStatus.getAttribute("role")).toBe("status");
+      expect(taskStatus.getAttribute("aria-atomic")).toBe("true");
 
       const order = () =>
         screen
@@ -3109,7 +3146,7 @@ describe("BoardPage", () => {
           .filter((id) => id.startsWith("board-task-check-"));
       expect(order()[0]).toContain("task-song-a-0");
       await user.click(screen.getByRole("button", { name: "move First down" }));
-      expect(await screen.findByText('"First" moved down.')).toBeTruthy();
+      expect(await screen.findByText('"First" moved down.')).toBe(taskStatus);
       expect(order()[0]).toContain("task-song-a-1");
       expect(order()[1]).toContain("task-song-a-0");
       expect(

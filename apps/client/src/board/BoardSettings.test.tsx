@@ -121,7 +121,19 @@ describe("BoardSettings", () => {
     await screen.findByRole("heading", { name: "board stages" });
 
     await user.click(screen.getByRole("button", { name: "delete Finalized" }));
-    expect(screen.getByText(/this cannot be undone/)).toBeTruthy();
+    const warning = screen.getByText(/this cannot be undone/);
+    expect(warning.textContent).toContain("0 projects");
+    expect(document.activeElement).toBe(warning);
+    expect(
+      screen
+        .getByLabelText("move projects to")
+        .getAttribute("aria-describedby"),
+    ).toBe(warning.id);
+    expect(
+      screen
+        .getByRole("button", { name: "delete stage Finalized" })
+        .getAttribute("aria-describedby"),
+    ).toBe(warning.id);
     await user.click(
       screen.getByRole("button", { name: "delete stage Finalized" }),
     );
@@ -145,13 +157,24 @@ describe("BoardSettings", () => {
     await user.click(screen.getByRole("button", { name: "delete Mix" }));
     const confirm = screen.getByRole("button", { name: "delete stage Mix" });
     expect(confirm).toHaveProperty("disabled", true);
+    const warning = screen.getByText(/has 1 project on the board/);
+    expect(document.activeElement).toBe(warning);
+    expect(confirm.getAttribute("aria-describedby")).toBe(warning.id);
+    await user.click(screen.getByRole("button", { name: "keep Mix" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "delete Mix" }),
+    );
+    await user.click(screen.getByRole("button", { name: "delete Mix" }));
+    const reopenedConfirm = screen.getByRole("button", {
+      name: "delete stage Mix",
+    });
 
     await user.selectOptions(
       screen.getByLabelText("move projects to"),
       "ws_sketch",
     );
-    expect(confirm).toHaveProperty("disabled", false);
-    await user.click(confirm);
+    expect(reopenedConfirm).toHaveProperty("disabled", false);
+    await user.click(reopenedConfirm);
 
     expect(await screen.findByText("stage deleted.")).toBeTruthy();
     const { projects, stages } = await adapter.getBoard();
@@ -182,9 +205,22 @@ describe("BoardSettings", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("choose a replacement stage");
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("move projects to"),
+    );
     expect(
       screen.getByRole("button", { name: "delete stage Mix" }),
     ).toBeTruthy();
+  });
+
+  it("associates the only-stage reason with the disabled delete control", async () => {
+    const stages = (await createFakeBoardAdapter().getBoard()).stages;
+    const adapter = createFakeBoardAdapter({ stages: stages.slice(0, 1) });
+    renderSettings(adapter);
+    const button = await screen.findByRole("button", { name: "delete Idea" });
+    const reason = screen.getByText("keep at least one stage on the board.");
+    expect(button).toHaveProperty("disabled", true);
+    expect(button.getAttribute("aria-describedby")).toBe(reason.id);
   });
 
   it("shows a retryable error state when stages cannot be loaded", async () => {

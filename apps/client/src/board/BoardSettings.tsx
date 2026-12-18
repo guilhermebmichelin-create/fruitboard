@@ -108,6 +108,7 @@ function ConnectedBoardSettings({
   const newStageInputReference = useRef<HTMLInputElement | null>(null);
   const renameInputReference = useRef<HTMLInputElement | null>(null);
   const replacementSelectReference = useRef<HTMLSelectElement | null>(null);
+  const deleteWarningReference = useRef<HTMLParagraphElement | null>(null);
   const renameButtonReferences = useRef(new Map<string, HTMLButtonElement>());
   const deleteButtonReferences = useRef(new Map<string, HTMLButtonElement>());
   const moveUpButtonReferences = useRef(new Map<string, HTMLButtonElement>());
@@ -348,7 +349,7 @@ function ConnectedBoardSettings({
     setConfirmingDeleteId(stage.id);
     setReplacementId("");
     setActionState({ kind: "idle" });
-    requestFocus(() => replacementSelectReference.current);
+    requestFocus(() => deleteWarningReference.current);
   };
 
   const cancelDelete = (stage: BoardStage) => {
@@ -516,27 +517,36 @@ function ConnectedBoardSettings({
               </div>
 
               <div className="scan-roots-item__settings">
+                <p
+                  id={`board-stage-delete-warning-${stage.id}`}
+                  aria-live="polite"
+                  aria-atomic="true"
+                  role="status"
+                  tabIndex={-1}
+                  ref={isConfirmingDelete ? deleteWarningReference : undefined}
+                >
+                  {isConfirmingDelete &&
+                    (count > 0 ? (
+                      <>
+                        <bdi>{stageLabel(stage)}</bdi>
+                        {` has ${count === 1 ? "1 project" : `${count} projects`} on the board. move ${count === 1 ? "it" : "them"} to another stage to delete this stage.`}
+                      </>
+                    ) : (
+                      <>
+                        {"delete "}
+                        <bdi>{stageLabel(stage)}</bdi>
+                        {"? this stage has 0 projects. this cannot be undone."}
+                      </>
+                    ))}
+                </p>
                 {isConfirmingDelete ? (
                   <div className="board-stage-delete">
-                    <p>
-                      {count > 0 ? (
-                        <>
-                          <bdi>{stageLabel(stage)}</bdi>
-                          {` has ${count === 1 ? "1 project" : `${count} projects`} on the board. move ${count === 1 ? "it" : "them"} to another stage to delete this stage.`}
-                        </>
-                      ) : (
-                        <>
-                          {"delete "}
-                          <bdi>{stageLabel(stage)}</bdi>
-                          {"? this cannot be undone."}
-                        </>
-                      )}
-                    </p>
                     <div className="preference-field">
                       <label htmlFor={`board-stage-replacement-${stage.id}`}>
                         move projects to
                       </label>
                       <select
+                        aria-describedby={`board-stage-delete-warning-${stage.id}`}
                         disabled={busy}
                         id={`board-stage-replacement-${stage.id}`}
                         onChange={(event) =>
@@ -557,6 +567,7 @@ function ConnectedBoardSettings({
                     </div>
                     <div className="scan-roots-item__actions">
                       <button
+                        aria-describedby={`board-stage-delete-warning-${stage.id}`}
                         aria-label={`delete stage ${stageLabel(stage)}`}
                         className="preference-button"
                         disabled={busy || (count > 0 && replacementId === "")}
@@ -645,6 +656,9 @@ function ConnectedBoardSettings({
                           rename
                         </button>
                         <button
+                          aria-describedby={
+                            onlyStage ? "board-only-stage-reason" : undefined
+                          }
                           aria-label={`delete ${stageLabel(stage)}`}
                           className="preference-button preference-button--secondary"
                           disabled={busy || onlyStage}
@@ -674,7 +688,7 @@ function ConnectedBoardSettings({
       </ul>
 
       {onlyStage && (
-        <p className="preference-hint" role="status">
+        <p className="preference-hint" id="board-only-stage-reason">
           keep at least one stage on the board.
         </p>
       )}
@@ -708,24 +722,25 @@ function ConnectedBoardSettings({
         earlier.
       </p>
 
-      {actionState.kind === "working" && (
-        <p aria-live="polite" className="preference-message" role="status">
-          {actionState.action}
-        </p>
-      )}
-      {actionState.kind === "notice" && (
-        <p aria-live="polite" className="preference-message" role="status">
-          {actionState.message}
-        </p>
-      )}
-      {actionState.kind === "error" && (
-        <p
-          className="preference-message preference-message--error"
-          role="alert"
-        >
-          {actionState.message}
-        </p>
-      )}
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="preference-message"
+        role="status"
+      >
+        {actionState.kind === "working"
+          ? actionState.action
+          : actionState.kind === "notice"
+            ? actionState.message
+            : ""}
+      </p>
+      <p
+        aria-atomic="true"
+        className="preference-message preference-message--error"
+        role="alert"
+      >
+        {actionState.kind === "error" ? actionState.message : ""}
+      </p>
     </section>
   );
 }
