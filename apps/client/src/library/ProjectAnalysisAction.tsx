@@ -18,6 +18,7 @@ export function ProjectAnalysisAction({
   onQueued,
   refreshRevision = 0,
   detailsLoading = false,
+  detailsReadFailed = false,
 }: {
   readonly adapter: LibraryScanAdapter;
   readonly record: PublishedFileLocation;
@@ -27,6 +28,7 @@ export function ProjectAnalysisAction({
   readonly onQueued: () => void;
   readonly refreshRevision?: number;
   readonly detailsLoading?: boolean;
+  readonly detailsReadFailed?: boolean;
 }) {
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export function ProjectAnalysisAction({
     if (
       busy.current ||
       detailsLoading ||
+      detailsReadFailed ||
       blocked ||
       request.state !== "ready" ||
       adapter.requestProjectAnalysis === undefined
@@ -123,10 +126,18 @@ export function ProjectAnalysisAction({
         type="button"
         aria-label={`${label} ${record.fileName}`}
         aria-disabled={
-          pending || detailsLoading || blocked || request.state !== "ready"
+          pending ||
+          detailsLoading ||
+          detailsReadFailed ||
+          blocked ||
+          request.state !== "ready"
         }
         aria-describedby={
-          pending || detailsLoading || blocked || request.state !== "ready"
+          pending ||
+          detailsLoading ||
+          detailsReadFailed ||
+          blocked ||
+          request.state !== "ready"
             ? reasonId
             : undefined
         }
@@ -140,16 +151,20 @@ export function ProjectAnalysisAction({
         a new request keeps the attempt count for this unchanged file.
         Fruitboard reads the project; it does not modify its FLP bytes.
       </p>
-      {request.state !== "ready" && (
+      {request.state !== "ready" && !detailsReadFailed && (
         <p id={reasonId}>{ANALYSIS_REQUEST_NOTES[request.state]}</p>
       )}
-      {request.state === "ready" && (pending || detailsLoading || blocked) && (
+      {(detailsReadFailed ||
+        (request.state === "ready" &&
+          (pending || detailsLoading || blocked))) && (
         <p id={reasonId}>
-          {pending
-            ? "analysis request in progress."
-            : detailsLoading
-              ? "wait for project details to finish loading."
-              : "refresh details before requesting analysis again."}
+          {detailsReadFailed
+            ? "refresh details successfully before requesting analysis."
+            : pending
+              ? "analysis request in progress."
+              : detailsLoading
+                ? "wait for project details to finish loading."
+                : "refresh details before requesting analysis again."}
         </p>
       )}
       <p role="status" aria-live="polite" aria-atomic="true">

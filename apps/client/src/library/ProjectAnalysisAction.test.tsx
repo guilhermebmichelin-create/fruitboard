@@ -39,6 +39,61 @@ const expand = async () => {
 };
 
 describe("explicit Library analysis action", () => {
+  it("blocks stale analysis after a failed refresh until a successful read", async () => {
+    const user = userEvent.setup();
+    const newKey = "b".repeat(64);
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(facts())
+      .mockRejectedValueOnce(new Error("read failed"))
+      .mockResolvedValueOnce({
+        ...facts(),
+        analysisRequest: { state: "ready", requestKey: newKey },
+      });
+    const request = vi.fn().mockResolvedValue(queued);
+    render(
+      <ProjectDetailsPanel
+        record={record}
+        adapter={{
+          ...createFakeLibraryScanAdapter(),
+          getProjectDetails: read,
+          requestProjectAnalysis: request,
+        }}
+      />,
+    );
+    await expand();
+    const button = await screen.findByRole("button", {
+      name: "analyze again Example.flp",
+    });
+    await user.click(
+      screen.getByRole("button", { name: "refresh details Example.flp" }),
+    );
+    await screen.findByText(/project details could not be read safely/);
+    expect(
+      screen.getByRole("button", { name: "analyze again Example.flp" }),
+    ).toBe(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      document.getElementById(button.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toContain("refresh details successfully");
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(button);
+    expect(request).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "refresh details Example.flp" }),
+    );
+    await waitFor(() =>
+      expect(button.getAttribute("aria-disabled")).toBe("false"),
+    );
+    await user.click(button);
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      { ...identity, byteSize: record.byteSize, modifiedAt: record.modifiedAt },
+      newKey,
+    );
+  });
+
   it("keeps focus during a request and does not reclaim it after tabbing away", async () => {
     const user = userEvent.setup();
     let finish!: (result: ProjectAnalysisRequestResult) => void;

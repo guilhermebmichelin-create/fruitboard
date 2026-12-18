@@ -191,6 +191,7 @@ export function ProjectDetailsPanel({
                 request={actionState.details.analysisRequest}
                 refreshRevision={manualRefresh}
                 detailsLoading={state.kind === "loading"}
+                detailsReadFailed={state.kind === "error"}
                 hasFacts={actionState.details.state === "available"}
                 failed={
                   actionState.details.analysis?.state === "failed" ||
