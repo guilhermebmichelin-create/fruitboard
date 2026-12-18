@@ -1537,7 +1537,7 @@ describe("ProjectDetailPage", () => {
       checkSavedSamples,
       cancelSampleCheck,
     });
-    await screen.findByRole("heading", { name: /dependencies/ });
+    await screen.findByRole("button", { name: "check saved samples" });
     const controls =
       sectionFor("dependencies").querySelector(".sample-presence")!;
     const status = controls.querySelector('[role="status"]')!;

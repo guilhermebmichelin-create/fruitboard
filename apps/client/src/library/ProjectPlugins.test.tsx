@@ -201,7 +201,11 @@ describe("saved plugin reference view", () => {
         name: "refresh details Example.flp",
       }),
     );
-    await screen.findByRole("alert");
+    expect(
+      await screen.findByText(
+        "project details could not be read safely. refresh details to try again.",
+      ),
+    ).toHaveProperty("role", "alert");
     expect(screen.queryByText(/private plugin/)).toBeNull();
     expect(
       screen.queryByRole("heading", { name: "plugin references" }),

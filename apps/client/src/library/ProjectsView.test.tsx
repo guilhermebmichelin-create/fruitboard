@@ -288,6 +288,7 @@ describe("ProjectsView", () => {
     expect(
       screen.getByText(
         "the project file is missing, so it cannot be opened. the library record is kept until a later scan finds the file again.",
+        { selector: "p:not(.library-visually-hidden)" },
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
@@ -338,6 +339,7 @@ describe("ProjectsView", () => {
     expect(
       screen.getByText(
         "open actions are available when this project comes from an enabled scan root.",
+        { selector: "p:not(.library-visually-hidden)" },
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("120 BPM").length).toBeGreaterThan(0);
@@ -465,10 +467,11 @@ describe("ProjectsView", () => {
         name: "open in FL Studio Glass take 7.flp",
       }),
     );
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      "the file changed since it was scanned. refresh details before trying again.",
-    );
+    expect(
+      await screen.findByText(
+        "the file changed since it was scanned. refresh details before trying again.",
+      ),
+    ).toHaveProperty("role", "alert");
   });
 
   it("refreshes details after an analysis request is queued", async () => {
