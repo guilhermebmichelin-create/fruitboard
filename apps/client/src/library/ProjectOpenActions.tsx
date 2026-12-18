@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { PublishedFileLocation } from "./contracts";
 import {
   OPEN_DISABLED_COPY,
@@ -19,6 +20,15 @@ export function ProjectOpenActions({
 }) {
   const { openDisabledReason, openActionState, openPending, submitOpenAction } =
     actions;
+  const reasonId = useId();
+  const reason =
+    openDisabledReason !== null
+      ? OPEN_DISABLED_COPY[openDisabledReason]
+      : disabledUntilReady
+        ? "open actions are available after project details finish loading."
+        : openPending
+          ? "an open action is in progress."
+          : null;
   const openButtonsDisabled =
     openDisabledReason !== null || openPending || disabledUntilReady;
   return (
@@ -27,9 +37,11 @@ export function ProjectOpenActions({
         className="library-button library-button--secondary"
         type="button"
         aria-label={`open in FL Studio ${record.fileName}`}
-        disabled={openButtonsDisabled}
+        disabled={openDisabledReason !== null || disabledUntilReady}
+        aria-disabled={openButtonsDisabled}
+        aria-describedby={reason !== null ? reasonId : undefined}
         onClick={() => {
-          void submitOpenAction("flStudio");
+          if (!openButtonsDisabled) void submitOpenAction("flStudio");
         }}
       >
         <OpenProjectIcon className="library-button__icon" />
@@ -39,36 +51,38 @@ export function ProjectOpenActions({
         className="library-button library-button--secondary"
         type="button"
         aria-label={`open folder ${record.fileName}`}
-        disabled={openButtonsDisabled}
+        disabled={openDisabledReason !== null || disabledUntilReady}
+        aria-disabled={openButtonsDisabled}
+        aria-describedby={reason !== null ? reasonId : undefined}
         onClick={() => {
-          void submitOpenAction("containingFolder");
+          if (!openButtonsDisabled) void submitOpenAction("containingFolder");
         }}
       >
         <OpenFolderIcon className="library-button__icon" />
         open folder
       </button>
-      {!hideDisabledReason && openDisabledReason === "missing" && (
-        <p>{OPEN_DISABLED_COPY.missing}</p>
-      )}
-      {!hideDisabledReason && openDisabledReason === "ineligible" && (
-        <p>{OPEN_DISABLED_COPY.ineligible}</p>
-      )}
-      {!hideDisabledReason && openDisabledReason === "unavailable" && (
-        <p>{OPEN_DISABLED_COPY.unavailable}</p>
-      )}
-      {openActionState.kind === "pending" && <p role="status">opening…</p>}
-      {openActionState.kind === "done" && (
-        <p role="status">
-          {openActionState.action === "flStudio"
-            ? "FL Studio is opening the project."
-            : "opening the containing folder in Explorer."}
+      {reason !== null && (
+        <p
+          id={reasonId}
+          className={hideDisabledReason ? "library-visually-hidden" : undefined}
+        >
+          {reason}
         </p>
       )}
-      {openActionState.kind === "error" && (
-        <p role="alert">
-          {openActionErrorMessage(openActionState.action, openActionState.code)}
-        </p>
-      )}
+      <p role="status" aria-live="polite" aria-atomic="true">
+        {openActionState.kind === "pending"
+          ? "opening..."
+          : openActionState.kind === "done"
+            ? openActionState.action === "flStudio"
+              ? "FL Studio is opening the project."
+              : "opening the containing folder in Explorer."
+            : null}
+      </p>
+      <p role="alert" aria-atomic="true">
+        {openActionState.kind === "error"
+          ? openActionErrorMessage(openActionState.action, openActionState.code)
+          : null}
+      </p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { UNCHECKED_COPY, type SampleCheckResult } from "./samplePresence";
-import { useEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
+import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 export function SamplePresenceControls({
   state,
   canCheck,
@@ -17,13 +18,34 @@ export function SamplePresenceControls({
   readonly onCancel: () => void;
 }) {
   const checkButton = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
-  useEffect(() => {
-    if (restoreFocus.current && state.state !== "checking") {
-      restoreFocus.current = false;
-      checkButton.current?.focus();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const reasonId = useId();
+  const { prepareFocus } = useFocusAfterCommit();
+  const restoreCancelFocus = useRef<ReturnType<typeof prepareFocus> | null>(
+    null,
+  );
+  const checking = state.state === "checking";
+  const activationPending = useRef(checking);
+  const cancellationPending = useRef(false);
+  const wasChecking = useRef(checking);
+  useLayoutEffect(() => {
+    if (checking) activationPending.current = true;
+    else if (state.state !== "idle") activationPending.current = false;
+    if (checking && !wasChecking.current) cancellationPending.current = false;
+    if (wasChecking.current && !checking) {
+      activationPending.current = false;
+      restoreCancelFocus.current?.(() => checkButton.current);
+      restoreCancelFocus.current = null;
     }
-  }, [state.state]);
+    wasChecking.current = checking;
+  });
+  const reason = !available
+    ? "sample checks are unavailable in this version of Fruitboard."
+    : state.state === "disabled"
+      ? "sample checks are unavailable in this version of Fruitboard."
+      : !canCheck
+        ? "checking requires a present project and at least one saved sample reference."
+        : null;
   const copy = () => {
     switch (state.state) {
       case "idle":
@@ -83,8 +105,13 @@ export function SamplePresenceControls({
           ref={checkButton}
           type="button"
           className="library-button library-button--secondary"
-          disabled={!canCheck || state.state === "checking"}
-          onClick={onCheck}
+          aria-disabled={!canCheck || checking}
+          aria-describedby={reason === null ? undefined : reasonId}
+          onClick={() => {
+            if (!canCheck || checking || activationPending.current) return;
+            activationPending.current = true;
+            onCheck();
+          }}
         >
           {state.state === "complete"
             ? "check saved samples again"
@@ -92,10 +119,18 @@ export function SamplePresenceControls({
         </button>
         {state.state === "checking" && (
           <button
+            ref={cancelButton}
             type="button"
             className="library-button library-button--secondary"
+            onFocus={() => {
+              restoreCancelFocus.current = prepareFocus();
+            }}
             onClick={() => {
-              restoreFocus.current = true;
+              if (cancellationPending.current) return;
+              cancellationPending.current = true;
+              if (document.activeElement === cancelButton.current) {
+                restoreCancelFocus.current = prepareFocus();
+              }
               onCancel();
             }}
           >
@@ -103,17 +138,24 @@ export function SamplePresenceControls({
           </button>
         )}
       </div>
-      {!available && (
-        <p>sample checks are unavailable in this version of Fruitboard.</p>
+      {reason !== null && state.state !== "disabled" && (
+        <p id={reasonId}>{reason}</p>
       )}
+      {state.state === "idle" && <p>{copy()}</p>}
       <p
-        role={
-          state.state === "error" || state.state === "failed"
-            ? "alert"
-            : "status"
-        }
+        id={state.state === "disabled" ? reasonId : undefined}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
       >
-        {copy()}
+        {state.state !== "idle" &&
+        state.state !== "error" &&
+        state.state !== "failed"
+          ? copy()
+          : ""}
+      </p>
+      <p role="alert" aria-atomic="true">
+        {state.state === "error" || state.state === "failed" ? copy() : ""}
       </p>
     </div>
   );

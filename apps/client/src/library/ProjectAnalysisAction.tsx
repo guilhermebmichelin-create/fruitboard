@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   LibraryAdapterError,
   type LibraryScanAdapter,
@@ -16,6 +16,8 @@ export function ProjectAnalysisAction({
   hasFacts,
   failed,
   onQueued,
+  refreshRevision = 0,
+  detailsLoading = false,
 }: {
   readonly adapter: LibraryScanAdapter;
   readonly record: PublishedFileLocation;
@@ -23,12 +25,27 @@ export function ProjectAnalysisAction({
   readonly hasFacts: boolean;
   readonly failed: boolean;
   readonly onQueued: () => void;
+  readonly refreshRevision?: number;
+  readonly detailsLoading?: boolean;
 }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const reasonId = useId();
   const [blocked, setBlocked] = useState(false);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const active = useRef(true);
+  const revision = useRef(refreshRevision);
+  const [previousRevision, setPreviousRevision] = useState(refreshRevision);
+  if (previousRevision !== refreshRevision) {
+    setPreviousRevision(refreshRevision);
+    setBlocked(false);
+    setMessage(null);
+    setErrorMessage(null);
+  }
+  useEffect(() => {
+    revision.current = refreshRevision;
+  }, [refreshRevision]);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -45,13 +62,16 @@ export function ProjectAnalysisAction({
   const submit = async () => {
     if (
       busy.current ||
+      detailsLoading ||
       blocked ||
       request.state !== "ready" ||
       adapter.requestProjectAnalysis === undefined
     )
       return;
     busy.current = true;
+    const submittedRevision = revision.current;
     setPending(true);
+    setErrorMessage(null);
     setMessage("requesting analysis…");
     const requestRecord = {
       rootId: record.rootId,
@@ -64,7 +84,7 @@ export function ProjectAnalysisAction({
         requestRecord,
         request.requestKey,
       );
-      if (!active.current) return;
+      if (!active.current || submittedRevision !== revision.current) return;
       setBlocked(true);
       if (result.state === "queued") {
         setMessage(
@@ -73,16 +93,19 @@ export function ProjectAnalysisAction({
             : "analysis requested. refresh details to check for a result.",
         );
         onQueued();
-      } else
-        setMessage(
+      } else {
+        setMessage(null);
+        setErrorMessage(
           result.state === "blocked"
             ? ANALYSIS_REQUEST_NOTES[result.reason]
             : "analysis is unavailable in this version of Fruitboard.",
         );
+      }
     } catch (error) {
-      if (!active.current) return;
+      if (!active.current || submittedRevision !== revision.current) return;
       setBlocked(true);
-      setMessage(
+      setMessage(null);
+      setErrorMessage(
         error instanceof LibraryAdapterError &&
           ["conflict", "not_found"].includes(error.code)
           ? "the file or analysis state changed. refresh details before trying again."
@@ -99,7 +122,14 @@ export function ProjectAnalysisAction({
         className="library-button library-button--secondary"
         type="button"
         aria-label={`${label} ${record.fileName}`}
-        disabled={pending || blocked || request.state !== "ready"}
+        aria-disabled={
+          pending || detailsLoading || blocked || request.state !== "ready"
+        }
+        aria-describedby={
+          pending || detailsLoading || blocked || request.state !== "ready"
+            ? reasonId
+            : undefined
+        }
         onClick={() => {
           void submit();
         }}
@@ -111,9 +141,23 @@ export function ProjectAnalysisAction({
         Fruitboard reads the project; it does not modify its FLP bytes.
       </p>
       {request.state !== "ready" && (
-        <p>{ANALYSIS_REQUEST_NOTES[request.state]}</p>
+        <p id={reasonId}>{ANALYSIS_REQUEST_NOTES[request.state]}</p>
       )}
-      {message && <p role="status">{message}</p>}
+      {request.state === "ready" && (pending || detailsLoading || blocked) && (
+        <p id={reasonId}>
+          {pending
+            ? "analysis request in progress."
+            : detailsLoading
+              ? "wait for project details to finish loading."
+              : "refresh details before requesting analysis again."}
+        </p>
+      )}
+      <p role="status" aria-live="polite" aria-atomic="true">
+        {message}
+      </p>
+      <p role="alert" aria-atomic="true">
+        {errorMessage}
+      </p>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { LibraryAdapterError, type PublishedFileLocation } from "./contracts";
 import { createFakeLibraryScanAdapter } from "./fake";
 import { LibraryPage } from "./LibraryPage";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
+import { ProjectAnalysisAction } from "./ProjectAnalysisAction";
 import { identity, savedDetails } from "./projectDetails.fixture";
 import {
   ANALYSIS_REQUEST_BLOCKS,
@@ -38,6 +39,64 @@ const expand = async () => {
 };
 
 describe("explicit Library analysis action", () => {
+  it("keeps focus during a request and does not reclaim it after tabbing away", async () => {
+    const user = userEvent.setup();
+    let finish!: (result: ProjectAnalysisRequestResult) => void;
+    const request = vi.fn().mockImplementation(
+      () =>
+        new Promise<ProjectAnalysisRequestResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const onQueued = vi.fn();
+    const view = render(
+      <>
+        <ProjectAnalysisAction
+          adapter={{
+            ...createFakeLibraryScanAdapter(),
+            requestProjectAnalysis: request,
+          }}
+          record={record}
+          request={ready}
+          hasFacts={false}
+          failed={false}
+          onQueued={onQueued}
+        />
+        <button type="button">next</button>
+      </>,
+    );
+    const button = screen.getByRole("button", {
+      name: "analyze project Example.flp",
+    });
+    const status = view.container.querySelector('[role="status"]');
+    const alert = view.container.querySelector('[role="alert"]');
+    expect(status?.textContent).toBe("");
+    expect(alert?.textContent).toBe("");
+    button.focus();
+    await user.keyboard("{Enter}{Enter}");
+    expect(document.activeElement).toBe(button);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    const reason = document.getElementById(
+      button.getAttribute("aria-describedby")!,
+    );
+    expect(reason?.textContent).toContain("in progress");
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "next" }),
+    );
+    await act(async () => {
+      finish(queued);
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "next" }),
+    );
+    expect(status?.textContent).toContain("analysis requested");
+    expect(alert?.textContent).toBe("");
+    expect(onQueued).toHaveBeenCalledTimes(1);
+  });
+
   it("queues once on keyboard activation, retains facts, and refreshes only by reading", async () => {
     const user = userEvent.setup();
     let finish!: (result: ProjectAnalysisRequestResult) => void;
@@ -79,7 +138,7 @@ describe("explicit Library analysis action", () => {
       { ...identity, byteSize: record.byteSize, modifiedAt: record.modifiedAt },
       requestKey,
     );
-    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("120 BPM")).toBeTruthy();
     expect(screen.queryByText(requestKey)).toBeNull();
     await act(async () => {
@@ -173,7 +232,7 @@ describe("explicit Library analysis action", () => {
       const button = await screen.findByRole("button", {
         name: "analyze again Example.flp",
       });
-      expect(button.hasAttribute("disabled")).toBe(true);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
       expect(screen.getByText(ANALYSIS_REQUEST_NOTES[state])).toBeTruthy();
       await userEvent.setup().click(button);
       expect(request).not.toHaveBeenCalled();
@@ -221,8 +280,8 @@ describe("explicit Library analysis action", () => {
       expect(
         screen
           .getByRole("button", { name: "analyze again Example.flp" })
-          .hasAttribute("disabled"),
-      ).toBe(true);
+          .getAttribute("aria-disabled"),
+      ).toBe("true");
       await user.click(
         screen.getByRole("button", {
           name: "refresh details Example.flp",
@@ -231,7 +290,7 @@ describe("explicit Library analysis action", () => {
       const next = await screen.findByRole("button", {
         name: "analyze again Example.flp",
       });
-      expect(next.hasAttribute("disabled")).toBe(false);
+      expect(next.getAttribute("aria-disabled")).toBe("false");
       expect(request).toHaveBeenCalledTimes(1);
       await user.click(next);
       await screen.findByText(/analysis requested/);

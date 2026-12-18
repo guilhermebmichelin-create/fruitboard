@@ -386,7 +386,7 @@ describe("project details panel", () => {
         name: "refresh details Example.flp",
       }),
     );
-    await screen.findByText("loading saved project details…");
+    await screen.findByText("loading saved project details...");
     generation = 2;
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -458,6 +458,70 @@ describe("project details panel", () => {
         .getAttribute("aria-expanded"),
     ).toBe("false");
   });
+  it("keeps unique disclosure targets and refresh focus without stealing it", async () => {
+    const user = userEvent.setup();
+    let finish!: (details: ProjectDetails) => void;
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(savedDetails())
+      .mockImplementationOnce(
+        () =>
+          new Promise<ProjectDetails>((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue(savedDetails());
+    render(
+      <>
+        <ProjectDetailsPanel
+          adapter={{
+            ...createFakeLibraryScanAdapter(),
+            getProjectDetails: read,
+          }}
+          record={record}
+        />
+        <ProjectDetailsPanel
+          adapter={createFakeLibraryScanAdapter()}
+          record={record}
+        />
+        <button type="button">elsewhere</button>
+      </>,
+    );
+    const toggles = screen.getAllByRole("button", {
+      name: "project details Example.flp",
+    });
+    const targets = toggles.map((toggle) =>
+      toggle.getAttribute("aria-controls"),
+    );
+    expect(targets[0]).not.toBe(targets[1]);
+    for (const id of targets)
+      expect(document.getElementById(id!)).toHaveProperty("hidden", true);
+    expect(read).not.toHaveBeenCalled();
+    await user.click(toggles[0]!);
+    await screen.findByText("120 BPM");
+    const refresh = screen.getByRole("button", {
+      name: "refresh details Example.flp",
+    });
+    await user.click(refresh);
+    expect(document.activeElement).toBe(refresh);
+    expect(refresh.getAttribute("aria-disabled")).toBe("true");
+    await user.click(refresh);
+    expect(read).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole("button", { name: "elsewhere" }));
+    await act(async () => {
+      finish(savedDetails());
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "elsewhere" }),
+    );
+    await user.click(toggles[0]!);
+    expect(document.getElementById(targets[0]!)).toHaveProperty("hidden", true);
+    await user.click(toggles[0]!);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+    expect(toggles[0]?.getAttribute("aria-controls")).toBe(targets[0]);
+  });
+
   it("reads on expansion, labels estimates and preserves keyboard focus", async () => {
     const user = userEvent.setup();
     const read = vi.fn().mockResolvedValue(savedDetails());
@@ -544,14 +608,14 @@ describe("project details panel", () => {
       name: "project details Example.flp",
     });
     await user.click(toggle);
-    await screen.findByRole("alert");
+    await screen.findByText(/project details could not be read safely/);
     expect(screen.queryByText("private path")).toBeNull();
     await user.click(
       screen.getByRole("button", {
         name: "refresh details Example.flp",
       }),
     );
-    await screen.findByRole("status");
+    await screen.findByText("loading saved project details...");
     await user.click(toggle);
     await act(async () => {
       finish(savedDetails());
@@ -635,7 +699,7 @@ describe("project details panel", () => {
         name: "refresh details Example.flp",
       }),
     );
-    await screen.findByText("loading saved project details…");
+    await screen.findByText("loading saved project details...");
     currentRecord = { ...record, byteSize: "2048" };
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -732,7 +796,7 @@ describe("project details panel", () => {
     await user.click(
       screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
     );
-    await screen.findByText("opening…");
+    await screen.findByText("opening...");
     expect(openInFlStudio).toHaveBeenCalledTimes(1);
 
     await user.click(
@@ -741,11 +805,13 @@ describe("project details panel", () => {
     await user.click(
       screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText("opening…");
+    await screen.findByText("opening...");
     expect(openInFlStudio).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
-    ).toHaveProperty("disabled", true);
+      screen
+        .getByRole("button", { name: "open in FL Studio Example.flp" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(openContainingFolder).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -847,8 +913,7 @@ describe("project details panel", () => {
     await user.click(
       screen.getByRole("button", { name: "open folder Example.flp" }),
     );
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("was not found");
+    const alert = await screen.findByText(/was not found/);
     expect(alert.textContent).toContain("nothing was deleted");
     expect(screen.queryByText(/private/i)).toBeNull();
   });

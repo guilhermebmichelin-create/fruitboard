@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { LibraryScanAdapter, PublishedFileLocation } from "./contracts";
 import { ProjectDetailsSections } from "./ProjectDetailsSections";
 import { ProjectOpenActions } from "./ProjectOpenActions";
@@ -29,8 +29,14 @@ export function ProjectDetailsPanel({
   readonly sourceEligible?: boolean;
   readonly idPrefix?: string;
 }) {
+  const instanceId = useId();
+  const [lastReady, setLastReady] = useState<Extract<
+    State,
+    { kind: "ready" }
+  > | null>(null);
   const [open, setOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [manualRefresh, setManualRefresh] = useState(0);
   const [loadedState, setState] = useState<State>({ kind: "loading" });
   // Keep open-action state above the conditionally rendered details body so
   // closing and reopening Details cannot discard an in-flight native open.
@@ -54,6 +60,12 @@ export function ProjectDetailsPanel({
     loadedState.kind !== "loading" && loadedState.sourceKey !== sourceKey
       ? { kind: "loading" }
       : loadedState;
+  const actionState =
+    state.kind === "ready"
+      ? state
+      : lastReady?.sourceKey === sourceKey
+        ? lastReady
+        : null;
   useEffect(() => {
     if (!open) return;
     let disposed = false;
@@ -78,7 +90,11 @@ export function ProjectDetailsPanel({
           );
     void pending.then(
       (details) => {
-        if (!disposed) setState({ kind: "ready", details, sourceKey });
+        if (!disposed) {
+          const ready = { kind: "ready" as const, details, sourceKey };
+          setLastReady(ready);
+          setState(ready);
+        }
       },
       () => {
         if (!disposed) setState({ kind: "error", sourceKey });
@@ -100,7 +116,7 @@ export function ProjectDetailsPanel({
     sourceKey,
   ]);
 
-  const id = `${idPrefix}-${locationId}`;
+  const id = `${idPrefix}-${instanceId}`;
   return (
     <div className="project-details" data-details-state={state.kind}>
       <button
@@ -116,85 +132,104 @@ export function ProjectDetailsPanel({
       >
         details <DisclosureIcon className="library-button__icon" />
       </button>
-      {open && (
-        <section
-          id={id}
-          aria-label={`saved project details ${record.fileName}`}
-          className="project-details__body"
-        >
-          <div className="project-details__heading">
-            <h4>saved project details</h4>
-            <button
-              className="library-button library-button--secondary"
-              type="button"
-              aria-label={`refresh details ${record.fileName}`}
-              disabled={state.kind === "loading"}
-              onClick={() => {
-                setState({ kind: "loading" });
-                setRefresh(refresh + 1);
-              }}
-            >
-              <RefreshFrameIcon className="library-button__icon" />
-              refresh details
-            </button>
-          </div>
-          <ProjectOpenActions
-            actions={openActions}
-            disabledUntilReady={state.kind === "loading"}
-            record={record}
-          />
-          {state.kind === "loading" && (
-            <p className="project-details__status" role="status">
-              loading saved project details…
-            </p>
-          )}
-          {state.kind === "error" && (
-            <p className="project-details__error" role="alert">
-              project details could not be read safely. refresh details to try
-              again.
-            </p>
-          )}
-          {state.kind === "ready" &&
-            (state.details.state === "disabled" ? (
-              <p className="project-details__status">
-                project details are unavailable in this version of Fruitboard.
-              </p>
-            ) : state.details.state === "no_current" ? (
-              <p className="project-details__status">
-                no current saved project details. the file may be missing,
-                changed, not yet analyzed, or unsupported.
-              </p>
-            ) : (
-              <ProjectDetailsSections
-                adapter={adapter}
-                details={state.details}
-                record={record}
-              />
-            ))}
-          {state.kind === "ready" && state.details.state !== "disabled" && (
-            <ProjectAnalysisAction
-              key={`${rootId}:${locationId}:${byteSize}:${modifiedAt}:${sourceEligible}`}
-              adapter={adapter}
+      <section
+        id={id}
+        hidden={!open}
+        aria-label={`saved project details ${record.fileName}`}
+        className={open ? "project-details__body" : undefined}
+      >
+        {open && (
+          <>
+            <div className="project-details__heading">
+              <h4>saved project details</h4>
+              <button
+                className="library-button library-button--secondary"
+                type="button"
+                aria-label={`refresh details ${record.fileName}`}
+                aria-disabled={state.kind === "loading"}
+                aria-describedby={
+                  state.kind === "loading" ? `${id}-status` : undefined
+                }
+                onClick={() => {
+                  if (state.kind === "loading") return;
+                  setState({ kind: "loading" });
+                  setRefresh((count) => count + 1);
+                  setManualRefresh((count) => count + 1);
+                }}
+              >
+                <RefreshFrameIcon className="library-button__icon" />
+                refresh details
+              </button>
+            </div>
+            <ProjectOpenActions
+              actions={openActions}
+              disabledUntilReady={state.kind === "loading"}
               record={record}
-              request={state.details.analysisRequest}
-              hasFacts={state.details.state === "available"}
-              failed={
-                state.details.analysis?.state === "failed" ||
-                state.details.analysis?.state === "cancelled"
-              }
-              onQueued={() => {
-                setRefresh((count) => count + 1);
-              }}
             />
-          )}
-          {state.kind === "ready" && state.details.state !== "disabled" && (
-            <ProjectAnalysisStatus
-              analysis={state.details.analysis}
-              hasFacts={state.details.state === "available"}
-            />
-          )}
-        </section>
-      )}
+            {state.kind === "ready" &&
+              (state.details.state === "disabled" ? (
+                <p className="project-details__status">
+                  project details are unavailable in this version of Fruitboard.
+                </p>
+              ) : state.details.state === "no_current" ? (
+                <p className="project-details__status">
+                  no current saved project details. the file may be missing,
+                  changed, not yet analyzed, or unsupported.
+                </p>
+              ) : (
+                <ProjectDetailsSections
+                  adapter={adapter}
+                  details={state.details}
+                  record={record}
+                />
+              ))}
+            {actionState && actionState.details.state !== "disabled" && (
+              <ProjectAnalysisAction
+                key={`${rootId}:${locationId}:${byteSize}:${modifiedAt}:${sourceEligible}`}
+                adapter={adapter}
+                record={record}
+                request={actionState.details.analysisRequest}
+                refreshRevision={manualRefresh}
+                detailsLoading={state.kind === "loading"}
+                hasFacts={actionState.details.state === "available"}
+                failed={
+                  actionState.details.analysis?.state === "failed" ||
+                  actionState.details.analysis?.state === "cancelled"
+                }
+                onQueued={() => {
+                  setRefresh((count) => count + 1);
+                }}
+              />
+            )}
+            {state.kind === "ready" && state.details.state !== "disabled" && (
+              <ProjectAnalysisStatus
+                analysis={state.details.analysis}
+                hasFacts={state.details.state === "available"}
+              />
+            )}
+          </>
+        )}
+        <p
+          id={`${id}-status`}
+          className="project-details__status"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {!open
+            ? ""
+            : state.kind === "loading"
+              ? "loading saved project details..."
+              : state.kind === "ready"
+                ? "saved project details updated."
+                : ""}
+        </p>
+        <p className="project-details__error" role="alert" aria-atomic="true">
+          {state.kind === "error"
+            ? "project details could not be read safely. refresh details to try again."
+            : ""}
+        </p>
+      </section>
     </div>
   );
 }
