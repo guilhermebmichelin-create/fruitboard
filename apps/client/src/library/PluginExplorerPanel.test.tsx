@@ -55,6 +55,123 @@ async function accessible(container: HTMLElement) {
 }
 
 describe("saved plugin explorer", () => {
+  it("keeps disclosure targets unique and stable across instances, aliases and reopening without eager detail reads", async () => {
+    const read = vi.fn(() => Promise.resolve(explorerFixture()));
+    const base = createFakeLibraryScanAdapter();
+    const detailsRead = vi.fn(() => Promise.resolve(savedDetails()));
+    const adapter = {
+      ...base,
+      getPluginExplorer: read,
+      getProjectDetails: detailsRead,
+    };
+    const view = render(
+      <>
+        <PluginExplorerPanel {...props} adapter={adapter} />
+        <PluginExplorerPanel {...props} adapter={adapter} />
+      </>,
+    );
+    const user = userEvent.setup();
+    const triggers = screen.getAllByRole("button", {
+      name: "open plugin explorer",
+    });
+    const target = (button: HTMLElement) => {
+      const id = button.getAttribute("aria-controls");
+      expect(id).toBeTruthy();
+      const matches = Array.from(
+        view.container.querySelectorAll("[id]"),
+      ).filter((element) => element.id === id);
+      expect(matches).toHaveLength(1);
+      return matches[0] as HTMLElement;
+    };
+    const bodies = triggers.map(target);
+    expect(new Set(bodies).size).toBe(2);
+    expect(bodies.every((body) => body.hidden)).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    expect(detailsRead).not.toHaveBeenCalled();
+    await user.click(triggers[0]!);
+    await user.click(triggers[1]!);
+    await screen.findAllByText(/5 exact saved plugin groups/);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(
+      triggers.every(
+        (button) => button.getAttribute("aria-expanded") === "true",
+      ),
+    ).toBe(true);
+    const groups = screen.getAllByRole("button", {
+      name: /show matching entries for 3x osc/i,
+    });
+    expect(groups).toHaveLength(4);
+    const groupTargets = groups.map(target);
+    expect(new Set(groupTargets).size).toBe(4);
+    expect(groupTargets.every((body) => body.hidden)).toBe(true);
+    for (const button of groups) await user.click(button);
+    expect(
+      groups.every((button) => button.getAttribute("aria-expanded") === "true"),
+    ).toBe(true);
+    expect(groupTargets.every((body) => !body.hidden)).toBe(true);
+    const detailIds = screen
+      .getAllByRole("button", { name: /project details First.flp/ })
+      .map((button) => button.getAttribute("aria-controls"));
+    expect(new Set(detailIds).size).toBe(detailIds.length);
+    expect(detailsRead).not.toHaveBeenCalled();
+    await user.click(groups[0]!);
+    expect(target(groups[0]!)).toBe(groupTargets[0]);
+    expect(groupTargets[0]!.hidden).toBe(true);
+    await user.click(groups[0]!);
+    expect(target(groups[0]!)).toBe(groupTargets[0]);
+    expect(detailsRead).not.toHaveBeenCalled();
+    await user.click(triggers[0]!);
+    expect(target(triggers[0]!)).toBe(bodies[0]);
+    expect(bodies[0]!.hidden).toBe(true);
+    expect(read).toHaveBeenCalledTimes(2);
+    await user.click(triggers[0]!);
+    await screen.findAllByText(/5 exact saved plugin groups/);
+    expect(target(triggers[0]!)).toBe(bodies[0]);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(detailsRead).not.toHaveBeenCalled();
+  });
+
+  it("announces each refresh transition in one persistent live region", async () => {
+    const pending: {
+      resolve: (data: PluginExplorerResult) => void;
+      reject: () => void;
+    }[] = [];
+    const read = vi.fn(
+      () =>
+        new Promise<PluginExplorerResult>((resolve, reject) => {
+          pending.push({ resolve, reject: () => reject(new Error("private")) });
+        }),
+    );
+    const view = render(
+      <PluginExplorerPanel {...props} adapter={adapterWith(read)} />,
+    );
+    const live = view.container.querySelector('[role="status"]')!;
+    expect(live.textContent).toBe("");
+    await open();
+    expect(live.textContent).toMatch(/loading saved plugin references/);
+    await act(() => Promise.resolve(pending[0]!.resolve(explorerFixture())));
+    expect(live.textContent).toBe("plugin explorer updated.");
+    const refresh = screen.getByRole("button", {
+      name: "refresh plugin explorer",
+    });
+    await userEvent.click(refresh);
+    expect(view.container.querySelector('[role="status"]')).toBe(live);
+    expect(live.textContent).toMatch(/loading saved plugin references/);
+    await act(() => Promise.resolve(pending[1]!.resolve(explorerFixture())));
+    expect(live.textContent).toBe("plugin explorer updated.");
+    await userEvent.click(refresh);
+    expect(live.textContent).toMatch(/loading saved plugin references/);
+    await act(() => Promise.resolve(pending[2]!.reject()));
+    expect(view.container.querySelector('[role="status"]')).toBe(live);
+    expect(live.textContent).toBe(
+      "plugin explorer could not be read. refresh to try again.",
+    );
+    expect(
+      screen.getAllByText(/plugin explorer could not be read/),
+    ).toHaveLength(1);
+    expect(view.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("loads on demand, searches without merging exact groups, and reveals matching file copies with the keyboard", async () => {
     const read = vi.fn(() => Promise.resolve(explorerFixture()));
     const view = render(
@@ -271,7 +388,7 @@ describe("saved plugin explorer", () => {
       />,
     );
     await open();
-    await screen.findByRole("alert");
+    await screen.findByText(/plugin explorer could not be read/);
     expect(failing.container.textContent).not.toContain("Private");
     await accessible(failing.container);
     failing.unmount();
