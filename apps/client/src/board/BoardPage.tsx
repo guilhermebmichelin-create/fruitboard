@@ -403,6 +403,11 @@ function ConnectedBoardPage({
     if (noteSearch === "") return;
     return subscribeProjectNoteChanges(() => {
       filterRefreshSequence.current += 1;
+      setBoardState((current) =>
+        current.kind === "ready"
+          ? { ...current, refreshing: true, refreshError: false }
+          : current,
+      );
       setAttempt((count) => count + 1);
     });
   }, [noteSearch]);
@@ -414,10 +419,12 @@ function ConnectedBoardPage({
       active && refreshSequence === filterRefreshSequence.current;
     queueMicrotask(() => {
       if (isCurrent()) {
-        if (lastAppliedFilters.current !== JSON.stringify(filters)) {
+        const changingFilters =
+          lastAppliedFilters.current !== JSON.stringify(filters);
+        if (changingFilters) {
           setFilterAnnouncement("");
         }
-        setFilterPending(true);
+        setFilterPending(changingFilters);
         setFilterError(false);
       }
     });
@@ -2746,6 +2753,7 @@ function ProjectNoteEditor({
 
   const save = async (event: { preventDefault(): void }) => {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     setSaveError(false);
     setSavedMessage(null);
@@ -2924,7 +2932,7 @@ function ProjectNoteEditor({
             )}
             <button
               className="library-button library-button--primary board-card__note-save"
-              disabled={saving}
+              aria-disabled={saving || undefined}
               type="submit"
             >
               {saving ? "saving…" : "save note"}

@@ -227,6 +227,40 @@ it("ignores an active note search response arriving after switching to Archive",
   );
 });
 
+it("shows the note search limit beside the field and keeps an overlong paste out of Library requests", async () => {
+  const adapter = createFakeLibraryScanAdapter({
+    roots: [rootA],
+    files: [makeRecord(rootA, "demo", "Demo.flp", "Demo.flp")],
+  });
+  renderLibrary(adapter);
+  await screen.findByRole("heading", { name: "Demo.flp" });
+  const input = screen.getByRole("searchbox", { name: "Search notes" });
+  expect(screen.getByText("160 character limit.")).toBeTruthy();
+  const initialRequests = adapter.calls.pageRequests.length;
+
+  vi.useFakeTimers();
+  const character = "\u{10400}";
+  fireEvent.change(input, { target: { value: character.repeat(161) } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200);
+  });
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByText("Use 160 characters or fewer.")).toBeTruthy();
+  expect(adapter.calls.pageRequests).toHaveLength(initialRequests);
+  expect(screen.getByRole("heading", { name: "Demo.flp" })).toBeTruthy();
+
+  vi.useRealTimers();
+  const corrected = character.repeat(160);
+  fireEvent.change(input, { target: { value: corrected } });
+  expect(input.hasAttribute("aria-invalid")).toBe(false);
+  expect(screen.getByText("160 character limit.")).toBeTruthy();
+  await waitFor(() =>
+    expect(adapter.calls.pageRequests.at(-1)?.view?.filters?.noteSearch).toBe(
+      corrected,
+    ),
+  );
+});
+
 it("shows Board archives in the Library and restores them to both active views", async () => {
   const projectFileId = "project-demo";
   const projectArchive = createFakeProjectArchive();

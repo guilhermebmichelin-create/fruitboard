@@ -129,6 +129,55 @@ it("debounces note search, preserves its terms across scopes, and refreshes afte
   });
 });
 
+it("keeps the matching note editor and its focus through a delayed refresh after saving", async () => {
+  const board = createFakeBoardAdapter({
+    projects: [
+      makeBoardProject({ projectFileId: "demo", fileName: "Demo.flp" }),
+    ],
+    notes: { demo: { title: "Arrangement", body: "First draft" } },
+  });
+  const getBoard = vi.fn((filters: Parameters<BoardAdapter["getBoard"]>[0]) =>
+    board.getBoard(filters),
+  );
+  const user = userEvent.setup();
+  renderBoard({ ...board, getBoard });
+  await screen.findByRole("heading", { name: "Demo.flp" });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search notes" }), {
+    target: { value: "Arrangement" },
+  });
+  await screen.findByText("1 match.");
+  await user.click(screen.getByRole("button", { name: "project note" }));
+  const body = await screen.findByLabelText<HTMLTextAreaElement>("note body");
+  fireEvent.change(body, { target: { value: "Revised body" } });
+  const save = screen.getByRole("button", { name: "save note" });
+
+  let finishRefresh!: () => void;
+  const refreshGate = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  const refresh = vi.fn(
+    async (...args: Parameters<BoardAdapter["getBoard"]>) => {
+      await refreshGate;
+      return board.getBoard(...args);
+    },
+  );
+  getBoard.mockImplementationOnce(refresh);
+  await user.click(save);
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  const announcement = await screen.findByText("note saved.");
+  expect(screen.getByLabelText("note body")).toBe(body);
+  expect(document.activeElement).toBe(save);
+
+  await act(async () => {
+    finishRefresh();
+    await refresh.mock.results[0]!.value;
+  });
+  expect(screen.getByLabelText("note body")).toBe(body);
+  expect(body.value).toBe("Revised body");
+  expect(document.activeElement).toBe(save);
+  expect(screen.getByText("note saved.")).toBe(announcement);
+});
+
 it("archives and restores a Board project across separate views", async () => {
   const adapter = createFakeBoardAdapter({
     projects: [
