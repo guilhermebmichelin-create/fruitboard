@@ -12,9 +12,10 @@ decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-18** against `origin/main` at
-`d18c6b04c2dd11f6f9476eed9c83d74bfab61225` (PR #589,
-`fix: keep Library filenames readable on mobile`).
-Earlier baselines: `758d6b2f605a230d9005d76a570727868f9fd6ed` (#590),
+`0615ea5be8b25d1e6030380ae751035e858a3a90` (PR #593,
+`fix: distinguish scan root toggle errors`).
+Earlier baselines: `d18c6b04c2dd11f6f9476eed9c83d74bfab61225` (#589),
+`758d6b2f605a230d9005d76a570727868f9fd6ed` (#590),
 `1839a9295727c9ad045df1ba0110e2b0a4ae1b6e` (#588),
 `a35cfb4f378c59c16d8219c4c3e0697f08611ba6` (#587),
 `4be19fe8e852589a3bb19313eddc2f0cb912d654` (#586),
@@ -51,7 +52,19 @@ PR #542 is docs-only: it adds this `docs/review/phase-gate-status-note.md`
 the accepted note on main; it is not phase acceptance, changes no phase
 status, and preserves the owner scope decision (broader note scope; #556
 updates ride with it) recorded above.
-Since the previous verification, three Phase 6 working-ahead changes landed:
+PR #593 (`0615ea5be8b25d1e6030380ae751035e858a3a90`, merged 2026-12-18
+13:35 BRT; final head `90fa3efa`) distinguishes scan-root enabled-switch and
+audio-playback permission-switch error messages and tests both failures and
+unchanged checkbox state. It is client text/tests only; it does not establish
+which switch caused the original report. All 15 final-head checks passed, no
+issue-closing references were present, and #399 remains open. This improvement
+does not close DS-10 or establish owner acceptance: Phase 6 remains
+`working-ahead`, Phase 5 remains `working-ahead`, and Releases (Phase 9)
+remains `blocked`. No phase label changed. Open PRs #591 (Archive, head
+`7915c18b`) and #592 (notes FTS plan, head `81c05bb1`) are unmerged and are
+not main-state evidence.
+
+At the preceding verification, three Phase 6 working-ahead changes had landed:
 
 - PR #585 (`dbcc3c168c8e890aa23fb9d7fa38311e3ad1388c`, 2026-12-18
   11:39 BRT; final head `370b9e2e`) scopes Board disclosure targets and
@@ -75,8 +88,8 @@ review-doc updates. The #561 DS-10 audit remains an earlier snapshot; none of
 these PRs claims DS-10 closure. Phase 6 remains `working-ahead`; Phase 5 remains
 `working-ahead` with checkpoint acceptance held, and Releases (current Phase 9)
 remains `blocked` by its prerequisites. No owner phase acceptance or label
-change is recorded. Only PR #591 (Archive) is open at this verification; its
-unmerged changes are not main-state evidence.
+change was recorded. At that verification only PR #591 (Archive) was open;
+the current open PRs are recorded above.
 PR #590 is Phase 6 DS-10 accessibility implementation (A11Y-19 and the
 pagination-notice portion of A11Y-03; application code/tests only; three
 Library client files, no docs/migration/storage/privacy/security/visual
@@ -932,6 +945,10 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-18 against `origin/main`
+  `0615ea5be8b25d1e6030380ae751035e858a3a90`. PR #593 distinguishes
+  scan-root switch errors with client tests, 15/15 final-head checks passing;
+  it closes no issue and does not establish phase acceptance or DS-10 closure.
+  No phase label changed. Earlier baseline:
   `d18c6b04c2dd11f6f9476eed9c83d74bfab61225`. Since #590, #585 and #583
   improved Board/Library accessibility in code and tests, and #589 corrected
   narrow Library filename layout in CSS. Each final head has 15/15 checks
@@ -1601,7 +1618,7 @@ label after `->`; no phase status changed.
   P2-08 finding. Live `gh` state was checked on 2026-12-18 for the merged
   PR list (including #542, #566, #567, #569, #570, #571, #572, #573, #574,
   #575, #576, #577, #578, #579, #580, #581, #582, #584, #586, #587, #588 and
-  #590, #585, #583 and #589), open PR #591 (not waited on), issue
+  #590, #585, #583, #589 and #593), open PRs #591 and #592 (not waited on), issue
   #568 (closed by #569) and issue #399 (still open); every merged PR/SHA cited
   below was verified against its live merged commit.
 
