@@ -9,6 +9,8 @@
     "frontend:build": "pnpm --filter @fruitboard/client build",
     "frontend:dev": "pnpm --filter @fruitboard/client dev",
     "package:windows:smoke": "tauri build --ci --no-sign --config src-tauri/tauri.package.conf.json --features packaging-smoke --bundles nsis",
+    "prepare:parser": "node ../../scripts/prepare-parser-sidecar.mjs",
+    "prepare:parser:release": "node ../../scripts/prepare-parser-sidecar.mjs --release",
     "package:windows:analysis-smoke": "tauri build --ci --no-sign --config src-tauri/tauri.package.conf.json --features analysis-jobs --bundles nsis",
     "tauri": "tauri"
   },
