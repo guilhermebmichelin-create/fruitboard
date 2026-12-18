@@ -217,6 +217,49 @@ describe("installed plugin inventory", () => {
     );
   });
 
+  it("does not restore a late page after inventory is cleared", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      inventoryArtifacts: Array.from({ length: 101 }, (_, index) =>
+        artifact(index),
+      ),
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const adapter = {
+      ...fake,
+      async getInstalledPlugins(
+        query: Parameters<NonNullable<typeof fake.getInstalledPlugins>>[0],
+      ) {
+        const result = await fake.getInstalledPlugins!(query);
+        if (query.cursor !== undefined) await gate;
+        return result;
+      },
+    };
+    const user = userEvent.setup();
+    render(<InstalledPluginsPanel adapter={adapter} />);
+    await screen.findByText("Synthetic 000");
+    for (let index = 0; index < 5; index += 1)
+      await user.click(
+        screen.getByRole("button", { name: "Show more inventory items" }),
+      );
+    await user.click(screen.getByRole("button", { name: "Clear inventory" }));
+    const confirmation = screen.getByText(
+      /Clear inventory and refresh history/,
+    ).parentElement!;
+    await user.click(
+      within(confirmation).getByRole("button", { name: "Clear inventory" }),
+    );
+    await screen.findByText("No inventory items in this view.");
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(screen.queryByText("Synthetic 100")).toBeNull();
+    expect(screen.queryByText("Synthetic 000")).toBeNull();
+  });
+
   it("reports a stale cancellation without exposing the rejected diagnostic", async () => {
     const fake = createFakeLibraryScanAdapter();
     const adapter = {
