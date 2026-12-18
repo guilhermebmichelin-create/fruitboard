@@ -283,6 +283,10 @@ jobs:
           cargo test -p fruitboard-storage --features parser-metadata --locked
       - name: Run the integrated Windows gate
         run: pnpm.cmd check
+      - name: Test default native playback capability response
+        run: cargo test -p fruitboard-desktop --locked health_command_matches_the_client_envelope
+      - name: Test enabled native playback capability response
+        run: cargo test -p fruitboard-desktop --features media-playback --locked health_command_matches_the_client_envelope
       - name: Check bounded Windows sample metadata authority
         run: |
           cargo clippy -p fruitboard-sample-presence --all-targets --locked -- -D warnings

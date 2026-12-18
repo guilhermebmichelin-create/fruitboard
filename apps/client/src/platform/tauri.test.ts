@@ -38,19 +38,17 @@ describe("createTauriPlatform", () => {
   });
 
   it("reads playback availability and rejects malformed capability values", async () => {
-    const invokeCommand = vi
-      .fn()
-      .mockResolvedValue({
+    const invokeCommand = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: {
         status: "ok",
-        schemaVersion: 1,
-        correlationId,
-        data: {
-          status: "ok",
-          runtime: "desktop",
-          version: "test",
-          mediaPlaybackAvailable: false,
-        },
-      });
+        runtime: "desktop",
+        version: "test",
+        mediaPlaybackAvailable: false,
+      },
+    });
     const platform = createTauriPlatform(invokeCommand);
     expect((await platform.getAppHealth()).mediaPlaybackAvailable).toBe(false);
     invokeCommand.mockResolvedValueOnce({
