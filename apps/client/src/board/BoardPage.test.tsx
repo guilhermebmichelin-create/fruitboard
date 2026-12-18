@@ -3292,6 +3292,70 @@ describe("BoardPage", () => {
       expect(alert.textContent).toBe("");
     });
 
+    it.each(["add", "complete", "delete"] as const)(
+      "shows the current %s failure after an edit failure",
+      async (action) => {
+        const user = userEvent.setup();
+        const adapter = createFakeBoardAdapter({
+          projects: [makeBoardProject({ projectFileId: "song-a" })],
+          tasks: { "song-a": [{ title: "Draft" }] },
+        });
+        adapter.updateProjectTask = () =>
+          Promise.reject(new Error("edit failed"));
+        adapter.addProjectTask = () => Promise.reject(new Error("add failed"));
+        adapter.setTaskCompleted = () =>
+          Promise.reject(new Error("complete failed"));
+        adapter.deleteProjectTask = () =>
+          Promise.reject(new Error("delete failed"));
+        renderBoard(adapter);
+        await screen.findByRole("heading", { name: "song-a.flp" });
+        await user.click(screen.getByRole("button", { name: "tasks" }));
+        await screen.findByText("Draft");
+        const panel = document.querySelector(
+          ".board-card__tasks",
+        ) as HTMLElement;
+        const alert = within(panel).getByRole("alert");
+        await user.click(within(panel).getByRole("button", { name: "edit" }));
+        await user.click(
+          within(panel).getByRole("button", { name: "save task" }),
+        );
+        await waitFor(() =>
+          expect(alert.textContent).toBe(
+            "the task could not be saved. try again.",
+          ),
+        );
+
+        if (action === "add") {
+          await user.type(
+            within(panel).getByLabelText("new task title"),
+            "New task",
+          );
+          await user.click(
+            within(panel).getByRole("button", { name: "add task" }),
+          );
+        } else if (action === "complete") {
+          await user.click(
+            within(panel).getByRole("checkbox", { name: "Draft" }),
+          );
+        } else {
+          await user.click(
+            within(panel).getByRole("button", { name: "delete" }),
+          );
+          expect(alert.textContent).toBe("");
+          expect(within(panel).queryByLabelText("task title")).toBeNull();
+          await user.click(
+            within(panel).getByRole("button", { name: "confirm delete" }),
+          );
+        }
+        const expected = {
+          add: "the task could not be added. try again.",
+          complete: "the task could not be updated. try again.",
+          delete: "the task could not be deleted. try again.",
+        };
+        await waitFor(() => expect(alert.textContent).toBe(expected[action]));
+      },
+    );
+
     it("shows a load error with retry and keeps the add form on a save error", async () => {
       const user = userEvent.setup();
       const adapter = createFakeBoardAdapter({

@@ -53,7 +53,6 @@ export function ProjectTaskChecklist({
   const [editTitle, setEditTitle] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editDue, setEditDue] = useState("");
-  const [editError, setEditError] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
     null,
   );
@@ -180,6 +179,7 @@ export function ProjectTaskChecklist({
 
   const submitAdd = async (event: { preventDefault(): void }) => {
     event.preventDefault();
+    setActionError(null);
     if (addingTitle.trim() === "") {
       setAddError("enter a title for the task.");
       return;
@@ -221,7 +221,7 @@ export function ProjectTaskChecklist({
     setEditTitle(task.title);
     setEditNotes(task.notes);
     setEditDue(formatTaskDueDate(task.dueDateMs));
-    setEditError(null);
+    setActionError(null);
     setConfirmingDeleteId(null);
   };
 
@@ -229,20 +229,19 @@ export function ProjectTaskChecklist({
     event.preventDefault();
     if (editingId === null) return;
     if (editTitle.trim() === "") {
-      setEditError("enter a title for the task.");
+      setActionError("enter a title for the task.");
       return;
     }
     let dueDateMs: number | null;
     try {
       dueDateMs = parseTaskDueDateInput(editDue);
     } catch {
-      setEditError("enter a due date like 2026-12-20, or leave it blank.");
+      setActionError("enter a due date like 2026-12-20, or leave it blank.");
       return;
     }
     const editingTaskId = editingId;
     const restoreFocus = prepareFocus();
     markPending(editingTaskId);
-    setEditError(null);
     setActionError(null);
     setStatusMessage(null);
     try {
@@ -258,7 +257,7 @@ export function ProjectTaskChecklist({
       setStatusMessage(`"${updated.title}" saved.`);
       restoreFocus(() => document.getElementById(checkId(updated.id)));
     } catch {
-      setEditError("the task could not be saved. try again.");
+      setActionError("the task could not be saved. try again.");
       restoreFocus(() => document.getElementById(editTitleId(editingTaskId)));
     } finally {
       clearPending(editingTaskId);
@@ -305,7 +304,7 @@ export function ProjectTaskChecklist({
         {statusMessage ?? ""}
       </p>
       <p aria-atomic="true" className="library-inline-error" role="alert">
-        {editError ?? actionError ?? ""}
+        {actionError ?? ""}
       </p>
       {loadState === "loading" && <p role="status">loading tasks…</p>}
       {loadState === "error" && (
@@ -437,6 +436,7 @@ export function ProjectTaskChecklist({
                           type="button"
                           onClick={() => {
                             setConfirmingDeleteId(task.id);
+                            setActionError(null);
                             setEditingId(null);
                           }}
                         >
@@ -505,7 +505,7 @@ export function ProjectTaskChecklist({
                             disabled={busy}
                             type="button"
                             onClick={() => {
-                              setEditError(null);
+                              setActionError(null);
                               setEditingId(null);
                             }}
                           >
