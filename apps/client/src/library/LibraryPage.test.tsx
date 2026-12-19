@@ -1148,6 +1148,118 @@ describe("LibraryPage", () => {
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 
+  it("focuses the no-match heading when a filtered next page is empty", async () => {
+    const harness = makeDeferredAdapter([rootA]);
+    renderLibrary(harness.adapter);
+    await waitFor(() => expect(harness.statusRequests).toHaveLength(1));
+    await settle(harness.statusRequests[0]!, [makeStatus(rootA)]);
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(1));
+    await settle(
+      harness.pageRequests[0]!.deferred,
+      page(
+        rootA.id,
+        "snapshot",
+        [makeRecord(rootA, "a", "First.flp", "First.flp")],
+        "next",
+      ),
+    );
+    await screen.findByRole("heading", { name: "First.flp" });
+
+    // Apply a search filter so the view is filtered, then paginate within
+    // the filtered results: page 1 is populated, page 2 comes back empty.
+    const user = userEvent.setup();
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "find a project" }),
+      {
+        target: { value: "Match" },
+      },
+    );
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
+    expect(harness.pageRequests[1]!.request.view?.search).toBe("Match");
+    await settle(
+      harness.pageRequests[1]!.deferred,
+      page(
+        rootA.id,
+        "snapshot",
+        [makeRecord(rootA, "b", "Match.flp", "Match.flp")],
+        "next",
+      ),
+    );
+    await screen.findByRole("heading", { name: "Match.flp" });
+
+    await user.click(screen.getByRole("button", { name: "next library page" }));
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(3));
+    await settle(
+      harness.pageRequests[2]!.deferred,
+      page(rootA.id, "snapshot", []),
+    );
+
+    const heading = await screen.findByRole("heading", {
+      name: "no matching projects",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+
+    // The pending intent was consumed by the no-match resolution: a later
+    // refresh must not steal focus back to the heading.
+    const selector = screen.getByRole("combobox", { name: "scan root" });
+    selector.focus();
+    act(() => harness.emit());
+    await waitFor(() =>
+      expect(harness.pageRequests.length).toBeGreaterThanOrEqual(4),
+    );
+    await settle(
+      harness.pageRequests[3]!.deferred,
+      page(rootA.id, "snapshot", [
+        makeRecord(rootA, "c", "Later.flp", "Later.flp"),
+      ]),
+    );
+    await screen.findByRole("heading", { name: "Later.flp" });
+    expect(document.activeElement).toBe(selector);
+  });
+
+  it("focuses the empty heading when the previous page comes back empty", async () => {
+    const harness = makeDeferredAdapter([rootA]);
+    renderLibrary(harness.adapter);
+    await waitFor(() => expect(harness.statusRequests).toHaveLength(1));
+    await settle(harness.statusRequests[0]!, [makeStatus(rootA)]);
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(1));
+    await settle(
+      harness.pageRequests[0]!.deferred,
+      page(
+        rootA.id,
+        "snapshot",
+        [makeRecord(rootA, "a", "First.flp", "First.flp")],
+        "next",
+      ),
+    );
+    await screen.findByRole("heading", { name: "First.flp" });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "next library page" }));
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
+    await settle(
+      harness.pageRequests[1]!.deferred,
+      page(rootA.id, "snapshot", [
+        makeRecord(rootA, "b", "Second.flp", "Second.flp"),
+      ]),
+    );
+    await screen.findByRole("heading", { name: "Second.flp" });
+
+    await user.click(
+      screen.getByRole("button", { name: "previous library page" }),
+    );
+    await waitFor(() => expect(harness.pageRequests).toHaveLength(3));
+    await settle(
+      harness.pageRequests[2]!.deferred,
+      page(rootA.id, "snapshot", []),
+    );
+
+    const heading = await screen.findByRole("heading", {
+      name: "no committed files yet",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
   it("discards a stale response when switching roots while a request is pending", async () => {
     const harness = makeDeferredAdapter([rootA, rootB]);
     renderLibrary(harness.adapter);
