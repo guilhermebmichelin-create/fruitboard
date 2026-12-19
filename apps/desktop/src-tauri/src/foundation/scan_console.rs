@@ -118,6 +118,12 @@ impl ScanProgressCounters {
             total_files: None,
         }
     }
+
+    #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
+    pub(crate) fn with_directories_visited(mut self, directories_visited: u64) -> Self {
+        self.directories_visited = directories_visited;
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -925,7 +931,10 @@ fn build_scan_status(
         counters = database
             .scan_staging(run_id)
             .ok()
-            .map(|staging| ScanProgressCounters::with_files_observed(staging.record_count as u64))
+            .map(|staging| {
+                ScanProgressCounters::with_files_observed(staging.record_count as u64)
+                    .with_directories_visited(counters.directories_visited)
+            })
             .unwrap_or(counters);
     }
     let last_successful_scan_at = database

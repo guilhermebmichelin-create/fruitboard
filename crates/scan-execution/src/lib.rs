@@ -53,6 +53,7 @@ use reconciliation::{
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 #[cfg(feature = "diagnostics")]
 use std::time::Instant;
@@ -339,6 +340,32 @@ impl LeaseHeartbeat {
     }
 }
 
+/// Shared, thread-safe count of the directories the enumerator has visited
+/// so far in one run. The heartbeat progress sinks observe every progress
+/// update into the clone they own; the caller that supplied the handle (for
+/// example the desktop host) may read [`Self::load`] from another thread
+/// while traversal is still running. Clones share one cell, and the count
+/// never decreases within a run.
+#[derive(Clone, Debug, Default)]
+pub struct ScanDirectoriesVisited {
+    value: Arc<AtomicU64>,
+}
+
+impl ScanDirectoriesVisited {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn load(&self) -> u64 {
+        self.value.load(Ordering::Relaxed)
+    }
+
+    fn observe(&self, directories_visited: usize) {
+        self.value
+            .fetch_max(directories_visited as u64, Ordering::Relaxed);
+    }
+}
+
 /// Makes a heartbeat failure observable to the enumeration loop without
 /// changing the filesystem port contract. The next cooperative cancellation
 /// check stops traversal; the worker then resolves the run as a failed or
@@ -464,6 +491,28 @@ impl ScanWorker {
         cancellation: &C,
         clock: &dyn ScanClock,
     ) -> ScanExecution {
+        self.execute_with_directories_visited(
+            db,
+            scan,
+            port,
+            cancellation,
+            clock,
+            &ScanDirectoriesVisited::new(),
+        )
+    }
+
+    /// [`Self::execute`] variant that also records the live
+    /// directories-visited count into `directories_visited` while traversal
+    /// runs, so a caller holding a clone can read progress mid-scan.
+    pub fn execute_with_directories_visited<P: FilesystemPort, C: Cancellation>(
+        &self,
+        db: &mut Database,
+        scan: ActiveScan,
+        port: &mut P,
+        cancellation: &C,
+        clock: &dyn ScanClock,
+        directories_visited: &ScanDirectoriesVisited,
+    ) -> ScanExecution {
         let now = clock.now_ms();
         match self.fence_state(db, &scan, now) {
             FenceState::Unreadable => {
@@ -509,6 +558,7 @@ impl ScanWorker {
             lease_duration_ms: self.config.lease_duration_ms,
             renewal_interval_ms: self.config.lease_renewal_interval_ms,
             heartbeat: heartbeat.clone(),
+            directories: directories_visited.clone(),
         };
         let mut report = {
             #[cfg(feature = "diagnostics")]
@@ -533,6 +583,8 @@ impl ScanWorker {
             report.outcome = enumeration::Outcome::SinkFailed;
             report.authoritative = false;
         }
+        directories_visited.observe(report.directories_visited);
+        let directories_visited_count = report.directories_visited as u64;
         let plan = std::mem::take(&mut adapter.plan);
         drop(adapter);
         drop(progress);
@@ -542,13 +594,16 @@ impl ScanWorker {
 
         if !report.authoritative {
             let forced_cancel = outcome == enumeration::Outcome::Cancelled;
-            return self.resolve(
-                db,
-                &scan,
-                clock,
-                forced_cancel,
-                Some(outcome),
-                partial_class(&report),
+            return Self::with_directories_visited(
+                self.resolve(
+                    db,
+                    &scan,
+                    clock,
+                    forced_cancel,
+                    Some(outcome),
+                    partial_class(&report),
+                ),
+                directories_visited_count,
             );
         }
 
@@ -558,16 +613,22 @@ impl ScanWorker {
         let now = clock.now_ms();
         match self.fence_state(db, &scan, now) {
             FenceState::Unreadable => {
-                return self.execution(
-                    &scan,
-                    ScanExecutionStatus::Fenced,
-                    Some(outcome),
-                    None,
-                    None,
+                return Self::with_directories_visited(
+                    self.execution(
+                        &scan,
+                        ScanExecutionStatus::Fenced,
+                        Some(outcome),
+                        None,
+                        None,
+                    ),
+                    directories_visited_count,
                 );
             }
             FenceState::Invalidated => {
-                return self.resolve(db, &scan, clock, false, Some(outcome), None);
+                return Self::with_directories_visited(
+                    self.resolve(db, &scan, clock, false, Some(outcome), None),
+                    directories_visited_count,
+                );
             }
             FenceState::Held => {}
         }
@@ -582,16 +643,19 @@ impl ScanWorker {
                 clock.now_ms(),
             )
         };
-        match publish {
-            Ok(publication) => self.execution(
-                &scan,
-                ScanExecutionStatus::Published,
-                Some(outcome),
-                Some(publication),
-                changes,
-            ),
-            Err(_) => self.resolve(db, &scan, clock, false, Some(outcome), None),
-        }
+        Self::with_directories_visited(
+            match publish {
+                Ok(publication) => self.execution(
+                    &scan,
+                    ScanExecutionStatus::Published,
+                    Some(outcome),
+                    Some(publication),
+                    changes,
+                ),
+                Err(_) => self.resolve(db, &scan, clock, false, Some(outcome), None),
+            },
+            directories_visited_count,
+        )
     }
 
     /// Enumerate, stage and publish one claimed scan without holding the
@@ -613,13 +677,14 @@ impl ScanWorker {
         cancellation: &C,
         clock: &dyn ScanClock,
     ) -> ScanExecution {
-        self.execute_shared_with_finalizer(
+        self.execute_shared_with_finalizer_and_directories_visited(
             db,
             scan,
             port,
             cancellation,
             clock,
             &DefaultFinalizationBoundary,
+            &ScanDirectoriesVisited::new(),
         )
     }
 
@@ -636,6 +701,35 @@ impl ScanWorker {
         cancellation: &C,
         clock: &dyn ScanClock,
         finalizer: &dyn FinalizationBoundary,
+    ) -> ScanExecution {
+        self.execute_shared_with_finalizer_and_directories_visited(
+            db,
+            scan,
+            port,
+            cancellation,
+            clock,
+            finalizer,
+            &ScanDirectoriesVisited::new(),
+        )
+    }
+
+    /// [`Self::execute_shared_with_finalizer`] variant that also records
+    /// the live directories-visited count into `directories_visited` while
+    /// traversal runs, so a caller holding a clone can read progress
+    /// mid-scan from another thread.
+    #[allow(clippy::too_many_arguments)]
+    pub fn execute_shared_with_finalizer_and_directories_visited<
+        P: FilesystemPort,
+        C: Cancellation,
+    >(
+        &self,
+        db: &Mutex<Database>,
+        scan: ActiveScan,
+        port: &mut P,
+        cancellation: &C,
+        clock: &dyn ScanClock,
+        finalizer: &dyn FinalizationBoundary,
+        directories_visited: &ScanDirectoriesVisited,
     ) -> ScanExecution {
         let now = clock.now_ms();
         match self.fence_state_shared(db, &scan, now) {
@@ -702,6 +796,7 @@ impl ScanWorker {
             lease_duration_ms: self.config.lease_duration_ms,
             renewal_interval_ms: self.config.lease_renewal_interval_ms,
             heartbeat: heartbeat.clone(),
+            directories: directories_visited.clone(),
         };
         let mut report = {
             #[cfg(feature = "diagnostics")]
@@ -726,6 +821,8 @@ impl ScanWorker {
             report.outcome = enumeration::Outcome::SinkFailed;
             report.authoritative = false;
         }
+        directories_visited.observe(report.directories_visited);
+        let directories_visited_count = report.directories_visited as u64;
         let plan = std::mem::take(&mut adapter.plan);
         drop(adapter);
         drop(progress);
@@ -734,17 +831,20 @@ impl ScanWorker {
 
         if !report.authoritative {
             let forced_cancel = outcome == enumeration::Outcome::Cancelled;
-            return self.resolve_shared(
-                db,
-                &scan,
-                clock,
-                SharedResolution {
-                    forced_cancel,
-                    cooperative_cancel_observed: cancellation.is_cancelled(),
-                    outcome: Some(outcome),
-                    partial_class: partial_class(&report),
-                    finalizer,
-                },
+            return Self::with_directories_visited(
+                self.resolve_shared(
+                    db,
+                    &scan,
+                    clock,
+                    SharedResolution {
+                        forced_cancel,
+                        cooperative_cancel_observed: cancellation.is_cancelled(),
+                        outcome: Some(outcome),
+                        partial_class: partial_class(&report),
+                        finalizer,
+                    },
+                ),
+                directories_visited_count,
             );
         }
 
@@ -752,26 +852,32 @@ impl ScanWorker {
         let now = clock.now_ms();
         match self.fence_state_shared(db, &scan, now) {
             FenceState::Unreadable => {
-                return self.execution(
-                    &scan,
-                    ScanExecutionStatus::Fenced,
-                    Some(outcome),
-                    None,
-                    None,
+                return Self::with_directories_visited(
+                    self.execution(
+                        &scan,
+                        ScanExecutionStatus::Fenced,
+                        Some(outcome),
+                        None,
+                        None,
+                    ),
+                    directories_visited_count,
                 );
             }
             FenceState::Invalidated => {
-                return self.resolve_shared(
-                    db,
-                    &scan,
-                    clock,
-                    SharedResolution {
-                        forced_cancel: false,
-                        cooperative_cancel_observed: cancellation.is_cancelled(),
-                        outcome: Some(outcome),
-                        partial_class: None,
-                        finalizer,
-                    },
+                return Self::with_directories_visited(
+                    self.resolve_shared(
+                        db,
+                        &scan,
+                        clock,
+                        SharedResolution {
+                            forced_cancel: false,
+                            cooperative_cancel_observed: cancellation.is_cancelled(),
+                            outcome: Some(outcome),
+                            partial_class: None,
+                            finalizer,
+                        },
+                    ),
+                    directories_visited_count,
                 );
             }
             FenceState::Held => {}
@@ -781,7 +887,39 @@ impl ScanWorker {
             #[cfg(feature = "diagnostics")]
             let _phase = phase_timer(DiagnosticPhase::Publication);
             let Ok(mut guard) = db.lock() else {
-                return self.resolve_shared(
+                return Self::with_directories_visited(
+                    self.resolve_shared(
+                        db,
+                        &scan,
+                        clock,
+                        SharedResolution {
+                            forced_cancel: false,
+                            cooperative_cancel_observed: cancellation.is_cancelled(),
+                            outcome: Some(outcome),
+                            partial_class: None,
+                            finalizer,
+                        },
+                    ),
+                    directories_visited_count,
+                );
+            };
+            guard.publish_scan_run(
+                &scan.leased.run.id,
+                &scan.leased.run.session_id,
+                &scan.leased.run.lease_token,
+                clock.now_ms(),
+            )
+        };
+        Self::with_directories_visited(
+            match publish {
+                Ok(publication) => self.execution(
+                    &scan,
+                    ScanExecutionStatus::Published,
+                    Some(outcome),
+                    Some(publication),
+                    changes,
+                ),
+                Err(_) => self.resolve_shared(
                     db,
                     &scan,
                     clock,
@@ -792,36 +930,10 @@ impl ScanWorker {
                         partial_class: None,
                         finalizer,
                     },
-                );
-            };
-            guard.publish_scan_run(
-                &scan.leased.run.id,
-                &scan.leased.run.session_id,
-                &scan.leased.run.lease_token,
-                clock.now_ms(),
-            )
-        };
-        match publish {
-            Ok(publication) => self.execution(
-                &scan,
-                ScanExecutionStatus::Published,
-                Some(outcome),
-                Some(publication),
-                changes,
-            ),
-            Err(_) => self.resolve_shared(
-                db,
-                &scan,
-                clock,
-                SharedResolution {
-                    forced_cancel: false,
-                    cooperative_cancel_observed: cancellation.is_cancelled(),
-                    outcome: Some(outcome),
-                    partial_class: None,
-                    finalizer,
-                },
-            ),
-        }
+                ),
+            },
+            directories_visited_count,
+        )
     }
 
     /// One worker tick: claim and execute the next due scan, if any.
@@ -1126,6 +1238,7 @@ impl ScanWorker {
             publication,
             changes,
             error_code: None,
+            directories_visited: 0,
         }
     }
 
@@ -1159,6 +1272,14 @@ impl ScanWorker {
             partial_class,
         );
         execution.error_code = Some(error.to_string());
+        execution
+    }
+
+    fn with_directories_visited(
+        mut execution: ScanExecution,
+        directories_visited: u64,
+    ) -> ScanExecution {
+        execution.directories_visited = directories_visited;
         execution
     }
 }
@@ -1199,6 +1320,11 @@ pub struct ScanExecution {
     pub changes: Option<ChangeSummary>,
     /// Fixed storage diagnostics code only (never SQL, values or paths).
     pub error_code: Option<String>,
+    /// Directories the enumerator visited during this run, from the final
+    /// enumeration report. Zero when the run never reached enumeration
+    /// (fenced or invalidated before traversal). Counter evidence only; it
+    /// never changes the publication decision.
+    pub directories_visited: u64,
 }
 
 /// Closed set of path-free classes for an incomplete enumeration.
@@ -1654,6 +1780,7 @@ struct ExclusiveHeartbeatProgress<'a, 'db> {
     lease_duration_ms: i64,
     renewal_interval_ms: i64,
     heartbeat: LeaseHeartbeat,
+    directories: ScanDirectoriesVisited,
 }
 
 impl ExclusiveHeartbeatProgress<'_, '_> {
@@ -1701,7 +1828,8 @@ impl ExclusiveHeartbeatProgress<'_, '_> {
 }
 
 impl enumeration::ProgressSink for ExclusiveHeartbeatProgress<'_, '_> {
-    fn report(&mut self, _update: enumeration::ProgressUpdate) {
+    fn report(&mut self, update: enumeration::ProgressUpdate) {
+        self.directories.observe(update.directories_visited);
         let now = self.clock.now_ms();
         if self.renew_if_due(now) && self.fence_violated(now) {
             self.heartbeat.fail();
@@ -1821,6 +1949,7 @@ struct SharedHeartbeatProgress<'a> {
     lease_duration_ms: i64,
     renewal_interval_ms: i64,
     heartbeat: LeaseHeartbeat,
+    directories: ScanDirectoriesVisited,
 }
 
 impl SharedHeartbeatProgress<'_> {
@@ -1868,7 +1997,8 @@ impl SharedHeartbeatProgress<'_> {
 }
 
 impl enumeration::ProgressSink for SharedHeartbeatProgress<'_> {
-    fn report(&mut self, _update: enumeration::ProgressUpdate) {
+    fn report(&mut self, update: enumeration::ProgressUpdate) {
+        self.directories.observe(update.directories_visited);
         let now = self.clock.now_ms();
         if self.renew_if_due(now) && self.fence_violated(now) {
             self.heartbeat.fail();

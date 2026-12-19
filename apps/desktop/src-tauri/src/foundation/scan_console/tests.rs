@@ -83,6 +83,17 @@ fn file_entry(name: &str, file_id: u128) -> Entry {
     }
 }
 
+fn dir_entry(name: &str, file_id: u128, children: Vec<Entry>) -> Entry {
+    Entry {
+        name: name.to_owned(),
+        kind: EntryKind::Directory,
+        size: 0,
+        mtime: DEFAULT_MTIME_NS,
+        identity: Some(file_id),
+        children,
+    }
+}
+
 fn tree(children: Vec<Entry>) -> Entry {
     Entry {
         name: String::new(),
@@ -924,7 +935,9 @@ fn scan_now_runs_to_completion_and_statuses_report_contract_fields() {
     assert_eq!(status["cancellationRequested"], false);
     assert_eq!(status["retryAvailable"], false);
     assert_eq!(status["counters"]["filesObserved"], 2);
-    assert_eq!(status["counters"]["directoriesVisited"], 0);
+    // The flat tree visits only the root directory, so the truthful count
+    // is 1 (no longer the fabricated 0 the discarding sink used to report).
+    assert_eq!(status["counters"]["directoriesVisited"], 1);
     assert!(status["counters"]["totalFiles"].is_null());
     assert_eq!(status["lastSuccessfulScanAt"], "2023-11-14T22:13:20Z");
     assert_eq!(status["lastOutcomeAt"], "2023-11-14T22:13:20Z");
@@ -1002,6 +1015,7 @@ fn scan_now_runs_to_completion_and_statuses_report_contract_fields() {
             .all(|event| event.roots[0].root_id == harness.root_id)
     );
     assert_eq!(events[2].roots[0].counters.files_observed, 2);
+    assert_eq!(events[2].roots[0].counters.directories_visited, 1);
 }
 
 #[test]
@@ -3542,6 +3556,61 @@ fn statuses_and_pages_stay_responsive_mid_scan() {
 }
 
 #[test]
+fn running_status_reports_live_directories_visited() {
+    let harness = Harness::new("live-directories-visited");
+    let (runtime, _) = test_runtime();
+
+    ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    harness.claim_due();
+
+    // Park inside the subdirectory's first file: the root directory has
+    // been visited and reported, the subdirectory is being read.
+    let (gate, entered_rx, release_tx) = blocking_gate();
+    let host = harness.host();
+    let database = harness.database.clone();
+    let handle = std::thread::spawn(move || {
+        let mut port = BlockingPort::new(
+            tree(vec![
+                dir_entry("sub", 500, vec![file_entry("p001.flp", 501)]),
+                file_entry("after.flp", 502),
+            ]),
+            gate,
+        );
+        host.execute_pending(&database, &mut port)
+    });
+    entered_rx.recv().expect("worker parks mid-scan");
+
+    let data = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(data[0]["state"], "running");
+    assert_eq!(
+        data[0]["counters"]["directoriesVisited"], 1,
+        "live status reports the directories visited so far, not zero"
+    );
+    assert!(data[0]["counters"]["totalFiles"].is_null());
+
+    release_tx.send(()).expect("release worker");
+    assert!(handle.join().expect("join worker"), "pending executed");
+
+    let data = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(data[0]["state"], "completed");
+    assert_eq!(data[0]["counters"]["filesObserved"], 2);
+    assert_eq!(data[0]["counters"]["directoriesVisited"], 2);
+    assert!(data[0]["counters"]["totalFiles"].is_null());
+}
+
+#[test]
 fn cancel_mid_batches_leaves_prior_snapshot_untouched() {
     let harness = Harness::new("cancel-mid-batches");
     let (runtime, _) = test_runtime();
@@ -3656,7 +3725,7 @@ fn restart_drops_in_memory_counters_but_durable_statuses_survive() {
     ));
     assert_eq!(before[0]["state"], "completed");
     assert_eq!(before[0]["counters"]["filesObserved"], 2);
-    assert_eq!(before[0]["counters"]["directoriesVisited"], 0);
+    assert_eq!(before[0]["counters"]["directoriesVisited"], 1);
     assert!(before[0]["counters"]["totalFiles"].is_null());
     let page_before = ok_data(handle_get_library_page(
         &runtime,
