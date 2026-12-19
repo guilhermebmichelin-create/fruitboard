@@ -1563,6 +1563,81 @@ fn progressing_no_flp_scan_renews_for_shared_worker() {
 }
 
 #[test]
+fn shared_worker_reports_live_and_final_directories_visited() {
+    let mut harness = Harness::with_config(
+        "directories-visited-shared",
+        heartbeat_test_config(512),
+        r"C:\synthetic-root",
+    );
+    harness
+        .worker
+        .request_manual_scan(&mut harness.db, &harness.root_id, &harness.clock)
+        .expect("enqueue");
+    let scan = harness.claim();
+    let Harness {
+        directory,
+        db,
+        clock,
+        worker,
+        ..
+    } = harness;
+    let directories = ScanDirectoriesVisited::new();
+    let seen_during_scan = Rc::new(Cell::new(0u64));
+    let hook_counter = directories.clone();
+    let seen = seen_during_scan.clone();
+    let hook: Hook = Rc::new(RefCell::new(move |_path: &str| {
+        seen.set(seen.get().max(hook_counter.load()));
+    }));
+    let shared = std::sync::Mutex::new(db);
+    let mut port = FakePort::with_hook(
+        tree(vec![
+            dir_entry("sub", 700, vec![file_entry("inner.flp", 701)]),
+            file_entry("root.flp", 702),
+        ]),
+        hook,
+    );
+
+    let execution = worker.execute_shared_with_finalizer_and_directories_visited(
+        &shared,
+        scan,
+        &mut port,
+        &NeverCancelled,
+        &clock,
+        &DefaultFinalizationBoundary,
+        &directories,
+    );
+
+    assert_eq!(execution.status, ScanExecutionStatus::Published);
+    assert_eq!(execution.directories_visited, 2);
+    assert_eq!(directories.load(), 2);
+    assert!(
+        seen_during_scan.get() >= 1,
+        "the heartbeat sink publishes a nonzero live count before traversal ends (saw {})",
+        seen_during_scan.get()
+    );
+    drop(shared);
+    drop(directory);
+}
+
+#[test]
+fn exclusive_worker_reports_final_directories_visited() {
+    let mut harness = Harness::with_config(
+        "directories-visited-exclusive",
+        heartbeat_test_config(512),
+        r"C:\synthetic-root",
+    );
+    let mut port = FakePort::new(tree(vec![
+        dir_entry("sub", 720, vec![file_entry("inner.flp", 721)]),
+        file_entry("root.flp", 722),
+    ]));
+
+    let execution = harness.scan_with_port(&mut port);
+
+    assert_eq!(execution.status, ScanExecutionStatus::Published);
+    assert_eq!(execution.directories_visited, 2);
+}
+
+#[test]
 fn progressing_sparse_batches_renew_between_batches() {
     let mut harness = Harness::with_config(
         "heartbeat-sparse-batches",

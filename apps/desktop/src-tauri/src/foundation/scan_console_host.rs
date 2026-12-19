@@ -46,7 +46,8 @@ use fruitboard_filesystem_enumeration::{
     Cancellation, FilesystemPort, Outcome, WindowsFilesystemPort,
 };
 use fruitboard_scan_execution::{
-    ActiveScan, FinalizationBoundary, ScanClock, ScanExecution, ScanExecutionStatus, ScanWorker,
+    ActiveScan, FinalizationBoundary, ScanClock, ScanDirectoriesVisited, ScanExecution,
+    ScanExecutionStatus, ScanWorker,
 };
 use fruitboard_storage::{
     Database, ScanJobState, ScanRootMode, ScanRunFinalization, ScanRunOutcome, StorageError,
@@ -59,6 +60,20 @@ use std::time::Duration;
 
 #[cfg(windows)]
 use super::watcher_supervisor::{SupervisorSignal, run_native_supervisor};
+
+/// RAII registration of one run's live directories counter. Dropping it
+/// (including during panic unwinding) unregisters the live value so a stale
+/// count can never overlay the recorded terminal counters.
+struct LiveDirectoriesRegistration<'a> {
+    host: &'a ScanConsoleHost,
+    root_id: String,
+}
+
+impl Drop for LiveDirectoriesRegistration<'_> {
+    fn drop(&mut self) {
+        self.host.clear_live_directories(&self.root_id);
+    }
+}
 
 #[derive(Clone)]
 struct ActiveCancellation {
@@ -186,6 +201,7 @@ pub(crate) struct ScanConsoleHost {
     intent_order: Mutex<IntentOrderState>,
     pending: Mutex<Option<PendingScan>>,
     last_counters: Mutex<HashMap<String, ScanProgressCounters>>,
+    live_directories: Mutex<HashMap<String, ScanDirectoriesVisited>>,
     last_error: Mutex<HashMap<String, ErrorCode>>,
     worker_signal: Mutex<Option<mpsc::SyncSender<HostSignal>>>,
     #[cfg(windows)]
@@ -230,6 +246,7 @@ impl ScanConsoleHost {
             }),
             pending: Mutex::new(None),
             last_counters: Mutex::new(HashMap::new()),
+            live_directories: Mutex::new(HashMap::new()),
             last_error: Mutex::new(HashMap::new()),
             worker_signal: Mutex::new(None),
             #[cfg(windows)]
@@ -390,22 +407,63 @@ impl ScanConsoleHost {
     }
 
     pub(crate) fn counters_for(&self, root_id: &str) -> ScanProgressCounters {
-        self.last_counters
+        let counters = self
+            .last_counters
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(root_id)
             .copied()
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // A running scan reports its live directories-visited count; the
+        // recorded terminal counters remain the fallback for idle roots.
+        let live = self
+            .live_directories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(root_id)
+            .map(ScanDirectoriesVisited::load);
+        match live {
+            Some(directories_visited) => counters.with_directories_visited(directories_visited),
+            None => counters,
+        }
     }
 
-    fn record_counters(&self, root_id: &str, files_observed: Option<u64>) {
+    fn register_live_directories(
+        &self,
+        root_id: &str,
+        directories: ScanDirectoriesVisited,
+    ) -> LiveDirectoriesRegistration<'_> {
+        self.live_directories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(root_id.to_owned(), directories);
+        LiveDirectoriesRegistration {
+            host: self,
+            root_id: root_id.to_owned(),
+        }
+    }
+
+    fn clear_live_directories(&self, root_id: &str) {
+        self.live_directories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(root_id);
+    }
+
+    fn record_counters(
+        &self,
+        root_id: &str,
+        files_observed: Option<u64>,
+        directories_visited: Option<u64>,
+    ) {
         if let Some(files_observed) = files_observed {
             self.last_counters
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .insert(
                     root_id.to_owned(),
-                    ScanProgressCounters::with_files_observed(files_observed),
+                    ScanProgressCounters::with_files_observed(files_observed)
+                        .with_directories_visited(directories_visited.unwrap_or(0)),
                 );
         }
     }
@@ -727,7 +785,10 @@ impl ScanConsoleHost {
             return false;
         };
         let worker = self.clone_worker();
-        let execution = worker.execute_shared_with_finalizer(
+        let directories_visited = ScanDirectoriesVisited::new();
+        let _live_directories =
+            self.register_live_directories(&pending.root_id, directories_visited.clone());
+        let execution = worker.execute_shared_with_finalizer_and_directories_visited(
             database,
             pending.scan,
             port,
@@ -737,6 +798,7 @@ impl ScanConsoleHost {
             },
             self.clock.as_ref(),
             self,
+            &directories_visited,
         );
         // Short read for the fenced-state fallback only; every other status
         // maps without touching the database.
@@ -745,9 +807,11 @@ impl ScanConsoleHost {
             Err(_) => state_from_execution_fallback(&execution),
         };
         let files_observed = files_observed_from_execution(&execution);
+        let directories_visited = directories_visited_from_execution(&execution);
         let error = error_from_execution(&execution);
         self.clear_cancellation(&pending.job_id);
-        self.record_counters(&pending.root_id, files_observed);
+        drop(_live_directories);
+        self.record_counters(&pending.root_id, files_observed, directories_visited);
         self.record_error(&pending.root_id, error);
         self.emit_transition(&pending.root_id, state);
         true
@@ -924,6 +988,17 @@ fn files_observed_from_execution(execution: &ScanExecution) -> Option<u64> {
             .map(|publication| publication.location_count as u64),
         ScanExecutionStatus::Fenced => None,
         _ => Some(0),
+    }
+}
+
+/// Derive the reported directories-visited counter from one finished
+/// execution. `None` keeps the previous value (fenced runs change nothing);
+/// every other terminal status reports the count the enumerator actually
+/// visited before finishing, cancelling or failing.
+fn directories_visited_from_execution(execution: &ScanExecution) -> Option<u64> {
+    match execution.status {
+        ScanExecutionStatus::Fenced => None,
+        _ => Some(execution.directories_visited),
     }
 }
 
