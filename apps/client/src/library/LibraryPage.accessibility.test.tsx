@@ -4,8 +4,10 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 import type { ScanRoot } from "../platform/contracts";
+import { createFakeBoardAdapter } from "../board/fake";
 import { createFakeLibraryScanAdapter } from "./fake";
 import { LibraryPage } from "./LibraryPage";
+import { LibraryAdapterError } from "./contracts";
 import type { PublishedFileLocation } from "./contracts";
 
 const root: ScanRoot = {
@@ -197,8 +199,7 @@ describe("Librarypage accessibility", () => {
         ?.textContent,
     ).toContain("restart Fruitboard");
     expect(
-      view.container.querySelector('[role="alert"][aria-atomic="true"]')
-        ?.textContent,
+      view.container.querySelector(".library-scan-status-alert")?.textContent,
     ).toContain("scanning has stopped");
   });
 
@@ -214,8 +215,7 @@ describe("Librarypage accessibility", () => {
     const view = renderLibrary(adapter);
     await screen.findByRole("button", { name: "retry status" });
     expect(
-      view.container.querySelector('[role="alert"][aria-atomic="true"]')
-        ?.textContent,
+      view.container.querySelector(".library-scan-status-alert")?.textContent,
     ).toContain("scan status is unavailable");
   });
 
@@ -509,5 +509,191 @@ describe("Librarypage accessibility", () => {
     // The audit can release a queued follow-up read. Check its final ready view too.
     await screen.findByRole("heading", { name: "Accessible.flp" });
     await expectNoViolations(view.container);
+  });
+
+  it("announces an initial status failure once through the persistent panel alert", async () => {
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    adapter.setStatusError("unavailable");
+    const view = renderLibrary(adapter);
+    await screen.findByRole("button", { name: "retry status" });
+
+    const sentence =
+      "scan status is unavailable. committed library results are unchanged.";
+    const statusAlert = view.container.querySelector(
+      ".library-scan-status-alert",
+    );
+    expect(statusAlert?.textContent).toContain(sentence);
+    expect(screen.getAllByText(sentence)).toHaveLength(1);
+    expect(
+      view.container.querySelector(".library-scan-alert")?.textContent,
+    ).toBe("");
+  });
+
+  it("announces a status refresh failure once and clears the same region on recovery", async () => {
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    const view = renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Accessible.flp" });
+    const statusAlert = view.container.querySelector(
+      ".library-scan-status-alert",
+    );
+    expect(statusAlert).not.toBeNull();
+
+    adapter.setStatusError("unavailable");
+    act(() => adapter.setRootAvailability(root.id, "available"));
+    const sentence =
+      "scan status could not be refreshed. the last known status is shown.";
+    await waitFor(() => expect(screen.getAllByText(sentence)).toHaveLength(1));
+    expect(view.container.querySelector(".library-scan-status-alert")).toBe(
+      statusAlert,
+    );
+    expect(statusAlert?.textContent).toContain(sentence);
+    expect(
+      view.container.querySelector(".library-scan-alert")?.textContent,
+    ).toBe("");
+
+    adapter.setStatusError(null);
+    act(() => adapter.setRootAvailability(root.id, "available"));
+    await waitFor(() => expect(statusAlert?.textContent).toBe(""));
+  });
+
+  it("announces a page refresh failure once through its persistent inline region", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    const view = renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Accessible.flp" });
+
+    await user.click(
+      screen.getByRole("button", { name: "scan now Accessible Projects" }),
+    );
+    adapter.advanceRun(root.id);
+    adapter.setPageError("unavailable");
+    adapter.completeScan(root.id);
+
+    const sentence =
+      "the latest committed page could not be refreshed. previous results remain unchanged.";
+    await waitFor(() => expect(screen.getAllByText(sentence)).toHaveLength(1));
+    expect(
+      view.container.querySelector(".library-scan-alert")?.textContent,
+    ).not.toContain(sentence);
+  });
+
+  it("announces a stopped worker once", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    const adapter = {
+      ...fake,
+      getConsoleState: () =>
+        Promise.resolve({ enabled: true, runtimeAvailable: false }),
+    };
+    renderLibrary(adapter);
+    const scan = await screen.findByRole("button", {
+      name: "scan now Accessible Projects",
+    });
+    await waitFor(() =>
+      expect((scan as HTMLButtonElement).disabled).toBe(true),
+    );
+    const sentence =
+      "scanning has stopped in this session. restart Fruitboard to continue. your saved library results are still available.";
+    await waitFor(() => expect(screen.getAllByText(sentence)).toHaveLength(1));
+  });
+
+  it("announces an archive failure once through its persistent alert", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [{ ...record, projectFileId: "project-a11y" }],
+    });
+    const boardAdapter = {
+      ...createFakeBoardAdapter(),
+      setProjectArchived: () => Promise.reject(new Error("archive failed")),
+    };
+    render(
+      <MemoryRouter>
+        <LibraryPage adapter={adapter} boardAdapter={boardAdapter} />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { name: "Accessible.flp" });
+    await user.click(
+      screen.getByRole("button", { name: "Archive project Accessible.flp" }),
+    );
+    const sentence = "Could not archive the project. Try again.";
+    expect(await screen.findAllByText(sentence)).toHaveLength(1);
+  });
+
+  it("does not compose the stale-results banner into a status region", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Accessible.flp" });
+    await user.click(
+      screen.getByRole("button", { name: "scan now Accessible Projects" }),
+    );
+    adapter.advanceRun(root.id);
+    await user.click(
+      screen.getByRole("button", { name: "cancel scan Accessible Projects" }),
+    );
+    expect(
+      await screen.findByText("showing previous committed results"),
+    ).toBeTruthy();
+    for (const region of screen.getAllByRole("status")) {
+      expect(region.textContent).not.toContain(
+        "the current scan is not authoritative yet",
+      );
+    }
+    expect(
+      screen.getAllByText(/the current scan is not authoritative yet/),
+    ).toHaveLength(1);
+  });
+
+  it("announces scan action progress and failure once through the panel regions", async () => {
+    const fake = createFakeLibraryScanAdapter({
+      roots: [root],
+      files: [record],
+    });
+    let rejectScan!: (error: Error) => void;
+    const gate = new Promise<never>((_resolve, reject) => {
+      rejectScan = reject;
+    });
+    const adapter = { ...fake, scanNow: () => gate };
+    const view = renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Accessible.flp" });
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "scan now Accessible Projects" }),
+    );
+    const working = "queueing a scan for Accessible Projects…";
+    await waitFor(() => expect(screen.getAllByText(working)).toHaveLength(1));
+    expect(
+      view.container.querySelector(".library-scan-announcement")?.textContent,
+    ).toBe("");
+
+    await act(async () => {
+      rejectScan(new LibraryAdapterError("access_denied"));
+      await Promise.resolve();
+    });
+    const sentence =
+      "the folder could not be read. previous committed results were kept.";
+    expect(await screen.findAllByText(sentence)).toHaveLength(1);
+    const actionAlert = view.container.querySelector(
+      ".library-scan-action-alert",
+    );
+    expect(actionAlert?.textContent).toContain(sentence);
+    expect(
+      view.container.querySelector(".library-scan-alert")?.textContent,
+    ).toBe("");
   });
 });
