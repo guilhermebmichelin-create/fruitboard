@@ -889,16 +889,21 @@ describe("project details panel", () => {
     await user.click(
       screen.getByRole("button", { name: "project details Example.flp" }),
     );
-    await screen.findByText(/the project file is missing/);
+    const missingReason = await screen.findByText(
+      /the project file is missing/,
+    );
     expect(screen.getByText(/library record is kept/)).toBeTruthy();
     for (const name of [
       "open in FL Studio Example.flp",
       "open folder Example.flp",
     ]) {
-      expect(screen.getByRole("button", { name })).toHaveProperty(
-        "disabled",
-        true,
-      );
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveProperty("disabled", true);
+      expect(button.getAttribute("aria-describedby")).toBe(missingReason.id);
+      expect(
+        document.getElementById(button.getAttribute("aria-describedby") ?? "")
+          ?.textContent,
+      ).toContain("the project file is missing");
     }
     rerender(
       <ProjectDetailsPanel
@@ -907,10 +912,14 @@ describe("project details panel", () => {
         sourceEligible={false}
       />,
     );
-    await screen.findByText(/enabled scan root/);
-    expect(
-      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
-    ).toHaveProperty("disabled", true);
+    const ineligibleReason = await screen.findByText(/enabled scan root/);
+    const ineligibleButton = screen.getByRole("button", {
+      name: "open in FL Studio Example.flp",
+    });
+    expect(ineligibleButton).toHaveProperty("disabled", true);
+    expect(ineligibleButton.getAttribute("aria-describedby")).toBe(
+      ineligibleReason.id,
+    );
     expect(openInFlStudio).not.toHaveBeenCalled();
   });
 

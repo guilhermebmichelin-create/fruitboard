@@ -201,12 +201,7 @@ export function ProjectNoteHistoryPanel({
         ) ?? null);
 
   return (
-    <section
-      aria-label="note revision history"
-      className="note-history"
-      id={historyId}
-      tabIndex={-1}
-    >
+    <section className="note-history" id={historyId} tabIndex={-1}>
       <p aria-atomic="true" className="note-history__status" role="status">
         {state === "loading" ? "loading history…" : (statusMessage ?? "")}
       </p>

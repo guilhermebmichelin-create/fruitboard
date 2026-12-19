@@ -1337,11 +1337,15 @@ describe("ProjectDetailPage", () => {
     expect(screen.getByText("manual")).toBeTruthy();
     const historyToggle = screen.getByRole("button", { name: "note history" });
     expect(historyToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(historyToggle.getAttribute("aria-controls")).toBeNull();
     await user.click(historyToggle);
     expect(historyToggle.getAttribute("aria-expanded")).toBe("true");
     expect(
       await screen.findByText("showing 2 of 2 saved versions."),
     ).toBeTruthy();
+    const controlsId = historyToggle.getAttribute("aria-controls");
+    expect(controlsId).toBeTruthy();
+    expect(document.getElementById(controlsId!)).toBeTruthy();
     expect(
       screen.getByText(/revision 2 · saved 2023-11-14 · cleared · current/),
     ).toBeTruthy();

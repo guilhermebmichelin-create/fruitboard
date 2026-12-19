@@ -174,6 +174,9 @@ export function BoardPage({
   const scopeButton = useRef<HTMLButtonElement>(null);
   const { prepareFocus } = useFocusAfterCommit();
   const [notice, setNotice] = useState("");
+  const [scopeAnnounce, setScopeAnnounce] = useState<
+    "archived" | "active" | null
+  >(null);
   if (adapter === undefined) return <BoardDisabled />;
   return (
     <>
@@ -186,7 +189,9 @@ export function BoardPage({
         onClick={() => {
           if (archive.pending) return;
           setNotice("");
-          setArchived((current) => !current);
+          const nextArchived = !archived;
+          setScopeAnnounce(nextArchived ? "archived" : "active");
+          setArchived(nextArchived);
         }}
       >
         Archive
@@ -200,6 +205,7 @@ export function BoardPage({
         archived={archived}
         archivePending={archive.pending}
         key={String(archived)}
+        scopeAnnounce={scopeAnnounce}
         noteSearch={noteSearch}
         noteSearchDraft={noteSearchDraft}
         onNoteSearchChange={setNoteSearchDraft}
@@ -296,6 +302,7 @@ function ConnectedBoardPage({
   onArchive,
   onNoteSearchChange,
   onNoteSearchClear,
+  scopeAnnounce,
 }: {
   readonly adapter: BoardAdapter;
   readonly archived: boolean;
@@ -305,6 +312,7 @@ function ConnectedBoardPage({
   readonly onArchive: (project: BoardProject) => Promise<boolean>;
   readonly onNoteSearchChange: (value: string) => void;
   readonly onNoteSearchClear: () => void;
+  readonly scopeAnnounce: "archived" | "active" | null;
 }) {
   const shell = useShellSession();
   const shellSession = shell?.session ?? null;
@@ -358,6 +366,9 @@ function ConnectedBoardPage({
   const lastAppliedFilters = useRef<string | null>(null);
   const [filtersChanged, setFiltersChanged] = useState(false);
   const [filterAnnouncement, setFilterAnnouncement] = useState("");
+  const [scopeSettledPending, setScopeSettledPending] = useState(
+    scopeAnnounce !== null,
+  );
   const [actionError, setActionError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [movePending, setMovePending] = useState<ReadonlySet<string>>(
@@ -549,7 +560,7 @@ function ConnectedBoardPage({
     boardState.kind === "ready" ? boardState.data.totalProjects : 0;
   useEffect(() => {
     if (
-      (!filtersChanged && noteSearch === "") ||
+      (!filtersChanged && !scopeSettledPending && noteSearch === "") ||
       filterPending ||
       filterError ||
       boardState.kind !== "ready" ||
@@ -557,10 +568,25 @@ function ConnectedBoardPage({
     )
       return;
     const { matchedProjects, truncated, projects } = boardState.data;
-    const message = `${isFiltered ? `${matchedProjects} ${matchedProjects === 1 ? "match" : "matches"}.` : `filters cleared. showing ${totalProjects} ${totalProjects === 1 ? "project" : "projects"}.`}${truncated ? ` showing ${projects.length} listed ${projects.length === 1 ? "card" : "cards"}.` : ""}`;
-    const timer = window.setTimeout(() => setFilterAnnouncement(message), 300);
+    const scopeMessage = isFiltered
+      ? `${matchedProjects} ${matchedProjects === 1 ? "match" : "matches"}.`
+      : archived
+        ? `showing ${totalProjects} archived ${totalProjects === 1 ? "project" : "projects"}.`
+        : `showing ${totalProjects} ${totalProjects === 1 ? "project" : "projects"}.`;
+    const message = `${
+      scopeSettledPending
+        ? scopeMessage
+        : isFiltered
+          ? `${matchedProjects} ${matchedProjects === 1 ? "match" : "matches"}.`
+          : `filters cleared. showing ${totalProjects} ${totalProjects === 1 ? "project" : "projects"}.`
+    }${truncated ? ` showing ${projects.length} listed ${projects.length === 1 ? "card" : "cards"}.` : ""}`;
+    const timer = window.setTimeout(() => {
+      setFilterAnnouncement(message);
+      if (scopeSettledPending) setScopeSettledPending(false);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [
+    archived,
     boardState,
     filterError,
     filterPending,
@@ -568,6 +594,7 @@ function ConnectedBoardPage({
     filtersChanged,
     isFiltered,
     noteSearch,
+    scopeSettledPending,
     totalProjects,
   ]);
   const stageCounts = useMemo(() => {
@@ -4088,7 +4115,7 @@ function JournalHistoryView({
   };
 
   return (
-    <section aria-label="entry revision history" id={historyId}>
+    <section id={historyId}>
       <p aria-atomic="true" aria-live="polite" role="status">
         {state === "loading" ? "loading history…" : ""}
       </p>

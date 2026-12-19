@@ -1316,10 +1316,16 @@ export function ExportAssociationsPanel({
 
           {/* Changed/unavailable notices also render here when the target
               card left the Confirmed group (re-confirmation, history). */}
-          {playbackNotice !== null &&
-            !confirmed.some(
-              (item) => item.id === playbackNotice.associationId,
-            ) && <PlaybackNoticeText notice={playbackNotice} />}
+          <PlaybackNoticeText
+            notice={
+              playbackNotice !== null &&
+              !confirmed.some(
+                (item) => item.id === playbackNotice.associationId,
+              )
+                ? playbackNotice
+                : null
+            }
+          />
 
           {items.length === 0 && (
             <div
@@ -1463,9 +1469,13 @@ export function ExportAssociationsPanel({
                           </button>
                         </>
                       ))}
-                    {playbackNotice?.associationId === item.id && (
-                      <PlaybackNoticeText notice={playbackNotice} />
-                    )}
+                    <PlaybackNoticeText
+                      notice={
+                        playbackNotice?.associationId === item.id
+                          ? playbackNotice
+                          : null
+                      }
+                    />
                     {item.presence !== "present" && (
                       <button
                         aria-label={`Check again for ${channelLabel(item.exportDisplayFilename)} in this folder`}
@@ -1741,14 +1751,22 @@ export function ExportAssociationsPanel({
   );
 }
 
-function PlaybackNoticeText({ notice }: { readonly notice: PlaybackNotice }) {
-  if (notice.kind === "finished") {
-    return <p role="status">{PLAYBACK_NOTICE_COPY[notice.kind]}</p>;
-  }
+function PlaybackNoticeText({
+  notice,
+}: {
+  readonly notice: PlaybackNotice | null;
+}) {
   return (
-    <p className="library-inline-error" role="alert">
-      {PLAYBACK_NOTICE_COPY[notice.kind]}
-    </p>
+    <>
+      <p aria-atomic="true" role="status">
+        {notice?.kind === "finished" ? PLAYBACK_NOTICE_COPY.finished : ""}
+      </p>
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {notice !== null && notice.kind !== "finished"
+          ? PLAYBACK_NOTICE_COPY[notice.kind]
+          : ""}
+      </p>
+    </>
   );
 }
 

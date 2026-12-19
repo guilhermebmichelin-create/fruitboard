@@ -222,6 +222,79 @@ describe("installed plugin inventory", () => {
     expect(adapter.calls.inventoryGets.at(-1)).toEqual({ artifactId: item.id });
   });
 
+  it("keeps declared-class live regions mounted while loading resolves", async () => {
+    const item: InventoryArtifact = {
+      ...artifact(7),
+      classCount: 1,
+    };
+    const declared: InventoryClass = {
+      id: "class_1",
+      artifactId: item.id,
+      format: "vst3",
+      displayName: "Synthetic Class",
+      vendor: null,
+      version: null,
+      category: "Audio Module Class",
+      subCategories: [],
+      kind: "effect",
+      metadataSource: "resources",
+      inventoryVersion: 1,
+      normalizationVersion: 1,
+      sharedVst3Class: false,
+    };
+    const fake = createFakeLibraryScanAdapter({
+      inventoryArtifacts: [item],
+      inventoryClasses: [declared],
+    });
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const adapter = {
+      ...fake,
+      async getInstalledPlugins(
+        query: Parameters<NonNullable<typeof fake.getInstalledPlugins>>[0],
+      ) {
+        if (query.artifactId !== undefined) await gate;
+        return fake.getInstalledPlugins!(query);
+      },
+    };
+    const user = userEvent.setup();
+    render(<InstalledPluginsPanel adapter={adapter} />);
+    expect(await screen.findByText("Synthetic 007")).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", { name: "Show declared classes" }),
+    );
+    const loadingStatus = await screen.findByText(
+      "Loading declared classes...",
+    );
+    await act(async () => {
+      finish();
+      await gate;
+    });
+    expect(await screen.findByText("Synthetic Class")).toBeTruthy();
+    expect(document.contains(loadingStatus)).toBe(true);
+    expect(loadingStatus.textContent).toBe("");
+  });
+
+  it("announces a refresh through the status node mounted before it starts", async () => {
+    const adapter = createFakeLibraryScanAdapter();
+    const user = userEvent.setup();
+    render(<InstalledPluginsPanel adapter={adapter} />);
+    expect(await screen.findByText("Never refreshed")).toBeTruthy();
+
+    const mountedStatuses = new Set(screen.getAllByRole("status"));
+    await user.click(screen.getByRole("button", { name: "Refresh inventory" }));
+    const refreshing = await screen.findByText("Refreshing inventory...");
+    expect(mountedStatuses.has(refreshing)).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Cancel refresh" }));
+    await waitFor(() => expect(adapter.calls.inventoryCancels).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByText("Cancelling refresh...")).toBe(refreshing),
+    );
+  });
+
   it("ignores a late filter reply after a newer filter has loaded", async () => {
     const fake = createFakeLibraryScanAdapter({
       inventoryArtifacts: [artifact(0)],

@@ -185,8 +185,21 @@ function ConnectedBoardSettings({
         className="preferences-card settings-module preference-state"
       >
         <h2 id="board-stages-title">board stages</h2>
-        <p aria-live="polite" role="status">
+        <p
+          aria-atomic="true"
+          aria-live="polite"
+          key="board-stages-status"
+          role="status"
+        >
           loading your board stages…
+        </p>
+        <p
+          aria-atomic="true"
+          className="preference-message preference-message--error"
+          key="board-stages-alert"
+          role="alert"
+        >
+          {""}
         </p>
       </section>
     );
@@ -198,13 +211,27 @@ function ConnectedBoardSettings({
         aria-labelledby="board-stages-error-title"
         className="preferences-card settings-module preference-state preference-state--error"
       >
-        <div role="alert">
-          <h2 id="board-stages-error-title">board stages unavailable</h2>
-          <p>your board stages were not changed.</p>
-        </div>
+        <h2 id="board-stages-error-title">board stages unavailable</h2>
+        <p>your board stages were not changed.</p>
         <button className="preference-button" onClick={retry} type="button">
           try again
         </button>
+        <p
+          aria-atomic="true"
+          aria-live="polite"
+          key="board-stages-status"
+          role="status"
+        >
+          {""}
+        </p>
+        <p
+          aria-atomic="true"
+          className="preference-message preference-message--error"
+          key="board-stages-alert"
+          role="alert"
+        >
+          your board stages were not changed.
+        </p>
       </section>
     );
   }
@@ -726,6 +753,7 @@ function ConnectedBoardSettings({
         aria-atomic="true"
         aria-live="polite"
         className="preference-message"
+        key="board-stages-status"
         role="status"
       >
         {actionState.kind === "working"
@@ -737,6 +765,7 @@ function ConnectedBoardSettings({
       <p
         aria-atomic="true"
         className="preference-message preference-message--error"
+        key="board-stages-alert"
         role="alert"
       >
         {actionState.kind === "error" ? actionState.message : ""}

@@ -199,6 +199,7 @@ it("archives and restores a Board project across separate views", async () => {
 
   await user.click(scope);
   expect(scope.getAttribute("aria-pressed")).toBe("true");
+  expect(await screen.findByText("showing 1 archived project.")).toBeTruthy();
   await user.click(
     await screen.findByRole("button", {
       name: "Restore project Archive demo.flp",
@@ -207,6 +208,7 @@ it("archives and restores a Board project across separate views", async () => {
   await screen.findByRole("heading", { name: "No archived projects" });
   await user.click(scope);
   await screen.findByRole("heading", { name: "Archive demo.flp" });
+  expect(await screen.findByText("showing 1 project.")).toBeTruthy();
 });
 
 describe("board contracts", () => {
@@ -2011,6 +2013,15 @@ describe("BoardPage", () => {
       await within(noteSection).findByText("showing 3 of 3 saved versions."),
     ).toBeTruthy();
     expect(
+      screen.queryAllByRole("region", { name: "note revision history" }),
+    ).toHaveLength(0);
+    expect(
+      within(noteSection)
+        .getByText("showing 3 of 3 saved versions.")
+        .closest("section.note-history")
+        ?.getAttribute("aria-label"),
+    ).toBeNull();
+    expect(
       within(noteSection).getByText(
         /revision 3 · saved 2023-11-14 · cleared · current/,
       ),
@@ -2724,6 +2735,9 @@ describe("BoardPage", () => {
       }),
     );
     expect(await screen.findByText(/revision 1 ·/)).toBeTruthy();
+    expect(
+      screen.queryAllByRole("region", { name: "entry revision history" }),
+    ).toHaveLength(0);
     const removeRevisionOne = screen.getByRole("button", {
       name: "remove revision 1",
     });
