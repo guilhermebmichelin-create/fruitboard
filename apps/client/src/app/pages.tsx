@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { AlertTriangleIcon, FolderIcon, LibrarySpinesIcon } from "../icons";
 import { AppIcon } from "./AppIcon";
+import { BackupNow } from "./BackupNow";
 import { ScanRootsManager } from "./ScanRootsManager";
 import { StartupViewPreference } from "./StartupViewPreference";
 import type { PlatformPort } from "../platform/contracts";
@@ -72,6 +73,7 @@ export function PreferencesPage({
   return (
     <div className="content-stack preferences-page">
       <StartupViewPreference platform={platform} />
+      <BackupNow platform={platform} />
       <ScanRootsManager libraryAdapter={libraryAdapter} platform={platform} />
       <BoardSettings adapter={boardAdapter} />
     </div>

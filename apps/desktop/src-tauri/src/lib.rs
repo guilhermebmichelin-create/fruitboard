@@ -124,6 +124,44 @@ impl PreferencesService {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CreateBackupNowRequest {
+    schema_version: u64,
+}
+
+/// Only the finished backup file name crosses IPC. The native storage path
+/// stays in Rust, matching `Database::create_backup`'s contract that the
+/// location is not an IPC value, so no private directory can leak to the
+/// renderer through this response.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateBackupNowResponse {
+    backup_file_name: String,
+}
+
+struct BackupService {
+    database: Arc<Mutex<Database>>,
+}
+
+impl BackupService {
+    fn new(database: Arc<Mutex<Database>>) -> Self {
+        Self { database }
+    }
+
+    fn create_backup_now(&self) -> Result<CreateBackupNowResponse, AppError> {
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        let backup_path = database.create_backup().map_err(map_storage_error)?;
+        let backup_file_name = backup_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| name.ends_with(".backup.db") && !name.contains(['/', '\\']))
+            .ok_or_else(storage_failed)?
+            .to_owned();
+        Ok(CreateBackupNowResponse { backup_file_name })
+    }
+}
+
 struct ScanRootsService {
     database: Arc<Mutex<Database>>,
 }
@@ -275,6 +313,7 @@ fn roots_overlap(first: &str, second: &str) -> bool {
 struct NativeFoundation {
     commands: CommandRuntime,
     preferences: PreferencesService,
+    backup: BackupService,
     scan_roots: ScanRootsService,
     scan_console: ScanConsoleService,
     board: BoardService,
@@ -313,6 +352,7 @@ impl NativeFoundation {
         Ok(Self {
             commands: CommandRuntime::new(clock.clone(), ids, logs),
             preferences: PreferencesService::new(database.clone()),
+            backup: BackupService::new(database.clone()),
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
             board: BoardService::new(database.clone(), clock.clone()),
@@ -473,6 +513,28 @@ fn set_startup_view(
     state: tauri::State<'_, NativeFoundation>,
 ) -> CommandEnvelope<StartupViewPreference> {
     handle_set_startup_view(&state.commands, &state.preferences, request)
+}
+
+fn handle_create_backup_now(
+    commands: &CommandRuntime,
+    backup: &BackupService,
+    request: Option<Value>,
+) -> CommandEnvelope<CreateBackupNowResponse> {
+    commands.execute("create_backup_now", move || {
+        let request: CreateBackupNowRequest = decode_request(request)?;
+        if request.schema_version != COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        backup.create_backup_now()
+    })
+}
+
+#[tauri::command]
+fn create_backup_now(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<CreateBackupNowResponse> {
+    handle_create_backup_now(&state.commands, &state.backup, request)
 }
 
 #[derive(Deserialize)]
@@ -1500,6 +1562,7 @@ pub fn run() -> tauri::Result<()> {
             get_app_health,
             get_startup_view,
             set_startup_view,
+            create_backup_now,
             list_scan_roots,
             add_scan_root,
             remove_scan_root,
@@ -1616,6 +1679,12 @@ mod tests {
 
     fn test_preferences(directory: &TestDirectory) -> PreferencesService {
         PreferencesService::new(Arc::new(Mutex::new(
+            Database::open(directory.path()).expect("test database should open"),
+        )))
+    }
+
+    fn test_backup(directory: &TestDirectory) -> BackupService {
+        BackupService::new(Arc::new(Mutex::new(
             Database::open(directory.path()).expect("test database should open"),
         )))
     }
@@ -1841,6 +1910,114 @@ mod tests {
                 .startup_view,
             StartupView::Home
         );
+    }
+
+    #[test]
+    fn create_backup_now_command_creates_a_verified_restorable_backup() {
+        let directory = TestDirectory::new();
+        let backup = test_backup(&directory);
+        let (runtime, logs) = test_runtime();
+        let response = handle_create_backup_now(
+            &runtime,
+            &backup,
+            Some(json!({ "schemaVersion": COMMAND_SCHEMA_VERSION })),
+        );
+        let serialized = serde_json::to_value(response).expect("backup response should serialize");
+
+        assert_eq!(serialized["status"], "ok");
+        assert_eq!(
+            serialized["schemaVersion"].as_u64(),
+            Some(COMMAND_SCHEMA_VERSION)
+        );
+        assert_eq!(
+            serialized["correlationId"],
+            "correlation_00000000000000000000000000000001"
+        );
+        let backup_file_name = serialized["data"]["backupFileName"]
+            .as_str()
+            .expect("backup file name should be present");
+        assert!(backup_file_name.ends_with(".backup.db"));
+        assert!(!backup_file_name.contains(['/', '\\']));
+        // Only the file name crosses IPC; the native directory never does.
+        assert!(
+            !serialized
+                .to_string()
+                .contains(&directory.path().to_string_lossy().replace('\\', "\\\\"))
+        );
+        assert_eq!(logs.events()[0].operation, "create_backup_now");
+
+        let backup_path = directory
+            .path()
+            .join("storage/backups")
+            .join(backup_file_name);
+        assert!(backup_path.exists(), "finished backup should exist");
+        let pending_left: Vec<_> = fs::read_dir(directory.path().join("storage/backups"))
+            .expect("backups directory should exist")
+            .flatten()
+            .filter(|entry| entry.path().to_string_lossy().ends_with(".pending.db"))
+            .collect();
+        assert!(
+            pending_left.is_empty(),
+            "no pending backup may remain published"
+        );
+
+        let recovered_directory = TestDirectory::new();
+        let recovered = Database::recover_to(&backup_path, recovered_directory.path())
+            .expect("backup should restore into a fresh location");
+        assert_eq!(
+            recovered.startup_view().expect("recovered view"),
+            StartupView::Home
+        );
+        assert!(
+            backup_path.exists(),
+            "restore must preserve the backup file"
+        );
+    }
+
+    #[test]
+    fn malformed_backup_now_requests_fail_closed_without_creating_a_backup() {
+        let directory = TestDirectory::new();
+        let backup = test_backup(&directory);
+        let malformed = [
+            None,
+            Some(Value::Null),
+            Some(json!({})),
+            Some(json!({ "schemaVersion": 0 })),
+            Some(json!({
+                "schemaVersion": COMMAND_SCHEMA_VERSION,
+                "path": "C:\\Users\\producer\\private.flp",
+            })),
+        ];
+
+        for request in malformed {
+            let (runtime, logs) = test_runtime();
+            let response = handle_create_backup_now(&runtime, &backup, request);
+            let serialized =
+                serde_json::to_value(response).expect("invalid response should serialize");
+
+            assert_eq!(serialized["status"], "error");
+            assert_eq!(serialized["error"]["code"], "invalid_request");
+            assert!(!serialized.to_string().contains("private.flp"));
+            assert_eq!(logs.events()[0].operation, "create_backup_now");
+            assert_eq!(
+                logs.events()[0]
+                    .diagnostic
+                    .as_ref()
+                    .map(|diagnostic| diagnostic.as_str()),
+                Some("request_schema_validation_failed")
+            );
+        }
+
+        let backups_directory = directory.path().join("storage/backups");
+        if backups_directory.exists() {
+            assert_eq!(
+                fs::read_dir(&backups_directory)
+                    .expect("backups directory should list")
+                    .count(),
+                0,
+                "malformed requests must not create backups"
+            );
+        }
     }
 
     #[test]
