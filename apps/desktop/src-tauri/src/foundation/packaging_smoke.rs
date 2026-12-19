@@ -111,6 +111,7 @@ fn validated_output(output: Option<&OsStr>) -> Option<PathBuf> {
 struct StorageEvidence {
     startup_view_before: StartupView,
     startup_view_after: StartupView,
+    custom_stage_id: String,
 }
 
 #[derive(Serialize)]
@@ -337,42 +338,46 @@ fn write_json(path: &PathBuf, value: &impl Serialize) -> Result<(), &'static str
 pub(crate) fn schedule(
     app: AppHandle,
     request: SmokeRequest,
-    storage: Result<(StartupView, StartupView), &'static str>,
+    storage: Result<(StartupView, StartupView, String), &'static str>,
 ) {
     tauri::async_runtime::spawn_blocking(move || {
         let schedule_start = Instant::now();
         record_stage(&request.output, &schedule_start, STAGE_SCHEDULE_START);
-        let result = storage.and_then(|(startup_view_before, startup_view_after)| {
-            let (sidecar, mut timing) = sidecar_evidence(&app, &request.output, &schedule_start)?;
-            let parser =
-                parser_evidence(&request.output, request.mode == SmokeMode::ParserMissing)?;
-            #[cfg(feature = "analysis-jobs")]
-            let analysis = if request.mode == SmokeMode::ParserMissing {
-                None
-            } else {
-                Some(super::analysis_host::smoke_evidence(&app, &request.output)?)
-            };
-            timing.total_ms = schedule_start
-                .elapsed()
-                .as_millis()
-                .min(u128::from(u64::MAX)) as u64;
-            let evidence = SmokeEvidence {
-                schema_version: 1,
-                status: "ok",
-                storage: StorageEvidence {
-                    startup_view_before,
-                    startup_view_after,
-                },
-                sidecar,
-                parser,
+        let result = storage.and_then(
+            |(startup_view_before, startup_view_after, custom_stage_id)| {
+                let (sidecar, mut timing) =
+                    sidecar_evidence(&app, &request.output, &schedule_start)?;
+                let parser =
+                    parser_evidence(&request.output, request.mode == SmokeMode::ParserMissing)?;
                 #[cfg(feature = "analysis-jobs")]
-                analysis,
-                timing,
-            };
-            write_json(&request.output, &evidence)?;
-            record_stage(&request.output, &schedule_start, STAGE_EVIDENCE_WRITTEN);
-            Ok(())
-        });
+                let analysis = if request.mode == SmokeMode::ParserMissing {
+                    None
+                } else {
+                    Some(super::analysis_host::smoke_evidence(&app, &request.output)?)
+                };
+                timing.total_ms = schedule_start
+                    .elapsed()
+                    .as_millis()
+                    .min(u128::from(u64::MAX)) as u64;
+                let evidence = SmokeEvidence {
+                    schema_version: 1,
+                    status: "ok",
+                    storage: StorageEvidence {
+                        startup_view_before,
+                        startup_view_after,
+                        custom_stage_id,
+                    },
+                    sidecar,
+                    parser,
+                    #[cfg(feature = "analysis-jobs")]
+                    analysis,
+                    timing,
+                };
+                write_json(&request.output, &evidence)?;
+                record_stage(&request.output, &schedule_start, STAGE_EVIDENCE_WRITTEN);
+                Ok(())
+            },
+        );
 
         let exit_code = match result {
             Ok(()) => 0,
