@@ -1,0 +1,6 @@
+{
+  // Synthetic malformed sidecar: unterminated structure must map to the
+  // fixed malformed status with no partial class claims.
+  Name: 'Broken Qual',
+  Classes: [{ CID: 'BD58B550F9E5634E9D2EFF39EA0927B1', Category: 'Audio Module Class',
+}
