@@ -212,7 +212,6 @@ function ConnectedBoardSettings({
         className="preferences-card settings-module preference-state preference-state--error"
       >
         <h2 id="board-stages-error-title">board stages unavailable</h2>
-        <p>your board stages were not changed.</p>
         <button className="preference-button" onClick={retry} type="button">
           try again
         </button>

@@ -236,7 +236,12 @@ describe("BoardSettings", () => {
         name: "board stages unavailable",
       }),
     ).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("were not changed");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("were not changed");
+    expect(
+      screen.getAllByText("your board stages were not changed."),
+    ).toHaveLength(1);
+    expect(screen.getByText("your board stages were not changed.")).toBe(alert);
     expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
   });
 
@@ -266,6 +271,9 @@ describe("BoardSettings", () => {
     expect(status.textContent).toBe("");
     expect(screen.getByRole("alert")).toBe(alert);
     expect(alert.textContent).toContain("were not changed");
+    expect(
+      screen.getAllByText("your board stages were not changed."),
+    ).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "try again" }));
     expect(
