@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider } from "react-router/dom";
 import { describe, expect, it, vi } from "vitest";
@@ -357,6 +364,72 @@ describe("shell return state and navigation mapping", () => {
         .getByRole("link", { name: /^board / })
         .getAttribute("aria-current"),
     ).toBe("page");
+  });
+
+  it("does not re-announce the restored note-search count on Back", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne, alphaTwo],
+    });
+    const boardAdapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "file-1",
+          locationId: "loc-a1",
+          fileName: "Song A.flp",
+          relativePath: "Song A.flp",
+          stageId: "ws_idea",
+        }),
+        makeBoardProject({
+          projectFileId: "file-2",
+          locationId: "loc-a2",
+          fileName: "Other B.flp",
+          relativePath: "Other B.flp",
+          stageId: "ws_mix",
+        }),
+      ],
+      notes: {
+        "file-1": { title: "Verse ideas", body: "first draft" },
+      },
+    });
+    renderApp({ entry: "/board", libraryAdapter, boardAdapter });
+
+    await screen.findByRole("heading", { name: "Song A.flp" });
+    await screen.findByRole("heading", { name: "Other B.flp" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search notes" }), {
+      target: { value: "verse" },
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Other B.flp" })).toBeNull();
+    });
+    const filterStatus = screen.getByRole("status", {
+      name: "board filter results",
+    });
+    // Typing the note search mid-session still announces its match count.
+    await waitFor(() => expect(filterStatus.textContent).toContain("1 match."));
+    await user.click(screen.getByRole("link", { name: "open project" }));
+    await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
+
+    await user.click(screen.getByRole("button", { name: "back" }));
+
+    const restoredLink = await screen.findByRole("link", {
+      name: "open project",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(restoredLink));
+    expect(
+      screen.getByRole<HTMLInputElement>("searchbox", { name: "Search notes" })
+        .value,
+    ).toBe("verse");
+    // Focus restoration is the single announcement on return. Past the
+    // 300 ms settle debounce, the restored load must stay silent in the
+    // persistent filter-results status instead of repeating the count.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    });
+    expect(
+      screen.getByRole("status", { name: "board filter results" }).textContent,
+    ).toBe("");
   });
 
   it("falls back to Library for a direct Detail entry and reopens the selected location from the Project tab", async () => {
