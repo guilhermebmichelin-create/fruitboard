@@ -9,7 +9,10 @@ const css = readFileSync(resolve(here, "visual-treatment.css"), "utf8");
 // Replace only the transient pseudo-classes with test attributes. This lets
 // the selector engine evaluate hover and press together, without relying on
 // jsdom to synthesize pointer or keyboard pseudo-class state.
-function stateRules(element: HTMLElement): CSSStyleRule[] {
+function stateRules(
+  element: HTMLElement,
+  excludedMedia?: string,
+): CSSStyleRule[] {
   const sheet = document.createElement("style");
   sheet.textContent = css
     .replaceAll(":hover", "[data-test-hover]")
@@ -18,6 +21,13 @@ function stateRules(element: HTMLElement): CSSStyleRule[] {
   const rules: CSSStyleRule[] = [];
   function collect(list: CSSRuleList): void {
     for (const rule of Array.from(list)) {
+      if (
+        excludedMedia !== undefined &&
+        "media" in rule &&
+        (rule as CSSMediaRule).media.mediaText === excludedMedia
+      ) {
+        continue;
+      }
       if ("selectorText" in rule) {
         const styleRule = rule as CSSStyleRule;
         if (element.matches(styleRule.selectorText)) rules.push(styleRule);
@@ -35,6 +45,7 @@ function stateRules(element: HTMLElement): CSSStyleRule[] {
 function pseudoRules(
   element: HTMLElement,
   pseudo: "::before" | "::after",
+  excludedMedia?: string,
 ): CSSStyleRule[] {
   const sheet = document.createElement("style");
   sheet.textContent = css;
@@ -42,6 +53,13 @@ function pseudoRules(
   const rules: CSSStyleRule[] = [];
   function collect(list: CSSRuleList): void {
     for (const rule of Array.from(list)) {
+      if (
+        excludedMedia !== undefined &&
+        "media" in rule &&
+        (rule as CSSMediaRule).media.mediaText === excludedMedia
+      ) {
+        continue;
+      }
       if ("selectorText" in rule) {
         const styleRule = rule as CSSStyleRule;
         if (
@@ -66,6 +84,38 @@ function hasNoBorder(style: CSSStyleDeclaration): boolean {
     style.getPropertyValue("border-width") === "0px" ||
     ["0", "0px"].includes(style.getPropertyValue("border").toLowerCase())
   );
+}
+
+function hasPaintedBorderOrShadow(style: CSSStyleDeclaration): boolean {
+  const isZeroLength = (value: string) => /^0(?:\.0+)?(?:[a-z]+)?$/.test(value);
+  const borderLineProperty =
+    /^border(?:-(?:top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end))?(?:-(?:width|style))?$/;
+
+  for (let index = 0; index < style.length; index += 1) {
+    const property = style.item(index).toLowerCase();
+    const value = style.getPropertyValue(property).trim().toLowerCase();
+
+    if (property === "box-shadow" && value !== "none") return true;
+    if (!borderLineProperty.test(property)) continue;
+
+    if (property.endsWith("-width")) {
+      if (!value.split(/\s+/).every(isZeroLength)) return true;
+      continue;
+    }
+    if (property.endsWith("-style")) {
+      if (
+        !value.split(/\s+/).every((part) => ["none", "hidden"].includes(part))
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (["none", "hidden"].includes(value)) continue;
+    if (value.split(/\s+/).some(isZeroLength)) continue;
+    return true;
+  }
+
+  return false;
 }
 
 describe("action key states", () => {
@@ -142,14 +192,18 @@ describe("plugin action key fills", () => {
       container.append(button);
       document.body.append(container);
 
-      const buttonRules = stateRules(button);
+      // Forced-colors intentionally restore a visible system border.
+      const buttonRules = stateRules(button, "(forced-colors: active)");
+      const buttonFaceRule = buttonRules.find(
+        (rule) =>
+          rule.style.background === "none" &&
+          rule.style.getPropertyValue("--prism-face") !== "",
+      );
+      expect(buttonFaceRule).toBeDefined();
+      expect(buttonFaceRule && hasNoBorder(buttonFaceRule.style)).toBe(true);
+      expect(buttonFaceRule?.style.boxShadow).toBe("none");
       expect(
-        buttonRules.some(
-          (rule) =>
-            hasNoBorder(rule.style) &&
-            rule.style.background === "none" &&
-            rule.style.boxShadow === "none",
-        ),
+        buttonRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
       ).toBe(true);
       expect(
         buttonRules
@@ -158,24 +212,45 @@ describe("plugin action key fills", () => {
           .at(-1),
       ).toBe(face);
 
-      const beforeRules = pseudoRules(button, "::before");
+      const beforeRules = pseudoRules(
+        button,
+        "::before",
+        "(forced-colors: active)",
+      );
+      expect(
+        beforeRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
+      ).toBe(true);
+      const beforeFaceRule = beforeRules.find(
+        (rule) => rule.style.background === "var(--prism-face)",
+      );
+      expect(beforeFaceRule).toBeDefined();
+      expect(beforeFaceRule && hasNoBorder(beforeFaceRule.style)).toBe(true);
+      expect(beforeFaceRule?.style.boxShadow).toBe("none");
       expect(
         beforeRules.some(
           (rule) =>
-            hasNoBorder(rule.style) &&
             rule.style.background === "var(--prism-face)" &&
-            rule.style.boxShadow === "none" &&
             rule.style.clipPath.startsWith("polygon("),
         ),
       ).toBe(true);
 
-      const afterRules = pseudoRules(button, "::after");
+      const afterRules = pseudoRules(
+        button,
+        "::after",
+        "(forced-colors: active)",
+      );
+      expect(
+        afterRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
+      ).toBe(true);
+      const afterDepthRule = afterRules.find(
+        (rule) => rule.style.background === "var(--key-return)",
+      );
+      expect(afterDepthRule).toBeDefined();
+      expect(afterDepthRule && hasNoBorder(afterDepthRule.style)).toBe(true);
       expect(
         afterRules.some(
           (rule) =>
-            hasNoBorder(rule.style) &&
             rule.style.background === "var(--key-return)" &&
-            ["", "none"].includes(rule.style.boxShadow) &&
             rule.style.clipPath.includes("var(--key-depth)"),
         ),
       ).toBe(true);
