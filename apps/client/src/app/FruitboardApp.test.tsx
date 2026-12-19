@@ -439,16 +439,77 @@ describe("FruitboardApp", () => {
   it("contains native failures in a static connection frame with retry", async () => {
     renderApp("/", errorPlatform);
 
-    const alert = await screen.findByRole("alert", {
-      name: "desktop connection error",
+    expect(await screen.findByText("offline")).toBeTruthy();
+    const status = screen.getByRole("status", {
+      name: "desktop connection status",
     });
-    expect(alert).toHaveProperty(
-      "textContent",
-      expect.stringContaining("connection unavailable"),
+    expect(status.textContent).toContain("offline");
+    expect(
+      screen.getAllByRole("status", { name: "desktop connection status" }),
+    ).toHaveLength(1);
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    const panel = screen.getByRole("heading", {
+      level: 2,
+      name: "connection unavailable",
+    }).parentElement;
+    expect(panel?.querySelector(".projected-frame__corner")).toBeTruthy();
+    expect(panel?.textContent).toContain(
+      "Fruitboard could not reach the desktop service.",
     );
-    expect(alert.querySelector(".projected-frame__corner")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
-    expect(screen.getByText("offline")).toBeTruthy();
+    const tryAgain = screen.getByRole("button", { name: "try again" });
+    expect(tryAgain).toBeTruthy();
+    expect(panel?.contains(tryAgain)).toBe(true);
+  });
+
+  it("updates one persistent connection status node across loading, error, and retry without a duplicate alert", async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    const flakyPlatform: PlatformPort = {
+      ...readyPlatform,
+      getAppHealth: () => {
+        attempts += 1;
+        return attempts === 1
+          ? Promise.reject(new Error("native host unavailable"))
+          : Promise.resolve({
+              status: "ok",
+              runtime: "desktop",
+              version: "1.2.3-test",
+              mediaPlaybackAvailable: true,
+            });
+      },
+    };
+    renderApp("/", flakyPlatform);
+
+    const status = screen.getByRole("status", {
+      name: "desktop connection status",
+    });
+    expect(status.textContent).toContain("connecting");
+
+    expect(await screen.findByText("offline")).toBeTruthy();
+    expect(
+      screen.getByRole("status", { name: "desktop connection status" }),
+    ).toBe(status);
+    expect(status.textContent).toContain("offline");
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "connection unavailable" }),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "try again" }));
+
+    expect(await screen.findByText("connected")).toBeTruthy();
+    expect(
+      screen.getByRole("status", { name: "desktop connection status" }),
+    ).toBe(status);
+    expect(
+      screen.getAllByRole("status", { name: "desktop connection status" }),
+    ).toHaveLength(1);
+    expect(screen.getByText("v1.2.3-test")).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "connection unavailable" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "try again" })).toBeNull();
+    expect(attempts).toBe(2);
   });
 
   it("renders correct metadata for case-insensitive and trailing-slash routes", async () => {
