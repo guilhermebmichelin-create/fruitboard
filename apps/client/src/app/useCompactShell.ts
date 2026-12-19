@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 
 const COMPACT_QUERY = "(max-width: 47.999rem)";
 
@@ -11,7 +12,24 @@ function readCompactShell(): boolean {
 }
 
 export function useCompactShell(): boolean {
+  const location = useLocation();
   const [compact, setCompact] = useState(readCompactShell);
+  const scrollByLocation = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const shell = document.querySelector<HTMLElement>(".app-shell");
+    if (shell === null || !compact) return;
+    const scrollPositions = scrollByLocation.current;
+
+    shell.scrollTop = scrollPositions.get(location.key) ?? 0;
+    const saveScroll = () => scrollPositions.set(location.key, shell.scrollTop);
+    shell.addEventListener("scroll", saveScroll, { passive: true });
+
+    return () => {
+      shell.removeEventListener("scroll", saveScroll);
+      saveScroll();
+    };
+  }, [compact, location.key]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
