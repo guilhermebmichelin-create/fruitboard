@@ -52,52 +52,37 @@ type HealthState =
 function NativeConnection({ state }: { readonly state: HealthState }) {
   return (
     <div className="connection-panel" data-connection-state={state.kind}>
-      {state.kind === "loading" && (
-        <div
-          aria-label="desktop connection status"
-          aria-live="polite"
-          className="connection-status"
-          data-shell-state="loading"
-          role="status"
-        >
-          <span
-            aria-hidden="true"
-            className="connection-status__led connection-status__led--connecting"
-          />
-          <span>connecting...</span>
-        </div>
-      )}
-
-      {state.kind === "ready" && (
-        <div
-          aria-label="desktop connection status"
-          aria-live="polite"
-          className="connection-status"
-          role="status"
-        >
-          <span
-            aria-hidden="true"
-            className="connection-status__led connection-status__led--ready"
-          />
-          <span>connected</span>
-          <span className="connection-status__version">
-            v{state.health.version}
-          </span>
-        </div>
-      )}
-
-      {state.kind === "error" && (
-        <div
-          aria-label="desktop connection error"
-          aria-live="polite"
-          className="connection-status connection-status--error"
-          data-shell-state="error"
-          role="status"
-        >
+      <div
+        aria-atomic="true"
+        aria-label="desktop connection status"
+        aria-live="polite"
+        className={`connection-status${
+          state.kind === "error" ? " connection-status--error" : ""
+        }`}
+        data-shell-state={state.kind === "ready" ? undefined : state.kind}
+        role="status"
+      >
+        {state.kind === "error" ? (
           <AppIcon icon={AlertTriangleIcon} size="small" />
-          <span>offline</span>
-        </div>
-      )}
+        ) : (
+          <span
+            aria-hidden="true"
+            className={`connection-status__led connection-status__led--${
+              state.kind === "ready" ? "ready" : "connecting"
+            }`}
+          />
+        )}
+        {state.kind === "loading" && <span>connecting...</span>}
+        {state.kind === "ready" && (
+          <>
+            <span>connected</span>
+            <span className="connection-status__version">
+              v{state.health.version}
+            </span>
+          </>
+        )}
+        {state.kind === "error" && <span>offline</span>}
+      </div>
     </div>
   );
 }
@@ -607,11 +592,7 @@ export function FruitboardApp({
                   </div>
                   {healthState.kind === "error" && (
                     <div className="connection-frame">
-                      <div
-                        aria-label="desktop connection error"
-                        className="shell-state-frame connection-frame__panel projected-frame"
-                        role="alert"
-                      >
+                      <div className="shell-state-frame connection-frame__panel projected-frame">
                         <ProjectDetailCorner className="projected-frame__corner" />
                         <h2 id="connection-error-title">
                           connection unavailable
