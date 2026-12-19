@@ -525,13 +525,13 @@ function RefreshSummary({
   const latest = snapshot.latestRefresh;
   return (
     <div>
-      {snapshot.activeRefresh && (
-        <p role="status">
-          {snapshot.activeRefresh.cancellationRequested
+      <p aria-atomic="true" role="status">
+        {snapshot.activeRefresh === null
+          ? ""
+          : snapshot.activeRefresh.cancellationRequested
             ? "Cancelling refresh..."
             : "Refreshing inventory..."}
-        </p>
-      )}
+      </p>
       {latest === null ? (
         <p>Never refreshed</p>
       ) : (
@@ -696,56 +696,65 @@ function ClassList({
       if (current === epoch.current) setLoading(false);
     }
   }
-  if (error)
-    return (
-      <p role="status">
-        Declared classes could not be read. Close and reopen to try again.
-      </p>
-    );
-  if (!classes) return <p role="status">Loading declared classes...</p>;
   return (
     <>
-      <ul>
-        {classes.slice(0, visible).map((entry) => (
-          <li key={entry.id}>
-            {entry.displayName !== null && (
-              <strong>
-                <Text value={entry.displayName} />
-              </strong>
-            )}
-            <p>
-              Category: <Text value={entry.category} />
-            </p>
-            {entry.subCategories.map((category, index) => (
-              <p key={index}>
-                Subcategory: <Text value={category} />
-              </p>
+      <p aria-atomic="true" role="status">
+        {!error && classes === null
+          ? "Loading declared classes..."
+          : loading
+            ? "Loading more declared classes..."
+            : ""}
+      </p>
+      <p aria-atomic="true" className="library-inline-error" role="alert">
+        {error
+          ? "Declared classes could not be read. Close and reopen to try again."
+          : ""}
+      </p>
+      {!error && classes !== null && (
+        <>
+          <ul>
+            {classes.slice(0, visible).map((entry) => (
+              <li key={entry.id}>
+                {entry.displayName !== null && (
+                  <strong>
+                    <Text value={entry.displayName} />
+                  </strong>
+                )}
+                <p>
+                  Category: <Text value={entry.category} />
+                </p>
+                {entry.subCategories.map((category, index) => (
+                  <p key={index}>
+                    Subcategory: <Text value={category} />
+                  </p>
+                ))}
+                {entry.vendor !== null && (
+                  <p>
+                    Vendor: <Text value={entry.vendor} />
+                  </p>
+                )}
+                {entry.version !== null && (
+                  <p>
+                    Version: <Text value={entry.version} />
+                  </p>
+                )}
+                {entry.kind !== "unknown" && <p>Kind: {entry.kind}</p>}
+              </li>
             ))}
-            {entry.vendor !== null && (
-              <p>
-                Vendor: <Text value={entry.vendor} />
-              </p>
-            )}
-            {entry.version !== null && (
-              <p>
-                Version: <Text value={entry.version} />
-              </p>
-            )}
-            {entry.kind !== "unknown" && <p>Kind: {entry.kind}</p>}
-          </li>
-        ))}
-      </ul>
-      {(visible < classes.length || cursor !== null) && (
-        <button
-          className="library-button library-button--secondary"
-          type="button"
-          disabled={loading}
-          onClick={() => {
-            void more();
-          }}
-        >
-          Show more declared classes
-        </button>
+          </ul>
+          {(visible < classes.length || cursor !== null) && (
+            <button
+              className="library-button library-button--secondary"
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                void more();
+              }}
+            >
+              Show more declared classes
+            </button>
+          )}
+        </>
       )}
     </>
   );

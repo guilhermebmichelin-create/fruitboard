@@ -236,8 +236,52 @@ describe("BoardSettings", () => {
         name: "board stages unavailable",
       }),
     ).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("were not changed");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("were not changed");
+    expect(
+      screen.getAllByText("your board stages were not changed."),
+    ).toHaveLength(1);
+    expect(screen.getByText("your board stages were not changed.")).toBe(alert);
     expect(screen.getByRole("button", { name: "try again" })).toBeTruthy();
+  });
+
+  it("keeps the same live-region nodes across loading, error and ready states", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter();
+    let calls = 0;
+    const adapter: BoardAdapter = {
+      ...base,
+      getBoard: vi.fn(async (...args: Parameters<BoardAdapter["getBoard"]>) => {
+        calls += 1;
+        if (calls === 1) throw new LibraryAdapterError("internal");
+        return base.getBoard(...args);
+      }),
+    };
+    render(<BoardSettings adapter={adapter} />);
+
+    const status = await screen.findByText("loading your board stages…");
+    const alert = screen.getByRole("alert");
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "board stages unavailable",
+      }),
+    ).toBeTruthy();
+    expect(document.contains(status)).toBe(true);
+    expect(status.textContent).toBe("");
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(alert.textContent).toContain("were not changed");
+    expect(
+      screen.getAllByText("your board stages were not changed."),
+    ).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    expect(
+      await screen.findByRole("heading", { name: "board stages" }),
+    ).toBeTruthy();
+    expect(document.contains(status)).toBe(true);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(alert.textContent).toBe("");
   });
 
   it("reflects a rename on the board immediately", async () => {

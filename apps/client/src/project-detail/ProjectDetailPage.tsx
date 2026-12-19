@@ -1403,7 +1403,7 @@ function MetadataSection({
             {note !== null && !noteNeverSaved && (
               <div className="project-detail-note-history">
                 <button
-                  aria-controls={noteHistoryId}
+                  aria-controls={noteHistoryOpen ? noteHistoryId : undefined}
                   aria-expanded={noteHistoryOpen}
                   className="library-button library-button--secondary"
                   type="button"

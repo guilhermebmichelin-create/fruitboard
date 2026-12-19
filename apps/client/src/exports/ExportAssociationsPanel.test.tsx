@@ -1480,12 +1480,17 @@ describe("ExportAssociationsPanel", () => {
     const user = userEvent.setup();
     const { container } = renderPanel(adapter);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Play export Song.wav" }),
-    );
+    const playButton = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    const mountedAlerts = new Set(screen.getAllByRole("alert"));
+    await user.click(playButton);
     expect(
       await screen.findByText(/Playback is unavailable right now/),
     ).toBeTruthy();
+    const noticeAlert = screen.getByText(/Playback is unavailable right now/);
+    expect(noticeAlert.getAttribute("role")).toBe("alert");
+    expect(mountedAlerts.has(noticeAlert)).toBe(true);
     expect(container.querySelector("audio")).toBeNull();
     expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
     const playAgain = await screen.findByRole("button", {
@@ -1511,9 +1516,11 @@ describe("ExportAssociationsPanel", () => {
     const user = userEvent.setup();
     const { container } = renderPanel(adapter);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Play export Song.wav" }),
-    );
+    const playButton = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    const mountedStatuses = new Set(screen.getAllByRole("status"));
+    await user.click(playButton);
     const audio = await waitFor(() => {
       const element = container.querySelector("audio");
       expect(element).not.toBeNull();
@@ -1525,7 +1532,9 @@ describe("ExportAssociationsPanel", () => {
     pause.focus();
 
     fireEvent.ended(audio);
-    expect(await screen.findByText("Playback finished.")).toBeTruthy();
+    const finishedNotice = await screen.findByText("Playback finished.");
+    expect(finishedNotice).toBeTruthy();
+    expect(mountedStatuses.has(finishedNotice)).toBe(true);
     await waitFor(() => {
       expect(container.querySelector("audio")).toBeNull();
     });
