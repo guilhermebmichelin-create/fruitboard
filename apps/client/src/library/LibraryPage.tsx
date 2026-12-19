@@ -351,7 +351,6 @@ function ConnectedLibraryPage({
     kind: "loading",
   });
   const statusKind = useRef<StatusState["kind"]>("loading");
-  const statusErrorAnnounced = useRef<"initial" | "refresh" | null>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const [paginationNotice, setPaginationNotice] = useState<string | null>(null);
@@ -360,7 +359,6 @@ function ConnectedLibraryPage({
   const [scanAlert, setScanAlert] = useState("");
   const announcedStatuses = useRef<readonly ScanStatus[] | null>(null);
   const announcementRoot = useRef<string | null>(null);
-  const actionRootSelection = useRef<string | null>(null);
   const lastPageAnnouncement = useRef("");
   const [actionState, setActionState] = useState<ActionState>({ kind: "idle" });
   const mounted = useRef(true);
@@ -422,7 +420,6 @@ function ConnectedLibraryPage({
     "unknown" | "enabled" | "disabled"
   >("unknown");
   const [runtimeAvailable, setRuntimeAvailable] = useState(true);
-  const runtimeAvailableReference = useRef(true);
   const [subscriptionStateForAdapter, setSubscriptionStateForAdapter] =
     useState<{
       adapter: LibraryScanAdapter;
@@ -448,12 +445,6 @@ function ConnectedLibraryPage({
         if (!mounted.current || runtimeHealthRefresh.current !== refresh)
           return;
         setConsoleState(state.enabled ? "enabled" : "disabled");
-        if (!state.runtimeAvailable && runtimeAvailableReference.current) {
-          setScanAlert(
-            "scanning has stopped in this session. restart Fruitboard to continue. your saved library results are still available.",
-          );
-        }
-        runtimeAvailableReference.current = state.runtimeAvailable;
         setRuntimeAvailable(state.runtimeAvailable);
       } catch {
         // The saved Library page and last known scan health remain useful when
@@ -554,27 +545,10 @@ function ConnectedLibraryPage({
     }
   }, [statusState]);
 
+  // Action progress and failures render (and announce) only in the scan
+  // panel regions; the hidden regions carry scan transitions alone.
   const updateActionState = (next: ActionState) => {
     setActionState(next);
-    if (
-      next.kind === "idle" ||
-      actionRootSelection.current !== resolvedRootIdReference.current
-    )
-      return;
-    if (next.kind === "working") {
-      setScanAlert("");
-      setScanNotice(next.message);
-    } else {
-      setScanNotice("");
-      const root = lastKnownStatuses.current?.find(
-        (status) => status.root.id === next.rootId,
-      )?.root;
-      setScanAlert(
-        root
-          ? `${root.displayName} (${root.canonicalPath}): ${next.message}`
-          : next.message,
-      );
-    }
   };
 
   const hasNoRoots = statusState.kind === "ready" && statuses.length === 0;
@@ -951,7 +925,6 @@ function ConnectedLibraryPage({
           const previousStatuses = lastKnownStatuses.current;
           lastKnownStatuses.current = statuses;
           statusKind.current = "ready";
-          statusErrorAnnounced.current = null;
           setStatusState({ kind: "ready", statuses, refreshError: false });
           const selectedRootPublished = statuses.some((status) => {
             if (
@@ -970,17 +943,8 @@ function ConnectedLibraryPage({
           }
         } catch {
           if (!isCurrentRequest()) return;
-          const errorKind =
-            statusKind.current === "ready" ? "refresh" : "initial";
-          if (statusErrorAnnounced.current !== errorKind) {
-            setScanAlert(
-              errorKind === "initial"
-                ? "scan status is unavailable. committed library results are unchanged."
-                : "scan status could not be refreshed. the last known status is shown.",
-            );
-            statusErrorAnnounced.current = errorKind;
-          }
-          if (errorKind === "initial") statusKind.current = "error";
+          // The scan panel's persistent alert renders this failure once.
+          if (statusKind.current !== "ready") statusKind.current = "error";
           setStatusState((previous) =>
             previous.kind === "ready"
               ? { ...previous, refreshError: true }
@@ -1165,7 +1129,6 @@ function ConnectedLibraryPage({
       mounted.current && actionSequence.current === requestId;
     const rootId = status.root.id;
     const name = rootControlName(status, duplicateDisplayNames);
-    actionRootSelection.current = resolvedRootId;
     updateActionState({
       kind: "working",
       rootId,
@@ -1244,7 +1207,6 @@ function ConnectedLibraryPage({
     const restoreFocus = prepareFocus();
     const rootId = status.root.id;
     if (status.jobId === null) {
-      actionRootSelection.current = resolvedRootId;
       updateActionState({
         kind: "error",
         rootId,
@@ -1258,7 +1220,6 @@ function ConnectedLibraryPage({
     const isCurrentAction = () =>
       mounted.current && actionSequence.current === requestId;
     const name = rootControlName(status, duplicateDisplayNames);
-    actionRootSelection.current = resolvedRootId;
     updateActionState({
       kind: "working",
       rootId,
@@ -1642,13 +1603,7 @@ function ConnectedLibraryPage({
               ? "restart Fruitboard to resume scanning."
               : null;
   const unavailableRootDisabled = unavailableRootDisabledReason !== null;
-  // The stale-results banner mounts with its text, so its sentence is also
-  // composed into the persistent page announcement below.
-  const announcedPage = `${pageAnnouncement}${
-    staleResults && pageState.kind === "ready"
-      ? " showing previous committed results. the current scan is not authoritative yet."
-      : ""
-  }`;
+  const announcedPage = pageAnnouncement;
 
   return (
     <div
@@ -1671,27 +1626,26 @@ function ConnectedLibraryPage({
         className="library-visually-hidden library-scan-announcement"
         role="status"
       >
-        {scanNotice ||
-          (statusState.kind === "loading" ? "loading scan status…" : "")}
+        {scanNotice}
       </p>
       <p
         aria-atomic="true"
         className="library-visually-hidden library-scan-alert"
         role="alert"
       >
-        {scanAlert ||
-          archive.error ||
-          (pageState.kind === "ready" && pageState.refreshError
-            ? "the latest committed page could not be refreshed. previous results remain unchanged."
-            : "") ||
-          (statusState.kind === "error"
-            ? "scan status is unavailable. committed library results are unchanged."
-            : "") ||
-          (statusState.kind === "ready" && statusState.refreshError
-            ? "scan status could not be refreshed. the last known status is shown."
-            : "")}
+        {scanAlert}
       </p>
-      {archive.error !== null && <p>{archive.error}</p>}
+      <p
+        aria-atomic="true"
+        className={
+          archive.error === null
+            ? "library-visually-hidden"
+            : "library-inline-error"
+        }
+        role="alert"
+      >
+        {archive.error ?? ""}
+      </p>
       <section
         className="library-toolbar"
         aria-labelledby="library-content-title"
@@ -2083,12 +2037,19 @@ function ConnectedLibraryPage({
           : ""}
       </p>
 
-      {pageState.kind === "ready" && pageState.refreshError && (
-        <p className="library-inline-error">
-          the latest committed page could not be refreshed. previous results
-          remain unchanged.
-        </p>
-      )}
+      <p
+        aria-atomic="true"
+        className={
+          pageState.kind === "ready" && pageState.refreshError
+            ? "library-inline-error"
+            : "library-visually-hidden"
+        }
+        role="alert"
+      >
+        {pageState.kind === "ready" && pageState.refreshError
+          ? "the latest committed page could not be refreshed. previous results remain unchanged."
+          : ""}
+      </p>
 
       {pageState.kind === "ready" && staleResults && (
         <section
@@ -2459,7 +2420,6 @@ function ConnectedLibraryPage({
           }
           statusRequestSequence.current += 1;
           statusKind.current = "loading";
-          statusErrorAnnounced.current = null;
           setStatusState({ kind: "loading" });
           setStatusAttempt((attempt) => attempt + 1);
         }}
@@ -2737,6 +2697,21 @@ function ScanStatusPanel({
           (status) => status.root.id !== selectedRootId,
         )
       : [];
+  // One persistent alert carries each status failure sentence exactly once;
+  // the retry control below stays beside it without repeating the text.
+  const statusAlertText = [
+    !runtimeAvailable
+      ? "scanning has stopped in this session. restart Fruitboard to continue. your saved library results are still available."
+      : "",
+    statusState.kind === "error"
+      ? "scan status is unavailable. committed library results are unchanged."
+      : "",
+    statusState.kind === "ready" && statusState.refreshError
+      ? "scan status could not be refreshed. the last known status is shown."
+      : "",
+  ]
+    .filter((text) => text !== "")
+    .join(" ");
   return (
     <section
       aria-busy={statusState.kind === "loading"}
@@ -2752,12 +2727,17 @@ function ScanStatusPanel({
         <p>scan a folder to update its project list.</p>
       </div>
 
-      {!runtimeAvailable && (
-        <p className="library-inline-error">
-          scanning has stopped in this session. restart Fruitboard to continue.
-          your saved library results are still available.
-        </p>
-      )}
+      <p
+        aria-atomic="true"
+        className={`library-scan-status-alert ${
+          statusAlertText === ""
+            ? "library-visually-hidden"
+            : "library-inline-error"
+        }`}
+        role="alert"
+      >
+        {statusAlertText}
+      </p>
 
       <p
         aria-atomic="true"
@@ -2770,27 +2750,52 @@ function ScanStatusPanel({
           : ""}
       </p>
 
-      {actionState.kind === "working" && (
-        <p className="library-action-message">
-          <RefreshFrameIcon className="library-action-message__icon" />
-          {actionState.message}
-        </p>
-      )}
-      {actionState.kind === "error" && (
-        <p className="library-action-message library-action-message--error">
-          <AlertFrameIcon className="library-action-message__icon" />
-          {actionState.message}
-        </p>
-      )}
+      <p
+        aria-atomic="true"
+        className={
+          actionState.kind === "working"
+            ? "library-action-message"
+            : "library-visually-hidden"
+        }
+        role="status"
+      >
+        {actionState.kind === "working" && (
+          <>
+            <RefreshFrameIcon className="library-action-message__icon" />
+            {actionState.message}
+          </>
+        )}
+      </p>
+      <p
+        aria-atomic="true"
+        className={`library-scan-action-alert ${
+          actionState.kind === "error"
+            ? "library-action-message library-action-message--error"
+            : "library-visually-hidden"
+        }`}
+        role="alert"
+      >
+        {actionState.kind === "error" && (
+          <>
+            <AlertFrameIcon className="library-action-message__icon" />
+            {actionState.message}
+          </>
+        )}
+      </p>
 
-      {statusState.kind === "loading" && (
-        <p className="library-status-loading">loading scan status…</p>
-      )}
+      <p
+        aria-atomic="true"
+        className={
+          statusState.kind === "loading"
+            ? "library-status-loading"
+            : "library-visually-hidden"
+        }
+        role="status"
+      >
+        {statusState.kind === "loading" ? "loading scan status…" : ""}
+      </p>
       {statusState.kind === "error" && (
         <div className="library-status-error">
-          <p>
-            scan status is unavailable. committed library results are unchanged.
-          </p>
           <button
             className="library-button library-button--secondary"
             onClick={onRetryStatus}
@@ -2802,12 +2807,6 @@ function ScanStatusPanel({
       )}
       {statusState.kind === "ready" && (
         <>
-          {statusState.refreshError && (
-            <p className="library-inline-error">
-              scan status could not be refreshed. the last known status is
-              shown.
-            </p>
-          )}
           {statusState.statuses.length === 0 ? (
             <p className="library-status-empty">
               no scan roots are configured. add one in preferences before

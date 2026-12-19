@@ -665,9 +665,11 @@ describe("LibraryPage", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_000);
       });
-      expect(screen.getByRole("alert").textContent).toMatch(
-        /restart Fruitboard/,
-      );
+      expect(
+        screen
+          .getAllByRole("alert")
+          .some((alert) => /restart Fruitboard/.test(alert.textContent)),
+      ).toBe(true);
       expect(
         screen.getByRole("button", { name: /cancel scan Projects/ }),
       ).toHaveProperty("disabled", true);
