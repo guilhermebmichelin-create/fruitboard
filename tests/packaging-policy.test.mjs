@@ -141,11 +141,11 @@ test("default analysis stays independent of packaging smoke and retains baseline
   );
   assert.match(
     desktop.scripts["package:windows:analysis-smoke"],
-    /--no-default-features --features analysis-jobs,packaging-smoke/,
+    /--features analysis-jobs,packaging-smoke --bundles nsis -- --no-default-features/,
   );
   assert.match(
     desktop.scripts["package:windows:smoke"],
-    /--no-default-features --features scan-console,packaging-smoke/,
+    /--features scan-console,packaging-smoke --bundles nsis -- --no-default-features/,
   );
   assert.match(manifest, /^default = \["scan-console", "analysis-jobs"\]$/m);
   assert.match(manifest, /^packaging-smoke = \["dep:tauri-plugin-shell"\]$/m);
