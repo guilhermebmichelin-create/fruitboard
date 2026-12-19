@@ -314,6 +314,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     ]);
     for (const [name, value] of [
       ["nav-home", "#50daa0"],
+      ["nav-project", "#50daa0"],
       ["nav-releases", "#b7aaff"],
       ["nav-board", "#ff804d"],
       ["nav-library", "#8dbbff"],
