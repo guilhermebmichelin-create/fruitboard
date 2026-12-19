@@ -176,6 +176,13 @@ describe("StartupRouter", () => {
     });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(heading.getAttribute("aria-describedby")).toBe(
+      "startup-error-description",
+    );
+    expect(
+      document.getElementById("startup-error-description")?.textContent,
+    ).toContain("could not read your preferred page");
     expect(document.body.textContent).toContain(
       "your saved data was not changed",
     );
@@ -200,6 +207,10 @@ describe("StartupRouter", () => {
       name: "startup preference unavailable",
     });
     await waitFor(() => expect(document.activeElement).toBe(nextHeading));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(nextHeading.getAttribute("aria-describedby")).toBe(
+      "startup-error-description",
+    );
     expect(getStartupView).toHaveBeenCalledTimes(2);
   });
 });

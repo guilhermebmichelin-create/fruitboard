@@ -140,10 +140,15 @@ export function StartupRouter({
         >
           <ProjectDetailCorner className="projected-frame__corner" />
           <p className="eyebrow">startup preference</p>
-          <h1 id="startup-error-title" ref={errorHeadingRef} tabIndex={-1}>
+          <h1
+            aria-describedby="startup-error-description"
+            id="startup-error-title"
+            ref={errorHeadingRef}
+            tabIndex={-1}
+          >
             startup preference unavailable
           </h1>
-          <p>
+          <p id="startup-error-description">
             Fruitboard could not read your preferred page. your saved data was
             not changed.
           </p>
