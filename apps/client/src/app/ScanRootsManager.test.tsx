@@ -7,11 +7,21 @@ import {
   createFakePlatform,
   createFakePlatformWithPickedDirectory,
 } from "../platform/fake";
+import { createFakeLibraryScanAdapter } from "../library/fake";
 import { ScanRootsManager } from "./ScanRootsManager";
+
+function renderManager(
+  platform: PlatformPort,
+  libraryAdapter = createFakeLibraryScanAdapter(),
+) {
+  return render(
+    <ScanRootsManager libraryAdapter={libraryAdapter} platform={platform} />,
+  );
+}
 
 describe("ScanRootsManager", () => {
   it("shows an empty state with folder management copy", async () => {
-    render(<ScanRootsManager platform={createFakePlatform()} />);
+    renderManager(createFakePlatform());
 
     expect(
       await screen.findByRole("heading", { level: 2, name: "scan roots" }),
@@ -27,7 +37,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
@@ -40,7 +50,7 @@ describe("ScanRootsManager", () => {
   it("does not offer the unsupported Google Drive virtual drive add action", async () => {
     const platform = createFakePlatform();
     await platform.addScanRoot("My Drive", "G:\\My Drive", "driveVirtual");
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     expect(
       await screen.findByRole("button", { name: "add folder" }),
@@ -60,7 +70,7 @@ describe("ScanRootsManager", () => {
     const user = userEvent.setup();
     const platform = createFakePlatformWithPickedDirectory(null);
     const listScanRoots = vi.spyOn(platform, "listScanRoots");
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     await screen.findByRole("button", { name: "add folder" });
     const calls = listScanRoots.mock.calls.length;
@@ -78,7 +88,7 @@ describe("ScanRootsManager", () => {
     const addScanRoot = vi
       .spyOn(platform, "addScanRoot")
       .mockRejectedValue(conflict);
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
@@ -100,7 +110,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -131,7 +141,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     await screen.findByRole("button", { name: "add folder" });
     vi.spyOn(platform, "listScanRoots").mockRejectedValueOnce(
@@ -158,7 +168,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -193,7 +203,7 @@ describe("ScanRootsManager", () => {
       ...createFakePlatform(),
       listScanRoots,
     };
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     expect(
       (
@@ -233,7 +243,7 @@ describe("ScanRootsManager", () => {
     vi.spyOn(platform, "listScanRoots")
       .mockReturnValueOnce(first)
       .mockReturnValueOnce(second);
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     const status = screen.getByRole("status");
     const alert = screen.getByRole("alert");
     const card = status.closest("section");
@@ -276,7 +286,7 @@ describe("ScanRootsManager", () => {
   });
 
   it("onboards with honest copy that never claims scanning", async () => {
-    render(<ScanRootsManager platform={createFakePlatform()} />);
+    renderManager(createFakePlatform());
 
     expect(
       await screen.findByText(/open library to run its first scan/, {
@@ -291,7 +301,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
 
@@ -306,7 +316,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -334,7 +344,7 @@ describe("ScanRootsManager", () => {
     const updateScanRootDisplayName = vi
       .spyOn(platform, "updateScanRootDisplayName")
       .mockRejectedValue(new PlatformError("unavailable"));
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -367,7 +377,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -396,7 +406,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -430,7 +440,10 @@ describe("ScanRootsManager", () => {
     render(
       <>
         <button>Elsewhere</button>
-        <ScanRootsManager platform={platform} />
+        <ScanRootsManager
+          libraryAdapter={createFakeLibraryScanAdapter()}
+          platform={platform}
+        />
       </>,
     );
     await user.click(
@@ -456,7 +469,7 @@ describe("ScanRootsManager", () => {
     const second = "D:\\Archive\\Projects";
     await platform.addScanRoot("Projects", first);
     await platform.addScanRoot("Projects", second);
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     const firstRemove = await screen.findByRole("button", {
       name: `remove Projects (${first})`,
@@ -507,7 +520,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -541,7 +554,7 @@ describe("ScanRootsManager", () => {
     vi.spyOn(platform, "setScanRootEnabled").mockRejectedValue(
       new PlatformError("unavailable"),
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -573,7 +586,7 @@ describe("ScanRootsManager", () => {
     const setEnabled = vi
       .spyOn(platform, "setScanRootEnabled")
       .mockRejectedValue(new PlatformError("unavailable"));
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     const toggle = await screen.findByRole("checkbox", {
       name: "Projects enabled",
@@ -598,7 +611,7 @@ describe("ScanRootsManager", () => {
     const grant = vi
       .spyOn(platform, "grantScanRootMediaRead")
       .mockRejectedValue(new PlatformError("unavailable"));
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     const toggle = await screen.findByRole("checkbox", {
       name: "Projects audio playback allowed",
@@ -620,7 +633,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatformWithPickedDirectory(
       "C:\\Music\\Projects",
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await screen.findByRole("button", { name: "add folder" });
     await user.click(screen.getByRole("button", { name: "add folder" }));
     await screen.findByText("Projects");
@@ -654,7 +667,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatform();
     await platform.addScanRoot("Projects", "C:\\Music\\Projects");
     const update = vi.spyOn(platform, "updateScanRootDisplayName");
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     await user.click(
       await screen.findByRole("button", { name: "rename Projects" }),
     );
@@ -677,7 +690,7 @@ describe("ScanRootsManager", () => {
     const second = "D:\\Archive\\Projects";
     await platform.addScanRoot("Projects", first);
     await platform.addScanRoot("Projects", second);
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     for (const path of [first, second]) {
       expect(
         await screen.findByRole("button", {
@@ -715,7 +728,7 @@ describe("ScanRootsManager", () => {
     const platform = createFakePlatform();
     await platform.addScanRoot("Projects", "C:\\Music\\Projects");
     await platform.addScanRoot("Loops", "C:\\Music\\Loops");
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     expect(
       await screen.findByRole("button", { name: "remove Projects" }),
@@ -749,7 +762,7 @@ describe("ScanRootsManager", () => {
     vi.spyOn(platform, "pickScanRootDirectory").mockReturnValueOnce(
       pendingPicker,
     );
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     const addButton = await screen.findByRole("button", { name: "add folder" });
     await user.tab();
@@ -796,7 +809,7 @@ describe("ScanRootsManager", () => {
       mediaPlaybackAvailable: false,
     });
     const revoke = vi.spyOn(platform, "revokeScanRootMediaRead");
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     expect(
       await screen.findByText(
         "audio playback is unavailable in this version of Fruitboard.",
@@ -826,7 +839,7 @@ describe("ScanRootsManager", () => {
         version: "test",
         mediaPlaybackAvailable: true,
       });
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     expect(
       await screen.findByText(
         "audio playback availability could not be checked.",
@@ -846,11 +859,101 @@ describe("ScanRootsManager", () => {
     expect(screen.queryByText("private details")).toBeNull();
   });
 
+  it("explains unavailable scanning while preserving folder management", async () => {
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    const setEnabled = vi.spyOn(platform, "setScanRootEnabled");
+    renderManager(
+      platform,
+      createFakeLibraryScanAdapter({ consoleEnabled: false }),
+    );
+
+    expect(
+      await screen.findByText(
+        "scanning is not enabled in this version of Fruitboard.",
+      ),
+    ).toBeTruthy();
+    const enabled = screen.getByRole("checkbox", { name: "Projects enabled" });
+    expect(enabled).toHaveProperty("disabled", true);
+    expect(enabled).toHaveProperty("checked", true);
+    expect(enabled.getAttribute("aria-describedby")).toBe(
+      "scanning-availability",
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", {
+          name: "Projects audio playback allowed",
+        }),
+      ).toHaveProperty("disabled", false),
+    );
+    expect(screen.getByRole("button", { name: "add folder" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+    expect(setEnabled).not.toHaveBeenCalled();
+  });
+
+  it("retries an unknown scanning capability without changing a root", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    const libraryAdapter = createFakeLibraryScanAdapter();
+    vi.spyOn(libraryAdapter, "getConsoleState").mockRejectedValueOnce(
+      new Error("private details"),
+    );
+    const setEnabled = vi.spyOn(platform, "setScanRootEnabled");
+    renderManager(platform, libraryAdapter);
+
+    expect(
+      await screen.findByText("scanning availability could not be checked."),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Projects enabled" }),
+    ).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("button", { name: "try again" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", { name: "Projects enabled" }),
+      ).toHaveProperty("disabled", false),
+    );
+    expect(screen.queryByText("private details")).toBeNull();
+    expect(setEnabled).not.toHaveBeenCalled();
+  });
+
+  it("treats a missing library adapter as scanning not enabled", async () => {
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    render(<ScanRootsManager platform={platform} />);
+
+    expect(
+      await screen.findByText(
+        "scanning is not enabled in this version of Fruitboard.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Projects enabled" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("does not promise a first scan when scanning is unavailable", async () => {
+    renderManager(
+      createFakePlatform(),
+      createFakeLibraryScanAdapter({ consoleEnabled: false }),
+    );
+
+    expect(
+      await screen.findByText(
+        "no folders yet. scanning is not enabled in this version of Fruitboard.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/run its first scan/)).toBeNull();
+  });
+
   it("grants and revokes media-read authority explicitly by root", async () => {
     const user = userEvent.setup();
     const platform = createFakePlatform();
     await platform.addScanRoot("Projects", "C:\\Music\\Projects");
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
 
     const toggle = await screen.findByRole("checkbox", {
       name: "Projects audio playback allowed",
@@ -883,7 +986,7 @@ describe("ScanRootsManager", () => {
       finish = resolve;
     });
     vi.spyOn(platform, "pickScanRootDirectory").mockReturnValue(pending);
-    render(<ScanRootsManager platform={platform} />);
+    renderManager(platform);
     const button = await screen.findByRole("button", { name: "add folder" });
     const status = screen
       .getAllByRole("status")
@@ -932,7 +1035,10 @@ describe("ScanRootsManager", () => {
       render(
         <>
           <button>elsewhere</button>
-          <ScanRootsManager platform={platform} />
+          <ScanRootsManager
+            libraryAdapter={createFakeLibraryScanAdapter()}
+            platform={platform}
+          />
         </>,
       );
       const toggle = await screen.findByRole("checkbox", {
@@ -969,7 +1075,10 @@ describe("ScanRootsManager", () => {
     render(
       <>
         <button>elsewhere</button>
-        <ScanRootsManager platform={platform} />
+        <ScanRootsManager
+          libraryAdapter={createFakeLibraryScanAdapter()}
+          platform={platform}
+        />
       </>,
     );
     const toggle = await screen.findByRole("checkbox", {
