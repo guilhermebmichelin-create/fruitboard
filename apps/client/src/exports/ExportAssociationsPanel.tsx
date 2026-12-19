@@ -259,8 +259,7 @@ interface PlaybackNotice {
 
 /**
  * Fixed terminal copy (#507): no error text, path, token, or media metadata
- * may alter these strings. Announcements reuse the same closed copy with the
- * bounded display label prefixed.
+ * may alter these strings.
  */
 const PLAYBACK_NOTICE_COPY: Readonly<Record<PlaybackNoticeKind, string>> = {
   finished: "Playback finished.",
@@ -273,21 +272,6 @@ const PLAYBACK_NOTICE_COPY: Readonly<Record<PlaybackNoticeKind, string>> = {
   expired:
     "The playback session expired, so playback stopped. Press Play to start a fresh session.",
 };
-
-function playbackAnnouncement(kind: PlaybackNoticeKind, label: string): string {
-  switch (kind) {
-    case "finished":
-      return `${label} playback finished.`;
-    case "changed":
-      return `${label} playback stopped because the export changed or became unavailable. Review the latest state and re-confirm before playing again.`;
-    case "unavailable":
-      return `${label} playback is unavailable right now. Nothing was changed.`;
-    case "expired":
-      return `${label} playback session expired. Press Play to start a fresh session.`;
-    case "error":
-      return `${label} playback could not start or continue.`;
-  }
-}
 
 function mintFailureNoticeKind(error: unknown): PlaybackNoticeKind {
   const code = errorCode(error);
@@ -704,12 +688,13 @@ export function ExportAssociationsPanel({
       ) {
         return;
       }
-      const label = channelLabel(playback.target.exportDisplayFilename);
+      // The notice text announces the outcome once (status/alert); the
+      // polite announcement region must not repeat it with the label.
       endPlaybackSession(
         sessionId,
         playback.associationId,
         { associationId: playback.associationId, kind },
-        playbackAnnouncement(kind, label),
+        null,
       );
     },
     [endPlaybackSession, playback],
@@ -765,7 +750,6 @@ export function ExportAssociationsPanel({
   // media source is attached before this click handler runs.
   const playExport = async (item: ExportAssociationSummary) => {
     if (adapter === undefined) return;
-    const label = channelLabel(item.exportDisplayFilename);
     // Reserve click order before the first await (Dots 7758244589): a
     // newer Play click that lands while this click's teardown of the
     // previous session is still pending gets a newer sequence, and this
@@ -826,8 +810,9 @@ export function ExportAssociationsPanel({
       if (!mounted.current || sequence !== playbackSequence.current) return;
       setPlaybackWorkingId(null);
       const kind = mintFailureNoticeKind(error);
+      // The notice text announces the outcome once (status/alert); the
+      // polite announcement region must not repeat it with the label.
       setPlaybackNotice({ associationId: item.id, kind });
-      setAnnouncement(playbackAnnouncement(kind, label));
       request(
         () => buttonRefs.current.get(`${item.id}:play`) ?? focusHeading(),
         () => mounted.current && sequence === playbackSequence.current,

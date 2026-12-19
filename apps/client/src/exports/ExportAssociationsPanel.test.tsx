@@ -1491,6 +1491,9 @@ describe("ExportAssociationsPanel", () => {
     const noticeAlert = screen.getByText(/Playback is unavailable right now/);
     expect(noticeAlert.getAttribute("role")).toBe("alert");
     expect(mountedAlerts.has(noticeAlert)).toBe(true);
+    // Single announcement: the visible alert speaks the outcome; the
+    // visually hidden polite region must not repeat it with the label.
+    expect(screen.queryByText(/Song\.wav playback is unavailable/)).toBeNull();
     expect(container.querySelector("audio")).toBeNull();
     expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
     const playAgain = await screen.findByRole("button", {
@@ -1535,6 +1538,9 @@ describe("ExportAssociationsPanel", () => {
     const finishedNotice = await screen.findByText("Playback finished.");
     expect(finishedNotice).toBeTruthy();
     expect(mountedStatuses.has(finishedNotice)).toBe(true);
+    // Single announcement: the notice status speaks the outcome; the
+    // visually hidden polite region must not repeat it with the label.
+    expect(screen.queryByText(/Song\.wav playback finished/)).toBeNull();
     await waitFor(() => {
       expect(container.querySelector("audio")).toBeNull();
     });
@@ -1577,6 +1583,11 @@ describe("ExportAssociationsPanel", () => {
     expect(
       await screen.findByText(/Playback could not start or continue/),
     ).toBeTruthy();
+    // Single announcement: the visible alert speaks the outcome; the
+    // visually hidden polite region must not repeat it with the label.
+    expect(
+      screen.queryByText(/Song\.wav playback could not start or continue/),
+    ).toBeNull();
     await waitFor(() => {
       expect(container.querySelector("audio")).toBeNull();
     });
