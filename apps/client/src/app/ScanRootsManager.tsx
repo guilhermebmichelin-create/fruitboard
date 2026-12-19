@@ -150,6 +150,11 @@ export function ScanRootsManager({
 
   const scanningState = libraryAdapter === undefined ? "unavailable" : scanning;
 
+  const retryScanning = () => {
+    setScanning("loading");
+    setScanningAttempt((attempt) => attempt + 1);
+  };
+
   const retry = () => {
     setActionState({ kind: "idle" });
     setConfirmingRemoval(null);
@@ -371,10 +376,7 @@ export function ScanRootsManager({
               <button
                 className="preference-button preference-button--secondary"
                 type="button"
-                onClick={() => {
-                  setScanning("loading");
-                  setScanningAttempt((attempt) => attempt + 1);
-                }}
+                onClick={retryScanning}
               >
                 try again
               </button>
@@ -409,8 +411,19 @@ export function ScanRootsManager({
             <p className="preference-hint" role="status">
               {scanningState === "available" || scanningState === "loading"
                 ? "no folders yet. add one, then open library to run its first scan."
-                : "no folders yet. scanning is not enabled in this version of Fruitboard."}
+                : scanningState === "unavailable"
+                  ? "no folders yet. scanning is not enabled in this version of Fruitboard."
+                  : "no folders yet. scanning availability could not be checked."}
             </p>
+            {scanningState === "unknown" && (
+              <button
+                className="preference-button preference-button--secondary"
+                type="button"
+                onClick={retryScanning}
+              >
+                try again
+              </button>
+            )}
           </div>
         ) : (
           <ul className="scan-roots-list">

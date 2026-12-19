@@ -28,6 +28,12 @@ describe("ScanRootsManager", () => {
     ).toBeTruthy();
     expect(screen.getByText("No folders yet.", { exact: false }));
     expect(
+      await screen.findByText(
+        "no folders yet. add one, then open library to run its first scan.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "try again" })).toBeNull();
+    expect(
       screen.getByText(/keeps its files on disk/, { exact: false }),
     ).toBeTruthy();
   });
@@ -947,6 +953,36 @@ describe("ScanRootsManager", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/run its first scan/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "try again" })).toBeNull();
+  });
+
+  it("offers a re-check instead of claiming disabled when empty scanning is unchecked", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter();
+    vi.spyOn(libraryAdapter, "getConsoleState").mockRejectedValueOnce(
+      new Error("private details"),
+    );
+    renderManager(createFakePlatform(), libraryAdapter);
+
+    expect(
+      await screen.findByText(
+        "no folders yet. scanning availability could not be checked.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(/scanning is not enabled in this version/),
+    ).toBeNull();
+    expect(screen.queryByText(/run its first scan/)).toBeNull();
+    expect(screen.queryByText("private details")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "try again" }));
+
+    expect(
+      await screen.findByText(
+        "no folders yet. add one, then open library to run its first scan.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "try again" })).toBeNull();
   });
 
   it("grants and revokes media-read authority explicitly by root", async () => {
