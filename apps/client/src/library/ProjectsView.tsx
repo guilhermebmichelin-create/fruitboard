@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { displayBoardStageName } from "../board/contracts";
 import type {
@@ -127,7 +127,6 @@ export function ProjectsView({
 }) {
   const [refresh, setRefresh] = useState(0);
   const [loadedState, setState] = useState<State>({ kind: "loading" });
-  const refreshButton = useRef<HTMLButtonElement>(null);
   const [lastAvailable, setLastAvailable] = useState<{
     readonly identityKey: string;
     readonly details: AvailableDetails;
@@ -196,10 +195,6 @@ export function ProjectsView({
     sourceKey,
     identityKey,
   ]);
-  useEffect(() => {
-    if (state.kind === "error") refreshButton.current?.focus();
-  }, [state.kind]);
-
   const refreshDetails = () => {
     setState({ kind: "loading" });
     setRefresh((count) => count + 1);
@@ -358,7 +353,6 @@ export function ProjectsView({
           aria-label={`refresh details ${record.fileName}`}
           disabled={state.kind === "loading"}
           onClick={refreshDetails}
-          ref={refreshButton}
         >
           <RefreshFrameIcon className="library-button__icon" />
           refresh details
@@ -378,20 +372,36 @@ export function ProjectsView({
         </section>
       )}
 
-      {state.kind === "error" && (
-        <section
-          aria-labelledby="projects-error-title"
-          className="projects-state-panel projects-state-panel--error"
-        >
-          <AlertFrameIcon className="projects-state-panel__icon" />
-          <div role="alert">
-            <h2 id="projects-error-title">
-              project details could not be read safely
-            </h2>
-            <p>refresh details to try again.</p>
-          </div>
-        </section>
-      )}
+      <section
+        aria-atomic="true"
+        aria-labelledby={
+          state.kind === "error" ? "projects-error-title" : undefined
+        }
+        className={
+          state.kind === "error"
+            ? "projects-state-panel projects-state-panel--error"
+            : undefined
+        }
+        key="projects-load-error-alert"
+        role="alert"
+        style={
+          state.kind === "error"
+            ? undefined
+            : { position: "absolute", margin: 0 }
+        }
+      >
+        {state.kind === "error" && (
+          <>
+            <AlertFrameIcon className="projects-state-panel__icon" />
+            <div>
+              <h2 id="projects-error-title">
+                project details could not be read safely
+              </h2>
+              <p>refresh details to try again.</p>
+            </div>
+          </>
+        )}
+      </section>
 
       {state.kind === "ready" && projectsState === "offline" && (
         <section
