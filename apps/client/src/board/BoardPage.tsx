@@ -2368,8 +2368,7 @@ function BoardCard({
             </p>
           </div>
         </div>
-        <details className="board-card__editor">
-          <summary>edit project</summary>
+        <div className="board-card__editor">
           <label className="board-card__field" htmlFor={moveSelectId}>
             <span>
               move <bdi>{project.fileName}</bdi> to stage
@@ -2397,7 +2396,7 @@ function BoardCard({
             disabled={pending}
             onSaveProgress={onSaveProgress}
           />
-        </details>
+        </div>
         <ProjectTaskList adapter={adapter} project={project} />
         <TimelineSection
           reader={timelineReader}

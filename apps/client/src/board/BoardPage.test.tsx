@@ -3783,8 +3783,7 @@ describe("BoardPage", () => {
     expect(screen.getByText("100%")).toBeTruthy();
   });
 
-  it("keeps the move and progress editors behind an edit project disclosure", async () => {
-    const user = userEvent.setup();
+  it("shows the move and progress editors directly on the card", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [
         makeBoardProject({
@@ -3798,10 +3797,8 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Song A.flp" });
     expect(
-      screen.getByText("edit project", { selector: "summary" }),
-    ).toBeTruthy();
-    // The native disclosure keeps both editors keyboard reachable.
-    await user.click(screen.getByText("edit project", { selector: "summary" }));
+      screen.queryByText("edit project", { selector: "summary" }),
+    ).toBeNull();
     const move = await screen.findByLabelText("move Song A.flp to stage");
     expect(move).toBeTruthy();
     expect(
