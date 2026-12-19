@@ -1110,6 +1110,8 @@ describe("BoardPage", () => {
       .getByRole("heading", { name: "Song A.flp" })
       .closest("li");
     expect(sourceCard).not.toBeNull();
+    expect(sourceCard?.getAttribute("draggable")).toBe("true");
+    expect(screen.getByLabelText("move Song A.flp to stage")).toBeTruthy();
     const getData = vi.fn(() => "song-a");
     fireEvent.dragStart(sourceCard as HTMLElement, {
       dataTransfer: {

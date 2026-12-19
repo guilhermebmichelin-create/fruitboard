@@ -476,6 +476,21 @@ test("desktop shell loads only local build and development content", () => {
   assert.deepEqual(config.bundle.icon, ["icons/icon.ico"]);
 });
 
+test("desktop windows leave HTML5 drag-and-drop enabled for the Board", () => {
+  for (const path of [
+    "apps/desktop/src-tauri/tauri.conf.json",
+    "apps/desktop/src-tauri/tauri.package.conf.json",
+  ]) {
+    const config = JSON.parse(readRootFile(path));
+    assert.ok(config.app.windows.length > 0, path);
+    for (const windowConfig of config.app.windows) {
+      // Tauri's native webview drag-drop handler replaces WebView2's handler
+      // on Windows, which blocks HTML5 drag-and-drop used by Board cards.
+      assert.equal(windowConfig.dragDropEnabled, false, path);
+    }
+  }
+});
+
 test("shared client modules do not import Tauri APIs", () => {
   const sharedFiles = [
     "apps/client/src/app/AppIcon.tsx",

@@ -17,7 +17,8 @@
         "label": "main",
         "title": "Fruitboard",
         "width": 900,
-        "height": 600
+        "height": 600,
+        "dragDropEnabled": false
       }
     ],
     "security": {
