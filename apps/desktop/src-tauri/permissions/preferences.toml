@@ -9,3 +9,8 @@ commands.allow = ["get_startup_view"]
 identifier = "allow-set-startup-view"
 description = "Allows the local main window to save one validated startup route preference."
 commands.allow = ["set_startup_view"]
+
+[[permission]]
+identifier = "allow-create-backup-now"
+description = "Allows the local main window to create one verified database backup in app-data storage."
+commands.allow = ["create_backup_now"]

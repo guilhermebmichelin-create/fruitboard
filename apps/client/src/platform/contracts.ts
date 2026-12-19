@@ -30,6 +30,14 @@ export interface StartupViewPreference {
   readonly startupView: StartupView;
 }
 
+/**
+ * Result of a manual backup. Only the finished file name crosses IPC; the
+ * native storage directory stays in Rust and is never shown to the user.
+ */
+export interface BackupNowResult {
+  readonly backupFileName: string;
+}
+
 export type ScanRootAvailability = "available" | "unavailable" | "unknown";
 export type ScanRootMode = "localNtfs" | "driveVirtual";
 
@@ -59,6 +67,7 @@ export interface PlatformPort {
   getAppHealth(): Promise<AppHealth>;
   getStartupView(): Promise<StartupViewPreference>;
   setStartupView(startupView: StartupView): Promise<StartupViewPreference>;
+  createBackupNow(): Promise<BackupNowResult>;
   pickScanRootDirectory(): Promise<string | null>;
   listScanRoots(): Promise<readonly ScanRoot[]>;
   addScanRoot(
@@ -196,6 +205,22 @@ export function parseStartupViewPreference(
   }
 
   return { startupView: value["startupView"] as StartupView };
+}
+
+const backupFileNamePattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.backup\.db$/;
+
+export function parseBackupNowResult(value: unknown): BackupNowResult {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 1 ||
+    typeof value["backupFileName"] !== "string" ||
+    !backupFileNamePattern.test(value["backupFileName"])
+  ) {
+    throw new Error("The platform returned an invalid backup result.");
+  }
+
+  return { backupFileName: value["backupFileName"] };
 }
 
 const scanRootAvailabilities = new Set<ScanRootAvailability>([

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  CREATE_BACKUP_NOW_ARGUMENTS,
+  CREATE_BACKUP_NOW_COMMAND,
   createSetStartupViewArguments,
   createTauriPlatform,
   GET_APP_HEALTH_ARGUMENTS,
@@ -100,6 +102,55 @@ describe("createTauriPlatform", () => {
       SET_STARTUP_VIEW_COMMAND,
       createSetStartupViewArguments("library"),
     );
+  });
+
+  it("creates a backup with exact typed arguments and returns only the file name", async () => {
+    const invokeCommand = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: {
+        backupFileName: "00000000-0000-7000-8000-000000000001.backup.db",
+      },
+    });
+    const platform = createTauriPlatform(invokeCommand);
+
+    await expect(platform.createBackupNow()).resolves.toEqual({
+      backupFileName: "00000000-0000-7000-8000-000000000001.backup.db",
+    });
+    expect(invokeCommand).toHaveBeenCalledExactlyOnceWith(
+      CREATE_BACKUP_NOW_COMMAND,
+      CREATE_BACKUP_NOW_ARGUMENTS,
+    );
+    expect(CREATE_BACKUP_NOW_COMMAND).toBe("create_backup_now");
+  });
+
+  it("rejects malformed backup results, including path-bearing ones", async () => {
+    for (const data of [
+      {
+        backupFileName: "00000000-0000-7000-8000-000000000001.backup.db",
+        extra: true,
+      },
+      { backupFileName: "C:\\Users\\producer\\storage\\x.backup.db" },
+      { backupFileName: "storage/backups/x.backup.db" },
+      { backupFileName: "x.pending.db" },
+      { backupFileName: 42 },
+      {},
+    ]) {
+      const platform = createTauriPlatform(
+        vi.fn().mockResolvedValue({
+          status: "ok",
+          schemaVersion: 1,
+          correlationId,
+          data,
+        }),
+      );
+
+      await expect(platform.createBackupNow()).rejects.toMatchObject({
+        code: "internal",
+        message: "Fruitboard could not complete the request.",
+      });
+    }
   });
 
   it("rejects invalid startup-view input before invoking native code", async () => {

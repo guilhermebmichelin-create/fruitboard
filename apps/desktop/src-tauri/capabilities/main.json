@@ -8,6 +8,7 @@
     "allow-get-app-health",
     "allow-get-startup-view",
     "allow-set-startup-view",
+    "allow-create-backup-now",
     "allow-list-scan-roots",
     "allow-add-scan-root",
     "allow-remove-scan-root",

@@ -145,6 +145,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-get-app-health",
     "allow-get-startup-view",
     "allow-set-startup-view",
+    "allow-create-backup-now",
     "allow-list-scan-roots",
     "allow-add-scan-root",
     "allow-remove-scan-root",
@@ -228,6 +229,10 @@ test("desktop capability exposes only the allowed local main-window commands", (
   assert.match(
     preferencesPermission,
     /commands\.allow = \["set_startup_view"\]/,
+  );
+  assert.match(
+    preferencesPermission,
+    /commands\.allow = \["create_backup_now"\]/,
   );
   for (const command of [
     "list_scan_roots",

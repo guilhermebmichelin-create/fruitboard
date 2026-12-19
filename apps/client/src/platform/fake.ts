@@ -22,6 +22,7 @@ export function createFakePlatform(
   let startupView = initialStartupView;
   let scanRoots: ScanRoot[] = [];
   let sequence = 0;
+  let backupSequence = 0;
 
   return {
     getAppHealth() {
@@ -33,6 +34,13 @@ export function createFakePlatform(
     setStartupView(nextStartupView) {
       startupView = nextStartupView;
       return Promise.resolve({ startupView });
+    },
+    createBackupNow() {
+      backupSequence += 1;
+      const suffix = backupSequence.toString(16).padStart(12, "0");
+      return Promise.resolve({
+        backupFileName: `00000000-0000-7000-8000-${suffix}.backup.db`,
+      });
     },
     pickScanRootDirectory() {
       return Promise.resolve(null);
@@ -131,6 +139,9 @@ export function createFakePlatformWithPickedDirectory(
   };
 }
 
+// The stub sets below also carry `createBackupNow` so test-local
+// `PlatformPort` literals built by spreading them stay exhaustive without
+// each screen test having to stub the backup action individually.
 type ScanRootMethods = Pick<
   PlatformPort,
   | "pickScanRootDirectory"
@@ -141,6 +152,7 @@ type ScanRootMethods = Pick<
   | "setScanRootEnabled"
   | "grantScanRootMediaRead"
   | "revokeScanRootMediaRead"
+  | "createBackupNow"
 >;
 
 // Shared stubs for test platforms that only exercise other slices. The
@@ -155,6 +167,7 @@ export const pendingScanRootMethods: ScanRootMethods = {
   setScanRootEnabled: () => new Promise<ScanRoot>(() => undefined),
   grantScanRootMediaRead: () => new Promise<never>(() => undefined),
   revokeScanRootMediaRead: () => new Promise<never>(() => undefined),
+  createBackupNow: () => new Promise<never>(() => undefined),
 };
 
 export const failingScanRootMethods = (error: Error): ScanRootMethods => ({
@@ -166,6 +179,7 @@ export const failingScanRootMethods = (error: Error): ScanRootMethods => ({
   setScanRootEnabled: () => Promise.reject(error),
   grantScanRootMediaRead: () => Promise.reject(error),
   revokeScanRootMediaRead: () => Promise.reject(error),
+  createBackupNow: () => Promise.reject(error),
 });
 
 export function createFailingPlatform(
@@ -179,6 +193,9 @@ export function createFailingPlatform(
       return Promise.reject(new PlatformError(code));
     },
     setStartupView() {
+      return Promise.reject(new PlatformError(code));
+    },
+    createBackupNow() {
       return Promise.reject(new PlatformError(code));
     },
     pickScanRootDirectory() {

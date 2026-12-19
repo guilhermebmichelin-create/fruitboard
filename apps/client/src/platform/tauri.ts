@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   NATIVE_COMMAND_SCHEMA_VERSION,
   parseAppHealth,
+  parseBackupNowResult,
   parseMediaReadGrant,
   parseScanRoot,
   parseScanRootList,
@@ -36,6 +37,7 @@ export const GET_STARTUP_VIEW_ARGUMENTS = Object.freeze({
   request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
 });
 export const SET_STARTUP_VIEW_COMMAND = "set_startup_view";
+export const CREATE_BACKUP_NOW_COMMAND = "create_backup_now";
 export const PICK_SCAN_ROOT_COMMAND = "pick_scan_root";
 export const LIST_SCAN_ROOTS_COMMAND = "list_scan_roots";
 export const ADD_SCAN_ROOT_COMMAND = "add_scan_root";
@@ -107,6 +109,10 @@ export const createScanRootMediaGrantArguments = (scanRootId: string) =>
       scanRootId,
     }),
   });
+
+export const CREATE_BACKUP_NOW_ARGUMENTS = Object.freeze({
+  request: Object.freeze({ schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION }),
+});
 
 export const createSetStartupViewArguments = (startupView: StartupView) =>
   Object.freeze({
@@ -254,6 +260,13 @@ export function createTauriPlatform(
         throw new PlatformError("internal");
       }
       return preference;
+    },
+    async createBackupNow() {
+      return execute(
+        CREATE_BACKUP_NOW_COMMAND,
+        CREATE_BACKUP_NOW_ARGUMENTS,
+        parseBackupNowResult,
+      );
     },
     async pickScanRootDirectory() {
       const selection = await execute(
