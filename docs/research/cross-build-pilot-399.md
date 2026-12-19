@@ -11,8 +11,9 @@ PR396 promotes the independently qualified ordinary-note pilot values and PR398
 records the installed workflow and narrow enlarged-text correction. Those
 changes are merged. Their [installed review](../review/installed-notes-397/README.md)
 passes seventeen cases on its recorded source; 437 client tests passed. The
-default desktop still does not activate automatic parsing. These deliveries do
-not complete the parser or accept Phase 3.
+default desktop did not activate automatic parsing at this baseline. Gui later
+approved default activation on 2026-12-19; this does not complete the parser or
+accept Phase 3. See the [owner decision](../review/owner-decisions-20261219.md).
 
 The parser covers selected saved facts in three exact builds: 24.1.0.4225,
 25.1.3.4922 and 26.1.0.5530. Per-field restrictions remain in the

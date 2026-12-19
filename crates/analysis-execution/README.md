@@ -1,8 +1,8 @@
 # Native analysis execution
 
 Issue #238 connects durable native file observations to the supervised Rust
-parser and immutable validated metadata storage. The desktop's explicit
-`analysis-jobs` development feature enables it; the default desktop does not.
+parser and immutable validated metadata storage. The desktop's default
+`analysis-jobs` feature enables this background worker.
 There is no renderer queue, parser selection, filesystem authority, or new IPC.
 
 ## Bounds and authority

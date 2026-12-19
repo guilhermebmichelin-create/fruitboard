@@ -7,11 +7,10 @@ rust-version.workspace = true
 publish = false
 
 [features]
-default = ["scan-console"]
+default = ["scan-console", "analysis-jobs"]
 packaging-smoke = ["dep:tauri-plugin-shell"]
-# Explicit development composition; default builds still read no FLP contents.
-# Independent of packaging-smoke: enable both explicitly for the installed
-# analysis smoke lane.
+# Background parser composition. Independent of packaging-smoke: the installed
+# analysis smoke lane explicitly enables both features.
 analysis-jobs = ["scan-console", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
 # Phase 7 metadata-only export enumeration commands. Default builds expose the
 # commands as fixed unavailable/disabled envelopes without enabling the desktop
