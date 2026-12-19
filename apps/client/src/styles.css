@@ -6356,15 +6356,13 @@
   }
 
   @media (min-width: 48rem) {
-    .index-tab__subtitle,
-    .index-tab__reason {
+    .index-tab__subtitle {
       white-space: nowrap;
     }
 
     .index-tab--disabled .index-tab__reason {
       min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
     }
   }
 

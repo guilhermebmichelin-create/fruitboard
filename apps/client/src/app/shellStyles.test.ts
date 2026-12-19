@@ -470,9 +470,9 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
         expect(card.columnGap).toBe("8px");
 
         const reason = view.computed(".index-tab--disabled .index-tab__reason");
-        expect(reason.whiteSpace).toBe("nowrap");
-        expect(reason.overflowX).toBe("hidden");
-        expect(reason.textOverflow).toBe("ellipsis");
+        expect(reason.whiteSpace).toBe("normal");
+        expect(reason.overflowX).toBe("visible");
+        expect(reason.textOverflow).toBe("clip");
       } finally {
         view.dispose();
       }
