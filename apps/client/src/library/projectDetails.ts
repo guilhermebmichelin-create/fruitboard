@@ -366,7 +366,6 @@ export function parseProjectDetails(
   if (
     warnings !== undefined &&
     (!Array.isArray(warnings) ||
-      warnings.length === 0 ||
       warnings.length > 2 ||
       new Set(warnings).size !== warnings.length ||
       warnings.some(

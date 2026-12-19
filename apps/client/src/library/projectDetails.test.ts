@@ -364,6 +364,13 @@ describe("typed project details", () => {
     expect(() => parseProjectDetails(badField, identity)).toThrow("internal");
   });
 
+  it("accepts the native current-details no-warning array", () => {
+    // Native Content::Available serializes warnings as an empty array when
+    // there are no diagnostics or unverified-build signals.
+    const details = { ...savedDetails(), warnings: [] };
+    expect(parseProjectDetails(details, identity)).toEqual(details);
+  });
+
   it("invokes a bounded read with IDs and the displayed fingerprint only", async () => {
     const invoke = vi.fn().mockResolvedValue({
       schemaVersion: 1,
