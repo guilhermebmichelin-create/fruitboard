@@ -524,13 +524,14 @@ test("export matcher recomputation runs off the command path", () => {
   );
 });
 
-test("default desktop composition enables scanning and registers its Library commands", () => {
+test("default desktop composition enables scanning and analysis and registers its Library commands", () => {
   const manifest = readRootFile("apps/desktop/src-tauri/Cargo.toml");
   const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
   const capability = JSON.parse(
     readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
   );
-  assert.match(manifest, /^default = \["scan-console"\]$/m);
+  assert.match(manifest, /^default = \["scan-console", "analysis-jobs"\]$/m);
+  assert.doesNotMatch(manifest, /^default = .*media-playback/m);
   const handler = host.match(
     /\.invoke_handler\(tauri::generate_handler!\[([\s\S]*?)\]\)/,
   )?.[1];
