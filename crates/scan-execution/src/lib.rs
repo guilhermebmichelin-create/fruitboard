@@ -340,29 +340,44 @@ impl LeaseHeartbeat {
     }
 }
 
-/// Shared, thread-safe count of the directories the enumerator has visited
-/// so far in one run. The heartbeat progress sinks observe every progress
-/// update into the clone they own; the caller that supplied the handle (for
-/// example the desktop host) may read [`Self::load`] from another thread
-/// while traversal is still running. Clones share one cell, and the count
-/// never decreases within a run.
+/// Shared, thread-safe progress counts from one enumeration run. The heartbeat
+/// progress sinks observe every progress update into the clone they own; the
+/// caller that supplied the handle (for example the desktop host) may read
+/// these counters from another thread while traversal is still running.
+/// Clones share the same cells, and neither count decreases within a run.
 #[derive(Clone, Debug, Default)]
-pub struct ScanDirectoriesVisited {
-    value: Arc<AtomicU64>,
+pub struct ScanProgress {
+    directories_visited: Arc<AtomicU64>,
+    observations_discovered: Arc<AtomicU64>,
 }
 
-impl ScanDirectoriesVisited {
+/// Compatibility name retained for callers that only use the directory count.
+pub type ScanDirectoriesVisited = ScanProgress;
+
+impl ScanProgress {
     pub fn new() -> Self {
         Self::default()
     }
 
     pub fn load(&self) -> u64 {
-        self.value.load(Ordering::Relaxed)
+        self.directories_visited()
     }
 
-    fn observe(&self, directories_visited: usize) {
-        self.value
+    /// Directory count accessor retained for compatibility with the original
+    /// live-directory progress API.
+    pub fn directories_visited(&self) -> u64 {
+        self.directories_visited.load(Ordering::Relaxed)
+    }
+
+    pub fn observations_discovered(&self) -> u64 {
+        self.observations_discovered.load(Ordering::Relaxed)
+    }
+
+    fn observe(&self, directories_visited: usize, observations_discovered: usize) {
+        self.directories_visited
             .fetch_max(directories_visited as u64, Ordering::Relaxed);
+        self.observations_discovered
+            .fetch_max(observations_discovered as u64, Ordering::Relaxed);
     }
 }
 
@@ -583,7 +598,7 @@ impl ScanWorker {
             report.outcome = enumeration::Outcome::SinkFailed;
             report.authoritative = false;
         }
-        directories_visited.observe(report.directories_visited);
+        directories_visited.observe(report.directories_visited, report.observations_discovered);
         let directories_visited_count = report.directories_visited as u64;
         let plan = std::mem::take(&mut adapter.plan);
         drop(adapter);
@@ -821,7 +836,7 @@ impl ScanWorker {
             report.outcome = enumeration::Outcome::SinkFailed;
             report.authoritative = false;
         }
-        directories_visited.observe(report.directories_visited);
+        directories_visited.observe(report.directories_visited, report.observations_discovered);
         let directories_visited_count = report.directories_visited as u64;
         let plan = std::mem::take(&mut adapter.plan);
         drop(adapter);
@@ -1829,7 +1844,8 @@ impl ExclusiveHeartbeatProgress<'_, '_> {
 
 impl enumeration::ProgressSink for ExclusiveHeartbeatProgress<'_, '_> {
     fn report(&mut self, update: enumeration::ProgressUpdate) {
-        self.directories.observe(update.directories_visited);
+        self.directories
+            .observe(update.directories_visited, update.observations_discovered);
         let now = self.clock.now_ms();
         if self.renew_if_due(now) && self.fence_violated(now) {
             self.heartbeat.fail();
@@ -1998,7 +2014,8 @@ impl SharedHeartbeatProgress<'_> {
 
 impl enumeration::ProgressSink for SharedHeartbeatProgress<'_> {
     fn report(&mut self, update: enumeration::ProgressUpdate) {
-        self.directories.observe(update.directories_visited);
+        self.directories
+            .observe(update.directories_visited, update.observations_discovered);
         let now = self.clock.now_ms();
         if self.renew_if_due(now) && self.fence_violated(now) {
             self.heartbeat.fail();

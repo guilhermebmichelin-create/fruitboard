@@ -124,6 +124,12 @@ impl ScanProgressCounters {
         self.directories_visited = directories_visited;
         self
     }
+
+    #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
+    pub(crate) fn with_total_files(mut self, total_files: u64) -> Self {
+        self.total_files = Some(total_files);
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -924,19 +930,12 @@ fn build_scan_status(
             ScanJobState::Interrupted => ScanExecutionState::Interrupted,
         },
     };
-    let mut counters = host.counters_for(&root.id);
-    if state == ScanExecutionState::Running
-        && let Some(run_id) = run_id
-    {
-        counters = database
-            .scan_staging(run_id)
-            .ok()
-            .map(|staging| {
-                ScanProgressCounters::with_files_observed(staging.record_count as u64)
-                    .with_directories_visited(counters.directories_visited)
-            })
-            .unwrap_or(counters);
-    }
+    let counters = match state {
+        ScanExecutionState::Queued | ScanExecutionState::Running => {
+            host.active_counters_for(&root.id)
+        }
+        _ => host.terminal_counters_for(&root.id),
+    };
     let last_successful_scan_at = database
         .scan_root_publication(&root.id)
         .ok()
