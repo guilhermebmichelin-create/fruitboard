@@ -46,6 +46,11 @@ earlier "Phase 6 accepted" entry-gate wording was not an owner decision and has
 been removed. The Phase 7 entry gate remains pending owner decision. Full
 record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
+DS-10 accessibility status (per
+[a11y-ds10-reaudit-20261217.md](docs/review/a11y-ds10-reaudit-20261217.md),
+source/test level): 12 CLOSED, 7 PARTIAL, 0 OPEN; the DS-10 release bar
+remains open pending rendered evidence on the current head.
+
 ### Phase status vocabulary and owner decisions (2026-12-16)
 
 Owner decision 2026-12-16 (RM-1): per-phase status uses the closed
@@ -196,6 +201,9 @@ later-phase exploration item, not a current feature; the experimental
 Preferences add action is not supported and no phase number is assigned
 (RM-8). Full record:
 [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
+The RM-5 implementation plan is a draft pending owner review and linking
+it approves no slice:
+[rm5-guided-setup-implementation-plan-20261218](docs/review/rm5-guided-setup-implementation-plan-20261218.md).
 
 ### Execution order and acceptance boundaries
 
@@ -212,14 +220,19 @@ Preferences add action is not supported and no phase number is assigned
    unavailable-path, cancellation, and removal semantics. Display a selected
    path where needed for root management, but keep paths out of diagnostics.
    Removing a root must not delete source files. #35 adds accessible onboarding
-   and settings; scanning/progress states only become active with a real scanner.
+   and settings; scanning/progress states become active with a real scanner,
+   which is now in the default desktop build (`scan-console` default since
+   #597).
 3. **Agree integration contracts before #36/#38/#40 implementation.** Specify
    scan generations, root availability, cancellation, queue leases, and atomic
    result application. #36 supplies reconciliation decisions against a repository
    interface; #38 supplies durable execution. #40 supplies transactional file/
    location persistence and missing/restored transitions. These are dependent
    slices, not independent end-to-end features: do not expose a production scan
-   until all three are integrated and restart behavior is tested.
+   until all three are integrated and restart behavior is tested; the default
+   build now ships `scan-console` scanning (since #597), while
+   `analysis-jobs` is independent of `packaging-smoke` since #600 and both
+   remain off by default.
 4. **Integrate #37 after reconciliation and recovery work.** Watcher events are
    hints that schedule reconciliation. Test event bursts, overflow, stale jobs,
    root disable/removal, and crash recovery against #38/#40. Do not silently

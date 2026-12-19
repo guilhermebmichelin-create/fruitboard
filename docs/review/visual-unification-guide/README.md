@@ -760,8 +760,10 @@ includes the unrouted harness and cannot sign off the routed journey.
 4. Record exact source and base SHAs, build command, feature flags, binary
    hash, OS/WebView2 and NVDA versions, fixture identity, zoom, fonts,
    viewport, step, state, screenshot and expected/actual outcome. Separate
-   the default disabled shell from scan-enabled and opt-in `analysis-jobs`
-   evidence. Never use personal project data or commit private paths.
+   the default shell (scan-enabled: `scan-console` is in `default` since
+   #597) from opt-in `analysis-jobs` evidence. `analysis-jobs` has been
+   independent of `packaging-smoke` since #600, and both remain off by
+   default. Never use personal project data or commit private paths.
 
 On the implementation head, compare the baseline and updated states in
 `app/accessibility.test.tsx:73-135`, `library/PluginExplorerPanel.test.tsx:38-40`,

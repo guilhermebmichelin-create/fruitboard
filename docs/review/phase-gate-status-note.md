@@ -910,8 +910,11 @@ label after `->`; no phase status changed.
   app does **not** open ready to use; it presents an introductory
   step-by-step guided setup flow where the user configures folders, paths,
   and the scanner, and those settings persist across later opens. This is a
-  recorded product decision; implementation is future work, and the default
-  desktop build remains feature-disabled pending implementation/activation.
+  recorded product decision; implementation is future work. The default
+  desktop build is no longer feature-disabled: `scan-console` is in
+  `default` since #597 (`default = ["scan-console"]` in
+  `apps/desktop/src-tauri/Cargo.toml`); `analysis-jobs` and the media
+  features remain opt-in and off by default.
 - **RM-6 decision (2026-12-16; license recorded on main via PR #538):**
   - **License - DECIDED: PolyForm Noncommercial 1.0.0.** The owner approved
     this suggestion. Public code; nobody may monetize it (no selling, no use
@@ -1777,8 +1780,10 @@ label after `->`; no phase status changed.
     2026-12-16: keep v1 selected local NTFS roots with explicit media-read
     grants; external export folders a separate reviewed expansion). Block 6
     (Backup, restore and data lifecycle) followed BR-1..BR-5.
-  - Default desktop build remains feature-disabled (`default = []` in
-    `apps/desktop/src-tauri/Cargo.toml`; media features opt-in). RM-5
+  - Default desktop build includes `scan-console` since #597
+    (`default = ["scan-console"]` in
+    `apps/desktop/src-tauri/Cargo.toml`); `analysis-jobs` and media
+    features remain opt-in and off by default. RM-5
     first-run guided setup (folders/paths/scanner, persisted across opens;
     app does not open ready to use) was decided 2026-12-16; implementation
     remains future work.
