@@ -13,7 +13,7 @@ pub(crate) mod media_associations;
 pub(crate) mod media_exports;
 pub(crate) mod media_playback;
 pub(crate) mod open_actions;
-#[cfg(feature = "packaging-smoke")]
+#[cfg(any(feature = "packaging-smoke", feature = "analysis-jobs"))]
 mod packaged_parser;
 #[cfg(feature = "packaging-smoke")]
 pub(crate) mod packaging_smoke;

@@ -10,7 +10,9 @@ publish = false
 default = ["scan-console"]
 packaging-smoke = ["dep:tauri-plugin-shell"]
 # Explicit development composition; default builds still read no FLP contents.
-analysis-jobs = ["scan-console", "packaging-smoke", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
+# Independent of packaging-smoke: enable both explicitly for the installed
+# analysis smoke lane.
+analysis-jobs = ["scan-console", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
 # Phase 7 metadata-only export enumeration commands. Default builds expose the
 # commands as fixed unavailable/disabled envelopes without enabling the desktop
 # traversal wiring; storage still links the validation crate transitively.

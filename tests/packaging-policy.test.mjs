@@ -84,8 +84,20 @@ test("real parser packaging uses native installed authority; the parser library 
   const processGuard = readRootFile("scripts/parser-smoke-process.ps1");
   // The parser *library* is always linked so open actions can reuse
   // authorize_source held-handle validation. Linking it grants no FLP
-  // content reads: the supervised parser sidecar remains packaging-smoke
-  // only, and the packaged-parser module stays behind that feature.
+  // content reads: the supervised parser lifecycle evidence remains
+  // packaging-smoke only, while the fixed-sibling authority is shared with
+  // the analysis host behind either feature.
+  const foundationMod = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/mod.rs",
+  );
+  assert.match(
+    foundationMod,
+    /#\[cfg\(any\(feature = "packaging-smoke", feature = "analysis-jobs"\)\)\]\nmod packaged_parser;/,
+  );
+  assert.match(
+    native,
+    /#\[cfg\(feature = "packaging-smoke"\)\]\npub\(super\) fn parser_evidence\(/,
+  );
   assert.match(manifest, /packaging-smoke = \["dep:tauri-plugin-shell"\]/);
   assert.match(
     manifest,
@@ -129,10 +141,11 @@ test("analysis packaging is opt-in and retains baseline and uninstall data guard
   );
   assert.match(
     desktop.scripts["package:windows:analysis-smoke"],
-    /--features analysis-jobs/,
+    /--features analysis-jobs,packaging-smoke/,
   );
   assert.doesNotMatch(manifest, /^default = \[[^\]]*analysis-jobs/m);
-  assert.match(manifest, /^analysis-jobs = .*scan-console.*packaging-smoke/m);
+  assert.match(manifest, /^analysis-jobs = .*scan-console/m);
+  assert.doesNotMatch(manifest, /^analysis-jobs = .*packaging-smoke/m);
   assert.match(workflow, /run: pnpm\.cmd smoke:windows:foundation:hosted\n/);
   assert.match(
     workflow,
