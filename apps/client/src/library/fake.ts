@@ -54,6 +54,14 @@ export interface FakeLibraryAdapterOptions {
   readonly consoleEnabled?: boolean;
   /** Make the console-state probe reject instead of answering. */
   readonly consoleProbeFails?: boolean;
+  /**
+   * Model the native two-phase cancellation of a running scan: `cancelScan`
+   * only records `cancellationRequested` and the scan stays running until
+   * `finishCancelledScan` publishes the terminal cancelled state, as the
+   * worker does. Queued cancellation stays immediately terminal, matching
+   * native. Default `false` keeps the immediate-terminal shortcut.
+   */
+  readonly twoPhaseCancel?: boolean;
 }
 
 export interface FakeLibraryScanAdapter extends LibraryScanAdapter {
@@ -68,12 +76,20 @@ export interface FakeLibraryScanAdapter extends LibraryScanAdapter {
     rootId: string,
     code?: Exclude<LibraryErrorCode, "stale_cursor" | "invalid_cursor">,
   ): void;
+  /**
+   * Publish the worker's terminal cancelled state after a two-phase
+   * cancellation request. No-op unless the scan is running with
+   * `cancellationRequested` set.
+   */
+  finishCancelledScan(rootId: string): void;
   interruptScan(rootId: string): void;
   setRootAvailability(
     rootId: string,
     availability: ScanRoot["availability"],
   ): void;
   setPageError(code: LibraryErrorCode | null): void;
+  /** Make `listScanStatuses` reject with `code` until cleared with `null`. */
+  setStatusError(code: LibraryErrorCode | null): void;
   readonly calls: {
     readonly scanNow: readonly string[];
     readonly cancelScan: readonly string[];
@@ -326,6 +342,7 @@ export function createFakeLibraryScanAdapter(
     `fake-snapshot-${rootId}-${snapshotSequenceByRoot.get(rootId) ?? 1}`;
   const pageLimit = clampPageLimit(options.pageLimit ?? LIBRARY_PAGE_LIMIT);
   let pageErrorCode: LibraryErrorCode | null = null;
+  let statusErrorCode: LibraryErrorCode | null = null;
   let jobSequence = 0;
   let runSequence = 0;
   const listeners = new Set<() => void>();
@@ -750,6 +767,8 @@ export function createFakeLibraryScanAdapter(
 
     async listScanStatuses() {
       await Promise.resolve();
+      if (statusErrorCode !== null)
+        throw new LibraryAdapterError(statusErrorCode);
       return roots.map((root) => cloneStatus(statusByRoot.get(root.id)!));
     },
 
@@ -768,6 +787,21 @@ export function createFakeLibraryScanAdapter(
       if (entry === undefined) throw new LibraryAdapterError("not_found");
       const [rootId, current] = entry;
       if (current.state === "queued" || current.state === "running") {
+        if (current.state === "running" && options.twoPhaseCancel === true) {
+          if (!current.cancellationRequested) {
+            statusByRoot.set(rootId, {
+              ...current,
+              cancellationRequested: true,
+            });
+            emit();
+          }
+          return {
+            rootId,
+            jobId,
+            runId: current.runId,
+            outcome: "cancellation_requested" as const,
+          };
+        }
         const wasRunning = current.state === "running";
         const timer = progressTimers.get(rootId);
         if (timer !== undefined) clearTimeout(timer);
@@ -926,6 +960,32 @@ export function createFakeLibraryScanAdapter(
       emit();
     },
 
+    finishCancelledScan(rootId) {
+      const current = getStatus(rootId);
+      if (current.state !== "running" || !current.cancellationRequested) return;
+      const timer = progressTimers.get(rootId);
+      if (timer !== undefined) clearTimeout(timer);
+      progressTimers.delete(rootId);
+      statusByRoot.set(rootId, {
+        ...current,
+        state: "cancelled",
+        retryAvailable: false,
+        lastOutcomeAt: now(),
+        errorCode: "cancelled",
+        lastFinishedAttempt:
+          current.runId && current.jobId
+            ? {
+                jobId: current.jobId,
+                runId: current.runId,
+                state: "cancelled",
+                finishedAt: now(),
+                errorCode: "cancelled",
+              }
+            : (current.lastFinishedAttempt ?? null),
+      });
+      emit();
+    },
+
     interruptScan(rootId) {
       const current = getStatus(rootId);
       statusByRoot.set(rootId, {
@@ -959,6 +1019,10 @@ export function createFakeLibraryScanAdapter(
 
     setPageError(code) {
       pageErrorCode = code;
+    },
+
+    setStatusError(code) {
+      statusErrorCode = code;
     },
 
     calls,
