@@ -938,7 +938,7 @@ fn scan_now_runs_to_completion_and_statuses_report_contract_fields() {
     // The flat tree visits only the root directory, so the truthful count
     // is 1 (no longer the fabricated 0 the discarding sink used to report).
     assert_eq!(status["counters"]["directoriesVisited"], 1);
-    assert!(status["counters"]["totalFiles"].is_null());
+    assert_eq!(status["counters"]["totalFiles"], 2);
     assert_eq!(status["lastSuccessfulScanAt"], "2023-11-14T22:13:20Z");
     assert_eq!(status["lastOutcomeAt"], "2023-11-14T22:13:20Z");
     assert!(status["errorCode"].is_null());
@@ -3378,9 +3378,9 @@ impl BlockingCursor {
     }
 
     fn park_once(&self, name: &str) {
-        // Park exactly once on the first observed file so the worker is
-        // deterministically inside traversal (between staged batches) while
-        // holding no database lock.
+        // Park exactly once while metadata for the first observed file is
+        // being read, so the worker is deterministically inside traversal
+        // while holding no database lock.
         if name == "p001.flp" && !self.gate.fired.swap(true, Ordering::SeqCst) {
             if let Some(sender) = self.gate.entered.lock().unwrap().take() {
                 let _ = sender.send(());
@@ -3544,9 +3544,10 @@ fn statuses_and_pages_stay_responsive_mid_scan() {
         statuses_request(),
     ));
     assert_eq!(data[0]["state"], "completed");
-    // The second publication retains the two prior rows as missing plus the
-    // 600 new present rows, so the durable location count is 602.
-    assert_eq!(data[0]["counters"]["filesObserved"], 602);
+    // Progress describes this scan's 600 observations, not the two old rows
+    // retained as missing in the durable library snapshot.
+    assert_eq!(data[0]["counters"]["filesObserved"], 600);
+    assert_eq!(data[0]["counters"]["totalFiles"], 600);
     let page = ok_data(handle_get_library_page(
         &runtime,
         &harness.service,
@@ -3556,8 +3557,10 @@ fn statuses_and_pages_stay_responsive_mid_scan() {
 }
 
 #[test]
-fn running_status_reports_live_directories_visited() {
-    let harness = Harness::new("live-directories-visited");
+fn running_status_reports_live_file_and_directory_counts() {
+    let mut worker_config = WorkerConfig::default();
+    worker_config.enumeration_limits.progress_interval = std::time::Duration::ZERO;
+    let harness = Harness::with_config("live-file-and-directory-counts", worker_config);
     let (runtime, _) = test_runtime();
 
     ok_data(handle_scan_now(
@@ -3567,16 +3570,16 @@ fn running_status_reports_live_directories_visited() {
     ));
     harness.claim_due();
 
-    // Park inside the subdirectory's first file: the root directory has
-    // been visited and reported, the subdirectory is being read.
+    // Park on the subdirectory's first file after the first root observation
+    // has been reported.
     let (gate, entered_rx, release_tx) = blocking_gate();
     let host = harness.host();
     let database = harness.database.clone();
     let handle = std::thread::spawn(move || {
         let mut port = BlockingPort::new(
             tree(vec![
-                dir_entry("sub", 500, vec![file_entry("p001.flp", 501)]),
-                file_entry("after.flp", 502),
+                file_entry("before.flp", 500),
+                dir_entry("sub", 501, vec![file_entry("p001.flp", 502)]),
             ]),
             gate,
         );
@@ -3590,6 +3593,10 @@ fn running_status_reports_live_directories_visited() {
         statuses_request(),
     ));
     assert_eq!(data[0]["state"], "running");
+    assert_eq!(
+        data[0]["counters"]["filesObserved"], 1,
+        "live status reports observations discovered so far"
+    );
     assert_eq!(
         data[0]["counters"]["directoriesVisited"], 1,
         "live status reports the directories visited so far, not zero"
@@ -3607,12 +3614,14 @@ fn running_status_reports_live_directories_visited() {
     assert_eq!(data[0]["state"], "completed");
     assert_eq!(data[0]["counters"]["filesObserved"], 2);
     assert_eq!(data[0]["counters"]["directoriesVisited"], 2);
-    assert!(data[0]["counters"]["totalFiles"].is_null());
+    assert_eq!(data[0]["counters"]["totalFiles"], 2);
 }
 
 #[test]
 fn cancel_mid_batches_leaves_prior_snapshot_untouched() {
-    let harness = Harness::new("cancel-mid-batches");
+    let mut worker_config = WorkerConfig::default();
+    worker_config.enumeration_limits.progress_interval = std::time::Duration::ZERO;
+    let harness = Harness::with_config("cancel-mid-batches", worker_config);
     let (runtime, _) = test_runtime();
 
     ok_data(handle_scan_now(
@@ -3660,7 +3669,9 @@ fn cancel_mid_batches_leaves_prior_snapshot_untouched() {
     let host = harness.host();
     let database = harness.database.clone();
     let handle = std::thread::spawn(move || {
-        let mut port = BlockingPort::new(tree(many_files(600)), gate);
+        let mut entries = vec![file_entry("before.flp", 1_000)];
+        entries.extend(many_files(600));
+        let mut port = BlockingPort::new(tree(entries), gate);
         host.execute_pending(&database, &mut port)
     });
     entered_rx.recv().expect("worker parks mid-scan");
@@ -3681,6 +3692,8 @@ fn cancel_mid_batches_leaves_prior_snapshot_untouched() {
     ));
     assert_eq!(data[0]["state"], "running");
     assert_eq!(data[0]["cancellationRequested"], true);
+    assert_eq!(data[0]["counters"]["filesObserved"], 1);
+    assert!(data[0]["counters"]["totalFiles"].is_null());
 
     release_tx.send(()).expect("release worker");
     assert!(handle.join().expect("join worker"));
@@ -3694,6 +3707,11 @@ fn cancel_mid_batches_leaves_prior_snapshot_untouched() {
     assert_eq!(data[0]["runId"], run_id);
     assert_eq!(data[0]["cancellationRequested"], true);
     assert_eq!(data[0]["errorCode"], "cancelled");
+    // The metadata read already in progress when cancellation was requested
+    // completes after release, so that second file is honestly counted before
+    // the next cooperative cancellation check stops traversal.
+    assert_eq!(data[0]["counters"]["filesObserved"], 2);
+    assert!(data[0]["counters"]["totalFiles"].is_null());
 
     // Nothing published: the prior committed snapshot is untouched.
     let committed_after = ok_data(handle_get_library_page(
@@ -3726,7 +3744,7 @@ fn restart_drops_in_memory_counters_but_durable_statuses_survive() {
     assert_eq!(before[0]["state"], "completed");
     assert_eq!(before[0]["counters"]["filesObserved"], 2);
     assert_eq!(before[0]["counters"]["directoriesVisited"], 1);
-    assert!(before[0]["counters"]["totalFiles"].is_null());
+    assert_eq!(before[0]["counters"]["totalFiles"], 2);
     let page_before = ok_data(handle_get_library_page(
         &runtime,
         &harness.service,
