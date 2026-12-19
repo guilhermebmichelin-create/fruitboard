@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(resolve(here, "visual-treatment.css"), "utf8");
+const forcedColorsActive = "(forced-colors: active)";
 
 // Replace only the transient pseudo-classes with test attributes. This lets
 // the selector engine evaluate hover and press together, without relying on
@@ -48,7 +49,9 @@ function pseudoRules(
   excludedMedia?: string,
 ): CSSStyleRule[] {
   const sheet = document.createElement("style");
-  sheet.textContent = css;
+  sheet.textContent = css
+    .replaceAll(":hover", "[data-test-hover]")
+    .replaceAll(":active", "[data-test-active]");
   document.head.append(sheet);
   const rules: CSSStyleRule[] = [];
   function collect(list: CSSRuleList): void {
@@ -76,6 +79,37 @@ function pseudoRules(
   }
   collect(sheet.sheet!.cssRules);
   sheet.remove();
+  return rules;
+}
+
+function interactionStateRules(
+  element: HTMLElement,
+  collectRules: () => CSSStyleRule[],
+): CSSStyleRule[] {
+  const originalHover = element.getAttribute("data-test-hover");
+  const originalActive = element.getAttribute("data-test-active");
+  const rules: CSSStyleRule[] = [];
+  // Check default, hover, active, and simultaneous hover/press selectors.
+  const states = [
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ] as const;
+
+  try {
+    for (const [hover, active] of states) {
+      element.toggleAttribute("data-test-hover", hover);
+      element.toggleAttribute("data-test-active", active);
+      rules.push(...collectRules());
+    }
+  } finally {
+    if (originalHover === null) element.removeAttribute("data-test-hover");
+    else element.setAttribute("data-test-hover", originalHover);
+    if (originalActive === null) element.removeAttribute("data-test-active");
+    else element.setAttribute("data-test-active", originalActive);
+  }
+
   return rules;
 }
 
@@ -193,7 +227,19 @@ describe("plugin action key fills", () => {
       document.body.append(container);
 
       // Forced-colors intentionally restore a visible system border.
-      const buttonRules = stateRules(button, "(forced-colors: active)");
+      const buttonRules = interactionStateRules(button, () =>
+        stateRules(button, forcedColorsActive),
+      );
+      expect(
+        buttonRules.some((rule) =>
+          rule.selectorText.includes("[data-test-hover]"),
+        ),
+      ).toBe(true);
+      expect(
+        buttonRules.some((rule) =>
+          rule.selectorText.includes("[data-test-active]"),
+        ),
+      ).toBe(true);
       const buttonFaceRule = buttonRules.find(
         (rule) =>
           rule.style.background === "none" &&
@@ -203,19 +249,16 @@ describe("plugin action key fills", () => {
       expect(buttonFaceRule && hasNoBorder(buttonFaceRule.style)).toBe(true);
       expect(buttonFaceRule?.style.boxShadow).toBe("none");
       expect(
-        buttonRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
+        buttonRules.some(
+          (rule) => rule.style.getPropertyValue("--prism-face") === face,
+        ),
       ).toBe(true);
       expect(
-        buttonRules
-          .map((rule) => rule.style.getPropertyValue("--prism-face"))
-          .filter(Boolean)
-          .at(-1),
-      ).toBe(face);
+        buttonRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
+      ).toBe(true);
 
-      const beforeRules = pseudoRules(
-        button,
-        "::before",
-        "(forced-colors: active)",
+      const beforeRules = interactionStateRules(button, () =>
+        pseudoRules(button, "::before", forcedColorsActive),
       );
       expect(
         beforeRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
@@ -234,10 +277,8 @@ describe("plugin action key fills", () => {
         ),
       ).toBe(true);
 
-      const afterRules = pseudoRules(
-        button,
-        "::after",
-        "(forced-colors: active)",
+      const afterRules = interactionStateRules(button, () =>
+        pseudoRules(button, "::after", forcedColorsActive),
       );
       expect(
         afterRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
