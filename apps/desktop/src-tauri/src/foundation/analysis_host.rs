@@ -203,7 +203,9 @@ impl Drop for AnalysisHost {
     }
 }
 
+#[cfg(feature = "packaging-smoke")]
 const ANALYSIS_SMOKE_TIMEOUT: Duration = Duration::from_secs(20);
+#[cfg(feature = "packaging-smoke")]
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct AnalysisEvidence {
@@ -215,6 +217,7 @@ pub(super) struct AnalysisEvidence {
 /// Installed development evidence only. The native harness independently
 /// copies an approved fixture into this fixed sibling of its evidence output.
 /// Normal launches never run this fixture admission/probe.
+#[cfg(feature = "packaging-smoke")]
 pub(super) fn smoke_evidence(
     app: &tauri::AppHandle,
     output: &Path,

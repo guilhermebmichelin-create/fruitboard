@@ -315,6 +315,10 @@ jobs:
         run: cargo test -p fruitboard-desktop --features analysis-jobs --locked
       - name: Lint enabled native analysis jobs
         run: cargo clippy -p fruitboard-desktop --features analysis-jobs --all-targets --locked -- -D warnings
+      - name: Test enabled native analysis jobs with packaging smoke
+        run: cargo test -p fruitboard-desktop --features analysis-jobs,packaging-smoke --locked
+      - name: Lint enabled native analysis jobs with packaging smoke
+        run: cargo clippy -p fruitboard-desktop --features analysis-jobs,packaging-smoke --all-targets --locked -- -D warnings
       - name: Exercise native analysis with the freshly built parser
         run: |
           cargo build -p fruitboard-flp-parser --locked

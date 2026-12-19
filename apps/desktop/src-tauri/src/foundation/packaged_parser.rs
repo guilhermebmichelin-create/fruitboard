@@ -1,21 +1,32 @@
 //! Native authority for the development package's fixed installed parser.
 //! No caller can supply an executable, arguments, PATH entry or file root.
 
+#[cfg(feature = "packaging-smoke")]
 use fruitboard_flp_parser::ExpectedFingerprint;
+#[cfg(feature = "packaging-smoke")]
 use fruitboard_flp_parser::supervisor::{
     CancellationToken, ParseRequest, ParserRequest, ParserSupervisor, ProtocolReply,
     SupervisorLimits,
 };
+#[cfg(feature = "packaging-smoke")]
 use fruitboard_flp_parser::validation::validate_descriptor;
+#[cfg(feature = "packaging-smoke")]
 use serde::Serialize;
-use std::fs::{self, OpenOptions};
+use std::fs;
+#[cfg(feature = "packaging-smoke")]
+use std::fs::OpenOptions;
+#[cfg(feature = "packaging-smoke")]
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(feature = "packaging-smoke")]
 use std::thread;
+#[cfg(feature = "packaging-smoke")]
 use std::time::{Duration, Instant};
 
 const PARSER_NAME: &str = "fruitboard-flp-parser.exe";
+#[cfg(feature = "packaging-smoke")]
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
+#[cfg(feature = "packaging-smoke")]
 const CRASH_ACK_TIMEOUT: Duration = Duration::from_secs(8);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -50,6 +61,7 @@ pub(super) fn installed_executable(application: &Path) -> Result<PathBuf, Packag
     Ok(executable)
 }
 
+#[cfg(feature = "packaging-smoke")]
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ParserEvidence {
@@ -66,6 +78,7 @@ pub(super) struct ParserEvidence {
     child_after_crash: Option<u32>,
 }
 
+#[cfg(feature = "packaging-smoke")]
 fn health(
     supervisor: &mut ParserSupervisor,
     token: &CancellationToken,
@@ -81,6 +94,7 @@ fn health(
     }
 }
 
+#[cfg(feature = "packaging-smoke")]
 fn lifecycle(
     supervisor: &mut ParserSupervisor,
     executable: &Path,
@@ -163,6 +177,7 @@ fn lifecycle(
     })
 }
 
+#[cfg(feature = "packaging-smoke")]
 pub(super) fn parser_evidence(
     output: &Path,
     expect_missing: bool,
