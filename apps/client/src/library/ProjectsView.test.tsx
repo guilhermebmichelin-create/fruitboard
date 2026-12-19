@@ -207,7 +207,7 @@ describe("ProjectsView", () => {
     expect(screen.getByText("no status for this scanned file")).toBeTruthy();
   });
 
-  it("recovers from a failed initial details read with the retry control focused", async () => {
+  it("recovers from a failed initial details read without stealing focus", async () => {
     const user = userEvent.setup();
     const read = vi
       .fn()
@@ -229,9 +229,88 @@ describe("ProjectsView", () => {
     const refresh = screen.getByRole("button", {
       name: "refresh details Glass take 7.flp",
     });
-    await waitFor(() => expect(document.activeElement).toBe(refresh));
+    // The load-error alert announces in place; loading must not steal
+    // focus to the retry control.
+    expect(document.activeElement).toBe(document.body);
+    expect(document.activeElement).not.toBe(refresh);
+    const loadAlert = view.container.querySelector('section[role="alert"]');
+    expect(loadAlert).not.toBeNull();
+    expect(
+      screen.getByRole("alert", {
+        name: "project details could not be read safely",
+      }),
+    ).toBe(loadAlert);
+    expect(
+      screen.getAllByRole("alert").filter((el) => el.textContent !== ""),
+    ).toHaveLength(1);
+    expect(screen.getAllByText("refresh details to try again.")).toHaveLength(
+      1,
+    );
     await user.click(refresh);
     await screen.findAllByText("120 BPM");
+    expect(
+      view.container.querySelector('[data-projects-state="populated"]'),
+    ).toBeTruthy();
+  });
+
+  it("keeps the load-error alert mounted before the message appears and announces once", async () => {
+    const user = userEvent.setup();
+    let failRead!: (error: Error) => void;
+    const read = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<ProjectDetails>((_resolve, reject) => {
+            failRead = reject;
+          }),
+      )
+      .mockResolvedValue(savedDetails());
+    const view = renderProjects({
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: read,
+    });
+
+    const loadAlert = () =>
+      view.container.querySelector('section[role="alert"]');
+    const alert = loadAlert();
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent).toBe("");
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      failRead(new Error("C:\\Private\\secret.flp"));
+      await Promise.resolve();
+    });
+    await screen.findByRole("heading", {
+      name: "project details could not be read safely",
+    });
+    expect(loadAlert()).toBe(alert);
+    expect(
+      screen.getByRole("alert", {
+        name: "project details could not be read safely",
+      }),
+    ).toBe(alert);
+    expect(
+      screen.getAllByRole("alert").filter((el) => el.textContent !== ""),
+    ).toHaveLength(1);
+    expect(alert?.textContent).toContain(
+      "project details could not be read safely",
+    );
+    expect(alert?.textContent).toContain("refresh details to try again.");
+    expect(screen.getAllByText("refresh details to try again.")).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText(/secret/)).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "refresh details Glass take 7.flp",
+      }),
+    );
+    await screen.findAllByText("120 BPM");
+    expect(loadAlert()).toBe(alert);
+    expect(alert?.textContent).toBe("");
     expect(
       view.container.querySelector('[data-projects-state="populated"]'),
     ).toBeTruthy();
