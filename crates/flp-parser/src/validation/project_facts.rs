@@ -659,17 +659,20 @@ pub fn validate_project_reply_with_policy(
         ValidatedReply::Rejected(code) => return Ok(ValidatedProjectReply::Rejected(code)),
     };
     let raw = raw.ok_or(ValidationError::InvalidReply)?;
-    // Structural gates mirror the qualified grammar of the promotable era's
-    // representative build; inference-gated text keeps the actual version so
-    // a spoofed default can never be accepted.
-    let promotion = match initial.provenance() {
-        SnapshotProvenance::Verified => None,
-        SnapshotProvenance::UnverifiedPartial { era } => Some(era),
-    };
+    // Structural gates mirror the qualified grammar of an experimental
+    // representative or of the explicitly admitted exact build; inference-
+    // gated text keeps the actual version so a spoofed default can never be
+    // accepted.
     let saved_version = initial.saved_version().to_owned();
-    let grammar_build: &str = match promotion {
-        Some(era) => era.profile_build(),
-        None => &saved_version,
+    let (grammar_build, unverified_experimental): (&str, bool) = match initial.provenance() {
+        SnapshotProvenance::Verified => (&saved_version, false),
+        SnapshotProvenance::UnverifiedPartial { era } => (era.profile_build(), true),
+        SnapshotProvenance::PromotedProfile(profile) => (
+            (*profile)
+                .admitted_build(&saved_version)
+                .ok_or(ValidationError::InvalidReply)?,
+            false,
+        ),
     };
     let automation_counts = automation_counts::validate(
         &raw["automationCounts"],
@@ -698,11 +701,11 @@ pub fn validate_project_reply_with_policy(
         initial.channel_count() as usize,
         &plugin_names,
     )?;
-    // An empty generator slot on an unverified build must not inherit the
-    // qualified-build Sampler default: demote the inference to absent. Only
-    // names actually stored in the file keep partial provenance.
-    let channel_generators = match (promotion, channel_generators) {
-        (Some(_), ChannelGenerators::Items(items)) => ChannelGenerators::Items(
+    // An empty generator slot on an unverified experimental build must not
+    // inherit the qualified-build Sampler default: demote the inference to
+    // absent. Only names actually stored in the file keep partial provenance.
+    let channel_generators = match (unverified_experimental, channel_generators) {
+        (true, ChannelGenerators::Items(items)) => ChannelGenerators::Items(
             items
                 .into_iter()
                 .map(|entry| match entry {

@@ -6,6 +6,7 @@
 //! Unvalidated extension fields and arbitrary diagnostics are never retained.
 
 use crate::era::Era;
+use crate::promotion::{self, PromotedProfile};
 use crate::supervisor::ProtocolReply;
 use crate::{ExpectedFingerprint, MAX_FILE_BYTES};
 use serde_json::Value;
@@ -60,6 +61,17 @@ pub struct ParserCapabilities {
     sequence_limits: Option<note_sequences::NoteSequenceLimits>,
     mixer_limits: Option<(usize, usize)>,
     automation_counts: bool,
+    promoted_profiles: Vec<PromotedProfile>,
+}
+
+impl ParserCapabilities {
+    /// The promoted profile advertised for an exact saved version, if any.
+    /// Promotion requires both the local registry and the explicit descriptor
+    /// capability; a build cannot inherit a profile from its era.
+    fn promoted_profile(&self, saved_version: &str) -> Option<PromotedProfile> {
+        promotion::profile_for_build(saved_version)
+            .filter(|profile| self.promoted_profiles.contains(profile))
+    }
 }
 
 pub fn validate_descriptor(value: &Value) -> Result<ParserCapabilities, ValidationError> {
@@ -156,6 +168,7 @@ pub fn validate_descriptor(value: &Value) -> Result<ParserCapabilities, Validati
     } else {
         None
     };
+    let promoted_profiles = promotion::parse_descriptor_capability(value).map_err(|_| invalid)?;
     Ok(ParserCapabilities {
         max_file_bytes,
         max_events,
@@ -171,6 +184,7 @@ pub fn validate_descriptor(value: &Value) -> Result<ParserCapabilities, Validati
             .all(|field| names.contains(field)),
         channel_generators: names.contains("channelGeneratorNames"),
         patterns: names.contains("patternCount") && names.contains("patternNames"),
+        promoted_profiles,
     })
 }
 
@@ -718,19 +732,23 @@ impl PromotedEra {
 
 /// Provenance of a validated metadata snapshot.
 ///
-/// Verified snapshots are unchanged in every byte. Promoted snapshots carry
-/// the era; each retained field is partial and each withheld field is
-/// unverified (see [`SnapshotProvenance::field_provenance`]).
+/// Verified snapshots are unchanged in every byte. Experimental partial
+/// snapshots carry the era and blanket partial provenance. A promoted
+/// profile snapshot records the immutable contract/profile/version/build;
+/// qualified fields use their normal extracted/unavailable states without an
+/// experimental partial or unverified badge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SnapshotProvenance {
     Verified,
     UnverifiedPartial { era: PromotedEra },
+    PromotedProfile(&'static PromotedProfile),
 }
 
 impl SnapshotProvenance {
     /// Map a field's presence to its trust marker. Verified snapshots never
-    /// produce partial/unverified markers; promoted snapshots never produce
-    /// verified ones.
+    /// produce partial/unverified markers; experimental promoted snapshots
+    /// never produce verified ones; an explicitly promoted profile records
+    /// its own scope instead of a blanket unverified marker.
     pub fn field_provenance(self, present: bool) -> FieldProvenance {
         match self {
             Self::Verified => FieldProvenance::Verified,
@@ -741,16 +759,24 @@ impl SnapshotProvenance {
                     FieldProvenance::Unverified
                 }
             }
+            Self::PromotedProfile(_) => {
+                if present {
+                    FieldProvenance::Promoted
+                } else {
+                    FieldProvenance::Unverified
+                }
+            }
         }
     }
 }
 
-/// Per-field trust marker for display: verified, partial (read from an
-/// unverified build of a known era), or unverified (withheld, never
-/// invented).
+/// Per-field trust marker for display: verified, explicit promoted-profile
+/// scope, partial (read from an unverified build of a known era), or
+/// unverified (withheld, never invented).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldProvenance {
     Verified,
+    Promoted,
     Partial,
     Unverified,
 }
@@ -759,6 +785,7 @@ impl FieldProvenance {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Verified => "verified",
+            Self::Promoted => "promoted",
             Self::Partial => "partial",
             Self::Unverified => "unverified",
         }
@@ -843,27 +870,56 @@ pub fn validate_reply_with_policy(
     if !matches!(outcome, "complete" | "partial") || value.get("code").is_some() {
         return Err(ValidationError::InvalidReply);
     }
+    // A reply for an explicitly promoted exact build must carry its exact
+    // contract/profile/version/build marker and be advertised by this
+    // descriptor. A missing marker for an advertised build, or any marker for
+    // an unadvertised/spoofed profile, fails closed instead of falling back
+    // to the experimental or discard path.
+    let profile = match value.get("eraProfile") {
+        Some(marker) => {
+            let profile = promotion::parse_reply_marker(marker, &saved_version)
+                .map_err(|_| ValidationError::InvalidReply)?;
+            if !capabilities.promoted_profiles.contains(&profile) {
+                return Err(ValidationError::InvalidReply);
+            }
+            Some(profile)
+        }
+        None => {
+            if capabilities.promoted_profile(&saved_version).is_some() {
+                return Err(ValidationError::InvalidReply);
+            }
+            None
+        }
+    };
     // Unverified builds are discarded by default, exactly as before.
     // Experimental promotion structurally validates fail-soft replies from
     // promotable eras instead; every other era keeps the discard behavior
-    // even with the flag on.
-    let promotion = match (crate::supported_saved_version(&saved_version), policy) {
-        (true, _) => None,
-        (false, UnverifiedBuildPolicy::Discard) => {
-            generic_unverified(&value, capabilities)?;
-            return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
-        }
-        (false, UnverifiedBuildPolicy::PromotePartial) => {
-            match PromotedEra::from_version(&saved_version) {
-                Some(era) => Some(era),
-                None => {
-                    generic_unverified(&value, capabilities)?;
-                    return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
+    // even with the flag on. Explicit promoted profiles never depend on the
+    // experimental policy.
+    let experimental = if profile.is_some() {
+        None
+    } else {
+        match (crate::supported_saved_version(&saved_version), policy) {
+            (true, _) => None,
+            (false, UnverifiedBuildPolicy::Discard) => {
+                generic_unverified(&value, capabilities)?;
+                return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
+            }
+            (false, UnverifiedBuildPolicy::PromotePartial) => {
+                match PromotedEra::from_version(&saved_version) {
+                    Some(era) => Some(era),
+                    None => {
+                        generic_unverified(&value, capabilities)?;
+                        return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
+                    }
                 }
             }
         }
     };
-    if let Some(era) = promotion {
+    let promoted = profile.is_some() || experimental.is_some();
+    if let Some(profile) = profile {
+        require_profile_envelope(&value, profile)?;
+    } else if let Some(era) = experimental {
         require_promotion_envelope(&value, era)?;
     }
     let count = scalar(&value["channelCount"])?
@@ -890,9 +946,9 @@ pub fn validate_reply_with_policy(
             .filter(|number| number.is_finite() && (1.0..=999.0).contains(number))
             .ok_or(ValidationError::InvalidReply)?;
         Field::Extracted(bpm)
-    } else if promotion.is_some() {
-        // Fail-soft poison (an invalid or contradictory tempo in an
-        // unverified build) is accepted as absent, never invented.
+    } else if promoted {
+        // Fail-soft poison (an invalid or contradictory tempo in a promoted
+        // or unverified build) is accepted as absent, never invented.
         // Inferred tempos do not exist; anything else is malformed.
         let reason = value["baseTempoBpm"]["reason"]
             .as_str()
@@ -918,7 +974,7 @@ pub fn validate_reply_with_policy(
         }
         Field::Unavailable(MissingReason::BaseTempoAbsent)
     };
-    let (channel_names, sample_references) = if promotion.is_some() {
+    let (channel_names, sample_references) = if promoted {
         // The actual version can never satisfy the qualified-build
         // inference gates, so no default label can slip through: stored
         // names are extracted, everything else stays absent.
@@ -948,23 +1004,27 @@ pub fn validate_reply_with_policy(
     if raw_diagnostics.len() > MAX_DIAGNOSTICS || raw_diagnostics.len() as u64 > event_count {
         return Err(ValidationError::LimitExceeded);
     }
-    // Promoted replies carry the unverified-build warning plus per-field
-    // poison codes. Only unsupported event-255 markers are retained; poison
-    // is already reflected in the absent fields, and the warning travels in
-    // the snapshot provenance instead.
+    // Promoted experimental replies carry the unverified-build warning plus
+    // per-field poison codes. Explicit promoted profiles instead carry no
+    // blanket warning (their marker already scopes the profile): poison codes
+    // still reflect per-field absence and never become a blanket badge.
+    // Only unsupported event-255 markers are retained.
+    let raw_diagnostics_empty = raw_diagnostics.is_empty();
     let mut diagnostics = Vec::with_capacity(raw_diagnostics.len());
     let mut build_warned = false;
     for diagnostic in raw_diagnostics {
         let code = diagnostic["code"]
             .as_str()
             .ok_or(ValidationError::InvalidReply)?;
-        if promotion.is_some() {
+        if promoted {
             if !GENERIC_DIAGNOSTIC_CODES.contains(&code) {
                 return Err(ValidationError::InvalidReply);
             }
             match code {
-                "UNVERIFIED_SAVED_BUILD" => build_warned = true,
-                "UNKNOWN_SAVED_ERA" => return Err(ValidationError::InvalidReply),
+                "UNVERIFIED_SAVED_BUILD" if profile.is_none() => build_warned = true,
+                "UNVERIFIED_SAVED_BUILD" | "UNKNOWN_SAVED_ERA" => {
+                    return Err(ValidationError::InvalidReply);
+                }
                 "UNSUPPORTED_EVENT" => {
                     if diagnostic["eventId"].as_u64() != Some(255) {
                         return Err(ValidationError::InvalidReply);
@@ -981,7 +1041,13 @@ pub fn validate_reply_with_policy(
         }
         diagnostics.push(Diagnostic::UnsupportedEvent255);
     }
-    if promotion.is_some() {
+    if profile.is_some() {
+        // Parser outcome is complete exactly when the reply has no
+        // diagnostics; promoted profiles never emit the blanket warning.
+        if build_warned || (outcome == "complete") != raw_diagnostics_empty {
+            return Err(ValidationError::InvalidReply);
+        }
+    } else if experimental.is_some() {
         if !build_warned {
             return Err(ValidationError::InvalidReply);
         }
@@ -989,11 +1055,18 @@ pub fn validate_reply_with_policy(
         return Err(ValidationError::InvalidReply);
     }
     Ok(ValidatedReply::Metadata(ValidatedMetadata {
-        outcome: match promotion {
-            // A promoted snapshot always carries the unverified-build
-            // warning, so it is always partial, never complete.
-            Some(_) => MetadataOutcome::Partial,
-            None => {
+        outcome: match (profile, experimental) {
+            (Some(_), _) => {
+                if raw_diagnostics_empty {
+                    MetadataOutcome::Complete
+                } else {
+                    MetadataOutcome::Partial
+                }
+            }
+            // An experimental promoted snapshot always carries the
+            // unverified-build warning, so it is always partial.
+            (None, Some(_)) => MetadataOutcome::Partial,
+            (None, None) => {
                 if diagnostics.is_empty() {
                     MetadataOutcome::Complete
                 } else {
@@ -1008,9 +1081,10 @@ pub fn validate_reply_with_policy(
         sample_references,
         content_sha256,
         diagnostics,
-        provenance: match promotion {
-            Some(era) => SnapshotProvenance::UnverifiedPartial { era },
-            None => SnapshotProvenance::Verified,
+        provenance: match (profile, experimental) {
+            (Some(profile), _) => SnapshotProvenance::PromotedProfile(profile.canonical()),
+            (None, Some(era)) => SnapshotProvenance::UnverifiedPartial { era },
+            (None, None) => SnapshotProvenance::Verified,
         },
     }))
 }
@@ -1022,6 +1096,23 @@ fn require_promotion_envelope(value: &Value, era: PromotedEra) -> Result<(), Val
     if value.get("code").is_some()
         || value["buildVerified"] != false
         || value["savedEra"] != era.name()
+    {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(())
+}
+
+/// Envelope claims an explicitly promoted profile reply must make: no
+/// top-level failure code, never a verified-build claim, and an era matching
+/// the registered profile. The exact version/build/profile contract match is
+/// already checked by the marker parser.
+fn require_profile_envelope(
+    value: &Value,
+    profile: PromotedProfile,
+) -> Result<(), ValidationError> {
+    if value.get("code").is_some()
+        || value["buildVerified"] != false
+        || value["savedEra"] != profile.era()
     {
         return Err(ValidationError::InvalidReply);
     }

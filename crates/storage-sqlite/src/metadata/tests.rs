@@ -955,7 +955,9 @@ fn promotion_capabilities() -> ParserCapabilities {
         "maxPatterns":1024,"maxPlaylistClips":1024,
         "maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
         "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":1024,"maxNoteSequenceBytes":131072,
-        "maxMixerInserts":512,"maxMixerInsertCandidates":512})).unwrap()
+        "maxMixerInserts":512,"maxMixerInsertCandidates":512,
+        "promotionContract":"era-profile-promotion-v1",
+        "promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()})).unwrap()
 }
 
 fn setup_sized(
@@ -980,6 +982,72 @@ fn setup_sized(
         .capture_metadata_input(&root.id, "location")
         .unwrap();
     (database, input)
+}
+
+#[test]
+fn promoted_fl21_profile_persists_default_complete_provenance_and_validates_on_read() {
+    let bytes = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/parser-corpus/FIX-FL21-3914.flp"),
+    )
+    .unwrap();
+    let directory = TestDirectory::new();
+    let (mut database, input) = setup_sized(&directory, MIGRATIONS.len(), bytes.len());
+    let mut reply = parse_bytes(&bytes);
+    reply["inputFingerprint"] = json!({"size":bytes.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(&bytes)}});
+    reply["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    let header = database
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result(reply),
+            100,
+        )
+        .unwrap();
+    assert_eq!(header.outcome, MetadataOutcome::Complete);
+    assert!(header.unsupported_saved_version.is_none());
+    let current = database
+        .current_metadata_snapshot("project")
+        .unwrap()
+        .unwrap();
+    assert_eq!(current.header().id, header.id);
+    let payload: Value = serde_json::from_str(
+        database
+            .metadata_snapshot(&header.id)
+            .unwrap()
+            .unwrap()
+            .payload_json()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        payload["provenance"],
+        json!({
+            "state":"promoted-profile",
+            "contract":"era-profile-promotion-v1",
+            "profileId":"FL21",
+            "profileVersion":1,
+            "savedEra":"FL21_TO_23",
+            "profileBuild":"21.2.2.3914"
+        })
+    );
+    assert_eq!(payload["savedVersion"], "21.2.2.3914");
+    assert_eq!(
+        payload["baseTempoBpm"],
+        json!({"status":"extracted","value":130.0})
+    );
+    assert_eq!(payload["channelCount"], 10);
+    assert_eq!(
+        payload["patterns"],
+        json!({"status":"unsupported","reason":"PATTERN_DETAILS_UNVERIFIED_BUILD"})
+    );
+    assert_eq!(
+        payload["channelGeneratorNames"],
+        json!({"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"})
+    );
+    assert_eq!(payload["diagnostics"], json!([]));
+    assert!(!payload.to_string().contains("unverified-partial"));
 }
 
 #[test]

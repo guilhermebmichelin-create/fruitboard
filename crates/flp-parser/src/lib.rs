@@ -29,6 +29,7 @@ mod pattern_note_sequences;
 mod pattern_notes;
 mod plugin_references;
 mod project_info;
+pub mod promotion;
 #[cfg(feature = "compatibility-research")]
 pub mod research;
 pub mod supervisor;
@@ -374,6 +375,9 @@ fn channel_generator_names_json(
     })
 }
 
+/// Exact builds verified by the original per-build fixtures. Promoted era
+/// profiles are a separate versioned capability (see `promotion`); they do not
+/// join this list and keep `buildVerified` false.
 fn supported_saved_version(version: &str) -> bool {
     matches!(version, "24.1.0.4225" | "25.1.3.4922" | "26.1.0.5530")
 }
@@ -620,6 +624,7 @@ fn parse_inner(
     // production policy walks on and only *warns* for unverified builds.
     let mut era = era::Era::Unknown;
     let mut build_verified = false;
+    let mut promoted_profile: Option<promotion::PromotedProfile> = None;
     let mut soft = false;
     let mut pattern_layout = false;
     let mut text_utf16 = false;
@@ -899,9 +904,14 @@ fn parse_inner(
                 text_utf16 = era.text_is_utf16();
                 if generic {
                     build_verified = supported_saved_version(s);
+                    let promoted = if build_verified {
+                        None
+                    } else {
+                        promotion::profile_for_build(s)
+                    };
                     soft = !build_verified;
                     pattern_layout = era == era::Era::Fl2026;
-                    if soft {
+                    if soft && promoted.is_none() {
                         diagnostics.push(json!({
                             "code": if era.is_known() {
                                 "UNVERIFIED_SAVED_BUILD"
@@ -912,11 +922,13 @@ fn parse_inner(
                             "era": era.name(),
                         }));
                     }
+                    promoted_profile = promoted;
                 } else {
                     if !accept_saved_version(s) {
                         return unsupported_version(s);
                     }
                     build_verified = supported_saved_version(s);
+                    promoted_profile = None;
                     pattern_layout = s == "26.1.0.5530";
                 }
                 version = Some(s.to_owned());
@@ -1231,7 +1243,12 @@ fn parse_inner(
             }).collect::<Vec<_>>()
         })
     };
-    json!({
+    let promoted_marker = promoted_profile.and_then(|profile| {
+        version
+            .as_deref()
+            .and_then(|saved_version| profile.marker_json(saved_version))
+    });
+    let mut result = json!({
         "outcome":if diagnostics.is_empty() {"complete"} else {"partial"},
         "savedVersion":saved_version,
         "savedEra":era.name(),
@@ -1257,7 +1274,11 @@ fn parse_inner(
         "pluginReferences":plugin_references,
         "diagnostics":diagnostics,
         "eventCount":event_count
-    })
+    });
+    if let Some(marker) = promoted_marker {
+        result["eraProfile"] = marker;
+    }
+    result
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]

@@ -54,13 +54,22 @@ export interface ChannelDetail {
   /** Trust marker, present only on snapshots promoted from an unverified build. */
   readonly provenance?: "partial" | "unverified";
 }
-/** Experimental promotion signal: partial data from an unverified build of a known era. */
-export interface ProjectProvenance {
-  readonly state: "unverified-partial";
-  readonly savedEra: "FL2024_TO_2025" | "FL2026";
-  readonly warning: "UNVERIFIED_SAVED_BUILD";
-  readonly profileBuild: "25.1.3.4922" | "26.1.0.5530";
-}
+/** Experimental partial signal or an explicitly registered era profile. */
+export type ProjectProvenance =
+  | {
+      readonly state: "unverified-partial";
+      readonly savedEra: "FL2024_TO_2025" | "FL2026";
+      readonly warning: "UNVERIFIED_SAVED_BUILD";
+      readonly profileBuild: "25.1.3.4922" | "26.1.0.5530";
+    }
+  | {
+      readonly state: "promoted-profile";
+      readonly contract: "era-profile-promotion-v1";
+      readonly profileId: "FL21";
+      readonly profileVersion: 1;
+      readonly savedEra: "FL21_TO_23";
+      readonly profileBuild: "21.2.2.3914";
+    };
 export interface ProjectChannel {
   /** One-based parser order, not FL Studio's saved numeric channel ID. */
   readonly position: number;
@@ -121,13 +130,34 @@ function parseFieldProvenance(
 }
 
 /**
- * Optional experimental promotion signal. The representative profile build
- * drives the same structural gates as a verified result; it is accepted only
- * together with the matching era and warning, never on its own.
+ * Optional experimental promotion signal or explicit era-profile signal. The
+ * profile build drives structural gates; explicit profiles are accepted only
+ * with the exact registered contract/profile/version/build and no blanket
+ * experimental warning.
  */
 function parseProvenance(value: unknown): ProjectProvenance | undefined {
   if (value === undefined) return undefined;
-  if (!record(value) || Object.keys(value).length !== 4) return fail();
+  if (!record(value)) return fail();
+  if (value["state"] === "promoted-profile") {
+    if (
+      Object.keys(value).length !== 6 ||
+      value["contract"] !== "era-profile-promotion-v1" ||
+      value["profileId"] !== "FL21" ||
+      value["profileVersion"] !== 1 ||
+      value["savedEra"] !== "FL21_TO_23" ||
+      value["profileBuild"] !== "21.2.2.3914"
+    )
+      return fail();
+    return {
+      state: "promoted-profile",
+      contract: "era-profile-promotion-v1",
+      profileId: "FL21",
+      profileVersion: 1,
+      savedEra: "FL21_TO_23",
+      profileBuild: "21.2.2.3914",
+    };
+  }
+  if (Object.keys(value).length !== 4) return fail();
   if (
     value["state"] !== "unverified-partial" ||
     value["warning"] !== "UNVERIFIED_SAVED_BUILD"
@@ -210,6 +240,11 @@ export function parseProjectDetails(
       const key = PROJECT_FACT_KEYS[index];
       if (key === undefined || entry["key"] !== key) return fail();
       const fieldProvenance = parseFieldProvenance(entry["provenance"]);
+      if (
+        provenance?.state === "promoted-profile" &&
+        fieldProvenance !== undefined
+      )
+        return fail();
       const status = entry["status"];
       const text = entry["value"];
       const explanation = entry["explanation"];
@@ -362,6 +397,15 @@ export function parseProjectDetails(
       return { position: index + 1, name, instrument };
     },
   );
+  if (
+    provenance?.state === "promoted-profile" &&
+    selectedChannels.some(
+      (channel) =>
+        channel.name.provenance !== undefined ||
+        channel.instrument.provenance !== undefined,
+    )
+  )
+    return fail();
   const warnings = value["warnings"];
   if (
     warnings !== undefined &&
@@ -371,6 +415,12 @@ export function parseProjectDetails(
       warnings.some(
         (v: unknown) => v !== "unverified_events" && v !== "unverified_build",
       ))
+  )
+    return fail();
+  if (
+    provenance?.state === "promoted-profile" &&
+    Array.isArray(warnings) &&
+    warnings.includes("unverified_build")
   )
     return fail();
   const patterns =
@@ -395,6 +445,15 @@ export function parseProjectDetails(
           patternNoteCounts,
           selectedChannels.length,
         );
+  const sampleReferences =
+    value["sampleReferences"] === undefined
+      ? undefined
+      : parseProjectSamples(value["sampleReferences"], selectedChannels.length);
+  if (
+    provenance?.state === "promoted-profile" &&
+    sampleReferences?.some((item) => item.provenance !== undefined)
+  )
+    return fail();
   return {
     ...identity,
     state,
@@ -423,14 +482,7 @@ export function parseProjectDetails(
         }),
     ...(patternNoteCounts === undefined ? {} : { patternNoteCounts }),
     ...(patternNoteSequences === undefined ? {} : { patternNoteSequences }),
-    ...(value["sampleReferences"] === undefined
-      ? {}
-      : {
-          sampleReferences: parseProjectSamples(
-            value["sampleReferences"],
-            selectedChannels.length,
-          ),
-        }),
+    ...(sampleReferences === undefined ? {} : { sampleReferences }),
     ...(value["analysisRequest"] === undefined
       ? {}
       : {

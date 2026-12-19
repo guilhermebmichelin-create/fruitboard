@@ -592,6 +592,54 @@ fn approved_automation_enumeration_controls_preserve_metadata_and_match_counts()
 }
 
 #[test]
+fn sanitized_fl21_profile_fixture_matches_frozen_expectations_read_only() {
+    let registered = include_bytes!("../../../fixtures/parser-corpus/fl21-3914-expectations.json");
+    assert_eq!(registered.len(), 7219);
+    assert_eq!(
+        fruitboard_flp_parser::sha256_hex(registered),
+        "4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297"
+    );
+    let expected: Value = serde_json::from_slice(registered).unwrap();
+    let path = fixture(expected["fixture"].as_str().unwrap());
+    let before = fs::read(&path).unwrap();
+    assert_eq!(before.len() as u64, expected["bytes"].as_u64().unwrap());
+    assert_eq!(
+        fruitboard_flp_parser::sha256_hex(&before),
+        expected["sha256"].as_str().unwrap()
+    );
+    let parsed = parse_bytes(&before);
+    let contract = &expected["expected"];
+    assert_eq!(parsed["outcome"], contract["outcome"]);
+    assert_eq!(parsed["diagnostics"], contract["diagnostics"]);
+    assert_eq!(parsed["savedVersion"], contract["savedVersion"]);
+    assert_eq!(parsed["savedEra"], contract["savedEra"]);
+    assert_eq!(parsed["buildVerified"], contract["buildVerified"]);
+    assert_eq!(parsed["baseTempoBpm"], contract["baseTempoBpm"]);
+    assert_eq!(parsed["channelCount"], contract["channelCount"]);
+    assert_eq!(parsed["channelNames"], contract["channelNames"]);
+    assert_eq!(parsed["sampleReferences"], contract["sampleReferences"]);
+    assert_eq!(
+        parsed["eraProfile"],
+        serde_json::json!({
+            "contract":"era-profile-promotion-v1","id":"FL21","version":1,"build":"21.2.2.3914"
+        })
+    );
+    for (field, value) in contract["layoutAndGeneratorStatuses"].as_object().unwrap() {
+        assert_eq!(parsed[field], *value, "{field}");
+    }
+    assert_eq!(
+        parsed["projectCreatedLocal"],
+        contract["projectCreatedLocal"]
+    );
+    assert_eq!(
+        parsed["flStudioTimeSpentMs"],
+        contract["flStudioTimeSpentMs"]
+    );
+    assert_eq!(parsed["pluginReferences"], contract["pluginReferences"]);
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
 fn read_only_file_parse_checks_expected_fingerprint_and_hides_path() {
     let path = fixture("FIX-FL2026-SAMPLE.flp");
     let bytes_before = fs::read(&path).unwrap();

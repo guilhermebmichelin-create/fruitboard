@@ -2,6 +2,7 @@
 //! Debug/Serialize and no raw parser extensions or diagnostics are retained.
 use super::MAX_METADATA_JSON_BYTES;
 use crate::{Result, StorageError};
+use fruitboard_flp_parser::promotion;
 use fruitboard_flp_parser::validation::*;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -175,13 +176,29 @@ pub(super) fn encode(metadata: &ValidatedProjectMetadata) -> Result<String> {
     });
     // Provenance travels only with promoted snapshots. Verified snapshots
     // keep byte-identical payloads: the key is absent, never "verified".
-    if let SnapshotProvenance::UnverifiedPartial { era } = initial.provenance() {
-        value["provenance"] = json!({
-            "state":"unverified-partial",
-            "savedEra":era.name(),
-            "warning":era.warning(),
-            "profileBuild":era.profile_build(),
-        });
+    match initial.provenance() {
+        SnapshotProvenance::Verified => {}
+        SnapshotProvenance::UnverifiedPartial { era } => {
+            value["provenance"] = json!({
+                "state":"unverified-partial",
+                "savedEra":era.name(),
+                "warning":era.warning(),
+                "profileBuild":era.profile_build(),
+            });
+        }
+        SnapshotProvenance::PromotedProfile(profile) => {
+            let build = (*profile)
+                .admitted_build(initial.saved_version())
+                .ok_or(StorageError::InvalidSchema)?;
+            value["provenance"] = json!({
+                "state":"promoted-profile",
+                "contract":profile.contract(),
+                "profileId":profile.id(),
+                "profileVersion":profile.version(),
+                "savedEra":profile.era(),
+                "profileBuild":build,
+            });
+        }
     }
     // Descriptor absence is an older/not-selected result, never an empty
     // sequence. Only full-validation accessors can supply retained records.
@@ -238,28 +255,63 @@ pub(super) fn promotion_profile(value: &Value) -> Result<Option<&'static str>> {
         return Ok(None);
     };
     let object = provenance.as_object().ok_or_else(invalid)?;
-    if object.len() != 4
-        || provenance["state"] != "unverified-partial"
-        || provenance["warning"] != "UNVERIFIED_SAVED_BUILD"
-    {
-        return Err(invalid());
-    }
-    let era = provenance["savedEra"].as_str().ok_or_else(invalid)?;
-    let profile = provenance["profileBuild"].as_str().ok_or_else(invalid)?;
-    let expected = match era {
-        "FL2024_TO_2025" => "25.1.3.4922",
-        "FL2026" => "26.1.0.5530",
-        _ => return Err(invalid()),
-    };
-    if profile != expected {
-        return Err(invalid());
-    }
-    // The era must match the saved version; the warning alone is not proof.
     let version = value["savedVersion"].as_str().ok_or_else(invalid)?;
-    if fruitboard_flp_parser::era::Era::from_version(version).name() != era {
-        return Err(invalid());
+    match provenance["state"].as_str() {
+        Some("unverified-partial") => {
+            if object.len() != 4
+                || !object.contains_key("savedEra")
+                || !object.contains_key("warning")
+                || !object.contains_key("profileBuild")
+                || provenance["warning"] != "UNVERIFIED_SAVED_BUILD"
+            {
+                return Err(invalid());
+            }
+            let era = provenance["savedEra"].as_str().ok_or_else(invalid)?;
+            let profile = provenance["profileBuild"].as_str().ok_or_else(invalid)?;
+            let expected = match era {
+                "FL2024_TO_2025" => "25.1.3.4922",
+                "FL2026" => "26.1.0.5530",
+                _ => return Err(invalid()),
+            };
+            if profile != expected {
+                return Err(invalid());
+            }
+            // The era must match the saved version; the warning alone is not proof.
+            if fruitboard_flp_parser::era::Era::from_version(version).name() != era {
+                return Err(invalid());
+            }
+            Ok(Some(expected))
+        }
+        Some("promoted-profile") => {
+            if object.len() != 6
+                || !object.contains_key("contract")
+                || !object.contains_key("profileId")
+                || !object.contains_key("profileVersion")
+                || !object.contains_key("savedEra")
+                || !object.contains_key("profileBuild")
+                || provenance["contract"] != promotion::CONTRACT_VERSION
+            {
+                return Err(invalid());
+            }
+            let id = provenance["profileId"].as_str().ok_or_else(invalid)?;
+            let profile_version = provenance["profileVersion"].as_u64().ok_or_else(invalid)?;
+            let era = provenance["savedEra"].as_str().ok_or_else(invalid)?;
+            let build = provenance["profileBuild"].as_str().ok_or_else(invalid)?;
+            let profile = promotion::profile(id, profile_version, build).ok_or_else(invalid)?;
+            if profile.era() != era
+                || build != version
+                || fruitboard_flp_parser::era::Era::from_version(version).name() != profile.era()
+            {
+                return Err(invalid());
+            }
+            Ok(Some(profile.admitted_build(version).ok_or_else(invalid)?))
+        }
+        _ => Err(invalid()),
     }
-    Ok(Some(expected))
+}
+
+pub(super) fn validate_provenance(value: &Value) -> Result<()> {
+    promotion_profile(value).map(|_| ())
 }
 
 fn effective_build(value: &Value) -> Result<&str> {
@@ -438,5 +490,50 @@ fn patterns(value: &SavedPatterns) -> Value {
             },
         })).collect::<Vec<_>>()})
         }
+    }
+}
+
+#[cfg(test)]
+mod provenance_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn promoted_profile_provenance_requires_exact_registered_shape() {
+        let mut value = json!({
+            "savedVersion":"21.2.2.3914",
+            "provenance":{
+                "state":"promoted-profile",
+                "contract":"era-profile-promotion-v1",
+                "profileId":"FL21",
+                "profileVersion":1,
+                "savedEra":"FL21_TO_23",
+                "profileBuild":"21.2.2.3914"
+            }
+        });
+        assert_eq!(promotion_profile(&value).unwrap(), Some("21.2.2.3914"));
+        for (pointer, replacement) in [
+            ("/provenance/contract", json!("era-profile-promotion-v2")),
+            ("/provenance/profileId", json!("FL20")),
+            ("/provenance/profileVersion", json!(2)),
+            ("/provenance/savedEra", json!("FL20")),
+            ("/provenance/profileBuild", json!("21.2.3.4004")),
+            ("/savedVersion", json!("21.2.3.4004")),
+        ] {
+            let mut bad = value.clone();
+            *bad.pointer_mut(pointer).unwrap() = replacement;
+            assert!(promotion_profile(&bad).is_err(), "{pointer}");
+        }
+        let mut extra = value.clone();
+        extra["provenance"]["extra"] = json!(true);
+        assert!(promotion_profile(&extra).is_err());
+        let mut wrong_len = value.clone();
+        wrong_len["provenance"]
+            .as_object_mut()
+            .unwrap()
+            .remove("contract");
+        assert!(promotion_profile(&wrong_len).is_err());
+        value.as_object_mut().unwrap().remove("provenance");
+        assert_eq!(promotion_profile(&value).unwrap(), None);
     }
 }

@@ -1,0 +1,383 @@
+//! Explicit FL21 profile promotion (`era-profile-promotion-v1`).
+//!
+//! The approved fixture is the sanitized minimal derivative of the owner's
+//! genuine 21.2.2.3914 save; it carries only synthetic public stored text.
+
+use fruitboard_flp_parser::promotion::{self, FL21_V1};
+use fruitboard_flp_parser::supervisor::ProtocolReply;
+use fruitboard_flp_parser::validation::*;
+use fruitboard_flp_parser::{ExpectedFingerprint, parse_bytes, parse_file, sha256_hex};
+use serde_json::{Value, json};
+
+const FIXTURE: &str = "FIX-FL21-3914.flp";
+const FIXTURE_SHA256: &str = "900bfdd3642073d657bd29e1f423ce0276f89e0419c0d8099c8f315a1c0b816b";
+
+fn fixture() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/parser-corpus")
+        .join(FIXTURE)
+}
+
+fn reply(bytes: &[u8]) -> Value {
+    let mut value = parse_bytes(bytes);
+    value["inputFingerprint"] = json!({"size":bytes.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(bytes)}});
+    value["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    value
+}
+
+fn descriptor() -> Value {
+    let mut value = json!({
+        "adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames",
+        "sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs",
+        "pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
+        "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences",
+        "mixerInsertCount","mixerInsertNames","automationCounts"],
+        "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,
+        "maxPatterns":1024,"maxPlaylistClips":1024,
+        "maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
+        "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":1024,"maxNoteSequenceBytes":131072,
+        "maxMixerInserts":512,"maxMixerInsertCandidates":512
+    });
+    value["promotionContract"] = json!(promotion::CONTRACT_VERSION);
+    value["promotedProfiles"] = promotion::profiles_json();
+    value
+}
+
+fn context(bytes: &[u8]) -> ParseContext {
+    ParseContext {
+        root_id: "test".into(),
+        file_id: "file".into(),
+        root_revision: 1,
+        file_revision: 1,
+        root_enabled: true,
+        expected: ExpectedFingerprint {
+            size: bytes.len() as u64,
+            modified_at_ms: 42,
+        },
+        content_sha256: Some(sha256_hex(bytes)),
+    }
+}
+
+fn validate_with(
+    value: Value,
+    bytes: &[u8],
+    capabilities: &ParserCapabilities,
+    policy: UnverifiedBuildPolicy,
+) -> Result<ValidatedProjectReply, ValidationError> {
+    validate_project_reply_with_policy(
+        ProtocolReply::Result(value),
+        capabilities,
+        &context(bytes),
+        &context(bytes),
+        policy,
+    )
+}
+
+fn metadata(value: Value, bytes: &[u8], policy: UnverifiedBuildPolicy) -> ValidatedProjectMetadata {
+    match validate_with(
+        value,
+        bytes,
+        &validate_descriptor(&descriptor()).unwrap(),
+        policy,
+    ) {
+        Ok(ValidatedProjectReply::Metadata(metadata)) => *metadata,
+        Err(error) => panic!("expected promoted metadata, got {error:?}"),
+        _ => panic!("expected promoted metadata"),
+    }
+}
+
+#[test]
+fn sanitized_fl21_fixture_parses_as_registered_profile_without_blanket_warning() {
+    let path = fixture();
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(sha256_hex(&bytes), FIXTURE_SHA256);
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["outcome"], "complete");
+    assert_eq!(parsed["savedVersion"]["value"], "21.2.2.3914");
+    assert_eq!(parsed["savedEra"], "FL21_TO_23");
+    assert_eq!(parsed["buildVerified"], false);
+    assert_eq!(
+        parsed["eraProfile"],
+        json!({"contract":"era-profile-promotion-v1","id":"FL21","version":1,"build":"21.2.2.3914"})
+    );
+    assert_eq!(parsed["diagnostics"], json!([]));
+    assert_eq!(parsed["baseTempoBpm"]["value"], 130.0);
+    assert_eq!(parsed["channelCount"]["value"], 10);
+    assert_eq!(parsed["channelNames"]["status"], "unavailable");
+    assert_eq!(parsed["channelNames"]["reason"], "CHANNEL_NAME_NOT_STORED");
+    let names = parsed["channelNames"]["items"].as_array().unwrap();
+    assert_eq!(names.len(), 10);
+    assert_eq!(names[0]["value"], "FIXCH01XXXXXXXXX");
+    assert_eq!(names[4]["status"], "unavailable");
+    assert_eq!(parsed["sampleReferences"]["status"], "unavailable");
+    let samples = parsed["sampleReferences"]["items"].as_array().unwrap();
+    assert_eq!(samples.len(), 10);
+    for index in [0, 1, 2, 5] {
+        assert_eq!(samples[index]["status"], "unavailable");
+    }
+    for index in [3, 4, 6, 7, 8, 9] {
+        assert_eq!(samples[index]["status"], "extracted");
+        assert!(
+            samples[index]["value"]
+                .as_str()
+                .unwrap()
+                .starts_with(r"C:\Users\Public\Documents\FruitboardFixtures\FL21\")
+        );
+    }
+    for field in [
+        "patternCount",
+        "patternNames",
+        "patternNoteCounts",
+        "patternNoteSequences",
+        "mixerInsertCount",
+        "mixerInsertNames",
+        "playlistPatternClips",
+        "playlistPatternEndTick",
+        "playlistPatternNominalSeconds",
+        "playlistPatternSpanBars",
+        "channelGeneratorNames",
+    ] {
+        assert_eq!(parsed[field]["status"], "unsupported", "{field}");
+    }
+    assert_eq!(
+        parsed["automationCounts"]["status"], "unavailable",
+        "automation counts remain withheld"
+    );
+    assert_eq!(
+        parsed["automationCounts"]["reason"],
+        "AUTOMATION_COUNTS_UNVERIFIED_BUILD"
+    );
+    // The public fixture bytes never change during parsing.
+    let metadata = std::fs::metadata(&path).unwrap();
+    let parsed_file = parse_file(
+        &path,
+        ExpectedFingerprint {
+            size: metadata.len(),
+            modified_at_ms: fruitboard_flp_parser::modified_at_ms(&metadata).unwrap(),
+        },
+    );
+    assert_eq!(parsed_file["savedVersion"]["value"], "21.2.2.3914");
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+}
+
+#[test]
+fn promoted_profile_is_default_and_replaces_the_experimental_path() {
+    let bytes = std::fs::read(fixture()).unwrap();
+    for policy in [
+        UnverifiedBuildPolicy::Discard,
+        UnverifiedBuildPolicy::PromotePartial,
+    ] {
+        let value = reply(&bytes);
+        assert_eq!(value["outcome"], "complete");
+        assert_eq!(value["diagnostics"], json!([]));
+        let result = metadata(value, &bytes, policy);
+        assert_eq!(
+            result.provenance(),
+            SnapshotProvenance::PromotedProfile(FL21_V1.canonical())
+        );
+        assert_eq!(result.initial().outcome(), MetadataOutcome::Complete);
+        assert_eq!(result.initial().saved_version(), "21.2.2.3914");
+        assert!(matches!(
+            result.initial().base_tempo_bpm(),
+            Field::Extracted(bpm) if *bpm == 130.0
+        ));
+        assert_eq!(result.initial().channel_count(), 10);
+        assert_eq!(result.initial().channel_names().entries().len(), 10);
+        assert_eq!(result.initial().sample_references().entries().len(), 10);
+        assert_eq!(
+            result.provenance().field_provenance(true),
+            FieldProvenance::Promoted
+        );
+        assert!(matches!(
+            result.patterns(),
+            SavedPatterns::Unsupported(PatternSupport::UnverifiedBuild)
+        ));
+        assert!(matches!(
+            result.channel_generators(),
+            ChannelGenerators::Unsupported(GeneratorReason::UnverifiedBuild)
+        ));
+        assert_eq!(
+            result.automation_counts(),
+            SavedAutomationCounts::UnverifiedBuild
+        );
+        assert!(matches!(
+            result.arrangement_end_tick(),
+            ProjectField::Unsupported(ProjectReason::PlaylistClipsUnverifiedBuild)
+        ));
+    }
+}
+
+#[test]
+fn promoted_profile_accepts_fail_soft_field_poison_without_inventing_values() {
+    let bytes = std::fs::read(fixture()).unwrap();
+    let mut value = reply(&bytes);
+    value["baseTempoBpm"] = json!({"status":"unavailable","reason":"MULTIPLE_BASE_TEMPOS"});
+    value["diagnostics"] = json!([{"code":"MULTIPLE_BASE_TEMPOS"}]);
+    value["outcome"] = json!("partial");
+    let result = metadata(value, &bytes, UnverifiedBuildPolicy::Discard);
+    assert_eq!(
+        result.provenance(),
+        SnapshotProvenance::PromotedProfile(FL21_V1.canonical())
+    );
+    assert_eq!(result.initial().outcome(), MetadataOutcome::Partial);
+    assert!(matches!(
+        result.initial().base_tempo_bpm(),
+        Field::Unavailable(MissingReason::BaseTempoAbsent)
+    ));
+    assert_eq!(result.initial().channel_names().entries().len(), 10);
+}
+
+#[test]
+fn promoted_profile_rejects_spoofed_markers_versions_and_verified_claims() {
+    let bytes = std::fs::read(fixture()).unwrap();
+    let capabilities = validate_descriptor(&descriptor()).unwrap();
+    let base = reply(&bytes);
+
+    // Missing marker for an advertised promoted exact build fails closed.
+    let mut missing = base.clone();
+    missing.as_object_mut().unwrap().remove("eraProfile");
+    assert!(matches!(
+        validate_with(
+            missing,
+            &bytes,
+            &capabilities,
+            UnverifiedBuildPolicy::Discard
+        ),
+        Err(ValidationError::InvalidReply)
+    ));
+
+    for (pointer, replacement) in [
+        ("/eraProfile/contract", json!("era-profile-promotion-v2")),
+        ("/eraProfile/id", json!("FL20")),
+        ("/eraProfile/version", json!(2)),
+        ("/eraProfile/build", json!("21.2.3.4004")),
+        ("/buildVerified", json!(true)),
+        ("/savedEra", json!("FL20")),
+        ("/outcome", json!("partial")),
+    ] {
+        let mut invalid = base.clone();
+        if pointer == "/savedEra" || pointer == "/buildVerified" {
+            *invalid.pointer_mut(pointer).unwrap() = replacement;
+        } else if pointer == "/outcome" {
+            invalid["outcome"] = replacement;
+        } else {
+            *invalid.pointer_mut(pointer).unwrap() = replacement;
+        }
+        assert!(
+            validate_with(
+                invalid,
+                &bytes,
+                &capabilities,
+                UnverifiedBuildPolicy::Discard
+            )
+            .is_err(),
+            "{pointer}"
+        );
+    }
+
+    // A blanket warning is not allowed over a promoted profile reply.
+    let mut warned = base.clone();
+    warned["diagnostics"] = json!([{
+        "code":"UNVERIFIED_SAVED_BUILD",
+        "savedVersion":"21.2.2.3914",
+        "era":"FL21_TO_23"
+    }]);
+    assert!(
+        validate_with(
+            warned,
+            &bytes,
+            &capabilities,
+            UnverifiedBuildPolicy::PromotePartial
+        )
+        .is_err()
+    );
+
+    // An inferred Sampler default can never slip into promoted channel names.
+    let mut inferred = base.clone();
+    inferred["channelNames"] = json!({"status":"inferred","value":["Sampler"],"method":"sampler-label-for-known-build","confidence":"high","items":[{"status":"inferred","value":"Sampler","method":"sampler-label-for-known-build","confidence":"high"}]});
+    assert!(
+        validate_with(
+            inferred,
+            &bytes,
+            &capabilities,
+            UnverifiedBuildPolicy::Discard
+        )
+        .is_err()
+    );
+
+    // A descriptor without the explicit capability cannot admit the build.
+    let mut old_descriptor = descriptor();
+    old_descriptor
+        .as_object_mut()
+        .unwrap()
+        .remove("promotionContract");
+    old_descriptor
+        .as_object_mut()
+        .unwrap()
+        .remove("promotedProfiles");
+    let old = validate_descriptor(&old_descriptor).unwrap();
+    assert!(matches!(
+        validate_with(base.clone(), &bytes, &old, UnverifiedBuildPolicy::Discard),
+        Err(ValidationError::InvalidReply)
+    ));
+}
+
+#[test]
+fn neighboring_fl21_build_is_not_admitted_or_promoted_by_the_profile() {
+    // Constructed 21.2.3.4004 bytes: same minimal valid shape, neighboring
+    // build. It must not match the FL21 v1 profile's exact build.
+    let mut bytes = std::fs::read(fixture()).unwrap();
+    let marker = b"21.2.2.3914";
+    let offset = bytes
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .unwrap();
+    bytes[offset..offset + marker.len()].copy_from_slice(b"21.2.3.4004");
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["savedVersion"]["value"], "21.2.3.4004");
+    assert!(parsed.get("eraProfile").is_none());
+    assert_eq!(parsed["diagnostics"][0]["code"], "UNVERIFIED_SAVED_BUILD");
+    let capabilities = validate_descriptor(&descriptor()).unwrap();
+    let value = reply(&bytes);
+    assert!(matches!(
+        validate_with(
+            value,
+            &bytes,
+            &capabilities,
+            UnverifiedBuildPolicy::Discard
+        ),
+        Ok(ValidatedProjectReply::UnsupportedSavedVersion(version)) if version == "21.2.3.4004"
+    ));
+    assert!(matches!(
+        validate_with(
+            reply(&bytes),
+            &bytes,
+            &capabilities,
+            UnverifiedBuildPolicy::PromotePartial
+        ),
+        Ok(ValidatedProjectReply::UnsupportedSavedVersion(version)) if version == "21.2.3.4004"
+    ));
+}
+
+#[test]
+fn promoted_profile_rejects_header_channel_mismatch_and_arbitrary_markers() {
+    let mut bytes = std::fs::read(fixture()).unwrap();
+    bytes[10..12].copy_from_slice(&11_u16.to_le_bytes());
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["outcome"], "failed");
+    assert_eq!(parsed["code"], "CHANNEL_COUNT_MISMATCH");
+    let capabilities = validate_descriptor(&descriptor()).unwrap();
+    let result = validate_reply_with_policy(
+        ProtocolReply::Result(reply(&bytes)),
+        &capabilities,
+        &context(&bytes),
+        &context(&bytes),
+        UnverifiedBuildPolicy::Discard,
+    );
+    assert!(matches!(
+        result,
+        Ok(ValidatedReply::Failed(code)) if code.as_str() == "CHANNEL_COUNT_MISMATCH"
+    ));
+}

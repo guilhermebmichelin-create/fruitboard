@@ -22,8 +22,12 @@ add F43-F45: same-count, two-object and forced one-point observations.
 The approved [reorder/removal controls](../../research/automation-enumeration-324-result.md)
 add F46-F48: named curves follow reordered channels while numeric IDs change,
 and a controlled empty native clip set survives reopening.
-Updated: 2026-11-16. Historical ground truth and measured source boundaries
+Updated: 2026-12-19. Historical ground truth and measured source boundaries
 below are unchanged.
+The 2026-12-19 FL 21 promotion registers `FL21` profile version 1 under
+`era-profile-promotion-v1` for exact build `21.2.2.3914` only (see the
+[verification record](../pp3-slice-6-fl21-verification-20261219.md), [approval packet](../../../fixtures/parser-corpus/FIXTURE_APPROVAL.md)
+and [owner decisions](../owner-decisions-20261219.md)).
 This records the opt-in Windows development composition, not production enablement
 or full Phase 3 acceptance. Changes to extraction, validation, persistence,
 display or corpus coverage must update this matrix in the same PR.
@@ -35,15 +39,16 @@ display or corpus coverage must update this matrix in the same PR.
 | 24.1.0.4225        | F01/F04/F05                                             | Minimal Sampler, stored name, tempos 120/140/141 BPM and absent sample references.                                                                                                                                                                                                                                                                                                                           |
 | 25.1.3.4922        | F06/F22                                                 | Minimal Sampler and one three-cloned-empty-Sampler path at 130 BPM; displayed default labels by labeled inference and absent sample references.                                                                                                                                                                                                                                                              |
 | 26.1.0.5530        | F11/F12/F13/F14/F15/F16/F17/F18/F19/F20/F21/F23/F24-F38 | Minimal; explicit sample/name; patterns/placements; 3x Osc; cloned empty Samplers; note records/absence; one complete mixer section; F23 GUI shows one automation clip/three points, extraction unqualified; F24-F30 note comparisons plus eight pilot cases (six clean, two negative); bounded pilot values are promoted by PR396.                                                                          |
-| FL Studio 20/21    | F02/F03 are not covered                                 | No runnable matching build or genuine-save fixture here; no supported-build claim.                                                                                                                                                                                                                                                                                                                           |
-| Other saved builds | No approved row                                         | Parser core now partially parses generically by era with a warning (see addendum below); at the app boundary the typed unsupported-version result is unchanged and neighboring builds still do not inherit persisted support.                                                                                                                                                                                |
+| 21.2.2.3914        | FIX-FL21-3914.flp (sanitized owner derivative)          | Promoted `FL21` profile v1 (`era-profile-promotion-v1`): `savedVersion`, `baseTempoBpm` 130, `channelCount` 10, stored synthetic `channelNames` and raw `sampleReferences` with absence states; no Sampler-default inference; layout/generator unsupported; no FL 21 GUI reopen claim (D3 Option A).                                                                                                         |
+| FL Studio 20/21    | F02/F03 historical allocation not covered               | No runnable matching build; FL 21 has only the approved sanitized promotion derivative above. FL 20 remains unpromoted with no committed genuine-save fixture; no neighboring-build or era inheritance.                                                                                                                                                                                                      |
+| Other saved builds | No approved row                                         | Parser core partially parses generically by era with a warning (see addendum below); at the app boundary unpromoted builds still discard/unsupported and neighboring builds never inherit persisted support. Experimental partial opt-in remains off by default and is not promotion.                                                                                                                        |
 
 The [manifest](../../../fixtures/parser-corpus/manifest.md) owns approval,
-provenance, license, expected values and SHA-256. Forty-six files are committed:
-forty-two genuine-save derivatives and four approved robustness derivatives.
-F22-F48 are included; all earlier fixture bytes remain unchanged. The
+provenance, license, expected values and SHA-256. Fifty-eight files are committed:
+fifty-four sanitized genuine-save derivatives and four approved robustness derivatives.
+F22-F48 and the FL 21 promotion derivative are included; all earlier fixture bytes remain unchanged. The
 [adapter 0.1.5 slice](../note-pilot-395/README.md) promotes the six clean pilot
-cases while preserving both negative controls. The three-build allowlist,
+cases while preserving both negative controls. The three verified-build rows,
 96-PPQ and one/two-Sampler restrictions remain; no generic value range is claimed.
 F07-F10 exercise failure/partial handling; they add no saved-build coverage.
 
@@ -52,10 +57,20 @@ events generically with era detection from the saved-version string and
 fails soft (warning + partial parse, per-field unsupported/unavailable) on
 unverified builds instead of hard-refusing them; see the
 [per-era report](../../research/generic-parser-era-report-399.md). Verified
-builds keep identical field outputs. App reach is unchanged: native
-validation discards unverified-build replies as typed unsupported-version
-results, so no unverified eras are persisted or displayed yet, and the
-exact-build rows above remain the only persisted support.
+builds keep identical field outputs. App reach is unchanged for unpromoted
+builds: native validation discards unverified-build replies as typed
+unsupported-version results, so no unverified eras are persisted or displayed
+by the experimental path.
+
+Addendum (FL 21 promotion, 2026-12-19): adapter 0.1.10 adds the explicit
+versioned capability `era-profile-promotion-v1` in the parser descriptor and
+an `eraProfile` marker on replies for the registered exact build `21.2.2.3914`.
+Native validation accepts that exact profile by default without consulting
+`FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS`, rejects missing/spoofed markers or
+verified claims, records profile id/version/contract in snapshot provenance,
+and keeps layout/generator fields unsupported. Existing verified-build outputs
+and immutable older snapshots remain readable and unchanged; unpromoted FL 2024,
+FL 2025, FL 2026, FL 20 and neighboring FL 21 builds gain no support.
 
 F39-F42 extend the exact 26.1.0.5530 row above with independent two-/four-point,
 repeated-placement and unplaced-object observations. F43-F45

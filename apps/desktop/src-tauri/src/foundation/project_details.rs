@@ -4,6 +4,8 @@ use super::{AppError, CommandEnvelope, CommandRuntime};
 use crate::storage_failed;
 use crate::{decode_request, invalid_request};
 #[cfg(feature = "analysis-jobs")]
+use fruitboard_flp_parser::promotion::{self, PromotedProfile};
+#[cfg(feature = "analysis-jobs")]
 use fruitboard_flp_parser::validation::{SavedAutomationCounts, validate_stored_automation_counts};
 use fruitboard_storage::Database;
 use serde::{Deserialize, Serialize};
@@ -90,17 +92,44 @@ enum Content {
     },
 }
 
-/// Experimental promotion signal for a snapshot validated from an
-/// unverified build of a known era. Verified snapshots predate the key;
-/// its absence keeps their projection byte-identical.
+/// Promotion signal for a snapshot validated from an unverified build
+/// (experimental) or from an explicitly registered era profile. Verified
+/// snapshots predate the key; its absence keeps their projection
+/// byte-identical.
 #[cfg(feature = "analysis-jobs")]
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Provenance {
-    state: &'static str,
-    saved_era: &'static str,
-    warning: &'static str,
-    profile_build: &'static str,
+#[serde(untagged)]
+enum Provenance {
+    UnverifiedPartial {
+        state: &'static str,
+        #[serde(rename = "savedEra")]
+        saved_era: &'static str,
+        warning: &'static str,
+        #[serde(rename = "profileBuild")]
+        profile_build: &'static str,
+    },
+    PromotedProfile {
+        state: &'static str,
+        contract: &'static str,
+        #[serde(rename = "profileId")]
+        profile_id: &'static str,
+        #[serde(rename = "profileVersion")]
+        profile_version: u64,
+        #[serde(rename = "savedEra")]
+        saved_era: &'static str,
+        #[serde(rename = "profileBuild")]
+        profile_build: &'static str,
+    },
+}
+
+#[cfg(feature = "analysis-jobs")]
+#[derive(Clone, Copy)]
+enum StoredPromotion {
+    UnverifiedPartial {
+        saved_era: &'static str,
+        profile_build: &'static str,
+    },
+    PromotedProfile(PromotedProfile),
 }
 
 #[cfg(feature = "analysis-jobs")]
@@ -272,40 +301,68 @@ type DisplayProjection = (
     Option<Provenance>,
 );
 
-/// Experimental promotion signal carried only by snapshots validated from
-/// an unverified build of a known era. Returns the representative profile
-/// build driving the same structural gates as a verified result. Verified
+/// Promotion signal carried only by snapshots validated from an unverified
+/// build (experimental) or an explicitly registered era profile. Returns the
+/// representative/exact profile build driving structural gates. Verified
 /// snapshots predate the key and keep their projection byte-identical.
 #[cfg(feature = "analysis-jobs")]
-fn promotion(value: &Value, version: &str) -> Result<Option<(&'static str, &'static str)>, ()> {
+fn promotion(value: &Value, version: &str) -> Result<Option<StoredPromotion>, ()> {
     let Some(provenance) = value.get("provenance") else {
         return Ok(None);
     };
-    if provenance
-        .as_object()
-        .is_none_or(|object| object.len() != 4)
-    {
-        return Err(());
+    let object = provenance.as_object().ok_or(())?;
+    let expected_era = fruitboard_flp_parser::era::Era::from_version(version).name();
+    match provenance["state"].as_str() {
+        Some("unverified-partial") => {
+            if object.len() != 4
+                || !object.contains_key("savedEra")
+                || !object.contains_key("warning")
+                || !object.contains_key("profileBuild")
+                || provenance["warning"] != "UNVERIFIED_SAVED_BUILD"
+            {
+                return Err(());
+            }
+            let era = provenance["savedEra"].as_str().ok_or(())?;
+            let profile = provenance["profileBuild"].as_str().ok_or(())?;
+            // The profile is a fixed representative per era: restate it as
+            // literals so the projection carries no payload-borrowed text.
+            let pair = match (era, profile) {
+                ("FL2024_TO_2025", "25.1.3.4922") => ("FL2024_TO_2025", "25.1.3.4922"),
+                ("FL2026", "26.1.0.5530") => ("FL2026", "26.1.0.5530"),
+                _ => return Err(()),
+            };
+            // The era must match the saved version; the warning alone is not proof.
+            if expected_era != pair.0 {
+                return Err(());
+            }
+            Ok(Some(StoredPromotion::UnverifiedPartial {
+                saved_era: pair.0,
+                profile_build: pair.1,
+            }))
+        }
+        Some("promoted-profile") => {
+            if object.len() != 6
+                || !object.contains_key("contract")
+                || !object.contains_key("profileId")
+                || !object.contains_key("profileVersion")
+                || !object.contains_key("savedEra")
+                || !object.contains_key("profileBuild")
+                || provenance["contract"] != promotion::CONTRACT_VERSION
+            {
+                return Err(());
+            }
+            let id = provenance["profileId"].as_str().ok_or(())?;
+            let profile_version = provenance["profileVersion"].as_u64().ok_or(())?;
+            let era = provenance["savedEra"].as_str().ok_or(())?;
+            let build = provenance["profileBuild"].as_str().ok_or(())?;
+            let profile = promotion::profile(id, profile_version, build).ok_or(())?;
+            if build != version || profile.era() != era || expected_era != profile.era() {
+                return Err(());
+            }
+            Ok(Some(StoredPromotion::PromotedProfile(profile)))
+        }
+        _ => Err(()),
     }
-    if provenance["state"] != "unverified-partial"
-        || provenance["warning"] != "UNVERIFIED_SAVED_BUILD"
-    {
-        return Err(());
-    }
-    let era = provenance["savedEra"].as_str().ok_or(())?;
-    let profile = provenance["profileBuild"].as_str().ok_or(())?;
-    // The profile is a fixed representative per era: restate it as literals
-    // so the projection carries no payload-borrowed text.
-    let pair = match (era, profile) {
-        ("FL2024_TO_2025", "25.1.3.4922") => ("FL2024_TO_2025", "25.1.3.4922"),
-        ("FL2026", "26.1.0.5530") => ("FL2026", "26.1.0.5530"),
-        _ => return Err(()),
-    };
-    // The era must match the saved version; the warning alone is not proof.
-    if fruitboard_flp_parser::era::Era::from_version(version).name() != pair.0 {
-        return Err(());
-    }
-    Ok(Some(pair))
 }
 
 #[cfg(feature = "analysis-jobs")]
@@ -326,11 +383,18 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
                     .all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
         })
         .ok_or(())?;
-    // A promoted snapshot is displayed through its representative profile
-    // grammar; the warning and per-field provenance keep the trust level
-    // visible instead of letting the values pass as verified.
+    // A promoted snapshot is displayed through its representative/exact
+    // profile build; only the experimental path adds the visible blanket
+    // warning and per-field partial/unverified markers.
     let promoted = promotion(&value, version)?;
-    let build = promoted.map_or(version, |(_, profile)| profile);
+    let experimental = matches!(promoted, Some(StoredPromotion::UnverifiedPartial { .. }));
+    let build = match promoted {
+        Some(StoredPromotion::UnverifiedPartial { profile_build, .. }) => profile_build,
+        Some(StoredPromotion::PromotedProfile(profile)) => {
+            profile.admitted_build(version).ok_or(())?
+        }
+        None => version,
+    };
     let channels = value["channelCount"]
         .as_u64()
         .filter(|v| *v <= 256)
@@ -362,10 +426,10 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
     ] {
         facts.push(scalar(key, &value[key])?);
     }
-    if promoted.is_some() {
-        // Verified snapshots never carry markers; promoted snapshots never
-        // claim verified fields. Present values are partial, absent ones
-        // stay unverified, never invented.
+    if experimental {
+        // Experimental promoted snapshots never carry verified markers:
+        // present values are partial, absent ones stay unverified, never
+        // invented. Explicit profiles use their normal per-field states.
         for fact in facts.iter_mut() {
             fact.provenance = Some(if fact.value.is_some() {
                 "partial"
@@ -377,7 +441,7 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
     let sample_references = samples::project(
         value.get("sampleReferences"),
         channels as usize,
-        promoted.is_some(),
+        experimental,
     )?;
     let plugin_references = plugins::project(value.get("pluginReferences"), build)?;
     let patterns = patterns::project(value.get("patterns"), build)?;
@@ -402,7 +466,7 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
             point_count,
         }),
     };
-    let channels = channels::project(&value, build, channels as usize, promoted.is_some())?;
+    let channels = channels::project(&value, build, channels as usize, experimental)?;
     let mut warnings = match value.get("diagnostics") {
         None => Vec::new(),
         Some(value) => {
@@ -417,13 +481,27 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
             }
         }
     };
-    let provenance = promoted.map(|(saved_era, profile_build)| Provenance {
-        state: "unverified-partial",
-        saved_era,
-        warning: "UNVERIFIED_SAVED_BUILD",
-        profile_build,
-    });
-    if promoted.is_some() {
+    let provenance = match promoted {
+        Some(StoredPromotion::UnverifiedPartial {
+            saved_era,
+            profile_build,
+        }) => Some(Provenance::UnverifiedPartial {
+            state: "unverified-partial",
+            saved_era,
+            warning: "UNVERIFIED_SAVED_BUILD",
+            profile_build,
+        }),
+        Some(StoredPromotion::PromotedProfile(profile)) => Some(Provenance::PromotedProfile {
+            state: "promoted-profile",
+            contract: profile.contract(),
+            profile_id: profile.id(),
+            profile_version: profile.version(),
+            saved_era: profile.era(),
+            profile_build: profile.admitted_build(version).ok_or(())?,
+        }),
+        None => None,
+    };
+    if experimental {
         warnings.push("unverified_build");
     }
     Ok((
@@ -1009,6 +1087,124 @@ mod tests {
         );
         assert!(details.get("payloadJson").is_none());
         assert!(!details.to_string().contains("Analysis Fixture"));
+    }
+
+    #[test]
+    #[cfg(feature = "analysis-jobs")]
+    fn promoted_fl21_profile_snapshot_has_normal_fields_without_experimental_badges() {
+        let raw = json!({
+            "projectionVersion":1,
+            "contentSha256":"a".repeat(64),
+            "savedVersion":"21.2.2.3914",
+            "baseTempoBpm":{"status":"extracted","value":130.0},
+            "channelCount":2,
+            "channelNames":{"status":"unavailable","reason":"CHANNEL_NAME_NOT_STORED","items":[
+                {"status":"extracted","value":"FIXCH01"},
+                {"status":"unavailable","reason":"CHANNEL_NAME_NOT_STORED"}]},
+            "channelGeneratorNames":{"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"},
+            "sampleReferences":{"status":"unavailable","reason":"SAMPLE_REFERENCE_NOT_STORED","items":[
+                {"status":"extracted","value":"C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample.wav"},
+                {"status":"unavailable","reason":"SAMPLE_REFERENCE_NOT_STORED"}]},
+            "projectCreatedLocal":{"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"},
+            "flStudioTimeSpentMs":{"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"},
+            "filesystemCreatedAtMs":{"status":"extracted","value":1000},
+            "pluginReferences":{"coverage":"top-level-saved-references","items":[]},
+            "playlistPatternClips":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
+            "playlistPatternEndTick":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
+            "playlistPatternSpanBars":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
+            "playlistPatternNominalSeconds":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
+            "patterns":{"status":"unsupported","reason":"PATTERN_DETAILS_UNVERIFIED_BUILD"},
+            "patternNoteCounts":{"status":"unsupported","reason":"PATTERN_NOTES_UNVERIFIED_BUILD","coverage":"stored-pattern-note-records"},
+            "patternNoteSequences":{"status":"unsupported","reason":"PATTERN_NOTE_SEQUENCES_UNVERIFIED_BUILD","coverage":"stored-pattern-note-records"},
+            "mixerInserts":{"count":{"status":"unsupported","reason":"MIXER_INSERT_UNVERIFIED_BUILD","coverage":"explicit-saved-mixer-insert-records"},
+                "names":{"status":"unsupported","reason":"MIXER_INSERT_UNVERIFIED_BUILD","coverage":"explicit-saved-mixer-insert-records"}},
+            "automationCounts":{"status":"unavailable","reason":"AUTOMATION_COUNTS_UNVERIFIED_BUILD"},
+            "diagnostics":[],
+            "provenance":{"state":"promoted-profile","contract":"era-profile-promotion-v1",
+                "profileId":"FL21","profileVersion":1,"savedEra":"FL21_TO_23",
+                "profileBuild":"21.2.2.3914"}
+        });
+        let (
+            facts,
+            channels,
+            warnings,
+            samples,
+            plugins,
+            patterns,
+            notes,
+            mixer,
+            sequences,
+            automation,
+            provenance,
+        ) = project(&raw.to_string()).unwrap();
+        assert!(warnings.is_empty());
+        assert_eq!(
+            serde_json::to_value(provenance).unwrap(),
+            json!({"state":"promoted-profile","contract":"era-profile-promotion-v1",
+                "profileId":"FL21","profileVersion":1,"savedEra":"FL21_TO_23",
+                "profileBuild":"21.2.2.3914"})
+        );
+        let facts = serde_json::to_value(facts).unwrap();
+        assert_eq!(facts[0]["value"], "21.2.2.3914");
+        assert!(
+            facts
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|fact| fact.get("provenance").is_none())
+        );
+        let channels = serde_json::to_value(channels).unwrap();
+        assert_eq!(channels[0]["name"]["value"], "FIXCH01");
+        assert!(channels[0]["name"].get("provenance").is_none());
+        assert_eq!(channels[1]["name"]["status"], "unavailable");
+        assert!(channels[0]["instrument"].get("provenance").is_none());
+        let samples = serde_json::to_value(samples).unwrap();
+        assert_eq!(samples[0]["status"], "extracted");
+        assert_eq!(samples[1]["status"], "unavailable");
+        assert!(
+            samples
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item.get("provenance").is_none())
+        );
+        assert!(plugins.is_some());
+        assert_eq!(
+            serde_json::to_value(patterns).unwrap(),
+            json!({"state":"unsupported","reason":"unverified_build"})
+        );
+        assert_eq!(
+            serde_json::to_value(notes).unwrap(),
+            json!({"state":"unsupported","reason":"unverified_build"})
+        );
+        assert_eq!(
+            serde_json::to_value(mixer).unwrap(),
+            json!({"state":"unsupported","reason":"unverified_build"})
+        );
+        assert_eq!(
+            serde_json::to_value(sequences).unwrap(),
+            json!({"state":"unsupported","reason":"unverified_build"})
+        );
+        assert_eq!(
+            serde_json::to_value(automation).unwrap(),
+            json!({"state":"unverified_build"})
+        );
+
+        for (pointer, replacement) in [
+            ("/provenance/contract", json!("era-profile-promotion-v2")),
+            ("/provenance/profileId", json!("FL20")),
+            ("/provenance/profileVersion", json!(2)),
+            ("/provenance/savedEra", json!("FL20")),
+            ("/provenance/profileBuild", json!("21.2.3.4004")),
+            ("/savedVersion", json!("21.2.3.4004")),
+        ] {
+            let mut bad = raw.clone();
+            *bad.pointer_mut(pointer).unwrap() = replacement;
+            assert!(project(&bad.to_string()).is_err(), "{pointer}");
+        }
+        let mut extra = raw.clone();
+        extra["provenance"]["warning"] = json!("UNVERIFIED_SAVED_BUILD");
+        assert!(project(&extra.to_string()).is_err());
     }
 
     #[test]

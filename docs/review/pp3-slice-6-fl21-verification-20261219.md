@@ -1,11 +1,13 @@
 # FL 21 owner-existing save verification: 21.2.2.3914
 
-Status: **Read-only verification and promotion-readiness record only; no
-fixture approval, no era-profile promotion, no parser behavior change, and no
-raw owner project content in Git.** Date: 2026-12-19. Related:
+Status: **Verification record plus owner promotion decision recorded on
+2026-12-19 15:05 BRT; implementation and fixture approval are registered in
+the follow-up promotion PR. No raw owner project content is in Git.** Date:
+2026-12-19. Related:
 [slice-6 scope proposal](pp3-slice-6-scope-proposal.md), [slice-6 era design
 and fixture preregistration](pp3-slice-6-era-support-design.md), [parser
-fixture manifest](../../fixtures/parser-corpus/manifest.md), and [field
+fixture manifest](../../fixtures/parser-corpus/manifest.md), [fixture approval
+packet](../../fixtures/parser-corpus/FIXTURE_APPROVAL.md), and [field
 reliability matrix](flp-intelligence-readiness/field-reliability.md).
 
 This record advances the FL 21 part of slice 6 after an installed build
@@ -23,8 +25,9 @@ is installed and the owner will not install one.
   or re-saved; its SHA-256 was checked before and after each read-only step.
 - The raw file's name, path, bytes, exact size/hash, channel names, sample
   paths and other project values remain in private evidence outside Git and
-  outside compiler caches. This document commits none of them, and no fixture
-  byte is added to the corpus, manifest or privacy allowlist.
+  outside compiler caches. This document commits none of them. Only the
+  separately approved sanitized derivative later described below enters the
+  public corpus, manifest and privacy allowlist.
 - PyFLP-community (`2.3.0`, GPL-3.0) and flpkit (`0.9.0`) were used only as
   independent test-time oracles in a temporary isolated Python 3.11.16
   environment. They are never embedded, imported by the product, shipped in
@@ -108,62 +111,68 @@ were frozen privately. Results:
 
 ## Slice-6 checklist and gate assessment
 
-All profile rows remain unpromoted. For the proposed FL 21 profile at exact
-build `21.2.2.3914`, the current gate state is:
+The owner decision below resolves the FL 21 profile gates; the historical
+verification rows remain the evidence record and are updated to the approved
+promotion state:
 
 | Item | Status | Evidence or remaining gap |
 | --- | --- | --- |
-| C1 identity/versioning | Pending | Contract version `era-profile-promotion-v1` is defined, but no profile version or owner promotion approval exists. |
-| C2 exact build/family | Observed | Saved version `21.2.2.3914` (FL 21 major, `FL21_TO_23`). No FL 22 or FL 23 row is invented. |
-| C3 framing basis | Partial | Version mapping and delivered basic/text fields agree with both oracles on this genuine save. Layout framing (including the 60-byte playlist layout) remains version-table-based and unverified. |
-| C4 approved fixture/expectations | **Blocked** | No approved public fixture, expectation file hash or manifest entry exists. The raw owner file stays private; no sanitized derivative is prepared or approved. |
-| C5 evidence route/provenance | Partial | Owner-existing route and private provenance recorded. No matching-build About/GUI reopen was possible or claimed. D3 GUI-expectation equivalence remains OPEN. |
-| C6 sanitation/privacy approval | **Blocked** | No bounded sanitation review, redacted derivative or `FIXTURE_APPROVAL.md` packet has been approved. Private project content is not committed. |
-| C7 independent oracle differential | **Passed** | PyFLP-community 2.3.0 and flpkit 0.9.0 corroborate the parser on every delivered field and absence state; disagreement rule not triggered. |
-| C8 field-by-field status matrix | Draft only | Observed field statuses are recorded privately for this candidate; exact values are not owner-confirmed GUI expectations and are not approved. |
-| C9 no field inheritance | Observed | Existing parser keeps layout/generator fields unsupported; no era or neighboring-build inheritance is added. |
-| C10 fail-soft/warnings/defense | Partial | Existing fail-soft `UNVERIFIED_SAVED_BUILD` behavior is confirmed. No profile-specific implementation, registration or constructed promotion-rejection tests exist yet. |
-| C11 snapshot/display compatibility | Unchanged | No storage, schema, snapshot or display change; no older snapshot rewrite. |
-| C12 experimental flag retirement | Unchanged | `FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS` stays off and is not a promotion mechanism; no flag behavior changed. |
-| C13 owner promotion decision | **Blocked** | D5 first promotion set and explicit registration approval remain pending. |
-| C14 limits/open gates | Recorded | One owner-existing save; no GUI reopen, no single-property controls, no layout evidence, and no coverage of all `21.2.2.3914` or `21.2.3.4004` saves. |
+| C1 identity/versioning | Passed | Contract `era-profile-promotion-v1`; `FL21` profile version 1; owner approval 2026-12-19 15:05 BRT in [owner decisions](owner-decisions-20261219.md). |
+| C2 exact build/family | Passed | Exact build `21.2.2.3914` (FL 21 major, `FL21_TO_23`); no FL 22/FL 23 slot and no FL 2024 build admitted by this profile. |
+| C3 framing basis | Passed with recorded limit | Version mapping and delivered basic/text fields agree with both oracles on this genuine save; UTF-16LE text boundary and classic event framing retained. Layout framing (including the 60-byte playlist layout) remains version-table-based and unverified, so layout fields stay unsupported. |
+| C4 approved fixture/expectations | Passed | Public sanitized derivative `FIX-FL21-3914.flp` (1,693 bytes, SHA-256 `900bfdd3642073d657bd29e1f423ce0276f89e0419c0d8099c8f315a1c0b816b`) and frozen expectations `fl21-3914-expectations.json` (7,219 bytes, SHA-256 `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`) approved in [FIXTURE_APPROVAL.md](../../fixtures/parser-corpus/FIXTURE_APPROVAL.md). Raw owner file remains private. |
+| C5 evidence route/provenance | Passed | PP-2 FL 21 owner-existing route; private preregistration and provenance recorded; no matching-build About/GUI reopen was possible or claimed. D3 equivalence resolved as Option A by owner decision. |
+| C6 sanitation/privacy approval | Passed | Minimized sanitized derivative removes registration event 200 and all private project/plugin/state events, replaces stored text in place with same-length synthetic public fixture text, and passes bounded Latin-1/both UTF-16LE scans; exact approval packet recorded. |
+| C7 independent oracle differential | **Passed** | PyFLP-community 2.3.0 and flpkit 0.9.0 corroborate the parser on every delivered field and absence state; disagreement rule not triggered. Oracles test-time only, never embedded. |
+| C8 field-by-field status matrix | Passed | Qualified fields: `savedVersion`, `baseTempoBpm`, `channelCount` (numeric `extracted`), stored `channelNames` and raw `sampleReferences` (`extracted` where stored, `unavailable` with fixed reasons where absent; UTF-16LE applies only to text). No Sampler-default inference is claimed. Layout, generator and sample-resolution fields remain unqualified. |
+| C9 no field inheritance | Passed | Exact-build admission only; no build inherits from an era or neighboring build (`21.2.3.4004` and FL 2024 stay unadmitted). Layout/generator fields remain unsupported; slice-5 generator gate unchanged. |
+| C10 fail-soft/warnings/defense | Passed | Promoted profile has no blanket `UNVERIFIED_SAVED_BUILD`; field poison stays per-field; constructed rejection tests cover spoofed markers/contract/version/build, verified claims, missing capability, header/channel mismatch, inferred labels and unlisted neighboring build. |
+| C11 snapshot/display compatibility | Passed | Verified outputs and older immutable snapshots stay byte-readable; new promoted snapshots record profile id/version/contract in provenance and normal per-field statuses, with no blanket partial/unverified display badge; no migration or backfill. |
+| C12 experimental flag retirement | Passed | `FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS` remains off and is never consulted for promoted scope; explicit profile path replaces the experimental partial path for `21.2.2.3914`. |
+| C13 owner promotion decision | Passed | D3 = A, C4/C6 approved, D5/C13 confirmed for FL21 profile version 1 exact build `21.2.2.3914` and the five approved fields; separate reviewed implementation PR registers it. |
+| C14 limits/open gates | Recorded | One sanitized owner-existing derivative; no FL 21 GUI reopen claim; no layout/generator/sample-resolution qualification; no coverage of all `21.2.2.3914` or `21.2.3.4004` saves. Any future field/build change creates a new profile version. |
 
-Overall: the differential gate (C7) passes without divergence, but fixture
-approval/privacy (C4/C6), D3 GUI-expectation equivalence and the owner
-promotion decision (C13) are not satisfied. The profile stays **unpromoted**
-and no parser promotion implementation is included.
+Overall: the differential gate (C7) passes without divergence and the owner
+decisions below resolve D3, C4/C6 and D5/C13 for the exact build
+`21.2.2.3914`. The profile is registered by the separate promotion
+implementation PR, opened for owner go and not merged automatically.
 
-## Promotion preparation (draft, not registered)
+## Owner decision (2026-12-19 15:05 BRT)
 
-If the owner later resolves D3 and approves the fixture/privacy path, the
-draft promotion row would be:
+Gui accepted the evidence and promoted FL 21 only (not FL 2024):
 
-- contract: `era-profile-promotion-v1`; profile id `FL21`; draft profile
-  version 1 (not approved or registered); exact build `21.2.2.3914`; no
-  FL 22/FL 23 slot;
-- candidate fields only after all gates pass: `savedVersion`, `baseTempoBpm`,
-  `channelCount`, stored `channelNames` and stored raw `sampleReferences`.
-  Numeric and text stored qualified values would be `extracted` (UTF-16LE
-  applies only to text); absent values stay `unavailable` with fixed reasons;
-  no Sampler-default inference is claimed from this save;
+- **D3 = Option A:** accept owner-confirmed facts plus frozen independent
+  test-time PyFLP-community 2.3.0 and flpkit 0.9.0 readings; no FL 21 GUI
+  evidence or GUI reopen is required or claimed.
+- **C4/C6 approved:** sanitized derivative permitted without any private data;
+  the raw owner `.flp` never enters the repository.
+- **D5/C13 confirmed:** exact build `21.2.2.3914`, qualified fields
+  `savedVersion`, `baseTempoBpm`, `channelCount`, stored `channelNames` and
+  stored raw `sampleReferences`. Layout-qualified fields, generator names and
+  sample resolution remain out of scope; no FL 22/FL 23 slot or FL 2024 row is
+  added.
+- Exact public fixture and expectation hashes, sanitation inventory, bounded
+  privacy review and oracle-only boundary are in
+  [FIXTURE_APPROVAL.md](../../fixtures/parser-corpus/FIXTURE_APPROVAL.md) and
+  [manifest](../../fixtures/parser-corpus/manifest.md). The implementation PR
+  opens for owner go; this record does not merge or activate production release.
+
+## Promotion preparation (registered in separate implementation PR)
+
+The promotion row is:
+
+- contract: `era-profile-promotion-v1`; profile id `FL21`; profile version 1;
+  exact build `21.2.2.3914`; no FL 22/FL 23 slot;
+- qualified fields: `savedVersion`, `baseTempoBpm`, `channelCount`, stored
+  `channelNames` and stored raw `sampleReferences`. Numeric and text stored
+  qualified values are `extracted` (UTF-16LE applies only to text); absent
+  values stay `unavailable` with fixed reasons; no Sampler-default inference
+  is claimed from this save;
 - layout-qualified fields (patterns, notes, playlist, mixer, automation)
   remain unsupported; generator names remain under slice 5; sample resolution
   remains deferred under D6/PP-5; no field is added;
 - `FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS` is never used as promotion.
 
-Required before any implementation or registration PR:
-
-1. Explicit owner D3 choice (Option A accept owner-confirmed facts plus frozen
-   oracle reads, Option B keep matching-build GUI evidence required, or Option C
-   defer) with allowed fields and limits.
-2. If proceeding, exact fixture/privacy approval: decide whether any public
-   sanitized/redacted derivative is allowed, perform bounded privacy review,
-   freeze expectation hashes and prepare `FIXTURE_APPROVAL.md`; the raw personal
-   project must not be committed.
-3. Owner D5 first promotion set decision.
-4. Separate reviewed parser/validation implementation using the versioned
-   capability, complete C1-C14 evidence, updated tests and normal updated-head
-   CI. A documentation or parser PR is never privacy approval.
-
-Until those steps exist, no manifest, privacy allowlist, fixture corpus,
-parser, validation, storage, UI or flag behavior changes are made here.
+The parser descriptor advertises the contract and immutable profile registry;
+replies for the exact build carry an `eraProfile` marker and validation fails
+closed on missing/spoofed markers, versions, builds or verified claims.

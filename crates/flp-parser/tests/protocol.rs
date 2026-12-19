@@ -110,6 +110,18 @@ fn versioned_protocol_handles_multiple_requests_without_stderr() {
     assert_eq!(responses[0]["result"]["maxMixerInsertCandidates"], 512);
     assert_eq!(responses[0]["result"]["maxFileBytes"], 67_108_864);
     assert_eq!(responses[0]["result"]["maxEventBytes"], 67_108_864);
+    assert_eq!(
+        responses[0]["result"]["promotionContract"],
+        "era-profile-promotion-v1"
+    );
+    assert_eq!(
+        responses[0]["result"]["promotedProfiles"],
+        serde_json::json!([{
+            "id":"FL21","version":1,"era":"FL21_TO_23",
+            "builds":["21.2.2.3914"],
+            "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences"]
+        }])
+    );
     assert!(
         fruitboard_flp_parser::validation::validate_descriptor(&responses[0]["result"]).is_ok()
     );
