@@ -1,5 +1,10 @@
 import { Link } from "react-router";
-import { AlertTriangleIcon, FolderIcon, LibrarySpinesIcon } from "../icons";
+import {
+  AlertTriangleIcon,
+  FolderIcon,
+  LibrarySpinesIcon,
+  ReleasesIcon,
+} from "../icons";
 import { AppIcon } from "./AppIcon";
 import { BackupNow } from "./BackupNow";
 import { ScanRootsManager } from "./ScanRootsManager";
@@ -58,6 +63,32 @@ export function HomePage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export function ReleasesPage() {
+  return (
+    <section
+      aria-labelledby="releases-state-title"
+      className="state-panel state-panel--empty shell-state-frame projected-frame"
+      data-shell-state="empty"
+    >
+      <ProjectDetailCorner className="projected-frame__corner" />
+      <div className="state-panel__icon">
+        <AppIcon icon={ReleasesIcon} size="large" />
+      </div>
+      <p className="eyebrow">releases</p>
+      <h2 id="releases-state-title">
+        release organization is not available yet
+      </h2>
+      <p className="state-panel__description">
+        Album and release details are not stored in Fruitboard yet. Browse saved
+        projects in the Library.
+      </p>
+      <Link className="inline-action" to="/library">
+        open library
+      </Link>
+    </section>
   );
 }
 

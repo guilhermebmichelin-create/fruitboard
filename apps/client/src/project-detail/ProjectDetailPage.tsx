@@ -233,7 +233,6 @@ function ConnectedProjectDetailPage({
 }) {
   const shell = useShellSession();
   const setPageMeta = shell?.setPageMeta ?? null;
-  const setSelectedProject = shell?.setSelectedProject ?? null;
   const setShellStatusCallback = shell?.setShellStatus ?? null;
   const [detailState, setDetailState] = useState<DetailState>({
     kind: "loading",
@@ -258,24 +257,6 @@ function ConnectedProjectDetailPage({
     setPageMeta({ title: readyFileName, description: "" });
     return () => setPageMeta(null);
   }, [readyFileName, setPageMeta]);
-
-  useEffect(() => {
-    if (setSelectedProject === null || detailState.kind !== "ready") return;
-    const { data } = detailState;
-    const selectedLocationId =
-      requestedLocationId !== null &&
-      data.versions.some((entry) => entry.locationId === requestedLocationId)
-        ? requestedLocationId
-        : data.project.locationId;
-    const entry =
-      data.versions.find(
-        (candidate) => candidate.locationId === selectedLocationId,
-      ) ?? data.project;
-    setSelectedProject({
-      projectId: data.project.projectFileId,
-      locationId: entry.locationId,
-    });
-  }, [detailState, requestedLocationId, setSelectedProject]);
 
   useEffect(() => {
     if (setShellStatusCallback === null || detailState.kind !== "ready") {

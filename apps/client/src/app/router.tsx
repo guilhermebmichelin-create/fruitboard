@@ -20,6 +20,7 @@ import {
   NotFoundPage,
   PreferencesPage,
   ProjectDetailPage,
+  ReleasesPage,
 } from "./pages";
 
 export function createRoutes(
@@ -37,6 +38,7 @@ export function createRoutes(
       errorElement: <SafeApplicationError />,
       children: [
         { index: true, element: <HomePage /> },
+        { path: "releases", element: <ReleasesPage /> },
         {
           path: "library",
           element: (
