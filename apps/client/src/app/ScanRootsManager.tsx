@@ -5,6 +5,7 @@ import {
   type ScanRoot,
 } from "../platform/contracts";
 import { FolderFrameIcon } from "../library/icons";
+import type { LibraryScanAdapter } from "../library/contracts";
 import { useFocusAfterCommit } from "./useFocusAfterCommit";
 
 type LoadState =
@@ -39,13 +40,19 @@ const addFailureMessage = (error: unknown): string => {
 };
 
 export function ScanRootsManager({
+  libraryAdapter,
   platform,
 }: {
+  readonly libraryAdapter?: LibraryScanAdapter | undefined;
   readonly platform: PlatformPort;
 }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
+  const [scanningAttempt, setScanningAttempt] = useState(0);
   const [playback, setPlayback] = useState<
+    "loading" | "available" | "unavailable" | "unknown"
+  >("loading");
+  const [scanning, setScanning] = useState<
     "loading" | "available" | "unavailable" | "unknown"
   >("loading");
   const [loadState, setLoadState] = useState<LoadState>({ kind: "loading" });
@@ -119,6 +126,34 @@ export function ScanRootsManager({
       current = false;
     };
   }, [platform, capabilityAttempt]);
+
+  // The library adapter reports whether scanning was compiled into this
+  // build, separate from its runtime worker health. Without an adapter
+  // there is no scanning here (the Library page shows the same state).
+  useEffect(() => {
+    if (libraryAdapter === undefined) {
+      return;
+    }
+    let current = true;
+    void libraryAdapter.getConsoleState().then(
+      (state) => {
+        if (current) setScanning(state.enabled ? "available" : "unavailable");
+      },
+      () => {
+        if (current) setScanning("unknown");
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [libraryAdapter, scanningAttempt]);
+
+  const scanningState = libraryAdapter === undefined ? "unavailable" : scanning;
+
+  const retryScanning = () => {
+    setScanning("loading");
+    setScanningAttempt((attempt) => attempt + 1);
+  };
 
   const retry = () => {
     setActionState({ kind: "idle" });
@@ -330,6 +365,25 @@ export function ScanRootsManager({
           </p>
         </div>
 
+        {loadState.roots.length > 0 && scanningState !== "available" && (
+          <div id="scanning-availability" className="preference-hint">
+            {scanningState === "unavailable"
+              ? "scanning is not enabled in this version of Fruitboard."
+              : scanningState === "loading"
+                ? "checking scanning availability..."
+                : "scanning availability could not be checked."}
+            {scanningState === "unknown" && (
+              <button
+                className="preference-button preference-button--secondary"
+                type="button"
+                onClick={retryScanning}
+              >
+                try again
+              </button>
+            )}
+          </div>
+        )}
+
         {loadState.roots.length > 0 && playback !== "available" && (
           <div id="playback-availability" className="preference-hint">
             {playback === "unavailable"
@@ -355,8 +409,21 @@ export function ScanRootsManager({
         {loadState.roots.length === 0 ? (
           <div className="scan-roots-onboarding">
             <p className="preference-hint" role="status">
-              no folders yet. add one, then open library to run its first scan.
+              {scanningState === "available" || scanningState === "loading"
+                ? "no folders yet. add one, then open library to run its first scan."
+                : scanningState === "unavailable"
+                  ? "no folders yet. scanning is not enabled in this version of Fruitboard."
+                  : "no folders yet. scanning availability could not be checked."}
             </p>
+            {scanningState === "unknown" && (
+              <button
+                className="preference-button preference-button--secondary"
+                type="button"
+                onClick={retryScanning}
+              >
+                try again
+              </button>
+            )}
           </div>
         ) : (
           <ul className="scan-roots-list">
@@ -450,7 +517,12 @@ export function ScanRootsManager({
                     <input
                       aria-label={`${controlName(root)} enabled`}
                       checked={root.enabled}
-                      disabled={busy}
+                      aria-describedby={
+                        scanningState === "available"
+                          ? undefined
+                          : "scanning-availability"
+                      }
+                      disabled={busy || scanningState !== "available"}
                       onChange={(event) =>
                         void toggleEnabled(root, event.currentTarget)
                       }

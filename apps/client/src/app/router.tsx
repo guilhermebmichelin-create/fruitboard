@@ -61,7 +61,11 @@ export function createRoutes(
         {
           path: "preferences",
           element: (
-            <PreferencesPage platform={platform} boardAdapter={boardAdapter} />
+            <PreferencesPage
+              libraryAdapter={libraryAdapter}
+              platform={platform}
+              boardAdapter={boardAdapter}
+            />
           ),
         },
         { path: "*", element: <NotFoundPage /> },
