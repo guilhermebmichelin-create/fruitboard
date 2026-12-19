@@ -32,6 +32,42 @@ function stateRules(element: HTMLElement): CSSStyleRule[] {
   return rules;
 }
 
+function pseudoRules(
+  element: HTMLElement,
+  pseudo: "::before" | "::after",
+): CSSStyleRule[] {
+  const sheet = document.createElement("style");
+  sheet.textContent = css;
+  document.head.append(sheet);
+  const rules: CSSStyleRule[] = [];
+  function collect(list: CSSRuleList): void {
+    for (const rule of Array.from(list)) {
+      if ("selectorText" in rule) {
+        const styleRule = rule as CSSStyleRule;
+        if (
+          styleRule.selectorText.includes(pseudo) &&
+          element.matches(styleRule.selectorText.replace(pseudo, ""))
+        ) {
+          rules.push(styleRule);
+        }
+      }
+      if ("cssRules" in rule) {
+        collect((rule as CSSGroupingRule).cssRules);
+      }
+    }
+  }
+  collect(sheet.sheet!.cssRules);
+  sheet.remove();
+  return rules;
+}
+
+function hasNoBorder(style: CSSStyleDeclaration): boolean {
+  return (
+    style.getPropertyValue("border-width") === "0px" ||
+    ["0", "0px"].includes(style.getPropertyValue("border").toLowerCase())
+  );
+}
+
 describe("action key states", () => {
   it.each([
     ["inline-action inline-action--primary", "--key-primary-press"],
@@ -70,6 +106,82 @@ describe("action key states", () => {
     ).toBe(true);
     key.remove();
   });
+});
+
+describe("plugin action key fills", () => {
+  it.each([
+    [
+      "plugin explorer secondary",
+      "plugin-explorer",
+      "library-button library-button--secondary",
+      "refresh plugin explorer",
+      "var(--key-secondary)",
+    ],
+    [
+      "installed plugins primary",
+      "installed-plugins",
+      "library-button library-button--primary",
+      "Refresh inventory",
+      "var(--key-primary)",
+    ],
+    [
+      "installed plugins secondary",
+      "installed-plugins",
+      "library-button library-button--secondary",
+      "Add search folder",
+      "var(--key-secondary)",
+    ],
+  ])(
+    "uses borderless face and depth fills for %s",
+    (_name, containerClass, buttonClass, label, face) => {
+      const container = document.createElement("section");
+      container.className = containerClass;
+      const button = document.createElement("button");
+      button.className = buttonClass;
+      button.textContent = label;
+      container.append(button);
+      document.body.append(container);
+
+      const buttonRules = stateRules(button);
+      expect(
+        buttonRules.some(
+          (rule) =>
+            hasNoBorder(rule.style) &&
+            rule.style.background === "none" &&
+            rule.style.boxShadow === "none",
+        ),
+      ).toBe(true);
+      expect(
+        buttonRules
+          .map((rule) => rule.style.getPropertyValue("--prism-face"))
+          .filter(Boolean)
+          .at(-1),
+      ).toBe(face);
+
+      const beforeRules = pseudoRules(button, "::before");
+      expect(
+        beforeRules.some(
+          (rule) =>
+            hasNoBorder(rule.style) &&
+            rule.style.background === "var(--prism-face)" &&
+            rule.style.boxShadow === "none" &&
+            rule.style.clipPath.startsWith("polygon("),
+        ),
+      ).toBe(true);
+
+      const afterRules = pseudoRules(button, "::after");
+      expect(
+        afterRules.some(
+          (rule) =>
+            hasNoBorder(rule.style) &&
+            rule.style.background === "var(--key-return)" &&
+            ["", "none"].includes(rule.style.boxShadow) &&
+            rule.style.clipPath.includes("var(--key-depth)"),
+        ),
+      ).toBe(true);
+      container.remove();
+    },
+  );
 });
 
 describe("forced-colors field boundaries", () => {
