@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { LibraryScanAdapter, PublishedFileLocation } from "./contracts";
 import { ProjectDetailsSections } from "./ProjectDetailsSections";
 import { ProjectOpenActions } from "./ProjectOpenActions";
@@ -15,6 +15,8 @@ type State =
       readonly kind: "ready";
       readonly details: ProjectDetails;
       readonly sourceKey: string;
+      /** False when this load returned the same available details as before. */
+      readonly detailsChanged: boolean;
     };
 
 /** Parent keys by scan snapshot and row fingerprint; new results clear facts. */
@@ -34,6 +36,12 @@ export function ProjectDetailsPanel({
     State,
     { kind: "ready" }
   > | null>(null);
+  // Last available details announced, so an unchanged refresh or reopen
+  // does not repeat the "updated." announcement.
+  const announcedDetailsRef = useRef<{
+    sourceKey: string;
+    serialized: string;
+  } | null>(null);
   const [open, setOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [manualRefresh, setManualRefresh] = useState(0);
@@ -91,7 +99,23 @@ export function ProjectDetailsPanel({
     void pending.then(
       (details) => {
         if (!disposed) {
-          const ready = { kind: "ready" as const, details, sourceKey };
+          const serialized =
+            details.state === "available" ? JSON.stringify(details) : null;
+          const previous = announcedDetailsRef.current;
+          const detailsChanged =
+            serialized !== null &&
+            (previous === null ||
+              previous.sourceKey !== sourceKey ||
+              previous.serialized !== serialized);
+          if (serialized !== null) {
+            announcedDetailsRef.current = { sourceKey, serialized };
+          }
+          const ready = {
+            kind: "ready" as const,
+            details,
+            sourceKey,
+            detailsChanged,
+          };
           setLastReady(ready);
           setState(ready);
         }
@@ -116,6 +140,15 @@ export function ProjectDetailsPanel({
     sourceKey,
   ]);
 
+  const statusText = !open
+    ? ""
+    : state.kind === "loading"
+      ? "loading saved project details..."
+      : state.kind === "ready" &&
+          state.details.state === "available" &&
+          state.detailsChanged
+        ? "saved project details updated."
+        : "";
   const id = `${idPrefix}-${instanceId}`;
   return (
     <div className="project-details" data-details-state={state.kind}>
@@ -217,13 +250,7 @@ export function ProjectDetailsPanel({
           aria-live="polite"
           aria-atomic="true"
         >
-          {!open
-            ? ""
-            : state.kind === "loading"
-              ? "loading saved project details..."
-              : state.kind === "ready"
-                ? "saved project details updated."
-                : ""}
+          {statusText}
         </p>
         <p className="project-details__error" role="alert" aria-atomic="true">
           {state.kind === "error"
