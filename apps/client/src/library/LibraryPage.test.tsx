@@ -1335,6 +1335,289 @@ describe("LibraryPage", () => {
     expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
   });
 
+  // The access_denied terminal copy is covered by the failed/interrupted
+  // test above; the cancelled terminal copy by the two-phase cancel test
+  // below. These rows cover every remaining failed error code.
+  it.each([
+    [
+      "unavailable",
+      "the folder is unavailable. previous committed results were kept.",
+    ],
+    [
+      "unsupported",
+      "this folder is not supported for scanning yet. previous committed results were kept.",
+    ],
+    [
+      "resource_limit",
+      "the scan reached a safe resource limit. previous committed results were kept.",
+    ],
+    ["conflict", "the scan state changed. refresh the status and try again."],
+    [
+      "not_found",
+      "that folder is no longer tracked. refresh preferences to confirm.",
+    ],
+    [
+      "internal",
+      "the scan could not complete safely. previous committed results were kept.",
+    ],
+  ] as const)(
+    "renders the %s failed outcome while retaining committed results",
+    async (code, message) => {
+      const user = userEvent.setup();
+      const adapter = createFakeLibraryScanAdapter({
+        roots: [rootA],
+        files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+      });
+      renderLibrary(adapter);
+      await screen.findByRole("heading", { name: "Kept.flp" });
+
+      await user.click(
+        screen.getByRole("button", { name: "scan now Projects" }),
+      );
+      adapter.advanceRun(rootA.id);
+      adapter.failScan(rootA.id, code);
+
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.getByText("failed")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+      expect(
+        screen.getByText("showing previous committed results"),
+      ).toBeTruthy();
+    },
+  );
+
+  it.each([
+    [
+      "access_denied",
+      "the folder could not be read. previous committed results were kept.",
+    ],
+    [
+      "unavailable",
+      "scanning is unavailable. restart Fruitboard to continue; saved library results are still available.",
+    ],
+    [
+      "unsupported",
+      "this folder is not supported for scanning yet. previous committed results were kept.",
+    ],
+    [
+      "resource_limit",
+      "the scan reached a safe resource limit. previous committed results were kept.",
+    ],
+    ["conflict", "the scan state changed. refresh the status and try again."],
+    [
+      "not_found",
+      "that folder is no longer tracked. refresh preferences to confirm.",
+    ],
+    ["cancelled", "the scan was cancelled. no new results were published."],
+    [
+      "internal",
+      "the scan could not complete safely. previous committed results were kept.",
+    ],
+  ] as const)(
+    "shows the %s scan action error and keeps committed results",
+    async (code, message) => {
+      const user = userEvent.setup();
+      const fake = createFakeLibraryScanAdapter({
+        roots: [rootA],
+        files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+      });
+      const adapter: LibraryScanAdapter = {
+        ...fake,
+        scanNow: () => Promise.reject(new LibraryAdapterError(code)),
+      };
+      renderLibrary(adapter);
+      await screen.findByRole("heading", { name: "Kept.flp" });
+
+      await user.click(
+        screen.getByRole("button", { name: "scan now Projects" }),
+      );
+
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "scan now Projects" }),
+      ).toHaveProperty("disabled", false);
+    },
+  );
+
+  it("shows the internal scan action error for untyped and stale-cursor failures", async () => {
+    for (const failure of [
+      new Error("offline"),
+      new LibraryAdapterError("stale_cursor"),
+    ]) {
+      const user = userEvent.setup();
+      const fake = createFakeLibraryScanAdapter({
+        roots: [rootA],
+        files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+      });
+      const adapter: LibraryScanAdapter = {
+        ...fake,
+        scanNow: () => Promise.reject(failure),
+      };
+      const view = renderLibrary(adapter);
+      await screen.findByRole("heading", { name: "Kept.flp" });
+      await user.click(
+        screen.getByRole("button", { name: "scan now Projects" }),
+      );
+      expect(
+        await screen.findByText(
+          "the scan could not complete safely. previous committed results were kept.",
+        ),
+      ).toBeTruthy();
+      view.unmount();
+    }
+  });
+
+  it("shows a recoverable error when cancelling a scan fails", async () => {
+    const user = userEvent.setup();
+    const fake = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+    });
+    const adapter: LibraryScanAdapter = {
+      ...fake,
+      cancelScan: () => Promise.reject(new LibraryAdapterError("conflict")),
+    };
+    renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Kept.flp" });
+
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    await screen.findByText("queued");
+    await user.click(
+      screen.getByRole("button", { name: "cancel scan Projects" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "the scan could not be cancelled safely. refresh and try again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "cancel scan Projects" }),
+      ).toHaveProperty("disabled", false),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "cancel scan Projects" }),
+      ),
+    );
+  });
+
+  it("keeps a running scan running after cancellation is requested until the worker finishes it", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+      twoPhaseCancel: true,
+    });
+    renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Kept.flp" });
+
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+    adapter.advanceRun(rootA.id);
+    expect(await screen.findByText("running")).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "cancel scan Projects" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "cancel scan Projects" }),
+      ).toHaveProperty("disabled", false),
+    );
+
+    // Phase 1 only records the request: the scan is still running and no
+    // terminal cancelled outcome has been published yet.
+    expect(screen.getByText("running")).toBeTruthy();
+    expect(await adapter.listScanStatuses()).toEqual([
+      expect.objectContaining({
+        state: "running",
+        cancellationRequested: true,
+      }),
+    ]);
+    expect(
+      screen.queryByText(
+        "the scan was cancelled. no new results were published.",
+      ),
+    ).toBeNull();
+
+    // Phase 2: the worker finishes the cancelled run.
+    act(() => adapter.finishCancelledScan(rootA.id));
+    expect(
+      await screen.findByText(
+        "the scan was cancelled. no new results were published.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+    expect(adapter.calls.cancelScan).toEqual(["fake-job-1"]);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "scan now Projects" }),
+      ),
+    );
+  });
+
+  it("keeps the last known scan status when a status refresh fails from ready", async () => {
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+    });
+    const view = renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Kept.flp" });
+
+    adapter.setStatusError("unavailable");
+    act(() => adapter.setRootAvailability(rootA.id, "available"));
+
+    expect(
+      await screen.findAllByText(
+        "scan status could not be refreshed. the last known status is shown.",
+      ),
+    ).not.toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "scan now Projects" }),
+    ).toBeTruthy();
+
+    adapter.setStatusError(null);
+    act(() => adapter.setRootAvailability(rootA.id, "available"));
+    await waitFor(() =>
+      expect(
+        view.container.querySelector(
+          ".library-scan-panel .library-inline-error",
+        ),
+      ).toBeNull(),
+    );
+  });
+
+  it("keeps the committed page when a page refresh fails from ready", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "location-a", "Kept.flp", "Kept.flp")],
+    });
+    const view = renderLibrary(adapter);
+    await screen.findByRole("heading", { name: "Kept.flp" });
+
+    adapter.setPageError("unavailable");
+    await user.click(screen.getByRole("button", { name: "scan now Projects" }));
+
+    expect(
+      await screen.findAllByText(
+        "the latest committed page could not be refreshed. previous results remain unchanged.",
+      ),
+    ).not.toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+
+    adapter.setPageError(null);
+    act(() => adapter.completeScan(rootA.id));
+    await screen.findByText("completed");
+    await waitFor(() =>
+      expect(view.container.querySelector(".library-inline-error")).toBeNull(),
+    );
+    expect(screen.getByRole("heading", { name: "Kept.flp" })).toBeTruthy();
+  });
+
   it("keeps the interrupted attempt visible while its successor queues and runs", async () => {
     const user = userEvent.setup();
     const adapter = createFakeLibraryScanAdapter({

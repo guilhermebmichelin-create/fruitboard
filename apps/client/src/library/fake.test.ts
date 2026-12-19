@@ -386,6 +386,68 @@ describe("fake per-root pages", () => {
     });
   });
 
+  it("rejects status reads while a status error is set and recovers when cleared", async () => {
+    const adapter = createFakeLibraryScanAdapter({ roots: [rootA] });
+    await expect(adapter.listScanStatuses()).resolves.toHaveLength(1);
+
+    adapter.setStatusError("unavailable");
+    await expectErrorCode(adapter.listScanStatuses(), "unavailable");
+
+    adapter.setStatusError(null);
+    await expect(adapter.listScanStatuses()).resolves.toMatchObject([
+      { state: "idle" },
+    ]);
+  });
+
+  it("finishes a queued cancellation immediately but a running cancellation only when the worker finishes", async () => {
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      twoPhaseCancel: true,
+    });
+
+    const queued = await adapter.scanNow(rootA.id);
+    await expect(adapter.cancelScan(queued.jobId)).resolves.toMatchObject({
+      outcome: "cancelled",
+      runId: null,
+    });
+    expect((await adapter.listScanStatuses())[0]).toMatchObject({
+      state: "cancelled",
+      jobId: queued.jobId,
+      retryAvailable: false,
+    });
+
+    const running = await adapter.scanNow(rootA.id);
+    adapter.advanceRun(rootA.id);
+    const runningCancel = await adapter.cancelScan(running.jobId);
+    expect(runningCancel).toEqual({
+      rootId: rootA.id,
+      jobId: running.jobId,
+      runId: "fake-run-1",
+      outcome: "cancellation_requested",
+    });
+    expect((await adapter.listScanStatuses())[0]).toMatchObject({
+      state: "running",
+      cancellationRequested: true,
+      retryAvailable: false,
+    });
+
+    adapter.finishCancelledScan(rootA.id);
+    expect((await adapter.listScanStatuses())[0]).toMatchObject({
+      state: "cancelled",
+      cancellationRequested: true,
+      errorCode: "cancelled",
+      retryAvailable: false,
+    });
+    await expectErrorCode(adapter.retryScan(running.jobId), "conflict");
+
+    // Finishing again after the terminal state changes nothing.
+    adapter.finishCancelledScan(rootA.id);
+    expect((await adapter.listScanStatuses())[0]).toMatchObject({
+      state: "cancelled",
+      errorCode: "cancelled",
+    });
+  });
+
   it("rejects explicit scans for disabled roots", async () => {
     const adapter = createFakeLibraryScanAdapter({
       roots: [{ ...rootA, enabled: false }],
