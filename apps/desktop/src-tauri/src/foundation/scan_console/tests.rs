@@ -3378,9 +3378,9 @@ impl BlockingCursor {
     }
 
     fn park_once(&self, name: &str) {
-        // Park exactly once on the first observed file so the worker is
-        // deterministically inside traversal (between staged batches) while
-        // holding no database lock.
+        // Park exactly once while metadata for the first observed file is
+        // being read, so the worker is deterministically inside traversal
+        // while holding no database lock.
         if name == "p001.flp" && !self.gate.fired.swap(true, Ordering::SeqCst) {
             if let Some(sender) = self.gate.entered.lock().unwrap().take() {
                 let _ = sender.send(());
@@ -3707,7 +3707,10 @@ fn cancel_mid_batches_leaves_prior_snapshot_untouched() {
     assert_eq!(data[0]["runId"], run_id);
     assert_eq!(data[0]["cancellationRequested"], true);
     assert_eq!(data[0]["errorCode"], "cancelled");
-    assert_eq!(data[0]["counters"]["filesObserved"], 1);
+    // The metadata read already in progress when cancellation was requested
+    // completes after release, so that second file is honestly counted before
+    // the next cooperative cancellation check stops traversal.
+    assert_eq!(data[0]["counters"]["filesObserved"], 2);
     assert!(data[0]["counters"]["totalFiles"].is_null());
 
     // Nothing published: the prior committed snapshot is untouched.
