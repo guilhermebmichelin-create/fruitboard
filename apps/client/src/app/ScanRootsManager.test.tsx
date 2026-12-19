@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { PlatformError } from "../platform/contracts";
-import type { PlatformPort } from "../platform/contracts";
+import type { PlatformPort, ScanRoot } from "../platform/contracts";
 import {
   createFakePlatform,
   createFakePlatformWithPickedDirectory,
@@ -315,6 +315,72 @@ describe("ScanRootsManager", () => {
       await screen.findByRole("checkbox", { name: /enabled/i }),
     ).toBeTruthy();
     expect(screen.queryByText(/not scanned yet\|scan complete/i)).toBeNull();
+  });
+
+  it("shows a newly added folder as available", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatformWithPickedDirectory(
+      "C:\\Music\\Projects",
+    );
+    renderManager(platform);
+    await screen.findByRole("button", { name: "add folder" });
+    await user.click(screen.getByRole("button", { name: "add folder" }));
+
+    expect(await screen.findByText("folder available")).toBeTruthy();
+    expect(screen.getByText("Projects")).toBeTruthy();
+  });
+
+  it("shows each folder's availability, including unavailable and unknown", async () => {
+    const roots: ScanRoot[] = [
+      {
+        id: "root-available",
+        displayName: "Reachable",
+        canonicalPath: "C:\\Music\\Reachable",
+        mode: "localNtfs",
+        enabled: true,
+        availability: "available",
+        lastErrorCode: null,
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
+      },
+      {
+        id: "root-unavailable",
+        displayName: "Disconnected",
+        canonicalPath: "D:\\Disconnected",
+        mode: "localNtfs",
+        enabled: true,
+        availability: "unavailable",
+        lastErrorCode: "unavailable",
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
+      },
+      {
+        id: "root-unknown",
+        displayName: "Unchecked",
+        canonicalPath: "E:\\Unchecked",
+        mode: "localNtfs",
+        enabled: false,
+        availability: "unknown",
+        lastErrorCode: null,
+        mediaReadGranted: false,
+        mediaReadGrantedAtMs: null,
+      },
+    ];
+    const platform: PlatformPort = {
+      ...createFakePlatform(),
+      listScanRoots: () => Promise.resolve(roots),
+    };
+    renderManager(platform);
+
+    expect(await screen.findByText("folder available")).toBeTruthy();
+    expect(screen.getByText("folder unavailable")).toBeTruthy();
+    expect(screen.getByText("folder availability unknown")).toBeTruthy();
+    expect(screen.getAllByText("folder unavailable")).toHaveLength(1);
+    expect(screen.getByText("Reachable")).toBeTruthy();
+    expect(screen.getByText("Disconnected")).toBeTruthy();
+    expect(screen.getByText("Unchecked")).toBeTruthy();
+    // Reachability alone never implies a completed scan.
+    expect(screen.queryByText(/scan complete/i)).toBeNull();
   });
 
   it("renames a root and keeps the new name after reload", async () => {
