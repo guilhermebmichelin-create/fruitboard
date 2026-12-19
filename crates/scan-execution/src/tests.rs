@@ -1610,6 +1610,7 @@ fn shared_worker_reports_live_and_final_directories_visited() {
     assert_eq!(execution.status, ScanExecutionStatus::Published);
     assert_eq!(execution.directories_visited, 2);
     assert_eq!(directories.load(), 2);
+    assert_eq!(directories.observations_discovered(), 2);
     assert!(
         seen_during_scan.get() >= 1,
         "the heartbeat sink publishes a nonzero live count before traversal ends (saw {})",
