@@ -405,9 +405,11 @@ The command builds the inert Rust probe and real `fruitboard-flp-parser` from
 `Cargo.lock`, packages them as Tauri external binaries, and installs into a generated path containing spaces and
 Unicode, measures cold/warm shell startup through a loopback-only WebView2 debug
 port, closes the app, exercises fixed respond/fail/timeout/terminate modes,
-uninstalls, verifies the database is byte-identical, reinstalls, verifies the
-saved startup view, and uninstalls again. Generated installers and raw evidence
-stay ignored. The committed summary and limitations are in
+uninstalls and verifies the database is byte-identical across the uninstall,
+reinstalls, verifies the saved startup view and custom workflow stage survive
+relaunch (scanner sessions may change operational rows on restart, so relaunch
+no longer requires a byte-identical database), and uninstalls again. Generated
+installers and raw evidence stay ignored. The committed summary and limitations are in
 [`docs/review/issue-18/`](docs/review/issue-18/README.md).
 
 Issue #234 extends this development package with native-only parser lifecycle

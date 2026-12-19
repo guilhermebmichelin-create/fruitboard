@@ -23,9 +23,10 @@ characterization only. Production activation and public distribution still
 require separate decisions; P0-C legal review is pending under RM-6. Full
 record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
-- **Windows development workflow:** the explicit analysis-jobs build supports
-  local NTFS discovery, read-only FLP analysis and Library inspection.
-  The default desktop leaves scanning and FLP analysis disabled. The
+- **Windows development workflow:** the default desktop build includes
+  filesystem scanning over local NTFS roots. The explicit analysis-jobs
+  build additionally supports read-only FLP analysis and Library
+  inspection; FLP analysis remains disabled in the default build. The
   [field reliability matrix](docs/review/flp-intelligence-readiness/field-reliability.md)
   records the supported fields and limitations across 46 fixtures and three
   exact saved builds. [PR #404](https://github.com/guilhermebmichelin-create/fruitboard/pull/404)
@@ -104,7 +105,8 @@ The [Issue #18 Windows evidence](docs/review/issue-18/README.md) feeds the
 The opt-in virtual Google Drive scan-root experiment is described in
 [its safety and validation note](docs/research/drive-virtual-experimental.md).
 It is manual-scan-only, does not infer missing files, and has not passed a
-DriveFS host run. Production scanning remains inactive by default.
+DriveFS host run. Filesystem scanning is included in the default desktop
+build; FLP analysis is not enabled by default.
 
 Owner decision 2026-12-16 (RM-8): Google Drive folders are a later-phase
 exploration item, not a current feature. The experimental Preferences add

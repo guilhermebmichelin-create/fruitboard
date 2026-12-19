@@ -1,4 +1,4 @@
-//! Hidden scan-console IPC for the Phase 2 filesystem-only journey.
+//! Scan-console IPC for the Phase 2 filesystem-only journey.
 //!
 //! This module exposes the durable scan worker (`crates/scan-execution`) and
 //! the typed Library read model through Tauri commands shaped EXACTLY to the

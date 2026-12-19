@@ -374,8 +374,10 @@ The Phase 2 scanner is four focused crates. The original single
 atomic publication the worker calls, and the Tauri host
 (`apps/desktop/src-tauri/src/foundation/scan_console_host.rs`) owns the single
 worker, process session, poll loop, and Windows watcher supervisor. The runner
-stays hidden: only the explicit `scan-console` cargo feature compiles the
-scanner crates, and production scanning still requires an owner activation.
+is included in the standard desktop build: the default `scan-console` cargo
+feature compiles the scanner crates. A build without that feature returns the
+typed unavailable envelope instead. FLP analysis remains a separate opt-in
+(`analysis-jobs`) and is not enabled by the default build.
 
 Use Rust's cross-platform `notify` abstraction initially; on Windows it selects
 `ReadDirectoryChangesW`. Keep the watcher behind a port so a targeted Win32

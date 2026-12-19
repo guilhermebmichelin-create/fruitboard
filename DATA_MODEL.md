@@ -347,11 +347,13 @@ Markdown-subset body while keeping v1 snapshots readable, and the v1 journal
 below is the first shipped journal slice, both device-local until sync lands.
 Migrations 003-005 provide durable execution,
 a fenced staging/publication boundary, and the locator-key/identity integration
-contract; none of them activates production scanning. The Rust FLP parser
-selected in [ADR-002](docs/adr/002-flp-parser-process.md) lives in
+contract. Scanning is enabled in the default desktop build through the
+`scan-console` feature; the migrations alone do not activate it. The Rust FLP
+parser selected in [ADR-002](docs/adr/002-flp-parser-process.md) lives in
 `crates/flp-parser`. A separate development package exercises its installed
 process lifecycle. An explicit development `analysis-jobs` feature now connects
-native scanning to parsing and publication; the default desktop does not enable it.
+native scanning to parsing and publication; the default desktop does not enable
+that feature.
 
 ### Implemented parser snapshot boundary
 
@@ -1267,9 +1269,9 @@ storage boundary plus a small committed location read model, and migration 005
 adds the locator-key and bounded-identity integration contract. The bounded
 enumeration (#36), watcher foundation (#37), durable worker composition (#38),
 and staging/publication read model (#40) have since landed, together with the
-feature-gated scan console and Library adapter. Production scanning remains
-hidden and unqualified; assignment of the remaining platform and resource
-evidence stays with the Phase 2 integration index. See the
+scan console and Library adapter. Scanning is included in the default
+desktop build and remains unqualified; assignment of the remaining platform
+and resource evidence stays with the Phase 2 integration index. See the
 [durable execution evidence](docs/PHASE_2_DURABLE_EXECUTION.md) and
 [publication evidence](docs/PHASE_2_DURABLE_PUBLICATION.md).
 

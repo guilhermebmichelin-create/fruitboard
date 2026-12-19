@@ -177,10 +177,11 @@ mutation, and picked paths are canonicalized, validated, and redacted from
 diagnostics natively. Scan-root removal deletes configuration rows only and
 never touches source files.
 
-The Phase 2 hidden scan console extends that same typed-command boundary:
+The Phase 2 scan console extends that same typed-command boundary:
 six commands (`scan_now`, `cancel_scan`, `retry_scan`, `list_scan_statuses`,
-`get_library_page`, `get_scan_console_state`) with scoped permissions. With the
-`scan-console` cargo feature off, every command returns the fixed
+`get_library_page`, `get_scan_console_state`) with scoped permissions. The
+standard desktop build enables the `scan-console` cargo feature. With that
+feature off, every command returns the fixed
 `unavailable`/`scan_console_disabled` envelope and no scanner crate is
 compiled. Library pages are root-scoped and fenced by an opaque cursor plus an
 opaque committed-snapshot ID, with the native boundary clamping page size; a
