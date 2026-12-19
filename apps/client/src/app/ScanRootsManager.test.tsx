@@ -870,7 +870,8 @@ describe("ScanRootsManager", () => {
     );
   });
 
-  it("explains unavailable playback while preserving the saved grant and scan control", async () => {
+  it("allows revoking a saved grant while explaining unavailable playback", async () => {
+    const user = userEvent.setup();
     const platform = createFakePlatform();
     const root = await platform.addScanRoot("Projects", "C:\\Music\\Projects");
     await platform.grantScanRootMediaRead(root.id);
@@ -887,16 +888,30 @@ describe("ScanRootsManager", () => {
         "audio playback is unavailable in this version of Fruitboard.",
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
-    ).toHaveProperty("disabled", true);
-    expect(
-      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
-    ).toHaveProperty("checked", true);
+    const toggle = screen.getByRole("checkbox", {
+      name: "Projects audio playback allowed",
+    });
+    // A saved grant must stay revocable even when this build cannot play
+    // audio or grant anew; otherwise the grant is a one-way trap.
+    expect(toggle).toHaveProperty("disabled", false);
+    expect(toggle).toHaveProperty("checked", true);
     expect(
       screen.getByRole("checkbox", { name: "Projects enabled" }),
     ).toHaveProperty("disabled", false);
     expect(revoke).not.toHaveBeenCalled();
+
+    await user.click(toggle);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText("audio playback allowed for this folder"),
+      ).toBeNull(),
+    );
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(root.id);
+    expect((await platform.listScanRoots())[0]?.mediaReadGranted).toBe(false);
+    // Granting anew stays unavailable in this build.
+    expect(toggle).toHaveProperty("checked", false);
+    expect(toggle).toHaveProperty("disabled", true);
   });
 
   it("retries an unknown capability without changing a grant", async () => {
