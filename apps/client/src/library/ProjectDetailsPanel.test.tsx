@@ -582,8 +582,56 @@ describe("project details panel", () => {
           : /no current saved project details/,
       );
       expect(screen.queryByText("120 BPM")).toBeNull();
+      const status = document.querySelector(
+        '.project-details__status[role="status"]',
+      );
+      expect(status).toBeTruthy();
+      expect(status?.textContent).not.toContain("updated");
     },
   );
+
+  it("does not re-announce updated when refresh or reopen returns unchanged details", async () => {
+    const user = userEvent.setup();
+    const details = savedDetails();
+    const read = vi.fn().mockResolvedValue(details);
+    const view = render(
+      <ProjectDetailsPanel
+        adapter={{ ...createFakeLibraryScanAdapter(), getProjectDetails: read }}
+        record={record}
+      />,
+    );
+    const status = view.container.querySelector(
+      '.project-details__status[role="status"]',
+    );
+    expect(status).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    expect(status?.textContent).toBe("saved project details updated.");
+    await user.click(
+      screen.getByRole("button", { name: "refresh details Example.flp" }),
+    );
+    await waitFor(() => expect(status?.textContent).toBe(""));
+    await user.click(
+      screen.getByRole("button", { name: "hide project details Example.flp" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    expect(status?.textContent).toBe("");
+    read.mockResolvedValue({
+      ...details,
+      snapshotId: "12345678-1234-1234-1234-123456789abd",
+    });
+    await user.click(
+      screen.getByRole("button", { name: "refresh details Example.flp" }),
+    );
+    await waitFor(() =>
+      expect(status?.textContent).toBe("saved project details updated."),
+    );
+  });
 
   it("contains failed reads, refreshes safely and ignores a late closed response", async () => {
     const user = userEvent.setup();
