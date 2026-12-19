@@ -138,8 +138,9 @@ export function ProjectTaskChecklist({
         return document.getElementById(addTitleId);
       });
     } catch {
+      // The persistent alert announces the failure once; refocusing the
+      // initiator would announce it a second time.
       setActionError("the task could not be updated. try again.");
-      restoreFocus(() => document.getElementById(checkId(task.id)));
     } finally {
       clearPending(task.id);
     }
@@ -171,7 +172,6 @@ export function ProjectTaskChecklist({
       restoreFocus(() => document.getElementById(checkId(taskId)));
     } catch {
       setActionError("the order could not be saved. try again.");
-      restoreFocus(() => document.getElementById(checkId(taskId)));
     } finally {
       clearPending(taskId);
     }
@@ -210,7 +210,6 @@ export function ProjectTaskChecklist({
       restoreFocus(() => document.getElementById(checkId(created.id)));
     } catch {
       setActionError("the task could not be added. try again.");
-      restoreFocus(() => document.getElementById(addTitleId));
     } finally {
       setAdding(false);
     }
@@ -258,7 +257,6 @@ export function ProjectTaskChecklist({
       restoreFocus(() => document.getElementById(checkId(updated.id)));
     } catch {
       setActionError("the task could not be saved. try again.");
-      restoreFocus(() => document.getElementById(editTitleId(editingTaskId)));
     } finally {
       clearPending(editingTaskId);
     }
@@ -285,7 +283,6 @@ export function ProjectTaskChecklist({
       });
     } catch {
       setActionError("the task could not be deleted. try again.");
-      restoreFocus(() => document.getElementById(checkId(taskId)));
     } finally {
       clearPending(taskId);
     }
