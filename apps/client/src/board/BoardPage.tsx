@@ -359,6 +359,10 @@ function ConnectedBoardPage({
     restoringOnMount ? (savedBoard?.scroll ?? null) : null,
   );
   const restoredScrollApplied = useRef(false);
+  // A POP return is announced through restored focus alone. Consume this
+  // one-shot on the first settled load so the restored note-search
+  // carve-out in the announcement effect cannot repeat the match count.
+  const restoredSettlePending = useRef(restoringOnMount);
   const latestBoardState = useRef<BoardSessionState | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [filterError, setFilterError] = useState(false);
@@ -560,13 +564,17 @@ function ConnectedBoardPage({
     boardState.kind === "ready" ? boardState.data.totalProjects : 0;
   useEffect(() => {
     if (
-      (!filtersChanged && !scopeSettledPending && noteSearch === "") ||
       filterPending ||
       filterError ||
       boardState.kind !== "ready" ||
       lastAppliedFilters.current !== JSON.stringify(filters)
     )
       return;
+    if (restoredSettlePending.current && !scopeSettledPending) {
+      restoredSettlePending.current = false;
+      return;
+    }
+    if (!filtersChanged && !scopeSettledPending && noteSearch === "") return;
     const { matchedProjects, truncated, projects } = boardState.data;
     const scopeMessage = isFiltered
       ? `${matchedProjects} ${matchedProjects === 1 ? "match" : "matches"}.`
@@ -582,6 +590,7 @@ function ConnectedBoardPage({
     }${truncated ? ` showing ${projects.length} listed ${projects.length === 1 ? "card" : "cards"}.` : ""}`;
     const timer = window.setTimeout(() => {
       setFilterAnnouncement(message);
+      restoredSettlePending.current = false;
       if (scopeSettledPending) setScopeSettledPending(false);
     }, 300);
     return () => window.clearTimeout(timer);
