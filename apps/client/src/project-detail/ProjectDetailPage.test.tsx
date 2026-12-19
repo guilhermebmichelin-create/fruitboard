@@ -1228,6 +1228,96 @@ describe("ProjectDetailPage", () => {
     );
   });
 
+  it("does not restore focus after a failed older-entries load", async () => {
+    const user = userEvent.setup();
+    const base = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-1" })],
+      timelinePageSize: 1,
+      timelines: {
+        "song-1": [
+          {
+            id: "event-2",
+            projectFileId: "song-1",
+            eventType: "progress_changed",
+            occurredAt: "2026-01-03T00:00:00Z",
+            actor: "local_user",
+            detail: {
+              kind: "progress_changed",
+              fromProgress: null,
+              toProgress: 40,
+            },
+            sourceId: null,
+          },
+          {
+            id: "event-1",
+            projectFileId: "song-1",
+            eventType: "stage_changed",
+            occurredAt: "2026-01-01T00:00:00Z",
+            actor: "local_user",
+            detail: {
+              kind: "stage_changed",
+              fromStageId: "ws_idea",
+              toStageId: "ws_mix",
+            },
+            sourceId: null,
+          },
+        ],
+      },
+    });
+    let releaseLoadMore = () => {};
+    const loadMoreGate = new Promise<void>((resolve) => {
+      releaseLoadMore = resolve;
+    });
+    let timelineCalls = 0;
+    const adapter = {
+      ...base,
+      getTimeline: async (...args: Parameters<typeof base.getTimeline>) => {
+        timelineCalls += 1;
+        if (timelineCalls === 2) {
+          await loadMoreGate;
+          throw new Error("older page failed");
+        }
+        return base.getTimeline(...args);
+      },
+    };
+    renderDetail({ boardAdapter: adapter });
+    expect(await screen.findByText("progress set to 40%")).toBeTruthy();
+    const timeline = sectionFor("timeline");
+    const button = within(timeline).getByRole("button", {
+      name: "show older entries",
+    });
+    button.focus();
+    await user.click(button);
+    await waitFor(() => {
+      expect(
+        within(timeline).getByRole("button", { name: "loading…" }),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(button);
+    });
+    // Let focus fall to the document while the page loads so that a
+    // focus restore would show up as focus returning to a control.
+    button.blur();
+    expect(document.activeElement).toBe(document.body);
+    releaseLoadMore();
+    expect(
+      await screen.findByText("older history could not be loaded."),
+    ).toBeTruthy();
+    const retry = within(timeline).getByRole("button", {
+      name: "show older entries",
+    });
+    expect(retry).toBeTruthy();
+    expect(document.activeElement).not.toBe(retry);
+    expect(document.activeElement).not.toBe(
+      document.getElementById("project-detail-timeline-title"),
+    );
+    expect(document.activeElement).toBe(document.body);
+    await user.click(retry);
+    expect(await screen.findByText("moved from Idea to Mix")).toBeTruthy();
+    await waitFor(() =>
+      expect(within(timeline).getByRole("alert").textContent).toBe(""),
+    );
+  });
+
   it("removes deleted journal entries from the timeline and restores them at their journal date", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [makeBoardProject({ projectFileId: "song-1" })],

@@ -1887,11 +1887,15 @@ function ProjectTimelineSection({
     if (!loadingMore && wasLoadingMore.current) {
       const restoreFocus = loadMoreRestoreFocus.current;
       loadMoreRestoreFocus.current = null;
-      restoreFocus?.(
-        () =>
-          loadMoreButtonReference.current ??
-          document.getElementById("project-detail-timeline-title"),
-      );
+      // A failed older page already announces through the alert below;
+      // restoring focus would announce a second time.
+      if (!(timeline.state.kind === "ready" && timeline.state.refreshError)) {
+        restoreFocus?.(
+          () =>
+            loadMoreButtonReference.current ??
+            document.getElementById("project-detail-timeline-title"),
+        );
+      }
     }
     wasLoadingMore.current = loadingMore;
   });
