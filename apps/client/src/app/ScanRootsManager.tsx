@@ -29,6 +29,15 @@ const defaultDisplayName = (path: string): string => {
   return last === undefined || last === "" ? "scan root" : last;
 };
 
+// Per-folder availability is the last native observation persisted on the
+// root, not a live check; "unknown" must not read as reachable or broken.
+const availabilityStatus = (availability: ScanRoot["availability"]): string =>
+  availability === "available"
+    ? "folder available"
+    : availability === "unavailable"
+      ? "folder unavailable"
+      : "folder availability unknown";
+
 const addFailureMessage = (error: unknown): string => {
   if (error instanceof PlatformError && error.code === "conflict") {
     return "that folder is already tracked or overlaps another root.";
@@ -498,6 +507,9 @@ export function ScanRootsManager({
                       </strong>
                       <span className="scan-roots-item__path">
                         <bdi>{root.canonicalPath}</bdi>
+                      </span>
+                      <span className="scan-roots-item__status">
+                        {availabilityStatus(root.availability)}
                       </span>
                       {root.mode === "driveVirtual" && (
                         <span className="scan-roots-item__status">
