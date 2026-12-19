@@ -139,16 +139,14 @@ export function StartupRouter({
           className="startup-gate__panel startup-gate__panel--error shell-state-frame projected-frame"
         >
           <ProjectDetailCorner className="projected-frame__corner" />
-          <div role="alert">
-            <p className="eyebrow">startup preference</p>
-            <h1 id="startup-error-title" ref={errorHeadingRef} tabIndex={-1}>
-              startup preference unavailable
-            </h1>
-            <p>
-              Fruitboard could not read your preferred page. your saved data was
-              not changed.
-            </p>
-          </div>
+          <p className="eyebrow">startup preference</p>
+          <h1 id="startup-error-title" ref={errorHeadingRef} tabIndex={-1}>
+            startup preference unavailable
+          </h1>
+          <p>
+            Fruitboard could not read your preferred page. your saved data was
+            not changed.
+          </p>
           <div className="startup-gate__actions">
             <button
               className="inline-action inline-action--primary"

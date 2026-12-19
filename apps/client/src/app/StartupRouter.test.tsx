@@ -147,7 +147,10 @@ describe("StartupRouter", () => {
     };
 
     render(<StartupRouter onError={containDiagnostic} platform={platform} />);
-    await screen.findByRole("alert");
+    await screen.findByRole("heading", {
+      name: "startup preference unavailable",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
     await user.click(screen.getByRole("button", { name: "open home" }));
 
     expect(
@@ -172,7 +175,8 @@ describe("StartupRouter", () => {
       name: "startup preference unavailable",
     });
     await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(screen.getByRole("alert").textContent).toContain(
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.body.textContent).toContain(
       "your saved data was not changed",
     );
     expect(document.body.textContent).not.toContain("private diagnostic");

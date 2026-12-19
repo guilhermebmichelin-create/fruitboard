@@ -23,18 +23,20 @@ describe("AppErrorBoundary", () => {
       consoleError.mockRestore();
     }
 
-    expect(screen.getByRole("alert")).toHaveProperty(
-      "textContent",
-      expect.stringContaining("Fruitboard needs to restart"),
-    );
+    const heading = screen.getByRole("heading", {
+      name: "Fruitboard needs to restart",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(document.body.textContent).not.toContain("secret");
     expect(document.body.textContent).not.toContain("private.flp");
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: "Fruitboard needs to restart" }),
+    expect(document.activeElement).toBe(heading);
+    expect(heading.getAttribute("aria-describedby")).toBe(
+      "fatal-error-description",
     );
-    expect(screen.getByRole("alert").textContent).toContain(
-      "restart Fruitboard to continue",
-    );
+    expect(
+      document.getElementById("fatal-error-description")?.textContent,
+    ).toContain("restart Fruitboard to continue");
   });
 
   it("focuses on each entry without stealing focus on rerender", async () => {

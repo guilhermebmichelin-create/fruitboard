@@ -494,7 +494,7 @@ describe("FruitboardApp", () => {
           name: "Fruitboard needs to restart",
         }),
       ).toBeTruthy();
-      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
       expect(document.body.textContent).not.toContain("secret");
       expect(document.body.textContent).not.toContain("private.flp");
       await waitFor(() => {
