@@ -5,8 +5,11 @@ code, migration, dependency, fixture, or existing-doc rewrite is included in
 this change.**
 
 Date: 2026-12-18. Baseline: `main` at
-`7750d33219c99b912e9429e963b25ce1b4619355` (PR #596), which is also the
-`origin/main` head this plan was prepared from. Planning authority:
+`6aebb3a3b28875a0ec825aec88136d1620e02d0c` (PR #597). This plan was drafted
+at `7750d33219c99b912e9429e963b25ce1b4619355` (PR #596) and rebased onto
+PR #597, which enabled `scan-console` in the default desktop build; the
+statements that depended on the old default were corrected on rebase (D7,
+Section 2, Slice 7, OQ6, Section 8). Planning authority:
 
 - Owner decision 2026-12-16 (RM-5) in
   [`owner-decisions-20261216.md`](owner-decisions-20261216.md): "First run is
@@ -37,7 +40,7 @@ silently answer an open question by building it.
 | D4 | First public release is Windows-only (Windows 10 and 11); no macOS/Linux promise. Setup work is desktop-only work. | RM-7 |
 | D5 | Local-NTFS-only scope. Google Drive folders are a later-phase exploration item, not a current feature, and the experimental Preferences Drive add action is not supported. Setup must not add a Drive/virtual-drive step. | RM-4, RM-8 |
 | D6 | Audio/media reading stays behind a separate explicit per-root grant, off by default for new and existing roots, with its own one-time prompt on first audio use. Setup completion must never imply a media-read grant. | AU-4 |
-| D7 | The default desktop build remains feature-disabled (`default = []`; `scan-console`, `analysis-jobs`, `media-enumeration` are opt-in) pending a separate activation decision. RM-5 implementation alone does not flip Cargo features. | RM-5 context; phase-gate-status-note |
+| D7 | Scanning is enabled in the default desktop build (`default = ["scan-console"]`, landed by PR #597 after this plan was drafted); `analysis-jobs` and the media features remain opt-in pending separate activation decisions. RM-5 slices do not flip further Cargo features. | PR #597; RM-5 context; phase-gate-status-note |
 | D8 | Accessibility is a required program landing with each touched component: keyboard, focus, labels, announcements, contrast, reduced motion, plus separately recorded installed WebView2/NVDA evidence before public release. | DS-10 |
 | D9 | One dark theme only (DS-9). Setup visuals reuse the existing token/frame system; no light-mode work. | DS-9 |
 | D10 | The existing inline Preferences onboarding (accepted for the Phase 2 P2-01 criterion) stays as the ongoing folder-settings surface. RM-5 adds the pre-first-use guided flow; it does not delete or replace Preferences management. | Phase 2 acceptance record; ROADMAP |
@@ -75,10 +78,12 @@ Explicit non-goals for every slice in Section 5:
   through its own native command. Its empty state ("no folders yet. add one,
   then open library to run its first scan.") is the current inline
   onboarding.
-- **Scanner.** Library scanning is behind the opt-in `scan-console` Cargo
-  feature. In the default build `get_scan_console_state` reports
-  feature-disabled and Library shows its honest disabled panel. Setup's
-  scanner step sits on this boundary; see open question OQ6.
+- **Scanner.** Library scanning runs behind the `scan-console` Cargo
+  feature, which the default build now includes (PR #597);
+  `get_scan_console_state` still reports capability truthfully per build
+  and runtime, and Library keeps its honest disabled/unavailable panels
+  for builds or runtimes without scanning. Setup's scanner step sits on
+  this boundary; see open question OQ6.
 - **IPC pattern.** Every preference command follows one shape: schema-version-1
   envelope, exact typed arguments, Tauri permission file
   (`apps/desktop/src-tauri/permissions/`), capability entry
@@ -340,12 +345,14 @@ installed-app evidence.
 - **Non-goals:** no performance qualification claim; no release/signing
   work (RM-7 deferral stands).
 
-### Slice 7 (conditional): Scanner activation timing
+### Slice 7 (conditional): Remaining feature activation timing
 
 - **Purpose:** only if the owner separately decides to activate
-  scanning/analysis/media in the default build (the open half of the
-  original RM-5 question). This is not part of the RM-5 minimum: Slices 1-6
-  deliver guided setup truthfully on a feature-disabled build.
+  analysis/media features in the default build. Scanning activation is no
+  longer conditional — it landed in the default build via PR #597 before
+  this plan was rebased. This slice is not part of the RM-5 minimum:
+  Slices 1-6 deliver guided setup truthfully on the standard build, with
+  each capability reported as-is.
 - **Preconditions:** explicit owner activation decision with its own
   qualification evidence requirements; never bundled into Slices 2-6.
 - **Tests/evidence:** whatever the activation decision specifies, on its
@@ -366,7 +373,7 @@ answer.
 | OQ3 | Skip/defer/exit: can the user leave setup unfinished and use the app (with setup returning next launch), and does the startup-error panel keep an "open home" escape? | (a) No skip; closing the app is the only exit and relaunch resumes setup (strict D2 reading). (b) Explicit "later" that uses the app but re-asks next launch, without writing the marker. (c) Explicit skip that writes the marker. Recommendation: (a) or (b); (c) contradicts D2 unless the owner re-reads it. | Slices 1, 4-5 |
 | OQ4 | Deep links during incomplete setup: explicit links (for example `#/board`) today skip the startup-view read. Does setup gate override them? | (a) Setup wins over every hash route until complete (preserves after completion). (b) Deep links bypass setup (shell reachable pre-setup). Recommendation: (a); (b) makes D2 unenforceable and complicates every page's empty-state assumptions. | Slices 1, 5 |
 | OQ5 | Should setup include the startup-view choice (Home/Library/Board/Preferences) or leave the `home` default for Preferences later? | (a) Include it as the final step (one screen, already-validated control in `StartupViewPreference`). (b) Omit; finish lands on Home. Recommendation: (b) for the smallest first-run flow, unless the owner wants the choice made while the user is oriented. | Slices 1, 4 |
-| OQ6 | Scanner step content and activation timing: does setup start a first scan, merely explain/enable roots and hand off to Library, or show build-capability status? And when (if ever) does the default build stop being feature-disabled? | Step behavior recommendation: explain + truthful capability status + hand off to Library; starting a scan from setup is a separate decision (job lifecycle, cancellation, progress surface). Activation timing: separate owner decision (Slice 7), explicitly listed still-open in phase-gate-status-note. | Slices 1, 4, 7 |
+| OQ6 | Scanner step content and remaining activation timing: does setup start a first scan, merely explain/enable roots and hand off to Library, or show build-capability status? Scanning activation in the default build is settled (PR #597); when (if ever) do analysis/media features follow? | Step behavior recommendation: explain + truthful capability status + hand off to Library; starting a scan from setup is a separate decision (job lifecycle, cancellation, progress surface). Analysis/media activation timing: separate owner decision (Slice 7). | Slices 1, 4, 7 |
 | OQ7 | Re-entry: should Preferences offer "run guided setup again" (and should a future setup version re-trigger it)? | (a) No re-entry in v1; Preferences remains the management surface (D10). (b) Preferences button that clears/re-runs setup. Recommendation: (a) until real need; recorded here so Slice 6 does not guess. | Slices 1, 6 |
 | OQ8 | Should setup ask for the per-root audio/media-read grant? | AU-4 already decided the grant is separate, off by default, prompted on first audio use (D6). Recommendation: keep it out of setup and confirm. | Slice 1 (confirm) |
 | OQ9 | Folder-step depth: add-one-then-next vs add-multiple loop; rename/enable/remove controls inside setup or deferred to Preferences? | Recommendation: multiple adds loop, no rename/remove in setup (review step shows name/path/enabled; management stays in Preferences per D10). Enable toggles only if the scanner step needs a disabled-root warning. | Slices 1, 4 |
@@ -404,5 +411,7 @@ answer.
   [issue 399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399)
   (cross-build parser pilot) is unrelated to RM-5, stays open, and is not
   a target of this change.
-- Activation of scanning/analysis/media in the default build (Slice 7 /
+- Activation of analysis/media features in the default build (Slice 7 /
   OQ6) remains a separate owner decision with its own evidence bar.
+  Scanning activation already landed via PR #597 and is not re-decided
+  here.
