@@ -5,13 +5,16 @@ code, migration, dependency, fixture, or existing-doc rewrite is included in
 this change.**
 
 Date: 2026-12-18. Baseline: `main` at
-`887b2c65dd939e5e65b59872a04036a89ec447e4` (PR #599). This plan was drafted
+`7af6c21552351689c5044d32d49bcc0afefc2006` (PR #604). This plan was drafted
 at `7750d33219c99b912e9429e963b25ce1b4619355` (PR #596), rebased onto
 PR #597, which enabled `scan-console` in the default desktop build (the
 statements that depended on the old default were corrected on that rebase:
-D7, Section 2, Slice 7, OQ6, Section 8), and rebased again onto PR #599,
+D7, Section 2, Slice 7, OQ6, Section 8), rebased again onto PR #599,
 which removed the unsupported Drive add action (no plan statement changed;
-D5 already recorded that action as not supported). Planning authority:
+D5 already recorded that action as not supported), and rebased again onto
+PR #604, which shows stage and progress editors directly on board cards
+(no plan statement changed; the plan does not depend on board card
+rendering). Planning authority:
 
 - Owner decision 2026-12-16 (RM-5) in
   [`owner-decisions-20261216.md`](owner-decisions-20261216.md): "First run is
