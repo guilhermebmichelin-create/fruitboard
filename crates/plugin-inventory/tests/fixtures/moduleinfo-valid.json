@@ -1,0 +1,17 @@
+{
+  // Synthetic preferred sidecar for the PP-4 Slice 7 qualification device.
+  // Text-only fixture: declares metadata, never executable content.
+  Name: '  Qual Synth  ',
+  Version: '1.2.3',
+  'Factory Info': { Vendor: '  Synthetic Labs  ' },
+  Classes: [
+    {
+      CID: 'BD58B550F9E5634E9D2EFF39EA0927B1',
+      Category: 'Audio Module Class',
+      Name: '  Qual  ',
+      Vendor: 'Synthetic Labs',
+      Version: '1.2.3',
+      'Sub Categories': ['Instrument', 'Synth'],
+    },
+  ],
+}

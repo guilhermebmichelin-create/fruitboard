@@ -1,0 +1,15 @@
+{
+  "Name": "Legacy Qual",
+  "Version": "0.9",
+  "Factory Info": { "Vendor": "Legacy Labs" },
+  "Classes": [
+    {
+      "CID": "11111111111111111111111111111111",
+      "Category": "Audio Module Class",
+      "Name": "Legacy",
+      "Vendor": "Legacy Labs",
+      "Version": "0.9",
+      "Sub Categories": ["Fx"]
+    }
+  ]
+}
