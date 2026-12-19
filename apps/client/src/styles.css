@@ -2673,19 +2673,8 @@
     margin-block-start: var(--space-2);
     border: var(--border-width-standard) solid var(--color-border);
     border-radius: var(--radius-small);
+    padding-block-start: var(--space-2);
     padding-inline: var(--space-2);
-  }
-
-  .board-card__editor > summary {
-    min-block-size: var(--control-size-compact);
-    padding-block: var(--space-2);
-    cursor: pointer;
-    color: var(--color-text);
-    font-family: var(--font-family-sans);
-    font-size: var(--font-size-action);
-    font-weight: var(--font-weight-action);
-    line-height: var(--line-height-action);
-    letter-spacing: var(--letter-spacing-action);
   }
 
   .board-card__editor .board-card__field:last-child {
