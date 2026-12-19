@@ -315,6 +315,14 @@ executable context is part of the version check.
 `pnpm dev` starts Vite and the Tauri development shell. `pnpm build` produces
 the local client bundle and optimized native executable. Installer bundling is
 disabled in Issue #12; unsigned installer evidence remains owned by Issue #18.
+The standard dev and build lanes also stage the real `fruitboard-flp-parser`
+beside the desktop executable: the Tauri `beforeDevCommand` and
+`beforeBuildCommand` hooks run `scripts/prepare-parser-sidecar.mjs`, which
+builds the parser from the locked inputs and copies it into the same profile
+directory as the app. This staging is required because the native host
+resolves the parser only as a fixed sibling of its own executable and fails
+closed when it is absent (see Issue #234); the NSIS `externalBin` staging
+alone never reaches dev or `--no-bundle` builds.
 The client can also be checked independently with `pnpm typecheck`, while the
 root lint and test commands include both TypeScript and Rust packages.
 

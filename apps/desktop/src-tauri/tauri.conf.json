@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "identifier": "com.fruitboard.desktop",
   "build": {
-    "beforeDevCommand": "pnpm frontend:dev",
-    "beforeBuildCommand": "pnpm frontend:build",
+    "beforeDevCommand": "pnpm prepare:parser && pnpm frontend:dev",
+    "beforeBuildCommand": "pnpm prepare:parser:release && pnpm frontend:build",
     "devUrl": "http://127.0.0.1:1420",
     "frontendDist": "../../client/dist",
     "removeUnusedCommands": true

@@ -631,3 +631,38 @@ test("the installed smoke validates a fresh shutdown trace after successful exit
   assert.match(validator, /elapsedMs < previousElapsedMs/);
   assert.match(validator, /records\.at\(-1\).*shutdown_end/);
 });
+
+test("the standard dev and build lanes stage the parser beside the app", () => {
+  const config = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/tauri.conf.json"),
+  );
+  const desktop = JSON.parse(readRootFile("apps/desktop/package.json"));
+  const preparer = readRootFile("scripts/prepare-parser-sidecar.mjs");
+
+  // Tauri dev/build never bundle, so `externalBin` cannot place the parser
+  // beside the desktop executable there. The before* hooks stage it instead,
+  // which covers both `pnpm dev|build` and direct Tauri CLI runs.
+  assert.match(config.build.beforeDevCommand, /prepare:parser/);
+  assert.match(config.build.beforeDevCommand, /frontend:dev/);
+  assert.match(config.build.beforeBuildCommand, /prepare:parser:release/);
+  assert.match(config.build.beforeBuildCommand, /frontend:build/);
+  assert.equal(config.bundle.active, false);
+  assert.equal(config.bundle.externalBin, undefined);
+  assert.equal(desktop.scripts.dev, "tauri dev");
+  assert.equal(desktop.scripts.build, "tauri build --no-bundle");
+  assert.match(
+    desktop.scripts["prepare:parser"],
+    /prepare-parser-sidecar\.mjs/,
+  );
+  assert.doesNotMatch(desktop.scripts["prepare:parser"], /--release/);
+  assert.match(
+    desktop.scripts["prepare:parser:release"],
+    /prepare-parser-sidecar\.mjs --release/,
+  );
+  assert.match(preparer, /"fruitboard-flp-parser"/);
+  assert.match(preparer, /"--release"/);
+  assert.match(preparer, /CARGO_TARGET_DIR/);
+  assert.match(preparer, /windowsRustTarget/);
+  assert.match(preparer, /copyFileSync/);
+  assert.doesNotMatch(preparer, /linkSync/);
+});
