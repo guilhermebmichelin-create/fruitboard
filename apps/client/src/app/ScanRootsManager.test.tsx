@@ -37,30 +37,22 @@ describe("ScanRootsManager", () => {
     expect(screen.getByText("folder added.")).toBeTruthy();
   });
 
-  it("adds a virtual Drive root only from its explicit experimental choice", async () => {
-    const user = userEvent.setup();
-    const platform = createFakePlatformWithPickedDirectory("G:\\My Drive");
-    const addScanRoot = vi.spyOn(platform, "addScanRoot");
+  it("does not offer the unsupported Google Drive virtual drive add action", async () => {
+    const platform = createFakePlatform();
+    await platform.addScanRoot("My Drive", "G:\\My Drive", "driveVirtual");
     render(<ScanRootsManager platform={platform} />);
 
-    const driveButton = await screen.findByRole("button", {
-      name: "add Google Drive virtual drive (experimental)",
-    });
-    expect(screen.getByText(/use manual scans/i)).toBeTruthy();
     expect(
-      screen.getByText(/keep their status if a drive is offline/i),
+      await screen.findByRole("button", { name: "add folder" }),
     ).toBeTruthy();
-    expect(screen.getByText(/mirrored Google Drive folders/i)).toBeTruthy();
-
-    await user.click(driveButton);
-
-    expect(addScanRoot).toHaveBeenCalledExactlyOnceWith(
-      "My Drive",
-      "G:\\My Drive",
-      "driveVirtual",
-    );
     expect(
-      await screen.findByText("Google Drive virtual drive · experimental"),
+      screen.queryByRole("button", {
+        name: "add Google Drive virtual drive (experimental)",
+      }),
+    ).toBeNull();
+    expect(document.getElementById("drive-virtual-help")).toBeNull();
+    expect(
+      screen.getByText("Google Drive virtual drive · experimental"),
     ).toBeTruthy();
   });
 
@@ -883,43 +875,32 @@ describe("ScanRootsManager", () => {
       (await platform.listScanRoots())[0]?.mediaReadGrantedAtMs,
     ).toBeNull();
   });
-  it.each(["add folder", "add Google Drive virtual drive (experimental)"])(
-    "keeps action names stable while %s is pending",
-    async (name) => {
-      const user = userEvent.setup();
-      const platform = createFakePlatform();
-      let finish!: (path: string | null) => void;
-      const pending = new Promise<string | null>((resolve) => {
-        finish = resolve;
-      });
-      vi.spyOn(platform, "pickScanRootDirectory").mockReturnValue(pending);
-      render(<ScanRootsManager platform={platform} />);
-      const button = await screen.findByRole("button", { name });
-      const status = screen
-        .getAllByRole("status")
-        .find((node) => node.className === "preference-message")!;
-      const alert = screen.getByRole("alert");
-      await user.click(button);
-      expect(screen.getByRole("button", { name: "add folder" })).toHaveProperty(
-        "disabled",
-        true,
-      );
-      expect(
-        screen.getByRole("button", {
-          name: "add Google Drive virtual drive (experimental)",
-        }),
-      ).toHaveProperty("disabled", true);
-      expect(status.textContent).toContain("opening the folder picker");
-      await act(async () => {
-        finish(null);
-        await pending;
-      });
-      await waitFor(() => expect(button).toHaveProperty("disabled", false));
-      expect(status.textContent).toBe("");
-      expect(screen.getByRole("alert")).toBe(alert);
-      expect(document.activeElement).toBe(button);
-    },
-  );
+  it("keeps the add folder action name stable while it is pending", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    let finish!: (path: string | null) => void;
+    const pending = new Promise<string | null>((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(platform, "pickScanRootDirectory").mockReturnValue(pending);
+    render(<ScanRootsManager platform={platform} />);
+    const button = await screen.findByRole("button", { name: "add folder" });
+    const status = screen
+      .getAllByRole("status")
+      .find((node) => node.className === "preference-message")!;
+    const alert = screen.getByRole("alert");
+    await user.click(button);
+    expect(button).toHaveProperty("disabled", true);
+    expect(status.textContent).toContain("opening the folder picker");
+    await act(async () => {
+      finish(null);
+      await pending;
+    });
+    await waitFor(() => expect(button).toHaveProperty("disabled", false));
+    expect(status.textContent).toBe("");
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(document.activeElement).toBe(button);
+  });
 
   it.each(["enabled", "audio playback allowed"])(
     "restores focus and announces delayed %s toggle outcomes",

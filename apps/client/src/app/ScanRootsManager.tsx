@@ -3,7 +3,6 @@ import {
   PlatformError,
   type PlatformPort,
   type ScanRoot,
-  type ScanRootMode,
 } from "../platform/contracts";
 import { FolderFrameIcon } from "../library/icons";
 import { useFocusAfterCommit } from "./useFocusAfterCommit";
@@ -153,7 +152,7 @@ export function ScanRootsManager({
     }
   };
 
-  const addFolder = async (mode?: ScanRootMode) => {
+  const addFolder = async () => {
     setActionState({ kind: "working", action: "opening the folder picker…" });
     let picked: string | null;
     try {
@@ -177,7 +176,7 @@ export function ScanRootsManager({
       setActionState({ kind: "working", action: "adding the folder…" });
     }
     try {
-      await platform.addScanRoot(defaultDisplayName(picked), picked, mode);
+      await platform.addScanRoot(defaultDisplayName(picked), picked);
     } catch (error) {
       if (mounted.current) {
         setActionState({ kind: "error", message: addFailureMessage(error) });
@@ -187,12 +186,9 @@ export function ScanRootsManager({
     await refreshAfterMutation("folder added.");
   };
 
-  const addFolderFromButton = (
-    button: HTMLButtonElement,
-    mode?: ScanRootMode,
-  ) => {
+  const addFolderFromButton = (button: HTMLButtonElement) => {
     const restoreFocus = prepareFocus();
-    void addFolder(mode).finally(() => restoreFocus(() => button));
+    void addFolder().finally(() => restoreFocus(() => button));
   };
 
   const removeRoot = async (id: string) => {
@@ -593,24 +589,7 @@ export function ScanRootsManager({
           >
             add folder
           </button>
-          <button
-            aria-busy={busy}
-            aria-describedby="drive-virtual-help"
-            className="preference-button preference-button--secondary"
-            disabled={busy}
-            onClick={(event) =>
-              addFolderFromButton(event.currentTarget, "driveVirtual")
-            }
-            type="button"
-          >
-            add Google Drive virtual drive (experimental)
-          </button>
         </div>
-
-        <p className="preference-hint" id="drive-virtual-help">
-          virtual drives use manual scans. files keep their status if a drive is
-          offline. for mirrored Google Drive folders, choose add folder.
-        </p>
       </>
     );
   };
