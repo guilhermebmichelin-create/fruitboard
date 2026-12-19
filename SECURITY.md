@@ -392,7 +392,9 @@ decision projection (exactly `decisionId`, `state`, `decidedAtMs`). See the
 Phase 8 (formerly Phase 7) safe local media protocol (issue #506, migration 023, opt-in
 `media-playback` desktop feature; default builds return fixed
 `unavailable`/`media_playback_disabled` envelopes and the registered protocol
-handler stays inert) makes three authorities distinct (A1): scan-root
+handler stays inert, except that revoking a saved media-read grant always
+works so recorded authority can be withdrawn in any build) makes three
+authorities distinct (A1): scan-root
 configuration (metadata only), a `confirmed_current` export association
 (eligibility to ask), and an explicit per-root media-read grant recorded by
 `grant_scan_root_media_read`/`revoke_scan_root_media_read` (migration 023

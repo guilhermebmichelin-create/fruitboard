@@ -547,11 +547,14 @@ export function ScanRootsManager({
                       aria-label={`${controlName(root)} audio playback allowed`}
                       checked={root.mediaReadGranted}
                       aria-describedby={
-                        playback === "available"
-                          ? undefined
-                          : "playback-availability"
+                        !root.mediaReadGranted && playback !== "available"
+                          ? "playback-availability"
+                          : undefined
                       }
-                      disabled={busy || playback !== "available"}
+                      disabled={
+                        busy ||
+                        (!root.mediaReadGranted && playback !== "available")
+                      }
                       onChange={(event) =>
                         void toggleMediaRead(root, event.currentTarget)
                       }

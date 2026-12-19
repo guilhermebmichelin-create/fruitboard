@@ -233,41 +233,33 @@ impl Service {
         &self,
         request: ScanRootGrantRequest,
     ) -> Result<MediaGrantResponse, AppError> {
-        #[cfg(not(feature = "media-playback"))]
+        // Revocation is intentionally not feature-gated: a grant recorded by
+        // a playback-enabled build must stay withdrawable in every build,
+        // or it could never be taken back where playback is disabled.
         {
-            let _ = &request;
-            Err(AppError::new(
-                ErrorCode::Unavailable,
-                DiagnosticCode::MediaPlaybackDisabled,
-            ))
+            let mut database = self.database.lock().map_err(|_| storage_failed())?;
+            database
+                .revoke_scan_root_media_read(&request.scan_root_id)
+                .map_err(|error| match error {
+                    StorageError::NotFound => {
+                        AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownScanRoot)
+                    }
+                    StorageError::Conflict => AppError::new(
+                        ErrorCode::Conflict,
+                        DiagnosticCode::ExportAssociationConflict,
+                    ),
+                    StorageError::Busy => {
+                        AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy)
+                    }
+                    _ => storage_failed(),
+                })?;
         }
-        #[cfg(feature = "media-playback")]
-        {
-            {
-                let mut database = self.database.lock().map_err(|_| storage_failed())?;
-                database
-                    .revoke_scan_root_media_read(&request.scan_root_id)
-                    .map_err(|error| match error {
-                        StorageError::NotFound => {
-                            AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownScanRoot)
-                        }
-                        StorageError::Conflict => AppError::new(
-                            ErrorCode::Conflict,
-                            DiagnosticCode::ExportAssociationConflict,
-                        ),
-                        StorageError::Busy => {
-                            AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy)
-                        }
-                        _ => storage_failed(),
-                    })?;
-            }
-            self.revoke_for_root(&request.scan_root_id);
-            Ok(MediaGrantResponse {
-                scan_root_id: request.scan_root_id,
-                media_read_granted: false,
-                media_read_granted_at_ms: None,
-            })
-        }
+        self.revoke_for_root(&request.scan_root_id);
+        Ok(MediaGrantResponse {
+            scan_root_id: request.scan_root_id,
+            media_read_granted: false,
+            media_read_granted_at_ms: None,
+        })
     }
 
     pub(crate) fn create_session(
@@ -2156,6 +2148,85 @@ mod tests {
             error.diagnostic().diagnostic_code,
             DiagnosticCode::MediaPlaybackDisabled
         );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[cfg(not(feature = "media-playback"))]
+    #[test]
+    fn default_feature_revokes_a_saved_grant_but_refuses_new_ones() {
+        let directory =
+            std::env::temp_dir().join(format!("fruitboard-media-revoke-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir_all(&directory).expect("test directory creates");
+        let database = Arc::new(Mutex::new(
+            Database::open(&directory).expect("database opens"),
+        ));
+        // A grant recorded by a playback-enabled build must stay revocable
+        // in this build; otherwise it can never be withdrawn here.
+        let root_id = {
+            let mut guard = database.lock().expect("database locks");
+            let root = guard
+                .add_scan_root("Projects", r"C:\Music\Projects")
+                .expect("root inserts");
+            guard
+                .grant_scan_root_media_read(&root.id, 42)
+                .expect("saved grant records");
+            root.id
+        };
+        let service = Service::new(database.clone());
+        let request = |scan_root_id: &str| ScanRootGrantRequest {
+            schema_version: 1,
+            scan_root_id: scan_root_id.to_owned(),
+        };
+
+        // Granting anew still refuses, and the saved grant is untouched.
+        let grant_error = service
+            .grant_media_read(request(&root_id), 1_000)
+            .err()
+            .expect("grant refuses without the playback feature");
+        assert_eq!(grant_error.user().code, ErrorCode::Unavailable);
+        assert_eq!(
+            grant_error.diagnostic().diagnostic_code,
+            DiagnosticCode::MediaPlaybackDisabled
+        );
+        {
+            let guard = database.lock().expect("database locks");
+            assert_eq!(
+                guard.scan_root_media_grant(&root_id).expect("grant read"),
+                Some(42)
+            );
+        }
+
+        // Revoking always works: the grant row goes, the root stays, and a
+        // second revoke is an idempotent no-op.
+        let revoked = service
+            .revoke_media_read(request(&root_id))
+            .expect("revoke succeeds without the playback feature");
+        assert_eq!(revoked.scan_root_id, root_id);
+        assert!(!revoked.media_read_granted);
+        assert_eq!(revoked.media_read_granted_at_ms, None);
+        service
+            .revoke_media_read(request(&root_id))
+            .expect("second revoke is a no-op");
+        {
+            let guard = database.lock().expect("database locks");
+            assert_eq!(
+                guard.scan_root_media_grant(&root_id).expect("grant read"),
+                None
+            );
+            assert_eq!(guard.list_scan_roots().expect("roots list").len(), 1);
+        }
+
+        // Unknown roots still refuse truthfully instead of pretending.
+        let missing_error = service
+            .revoke_media_read(request("missing-root"))
+            .err()
+            .expect("unknown root refuses");
+        assert_eq!(missing_error.user().code, ErrorCode::NotFound);
+        assert_eq!(
+            missing_error.diagnostic().diagnostic_code,
+            DiagnosticCode::UnknownScanRoot
+        );
+
         let _ = std::fs::remove_dir_all(&directory);
     }
 }
