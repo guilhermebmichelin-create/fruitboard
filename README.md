@@ -3,14 +3,14 @@
 A local-first FL Studio project library and production tracker for organizing,
 analyzing, and finishing music.
 
-## Current status - 2026-11-21
+## Current status - 2026-12-19
 
 Reviewed merged baseline: [28fc508](https://github.com/guilhermebmichelin-create/fruitboard/commit/28fc508).
 Phases 0 and 1 are accepted. The owner marked
 [Phase 2 accepted with known gaps](docs/review/phase-2-integration/acceptance-2026-09-14.md),
-and P2-08 remains Partial. Phase 3 FLP Intelligence is active. The proposed
-resource budgets, Phase 3 exit, production activation and public distribution
-still require separate decisions.
+and P2-08 remains Partial. Phase 3 FLP Intelligence is active. The owner
+approved default `analysis-jobs` activation on 2026-12-19; broader Phase 3 exit,
+performance qualification and public distribution remain separately gated.
 
 Owner decisions 2026-12-16 (RM-2/RM-3) annotation: Phase 3 exit scope is
 defined by RM-2 as the generic parser path (event walker plus era detection,
@@ -19,14 +19,15 @@ are verified test fixtures only, and era support, sample resolution,
 arrangements/duration, MIDI, automation, and mixer-effects are backlog slices,
 one field at a time with preregistered fixtures. Performance budgets are
 targets for future validation, not certification; current measurements are
-characterization only. Production activation and public distribution still
-require separate decisions; P0-C legal review is pending under RM-6. Full
+characterization only. P0-C legal review remains pending under RM-6. Full
 record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
-- **Windows development workflow:** the default desktop build includes
-  filesystem scanning over local NTFS roots. The explicit analysis-jobs
-  build additionally supports read-only FLP analysis and Library
-  inspection; FLP analysis remains disabled in the default build. The
+- **Windows development workflow:** the default desktop build scans enabled
+  local NTFS roots and automatically analyzes eligible FLP projects through the
+  supervised Rust parser. Later scans skip unchanged files with a current
+  successful result. Gui approved this default activation on 2026-12-19; media
+  playback remains disabled by default. See the
+  [owner decision](docs/review/owner-decisions-20261219.md).
   [field reliability matrix](docs/review/flp-intelligence-readiness/field-reliability.md)
   records the supported fields and limitations across 46 fixtures and three
   exact saved builds. [PR #404](https://github.com/guilhermebmichelin-create/fruitboard/pull/404)

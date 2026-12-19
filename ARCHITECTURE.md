@@ -376,8 +376,9 @@ atomic publication the worker calls, and the Tauri host
 worker, process session, poll loop, and Windows watcher supervisor. The runner
 is included in the standard desktop build: the default `scan-console` cargo
 feature compiles the scanner crates. A build without that feature returns the
-typed unavailable envelope instead. FLP analysis remains a separate opt-in
-(`analysis-jobs`) and is not enabled by the default build.
+typed unavailable envelope instead. The default desktop also enables
+`analysis-jobs`, connecting scanning to background parsing and publication for
+eligible projects.
 
 Use Rust's cross-platform `notify` abstraction initially; on Windows it selects
 `ReadDirectoryChangesW`. Keep the watcher behind a port so a targeted Win32

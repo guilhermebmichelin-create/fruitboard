@@ -235,15 +235,17 @@ criterion; the earlier 10,173 ms result is also inside. F2 is closed as met.
 
 **Owner decision 2026-12-16: DECIDED.** First run is guided step-by-step setup (folders, paths, scanner); app does not open ready to use; settings saved for later opens. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
+**Owner addendum 2026-12-19 09:37 BRT: DECIDED.** Gui approved the recommendation to enable `analysis-jobs` in the standard/default desktop composition. Media playback remains disabled by default. See [owner-decisions-20261219](owner-decisions-20261219.md).
+
 **Question:** Should the default build remain feature-disabled until a
 specific release or qualification gate, and what should first-run onboarding
 and consent look like when scanning and parsing are enabled by default?
 
-**Context:** `apps/desktop/src-tauri/Cargo.toml` has `default = []`;
+**Context at question date (2026-12-15):** `apps/desktop/src-tauri/Cargo.toml` has `default = []`;
 `scan-console`, `analysis-jobs`, and `media-enumeration` are opt-in
 features. `README.md`, `SECURITY.md`, and several review packets state that
-production activation is a separate owner decision. Today a normal build
-reports the scanner and analysis as disabled.
+production activation is a separate owner decision. At that time, a normal
+build reported the scanner and analysis as disabled.
 
 ### RM-6. What is the exact product license and PyFLP/GPL distribution path?
 

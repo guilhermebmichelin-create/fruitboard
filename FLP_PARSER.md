@@ -1,8 +1,9 @@
 # FLP parser architecture and feasibility
 
-Status: **Rust selected on 2026-09-28; read-only parser and opt-in Windows
-development analysis delivered. Broader compatibility, qualification and
-production distribution gates remain open.**
+Status: **Rust selected on 2026-09-28; read-only parser and Windows background
+analysis delivered. The owner approved default activation on 2026-12-19.
+Broader compatibility, qualification and production distribution gates remain
+open.**
 
 ## Conclusion
 
@@ -67,8 +68,8 @@ delivered [LICENSE](LICENSE) and [LICENSE_INTENT.md](LICENSE_INTENT.md).
 
 Subsequent slices deliver selected pattern-clip estimates, immutable validated
 metadata, native analysis jobs, Library details/retry controls and saved Plugin
-Explorer in the `analysis-jobs` development composition. The default desktop
-remains without automatic FLP parsing. The maintained
+Explorer. The default desktop enables background FLP parsing for eligible
+projects discovered by scanning. The maintained
 [readiness packet](docs/review/flp-intelligence-readiness/README.md) maps current
 field reliability, merged evidence, proposed resource budgets and remaining
 roadmap work. These deliveries do not accept the full Phase 3 exit or public

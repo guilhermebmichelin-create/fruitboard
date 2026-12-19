@@ -1,5 +1,10 @@
 # RM-5 guided first-run setup implementation plan
 
+Update 2026-12-19: after this plan's 2026-12-18 baseline, Gui approved
+`analysis-jobs` as a default feature. Media playback remains disabled by
+default, and this decision does not change the guided-setup scope below. See
+the [owner decision](owner-decisions-20261219.md).
+
 Status: **Draft implementation plan for owner review. Docs-only; no product
 code, migration, dependency, fixture, or existing-doc rewrite is included in
 this change.**
@@ -45,7 +50,7 @@ silently answer an open question by building it.
 | D4 | First public release is Windows-only (Windows 10 and 11); no macOS/Linux promise. Setup work is desktop-only work. | RM-7 |
 | D5 | Local-NTFS-only scope. Google Drive folders are a later-phase exploration item, not a current feature, and the experimental Preferences Drive add action is not supported. Setup must not add a Drive/virtual-drive step. | RM-4, RM-8 |
 | D6 | Audio/media reading stays behind a separate explicit per-root grant, off by default for new and existing roots, with its own one-time prompt on first audio use. Setup completion must never imply a media-read grant. | AU-4 |
-| D7 | Scanning is enabled in the default desktop build (`default = ["scan-console"]`, landed by PR #597 after this plan was drafted); `analysis-jobs` and the media features remain opt-in pending separate activation decisions. RM-5 slices do not flip further Cargo features. | PR #597; RM-5 context; phase-gate-status-note |
+| D7 | Scanning is enabled by default (PR #597). At this plan's 2026-12-18 baseline, `analysis-jobs` and media features were still opt-in; on 2026-12-19 Gui approved default `analysis-jobs`. Media playback remains disabled, and RM-5 setup slices do not change feature composition. | PR #597; [owner decision 2026-12-19](owner-decisions-20261219.md); RM-5 context; phase-gate-status-note |
 | D8 | Accessibility is a required program landing with each touched component: keyboard, focus, labels, announcements, contrast, reduced motion, plus separately recorded installed WebView2/NVDA evidence before public release. | DS-10 |
 | D9 | One dark theme only (DS-9). Setup visuals reuse the existing token/frame system; no light-mode work. | DS-9 |
 | D10 | The existing inline Preferences onboarding (accepted for the Phase 2 P2-01 criterion) stays as the ongoing folder-settings surface. RM-5 adds the pre-first-use guided flow; it does not delete or replace Preferences management. | Phase 2 acceptance record; ROADMAP |

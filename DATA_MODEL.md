@@ -351,15 +351,15 @@ contract. Scanning is enabled in the default desktop build through the
 `scan-console` feature; the migrations alone do not activate it. The Rust FLP
 parser selected in [ADR-002](docs/adr/002-flp-parser-process.md) lives in
 `crates/flp-parser`. A separate development package exercises its installed
-process lifecycle. An explicit development `analysis-jobs` feature now connects
-native scanning to parsing and publication; the default desktop does not enable
-that feature.
+process lifecycle. The default desktop enables `analysis-jobs`, connecting
+native scanning to background parsing and publication for eligible projects.
 
 ### Implemented parser snapshot boundary
 
 The storage crate's optional `parser-metadata` feature provides native capture,
-publication, current-result lookup, and indexed history pagination. The default
-desktop does not enable it. Migration 010 runs independently of the feature.
+publication, current-result lookup, and indexed history pagination. The desktop
+links it for persistence, while the default `analysis-jobs` composition performs
+automatic publication. Migration 010 runs independently of the feature.
 Each attempt is stored as a completed `complete`, `partial`, `unsupported`,
 `failed`, or `rejected` snapshot. Snapshot UPDATE/DELETE operations are refused.
 Running work belongs to the separate analysis queue, never to these snapshots.

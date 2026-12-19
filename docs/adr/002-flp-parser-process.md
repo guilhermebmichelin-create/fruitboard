@@ -12,14 +12,14 @@ GPL-3.0, marked Alpha on PyPI, and its stable release predates current FL Studio
 formats. Parser failures must not crash the scanner or couple application data
 to PyFLP classes. The product must never edit FLP contents.
 
-Issue #238 implements the optional native development analysis composition:
+Issue #238 implements the native analysis composition:
 durable bounded jobs, fixed installed Rust parser, freshly authorized local
 NTFS source, independent digest validation and transactional snapshot/job
-publication. This remains behind `analysis-jobs`, outside the default desktop
-build. Issue #240 adds a read-only local Library projection of nine scalar
-saved facts with explicit status/reasons and inference assumptions. Native
-authority/freshness checks precede display; the renderer receives no raw JSON,
-paths or parse authority. Default builds return unavailable. See the
+publication. The default desktop enables `analysis-jobs`; builds without that
+feature return unavailable. Issue #240 adds a read-only local Library projection
+of nine scalar saved facts with explicit status/reasons and inference
+assumptions. Native authority/freshness checks precede display; the renderer
+receives no raw JSON, paths or parse authority. See the
 [worker boundary](../../crates/analysis-execution/README.md) and
 [display review](../review/library-project-details-240/README.md).
 It does not close compatibility, distribution or performance qualification gates.

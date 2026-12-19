@@ -194,9 +194,9 @@ safely on route changes. The worker reads no file contents, hashes, or parser
 data — only bounded metadata traversal through the typed enumeration crate —
 and raw storage or traversal diagnostics never cross the boundary.
 
-The explicit `analysis-jobs` development feature composes that scanner with one
-native analysis worker and the fixed installed Rust FLP parser. Default builds
-do not gain automatic FLP content reads. Renderer requests carry bounded IDs,
+The default `analysis-jobs` composition connects that scanner to one native
+analysis worker and the fixed installed Rust FLP parser. It automatically reads
+eligible FLP content after discovery. Renderer requests carry bounded IDs,
 an expected size/time fingerprint and an opaque action key; they cannot select
 a filesystem path or parser executable. The durable queue permits at most 128
 queued/running cells and one globally running lease. A rotating process session,
