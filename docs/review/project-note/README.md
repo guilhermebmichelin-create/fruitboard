@@ -225,11 +225,13 @@ exact pins and lockfile are unchanged.
   HTML, code, quotes, nested lists, checklists, and additional heading levels
   stay literal text and are not active. No editor/parser dependency was
   added; the parser is a small local implementation mirrored in Rust and
-  TypeScript, pinned by shared vectors. FTS search over `plain_text`
-  (slice 4), additional formatting, and any cross-device sync remain
-  deferred to their owning slices. History has no comparison view (deferred
-  by NQ-8) and no delete/prune UI (revisions are retained indefinitely for
-  the life of the file by NQ-7).
+  TypeScript, pinned by shared vectors. FTS search over `plain_text` shipped
+  in [slice 4 / PR #594](https://github.com/guilhermebmichelin-create/fruitboard/pull/594)
+  and indexes only the current note's title and visible body; revisions and
+  journal entries are excluded. Additional formatting and any cross-device
+  sync remain deferred to their owning slices. History has no comparison view
+  (deferred by NQ-8) and no delete/prune UI (revisions are retained indefinitely
+  for the life of the file by NQ-7).
 - Closing the Board editor discards unsaved draft edits; reopening reloads
   the saved note. A stale-draft conflict keeps the draft only while that
   editor remains open, with explicit reload/reapply choices. Saved stamps and

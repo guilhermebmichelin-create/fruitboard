@@ -1,7 +1,41 @@
 # Project note search implementation plan
 
-Status: preparatory, 2026-12-18. No implementation or migration is delivered
-by this document.
+Status: **Implemented in [PR #594](https://github.com/guilhermebmichelin-create/fruitboard/pull/594), merged to `main`.** This closeout records the shipped note-search
+slice; it does not record owner acceptance of the Phase 5 checkpoint. A
+merge is not owner acceptance.
+
+## Implementation closeout
+
+Migration 030 creates the content-storing `project_note_fts` FTS5 index over
+the current note's native-derived `plain_text` (title and visible body),
+backfills current notes, and maintains the index plus
+`project_note_search_revision` through insert, update, and delete triggers.
+Revision history and journal entries are not indexed.
+
+The shared Board and Library filter matches literal `unicode61` word tokens
+against current notes, composes with existing filters, and runs within the
+selected Active or Archive scope before counts and paging. Blank input clears
+the filter; punctuation-only input produces no matches. Library search
+cursors bind to the filter and current-note revision, so note changes make
+older pages stale. Both views expose a labeled **Search notes** field.
+
+Implementation evidence:
+
+- `crates/storage-sqlite/migrations/030_project_note_fts.sql` defines the
+  index, backfill, integrity check, and maintenance/revision triggers.
+- `crates/storage-sqlite/src/board.rs::board_filter_predicate` builds the
+  tokenized, bound search predicate; `crates/storage-sqlite/src/publication.rs`
+  binds Library cursors to the filter and note-search revision.
+- `DATA_MODEL.md` documents the shipped search scope and matching behavior.
+- `crates/storage-sqlite/src/tests.rs::note_search_upgrade_backfills_only_current_notes_and_retries_atomically`
+  covers migration/backfill, current-note-only matches, Active/Archive
+  filtering, paging, stale cursors, index maintenance, and rollback/retry.
+  Board and Library component tests cover their search fields, filter changes,
+  scope changes, and refresh behavior.
+
+The sections below preserve the original 2026-12-18 implementation plan and
+decisions as historical design context. The closeout above describes what
+landed.
 
 ## Starting boundary and decisions
 
