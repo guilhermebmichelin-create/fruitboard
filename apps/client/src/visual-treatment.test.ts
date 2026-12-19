@@ -82,35 +82,86 @@ function pseudoRules(
   return rules;
 }
 
+type InteractionRuleSet = { state: string; rules: CSSStyleRule[] };
+
 function interactionStateRules(
   element: HTMLElement,
   collectRules: () => CSSStyleRule[],
-): CSSStyleRule[] {
-  const originalHover = element.getAttribute("data-test-hover");
-  const originalActive = element.getAttribute("data-test-active");
-  const rules: CSSStyleRule[] = [];
-  // Check default, hover, active, and simultaneous hover/press selectors.
-  const states = [
-    [false, false],
-    [true, false],
-    [false, true],
-    [true, true],
+): InteractionRuleSet[] {
+  const attributeNames = [
+    "data-test-hover",
+    "data-test-active",
+    "disabled",
+    "aria-disabled",
+    "aria-pressed",
+  ];
+  const originalAttributes = new Map<string, string | null>();
+  for (const name of attributeNames) {
+    originalAttributes.set(name, element.getAttribute(name));
+  }
+  const pointerStates = [
+    { name: "rest", hover: false, active: false },
+    { name: "hover", hover: true, active: false },
+    { name: "active", hover: false, active: true },
+    { name: "hover-active", hover: true, active: true },
   ] as const;
+  // Include every combination of native disabled and ARIA state signals.
+  const controlStates = [false, true].flatMap((disabled) =>
+    [false, true].flatMap((ariaDisabled) =>
+      [false, true].map((ariaPressed) => ({
+        name:
+          [
+            disabled ? "disabled" : "",
+            ariaDisabled ? "aria-disabled" : "",
+            ariaPressed ? "aria-pressed" : "",
+          ]
+            .filter(Boolean)
+            .join("-") || "enabled",
+        disabled,
+        ariaDisabled,
+        ariaPressed,
+      })),
+    ),
+  );
+  const ruleSets: InteractionRuleSet[] = [];
 
   try {
-    for (const [hover, active] of states) {
-      element.toggleAttribute("data-test-hover", hover);
-      element.toggleAttribute("data-test-active", active);
-      rules.push(...collectRules());
+    for (const controlState of controlStates) {
+      for (const pointerState of pointerStates) {
+        element.toggleAttribute("data-test-hover", pointerState.hover);
+        element.toggleAttribute("data-test-active", pointerState.active);
+        element.toggleAttribute("disabled", controlState.disabled);
+        if (controlState.ariaDisabled) {
+          element.setAttribute("aria-disabled", "true");
+        } else {
+          element.removeAttribute("aria-disabled");
+        }
+        if (controlState.ariaPressed) {
+          element.setAttribute("aria-pressed", "true");
+        } else {
+          element.removeAttribute("aria-pressed");
+        }
+        ruleSets.push({
+          state: `${controlState.name}-${pointerState.name}`,
+          rules: collectRules(),
+        });
+      }
     }
   } finally {
-    if (originalHover === null) element.removeAttribute("data-test-hover");
-    else element.setAttribute("data-test-hover", originalHover);
-    if (originalActive === null) element.removeAttribute("data-test-active");
-    else element.setAttribute("data-test-active", originalActive);
+    for (const [name, value] of originalAttributes) {
+      if (value === null) element.removeAttribute(name);
+      else element.setAttribute(name, value);
+    }
   }
 
-  return rules;
+  return ruleSets;
+}
+
+function rulesForState(
+  ruleSets: InteractionRuleSet[],
+  state: string,
+): CSSStyleRule[] {
+  return ruleSets.find((ruleSet) => ruleSet.state === state)?.rules ?? [];
 }
 
 function hasNoBorder(style: CSSStyleDeclaration): boolean {
@@ -121,15 +172,45 @@ function hasNoBorder(style: CSSStyleDeclaration): boolean {
 }
 
 function hasPaintedBorderOrShadow(style: CSSStyleDeclaration): boolean {
-  const isZeroLength = (value: string) => /^0(?:\.0+)?(?:[a-z]+)?$/.test(value);
+  const isZeroLength = (value: string) =>
+    /^0(?:\.0+)?(?:[a-z%]+)?$/.test(value);
   const borderLineProperty =
     /^border(?:-(?:top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end))?(?:-(?:width|style))?$/;
+  // CSSOM expands `border: 0` with a default border-image width of 1.
+  const explicitBorderImageWidth = style.cssText.match(
+    /(?:^|;)\s*border-image-width\s*:\s*([^;]+)/i,
+  )?.[1];
+  const explicitBorderImage = style.cssText.match(
+    /(?:^|;)\s*border-image\s*:\s*([^;]+)/i,
+  )?.[1];
+
+  if (
+    explicitBorderImage !== undefined &&
+    explicitBorderImage.trim().toLowerCase() !== "none"
+  ) {
+    return true;
+  }
+  if (
+    explicitBorderImageWidth !== undefined &&
+    !explicitBorderImageWidth
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .every(isZeroLength)
+  ) {
+    return true;
+  }
 
   for (let index = 0; index < style.length; index += 1) {
     const property = style.item(index).toLowerCase();
     const value = style.getPropertyValue(property).trim().toLowerCase();
 
-    if (property === "box-shadow" && value !== "none") return true;
+    if (
+      (property === "box-shadow" && value !== "none") ||
+      (property === "filter" && /\bdrop-shadow\s*\(/.test(value))
+    ) {
+      return true;
+    }
     if (!borderLineProperty.test(property)) continue;
 
     if (property.endsWith("-width")) {
@@ -151,6 +232,18 @@ function hasPaintedBorderOrShadow(style: CSSStyleDeclaration): boolean {
 
   return false;
 }
+
+describe("painted edge detection", () => {
+  it.each([
+    ["border-image-width", "1"],
+    ["filter", "drop-shadow(0 0 1px currentColor)"],
+  ])("recognizes %s as a painted edge", (property, value) => {
+    const style = document.createElement("div").style;
+    style.setProperty(property, value);
+    expect(style.getPropertyValue(property)).not.toBe("");
+    expect(hasPaintedBorderOrShadow(style)).toBe(true);
+  });
+});
 
 describe("action key states", () => {
   it.each([
@@ -227,17 +320,41 @@ describe("plugin action key fills", () => {
       document.body.append(container);
 
       // Forced-colors intentionally restore a visible system border.
-      const buttonRules = interactionStateRules(button, () =>
+      const buttonRuleSets = interactionStateRules(button, () =>
         stateRules(button, forcedColorsActive),
       );
+      const buttonRules = buttonRuleSets.flatMap((ruleSet) => ruleSet.rules);
+      const buttonRulesFor = (state: string) =>
+        rulesForState(buttonRuleSets, state);
       expect(
-        buttonRules.some((rule) =>
+        buttonRulesFor("enabled-hover").some((rule) =>
           rule.selectorText.includes("[data-test-hover]"),
         ),
       ).toBe(true);
       expect(
-        buttonRules.some((rule) =>
+        buttonRulesFor("enabled-active").some((rule) =>
           rule.selectorText.includes("[data-test-active]"),
+        ),
+      ).toBe(true);
+      expect(
+        buttonRulesFor("disabled-rest").some(
+          (rule) =>
+            rule.style.getPropertyValue("--prism-face") ===
+            "var(--key-disabled)",
+        ),
+      ).toBe(true);
+      expect(
+        buttonRulesFor("aria-disabled-rest").some(
+          (rule) =>
+            rule.style.getPropertyValue("--prism-face") ===
+            "var(--key-disabled)",
+        ),
+      ).toBe(true);
+      expect(
+        buttonRulesFor("aria-pressed-rest").some(
+          (rule) =>
+            rule.style.getPropertyValue("--prism-face") ===
+            "var(--key-selected)",
         ),
       ).toBe(true);
       const buttonFaceRule = buttonRules.find(
@@ -257,9 +374,22 @@ describe("plugin action key fills", () => {
         buttonRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
       ).toBe(true);
 
-      const beforeRules = interactionStateRules(button, () =>
+      const beforeRuleSets = interactionStateRules(button, () =>
         pseudoRules(button, "::before", forcedColorsActive),
       );
+      const beforeRules = beforeRuleSets.flatMap((ruleSet) => ruleSet.rules);
+      const beforeRulesFor = (state: string) =>
+        rulesForState(beforeRuleSets, state);
+      expect(
+        beforeRulesFor("disabled-rest").some(
+          (rule) => rule.style.opacity === "1",
+        ),
+      ).toBe(true);
+      expect(
+        beforeRulesFor("aria-disabled-rest").some(
+          (rule) => rule.style.opacity === "1",
+        ),
+      ).toBe(true);
       expect(
         beforeRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
       ).toBe(true);
@@ -277,9 +407,10 @@ describe("plugin action key fills", () => {
         ),
       ).toBe(true);
 
-      const afterRules = interactionStateRules(button, () =>
+      const afterRuleSets = interactionStateRules(button, () =>
         pseudoRules(button, "::after", forcedColorsActive),
       );
+      const afterRules = afterRuleSets.flatMap((ruleSet) => ruleSet.rules);
       expect(
         afterRules.every((rule) => !hasPaintedBorderOrShadow(rule.style)),
       ).toBe(true);
