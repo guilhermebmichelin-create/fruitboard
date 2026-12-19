@@ -1447,7 +1447,5 @@ pub(crate) fn handle_get_scan_console_state(
     })
 }
 
-#[cfg(all(test, not(feature = "scan-console")))]
-mod disabled_tests;
 #[cfg(all(test, feature = "scan-console"))]
 mod tests;
