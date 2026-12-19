@@ -69,9 +69,13 @@ describe("BackupNow", () => {
     expect(
       await screen.findByText(/backup created \(00000000-0000-7000-8000-/),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "back up now" }).disabled).toBe(
-      false,
-    );
+    const restoredButton = screen.getByRole("button", {
+      name: "back up now",
+    });
+    if (!(restoredButton instanceof HTMLButtonElement)) {
+      throw new Error("backup control should be a native button");
+    }
+    expect(restoredButton.disabled).toBe(false);
   });
 
   it("shows a generic retryable error without leaking diagnostics", async () => {
