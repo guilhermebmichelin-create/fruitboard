@@ -1,4 +1,4 @@
-//! Explicit development-only analysis composition. One worker and one parser;
+//! Standard-build analysis composition. One worker and one parser;
 //! source/transport operations release the native DB mutex.
 use fruitboard_analysis_execution::{
     AnalysisClock, AnalysisWorker, ParserPort, SystemClock, native::WindowsAuthority,
