@@ -71,6 +71,7 @@
     "allow-set-board-fields",
     "allow-set-board-tags",
     "allow-get-project-timeline",
+    "allow-get-fl-studio-versions",
     "allow-open-in-fl-studio",
     "allow-open-containing-folder",
     "allow-create-board-stage",

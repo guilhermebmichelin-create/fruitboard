@@ -1,6 +1,11 @@
 "$schema" = "../gen/schemas/schema.json"
 
 [[permission]]
+identifier = "allow-get-fl-studio-versions"
+description = "Allows the local main window to list detected FL Studio versions and the locally remembered choice without exposing installation paths."
+commands.allow = ["get_fl_studio_versions"]
+
+[[permission]]
 identifier = "allow-open-in-fl-studio"
 description = "Allows the local main window to ask the native host to open one current Library project in FL Studio using opaque identities only."
 commands.allow = ["open_in_fl_studio"]
