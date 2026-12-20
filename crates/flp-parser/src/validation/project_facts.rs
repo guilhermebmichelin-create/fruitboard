@@ -711,7 +711,10 @@ pub fn validate_project_reply_with_policy(
     let automation_details = automation_details::validate(
         &raw["automationDetails"],
         capabilities.automation_details && profile_allows("automationDetails"),
-        grammar_build,
+        // Unlike the structural grammar gates above, automationDetails is
+        // qualified only for the exact saved build. An era/profile
+        // representative must never authorize extraction for another build.
+        &saved_version,
         initial.channel_count(),
     )?;
     if let (

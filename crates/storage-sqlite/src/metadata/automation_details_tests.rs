@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn snapshot(object_count: u64, point_count: u64) -> MetadataSnapshot {
     let content_sha256 = "a".repeat(64);
@@ -58,6 +58,22 @@ fn snapshot(object_count: u64, point_count: u64) -> MetadataSnapshot {
     }
 }
 
+fn unverified_partial_snapshot(details: Value) -> MetadataSnapshot {
+    let mut snapshot = snapshot(1, 3);
+    let mut payload: Value =
+        serde_json::from_str(snapshot.payload_json.as_deref().unwrap()).unwrap();
+    payload["savedVersion"] = json!("26.1.1.5547");
+    payload["provenance"] = json!({
+        "state": "unverified-partial",
+        "savedEra": "FL2026",
+        "warning": "UNVERIFIED_SAVED_BUILD",
+        "profileBuild": "26.1.0.5530",
+    });
+    payload["automationDetails"] = details;
+    snapshot.payload_json = Some(payload.to_string());
+    snapshot
+}
+
 #[test]
 fn stored_payload_rejects_automation_aggregate_disagreement() {
     assert!(snapshot(1, 3).validate_payload().is_ok());
@@ -66,4 +82,44 @@ fn stored_payload_rejects_automation_aggregate_disagreement() {
     // Regression example: each field is individually well-formed, but their
     // stored aggregate totals cannot describe the same automation clips.
     assert!(snapshot(2, 7).validate_payload().is_err());
+}
+
+#[test]
+fn unverified_partial_payload_checks_automation_details_against_saved_build() {
+    let withheld = json!({
+        "status": "unavailable",
+        "reason": "AUTOMATION_DETAILS_UNVERIFIED_BUILD",
+        "coverage": "stored-native-automation-clips",
+    });
+    assert!(
+        unverified_partial_snapshot(withheld)
+            .validate_payload()
+            .is_ok()
+    );
+
+    // The payload is otherwise internally consistent and the provenance's
+    // profileBuild is the exact-build representative. Stored details must
+    // still be rejected because savedVersion is a different FL2026 build.
+    let extracted = json!({
+        "status": "extracted",
+        "coverage": "stored-native-automation-clips",
+        "value": [{
+            "clipIndex": 0,
+            "target": {"status": "extracted", "value": "Sampler - Channel volume"},
+            "targetBinding": {
+                "status": "unsupported",
+                "reason": "AUTOMATION_TARGET_BINDING_UNVERIFIED"
+            },
+            "curve": {"status": "extracted", "value": {"pointCount": 3}},
+            "placements": {
+                "status": "unsupported",
+                "reason": "AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED"
+            }
+        }]
+    });
+    assert!(
+        unverified_partial_snapshot(extracted)
+            .validate_payload()
+            .is_err()
+    );
 }

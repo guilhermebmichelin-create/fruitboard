@@ -274,7 +274,12 @@ pub(super) fn validate_automation_details(value: &Value) -> Result<()> {
     let Some(details) = value.get("automationDetails") else {
         return Ok(());
     };
-    let build = effective_build(value)?;
+    // The automationDetails contract is tied to one exact saved build. The
+    // provenance profileBuild is only an era representative and cannot
+    // authorize extracted details for a different savedVersion.
+    let build = value["savedVersion"]
+        .as_str()
+        .ok_or(StorageError::InvalidSchema)?;
     let channels = value["channelCount"]
         .as_u64()
         .and_then(|n| u16::try_from(n).ok())
