@@ -6,6 +6,10 @@ import { navigationItems } from "./navigation";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const styles = readFileSync(resolve(here, "../styles.css"), "utf8");
+const navigationTreatment = readFileSync(
+  resolve(here, "../navigation-treatment.css"),
+  "utf8",
+);
 const tokens = readFileSync(
   resolve(here, "../../../../packages/ui/src/tokens.css"),
   "utf8",
@@ -59,7 +63,10 @@ function flattenedRulesFor(viewport: ViewportSize): string {
   // Resolve matching media rules through the real cascade layers so these
   // assertions check computed styles rather than raw CSS text.
   const parser = document.createElement("style");
-  parser.textContent = styles.replace(/^@import[^;]+;\s*$/gm, "");
+  parser.textContent = `${styles}\n${navigationTreatment}`.replace(
+    /^@import[^;]+;\s*$/gm,
+    "",
+  );
   document.head.appendChild(parser);
   try {
     const sheet = parser.sheet;
@@ -109,13 +116,28 @@ function flattenedRulesFor(viewport: ViewportSize): string {
   }
 }
 
+const tabFixture = navigationItems
+  .map(
+    (item) => `<li>
+      <a class="index-tab" data-tab="${item.id}" href="${item.path}" style="--tab-color: var(${item.colorToken})">
+        <span aria-hidden="true" class="index-tab__fin"></span>
+        <span class="index-tab__icon"></span>
+        <span class="index-tab__copy">
+          <span class="index-tab__name">${item.label}</span>
+          <span class="index-tab__subtitle">${item.subtitle}</span>
+        </span>
+        <span aria-hidden="true" class="index-tab__target"></span>
+      </a>
+    </li>`,
+  )
+  .join("");
+
 const shellFixture = `
 <div class="app-enclosure" data-shell-layout="compact">
   <div class="app-bezel">
     <div class="app-shell">
       <header class="shell-rail">
         <div class="rail-brand"></div>
-        <nav class="rail-keys"></nav>
       </header>
       <div class="shell-column">
         <div class="screen">
@@ -126,53 +148,7 @@ const shellFixture = `
       </div>
       <div class="shell-nav-slot shell-nav-slot--bottom">
         <nav aria-label="primary" class="primary-navigation primary-navigation--bottom">
-          <ul class="index-tabs">
-            <li>
-              <a class="index-tab" href="#library" style="--tab-color: var(--nav-library)">
-                <span aria-hidden="true" class="index-tab__fin"></span>
-                <span class="index-tab__icon"></span>
-                <span class="index-tab__copy">
-                  <span class="index-tab__name">library</span>
-                  <span class="index-tab__subtitle">01 collection</span>
-                </span>
-                <span aria-hidden="true" class="index-tab__target"></span>
-              </a>
-            </li>
-            <li>
-              <span aria-disabled="true" role="link" class="index-tab index-tab--disabled" style="--tab-color: var(--nav-project)">
-                <span aria-hidden="true" class="index-tab__fin"></span>
-                <span class="index-tab__icon"></span>
-                <span class="index-tab__copy">
-                  <span class="index-tab__name">project</span>
-                  <span class="index-tab__subtitle">02 detail</span>
-                  <span class="index-tab__reason">choose a project in library or board</span>
-                </span>
-                <span aria-hidden="true" class="index-tab__target"></span>
-              </span>
-            </li>
-            <li>
-              <a class="index-tab" href="#board" style="--tab-color: var(--nav-board)">
-                <span aria-hidden="true" class="index-tab__fin"></span>
-                <span class="index-tab__icon"></span>
-                <span class="index-tab__copy">
-                  <span class="index-tab__name">board</span>
-                  <span class="index-tab__subtitle">03 production</span>
-                </span>
-                <span aria-hidden="true" class="index-tab__target"></span>
-              </a>
-            </li>
-            <li>
-              <a class="index-tab" href="#plugins" style="--tab-color: var(--nav-plugins)">
-                <span aria-hidden="true" class="index-tab__fin"></span>
-                <span class="index-tab__icon"></span>
-                <span class="index-tab__copy">
-                  <span class="index-tab__name">plugins</span>
-                  <span class="index-tab__subtitle">04 explorer</span>
-                </span>
-                <span aria-hidden="true" class="index-tab__target"></span>
-              </a>
-            </li>
-          </ul>
+          <ul class="index-tabs">${tabFixture}</ul>
         </nav>
       </div>
     </div>
@@ -283,7 +259,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain("border-width-division");
   });
 
-  it("keeps the four index tabs in the required order and colors", () => {
+  it("keeps the six index tabs in the decided order and colors", () => {
     expect(
       navigationItems.map((item) => ({
         id: item.id,
@@ -294,18 +270,18 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       })),
     ).toEqual([
       {
-        id: "library",
-        label: "library",
-        subtitle: "01 · collection",
-        color: "--nav-library",
-        path: "/library",
+        id: "home",
+        label: "home",
+        subtitle: "01 · workspace",
+        color: "--nav-home",
+        path: "/",
       },
       {
-        id: "project",
-        label: "project",
-        subtitle: "02 · detail",
-        color: "--nav-project",
-        path: "/project",
+        id: "releases",
+        label: "releases",
+        subtitle: "02 · albums",
+        color: "--nav-releases",
+        path: "/releases",
       },
       {
         id: "board",
@@ -315,21 +291,35 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
         path: "/board",
       },
       {
+        id: "library",
+        label: "library",
+        subtitle: "04 · collection",
+        color: "--nav-library",
+        path: "/library",
+      },
+      {
         id: "plugins",
         label: "plugins",
-        subtitle: "04 · explorer",
+        subtitle: "05 · explorer",
         color: "--nav-plugins",
         path: "/library?view=plugins",
       },
+      {
+        id: "preferences",
+        label: "preferences",
+        subtitle: "06 · setup",
+        color: "--nav-preferences",
+        path: "/preferences",
+      },
     ]);
     for (const [name, value] of [
-      ["nav-library", "#8dbbff"],
-      ["nav-project", "#50daa0"],
       ["nav-home", "#50daa0"],
+      ["nav-project", "#50daa0"],
+      ["nav-releases", "#b7aaff"],
       ["nav-board", "#ff804d"],
+      ["nav-library", "#8dbbff"],
       ["nav-plugins", "#9a9a94"],
       ["nav-preferences", "#b9b9b0"],
-      ["nav-releases", "#b7aaff"],
     ] as const) {
       expect(tokens).toMatch(new RegExp(`--${name}:\\s*${value};`, "i"));
     }
@@ -338,7 +328,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
   it("uses link semantics and current-route state instead of toggle state", () => {
     expect(appSource).toContain('aria-current={current ? "page" : undefined}');
     expect(appSource).not.toContain("aria-pressed");
-    expect(appSource).toContain("choose a project in library or board");
+    expect(appSource).not.toContain('data-tab="project"');
     expect(appSource).toContain("fruitboardMark");
     expect(appSource).toContain("rail-wordmark__fruit");
     expect(appSource).toContain("rail-wordmark__board");
@@ -366,7 +356,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(styles).toContain("min-block-size: 3.625rem");
     expect(styles).toContain("@media (max-width: 47.999rem)");
     expect(styles).toContain("@media (max-width: 42.5rem)");
-    expect(styles).toContain("repeat(2, minmax(0, 1fr))");
+    expect(styles).toContain("repeat(3, minmax(0, 1fr))");
     expect(styles).toContain("env(safe-area-inset-bottom)");
     expect(styles).toContain(".primary-navigation--bottom");
     expect(styles).toContain("flex-wrap: wrap");
@@ -405,7 +395,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     }
   });
 
-  it("computes compact tab card fit rules and the full-width disabled reason", () => {
+  it("computes compact tab card fit rules", () => {
     const view = mountShellAt({ width: 320, height: 300 });
     try {
       const active = view.computed(".index-tab:not(.index-tab--disabled)");
@@ -423,13 +413,9 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
         ).display,
       ).toBe("none");
 
-      const disabled = view.computed(".index-tab--disabled");
-      expect(disabled.display).toBe("grid");
-      expect(disabled.gridTemplateAreas).toContain("reason reason reason");
-      expect(disabled.padding).toBe("8px");
-      expect(
-        view.computed(".index-tab--disabled .index-tab__copy").display,
-      ).toBe("contents");
+      expect(view.computed(".index-tabs").gridTemplateColumns).toBe(
+        "repeat(3, minmax(0px, 1fr))",
+      );
     } finally {
       view.dispose();
     }
@@ -455,7 +441,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     }
   });
 
-  it("computes four equal top-tab columns at desktop width and a balanced 2x2 grid below", () => {
+  it("computes six equal top-tab columns at desktop width and a balanced 3-column grid below", () => {
     for (const viewport of [
       { width: 1024, height: 640 },
       { width: 1280, height: 800 },
@@ -464,15 +450,12 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       try {
         const tabs = view.computed(".index-tabs");
         expect(tabs.display).toBe("grid");
-        expect(tabs.gridTemplateColumns).toBe("repeat(4, minmax(0px, 1fr))");
+        expect(tabs.gridTemplateColumns).toBe("repeat(6, minmax(0px, 1fr))");
 
         const card = view.computed(".index-tab:not(.index-tab--disabled)");
         expect(card.columnGap).toBe("8px");
-
-        const reason = view.computed(".index-tab--disabled .index-tab__reason");
-        expect(reason.whiteSpace).toBe("normal");
-        expect(reason.overflowX).toBe("visible");
-        expect(reason.textOverflow).toBe("clip");
+        expect(view.computed(".index-tab").borderTopWidth).toBe("0px");
+        expect(view.computed(".index-tab__fin").backgroundImage).toBe("none");
       } finally {
         view.dispose();
       }
@@ -482,7 +465,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     try {
       const tabs = medium.computed(".index-tabs");
       expect(tabs.display).toBe("grid");
-      expect(tabs.gridTemplateColumns).toBe("repeat(2, minmax(0px, 1fr))");
+      expect(tabs.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
     } finally {
       medium.dispose();
     }

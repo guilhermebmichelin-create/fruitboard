@@ -58,11 +58,6 @@ export interface BoardSessionState {
   readonly activeStageId: string | null;
 }
 
-export interface ProjectSelection {
-  readonly projectId: string;
-  readonly locationId: string | null;
-}
-
 export interface ShellStatusInfo {
   readonly rootLabel: string | null;
   readonly rootDetail: string | null;
@@ -114,11 +109,9 @@ export interface ShellSession {
   isInitialEntry(): boolean;
   library: LibrarySessionState | null;
   board: BoardSessionState | null;
-  projectSelection: ProjectSelection | null;
   shellStatus: ShellStatusInfo | null;
   setLibrary(state: LibrarySessionState | null): void;
   setBoard(state: BoardSessionState | null): void;
-  setProjectSelection(selection: ProjectSelection | null): void;
   setShellStatus(status: ShellStatusInfo | null): void;
   hasSavedFocusFor(pathname: string, search: string): boolean;
 }
@@ -137,7 +130,6 @@ export function createShellSession(): ShellSession {
   const session: ShellSession = {
     library: null,
     board: null,
-    projectSelection: null,
     shellStatus: null,
     observeLocation(location, navigationType) {
       if (!seenLocation) {
@@ -210,9 +202,6 @@ export function createShellSession(): ShellSession {
     setBoard(state) {
       session.board = state;
     },
-    setProjectSelection(selection) {
-      session.projectSelection = selection;
-    },
     setShellStatus(status) {
       session.shellStatus = status;
     },
@@ -282,11 +271,9 @@ export function restoreScrollSnapshot(snapshot: ScrollSnapshot): void {
 export interface ShellSessionContextValue {
   readonly session: ShellSession;
   readonly navigation: LocationSnapshot;
-  readonly selectedProject: ProjectSelection | null;
   readonly shellStatus: ShellStatusInfo | null;
   readonly pageMeta: PageMeta;
   readonly setPageMeta: (meta: PageMeta | null) => void;
-  readonly setSelectedProject: (selection: ProjectSelection | null) => void;
   readonly setShellStatus: (status: ShellStatusInfo | null) => void;
   readonly goBack: () => void;
 }

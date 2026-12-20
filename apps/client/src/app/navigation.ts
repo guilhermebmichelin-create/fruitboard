@@ -1,20 +1,19 @@
 import {
   BoardColumnsIcon,
+  HomeIcon,
   LibrarySpinesIcon,
   PluginsPlugIcon,
-  ProjectNotesIcon,
+  ReleasesIcon,
+  SetupSlidersIcon,
 } from "../icons";
 import type { AppIconValue } from "./AppIcon";
 
-// Approved custom tab glyphs on the shared 24-unit grid with 1.25px
-// non-scaling linework. They replace the earlier Lucide and local drafts
-// without changing labels, destination fins or prism geometry; see
-// docs/design/fruitboard-design-system-reference.md sections 6 and 7.1.
-export type PrimaryTabId = "library" | "project" | "board" | "plugins";
+export type PrimaryTabId =
+  "home" | "releases" | "board" | "library" | "plugins" | "preferences";
 
 export interface NavigationItem {
   readonly id: PrimaryTabId;
-  readonly number: "01" | "02" | "03" | "04";
+  readonly number: "01" | "02" | "03" | "04" | "05" | "06";
   readonly path: string;
   readonly label: string;
   readonly subtitle: string;
@@ -28,27 +27,26 @@ export const PLUGINS_VIEW_PATH = "/library?view=plugins";
 
 export const navigationItems: readonly NavigationItem[] = [
   {
-    id: "library",
+    id: "home",
     number: "01",
-    path: "/library",
-    label: "library",
-    subtitle: "01 · collection",
-    title: "library",
-    description: "browse your FL Studio projects and inspect saved details.",
-    colorToken: "--nav-library",
-    icon: LibrarySpinesIcon,
+    path: "/",
+    label: "home",
+    subtitle: "01 · workspace",
+    title: "home",
+    description: "discover projects and inspect saved FL Studio data.",
+    colorToken: "--nav-home",
+    icon: HomeIcon,
   },
   {
-    id: "project",
+    id: "releases",
     number: "02",
-    path: "/project",
-    label: "project",
-    subtitle: "02 · detail",
-    title: "project",
-    description:
-      "inspect one project, its versions, dependencies, tasks, and timeline.",
-    colorToken: "--nav-project",
-    icon: ProjectNotesIcon,
+    path: "/releases",
+    label: "releases",
+    subtitle: "02 · albums",
+    title: "releases",
+    description: "organize releases and albums.",
+    colorToken: "--nav-releases",
+    icon: ReleasesIcon,
   },
   {
     id: "board",
@@ -62,19 +60,42 @@ export const navigationItems: readonly NavigationItem[] = [
     icon: BoardColumnsIcon,
   },
   {
-    id: "plugins",
+    id: "library",
     number: "04",
+    path: "/library",
+    label: "library",
+    subtitle: "04 · collection",
+    title: "library",
+    description: "browse your FL Studio projects and inspect saved details.",
+    colorToken: "--nav-library",
+    icon: LibrarySpinesIcon,
+  },
+  {
+    id: "plugins",
+    number: "05",
     path: PLUGINS_VIEW_PATH,
     label: "plugins",
-    subtitle: "04 · explorer",
+    subtitle: "05 · explorer",
     title: "plugins",
     description: "search saved plugin groups across library entries.",
     colorToken: "--nav-plugins",
     icon: PluginsPlugIcon,
   },
+  {
+    id: "preferences",
+    number: "06",
+    path: "/preferences",
+    label: "preferences",
+    subtitle: "06 · setup",
+    title: "preferences",
+    description:
+      "choose where your local workspace opens and manage scan roots.",
+    colorToken: "--nav-preferences",
+    icon: SetupSlidersIcon,
+  },
 ];
 
-export type RouteId = "home" | PrimaryTabId | "preferences" | "not-found";
+export type RouteId = PrimaryTabId | "project-detail" | "not-found";
 
 export interface RouteInfo {
   readonly id: RouteId;
@@ -82,23 +103,33 @@ export interface RouteInfo {
   readonly description: string;
 }
 
+type NavigationOrigin = {
+  readonly pathname: string;
+  readonly search: string;
+};
+
 const notFoundRoute: RouteInfo = {
   id: "not-found",
   title: "page not found",
   description: "",
 };
 
-const preferencesRoute: RouteInfo = {
-  id: "preferences",
-  title: "preferences",
-  description: "choose where your local workspace opens and manage scan roots.",
+const projectDetailRoute: RouteInfo = {
+  id: "project-detail",
+  title: "project",
+  description:
+    "inspect one project, its versions, dependencies, tasks, and timeline.",
 };
 
-const homeRoute: RouteInfo = {
-  id: "home",
-  title: "home",
-  description: "discover projects and inspect saved FL Studio data.",
-};
+function routeForTab(id: PrimaryTabId): RouteInfo {
+  const item = navigationItems.find((candidate) => candidate.id === id);
+  if (item === undefined) return notFoundRoute;
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+  };
+}
 
 export function normalizePathname(pathname: string): string {
   return pathname.toLowerCase().replace(/\/+$/, "") || "/";
@@ -113,53 +144,37 @@ export function isPluginsView(pathname: string, search: string): boolean {
 export function getNavigationItem(pathname: string, search = ""): RouteInfo {
   const normalizedPath = normalizePathname(pathname);
 
-  if (normalizedPath.startsWith("/project/") || normalizedPath === "/project") {
-    const project = navigationItems.find((item) => item.id === "project");
-    if (project !== undefined) {
-      return {
-        id: project.id,
-        title: project.title,
-        description: project.description,
-      };
-    }
-  }
-
-  if (normalizedPath === "/") return homeRoute;
-  if (normalizedPath === "/preferences") return preferencesRoute;
+  if (normalizedPath.startsWith("/project/")) return projectDetailRoute;
+  if (normalizedPath === "/") return routeForTab("home");
+  if (normalizedPath === "/releases") return routeForTab("releases");
+  if (normalizedPath === "/board") return routeForTab("board");
+  if (normalizedPath === "/preferences") return routeForTab("preferences");
 
   if (normalizedPath === "/library") {
-    const id: PrimaryTabId = isPluginsView(pathname, search)
-      ? "plugins"
-      : "library";
-    const item = navigationItems.find((candidate) => candidate.id === id);
-    if (item !== undefined) {
-      return {
-        id: item.id,
-        title: item.title,
-        description: item.description,
-      };
-    }
-  }
-
-  if (normalizedPath === "/board") {
-    const board = navigationItems.find((item) => item.id === "board");
-    if (board !== undefined) {
-      return {
-        id: board.id,
-        title: board.title,
-        description: board.description,
-      };
-    }
+    return routeForTab(isPluginsView(pathname, search) ? "plugins" : "library");
   }
 
   return notFoundRoute;
+}
+
+function isProjectDetailPath(pathname: string): boolean {
+  return normalizePathname(pathname).startsWith("/project/");
 }
 
 export function isNavigationItemCurrent(
   item: NavigationItem,
   pathname: string,
   search: string,
+  origin: NavigationOrigin | null = null,
 ): boolean {
+  if (isProjectDetailPath(pathname)) {
+    const source =
+      origin !== null && !isProjectDetailPath(origin.pathname)
+        ? origin
+        : { pathname: "/library", search: "" };
+    return isNavigationItemCurrent(item, source.pathname, source.search);
+  }
+
   const normalizedPath = normalizePathname(pathname);
   if (item.id === "library") {
     return normalizedPath === "/library" && !isPluginsView(pathname, search);
@@ -167,10 +182,5 @@ export function isNavigationItemCurrent(
   if (item.id === "plugins") {
     return isPluginsView(pathname, search);
   }
-  if (item.id === "project") {
-    return (
-      normalizedPath.startsWith("/project/") || normalizedPath === "/project"
-    );
-  }
-  return normalizedPath === "/board";
+  return normalizedPath === normalizePathname(item.path);
 }

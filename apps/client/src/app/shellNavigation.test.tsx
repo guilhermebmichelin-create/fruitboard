@@ -193,10 +193,15 @@ describe("shell return state and navigation mapping", () => {
     await waitFor(() => expect(document.activeElement).toBe(detailHeading));
     expect(document.title).toBe("Alpha one.flp · Fruitboard");
     expect(
-      screen.getByRole("link", { name: /^project / }).getAttribute("href"),
-    ).toBe("/project/file-1?location=loc-a1");
+      screen.getByRole("button", { name: "back to library" }).textContent,
+    ).toBe("back to library");
+    expect(
+      screen
+        .getByRole("link", { name: /^library / })
+        .getAttribute("aria-current"),
+    ).toBe("page");
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: "back to library" }));
 
     const restoredHeading = await screen.findByRole("heading", {
       level: 1,
@@ -228,8 +233,10 @@ describe("shell return state and navigation mapping", () => {
       document.querySelector<HTMLElement>(".main-content")?.scrollTop,
     ).toBe(240);
     expect(
-      screen.getByRole("link", { name: /^project / }).getAttribute("href"),
-    ).toBe("/project/file-1?location=loc-a1");
+      screen
+        .getByRole("link", { name: /^library / })
+        .getAttribute("aria-current"),
+    ).toBe("page");
   });
 
   it("restarts pagination, keeps filters and announces a changed snapshot on return", async () => {
@@ -271,7 +278,7 @@ describe("shell return state and navigation mapping", () => {
       },
     ]);
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: /^back/ }));
 
     await screen.findByRole("heading", { name: "Fresh Alpha.flp" });
     expect(
@@ -334,8 +341,16 @@ describe("shell return state and navigation mapping", () => {
     const openLink = screen.getByRole("link", { name: "open project" });
     await user.click(openLink);
     await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
+    expect(
+      screen.getByRole("button", { name: "back to board" }).textContent,
+    ).toBe("back to board");
+    expect(
+      screen
+        .getByRole("link", { name: /^board / })
+        .getAttribute("aria-current"),
+    ).toBe("page");
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: /^back/ }));
 
     const restoredLink = await screen.findByRole("link", {
       name: "open project",
@@ -411,7 +426,7 @@ describe("shell return state and navigation mapping", () => {
     await user.click(screen.getByRole("link", { name: "open project" }));
     await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: /^back/ }));
 
     const restoredLink = await screen.findByRole("link", {
       name: "open project",
@@ -432,7 +447,7 @@ describe("shell return state and navigation mapping", () => {
     ).toBe("");
   });
 
-  it("falls back to Library for a direct Detail entry and reopens the selected location from the Project tab", async () => {
+  it("falls back to Library for direct Detail entry and keeps clicked project locations", async () => {
     const user = userEvent.setup();
     const libraryAdapter = createFakeLibraryScanAdapter({
       roots: [rootAlpha],
@@ -471,23 +486,29 @@ describe("shell return state and navigation mapping", () => {
       "Alpha two.flp",
     );
     expect(
-      screen.getByRole("link", { name: /^project / }).getAttribute("href"),
-    ).toBe("/project/file-1?location=loc-a2");
+      screen.getByRole("button", { name: "back to library" }).textContent,
+    ).toBe("back to library");
+    expect(
+      screen
+        .getByRole("navigation", { name: "primary" })
+        .querySelector('[data-tab="project"]'),
+    ).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: "back to library" }));
     await screen.findByRole("heading", { level: 1, name: "library" });
     expect(router.state.location.pathname).toBe("/library");
 
-    const projectTab = screen.getByRole("link", { name: /^project / });
-    expect(projectTab.getAttribute("href")).toBe(
-      "/project/file-1?location=loc-a2",
+    await user.click(
+      await screen.findByRole("link", { name: "open project Alpha one.flp" }),
     );
-    await user.click(projectTab);
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
     expect(screen.getByText(/current file:/).textContent).toContain(
-      "Alpha two.flp",
+      "Alpha one.flp",
     );
-    expect(router.state.location.search).toBe("?location=loc-a2");
+    expect(router.state.location.search).toBe("?location=loc-a1");
+    expect(
+      screen.getByRole("button", { name: "back to library" }).textContent,
+    ).toBe("back to library");
   });
 
   it("opens Plugins as an expanded Library subview, focuses its heading and preserves the Library return entry", async () => {
@@ -601,7 +622,7 @@ describe("shell return state and navigation mapping", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: /^back/ }));
 
     const libraryHeading = await screen.findByRole("heading", {
       level: 1,
@@ -643,7 +664,9 @@ describe("shell return state and navigation mapping", () => {
       main.dispatchEvent(new Event("scroll"));
     }
 
-    await user.click(screen.getByRole("link", { name: "preferences" }));
+    await user.click(
+      screen.getByRole("link", { name: "preferences 06 · setup" }),
+    );
     await screen.findByRole("heading", { level: 1, name: "preferences" });
 
     await act(async () => {
@@ -673,7 +696,7 @@ describe("shell return state and navigation mapping", () => {
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
     libraryAdapter.setPageError("internal");
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: /^back/ }));
     const errorHeading = await screen.findByRole("heading", {
       name: "library results unavailable",
     });
@@ -713,7 +736,7 @@ describe("shell return state and navigation mapping", () => {
       },
     ]);
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: /^back/ }));
     const emptyHeading = await screen.findByRole("heading", {
       name: "no matching projects",
     });
@@ -758,7 +781,7 @@ describe("shell return state and navigation mapping", () => {
     await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
     failRead = true;
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: "back to board" }));
     const errorHeading = await screen.findByRole("heading", {
       name: "board unavailable",
     });

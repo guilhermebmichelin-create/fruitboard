@@ -201,32 +201,36 @@ describe("FruitboardApp", () => {
     expect(screen.getByText("v1.2.3-test")).toBeTruthy();
     expect(screen.getByText("fb-01")).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "fruitboard fb-01 home" }).ariaCurrent,
-    ).toBe("page");
+      screen
+        .getByRole("link", { name: "fruitboard fb-01 home" })
+        .getAttribute("aria-current"),
+    ).toBeNull();
     expect(
-      screen.getByRole("link", { name: "preferences" }).getAttribute("href"),
+      screen.getByRole("link", { name: /^preferences / }).getAttribute("href"),
     ).toBe("/preferences");
 
     const primary = screen.getByRole("navigation", { name: "primary" });
     const tabs = within(primary).getAllByRole("link");
     expect(tabs.map((tab) => tab.getAttribute("data-tab"))).toEqual([
-      "library",
-      "project",
+      "home",
+      "releases",
       "board",
+      "library",
       "plugins",
+      "preferences",
+    ]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual([
+      "/",
+      "/releases",
+      "/board",
+      "/library",
+      "/library?view=plugins",
+      "/preferences",
     ]);
     expect(
-      tabs
-        .filter((tab) => tab.tagName === "A")
-        .map((tab) => tab.getAttribute("href")),
-    ).toEqual(["/library", "/board", "/library?view=plugins"]);
-    const disabledProject = within(primary).getByRole("link", {
-      name: /project/,
-    });
-    expect(disabledProject.getAttribute("aria-disabled")).toBe("true");
-    expect(disabledProject.textContent).toContain(
-      "choose a project in library or board",
-    );
+      screen.getByRole("link", { name: /^home / }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(primary.querySelector('[data-tab="project"]')).toBeNull();
 
     expect(screen.getAllByRole("link", { name: "open library" })).toHaveLength(
       1,
@@ -253,7 +257,17 @@ describe("FruitboardApp", () => {
 
     await user.tab();
     expect(document.activeElement).toBe(
-      screen.getByRole("link", { name: "preferences" }),
+      screen.getByRole("link", { name: /^home / }),
+    );
+
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: /^releases / }),
+    );
+
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: /^board / }),
     );
 
     await user.tab();
@@ -296,37 +310,45 @@ describe("FruitboardApp", () => {
     expect(router.state.location.pathname).toBe("/");
   });
 
-  it("renders Preferences with a shallow Back key to the prior view", async () => {
+  it("renders Preferences as a primary tab without a back key", async () => {
     const user = userEvent.setup();
     renderApp("/board");
     await screen.findByRole("heading", { level: 1, name: "board" });
 
-    await user.click(screen.getByRole("link", { name: "preferences" }));
+    await user.click(screen.getByRole("link", { name: /^preferences / }));
     await screen.findByRole("heading", { level: 1, name: "preferences" });
     expect(document.title).toBe("preferences · Fruitboard");
-    const back = screen.getByRole("button", { name: "back" });
-    expect(back.className).toContain("shallow-key");
-
-    await user.click(back);
-    await waitFor(() => {
-      expect(
-        screen.getByRole("heading", { level: 1, name: "board" }),
-      ).toBeTruthy();
-    });
+    expect(
+      screen
+        .getByRole("link", { name: /^preferences / })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    const screenHeader = screen
+      .getByRole("main")
+      .querySelector<HTMLElement>(".screen-head");
+    if (screenHeader === null) {
+      throw new Error("Preferences screen header should be rendered");
+    }
+    expect(
+      within(screenHeader).queryByRole("button", { name: /^back/ }),
+    ).toBeNull();
   });
 
-  it("focuses the Home heading after the direct Preferences Back fallback", async () => {
+  it("opens Releases with an English unavailable state", async () => {
     const user = userEvent.setup();
     renderApp("/preferences");
     await screen.findByRole("heading", { level: 1, name: "preferences" });
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("link", { name: /^releases / }));
 
-    const homeHeading = await screen.findByRole("heading", {
-      level: 1,
-      name: "home",
+    const heading = await screen.findByRole("heading", {
+      level: 2,
+      name: "release organization is not available yet",
     });
-    await waitFor(() => expect(document.activeElement).toBe(homeHeading));
+    expect(heading.textContent).toContain("release organization");
+    expect(
+      screen.getByRole("link", { name: "open library" }).getAttribute("href"),
+    ).toBe("/library");
   });
 
   it("moves the primary tabs to the bottom navigation after main in compact layout", async () => {
@@ -346,7 +368,7 @@ describe("FruitboardApp", () => {
         main.compareDocumentPosition(navigation) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      expect(screen.getByRole("link", { name: "preferences" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: /^preferences / })).toBeTruthy();
       expect(
         screen.getByRole("link", { name: "fruitboard fb-01 home" }),
       ).toBeTruthy();

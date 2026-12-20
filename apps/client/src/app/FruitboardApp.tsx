@@ -15,7 +15,7 @@ import {
   useNavigationType,
 } from "react-router";
 import fruitboardMark from "../assets/fruitboard-small.svg";
-import { AlertTriangleIcon, BackChevronIcon, SetupSlidersIcon } from "../icons";
+import { AlertTriangleIcon, BackChevronIcon } from "../icons";
 import type { AppHealth, PlatformPort } from "../platform/contracts";
 import { ProjectDetailCorner } from "../project-detail/icons";
 import { AppIcon } from "./AppIcon";
@@ -24,15 +24,14 @@ import {
   isNavigationItemCurrent,
   isPluginsView,
   navigationItems,
-  normalizePathname,
   type NavigationItem,
 } from "./navigation";
 import {
   ShellSessionContext,
   createShellSession,
+  type EntryOrigin,
   type NavigationType,
   type PageMeta,
-  type ProjectSelection,
   type ShellSession,
   type ShellSessionContextValue,
   type ShellStatusInfo,
@@ -91,24 +90,26 @@ function tabStyle(item: NavigationItem): CSSProperties {
   return { "--tab-color": `var(${item.colorToken})` } as CSSProperties;
 }
 
-function projectPath(selection: ProjectSelection): string {
-  const base = `/project/${encodeURIComponent(selection.projectId)}`;
-  return selection.locationId === null
-    ? base
-    : `${base}?location=${encodeURIComponent(selection.locationId)}`;
+function projectBackLabel(origin: EntryOrigin | null): string {
+  if (origin === null) return "back to library";
+  const source = getNavigationItem(origin.pathname, origin.search);
+  if (source.id === "not-found" || source.id === "project-detail") {
+    return "back";
+  }
+  return `back to ${source.title}`;
 }
 
 function PrimaryNavigation({
   compact,
   currentPathname,
   currentSearch,
-  selectedProject,
+  currentOrigin,
   onTabFocus,
 }: {
   readonly compact: boolean;
   readonly currentPathname: string;
   readonly currentSearch: string;
-  readonly selectedProject: ProjectSelection | null;
+  readonly currentOrigin: EntryOrigin | null;
   readonly onTabFocus: (id: string) => void;
 }) {
   return (
@@ -120,42 +121,13 @@ function PrimaryNavigation({
     >
       <ul className="index-tabs">
         {navigationItems.map((item) => {
-          if (item.id === "project" && selectedProject === null) {
-            const Icon = item.icon;
-            return (
-              <li key={item.id}>
-                <span
-                  aria-disabled="true"
-                  className="index-tab index-tab--disabled"
-                  data-tab={item.id}
-                  role="link"
-                  style={tabStyle(item)}
-                >
-                  <span aria-hidden="true" className="index-tab__fin" />
-                  <Icon className="index-tab__icon" />
-                  <span className="index-tab__copy">
-                    <span className="index-tab__name">{item.label}</span>{" "}
-                    <span className="index-tab__subtitle">{item.subtitle}</span>{" "}
-                    <span className="index-tab__reason">
-                      choose a project in library or board
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="index-tab__target" />
-                </span>
-              </li>
-            );
-          }
-
           const Icon = item.icon;
           const current = isNavigationItemCurrent(
             item,
             currentPathname,
             currentSearch,
+            currentOrigin,
           );
-          const to =
-            item.id === "project" && selectedProject !== null
-              ? projectPath(selectedProject)
-              : item.path;
           return (
             <li key={item.id}>
               <Link
@@ -164,7 +136,7 @@ function PrimaryNavigation({
                 data-tab={item.id}
                 onFocus={() => onTabFocus(item.id)}
                 style={tabStyle(item)}
-                to={to}
+                to={item.path}
               >
                 <span aria-hidden="true" className="index-tab__fin" />
                 <Icon className="index-tab__icon" />
@@ -219,17 +191,6 @@ function RailFooter({ status }: { readonly status: ShellStatusInfo | null }) {
   );
 }
 
-function sameSelection(
-  left: ProjectSelection | null,
-  right: ProjectSelection | null,
-): boolean {
-  if (left === right) return true;
-  if (left === null || right === null) return false;
-  return (
-    left.projectId === right.projectId && left.locationId === right.locationId
-  );
-}
-
 function sameShellStatus(
   left: ShellStatusInfo | null,
   right: ShellStatusInfo | null,
@@ -271,10 +232,6 @@ export function FruitboardApp({
     kind: "loading",
   });
   const [healthAttempt, setHealthAttempt] = useState(0);
-  const initialSelectedProject = session.projectSelection;
-  const [selectedProject, setSelectedProjectState] =
-    useState<ProjectSelection | null>(initialSelectedProject);
-  const selectedProjectRef = useRef(selectedProject);
   const initialShellStatus = session.shellStatus;
   const [shellStatus, setShellStatusState] = useState<ShellStatusInfo | null>(
     initialShellStatus,
@@ -309,16 +266,6 @@ export function FruitboardApp({
       active = false;
     };
   }, [healthAttempt, platform]);
-
-  const setSelectedProject = useCallback(
-    (selection: ProjectSelection | null) => {
-      if (sameSelection(selectedProjectRef.current, selection)) return;
-      selectedProjectRef.current = selection;
-      session.setProjectSelection(selection);
-      setSelectedProjectState(selection);
-    },
-    [session],
-  );
 
   const setShellStatus = useCallback(
     (status: ShellStatusInfo | null) => {
@@ -433,32 +380,26 @@ export function FruitboardApp({
       void navigate(-1);
       return;
     }
-    if (normalizePathname(location.pathname).startsWith("/project")) {
-      fallbackNavigationRef.current = true;
-      void navigate("/library", { replace: true });
-      return;
-    }
     fallbackNavigationRef.current = true;
-    void navigate("/", { replace: true });
-  }, [location.pathname, navigate, session]);
+    void navigate("/library", { replace: true });
+  }, [navigate, session]);
 
   const focusMainContent = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     document.querySelector<HTMLElement>("#main-content")?.focus();
   };
 
-  const homeCurrent = route.id === "home";
-  const preferencesCurrent = route.id === "preferences";
-
   const navigationElement = (
     <PrimaryNavigation
       compact={compact}
       currentPathname={location.pathname}
       currentSearch={location.search}
+      currentOrigin={
+        route.id === "project-detail" ? session.originForCurrent() : null
+      }
       onTabFocus={(id) => {
         lastFocusedTabRef.current = id;
       }}
-      selectedProject={selectedProject}
     />
   );
 
@@ -466,22 +407,18 @@ export function FruitboardApp({
     () => ({
       session,
       navigation,
-      selectedProject,
       shellStatus,
       pageMeta: activePageMeta ?? {},
       setPageMeta,
-      setSelectedProject,
       setShellStatus,
       goBack,
     }),
     [
       session,
       navigation,
-      selectedProject,
       shellStatus,
       activePageMeta,
       setPageMeta,
-      setSelectedProject,
       setShellStatus,
       goBack,
     ],
@@ -506,7 +443,6 @@ export function FruitboardApp({
             <header className="shell-rail">
               <div className="rail-brand">
                 <Link
-                  aria-current={homeCurrent ? "page" : undefined}
                   aria-label="fruitboard fb-01 home"
                   className="rail-home-link"
                   to="/"
@@ -525,21 +461,6 @@ export function FruitboardApp({
                 </Link>
                 <NativeConnection state={healthState} />
               </div>
-
-              <nav aria-label="workspace" className="rail-keys">
-                <ul>
-                  <li>
-                    <Link
-                      aria-current={preferencesCurrent ? "page" : undefined}
-                      className={`rail-key${preferencesCurrent ? " rail-key--current" : ""}`}
-                      to="/preferences"
-                    >
-                      <AppIcon icon={SetupSlidersIcon} size="small" />
-                      <span>preferences</span>
-                    </Link>
-                  </li>
-                </ul>
-              </nav>
 
               {!compact && <RailFooter status={shellStatus} />}
             </header>
@@ -560,15 +481,17 @@ export function FruitboardApp({
                 >
                   <div className="screen-head">
                     <div className="screen-head__leading">
-                      {(route.id === "project" ||
-                        route.id === "preferences") && (
+                      {route.id === "project-detail" && (
                         <button
                           className="shallow-key screen-head__back"
                           onClick={goBack}
                           type="button"
                         >
                           <AppIcon icon={BackChevronIcon} size="small" />
-                          <span>{activePageMeta?.backLabel ?? "back"}</span>
+                          <span>
+                            {activePageMeta?.backLabel ??
+                              projectBackLabel(session.originForCurrent())}
+                          </span>
                         </button>
                       )}
                       <div className="screen-head__copy">
