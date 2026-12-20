@@ -298,6 +298,41 @@ pub(super) fn validate_automation_counts(value: &Value) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn validate_automation_totals(value: &Value) -> Result<()> {
+    let (Some(counts), Some(details)) = (
+        value.get("automationCounts"),
+        value.get("automationDetails"),
+    ) else {
+        return Ok(());
+    };
+    if counts["status"] != "extracted" || details["status"] != "extracted" {
+        return Ok(());
+    }
+
+    let count_value = &counts["value"];
+    let object_count = count_value["objectCount"]
+        .as_u64()
+        .ok_or(StorageError::InvalidSchema)?;
+    let point_count = count_value["pointCount"]
+        .as_u64()
+        .ok_or(StorageError::InvalidSchema)?;
+    let items = details["value"]
+        .as_array()
+        .ok_or(StorageError::InvalidSchema)?;
+    let detail_object_count =
+        u64::try_from(items.len()).map_err(|_| StorageError::InvalidSchema)?;
+    let detail_point_count = items
+        .iter()
+        .try_fold(0_u64, |sum, detail| {
+            sum.checked_add(detail["curve"]["value"]["pointCount"].as_u64()?)
+        })
+        .ok_or(StorageError::InvalidSchema)?;
+    if object_count != detail_object_count || point_count != detail_point_count {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
+}
+
 /// Representative profile build for a promoted snapshot, if any. Verified
 /// snapshots predate the key and keep the actual saved version. The shape
 /// mirrors the display projection; a malformed signal is never a verified

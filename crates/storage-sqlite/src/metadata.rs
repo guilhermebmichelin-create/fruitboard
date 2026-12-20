@@ -16,6 +16,8 @@ mod payload;
 mod source;
 pub use source::MetadataSource;
 #[cfg(test)]
+mod automation_details_tests;
+#[cfg(test)]
 mod current_read_tests;
 #[cfg(test)]
 mod note_sequence_tests;
@@ -287,6 +289,7 @@ impl MetadataSnapshot {
             payload::validate_sequences(&value)?;
             payload::validate_automation_counts(&value)?;
             payload::validate_automation_details(&value)?;
+            payload::validate_automation_totals(&value)?;
         }
         Ok(())
     }

@@ -1,0 +1,69 @@
+use super::*;
+use serde_json::json;
+
+fn snapshot(object_count: u64, point_count: u64) -> MetadataSnapshot {
+    let content_sha256 = "a".repeat(64);
+    MetadataSnapshot {
+        header: MetadataSnapshotHeader {
+            id: "snapshot".to_owned(),
+            project_file_id: "project".to_owned(),
+            input_root_id: "root".to_owned(),
+            input_location_id: "location".to_owned(),
+            input_root_revision: 1,
+            input_file_revision: 1,
+            input_location_revision: 1,
+            input_byte_size: 1,
+            input_modified_at_ns: 1,
+            input_content_sha256: Some(content_sha256.clone()),
+            adapter_id: ADAPTER_ID.to_owned(),
+            adapter_version: ADAPTER_VERSION.to_owned(),
+            protocol_version: PROTOCOL_VERSION,
+            parser_schema_version: SCHEMA_VERSION,
+            projection_version: 1,
+            outcome: MetadataOutcome::Complete,
+            parser_code: None,
+            unsupported_saved_version: None,
+            parsed_at_ms: 1,
+        },
+        payload_json: Some(
+            json!({
+                "projectionVersion": 1,
+                "contentSha256": content_sha256,
+                "savedVersion": "26.1.0.5530",
+                "channelCount": 2,
+                "automationCounts": {
+                    "status": "extracted",
+                    "value": {"objectCount": object_count, "pointCount": point_count}
+                },
+                "automationDetails": {
+                    "status": "extracted",
+                    "coverage": "stored-native-automation-clips",
+                    "value": [{
+                        "clipIndex": 0,
+                        "target": {"status": "extracted", "value": "Sampler - Channel volume"},
+                        "targetBinding": {
+                            "status": "unsupported",
+                            "reason": "AUTOMATION_TARGET_BINDING_UNVERIFIED"
+                        },
+                        "curve": {"status": "extracted", "value": {"pointCount": 3}},
+                        "placements": {
+                            "status": "unsupported",
+                            "reason": "AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED"
+                        }
+                    }]
+                }
+            })
+            .to_string(),
+        ),
+    }
+}
+
+#[test]
+fn stored_payload_rejects_automation_aggregate_disagreement() {
+    assert!(snapshot(1, 3).validate_payload().is_ok());
+    assert!(snapshot(2, 3).validate_payload().is_err());
+    assert!(snapshot(1, 7).validate_payload().is_err());
+    // Regression example: each field is individually well-formed, but their
+    // stored aggregate totals cannot describe the same automation clips.
+    assert!(snapshot(2, 7).validate_payload().is_err());
+}

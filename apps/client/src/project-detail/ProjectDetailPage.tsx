@@ -656,12 +656,10 @@ function ProjectDetailHeader({
         : currentEligibility !== true
           ? "ineligible"
           : null;
-  const openNativeDisabled =
-    openDisabledReason !== null || flStudioPicker !== null;
-  // Keep pending controls focusable. The handler still blocks another request,
-  // while aria-disabled communicates the pending state without dropping focus.
   const openDisabled =
-    openNativeDisabled || currentOpenState.kind === "pending";
+    openDisabledReason !== null ||
+    currentOpenState.kind === "pending" ||
+    flStudioPicker !== null;
   // The filename already heads the screen, so only repeat it here when it
   // distinguishes the current file (another name, another location, or more
   // than one location). Presence and the alternate-selection note always stay.
@@ -941,7 +939,7 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--primary"
-          disabled={openNativeDisabled}
+          disabled={openDisabled}
           aria-disabled={openDisabled || undefined}
           onClick={() => void submitOpen("flStudio")}
           type="button"
@@ -954,7 +952,7 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--secondary"
-          disabled={openNativeDisabled}
+          disabled={openDisabled}
           aria-disabled={openDisabled || undefined}
           onClick={() => void submitOpen("containingFolder")}
           type="button"
