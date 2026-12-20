@@ -323,7 +323,15 @@ describe("FruitboardApp", () => {
         .getByRole("link", { name: /^preferences / })
         .getAttribute("aria-current"),
     ).toBe("page");
-    expect(screen.queryByRole("button", { name: "back to board" })).toBeNull();
+    const screenHeader = screen
+      .getByRole("main")
+      .querySelector<HTMLElement>(".screen-head");
+    if (screenHeader === null) {
+      throw new Error("Preferences screen header should be rendered");
+    }
+    expect(
+      within(screenHeader).queryByRole("button", { name: /^back/ }),
+    ).toBeNull();
   });
 
   it("opens Releases with an English unavailable state", async () => {
