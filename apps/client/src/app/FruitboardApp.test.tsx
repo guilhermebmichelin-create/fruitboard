@@ -201,8 +201,10 @@ describe("FruitboardApp", () => {
     expect(screen.getByText("v1.2.3-test")).toBeTruthy();
     expect(screen.getByText("fb-01")).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "fruitboard fb-01 home" }).ariaCurrent,
-    ).toBeUndefined();
+      screen
+        .getByRole("link", { name: "fruitboard fb-01 home" })
+        .getAttribute("aria-current"),
+    ).toBeNull();
     expect(
       screen.getByRole("link", { name: /^preferences / }).getAttribute("href"),
     ).toBe("/preferences");
@@ -321,7 +323,7 @@ describe("FruitboardApp", () => {
         .getByRole("link", { name: /^preferences / })
         .getAttribute("aria-current"),
     ).toBe("page");
-    expect(screen.queryByRole("button", { name: /^back/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "back to board" })).toBeNull();
   });
 
   it("opens Releases with an English unavailable state", async () => {

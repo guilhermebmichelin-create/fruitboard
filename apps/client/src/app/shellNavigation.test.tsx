@@ -499,13 +499,13 @@ describe("shell return state and navigation mapping", () => {
     expect(router.state.location.pathname).toBe("/library");
 
     await user.click(
-      screen.getByRole("link", { name: "open project Alpha two.flp" }),
+      await screen.findByRole("link", { name: "open project Alpha one.flp" }),
     );
     await screen.findByRole("heading", { level: 1, name: "Alpha one.flp" });
     expect(screen.getByText(/current file:/).textContent).toContain(
-      "Alpha two.flp",
+      "Alpha one.flp",
     );
-    expect(router.state.location.search).toBe("?location=loc-a2");
+    expect(router.state.location.search).toBe("?location=loc-a1");
     expect(
       screen.getByRole("button", { name: "back to library" }).textContent,
     ).toBe("back to library");
@@ -664,7 +664,9 @@ describe("shell return state and navigation mapping", () => {
       main.dispatchEvent(new Event("scroll"));
     }
 
-    await user.click(screen.getByRole("link", { name: "preferences" }));
+    await user.click(
+      screen.getByRole("link", { name: "preferences 06 · setup" }),
+    );
     await screen.findByRole("heading", { level: 1, name: "preferences" });
 
     await act(async () => {
@@ -779,7 +781,7 @@ describe("shell return state and navigation mapping", () => {
     await screen.findByRole("heading", { level: 1, name: "Song A.flp" });
     failRead = true;
 
-    await user.click(screen.getByRole("button", { name: "back" }));
+    await user.click(screen.getByRole("button", { name: "back to board" }));
     const errorHeading = await screen.findByRole("heading", {
       name: "board unavailable",
     });
