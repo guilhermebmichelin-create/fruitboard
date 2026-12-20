@@ -5,6 +5,12 @@ generated or approved.** Parent [design](README.md). Planning source
 `04d6a4c6`. This PR adds no FLP bytes and approves no fixture. A separate
 fixture PR is required for any new file.
 
+Follow-up: the proposed same-curve Playlist visibility / one-tick contrast is
+separately preregistered in
+[playlist-visibility-preregistration.md](playlist-visibility-preregistration.md).
+That proposal does not amend the existing candidate matrix or qualify a
+Playlist field.
+
 ## Preregistered candidate fixtures (existing corpus, unchanged)
 
 The following approved genuine saves already exercise slice-1 controls for
