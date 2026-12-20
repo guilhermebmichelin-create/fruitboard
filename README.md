@@ -40,6 +40,11 @@ record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
   and cloud resolution remain open.
   [Installed notes review](docs/review/installed-notes-397/README.md) ·
   [Installed sample checks](docs/review/project-relative-installed-20261028/README.md)
+- **Open in FL Studio:** Windows detection checks FL Studio uninstall entries
+  and standard Image-Line install folders. When it finds multiple versions,
+  the user chooses one and Fruitboard remembers that choice locally. One
+  detected version opens directly; with none detected, the existing `.flp`
+  Windows association remains the fallback.
 - **Saved automation counts:** Project Details displays Automation Clip and
   editable control-point totals for the qualified FL Studio 26.1.0.5530 /
   96 PPQ layout. The installed review checked confirmed zero, one clip with

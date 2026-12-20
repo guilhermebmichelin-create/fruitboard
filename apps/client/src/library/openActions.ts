@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   LibraryAdapterError,
   type LibraryErrorCode,
@@ -6,6 +6,10 @@ import {
   type ProjectOpenAction,
   type PublishedFileLocation,
 } from "./contracts";
+import {
+  getFlStudioVersionAdapter,
+  type FlStudioVersionList,
+} from "./flStudioVersions";
 
 export type OpenActionState =
   | { readonly kind: "idle" }
@@ -28,6 +32,11 @@ export const OPEN_DISABLED_COPY = {
   unavailable: "open actions are unavailable in this version of Fruitboard.",
 } as const;
 
+type SourceIdentity = {
+  readonly sourceKey: string;
+  readonly generation: number;
+};
+
 export function useProjectOpenActions({
   adapter,
   record,
@@ -46,24 +55,44 @@ export function useProjectOpenActions({
     presence,
     sourceEligible,
   ]);
+  const [storedSourceIdentity, setStoredSourceIdentity] =
+    useState<SourceIdentity>(() => ({ sourceKey, generation: 0 }));
+  const sourceIdentity = useMemo(
+    () =>
+      storedSourceIdentity.sourceKey === sourceKey
+        ? storedSourceIdentity
+        : {
+            sourceKey,
+            generation: storedSourceIdentity.generation + 1,
+          },
+    [sourceKey, storedSourceIdentity],
+  );
+  if (storedSourceIdentity !== sourceIdentity) {
+    setStoredSourceIdentity(sourceIdentity);
+  }
   // Open-action outcomes are fenced by the same source key as the details
   // read: a changed row never inherits an earlier action's message.
   const [loadedOpenAction, setLoadedOpenAction] = useState<{
-    readonly sourceKey: string;
+    readonly sourceIdentity: SourceIdentity;
     readonly value: OpenActionState;
-  }>({ sourceKey: "", value: { kind: "idle" } });
+  }>({ sourceIdentity, value: { kind: "idle" } });
   const openActionState: OpenActionState =
-    loadedOpenAction.sourceKey === sourceKey
+    loadedOpenAction.sourceIdentity === sourceIdentity
       ? loadedOpenAction.value
       : { kind: "idle" };
-  const openBusy = useRef(false);
+  const openBusy = useRef<SourceIdentity | null>(null);
   const openActive = useRef(true);
+  const sourceIdentityRef = useRef(sourceIdentity);
   useEffect(() => {
     openActive.current = true;
     return () => {
       openActive.current = false;
     };
   }, []);
+  useLayoutEffect(() => {
+    sourceIdentityRef.current = sourceIdentity;
+    if (openBusy.current !== sourceIdentity) openBusy.current = null;
+  }, [sourceIdentity]);
   const openMethodMissing =
     adapter.openInFlStudio === undefined ||
     adapter.openContainingFolder === undefined;
@@ -76,33 +105,75 @@ export function useProjectOpenActions({
           ? "unavailable"
           : null;
   const openPending = openActionState.kind === "pending";
+  const [versionPickerState, setVersionPickerState] = useState<{
+    readonly sourceIdentity: SourceIdentity;
+    readonly versions: FlStudioVersionList;
+  } | null>(null);
+  const versionPicker =
+    versionPickerState?.sourceIdentity === sourceIdentity
+      ? versionPickerState.versions
+      : null;
+  const versionPickerOpen = versionPicker !== null;
   const submitOpenAction = async (action: ProjectOpenAction) => {
-    if (openBusy.current || openDisabledReason !== null) return;
-    openBusy.current = true;
+    if (openBusy.current === sourceIdentity || openDisabledReason !== null)
+      return;
+    openBusy.current = sourceIdentity;
     setLoadedOpenAction({
-      sourceKey,
+      sourceIdentity,
       value: { kind: "pending", action },
     });
     // Only the Library identity/fingerprint crosses the boundary; native
     // code resolves and revalidates the stored path itself.
     const requestRecord = { rootId, locationId, byteSize, modifiedAt };
+    let waitingForChoice = false;
     try {
+      const versionAdapter =
+        action === "flStudio" ? getFlStudioVersionAdapter(adapter) : undefined;
+      let versionList: FlStudioVersionList | undefined;
+      if (versionAdapter !== undefined) {
+        try {
+          versionList = await versionAdapter.getFlStudioVersions();
+        } catch {
+          // Keep the current .flp association as the compatibility fallback.
+        }
+      }
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
+      if (versionList !== undefined && versionList.versions.length > 1) {
+        setVersionPickerState({ sourceIdentity, versions: versionList });
+        setLoadedOpenAction({ sourceIdentity, value: { kind: "idle" } });
+        waitingForChoice = true;
+        return;
+      }
+      const onlyVersion =
+        versionList?.versions.length === 1
+          ? versionList.versions[0]
+          : undefined;
       const result =
-        action === "flStudio"
-          ? await adapter.openInFlStudio?.(requestRecord)
-          : await adapter.openContainingFolder?.(requestRecord);
-      if (!openActive.current) return;
+        action === "flStudio" &&
+        versionAdapter !== undefined &&
+        onlyVersion !== undefined
+          ? await versionAdapter.openInFlStudioVersion(
+              requestRecord,
+              onlyVersion.id,
+            )
+          : action === "flStudio"
+            ? await adapter.openInFlStudio?.(requestRecord)
+            : await adapter.openContainingFolder?.(requestRecord);
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       setLoadedOpenAction({
-        sourceKey,
+        sourceIdentity,
         value:
           result?.action === action
             ? { kind: "done", action }
             : { kind: "error", action, code: "internal" },
       });
     } catch (error) {
-      if (!openActive.current) return;
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       setLoadedOpenAction({
-        sourceKey,
+        sourceIdentity,
         value: {
           kind: "error",
           action,
@@ -110,13 +181,68 @@ export function useProjectOpenActions({
         },
       });
     } finally {
-      openBusy.current = false;
+      if (!waitingForChoice && openBusy.current === sourceIdentity) {
+        openBusy.current = null;
+      }
     }
+  };
+  const chooseFlStudioVersion = async (versionId: string) => {
+    const versionAdapter = getFlStudioVersionAdapter(adapter);
+    if (
+      versionPicker === null ||
+      versionAdapter === undefined ||
+      !versionPicker.versions.some((version) => version.id === versionId)
+    ) {
+      return;
+    }
+    const requestRecord = { rootId, locationId, byteSize, modifiedAt };
+    setVersionPickerState(null);
+    setLoadedOpenAction({
+      sourceIdentity,
+      value: { kind: "pending", action: "flStudio" },
+    });
+    try {
+      const result = await versionAdapter.openInFlStudioVersion(
+        requestRecord,
+        versionId,
+      );
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
+      setLoadedOpenAction({
+        sourceIdentity,
+        value:
+          result.action === "flStudio"
+            ? { kind: "done", action: "flStudio" }
+            : { kind: "error", action: "flStudio", code: "internal" },
+      });
+    } catch (error) {
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
+      setLoadedOpenAction({
+        sourceIdentity,
+        value: {
+          kind: "error",
+          action: "flStudio",
+          code: error instanceof LibraryAdapterError ? error.code : "internal",
+        },
+      });
+    } finally {
+      if (openBusy.current === sourceIdentity) openBusy.current = null;
+    }
+  };
+  const cancelFlStudioVersionPicker = () => {
+    if (!versionPickerOpen) return;
+    setVersionPickerState(null);
+    setLoadedOpenAction({ sourceIdentity, value: { kind: "idle" } });
+    if (openBusy.current === sourceIdentity) openBusy.current = null;
   };
   return {
     openDisabledReason,
     openActionState,
-    openPending,
+    openPending: openPending || versionPickerOpen,
+    flStudioVersionPicker: versionPicker,
+    chooseFlStudioVersion,
+    cancelFlStudioVersionPicker,
     submitOpenAction,
   };
 }

@@ -188,6 +188,27 @@ fn creates_latest_and_reopens_without_reseeding_settings() {
 }
 
 #[test]
+fn last_fl_studio_choice_persists_and_rejects_malformed_ids() {
+    let directory = TestDirectory::new();
+    {
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.last_fl_studio_install_id().unwrap(), None);
+        database
+            .set_last_fl_studio_install_id("fls-0123456789abcdef")
+            .unwrap();
+        assert_eq!(
+            database.set_last_fl_studio_install_id("C:\\Program Files\\FL64.exe"),
+            Err(StorageError::InvalidSchema)
+        );
+    }
+    let database = Database::open(directory.path()).unwrap();
+    assert_eq!(
+        database.last_fl_studio_install_id().unwrap().as_deref(),
+        Some("fls-0123456789abcdef")
+    );
+}
+
+#[test]
 fn scan_root_mode_defaults_existing_roots_and_survives_restart() {
     let directory = TestDirectory::new();
     {
@@ -4410,7 +4431,7 @@ fn note_search_upgrade_backfills_only_current_notes_and_retries_atomically() {
     }
 
     let mut db = Database::open(directory.path()).unwrap();
-    assert_eq!(db.schema_version().unwrap(), 30);
+    assert_eq!(db.schema_version().unwrap(), MIGRATIONS.len());
     assert!(
         fs::read_dir(directory.path().join("storage/backups"))
             .unwrap()

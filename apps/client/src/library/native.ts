@@ -18,6 +18,11 @@ import {
   validAnalysisRequestKey,
 } from "./projectAnalysisRequest";
 import {
+  validFlStudioVersionId,
+  type FlStudioVersionAdapter,
+  type FlStudioVersionList,
+} from "./flStudioVersions";
+import {
   LibraryAdapterError,
   MAX_LIBRARY_PAGE_LIMIT,
   MIN_LIBRARY_PAGE_LIMIT,
@@ -33,6 +38,7 @@ import {
   type LibraryScanAdapter,
   type ProjectOpenAction,
   type ProjectOpenActionResult,
+  type ProjectOpenRecord,
   type PublishedFileLocation,
   type ScanErrorCode,
   type ScanConsoleState,
@@ -50,9 +56,25 @@ export const RETRY_SCAN_COMMAND = "retry_scan";
 export const LIST_SCAN_STATUSES_COMMAND = "list_scan_statuses";
 export const GET_LIBRARY_PAGE_COMMAND = "get_library_page";
 export const GET_SCAN_CONSOLE_STATE_COMMAND = "get_scan_console_state";
+export const GET_FL_STUDIO_VERSIONS_COMMAND = "get_fl_studio_versions";
 export const OPEN_IN_FL_STUDIO_COMMAND = "open_in_fl_studio";
 export const OPEN_CONTAINING_FOLDER_COMMAND = "open_containing_folder";
 export const SCAN_STATUS_CHANGED_EVENT = "scan-status-changed";
+
+function projectOpenArguments(
+  record: ProjectOpenRecord,
+  versionId?: string,
+): Record<string, unknown> {
+  const request: Record<string, unknown> = {
+    schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
+    rootId: record.rootId,
+    locationId: record.locationId,
+    expectedByteSize: record.byteSize,
+    expectedModifiedAt: record.modifiedAt,
+  };
+  if (versionId !== undefined) request["versionId"] = versionId;
+  return { request };
+}
 
 export type NativeInvoke = (
   command: string,
@@ -460,6 +482,46 @@ export function parseProjectOpenActionResult(
   return { action };
 }
 
+export function parseFlStudioVersionList(value: unknown): FlStudioVersionList {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 2 ||
+    !Array.isArray(value["versions"])
+  ) {
+    throw new LibraryAdapterError("internal");
+  }
+  const versionsValue = value["versions"];
+  if (versionsValue.length > 64) throw new LibraryAdapterError("internal");
+  const ids = new Set<string>();
+  const versions = versionsValue.map(
+    (version): FlStudioVersionList["versions"][number] => {
+      if (
+        !isRecord(version) ||
+        Object.keys(version).length !== 2 ||
+        typeof version["id"] !== "string" ||
+        !validFlStudioVersionId(version["id"]) ||
+        typeof version["name"] !== "string" ||
+        version["name"].length === 0 ||
+        version["name"].length > 256 ||
+        ids.has(version["id"])
+      ) {
+        throw new LibraryAdapterError("internal");
+      }
+      ids.add(version["id"]);
+      return { id: version["id"], name: version["name"] };
+    },
+  );
+  const lastSelectedVersionId: unknown = value["lastSelectedVersionId"];
+  if (
+    lastSelectedVersionId !== null &&
+    (typeof lastSelectedVersionId !== "string" ||
+      !validFlStudioVersionId(lastSelectedVersionId))
+  ) {
+    throw new LibraryAdapterError("internal");
+  }
+  return { versions, lastSelectedVersionId };
+}
+
 export function parseScanConsoleState(value: unknown): ScanConsoleState {
   if (!isRecord(value)) throw new LibraryAdapterError("internal");
   const enabled: unknown = value["enabled"];
@@ -712,7 +774,7 @@ export const GET_SCAN_CONSOLE_STATE_ARGUMENTS = Object.freeze({
  */
 export function createNativeLibraryScanAdapter(
   transport: NativeLibraryTransport,
-): LibraryScanAdapter {
+): LibraryScanAdapter & FlStudioVersionAdapter {
   const execute = async <Result>(
     command: string,
     args: Record<string, unknown>,
@@ -789,18 +851,26 @@ export function createNativeLibraryScanAdapter(
         (value) => parseInventoryFolderRemoval(value, rootId),
       );
     },
+    async getFlStudioVersions() {
+      return execute(
+        GET_FL_STUDIO_VERSIONS_COMMAND,
+        { request: { schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION } },
+        parseFlStudioVersionList,
+      );
+    },
     async openInFlStudio(record) {
       return execute(
         OPEN_IN_FL_STUDIO_COMMAND,
-        {
-          request: {
-            schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
-            rootId: record.rootId,
-            locationId: record.locationId,
-            expectedByteSize: record.byteSize,
-            expectedModifiedAt: record.modifiedAt,
-          },
-        },
+        projectOpenArguments(record),
+        (value) => parseProjectOpenActionResult(value, "flStudio"),
+      );
+    },
+    async openInFlStudioVersion(record, versionId) {
+      if (!validFlStudioVersionId(versionId))
+        throw new LibraryAdapterError("internal");
+      return execute(
+        OPEN_IN_FL_STUDIO_COMMAND,
+        projectOpenArguments(record, versionId),
         (value) => parseProjectOpenActionResult(value, "flStudio"),
       );
     },

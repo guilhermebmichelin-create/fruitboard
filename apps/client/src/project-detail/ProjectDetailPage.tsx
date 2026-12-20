@@ -40,6 +40,11 @@ import {
   type PublishedFileLocation,
 } from "../library/contracts";
 import { openActionErrorMessage } from "../library/openActions";
+import {
+  getFlStudioVersionAdapter,
+  type FlStudioVersionList,
+} from "../library/flStudioVersions";
+import { FlStudioVersionPicker } from "../library/FlStudioVersionPicker";
 import { ProjectStrip } from "../library/ProjectStrip";
 import { stripQualifier, stripReadings } from "../library/projectStripModel";
 import { ProjectAnalysisAction } from "../library/ProjectAnalysisAction";
@@ -590,6 +595,11 @@ function ProjectDetailHeader({
   const nextId = stage === undefined ? null : nextStageId(stages, stage.id);
   const nextStage = stages.find((entry) => entry.id === nextId);
   const [openState, setOpenState] = useState<OpenActionState>({ kind: "idle" });
+  const [flStudioPickerState, setFlStudioPickerState] = useState<{
+    readonly targetKey: string;
+    readonly record: ReturnType<typeof openRecordFor>;
+    readonly versions: FlStudioVersionList;
+  } | null>(null);
   const [eligibility, setEligibility] = useState<{
     readonly key: string;
     readonly eligible: boolean;
@@ -652,6 +662,8 @@ function ProjectDetailHeader({
     openState.kind === "idle" || openState.targetKey === locationKey
       ? openState
       : { kind: "idle" };
+  const flStudioPicker =
+    flStudioPickerState?.targetKey === locationKey ? flStudioPickerState : null;
   const openMethodMissing =
     libraryAdapter?.openInFlStudio === undefined ||
     libraryAdapter?.openContainingFolder === undefined;
@@ -664,7 +676,9 @@ function ProjectDetailHeader({
           ? "ineligible"
           : null;
   const openDisabled =
-    openDisabledReason !== null || currentOpenState.kind === "pending";
+    openDisabledReason !== null ||
+    currentOpenState.kind === "pending" ||
+    flStudioPicker !== null;
   // The filename already heads the screen, so only repeat it here when it
   // distinguishes the current file (another name, another location, or more
   // than one location). Presence and the alternate-selection note always stay.
@@ -684,10 +698,43 @@ function ProjectDetailHeader({
     openRequest.current = requestId;
     setOpenState({ kind: "pending", action, targetKey });
     try {
-      const result =
+      const versionAdapter =
         action === "flStudio"
-          ? await libraryAdapter.openInFlStudio?.(targetRecord)
-          : await libraryAdapter.openContainingFolder?.(targetRecord);
+          ? getFlStudioVersionAdapter(libraryAdapter)
+          : undefined;
+      let versionList: FlStudioVersionList | undefined;
+      if (versionAdapter !== undefined) {
+        try {
+          versionList = await versionAdapter.getFlStudioVersions();
+        } catch {
+          // Preserve the existing .flp association if detection is unavailable.
+        }
+      }
+      if (openRequest.current !== requestId) return;
+      if (versionList !== undefined && versionList.versions.length > 1) {
+        setOpenState({ kind: "idle" });
+        setFlStudioPickerState({
+          targetKey,
+          record: targetRecord,
+          versions: versionList,
+        });
+        return;
+      }
+      const onlyVersion =
+        versionList?.versions.length === 1
+          ? versionList.versions[0]
+          : undefined;
+      const result =
+        action === "flStudio" &&
+        versionAdapter !== undefined &&
+        onlyVersion !== undefined
+          ? await versionAdapter.openInFlStudioVersion(
+              targetRecord,
+              onlyVersion.id,
+            )
+          : action === "flStudio"
+            ? await libraryAdapter.openInFlStudio?.(targetRecord)
+            : await libraryAdapter.openContainingFolder?.(targetRecord);
       if (openRequest.current !== requestId) return;
       setOpenState(
         result?.action === action
@@ -703,6 +750,59 @@ function ProjectDetailHeader({
         targetKey,
       });
     }
+  };
+
+  const chooseFlStudioVersion = async (versionId: string) => {
+    const picker = flStudioPicker;
+    const versionAdapter = getFlStudioVersionAdapter(libraryAdapter);
+    if (
+      picker === null ||
+      !picker.versions.versions.some((version) => version.id === versionId)
+    ) {
+      return;
+    }
+    const requestId = openRequest.current + 1;
+    openRequest.current = requestId;
+    setFlStudioPickerState(null);
+    setOpenState({
+      kind: "pending",
+      action: "flStudio",
+      targetKey: picker.targetKey,
+    });
+    try {
+      const result =
+        versionAdapter === undefined
+          ? await libraryAdapter?.openInFlStudio?.(picker.record)
+          : await versionAdapter.openInFlStudioVersion(
+              picker.record,
+              versionId,
+            );
+      if (openRequest.current !== requestId) return;
+      setOpenState(
+        result?.action === "flStudio"
+          ? { kind: "done", action: "flStudio", targetKey: picker.targetKey }
+          : {
+              kind: "error",
+              action: "flStudio",
+              code: "internal",
+              targetKey: picker.targetKey,
+            },
+      );
+    } catch (error) {
+      if (openRequest.current !== requestId) return;
+      setOpenState({
+        kind: "error",
+        action: "flStudio",
+        code: error instanceof LibraryAdapterError ? error.code : "internal",
+        targetKey: picker.targetKey,
+      });
+    }
+  };
+
+  const cancelFlStudioVersionPicker = () => {
+    if (flStudioPicker === null) return;
+    setFlStudioPickerState(null);
+    setOpenState({ kind: "idle" });
   };
 
   const advance = async () => {
@@ -858,8 +958,8 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--primary"
-          disabled={openDisabledReason !== null}
-          aria-disabled={currentOpenState.kind === "pending" || undefined}
+          disabled={openDisabled}
+          aria-disabled={openDisabled || undefined}
           onClick={() => void submitOpen("flStudio")}
           type="button"
         >
@@ -871,8 +971,8 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--secondary"
-          disabled={openDisabledReason !== null}
-          aria-disabled={currentOpenState.kind === "pending" || undefined}
+          disabled={openDisabled}
+          aria-disabled={openDisabled || undefined}
           onClick={() => void submitOpen("containingFolder")}
           type="button"
         >
@@ -915,6 +1015,15 @@ function ProjectDetailHeader({
             )}
           </button>
         )}
+        <FlStudioVersionPicker
+          open={flStudioPicker !== null}
+          versions={flStudioPicker?.versions.versions ?? []}
+          lastSelectedVersionId={
+            flStudioPicker?.versions.lastSelectedVersionId ?? null
+          }
+          onOpen={(versionId) => void chooseFlStudioVersion(versionId)}
+          onCancel={cancelFlStudioVersionPicker}
+        />
       </div>
       <p role="status">
         {currentOpenState.kind === "pending"

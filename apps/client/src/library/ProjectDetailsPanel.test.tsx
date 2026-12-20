@@ -817,6 +817,133 @@ describe("project details panel", () => {
     expect((await axe.run(view.container)).violations).toEqual([]);
   });
 
+  it("lets the user choose an installed FL Studio version and remembers the prior choice", async () => {
+    const user = userEvent.setup();
+    const versions = {
+      versions: [
+        { id: "fls-0000000000000001", name: "FL Studio 2026" },
+        { id: "fls-0000000000000002", name: "FL Studio 2025" },
+      ],
+      lastSelectedVersionId: "fls-0000000000000002",
+    };
+    const openInFlStudio = vi.fn();
+    const openInFlStudioVersion = vi
+      .fn()
+      .mockResolvedValue({ action: "flStudio" as const });
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(savedDetails()),
+      getFlStudioVersions: vi.fn().mockResolvedValue(versions),
+      openInFlStudio,
+      openInFlStudioVersion,
+      openContainingFolder: vi.fn(),
+    };
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    await user.click(
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Choose FL Studio version",
+    });
+    expect(
+      screen.getByRole("radio", { name: "FL Studio 2025" }),
+    ).toHaveProperty("checked", true);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(openInFlStudioVersion).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
+    );
+    await screen.findByRole("dialog", { name: "Choose FL Studio version" });
+    await user.click(screen.getByRole("radio", { name: "FL Studio 2026" }));
+    await user.click(screen.getByRole("button", { name: "Open project" }));
+    await screen.findByText("FL Studio is opening the project.");
+    expect(openInFlStudioVersion).toHaveBeenCalledWith(
+      {
+        rootId: record.rootId,
+        locationId: record.locationId,
+        byteSize: record.byteSize,
+        modifiedAt: record.modifiedAt,
+      },
+      "fls-0000000000000001",
+    );
+    expect(openInFlStudio).not.toHaveBeenCalled();
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+  });
+
+  it("opens the only detected version without showing a selector", async () => {
+    const user = userEvent.setup();
+    const openInFlStudio = vi.fn();
+    const openInFlStudioVersion = vi
+      .fn()
+      .mockResolvedValue({ action: "flStudio" as const });
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(savedDetails()),
+      getFlStudioVersions: vi.fn().mockResolvedValue({
+        versions: [{ id: "fls-0000000000000001", name: "FL Studio 2026" }],
+        lastSelectedVersionId: null,
+      }),
+      openInFlStudio,
+      openInFlStudioVersion,
+      openContainingFolder: vi.fn(),
+    };
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    await user.click(
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
+    );
+    await screen.findByText("FL Studio is opening the project.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(openInFlStudioVersion).toHaveBeenCalledWith(
+      {
+        rootId: record.rootId,
+        locationId: record.locationId,
+        byteSize: record.byteSize,
+        modifiedAt: record.modifiedAt,
+      },
+      "fls-0000000000000001",
+    );
+    expect(openInFlStudio).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the .flp association when no versions are detected", async () => {
+    const user = userEvent.setup();
+    const openInFlStudio = vi
+      .fn()
+      .mockResolvedValue({ action: "flStudio" as const });
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(savedDetails()),
+      getFlStudioVersions: vi.fn().mockResolvedValue({
+        versions: [],
+        lastSelectedVersionId: null,
+      }),
+      openInFlStudio,
+      openInFlStudioVersion: vi.fn(),
+      openContainingFolder: vi.fn(),
+    };
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+    await screen.findByText("120 BPM");
+    await user.click(
+      screen.getByRole("button", { name: "open in FL Studio Example.flp" }),
+    );
+    await screen.findByText("FL Studio is opening the project.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(openInFlStudio).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves an in-flight open action across closing and reopening Details", async () => {
     const user = userEvent.setup();
     let finish!: (value: { action: "flStudio" }) => void;

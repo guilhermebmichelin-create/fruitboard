@@ -346,6 +346,49 @@ describe("ProjectDetailPage", () => {
     ).toBeTruthy();
   });
 
+  it("shows the FL Studio version picker on the project detail page", async () => {
+    const user = userEvent.setup();
+    const { libraryAdapter } = renderDetail();
+    const getFlStudioVersions = vi.fn().mockResolvedValue({
+      versions: [
+        { id: "fls-0000000000000001", name: "FL Studio 2026" },
+        { id: "fls-0000000000000002", name: "FL Studio 2025" },
+      ],
+      lastSelectedVersionId: "fls-0000000000000001",
+    });
+    const openInFlStudioVersion = vi
+      .fn()
+      .mockResolvedValue({ action: "flStudio" as const });
+    Object.assign(libraryAdapter, {
+      getFlStudioVersions,
+      openInFlStudioVersion,
+    });
+
+    const openButton = await screen.findByRole("button", {
+      name: "open in FL Studio Glass take 7.flp",
+    });
+    await waitFor(() => expect(openButton).toHaveProperty("disabled", false));
+    await user.click(openButton);
+    await screen.findByRole("dialog", { name: "Choose FL Studio version" });
+    expect(
+      screen.getByRole("radio", { name: "FL Studio 2026" }),
+    ).toHaveProperty("checked", true);
+    await user.click(screen.getByRole("radio", { name: "FL Studio 2025" }));
+    await user.click(screen.getByRole("button", { name: "Open project" }));
+    expect(openInFlStudioVersion).toHaveBeenCalledWith(
+      {
+        rootId: "root-1",
+        locationId: "location-song-1",
+        byteSize: "1024",
+        modifiedAt: "2026-01-02T00:00:00Z",
+      },
+      "fls-0000000000000002",
+    );
+    expect(
+      await screen.findByText("FL Studio is opening the project."),
+    ).toBeTruthy();
+  });
+
   it("shows a missing file as populated-with-missing and disables open actions", async () => {
     renderDetail({
       boardProjects: [

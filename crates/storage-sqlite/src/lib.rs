@@ -365,6 +365,34 @@ impl Database {
         })
     }
 
+    pub fn last_fl_studio_install_id(&self) -> Result<Option<String>> {
+        self.connection
+            .query_row(
+                "SELECT last_fl_studio_install_id FROM app_settings WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(Into::into)
+    }
+
+    pub fn set_last_fl_studio_install_id(&mut self, install_id: &str) -> Result<()> {
+        if !valid_fl_studio_install_id(install_id) {
+            return Err(StorageError::InvalidSchema);
+        }
+        self.transaction(|transaction| {
+            let changed = transaction.execute(
+                "UPDATE app_settings
+                 SET last_fl_studio_install_id = ?1
+                 WHERE singleton = 1",
+                [install_id],
+            )?;
+            if changed != 1 {
+                return Err(StorageError::InvalidSchema);
+            }
+            Ok(())
+        })
+    }
+
     pub fn list_scan_roots(&self) -> Result<Vec<ScanRoot>> {
         let mut statement = self.connection.prepare(
             "SELECT sr.id, sr.display_name, sr.canonical_path, sr.enabled,
@@ -511,6 +539,14 @@ impl Database {
             Self::select_scan_root(transaction, id)
         })
     }
+}
+
+fn valid_fl_studio_install_id(value: &str) -> bool {
+    value.len() == 20
+        && value.starts_with("fls-")
+        && value[4..]
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
