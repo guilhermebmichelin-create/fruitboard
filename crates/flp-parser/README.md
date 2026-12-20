@@ -474,3 +474,23 @@ when the capability is advertised. The Library displays the total saved
 definitions and control points. A clip contributes once even if the Playlist
 uses it multiple times or has no placement for it. Parameter targets and
 event automation are outside this field's coverage.
+
+### Per-clip automation details
+
+Adapter 0.1.11 additively advertises `automationDetails` through Describe,
+with coverage `stored-native-automation-clips`. For the same qualified
+layout it lists each saved Automation Clip in saved order (`clipIndex` is
+the zero-based position among qualified declarations, scoped to that save):
+the stored event-203 clip label verbatim as inert target text (never parsed
+into a channel or parameter reference; absent labels stay `unavailable`),
+the verified editable point count, and fixed `unsupported` states for the
+parameter binding (`AUTOMATION_TARGET_BINDING_UNVERIFIED`) and for Playlist
+placements (`AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED`). No placement count
+is computed or claimed for any file; a placement remains a visible,
+nonempty Playlist rectangle, whose saved-record grammar is still
+unverified. Any deviation from the `automationCounts` gate makes the whole
+field `unavailable` with `AUTOMATION_DETAILS_UNVERIFIED_BUILD` or
+`AUTOMATION_DETAILS_UNVERIFIED_LAYOUT`; an extracted empty list requires
+the same complete recognized empty set as the zero counts. Immutable
+storage retains the validated projection next to `automationCounts`; older
+snapshots without the field stay missing-result.

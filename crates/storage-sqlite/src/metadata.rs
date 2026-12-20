@@ -286,6 +286,7 @@ impl MetadataSnapshot {
             payload::validate_promoted_profile_scope(&value)?;
             payload::validate_sequences(&value)?;
             payload::validate_automation_counts(&value)?;
+            payload::validate_automation_details(&value)?;
         }
         Ok(())
     }

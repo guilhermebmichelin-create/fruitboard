@@ -127,6 +127,7 @@ pub struct ValidatedProjectMetadata {
     pattern_note_sequences: PatternNoteSequences,
     mixer_inserts: SavedMixerInserts,
     automation_counts: SavedAutomationCounts,
+    automation_details: SavedAutomationDetails,
     arrangement_end_tick: ProjectField<u32>,
     arrangement_span_bars: ProjectField<f64>,
     arrangement_estimated_seconds: ProjectField<f64>,
@@ -172,6 +173,9 @@ impl ValidatedProjectMetadata {
     }
     pub fn automation_counts(&self) -> SavedAutomationCounts {
         self.automation_counts
+    }
+    pub fn automation_details(&self) -> &SavedAutomationDetails {
+        &self.automation_details
     }
     pub fn pattern_note_sequences(&self) -> &PatternNoteSequences {
         &self.pattern_note_sequences
@@ -605,6 +609,13 @@ pub fn validate_project_reply_with_policy(
                     code.as_str(),
                 )?;
             }
+            if capabilities.automation_details {
+                automation_details::terminal(
+                    &raw.as_ref().ok_or(ValidationError::InvalidReply)?["automationDetails"],
+                    "failed",
+                    code.as_str(),
+                )?;
+            }
             if capabilities.mixer_limits.is_some() {
                 let raw = raw.as_ref().ok_or(ValidationError::InvalidReply)?;
                 mixer_inserts::validate_failed(
@@ -636,6 +647,13 @@ pub fn validate_project_reply_with_policy(
             if capabilities.automation_counts {
                 automation_counts::terminal(
                     &raw.as_ref().ok_or(ValidationError::InvalidReply)?["automationCounts"],
+                    "unsupported",
+                    "UNSUPPORTED_SAVED_VERSION",
+                )?;
+            }
+            if capabilities.automation_details {
+                automation_details::terminal(
+                    &raw.as_ref().ok_or(ValidationError::InvalidReply)?["automationDetails"],
                     "unsupported",
                     "UNSUPPORTED_SAVED_VERSION",
                 )?;
@@ -687,6 +705,12 @@ pub fn validate_project_reply_with_policy(
     let automation_counts = automation_counts::validate(
         &raw["automationCounts"],
         capabilities.automation_counts && profile_allows("automationCounts"),
+        grammar_build,
+        initial.channel_count(),
+    )?;
+    let automation_details = automation_details::validate(
+        &raw["automationDetails"],
+        capabilities.automation_details && profile_allows("automationDetails"),
         grammar_build,
         initial.channel_count(),
     )?;
@@ -903,6 +927,7 @@ pub fn validate_project_reply_with_policy(
             pattern_note_sequences,
             mixer_inserts,
             automation_counts,
+            automation_details,
             arrangement_end_tick,
             arrangement_span_bars,
             arrangement_estimated_seconds,

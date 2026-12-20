@@ -118,6 +118,11 @@ A complete, recognized empty set reports zero. Unfamiliar layouts and other
 supported builds report unavailable. Playlist placement and target interpretation
 remain unsupported. Immutable Library persistence and display are a later
 slice, where older results without counts must be treated as not saved.
+Adapter 0.1.11 additively advertises `automationDetails` with coverage
+`stored-native-automation-clips`: per saved clip in saved order, the stored
+clip label verbatim as inert text plus the verified point count, while the
+parameter binding and Playlist placements stay `unsupported` with fixed
+reasons and no placement count is claimed for any file.
 
 PyFLP was tested as the comparison candidate. Its stable release returned no
 complete parse on the approved corpus. It remains outside the product. The
