@@ -58,7 +58,7 @@ semantics.
 
 ## First-qualification fixtures (required before any extraction)
 
-The extraction profile is exact: build `26.1.0.5530`, FL2026 era, header
+The extraction profile is exact: build `26.2.2.5885`, FL2026 era, header
 format 0, header PPQ 96. Because rule 1 accepts no other profile, first
 qualification cannot be satisfied by older-era saves or by any existing
 corpus control above. Before any MIDI class may report `extracted`, a

@@ -2,6 +2,10 @@
 
 Status: **Draft for Gui review; no MIDI fixture has been created or approved.**
 This companion preregistration is based on `main` at `94ea4f99` (after PR #638).
+Gui approved the exact-profile change on 2026-12-20: the first-qualification
+profile is the installed FL Studio build `26.2.2.5885`, and fixture evidence
+will cover that build. This approval changes only the build number; it does
+not approve any candidate fixture or replace Gui's approval of each candidate.
 The owner-decided PP-3 order places MIDI summaries after automation and before
 mixer effects. The order authorizes planning this slice; it does not approve
 these recipes or any fixture bytes. Gui's go is required before this critical
@@ -38,7 +42,7 @@ as an output field.
 ## Exact first-qualification profile
 
 Every required fixture must be a genuine synthetic save from FL Studio
-`26.1.0.5530` (FL2026), with header format `0` and PPQ `96`. The accepted
+`26.2.2.5885` (FL2026), with header format `0` and PPQ `96`. The accepted
 layout additionally requires the complete channel section, a matching header
 channel count, unique saved IDs, and the initial content ordering identified
 in the parent design. Keep the project at 130 BPM to match the approved F11
@@ -52,11 +56,12 @@ F11 is a 130 BPM FL Studio 2026 save with one empty built-in Sampler, File
 F11 bytes are only a baseline: their GUI record does not register a complete
 empty MIDI-controller set and cannot qualify extracted zero.
 
-The previous exact-build verification in PR #629 recorded FL Studio
-executable SHA-256
-`a3ef478a54d660d763113b04dae0a8b985e8610eca213eb3bf0222eed5df4b67`.
-Gui must record the executable hash actually used for each new save. Use this
-recorded hash only if the installed executable matches it.
+The prior exact-profile verification in PR #629 recorded the FL Studio
+`26.1.0.5530` executable SHA-256
+`a3ef478a54d660d763113b04dae0a8b985e8610eca213eb3bf0222eed5df4b67`. That
+hash is historical and does not identify the approved `26.2.2.5885`
+executable. Gui must record the executable hash actually used for each new
+save; do not reuse the prior hash as evidence for this profile.
 
 Do not use `24.1.0.4225`, `25.1.3.4922`, `21.2.2.3914`, another 26.x build,
 or an era-only framing result to satisfy this gate. Those builds have no MIDI
@@ -114,9 +119,12 @@ required slots is currently filled.
    private candidate path, record the raw SHA-256, then reopen in the same
    build without saving or playback. Confirm the GUI facts and raw hash are
    unchanged.
-4. Sanitize only the exact-build registration event if present: remove its
-   16-byte payload and 2-byte framing and correct the FLdt length. Prove by
-   direct-splice comparison that every retained event byte is unchanged.
+4. Sanitize only the exact-build registration event if present. First verify
+   and record the payload/framing length in the `26.2.2.5885` candidate; do
+   not assume the 16-byte payload and 2-byte framing measured for
+   `26.1.0.5530`. Remove only the verified registration bytes and correct the
+   FLdt length. Prove by direct-splice comparison that every retained event
+   byte is unchanged.
    Reopen the sanitized candidate in the matching build without saving or
    playback and confirm the registered GUI facts and sanitized SHA-256 stay
    unchanged. Do not patch MIDI or project-content bytes.
