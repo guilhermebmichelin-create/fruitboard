@@ -4,8 +4,9 @@ Status: **Draft for Gui review; controlled fixture not created or approved.**
 This document was prepared against fresh `origin/main` at
 `16c3ee7a814adbf7017818d571d3abb091813d56` on 2026-12-19. Gui approved the
 PP-3 automation slice on 2026-12-19. This is a critical supplemental design
-record: Gui's go is still required before this document is merged, and the
-two open owner decisions below remain unanswered.
+record: Gui's go is still required before this document is merged. The
+visible-rectangle decision below was settled on 2026-12-19; the one-tick
+treatment remains open.
 
 Parent [slice design](README.md) and
 [fixture plan](fixture-plan.md). This is a documentation-only preregistration.
@@ -17,8 +18,9 @@ investigation `d7f180ec` found no verified F23/F45 discriminator.
 
 ## Question and bounded contrast
 
-The current evidence does not establish whether an automation placement means
-a visible Playlist rectangle or a saved Playlist record:
+Owner decision (2026-12-19): automation placement is the visible, nonempty
+Playlist rectangle. A saved Playlist record without a visible nonempty rectangle
+does not count as a placement.
 
 - F23 has one native Automation Clip, three editable points, a visible Track 1
   rectangle from bar 1 to bar 2, and an 88-byte event-233 payload.
@@ -123,7 +125,9 @@ repair the file by changing unregistered bytes.
    reopen. The candidate meets the planned visible-vs-no-visible contrast
    only if it shows no visible nonempty rectangle at the registered F23 zoom.
    If it remains visible, record the one-tick result but mark the visibility
-   contrast inconclusive; appearance is evidence, not a semantic label.
+   contrast inconclusive. Under the 2026-12-19 decision, a visible nonempty
+   rectangle is a placement; how to treat an invisible one-tick saved record
+   remains open.
 4. After exact sanitation, the event-234 curve payload is byte-identical to
    F23. Every retained event outside event 233 and necessary FLdt framing is
    byte-identical. If the curve changes or unrelated event data changes, the
@@ -160,21 +164,18 @@ automation target binding, or any parser output. Unrecognized or ambiguous
 layouts remain unsupported/unavailable; no threshold or heuristic is defined
 here.
 
-## Open owner decisions - awaiting Gui
+## Open owner decision - awaiting Gui
 
-1. **What is the meaning of placement?** Should it be based on a visible
-   nonempty Playlist rectangle, or on a saved Playlist record even where the
-   GUI shows no visible nonempty rectangle? **Awaiting Gui; no choice is made
-   here.**
-2. **How should a one-tick saved record be treated?** If its GUI appearance is
+1. **How should a one-tick saved record be treated?** If its GUI appearance is
    not a visible nonempty rectangle, should that one-tick record count as a
    placement, remain unqualified, or receive another owner-defined treatment?
    **Awaiting Gui; no choice is made here.**
 
-Record the GUI observation and saved bytes independently whichever options Gui
-chooses. Do not turn this question or the candidate contrast into parser code,
-a heuristic, a zero-placement claim, or a corpus expectation before Gui's
-written decision and exact fixture approval.
+Record the GUI observation and saved bytes independently. Apply the settled
+visible-rectangle meaning above. Do not turn the one-tick question or the
+candidate contrast into parser code, a heuristic, a zero-placement claim, or a
+corpus expectation before Gui's written decision on one-tick treatment and
+exact fixture approval.
 
 ## Local validation and storage
 
