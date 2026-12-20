@@ -1198,17 +1198,21 @@ describe("native project open actions", () => {
       lastSelectedVersionId: null,
     };
     expect(parseFlStudioVersionList(valid)).toEqual(valid);
+    const firstVersion = valid.versions[0];
+    if (firstVersion === undefined) {
+      throw new Error("the valid version-list fixture must contain a version");
+    }
     for (const malformed of [
       { ...valid, executable: "C:\\Program Files\\FL64.exe" },
       {
         ...valid,
         versions: [
-          valid.versions[0],
-          { id: valid.versions[0].id, name: "FL Studio duplicate" },
+          firstVersion,
+          { id: firstVersion.id, name: "FL Studio duplicate" },
         ],
       },
       { ...valid, lastSelectedVersionId: "C:\\Program Files\\FL64.exe" },
-      { ...valid, versions: [{ ...valid.versions[0], path: "C:\\FL64.exe" }] },
+      { ...valid, versions: [{ ...firstVersion, path: "C:\\FL64.exe" }] },
     ]) {
       expect(() => parseFlStudioVersionList(malformed)).toThrow(
         LibraryAdapterError,

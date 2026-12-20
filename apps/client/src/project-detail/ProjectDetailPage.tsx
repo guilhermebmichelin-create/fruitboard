@@ -720,13 +720,17 @@ function ProjectDetailHeader({
         });
         return;
       }
+      const onlyVersion =
+        versionList?.versions.length === 1
+          ? versionList.versions[0]
+          : undefined;
       const result =
         action === "flStudio" &&
         versionAdapter !== undefined &&
-        versionList?.versions.length === 1
+        onlyVersion !== undefined
           ? await versionAdapter.openInFlStudioVersion(
               targetRecord,
-              versionList.versions[0].id,
+              onlyVersion.id,
             )
           : action === "flStudio"
             ? await libraryAdapter.openInFlStudio?.(targetRecord)

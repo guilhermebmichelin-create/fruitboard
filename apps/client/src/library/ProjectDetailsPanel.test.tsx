@@ -873,7 +873,7 @@ describe("project details panel", () => {
       "fls-0000000000000001",
     );
     expect(openInFlStudio).not.toHaveBeenCalled();
-    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
   });
 
   it("opens the only detected version without showing a selector", async () => {

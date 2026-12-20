@@ -22,11 +22,14 @@ export function FlStudioVersionPicker({
     versions.some((version) => version.id === lastSelectedVersionId)
       ? lastSelectedVersionId
       : (versions[0]?.id ?? "");
-  const [selectedVersionId, setSelectedVersionId] = useState(initialSelection);
-
-  useEffect(() => {
-    setSelectedVersionId(initialSelection);
-  }, [initialSelection]);
+  const [selection, setSelection] = useState({
+    initialSelection,
+    selectedVersionId: initialSelection,
+  });
+  if (selection.initialSelection !== initialSelection) {
+    setSelection({ initialSelection, selectedVersionId: initialSelection });
+  }
+  const selectedVersionId = selection.selectedVersionId;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -88,7 +91,12 @@ export function FlStudioVersionPicker({
                 autoFocus={selectedVersionId === version.id}
                 checked={selectedVersionId === version.id}
                 name="fl-studio-version"
-                onChange={() => setSelectedVersionId(version.id)}
+                onChange={() =>
+                  setSelection({
+                    initialSelection,
+                    selectedVersionId: version.id,
+                  })
+                }
                 type="radio"
                 value={version.id}
               />

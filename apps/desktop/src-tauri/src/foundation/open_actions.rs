@@ -79,10 +79,10 @@ pub(crate) fn handle_open_in_fl_studio(
         let request = decode(request)?;
         let path = resolve_validated(database, &request)?;
         launcher.open_in_fl_studio(&path, request.version_id.as_deref())?;
-        if let Some(version_id) = request.version_id.as_deref() {
-            if let Ok(mut database) = database.lock() {
-                let _ = database.set_last_fl_studio_install_id(version_id);
-            }
+        if let Some(version_id) = request.version_id.as_deref()
+            && let Ok(mut database) = database.lock()
+        {
+            let _ = database.set_last_fl_studio_install_id(version_id);
         }
         Ok(OpenActionResult { action: "flStudio" })
     })
@@ -708,7 +708,10 @@ fn expand_registry_environment(value: &str) -> String {
 }
 
 #[cfg(windows)]
-fn registry_fl_studio_entries() -> Vec<(String, Option<String>, Option<String>, Option<String>)> {
+type RegistryFlStudioEntry = (String, Option<String>, Option<String>, Option<String>);
+
+#[cfg(windows)]
+fn registry_fl_studio_entries() -> Vec<RegistryFlStudioEntry> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
@@ -1369,20 +1372,38 @@ mod tests {
     #[test]
     fn launcher_failures_keep_their_typed_envelope() {
         let fx = fixture();
+        let remembered_version_id = "fls-0123456789abcdef";
+        let failed_version_id = "fls-1123456789abcdef";
+        fx.database
+            .lock()
+            .unwrap()
+            .set_last_fl_studio_install_id(remembered_version_id)
+            .unwrap();
         let launcher = RecordingLauncher::failing(AppError::new(
             ErrorCode::Unsupported,
             DiagnosticCode::FlStudioAssociationMissing,
         ));
         let (runtime, _) = test_runtime();
+        let mut request = fx.request().unwrap();
+        request["versionId"] = json!(failed_version_id);
         let result = serde_json::to_value(handle_open_in_fl_studio(
             &runtime,
             &fx.database,
-            fx.request(),
+            Some(request),
             &launcher,
         ))
         .unwrap();
         assert_eq!(result["error"]["code"], "unsupported");
         assert_eq!(launcher.calls().len(), 1);
+        assert_eq!(
+            fx.database
+                .lock()
+                .unwrap()
+                .last_fl_studio_install_id()
+                .unwrap()
+                .as_deref(),
+            Some(remembered_version_id)
+        );
     }
 
     #[test]

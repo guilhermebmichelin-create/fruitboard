@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   LibraryAdapterError,
   type LibraryErrorCode,
@@ -32,6 +32,11 @@ export const OPEN_DISABLED_COPY = {
   unavailable: "open actions are unavailable in this version of Fruitboard.",
 } as const;
 
+type SourceIdentity = {
+  readonly sourceKey: string;
+  readonly generation: number;
+};
+
 export function useProjectOpenActions({
   adapter,
   record,
@@ -50,26 +55,44 @@ export function useProjectOpenActions({
     presence,
     sourceEligible,
   ]);
+  const [storedSourceIdentity, setStoredSourceIdentity] =
+    useState<SourceIdentity>(() => ({ sourceKey, generation: 0 }));
+  const sourceIdentity = useMemo(
+    () =>
+      storedSourceIdentity.sourceKey === sourceKey
+        ? storedSourceIdentity
+        : {
+            sourceKey,
+            generation: storedSourceIdentity.generation + 1,
+          },
+    [sourceKey, storedSourceIdentity],
+  );
+  if (storedSourceIdentity !== sourceIdentity) {
+    setStoredSourceIdentity(sourceIdentity);
+  }
   // Open-action outcomes are fenced by the same source key as the details
   // read: a changed row never inherits an earlier action's message.
   const [loadedOpenAction, setLoadedOpenAction] = useState<{
-    readonly sourceKey: string;
+    readonly sourceIdentity: SourceIdentity;
     readonly value: OpenActionState;
-  }>({ sourceKey: "", value: { kind: "idle" } });
+  }>({ sourceIdentity, value: { kind: "idle" } });
   const openActionState: OpenActionState =
-    loadedOpenAction.sourceKey === sourceKey
+    loadedOpenAction.sourceIdentity === sourceIdentity
       ? loadedOpenAction.value
       : { kind: "idle" };
-  const openBusy = useRef<string | null>(null);
+  const openBusy = useRef<SourceIdentity | null>(null);
   const openActive = useRef(true);
-  const sourceKeyRef = useRef(sourceKey);
-  sourceKeyRef.current = sourceKey;
+  const sourceIdentityRef = useRef(sourceIdentity);
   useEffect(() => {
     openActive.current = true;
     return () => {
       openActive.current = false;
     };
   }, []);
+  useLayoutEffect(() => {
+    sourceIdentityRef.current = sourceIdentity;
+    if (openBusy.current !== sourceIdentity) openBusy.current = null;
+  }, [sourceIdentity]);
   const openMethodMissing =
     adapter.openInFlStudio === undefined ||
     adapter.openContainingFolder === undefined;
@@ -83,25 +106,20 @@ export function useProjectOpenActions({
           : null;
   const openPending = openActionState.kind === "pending";
   const [versionPickerState, setVersionPickerState] = useState<{
-    readonly sourceKey: string;
+    readonly sourceIdentity: SourceIdentity;
     readonly versions: FlStudioVersionList;
   } | null>(null);
   const versionPicker =
-    versionPickerState?.sourceKey === sourceKey
+    versionPickerState?.sourceIdentity === sourceIdentity
       ? versionPickerState.versions
       : null;
   const versionPickerOpen = versionPicker !== null;
-  useEffect(() => {
-    setVersionPickerState((current) =>
-      current?.sourceKey === sourceKey ? current : null,
-    );
-    if (openBusy.current !== sourceKey) openBusy.current = null;
-  }, [sourceKey]);
   const submitOpenAction = async (action: ProjectOpenAction) => {
-    if (openBusy.current === sourceKey || openDisabledReason !== null) return;
-    openBusy.current = sourceKey;
+    if (openBusy.current === sourceIdentity || openDisabledReason !== null)
+      return;
+    openBusy.current = sourceIdentity;
     setLoadedOpenAction({
-      sourceKey,
+      sourceIdentity,
       value: { kind: "pending", action },
     });
     // Only the Library identity/fingerprint crosses the boundary; native
@@ -119,36 +137,43 @@ export function useProjectOpenActions({
           // Keep the current .flp association as the compatibility fallback.
         }
       }
-      if (!openActive.current || sourceKeyRef.current !== sourceKey) return;
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       if (versionList !== undefined && versionList.versions.length > 1) {
-        setVersionPickerState({ sourceKey, versions: versionList });
-        setLoadedOpenAction({ sourceKey, value: { kind: "idle" } });
+        setVersionPickerState({ sourceIdentity, versions: versionList });
+        setLoadedOpenAction({ sourceIdentity, value: { kind: "idle" } });
         waitingForChoice = true;
         return;
       }
+      const onlyVersion =
+        versionList?.versions.length === 1
+          ? versionList.versions[0]
+          : undefined;
       const result =
         action === "flStudio" &&
         versionAdapter !== undefined &&
-        versionList?.versions.length === 1
+        onlyVersion !== undefined
           ? await versionAdapter.openInFlStudioVersion(
               requestRecord,
-              versionList.versions[0].id,
+              onlyVersion.id,
             )
           : action === "flStudio"
             ? await adapter.openInFlStudio?.(requestRecord)
             : await adapter.openContainingFolder?.(requestRecord);
-      if (!openActive.current || sourceKeyRef.current !== sourceKey) return;
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       setLoadedOpenAction({
-        sourceKey,
+        sourceIdentity,
         value:
           result?.action === action
             ? { kind: "done", action }
             : { kind: "error", action, code: "internal" },
       });
     } catch (error) {
-      if (!openActive.current || sourceKeyRef.current !== sourceKey) return;
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       setLoadedOpenAction({
-        sourceKey,
+        sourceIdentity,
         value: {
           kind: "error",
           action,
@@ -156,7 +181,7 @@ export function useProjectOpenActions({
         },
       });
     } finally {
-      if (!waitingForChoice && openBusy.current === sourceKey) {
+      if (!waitingForChoice && openBusy.current === sourceIdentity) {
         openBusy.current = null;
       }
     }
@@ -173,7 +198,7 @@ export function useProjectOpenActions({
     const requestRecord = { rootId, locationId, byteSize, modifiedAt };
     setVersionPickerState(null);
     setLoadedOpenAction({
-      sourceKey,
+      sourceIdentity,
       value: { kind: "pending", action: "flStudio" },
     });
     try {
@@ -181,18 +206,20 @@ export function useProjectOpenActions({
         requestRecord,
         versionId,
       );
-      if (!openActive.current || sourceKeyRef.current !== sourceKey) return;
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       setLoadedOpenAction({
-        sourceKey,
+        sourceIdentity,
         value:
           result.action === "flStudio"
             ? { kind: "done", action: "flStudio" }
             : { kind: "error", action: "flStudio", code: "internal" },
       });
     } catch (error) {
-      if (!openActive.current || sourceKeyRef.current !== sourceKey) return;
+      if (!openActive.current || sourceIdentityRef.current !== sourceIdentity)
+        return;
       setLoadedOpenAction({
-        sourceKey,
+        sourceIdentity,
         value: {
           kind: "error",
           action: "flStudio",
@@ -200,14 +227,14 @@ export function useProjectOpenActions({
         },
       });
     } finally {
-      if (openBusy.current === sourceKey) openBusy.current = null;
+      if (openBusy.current === sourceIdentity) openBusy.current = null;
     }
   };
   const cancelFlStudioVersionPicker = () => {
     if (!versionPickerOpen) return;
     setVersionPickerState(null);
-    setLoadedOpenAction({ sourceKey, value: { kind: "idle" } });
-    if (openBusy.current === sourceKey) openBusy.current = null;
+    setLoadedOpenAction({ sourceIdentity, value: { kind: "idle" } });
+    if (openBusy.current === sourceIdentity) openBusy.current = null;
   };
   return {
     openDisabledReason,
