@@ -335,6 +335,10 @@ pub(crate) fn register_library_functions(
     let flags = FunctionFlags::SQLITE_UTF8
         | FunctionFlags::SQLITE_DETERMINISTIC
         | FunctionFlags::SQLITE_DIRECTONLY;
+    // SQLite can decode a lone JSON surrogate into invalid UTF-8 tagged as TEXT.
+    connection.create_scalar_function("fb_valid_utf8", 1, flags, |ctx| {
+        Ok(ctx.get_raw(0).as_str().is_ok())
+    })?;
     connection.create_scalar_function("fb_search_path", 1, flags, |ctx| {
         Ok(ctx.get::<String>(0)?.replace('\\', "/").to_lowercase())
     })?;

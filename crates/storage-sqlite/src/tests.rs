@@ -5007,6 +5007,8 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
         "broken.flp",
         "types.flp",
         "other-types.flp",
+        "fl21-surrogate.flp",
+        "other-surrogate.flp",
         "other-era.flp",
     ];
     let observations = names.map(|name| staged_observation(name, 100, 5, None));
@@ -5015,7 +5017,7 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
     publish_observations(&mut db, &lease, 4, &observations);
     let query = LibraryQuery {
         scan_root_id: root.id.clone(),
-        page_size: 10,
+        page_size: names.len(),
         cursor: None,
         snapshot: None,
     };
@@ -5080,6 +5082,12 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
             "flStudioTimeSpentMs":{"value":9223372036854775808_u64},
             "projectCreatedLocal":{"status":"extracted","value":123}})
         .to_string(),
+        r#"{"savedVersion":"21.2.2.3914","baseTempoBpm":{"status":"\ud800"}}"#.to_owned(),
+        r#"{"savedVersion":"26.1.0.5530","patterns":{"status":"\udfff"},
+            "mixerInserts":{"count":{"status":"\ud800"},"status":"\udfff"},
+            "provenance":{"state":"\ud800"},
+            "projectCreatedLocal":{"status":"extracted","value":"\udfff"}}"#
+            .to_owned(),
         other_era.to_string(),
     ]) {
         let location = page
@@ -5115,11 +5123,14 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
             .unwrap();
     }
 
-    let valid = |name: &str| !matches!(name, "broken.flp" | "types.flp" | "other-types.flp");
+    let valid = |name: &str| {
+        !matches!(name, "broken.flp" | "types.flp" | "other-types.flp")
+            && !name.ends_with("surrogate.flp")
+    };
     let check_compact = |name: &str, facts: &SavedCompactFacts| {
         assert_eq!(facts.base_tempo_bpm, valid(name).then_some(130.0), "{name}");
         assert_eq!(facts.channel_count, valid(name).then_some(1), "{name}");
-        if name.ends_with("types.flp") {
+        if name.ends_with("types.flp") || name.ends_with("surrogate.flp") {
             assert_eq!(facts.base_tempo_status, None);
             assert_eq!(facts.provenance_state, None);
         }

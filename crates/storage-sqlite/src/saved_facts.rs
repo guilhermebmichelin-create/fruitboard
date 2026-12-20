@@ -46,7 +46,7 @@ fn json_field(key: &str, suffix: &str) -> String {
             format!("{kind} IN ('integer', 'real') AND {value} BETWEEN 1 AND 999")
         }
         ("projectCreatedLocal", ".value") | (_, ".state" | ".status" | ".count.status") => {
-            format!("{kind} = 'text'")
+            format!("{kind} = 'text' AND fb_valid_utf8({value})")
         }
         _ => format!("{kind} = 'integer' AND typeof({value}) = 'integer'"),
     };
