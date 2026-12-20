@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { FlStudioVersionPicker } from "./FlStudioVersionPicker";
 import type { PublishedFileLocation } from "./contracts";
 import {
   OPEN_DISABLED_COPY,
@@ -20,6 +21,11 @@ export function ProjectOpenActions({
 }) {
   const { openDisabledReason, openActionState, openPending, submitOpenAction } =
     actions;
+  const {
+    flStudioVersionPicker,
+    chooseFlStudioVersion,
+    cancelFlStudioVersionPicker,
+  } = actions;
   const reasonId = useId();
   const reason =
     openDisabledReason !== null
@@ -83,6 +89,15 @@ export function ProjectOpenActions({
           ? openActionErrorMessage(openActionState.action, openActionState.code)
           : null}
       </p>
+      <FlStudioVersionPicker
+        open={flStudioVersionPicker !== null}
+        versions={flStudioVersionPicker?.versions ?? []}
+        lastSelectedVersionId={
+          flStudioVersionPicker?.lastSelectedVersionId ?? null
+        }
+        onOpen={(versionId) => void chooseFlStudioVersion(versionId)}
+        onCancel={cancelFlStudioVersionPicker}
+      />
     </div>
   );
 }

@@ -1,13 +1,13 @@
 //! Explicit OS open actions for one current Library project.
 //!
 //! The renderer sends only the Library identity (root/location IDs plus the
-//! displayed byte-size/modified-at fingerprint), never a path. Native code
-//! resolves the stored source in the database, revalidates it on held
-//! read-only handles inside its authorized scan root, and only then starts a
-//! fixed OS program with the validated path as its single argument. No shell
-//! string is ever built, no FLP byte is read or written by Fruitboard, and a
-//! missing file stays a reversible database state: nothing is deleted or
-//! hidden here.
+//! displayed byte-size/modified-at fingerprint) and, optionally, an opaque
+//! installed-version ID; it never sends a path. Native code resolves the
+//! stored source in the database, revalidates it on held read-only handles
+//! inside its authorized scan root, and only then starts a fixed OS program
+//! with the validated path as its single argument. No shell string is ever
+//! built, no FLP byte is read or written by Fruitboard, and a missing file
+//! stays a reversible database state: nothing is deleted or hidden here.
 use super::{AppError, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, storage_failed};
 use fruitboard_storage::{Database, StorageError};
@@ -26,6 +26,14 @@ struct Request {
     location_id: String,
     expected_byte_size: String,
     expected_modified_at: String,
+    #[serde(default)]
+    version_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct VersionListRequest {
+    schema_version: u64,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -34,16 +42,31 @@ pub(crate) struct OpenActionResult {
     action: &'static str,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FlStudioVersion {
+    id: String,
+    name: String,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FlStudioVersionListResult {
+    versions: Vec<FlStudioVersion>,
+    last_selected_version_id: Option<String>,
+}
+
 /// Fixed-program OS launches. Implementations receive only the validated
 /// stored path; they never accept paths, flags, or shell text from callers.
 pub(crate) trait OsLauncher: Send + Sync {
-    fn open_in_fl_studio(&self, file: &Path) -> Result<(), AppError>;
+    fn open_in_fl_studio(&self, file: &Path, version_id: Option<&str>) -> Result<(), AppError>;
     fn reveal_in_explorer(&self, file: &Path) -> Result<(), AppError>;
 }
 
-/// Production launcher: FL Studio is discovered from the Windows `.flp`
-/// association at runtime (no invented install path), and the containing
-/// folder is revealed with Explorer's `/select` switch.
+/// Production launcher: installed FL Studio versions are discovered from
+/// Windows uninstall entries and standard Image-Line folders. When detection
+/// finds none, opening falls back to the registered `.flp` association. The
+/// containing folder is revealed with Explorer's `/select` switch.
 pub(crate) struct SystemLauncher;
 
 pub(crate) fn handle_open_in_fl_studio(
@@ -55,8 +78,35 @@ pub(crate) fn handle_open_in_fl_studio(
     commands.execute("open_in_fl_studio", || {
         let request = decode(request)?;
         let path = resolve_validated(database, &request)?;
-        launcher.open_in_fl_studio(&path)?;
+        launcher.open_in_fl_studio(&path, request.version_id.as_deref())?;
+        if let Some(version_id) = request.version_id.as_deref() {
+            if let Ok(mut database) = database.lock() {
+                let _ = database.set_last_fl_studio_install_id(version_id);
+            }
+        }
         Ok(OpenActionResult { action: "flStudio" })
+    })
+}
+
+pub(crate) fn handle_get_fl_studio_versions(
+    commands: &CommandRuntime,
+    database: &Arc<Mutex<Database>>,
+    request: Option<Value>,
+) -> CommandEnvelope<FlStudioVersionListResult> {
+    commands.execute("get_fl_studio_versions", || {
+        let request: VersionListRequest = decode_request(request)?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        let last_selected_version_id = database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .last_fl_studio_install_id()
+            .map_err(|_| storage_failed())?;
+        Ok(FlStudioVersionListResult {
+            versions: installed_fl_studio_versions(),
+            last_selected_version_id,
+        })
     })
 }
 
@@ -90,10 +140,22 @@ fn decode(request: Option<Value>) -> Result<Request, AppError> {
             .is_none_or(|v| v.to_string() != request.expected_byte_size)
         || request.expected_modified_at.is_empty()
         || request.expected_modified_at.len() > 40
+        || request
+            .version_id
+            .as_deref()
+            .is_some_and(|value| !valid_fl_studio_version_id(value))
     {
         return Err(invalid_request());
     }
     Ok(request)
+}
+
+fn valid_fl_studio_version_id(value: &str) -> bool {
+    value.len() == 20
+        && value.starts_with("fls-")
+        && value[4..]
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// Resolve opaque IDs to the stored source under the database lock, then
@@ -341,6 +403,465 @@ fn fl_studio_executable() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
+#[derive(Debug, Clone)]
+struct DetectedFlStudio {
+    version: FlStudioVersion,
+    executable: PathBuf,
+}
+
+#[cfg(windows)]
+fn detected_fl_studio_installations() -> Vec<DetectedFlStudio> {
+    use std::collections::BTreeMap;
+
+    let mut by_path = BTreeMap::new();
+    for (display_name, display_version, install_location, display_icon) in
+        registry_fl_studio_entries()
+    {
+        let label = fl_studio_version_label(&display_name, display_version.as_deref());
+        if let Some(executable) =
+            executable_from_registry_paths(install_location.as_deref(), display_icon.as_deref())
+        {
+            add_detected_fl_studio(&mut by_path, executable, label);
+        }
+    }
+
+    for root in image_line_roots() {
+        let Ok(entries) = std::fs::read_dir(root.join("Image-Line")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if !kind.is_dir() {
+                continue;
+            }
+            let folder_name = entry.file_name().to_string_lossy().into_owned();
+            if !is_fl_studio_install_name(&folder_name) {
+                continue;
+            }
+            if let Some(executable) = fl_studio_executable_in_directory(&entry.path()) {
+                add_detected_fl_studio(&mut by_path, executable, folder_name);
+            }
+        }
+    }
+
+    let mut versions = by_path.into_values().collect::<Vec<_>>();
+    versions.sort_by(|left, right| {
+        fl_studio_label_sort_key(&right.version.name)
+            .cmp(&fl_studio_label_sort_key(&left.version.name))
+            .then_with(|| left.version.name.cmp(&right.version.name))
+            .then_with(|| left.version.id.cmp(&right.version.id))
+    });
+    versions.truncate(64);
+    versions
+}
+
+#[cfg(windows)]
+fn installed_fl_studio_versions() -> Vec<FlStudioVersion> {
+    detected_fl_studio_installations()
+        .into_iter()
+        .map(|installed| installed.version)
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn installed_fl_studio_versions() -> Vec<FlStudioVersion> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+fn add_detected_fl_studio(
+    by_path: &mut std::collections::BTreeMap<String, DetectedFlStudio>,
+    executable: PathBuf,
+    name: String,
+) {
+    if !is_resident_fl_studio_executable(&executable) {
+        return;
+    }
+    let executable = std::fs::canonicalize(&executable).unwrap_or(executable);
+    let path_key = executable
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .replace('/', "\\")
+        .to_lowercase();
+    let candidate = DetectedFlStudio {
+        version: FlStudioVersion {
+            id: fl_studio_version_id(&executable),
+            name: safe_fl_studio_label(&name),
+        },
+        executable,
+    };
+    match by_path.get(&path_key) {
+        Some(existing) if existing.version.name.len() >= candidate.version.name.len() => {}
+        _ => {
+            by_path.insert(path_key, candidate);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn is_fl_studio_install_name(value: &str) -> bool {
+    let value = value.trim();
+    let prefix_length = "fl studio".len();
+    let Some(suffix) = value.get(prefix_length..) else {
+        return false;
+    };
+    value
+        .get(..prefix_length)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("fl studio"))
+        && (suffix.trim().is_empty()
+            || suffix
+                .trim_start()
+                .chars()
+                .next()
+                .is_some_and(|character| character.is_ascii_digit()))
+}
+
+#[cfg(windows)]
+fn safe_fl_studio_label(value: &str) -> String {
+    let label = value
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(120)
+        .collect::<String>()
+        .trim()
+        .to_owned();
+    if label.is_empty() {
+        "FL Studio".to_owned()
+    } else {
+        label
+    }
+}
+
+#[cfg(windows)]
+fn fl_studio_version_label(display_name: &str, display_version: Option<&str>) -> String {
+    let display_name = safe_fl_studio_label(display_name);
+    match display_version
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+    {
+        Some(version) if !display_name.contains(version) => {
+            format!("{display_name} ({})", safe_fl_studio_label(version))
+        }
+        _ => display_name,
+    }
+}
+
+#[cfg(windows)]
+fn fl_studio_label_sort_key(label: &str) -> u64 {
+    let digits = label
+        .trim_start_matches("FL Studio")
+        .trim_start()
+        .chars()
+        .take_while(|character| character.is_ascii_digit())
+        .collect::<String>();
+    digits.parse().unwrap_or(0)
+}
+
+#[cfg(windows)]
+fn fl_studio_version_id(executable: &Path) -> String {
+    let normalized = executable
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .replace('/', "\\")
+        .to_lowercase();
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for unit in normalized.encode_utf16() {
+        for byte in unit.to_le_bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    format!("fls-{hash:016x}")
+}
+
+#[cfg(windows)]
+fn is_resident_fl_studio_executable(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+
+    let is_expected_name = path.file_name().is_some_and(|name| {
+        name.to_string_lossy().eq_ignore_ascii_case("FL64.exe")
+            || name.to_string_lossy().eq_ignore_ascii_case("FL.exe")
+    });
+    if !path.is_absolute() || !is_expected_name {
+        return false;
+    }
+    for component in path.ancestors() {
+        let Ok(metadata) = std::fs::symlink_metadata(component) else {
+            return false;
+        };
+        if metadata.file_attributes() & 0x400 != 0 {
+            return false;
+        }
+    }
+    std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file())
+}
+
+#[cfg(windows)]
+fn fl_studio_executable_in_directory(directory: &Path) -> Option<PathBuf> {
+    ["FL64.exe", "FL.exe"]
+        .into_iter()
+        .map(|name| directory.join(name))
+        .find(|path| is_resident_fl_studio_executable(path))
+}
+
+#[cfg(windows)]
+fn executable_from_registry_paths(
+    install_location: Option<&str>,
+    display_icon: Option<&str>,
+) -> Option<PathBuf> {
+    if let Some(install_location) = install_location.filter(|value| !value.trim().is_empty()) {
+        let path = PathBuf::from(expand_registry_environment(
+            install_location.trim().trim_matches('"'),
+        ));
+        if path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+            && is_resident_fl_studio_executable(&path)
+        {
+            return Some(path);
+        }
+        if let Some(executable) = fl_studio_executable_in_directory(&path) {
+            return Some(executable);
+        }
+    }
+
+    let icon = display_icon?;
+    let icon_path = registry_icon_path(icon)?;
+    if icon_path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+        && is_resident_fl_studio_executable(&icon_path)
+    {
+        return Some(icon_path);
+    }
+    let mut directory = if icon_path.is_dir() {
+        Some(icon_path.as_path())
+    } else {
+        icon_path.parent()
+    };
+    for _ in 0..8 {
+        let current = directory?;
+        if let Some(executable) = fl_studio_executable_in_directory(current) {
+            return Some(executable);
+        }
+        directory = current.parent();
+    }
+    None
+}
+
+#[cfg(windows)]
+fn registry_icon_path(value: &str) -> Option<PathBuf> {
+    let value = value.trim();
+    let path = if let Some(quoted) = value.strip_prefix('"') {
+        &quoted[..quoted.find('"')?]
+    } else {
+        value.split(',').next()?.trim()
+    };
+    let path = expand_registry_environment(path);
+    let path = PathBuf::from(path);
+    path.is_absolute().then_some(path)
+}
+
+#[cfg(windows)]
+fn image_line_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    for name in ["ProgramFiles", "ProgramFiles(x86)", "ProgramData"] {
+        if let Some(path) = std::env::var_os(name).filter(|path| !path.is_empty()) {
+            roots.push(PathBuf::from(path));
+        }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|path| !path.is_empty()) {
+        let local = PathBuf::from(local);
+        roots.push(local.join("Programs"));
+        roots.push(local);
+    }
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+#[cfg(windows)]
+fn expand_registry_environment(value: &str) -> String {
+    let mut result = String::new();
+    let mut rest = value;
+    while let Some(start) = rest.find('%') {
+        result.push_str(&rest[..start]);
+        let after_start = &rest[start + 1..];
+        let Some(end) = after_start.find('%') else {
+            result.push_str(&rest[start..]);
+            return result;
+        };
+        let variable = &after_start[..end];
+        if let Some(value) = std::env::var_os(variable) {
+            result.push_str(&value.to_string_lossy());
+        } else {
+            result.push('%');
+            result.push_str(variable);
+            result.push('%');
+        }
+        rest = &after_start[end + 1..];
+    }
+    result.push_str(rest);
+    result
+}
+
+#[cfg(windows)]
+fn registry_fl_studio_entries() -> Vec<(String, Option<String>, Option<String>, Option<String>)> {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
+        REG_EXPAND_SZ, REG_SZ, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey,
+        RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW,
+    };
+
+    struct RegistryKey(HKEY);
+    impl Drop for RegistryKey {
+        fn drop(&mut self) {
+            // SAFETY: This handle was returned by RegOpenKeyExW and is owned here.
+            unsafe { RegCloseKey(self.0) };
+        }
+    }
+
+    fn wide_null(value: &str) -> Vec<u16> {
+        value.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn open_key(parent: HKEY, path: &str, view: u32) -> Option<RegistryKey> {
+        let path = wide_null(path);
+        let mut handle = null_mut();
+        // SAFETY: The subkey is NUL-terminated and the output handle is writable.
+        let status =
+            unsafe { RegOpenKeyExW(parent, path.as_ptr(), 0, KEY_READ | view, &mut handle) };
+        (status == ERROR_SUCCESS).then_some(RegistryKey(handle))
+    }
+
+    fn read_string(key: HKEY, name: &str) -> Option<String> {
+        let name = wide_null(name);
+        let flags = RRF_NOEXPAND | RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ;
+        let mut byte_count = 0_u32;
+        // SAFETY: This first call asks Windows for the required value size only.
+        let status = unsafe {
+            RegGetValueW(
+                key,
+                null(),
+                name.as_ptr(),
+                flags,
+                null_mut(),
+                null_mut(),
+                &mut byte_count,
+            )
+        };
+        if status != ERROR_MORE_DATA && status != ERROR_SUCCESS {
+            return None;
+        }
+        if byte_count == 0 || byte_count > 65_536 {
+            return None;
+        }
+        let mut buffer = vec![0_u16; (byte_count as usize).div_ceil(2)];
+        let mut actual_bytes = byte_count;
+        let mut value_type = 0;
+        // SAFETY: The initialized buffer is at least the size reported above.
+        let status = unsafe {
+            RegGetValueW(
+                key,
+                null(),
+                name.as_ptr(),
+                flags,
+                &mut value_type,
+                buffer.as_mut_ptr().cast(),
+                &mut actual_bytes,
+            )
+        };
+        if status != ERROR_SUCCESS || !matches!(value_type, REG_SZ | REG_EXPAND_SZ) {
+            return None;
+        }
+        let wide_length = (actual_bytes as usize / 2).min(buffer.len());
+        let value = String::from_utf16_lossy(&buffer[..wide_length])
+            .trim_end_matches('\0')
+            .to_owned();
+        Some(if value_type == REG_EXPAND_SZ {
+            expand_registry_environment(&value)
+        } else {
+            value
+        })
+    }
+
+    let mut entries = Vec::new();
+    for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
+            let Some(uninstall) = open_key(
+                root,
+                r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+                view,
+            ) else {
+                continue;
+            };
+            let mut subkey_count = 0_u32;
+            // SAFETY: All unused outputs are null; subkey_count is writable.
+            let status = unsafe {
+                RegQueryInfoKeyW(
+                    uninstall.0,
+                    null_mut(),
+                    null_mut(),
+                    null(),
+                    &mut subkey_count,
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                )
+            };
+            if status != ERROR_SUCCESS {
+                continue;
+            }
+            for index in 0..subkey_count.min(4096) {
+                let mut name = vec![0_u16; 32_768];
+                let mut name_length = name.len() as u32;
+                // SAFETY: The key name buffer is writable and its capacity is supplied.
+                let status = unsafe {
+                    RegEnumKeyExW(
+                        uninstall.0,
+                        index,
+                        name.as_mut_ptr(),
+                        &mut name_length,
+                        null(),
+                        null_mut(),
+                        null_mut(),
+                        null_mut(),
+                    )
+                };
+                if status != ERROR_SUCCESS {
+                    continue;
+                }
+                let subkey_name = String::from_utf16_lossy(&name[..name_length as usize]);
+                let Some(subkey) = open_key(uninstall.0, &subkey_name, view) else {
+                    continue;
+                };
+                let Some(display_name) = read_string(subkey.0, "DisplayName") else {
+                    continue;
+                };
+                if !is_fl_studio_install_name(&display_name) {
+                    continue;
+                }
+                entries.push((
+                    display_name,
+                    read_string(subkey.0, "DisplayVersion"),
+                    read_string(subkey.0, "InstallLocation"),
+                    read_string(subkey.0, "DisplayIcon"),
+                ));
+            }
+        }
+    }
+    entries
+}
+
+#[cfg(windows)]
 fn fl_studio_launch(exe: &Path, file: &Path) -> (PathBuf, Vec<PathBuf>) {
     (exe.to_path_buf(), vec![file.to_path_buf()])
 }
@@ -359,13 +880,22 @@ fn explorer_reveal_launch(file: &Path) -> (PathBuf, std::ffi::OsString) {
 
 #[cfg(windows)]
 impl OsLauncher for SystemLauncher {
-    fn open_in_fl_studio(&self, file: &Path) -> Result<(), AppError> {
-        let exe = fl_studio_executable().ok_or_else(|| {
-            AppError::new(
-                ErrorCode::Unsupported,
-                DiagnosticCode::FlStudioAssociationMissing,
-            )
-        })?;
+    fn open_in_fl_studio(&self, file: &Path, version_id: Option<&str>) -> Result<(), AppError> {
+        let exe = match version_id {
+            Some(version_id) => detected_fl_studio_installations()
+                .into_iter()
+                .find(|version| version.version.id == version_id)
+                .map(|version| version.executable)
+                .ok_or_else(|| {
+                    AppError::new(ErrorCode::Unavailable, DiagnosticCode::OsOpenFailed)
+                })?,
+            None => fl_studio_executable().ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::Unsupported,
+                    DiagnosticCode::FlStudioAssociationMissing,
+                )
+            })?,
+        };
         let (program, args) = fl_studio_launch(&exe, file);
         spawn_fixed(&program, args)
     }
@@ -378,7 +908,7 @@ impl OsLauncher for SystemLauncher {
 
 #[cfg(not(windows))]
 impl OsLauncher for SystemLauncher {
-    fn open_in_fl_studio(&self, _file: &Path) -> Result<(), AppError> {
+    fn open_in_fl_studio(&self, _file: &Path, _version_id: Option<&str>) -> Result<(), AppError> {
         Err(AppError::new(
             ErrorCode::Unsupported,
             DiagnosticCode::OpenActionUnsupportedPlatform,
@@ -407,6 +937,7 @@ mod tests {
     #[derive(Default)]
     struct RecordingLauncher {
         calls: Mutex<Vec<(&'static str, PathBuf)>>,
+        selected_version_ids: Mutex<Vec<Option<String>>>,
         fail_with: Option<AppError>,
     }
 
@@ -414,16 +945,25 @@ mod tests {
         fn failing(error: AppError) -> Self {
             Self {
                 calls: Mutex::new(Vec::new()),
+                selected_version_ids: Mutex::new(Vec::new()),
                 fail_with: Some(error),
             }
         }
         fn calls(&self) -> Vec<(&'static str, PathBuf)> {
             self.calls.lock().unwrap().clone()
         }
+
+        fn selected_version_ids(&self) -> Vec<Option<String>> {
+            self.selected_version_ids.lock().unwrap().clone()
+        }
     }
 
     impl OsLauncher for RecordingLauncher {
-        fn open_in_fl_studio(&self, file: &Path) -> Result<(), AppError> {
+        fn open_in_fl_studio(&self, file: &Path, version_id: Option<&str>) -> Result<(), AppError> {
+            self.selected_version_ids
+                .lock()
+                .unwrap()
+                .push(version_id.map(str::to_owned));
             self.calls
                 .lock()
                 .unwrap()
@@ -669,6 +1209,7 @@ mod tests {
             ("expectedByteSize", json!(1024)),
             ("expectedModifiedAt", json!("")),
             ("program", json!("evil.exe")),
+            ("versionId", json!("C:\\Program Files\\FL64.exe")),
         ] {
             let mut request = valid.clone();
             request[key] = value;
@@ -687,6 +1228,61 @@ mod tests {
             assert!(!result.to_string().contains("Private"));
         }
         assert!(launcher.calls().is_empty());
+    }
+
+    #[test]
+    fn selected_fl_studio_version_is_remembered_and_forwarded_to_the_launcher() {
+        let fx = fixture();
+        let (runtime, _) = test_runtime();
+        let launcher = RecordingLauncher::default();
+        let version_id = "fls-0123456789abcdef";
+        let mut request = fx.request().unwrap();
+        request["versionId"] = json!(version_id);
+        let result = serde_json::to_value(handle_open_in_fl_studio(
+            &runtime,
+            &fx.database,
+            Some(request),
+            &launcher,
+        ))
+        .unwrap();
+
+        assert_eq!(result["status"], "ok");
+        assert_eq!(
+            launcher.selected_version_ids(),
+            vec![Some(version_id.to_owned())]
+        );
+        assert_eq!(
+            fx.database
+                .lock()
+                .unwrap()
+                .last_fl_studio_install_id()
+                .unwrap()
+                .as_deref(),
+            Some(version_id)
+        );
+        assert!(
+            !result
+                .to_string()
+                .contains(&fx.file.to_string_lossy().to_string())
+        );
+    }
+
+    #[test]
+    fn fl_studio_version_list_is_a_read_only_display_projection() {
+        let fx = fixture();
+        let (runtime, _) = test_runtime();
+        let result = serde_json::to_value(handle_get_fl_studio_versions(
+            &runtime,
+            &fx.database,
+            Some(json!({ "schemaVersion": 1 })),
+        ))
+        .unwrap();
+
+        assert_eq!(result["status"], "ok");
+        assert!(result["data"]["versions"].is_array());
+        assert_eq!(result["data"]["lastSelectedVersionId"], Value::Null);
+        assert!(!result.to_string().contains("executable"));
+        assert!(!result.to_string().contains("path"));
     }
 
     #[test]
@@ -875,6 +1471,19 @@ mod tests {
             assert!(!valid_progid(invalid), "{invalid:?}");
         }
 
+        assert!(is_fl_studio_install_name("FL Studio 2026"));
+        assert!(is_fl_studio_install_name("FL Studio"));
+        assert!(!is_fl_studio_install_name("FL Studio ASIO"));
+        assert!(!is_fl_studio_install_name("Image-Line FL Studio 2026"));
+        assert_eq!(
+            registry_icon_path(
+                r#""C:\Program Files\Image-Line\FL Studio 2026\Data\System\icon.ico",0"#
+            ),
+            Some(PathBuf::from(
+                r"C:\Program Files\Image-Line\FL Studio 2026\Data\System\icon.ico"
+            ))
+        );
+
         let quoted = parse_open_command(
             r#""C:\Program Files (x86)\Image-Line\FL Studio 2026\FL64.exe" "%1""#,
         )
@@ -897,6 +1506,20 @@ mod tests {
             r#""C:\Tools\FL64.exe" /dde"#,
         ] {
             assert_eq!(parse_open_command(invalid), None, "{invalid:?}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn installed_fl_studio_detection_is_read_only_and_returns_safe_identifiers() {
+        let versions = installed_fl_studio_versions();
+        let mut ids = std::collections::BTreeSet::new();
+        for version in versions {
+            assert!(valid_fl_studio_version_id(&version.id));
+            assert!(ids.insert(version.id));
+            assert!(!version.name.is_empty());
+            assert!(!version.name.contains('\\'));
+            assert!(!version.name.contains('/'));
         }
     }
 

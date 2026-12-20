@@ -972,6 +972,18 @@ fn open_in_fl_studio(
 }
 
 #[tauri::command]
+fn get_fl_studio_versions(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<foundation::open_actions::FlStudioVersionListResult> {
+    foundation::open_actions::handle_get_fl_studio_versions(
+        &state.commands,
+        &state.preferences.database,
+        request,
+    )
+}
+
+#[tauri::command]
 fn open_containing_folder(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1626,6 +1638,7 @@ pub fn run() -> tauri::Result<()> {
             set_board_tags,
             get_project_timeline,
             open_in_fl_studio,
+            get_fl_studio_versions,
             open_containing_folder,
             create_board_stage,
             rename_board_stage,

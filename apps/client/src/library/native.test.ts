@@ -7,10 +7,12 @@ import {
   parseScanConsoleState,
   parseScanStartResult,
   parseProjectOpenActionResult,
+  parseFlStudioVersionList,
   parseScanStatus,
   CANCEL_SCAN_COMMAND,
   OPEN_CONTAINING_FOLDER_COMMAND,
   OPEN_IN_FL_STUDIO_COMMAND,
+  GET_FL_STUDIO_VERSIONS_COMMAND,
   GET_LIBRARY_PAGE_COMMAND,
   GET_SCAN_CONSOLE_STATE_COMMAND,
   LIST_SCAN_STATUSES_COMMAND,
@@ -1146,6 +1148,70 @@ describe("native project open actions", () => {
       await expectCode(
         createNativeLibraryScanAdapter(transport).openInFlStudio!(baseRecord),
         code,
+      );
+    }
+  });
+
+  it("discovers versions and opens only the selected opaque version id", async () => {
+    const versions = {
+      versions: [
+        { id: "fls-0000000000000001", name: "FL Studio 2026" },
+        { id: "fls-0000000000000002", name: "FL Studio 2025" },
+      ],
+      lastSelectedVersionId: "fls-0000000000000002",
+    };
+    const list = transportWith(() => okEnvelope(versions));
+    const adapter = createNativeLibraryScanAdapter(list.transport);
+    await expect(adapter.getFlStudioVersions()).resolves.toEqual(versions);
+    expect(list.invoke).toHaveBeenCalledWith(GET_FL_STUDIO_VERSIONS_COMMAND, {
+      request: { schemaVersion: 1 },
+    });
+
+    const open = transportWith(() => okEnvelope({ action: "flStudio" }));
+    await expect(
+      createNativeLibraryScanAdapter(open.transport).openInFlStudioVersion(
+        baseRecord,
+        "fls-0000000000000002",
+      ),
+    ).resolves.toEqual({ action: "flStudio" });
+    expect(open.invoke).toHaveBeenCalledWith(OPEN_IN_FL_STUDIO_COMMAND, {
+      request: {
+        schemaVersion: 1,
+        rootId: "root-1",
+        locationId: "location-1",
+        expectedByteSize: baseRecord.byteSize,
+        expectedModifiedAt: baseRecord.modifiedAt,
+        versionId: "fls-0000000000000002",
+      },
+    });
+    await expect(
+      createNativeLibraryScanAdapter(open.transport).openInFlStudioVersion(
+        baseRecord,
+        "C:\\Program Files\\FL64.exe",
+      ),
+    ).rejects.toMatchObject({ code: "internal" });
+  });
+
+  it("rejects version lists that expose paths, duplicate ids, or invalid selection ids", () => {
+    const valid = {
+      versions: [{ id: "fls-0000000000000001", name: "FL Studio 2026" }],
+      lastSelectedVersionId: null,
+    };
+    expect(parseFlStudioVersionList(valid)).toEqual(valid);
+    for (const malformed of [
+      { ...valid, executable: "C:\\Program Files\\FL64.exe" },
+      {
+        ...valid,
+        versions: [
+          valid.versions[0],
+          { id: valid.versions[0].id, name: "FL Studio duplicate" },
+        ],
+      },
+      { ...valid, lastSelectedVersionId: "C:\\Program Files\\FL64.exe" },
+      { ...valid, versions: [{ ...valid.versions[0], path: "C:\\FL64.exe" }] },
+    ]) {
+      expect(() => parseFlStudioVersionList(malformed)).toThrow(
+        LibraryAdapterError,
       );
     }
   });
