@@ -1,11 +1,11 @@
 //! Read-only local display projection. Saved JSON is never parser authority.
 use super::{AppError, CommandEnvelope, CommandRuntime};
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 use crate::storage_failed;
 use crate::{decode_request, invalid_request};
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 use fruitboard_flp_parser::promotion::{self, PromotedProfile};
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 use fruitboard_flp_parser::validation::{SavedAutomationCounts, validate_stored_automation_counts};
 use fruitboard_storage::Database;
 use serde::{Deserialize, Serialize};
@@ -13,27 +13,27 @@ use serde_json::Value;
 use std::sync::{Arc, Mutex};
 #[cfg(feature = "analysis-jobs")]
 mod analysis;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod channels;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod mixer_inserts;
-#[cfg(all(test, feature = "analysis-jobs"))]
+#[cfg(all(test, feature = "saved-project-details"))]
 mod mixer_tests;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod note_sequences;
-#[cfg(all(test, feature = "analysis-jobs"))]
+#[cfg(all(test, feature = "saved-project-details"))]
 mod note_tests;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod pattern_notes;
-#[cfg(all(test, feature = "analysis-jobs"))]
+#[cfg(all(test, feature = "saved-project-details"))]
 mod pattern_tests;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod patterns;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod plugins;
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 mod samples;
-#[cfg(all(test, feature = "analysis-jobs"))]
+#[cfg(all(test, feature = "saved-project-details"))]
 mod sequence_tests;
 
 #[derive(Deserialize)]
@@ -59,44 +59,52 @@ pub(crate) struct ProjectDetails {
 #[derive(Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 enum Content {
-    #[cfg(not(feature = "analysis-jobs"))]
+    #[cfg(not(feature = "saved-project-details"))]
     Disabled,
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     #[serde(rename_all = "camelCase")]
     NoCurrent {
+        #[cfg(feature = "analysis-jobs")]
         analysis: analysis::Summary,
+        #[cfg(feature = "analysis-jobs")]
         analysis_request: super::project_analysis::RequestInfo,
     },
+    #[cfg(feature = "saved-project-details")]
+    Available(Box<AvailableContent>),
+}
+
+#[cfg(feature = "saved-project-details")]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AvailableContent {
+    snapshot_id: String,
+    outcome: &'static str,
+    facts: Vec<Fact>,
+    channels: Vec<channels::Channel>,
+    patterns: Box<patterns::Summary>,
+    pattern_note_counts: Box<pattern_notes::Summary>,
+    pattern_note_sequences: Box<note_sequences::Summary>,
+    mixer_inserts: Box<mixer_inserts::Summary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    automation_counts: Option<AutomationCounts>,
     #[cfg(feature = "analysis-jobs")]
-    #[serde(rename_all = "camelCase")]
-    Available {
-        snapshot_id: String,
-        outcome: &'static str,
-        facts: Vec<Fact>,
-        channels: Vec<channels::Channel>,
-        patterns: Box<patterns::Summary>,
-        pattern_note_counts: Box<pattern_notes::Summary>,
-        pattern_note_sequences: Box<note_sequences::Summary>,
-        mixer_inserts: Box<mixer_inserts::Summary>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        automation_counts: Option<AutomationCounts>,
-        analysis: Box<analysis::Summary>,
-        warnings: Vec<&'static str>,
-        analysis_request: super::project_analysis::RequestInfo,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        sample_references: Option<Vec<samples::SampleReference>>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        plugin_references: Option<Box<plugins::PluginReferences>>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        provenance: Box<Option<Provenance>>,
-    },
+    analysis: Box<analysis::Summary>,
+    warnings: Vec<&'static str>,
+    #[cfg(feature = "analysis-jobs")]
+    analysis_request: super::project_analysis::RequestInfo,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sample_references: Option<Vec<samples::SampleReference>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plugin_references: Option<Box<plugins::PluginReferences>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance: Box<Option<Provenance>>,
 }
 
 /// Promotion signal for a snapshot validated from an unverified build
 /// (experimental) or from an explicitly registered era profile. Verified
 /// snapshots predate the key; its absence keeps their projection
 /// byte-identical.
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Provenance {
@@ -122,7 +130,7 @@ enum Provenance {
     },
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 #[derive(Clone, Copy)]
 enum StoredPromotion {
     UnverifiedPartial {
@@ -132,7 +140,7 @@ enum StoredPromotion {
     PromotedProfile(PromotedProfile),
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 #[derive(Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 enum AutomationCounts {
@@ -145,7 +153,7 @@ enum AutomationCounts {
     UnverifiedLayout,
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 #[derive(Serialize)]
 struct Fact {
     key: &'static str,
@@ -188,12 +196,12 @@ fn read(
     request: Request,
     runtime_available: bool,
 ) -> Result<ProjectDetails, AppError> {
-    #[cfg(not(feature = "analysis-jobs"))]
+    #[cfg(not(feature = "saved-project-details"))]
     let content = {
         let _ = (database, runtime_available);
         Content::Disabled
     };
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     let content = {
         let db = database.lock().map_err(|_| storage_failed())?;
         current(&db, &request, runtime_available).map_err(|_| storage_failed())?
@@ -205,15 +213,19 @@ fn read(
     })
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<Content, ()> {
+    #[cfg(not(feature = "analysis-jobs"))]
+    let _ = runtime_available;
     // Resolve opaque IDs together, checking enabled local root and present
     // location under the shared database guard. No renderer path/file I/O.
     let input = match db.capture_metadata_input(&request.root_id, &request.location_id) {
         Ok(input) => input,
         Err(fruitboard_storage::StorageError::NotFound) => {
             return Ok(Content::NoCurrent {
+                #[cfg(feature = "analysis-jobs")]
                 analysis: analysis::Summary::not_current(),
+                #[cfg(feature = "analysis-jobs")]
                 analysis_request: super::project_analysis::RequestInfo::blocked("source_changed"),
             });
         }
@@ -224,18 +236,24 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
             != request.expected_modified_at
     {
         return Ok(Content::NoCurrent {
+            #[cfg(feature = "analysis-jobs")]
             analysis: analysis::Summary::not_current(),
+            #[cfg(feature = "analysis-jobs")]
             analysis_request: super::project_analysis::RequestInfo::blocked("source_changed"),
         });
     }
+    #[cfg(feature = "analysis-jobs")]
     let analysis = analysis::read(db, &input)?;
+    #[cfg(feature = "analysis-jobs")]
     let analysis_request = super::project_analysis::info(db, &input, runtime_available)?;
     let Some(snapshot) = db
         .current_metadata_snapshot(input.project_file_id())
         .map_err(|_| ())?
     else {
         return Ok(Content::NoCurrent {
+            #[cfg(feature = "analysis-jobs")]
             analysis,
+            #[cfg(feature = "analysis-jobs")]
             analysis_request,
         });
     };
@@ -247,7 +265,9 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
             != request.expected_modified_at
     {
         return Ok(Content::NoCurrent {
+            #[cfg(feature = "analysis-jobs")]
             analysis: analysis::Summary::not_current(),
+            #[cfg(feature = "analysis-jobs")]
             analysis_request: super::project_analysis::RequestInfo::blocked("source_changed"),
         });
     }
@@ -267,7 +287,7 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
         automation_counts,
         provenance,
     ) = project(snapshot.payload_json().ok_or(())?)?;
-    Ok(Content::Available {
+    Ok(Content::Available(Box::new(AvailableContent {
         snapshot_id: header.id.clone(),
         outcome: header.outcome.as_str(),
         facts,
@@ -277,16 +297,18 @@ fn current(db: &Database, request: &Request, runtime_available: bool) -> Result<
         pattern_note_sequences: Box::new(pattern_note_sequences),
         mixer_inserts: Box::new(mixer_inserts),
         automation_counts,
+        #[cfg(feature = "analysis-jobs")]
         analysis: Box::new(analysis),
         warnings,
+        #[cfg(feature = "analysis-jobs")]
         analysis_request,
         sample_references,
         plugin_references: plugin_references.map(Box::new),
         provenance: Box::new(provenance),
-    })
+    })))
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 type DisplayProjection = (
     Vec<Fact>,
     Vec<channels::Channel>,
@@ -305,7 +327,7 @@ type DisplayProjection = (
 /// build (experimental) or an explicitly registered era profile. Returns the
 /// representative/exact profile build driving structural gates. Verified
 /// snapshots predate the key and keep their projection byte-identical.
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 fn promotion(value: &Value, version: &str) -> Result<Option<StoredPromotion>, ()> {
     let Some(provenance) = value.get("provenance") else {
         return Ok(None);
@@ -365,7 +387,7 @@ fn promotion(value: &Value, version: &str) -> Result<Option<StoredPromotion>, ()
     }
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 fn project(payload: &str) -> Result<DisplayProjection, ()> {
     let mut value = fruitboard_storage::decode_metadata_payload(payload).map_err(|_| ())?;
     if value["projectionVersion"] != 1 {
@@ -568,7 +590,7 @@ pub(super) fn saved_sample_values(payload: &str) -> Result<Option<Vec<Option<Str
     Ok(samples.map(|items| items.into_iter().map(|item| item.value).collect()))
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
     let status = field["status"].as_str().ok_or(())?;
     let (status, value, explanation) = match status {
@@ -686,7 +708,7 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
     })
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 fn reason_copy(key: &str, status: &str, reason: &str) -> Option<&'static str> {
     match (key, status, reason) {
         ("baseTempoBpm" | "playlistPatternNominalSeconds", "unavailable", "BASE_TEMPO_ABSENT") => {
@@ -740,7 +762,7 @@ fn reason_copy(key: &str, status: &str, reason: &str) -> Option<&'static str> {
     }
 }
 
-#[cfg(feature = "analysis-jobs")]
+#[cfg(feature = "saved-project-details")]
 fn local_date(value: &str) -> bool {
     let b = value.as_bytes();
     if b.len() != 23
@@ -805,9 +827,9 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(result["status"], "ok");
-        #[cfg(not(feature = "analysis-jobs"))]
+        #[cfg(not(feature = "saved-project-details"))]
         assert_eq!(result["data"]["state"], "disabled");
-        #[cfg(feature = "analysis-jobs")]
+        #[cfg(feature = "saved-project-details")]
         assert_eq!(result["data"]["state"], "no_current");
         for (key, value) in [
             ("path", json!("C:\\Private\\project.flp")),
@@ -833,7 +855,7 @@ mod tests {
         std::fs::remove_dir_all(directory).unwrap();
     }
 
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     pub(super) fn payload() -> Value {
         json!({"projectionVersion":1,"savedVersion":"26.1.0.5530","channelCount":3,
             "baseTempoBpm":{"status":"extracted","value":120},
@@ -848,9 +870,10 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn projection_preserves_status_assumptions_and_exact_integers_without_raw_extensions() {
-        let (facts, ..) = project(&payload().to_string()).unwrap();
+        let projection = project(&payload().to_string()).unwrap();
+        let facts = &projection.0;
         let serialized = serde_json::to_value(facts).unwrap();
         assert_eq!(serialized.as_array().unwrap().len(), 9);
         assert_eq!(serialized[4]["value"], u64::MAX.to_string());
@@ -863,6 +886,14 @@ mod tests {
         );
         assert!(!serialized.to_string().contains("Private"));
         assert!(!serialized.to_string().contains("untrustedExtension"));
+        assert_eq!(
+            serde_json::to_value(&projection.5).unwrap(),
+            json!({"state":"unsupported","reason":"not_saved"})
+        );
+        assert_eq!(
+            serde_json::to_value(&projection.7).unwrap(),
+            json!({"state":"unsupported","reason":"not_saved"})
+        );
         let mut value = payload();
         value["projectCreatedLocal"] =
             json!({"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"});
@@ -875,7 +906,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn diagnostic_projection_collapses_known_warnings_and_contains_unknown_text() {
         let mut raw = payload();
         assert!(project(&raw.to_string()).unwrap().2.is_empty());
@@ -894,7 +925,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn corrected_sampler_labels_and_legacy_numbered_snapshots_are_read_without_rewriting() {
         let mut raw = payload();
         raw["channelNames"] = json!({"status":"inferred","method":"sampler-label-for-known-build","confidence":"medium","items":[
@@ -951,7 +982,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn channel_projection_reads_old_snapshots_and_rejects_invalid_names_or_instrument_claims() {
         let raw = payload();
         let (_, channels, ..) = project(&raw.to_string()).unwrap();
@@ -1007,7 +1038,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn projection_rejects_unknown_schema_invalid_dates_reasons_and_inferences() {
         for (key, value) in [
             ("projectionVersion", json!(2)),
@@ -1038,7 +1069,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     #[ignore = "requires an explicit independent copy of retained installed smoke data"]
     fn copied_installed_snapshot_projects_through_the_real_command() {
         let directory = std::path::PathBuf::from(
@@ -1121,7 +1152,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn ambiguous_saved_facts_are_rejected_before_profile_selection() {
         let valid = payload().to_string();
         assert!(project(&valid).is_ok());
@@ -1141,13 +1172,15 @@ mod tests {
             ),
         ] {
             assert!(project(&raw).is_err());
+            #[cfg(feature = "analysis-jobs")]
             assert!(explorer_plugins(&raw).is_err());
+            #[cfg(feature = "analysis-jobs")]
             assert!(saved_sample_values(&raw).is_err());
         }
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn promoted_fl21_profile_snapshot_has_normal_fields_without_experimental_badges() {
         let raw = json!({
             "projectionVersion":1,
@@ -1288,7 +1321,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "analysis-jobs")]
+    #[cfg(feature = "saved-project-details")]
     fn promoted_snapshot_marks_partial_facts_and_warns_without_hiding_values() {
         // Constructed CB26-B stored shape (no genuine save): the payload the
         // storage layer persists for a promoted 26.1.1.5547 partial, with the

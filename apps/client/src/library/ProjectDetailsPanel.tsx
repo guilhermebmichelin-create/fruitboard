@@ -235,12 +235,14 @@ export function ProjectDetailsPanel({
                 }}
               />
             )}
-            {state.kind === "ready" && state.details.state !== "disabled" && (
-              <ProjectAnalysisStatus
-                analysis={state.details.analysis}
-                hasFacts={state.details.state === "available"}
-              />
-            )}
+            {state.kind === "ready" &&
+              state.details.state !== "disabled" &&
+              state.details.analysis !== undefined && (
+                <ProjectAnalysisStatus
+                  analysis={state.details.analysis}
+                  hasFacts={state.details.state === "available"}
+                />
+              )}
           </>
         )}
         <p

@@ -142,6 +142,7 @@ fn approved_note_records_survive_publication_refresh_restart_and_root_revocation
                 .payload_json(),
             Some(stored.as_str())
         );
+        #[cfg(feature = "analysis-jobs")]
         assert!(
             database
                 .lock()

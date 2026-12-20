@@ -644,9 +644,11 @@ modes: `pnpm.cmd smoke:windows:foundation:hosted` to exercise package, signature
 install, native launch/exit, sidecar, data-preservation, reinstall, and uninstall
 behavior, and `pnpm.cmd smoke:windows:foundation:hosted -AnalysisJobs` for
 installed native analysis and snapshot preservation, without claiming an
-interactive desktop. The installed analysis package enables `analysis-jobs`
-and `packaging-smoke` explicitly; neither feature implies the other, and
-`analysis-jobs` is also enabled by the standard desktop defaults. The default
+interactive desktop. The base smoke package enables the read-only
+`saved-project-details` projection so existing saved snapshots remain visible;
+it does not enable new analysis attempts. The installed analysis package enables
+`analysis-jobs` and `packaging-smoke` explicitly; neither feature implies the
+other, and `analysis-jobs` is also enabled by the standard desktop defaults. The default
 local equivalent is
 `pnpm.cmd smoke:windows:foundation`, which covers the package cycle and
 additionally proves WebView2 inspection, audio capability signals, timings, and

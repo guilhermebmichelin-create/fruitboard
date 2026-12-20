@@ -29,6 +29,48 @@ const record: PublishedFileLocation = {
 };
 
 describe("project details panel", () => {
+  it("renders saved facts without analysis support and keeps unsupported sections visible", async () => {
+    const user = userEvent.setup();
+    const details = {
+      ...savedDetails(),
+      facts: savedDetails().facts.map((fact) =>
+        fact.key === "baseTempoBpm" ? { ...fact, value: "110" } : fact,
+      ),
+      patterns: { state: "unsupported" as const, reason: "not_saved" as const },
+      mixerInserts: {
+        state: "unsupported" as const,
+        reason: "not_saved" as const,
+      },
+    };
+    delete details.analysis;
+    delete details.analysisRequest;
+    const adapter = {
+      ...createFakeLibraryScanAdapter(),
+      getProjectDetails: vi.fn().mockResolvedValue(details),
+    };
+
+    render(<ProjectDetailsPanel record={record} adapter={adapter} />);
+    await user.click(
+      screen.getByRole("button", { name: "project details Example.flp" }),
+    );
+
+    await screen.findByText("110 BPM");
+    expect(screen.getByText("Fixture Synth A")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "pattern details were not saved with this result. a new analysis is needed to add them.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "mixer details were not saved in this result. run a new analysis to read them.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("group", { name: "last reported project analysis" }),
+    ).toBeNull();
+  });
+
   it("keeps two expanded records distinct in landmark and heading navigation", async () => {
     const user = userEvent.setup();
     const second = {
