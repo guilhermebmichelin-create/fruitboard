@@ -81,6 +81,7 @@ pub use tasks::{
     ProjectTask, TaskList, TaskSummary,
 };
 mod publication;
+mod saved_facts;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{
     ExplorerEntry, ExplorerMetadata, ExplorerRead, MAX_EXPLORER_ENTRIES, MAX_EXPLORER_INPUT_BYTES,

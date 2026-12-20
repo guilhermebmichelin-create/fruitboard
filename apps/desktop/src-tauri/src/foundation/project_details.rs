@@ -370,7 +370,7 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
     if payload.len() > fruitboard_storage::MAX_METADATA_JSON_BYTES {
         return Err(());
     }
-    let value: Value = serde_json::from_str(payload).map_err(|_| ())?;
+    let mut value: Value = serde_json::from_str(payload).map_err(|_| ())?;
     if value["projectionVersion"] != 1 {
         return Err(());
     }
@@ -382,7 +382,9 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
                 && s.split('.')
                     .all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
         })
-        .ok_or(())?;
+        .ok_or(())?
+        .to_owned();
+    let version = version.as_str();
     // A promoted snapshot is displayed through its representative/exact
     // profile build; only the experimental path adds the visible blanket
     // warning and per-field partial/unverified markers.
@@ -391,6 +393,9 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
         Some(StoredPromotion::PromotedProfile(profile)) => Some(profile),
         _ => None,
     };
+    if version == promotion::FL21_BUILD && promoted_profile.is_none() {
+        return Err(());
+    }
     let experimental = matches!(promoted, Some(StoredPromotion::UnverifiedPartial { .. }));
     let build = match promoted {
         Some(StoredPromotion::UnverifiedPartial { profile_build, .. }) => profile_build,
@@ -1250,6 +1255,10 @@ mod tests {
             *bad.pointer_mut(pointer).unwrap() = replacement;
             assert!(project(&bad.to_string()).is_err(), "{pointer}");
         }
+        let mut markerless = raw.clone();
+        markerless.as_object_mut().unwrap().remove("provenance");
+        assert!(project(&markerless.to_string()).is_err());
+
         let mut extra = raw.clone();
         extra["provenance"]["warning"] = json!("UNVERIFIED_SAVED_BUILD");
         assert!(project(&extra.to_string()).is_err());

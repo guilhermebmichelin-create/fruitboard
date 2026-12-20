@@ -502,6 +502,9 @@ describe("typed project details", () => {
         ],
       },
     };
+    expect(() =>
+      parseProjectDetails({ ...offered, provenance: undefined }, identity),
+    ).toThrow();
     const displayed = parseProjectDetails(offered, identity);
     if (displayed.state !== "available") throw new Error("expected available");
     expect(displayed.facts.map((fact) => fact.key)).toEqual([

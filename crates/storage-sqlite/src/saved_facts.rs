@@ -1,0 +1,98 @@
+//! SQL projection of saved facts for Board and Library. Keep raw snapshot
+//! payload reads in the snapshot repository and field reads behind this seam.
+
+// Board and Library ship without the optional parser dependency. The test
+// below checks that this SQL allowlist agrees with the parser when enabled.
+const FL21_BUILD: &str = "21.2.2.3914";
+const FL21_PROFILE_ID: &str = "FL21";
+const FL21_FIELDS: [&str; 5] = [
+    "savedVersion",
+    "baseTempoBpm",
+    "channelCount",
+    "channelNames",
+    "sampleReferences",
+];
+
+/// SQL expressions accept only static field names and paths supplied by this
+/// module. All callers join the current metadata snapshot as `ms`.
+fn scoped(key: &str, value: String) -> String {
+    if FL21_FIELDS.contains(&key) || key == "provenance" {
+        return value;
+    }
+    // Either exact-build evidence or an FL21 marker is enough to restrict
+    // the row. Scan object members to guard against duplicate keys (SQLite
+    // and serde_json can resolve them differently).
+    format!(
+        "CASE WHEN NOT EXISTS (
+            SELECT 1 FROM json_each(ms.payload_json) AS fact
+            WHERE (fact.key = 'savedVersion' AND fact.value = '{FL21_BUILD}')
+               OR CASE WHEN fact.key = 'provenance' AND fact.type = 'object' THEN EXISTS (
+                    SELECT 1 FROM json_each(fact.value) AS marker
+                    WHERE (marker.key = 'profileId' AND marker.value = '{FL21_PROFILE_ID}')
+                       OR (marker.key = 'profileBuild' AND marker.value = '{FL21_BUILD}')
+                  ) ELSE 0 END
+        ) THEN {value} END"
+    )
+}
+
+fn json_field(key: &str, suffix: &str) -> String {
+    format!("json_extract(ms.payload_json, '$.{key}{suffix}')")
+}
+
+fn field(key: &str, suffix: &str) -> String {
+    scoped(key, json_field(key, suffix))
+}
+
+fn extracted(key: &str, status_suffix: &str, value_suffix: &str) -> String {
+    let status = json_field(key, status_suffix);
+    let value = json_field(key, value_suffix);
+    scoped(
+        key,
+        format!("CASE WHEN {status} = 'extracted' THEN {value} END"),
+    )
+}
+
+pub(crate) fn creation_date() -> String {
+    extracted("projectCreatedLocal", ".status", ".value")
+}
+
+pub(crate) fn board_tempo() -> String {
+    field("baseTempoBpm", ".value")
+}
+
+pub(crate) fn board_time() -> String {
+    field("flStudioTimeSpentMs", ".value")
+}
+
+/// Fixed column order shared by the row decoder and all Board/Library reads.
+pub(crate) fn compact_columns() -> String {
+    let tempo = extracted("baseTempoBpm", ".status", ".value");
+    let tempo_status = field("baseTempoBpm", ".status");
+    let channels = field("channelCount", "");
+    let patterns = extracted("patterns", ".status", ".count");
+    let patterns_status = field("patterns", ".status");
+    let mixer = extracted("mixerInserts", ".count.status", ".count.value");
+    let mixer_count_status = field("mixerInserts", ".count.status");
+    let mixer_status = field("mixerInserts", ".status");
+    let provenance = field("provenance", ".state");
+    format!(
+        "ms.outcome AS compact_outcome,
+         {tempo} AS compact_tempo,
+         {tempo_status} AS compact_tempo_status,
+         {channels} AS compact_channels,
+         {patterns} AS compact_patterns,
+         {patterns_status} AS compact_patterns_status,
+         {mixer} AS compact_mixer,
+         COALESCE({mixer_count_status}, {mixer_status}) AS compact_mixer_status,
+         {provenance} AS compact_provenance"
+    )
+}
+
+#[cfg(all(test, feature = "parser-metadata"))]
+#[test]
+fn fl21_sql_scope_matches_parser_profile() {
+    use fruitboard_flp_parser::promotion;
+    assert_eq!(FL21_BUILD, promotion::FL21_BUILD);
+    assert_eq!(FL21_PROFILE_ID, promotion::FL21_PROFILE_ID);
+    assert_eq!(FL21_FIELDS, promotion::FL21_FIELDS);
+}

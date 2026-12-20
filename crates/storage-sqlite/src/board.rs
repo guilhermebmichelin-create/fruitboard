@@ -22,6 +22,7 @@ use crate::{
         progress_changed_payload, stage_changed_payload,
     },
     publication::{SavedCompactFacts, saved_compact_facts_from_row},
+    saved_facts,
 };
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
@@ -36,24 +37,6 @@ pub const MAX_TAG_DISPLAY_LEN: usize = 40;
 /// read. The Board is a bounded read model: totals still report the exact lane
 /// count, but the IPC payload never materializes an unbounded project list.
 pub const BOARD_CARDS_PER_COLUMN_LIMIT: i64 = 100;
-
-/// Bounded compact-facts projection aliased for the Board queries; mirrors
-/// `publication::COMPACT_FACTS_COLUMNS` (values gated on saved status).
-const BOARD_COMPACT_COLUMNS: &str = "
-                        ms.outcome AS compact_outcome,
-                        CASE WHEN json_extract(ms.payload_json, '$.baseTempoBpm.status') = 'extracted'
-                             THEN json_extract(ms.payload_json, '$.baseTempoBpm.value') END AS compact_tempo,
-                        json_extract(ms.payload_json, '$.baseTempoBpm.status') AS compact_tempo_status,
-                        json_extract(ms.payload_json, '$.channelCount') AS compact_channels,
-                        CASE WHEN json_extract(ms.payload_json, '$.patterns.status') = 'extracted'
-                             THEN json_extract(ms.payload_json, '$.patterns.count') END AS compact_patterns,
-                        json_extract(ms.payload_json, '$.patterns.status') AS compact_patterns_status,
-                        CASE WHEN json_extract(ms.payload_json, '$.mixerInserts.count.status') = 'extracted'
-                             THEN json_extract(ms.payload_json, '$.mixerInserts.count.value') END AS compact_mixer,
-                        COALESCE(
-                            json_extract(ms.payload_json, '$.mixerInserts.count.status'),
-                            json_extract(ms.payload_json, '$.mixerInserts.status')) AS compact_mixer_status,
-                        json_extract(ms.payload_json, '$.provenance.state') AS compact_provenance";
 
 /// Upper bound for a user-authored stage name, in characters. The desktop
 /// command layer and the client enforce the same bound before storage does.
@@ -1413,9 +1396,9 @@ impl Database {
                         COALESCE(bs.priority, 'none') AS priority,
                         COALESCE(bs.is_favorite, 0) AS is_favorite,
                         COALESCE(bs.disposition, 'normal') AS disposition,
-                        json_extract(ms.payload_json, '$.baseTempoBpm.value') AS bpm,
-                        json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value') AS fl_time_ms,
-                        {BOARD_COMPACT_COLUMNS},
+                        {tempo} AS bpm,
+                        {time} AS fl_time_ms,
+                        {compact},
                         ROW_NUMBER() OVER (
                             PARTITION BY {placeholder}
                             ORDER BY fl.relative_path COLLATE BINARY, fl.id
@@ -1443,7 +1426,10 @@ impl Database {
                      compact_mixer, compact_mixer_status, compact_provenance
              FROM ranked
              WHERE column_rank <= {BOARD_CARDS_PER_COLUMN_LIMIT}
-             ORDER BY stage_id, relative_path COLLATE BINARY, location_id"
+             ORDER BY stage_id, relative_path COLLATE BINARY, location_id",
+            compact = saved_facts::compact_columns(),
+            tempo = saved_facts::board_tempo(),
+            time = saved_facts::board_time(),
         );
         let mut statement = self.connection.prepare(&entries_sql)?;
         let rows = statement.query_map(rusqlite::params_from_iter(values.iter()), |row| {
@@ -1593,9 +1579,9 @@ impl Database {
                         COALESCE(bs.priority, 'none'),
                         COALESCE(bs.is_favorite, 0),
                         COALESCE(bs.disposition, 'normal'),
-                        json_extract(ms.payload_json, '$.baseTempoBpm.value'),
-                        json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value'),
-                        {BOARD_COMPACT_COLUMNS}
+                        {tempo},
+                        {time},
+                        {compact}
                  FROM file_location AS fl
                  JOIN scan_root AS sr ON sr.id = fl.scan_root_id
                  JOIN project_file AS pf ON pf.id = fl.project_file_id
@@ -1609,7 +1595,10 @@ impl Database {
                         ON ms.id = pf.current_metadata_snapshot_id
                  WHERE fl.scan_root_id IS NOT NULL AND fl.project_file_id = ?1
                  ORDER BY fl.relative_path COLLATE BINARY, fl.id
-                 LIMIT 1"
+                 LIMIT 1",
+                    compact = saved_facts::compact_columns(),
+                    tempo = saved_facts::board_tempo(),
+                    time = saved_facts::board_time(),
                 ),
                 [project_file_id],
                 |row| {
@@ -1668,9 +1657,9 @@ impl Database {
                     COALESCE(bs.priority, 'none'),
                     COALESCE(bs.is_favorite, 0),
                     COALESCE(bs.disposition, 'normal'),
-                    json_extract(ms.payload_json, '$.baseTempoBpm.value'),
-                    json_extract(ms.payload_json, '$.flStudioTimeSpentMs.value'),
-                    {BOARD_COMPACT_COLUMNS}
+                    {tempo},
+                    {time},
+                    {compact}
              FROM file_location AS fl
              JOIN scan_root AS sr ON sr.id = fl.scan_root_id
              JOIN project_file AS pf ON pf.id = fl.project_file_id
@@ -1683,7 +1672,10 @@ impl Database {
              LEFT JOIN metadata_snapshot AS ms
                     ON ms.id = pf.current_metadata_snapshot_id
              WHERE fl.scan_root_id IS NOT NULL AND fl.project_file_id = ?1
-             ORDER BY fl.relative_path COLLATE BINARY, fl.id"
+             ORDER BY fl.relative_path COLLATE BINARY, fl.id",
+            compact = saved_facts::compact_columns(),
+            tempo = saved_facts::board_tempo(),
+            time = saved_facts::board_time(),
         ))?;
         let rows = statement.query_map([project_file_id], |row| {
             let relative_path: String = row.get(5)?;

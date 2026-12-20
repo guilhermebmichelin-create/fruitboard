@@ -253,7 +253,11 @@ pub(super) fn validate_automation_counts(value: &Value) -> Result<()> {
 pub(super) fn promotion_profile(value: &Value) -> Result<Option<&'static str>> {
     let invalid = || StorageError::InvalidSchema;
     let Some(provenance) = value.get("provenance") else {
-        return Ok(None);
+        return if value["savedVersion"] == promotion::FL21_BUILD {
+            Err(invalid())
+        } else {
+            Ok(None)
+        };
     };
     let object = provenance.as_object().ok_or_else(invalid)?;
     let version = value["savedVersion"].as_str().ok_or_else(invalid)?;
@@ -355,33 +359,44 @@ pub(super) fn validate_promoted_profile_scope(value: &Value) -> Result<()> {
         if !known_unqualified_keys.contains(&key.as_str()) {
             return Err(invalid());
         }
-        if key == "pluginReferences" {
-            let object = field.as_object().ok_or_else(invalid)?;
-            let items = field["items"].as_array().ok_or_else(invalid)?;
-            if object.len() != 2
-                || field["coverage"] != "top-level-saved-references"
-                || !items.is_empty()
-            {
-                return Err(invalid());
+        let valueless = match key.as_str() {
+            "pluginReferences" => field.as_object().is_some_and(|object| {
+                object.len() == 2
+                    && field["coverage"] == "top-level-saved-references"
+                    && field["items"].as_array().is_some_and(Vec::is_empty)
+            }),
+            "diagnostics" => field.as_array().is_some_and(|codes| {
+                codes.len() <= 1024 && codes.iter().all(|code| code == "UNSUPPORTED_EVENT_255")
+            }),
+            "mixerInserts" if field.get("count").is_some() => {
+                field.as_object().is_some_and(|object| object.len() == 2)
+                    && valueless_status(&field["count"])
+                    && valueless_status(&field["names"])
             }
-        } else if key != "diagnostics" && contains_qualified_value(field) {
+            _ => valueless_status(field),
+        };
+        if !valueless {
             return Err(invalid());
         }
     }
     Ok(())
 }
 
-fn contains_qualified_value(value: &Value) -> bool {
-    match value {
-        Value::Object(object) => {
-            matches!(
-                object.get("status").and_then(Value::as_str),
-                Some("extracted" | "inferred")
-            ) || object.values().any(contains_qualified_value)
-        }
-        Value::Array(items) => items.iter().any(contains_qualified_value),
-        _ => false,
-    }
+fn valueless_status(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| {
+        matches!(
+            value["status"].as_str(),
+            Some("unsupported" | "unavailable")
+        ) && value["reason"].as_str().is_some()
+            && object.iter().all(|(key, field)| match key.as_str() {
+                "status" | "reason" => true,
+                "coverage" => matches!(
+                    field.as_str(),
+                    Some("explicit-saved-mixer-insert-records" | "stored-pattern-note-records")
+                ),
+                _ => false,
+            })
+    })
 }
 
 fn effective_build(value: &Value) -> Result<&str> {
@@ -604,6 +619,8 @@ mod provenance_tests {
             .remove("contract");
         assert!(promotion_profile(&wrong_len).is_err());
         value.as_object_mut().unwrap().remove("provenance");
+        assert!(promotion_profile(&value).is_err());
+        value["savedVersion"] = json!("26.1.0.5530");
         assert_eq!(promotion_profile(&value).unwrap(), None);
     }
 }

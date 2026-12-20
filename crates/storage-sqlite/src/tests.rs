@@ -4990,6 +4990,206 @@ fn library_and_board_reads_project_saved_compact_facts_with_status_gating() {
 }
 
 #[test]
+fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
+    use serde_json::json;
+
+    let directory = TestDirectory::new();
+    let mut db = Database::open(directory.path()).unwrap();
+    let root = db.add_scan_root("Projects", r"C:\Music\Projects").unwrap();
+    db.begin_scan_session("fl21-scope", 1).unwrap();
+    let names = [
+        "fl21-clean.flp",
+        "fl21-malformed.flp",
+        "fl21-markerless.flp",
+        "fl21-mismatched-build.flp",
+        "fl21-duplicate-version.flp",
+        "other-era.flp",
+    ];
+    let observations = names.map(|name| staged_observation(name, 100, 5, None));
+    db.enqueue_scan(&root.id, ScanKind::Manual, 2).unwrap();
+    let lease = db.lease_next_scan("fl21-scope", 3, 100).unwrap().unwrap();
+    publish_observations(&mut db, &lease, 4, &observations);
+    let query = LibraryQuery {
+        scan_root_id: root.id.clone(),
+        page_size: 10,
+        cursor: None,
+        snapshot: None,
+    };
+
+    let sha = "a".repeat(64);
+    let clean_fl21 = json!({
+        "projectionVersion": 1,
+        "contentSha256": sha,
+        "savedVersion": "21.2.2.3914",
+        "baseTempoBpm": {"status": "extracted", "value": 130.0},
+        "channelCount": 1,
+        "channelNames": {"status": "extracted", "items": [{"status": "extracted", "value": "Channel 1"}]},
+        "sampleReferences": {"status": "extracted", "items": [{"status": "extracted", "value": r"C:\Samples\Example.wav"}]},
+        "provenance": {
+            "state": "promoted-profile",
+            "contract": "era-profile-promotion-v1",
+            "profileId": "FL21",
+            "profileVersion": 1,
+            "savedEra": "FL21_TO_23",
+            "profileBuild": "21.2.2.3914"
+        }
+    });
+    let mut planted = clean_fl21.clone();
+    planted["flStudioTimeSpentMs"] = json!({"status": "extracted", "value": 3600000});
+    planted["projectCreatedLocal"] =
+        json!({"status": "extracted", "value": "2026-03-31T12:00:00.000"});
+    planted["patterns"] = json!({"status": "extracted", "count": 7});
+    planted["mixerInserts"] = json!({"count": {"status": "extracted", "value": 16}});
+    let mut markerless = planted.clone();
+    markerless.as_object_mut().unwrap().remove("provenance");
+    let mut mismatched = planted.clone();
+    mismatched["savedVersion"] = json!("26.1.0.5530");
+    let mut other_era = markerless.clone();
+    other_era["savedVersion"] = json!("26.1.0.5530");
+    other_era["projectCreatedLocal"]["value"] = json!("2026-03-15T12:00:00.000");
+    let duplicate_version = format!(
+        "{{\"savedVersion\":\"26.1.0.5530\",{}",
+        &markerless.to_string()[1..]
+    );
+
+    let page = db.browse_library(&query, &LibraryView::default()).unwrap();
+    for (name, payload) in names.into_iter().zip([
+        clean_fl21.to_string(),
+        planted.to_string(),
+        markerless.to_string(),
+        mismatched.to_string(),
+        duplicate_version,
+        other_era.to_string(),
+    ]) {
+        let location = page
+            .locations
+            .iter()
+            .find(|row| row.relative_path == name)
+            .unwrap();
+        db.connection
+            .execute(
+                "INSERT INTO metadata_snapshot (
+                 id, project_file_id, input_root_id, input_location_id,
+                 input_root_revision, input_file_revision, input_location_revision,
+                 input_byte_size, input_modified_at_ns, input_content_sha256,
+                 adapter_id, adapter_version, protocol_version, parser_schema_version,
+                 projection_version, outcome, payload_json, parsed_at_ms)
+             VALUES (?1, ?2, ?3, ?4, 0, 0, 0, 100, 5, ?5,
+                     'rust-flp-parser', '1', 1, 1, 1, 'partial', ?6, 10)",
+                rusqlite::params![
+                    name,
+                    location.project_file_id,
+                    root.id,
+                    location.id,
+                    sha,
+                    payload
+                ],
+            )
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE project_file SET current_metadata_snapshot_id = ?1 WHERE id = ?2",
+                rusqlite::params![name, location.project_file_id],
+            )
+            .unwrap();
+    }
+
+    let check_compact = |name: &str, facts: &SavedCompactFacts| {
+        assert_eq!(facts.base_tempo_bpm, Some(130.0), "{name}");
+        assert_eq!(facts.channel_count, Some(1), "{name}");
+        let other_era = name == "other-era.flp";
+        assert_eq!(facts.pattern_count, other_era.then_some(7), "{name}");
+        assert_eq!(
+            facts.patterns_status.as_deref(),
+            other_era.then_some("extracted"),
+            "{name}"
+        );
+        assert_eq!(facts.mixer_insert_count, other_era.then_some(16), "{name}");
+        assert_eq!(
+            facts.mixer_status.as_deref(),
+            other_era.then_some("extracted"),
+            "{name}"
+        );
+    };
+    let check_board = |entry: &BoardEntry| {
+        let name = entry.file_name.as_str();
+        assert_eq!(entry.bpm, Some(130.0), "{name}");
+        assert_eq!(
+            entry.fl_time_ms,
+            (name == "other-era.flp").then_some(3600000),
+            "{name}"
+        );
+        check_compact(name, entry.compact.as_ref().unwrap());
+    };
+    let board = db.read_board().unwrap();
+    assert_eq!(board.entries.len(), names.len());
+    for entry in &board.entries {
+        check_board(entry);
+        check_board(&db.get_board_entry(&entry.project_file_id).unwrap());
+        let locations = db
+            .list_project_board_entries(&entry.project_file_id)
+            .unwrap();
+        assert_eq!(locations.len(), 1);
+        check_board(&locations[0]);
+    }
+
+    let library = db.browse_library(&query, &LibraryView::default()).unwrap();
+    assert_eq!(library.locations.len(), names.len());
+    for row in &library.locations {
+        check_compact(&row.relative_path, row.compact.as_ref().unwrap());
+    }
+    for view in [
+        LibraryView {
+            created_from: Some("2026-03-01".into()),
+            ..Default::default()
+        },
+        LibraryView {
+            created_to: Some("2026-03-31".into()),
+            ..Default::default()
+        },
+    ] {
+        let filtered = db.browse_library(&query, &view).unwrap();
+        assert_eq!(filtered.locations.len(), 1);
+        assert_eq!(filtered.locations[0].relative_path, "other-era.flp");
+    }
+    for sort in [LibrarySort::CreatedOldest, LibrarySort::CreatedNewest] {
+        let view = LibraryView {
+            sort,
+            ..Default::default()
+        };
+        let mut query = LibraryQuery {
+            page_size: 2,
+            ..query.clone()
+        };
+        let mut ordered = Vec::new();
+        loop {
+            let page = db.browse_library(&query, &view).unwrap();
+            ordered.extend(page.locations.into_iter().map(|row| row.relative_path));
+            if !page.has_more {
+                break;
+            }
+            query.cursor = page.next_cursor;
+            query.snapshot = Some(page.snapshot);
+            assert!(ordered.len() < names.len(), "cursor did not advance");
+        }
+        assert_eq!(ordered.len(), names.len());
+        assert_eq!(
+            ordered
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            names.len()
+        );
+        let dated = if sort == LibrarySort::CreatedOldest {
+            ordered.last()
+        } else {
+            ordered.first()
+        };
+        assert_eq!(dated.map(String::as_str), Some("other-era.flp"), "{sort:?}");
+    }
+}
+
+#[test]
 fn library_query_is_bounded_cursored_and_snapshot_stable() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();

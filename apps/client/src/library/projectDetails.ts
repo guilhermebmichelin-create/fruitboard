@@ -345,6 +345,8 @@ export function parseProjectDetails(
     },
   );
   const fl21Profile = provenance?.state === "promoted-profile";
+  const savedVersion = facts.find((fact) => fact.key === "savedVersion")?.value;
+  if ((savedVersion === "21.2.2.3914") !== fl21Profile) return fail();
   const displayedFacts = fl21Profile
     ? facts.filter(
         (fact) =>
@@ -357,9 +359,7 @@ export function parseProjectDetails(
   const count = Number(
     displayedFacts.find((fact) => fact.key === "channelCount")?.value,
   );
-  const build =
-    provenance?.profileBuild ??
-    displayedFacts.find((fact) => fact.key === "savedVersion")?.value;
+  const build = provenance?.profileBuild ?? savedVersion;
   if (!Array.isArray(channels) || channels.length !== count) return fail();
   const pluginReferences =
     fl21Profile || value["pluginReferences"] === undefined

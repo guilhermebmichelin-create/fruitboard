@@ -341,10 +341,14 @@ export function validateSavedCompactFacts(
     ...(typeof tempo === "number" ? { baseTempoBpm: tempo } : {}),
     ...(tempoStatus !== undefined ? { baseTempoStatus: tempoStatus } : {}),
     ...(typeof channels === "number" ? { channelCount: channels } : {}),
-    ...(typeof patterns === "number" ? { patternCount: patterns } : {}),
-    ...(patternsStatus !== undefined ? { patternsStatus } : {}),
-    ...(typeof mixer === "number" ? { mixerInsertCount: mixer } : {}),
-    ...(mixerStatus !== undefined ? { mixerStatus } : {}),
+    ...(provenance === "promoted-profile"
+      ? {}
+      : {
+          ...(typeof patterns === "number" ? { patternCount: patterns } : {}),
+          ...(patternsStatus !== undefined ? { patternsStatus } : {}),
+          ...(typeof mixer === "number" ? { mixerInsertCount: mixer } : {}),
+          ...(mixerStatus !== undefined ? { mixerStatus } : {}),
+        }),
     ...(typeof outcome === "string"
       ? {
           snapshotOutcome: outcome as NonNullable<

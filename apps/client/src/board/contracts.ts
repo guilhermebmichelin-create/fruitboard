@@ -560,7 +560,10 @@ export function parseBoardProject(value: unknown): BoardProject {
     disposition,
     tags: [...tagList],
     bpm,
-    flTimeMs,
+    flTimeMs:
+      validatedCompactFacts?.provenanceState === "promoted-profile"
+        ? null
+        : flTimeMs,
     ...(validatedCompactFacts ? { compactFacts: validatedCompactFacts } : {}),
   };
 }
