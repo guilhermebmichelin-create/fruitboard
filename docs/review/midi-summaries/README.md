@@ -159,7 +159,7 @@ sources disagree on are detected from the file, never stated as fact.
 ## Extraction rules (for the later implementation slice, not this PR)
 
 1. Require the qualified profile before any MIDI value: exact build
-   `26.1.0.5530`, FL2026 era, header format 0, header PPQ 96, single
+   `26.2.2.5885`, FL2026 era, header format 0, header PPQ 96, single
    complete channel section with header channel-count agreement, unique
    saved IDs, and the demonstrated initial content ordering for the studied
    layout. Any deviation yields `unsupported` with a fixed reason; basic
@@ -229,7 +229,7 @@ unverified, limit exceeded, and the existing failed-file outcome.
 
 1. Fixture gate in `fixture-plan.md` is satisfied: for first qualification,
    per-class positive genuine saves plus an empty-controller control in the
-   extraction profile (`26.1.0.5530`, FL2026, format 0, PPQ 96), each with
+   extraction profile (`26.2.2.5885`, FL2026, format 0, PPQ 96), each with
    preregistered recipes, matching-build GUI oracles recorded before byte
    inspection, reopen without saving with unchanged hashes, narrow
    sanitation inventory, bounded privacy scans, and exact owner approval of
@@ -277,11 +277,13 @@ unverified, limit exceeded, and the existing failed-file outcome.
   expectations.
 - Reopened in the matching build without saving or playback with all
   registered facts and hashes unchanged; sanitation removes only the narrow
-  registration event plus framing with FLdt correction (16 payload + 2
-  framing bytes for 26.1.0.5530 saves; 40 + 2 for 25.1.3.4922 saves), proven
-  by direct-splice byte identity; bounded Latin-1 and both-UTF-16LE scans
-  find no registration, non-Public home path, account, email or embedded
-  audio/image signature (opaque state not exhaustively decoded).
+  registration event and framing measured for that exact saved build, with
+  FLdt correction, proven by direct-splice byte identity. Prior measured
+  sizes were 16 payload + 2 framing bytes for 26.1.0.5530 saves and 40 + 2
+  for 25.1.3.4922 saves; do not assume either size for 26.2.2.5885 without
+  measurement. Bounded Latin-1 and both-UTF-16LE scans find no registration,
+  non-Public home path, account, email or embedded audio/image signature
+  (opaque state not exhaustively decoded).
 - Exact owner approval of bytes + expectations (filenames, sizes, SHA-256,
   provenance/license, sanitation inventory, privacy scope) in a reviewable
   packet before any corpus addition. Raw saves, screenshots and detailed
@@ -318,7 +320,7 @@ this PR:
 
 First qualification (required before any extraction; none of the existing
 controls above satisfies it): extraction rule 1 accepts only the
-`26.1.0.5530` / FL2026 / format 0 / PPQ 96 profile, so the first
+`26.2.2.5885` / FL2026 / format 0 / PPQ 96 profile, so the first
 qualification set must be created in that exact profile under the
 genuine-fixture rules. It requires one positive genuine save per message
 class (Control Change including a bank-select MSB/LSB pair, pitch bend,
@@ -336,7 +338,7 @@ other builds or eras.
 Expansion matrix (separate later gates, not part of first qualification):
 after the target-profile gate passes, other builds, eras, formats and PPQs
 are proposed and qualified one row at a time, never inheriting field support
-from `26.1.0.5530` or from era framing. Pending the separate FL20-23
+from `26.2.2.5885` or from era framing. Pending the separate FL20-23
 owner-inventory thread (do not re-search the PC for `.flp` files), a later
 packet outside this design PR preregisters each expansion entry under the
 same genuine-fixture rules: per class that the era supports, one positive
