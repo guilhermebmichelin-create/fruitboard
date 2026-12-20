@@ -208,6 +208,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-set-board-fields",
     "allow-set-board-tags",
     "allow-get-project-timeline",
+    "allow-get-fl-studio-versions",
     "allow-open-in-fl-studio",
     "allow-open-containing-folder",
     "allow-create-board-stage",
@@ -263,7 +264,11 @@ test("desktop capability exposes only the allowed local main-window commands", (
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
     );
   }
-  for (const command of ["open_in_fl_studio", "open_containing_folder"]) {
+  for (const command of [
+    "get_fl_studio_versions",
+    "open_in_fl_studio",
+    "open_containing_folder",
+  ]) {
     assert.match(
       openActionsPermission,
       new RegExp(`commands\\.allow = \\["${command}"\\]`),
