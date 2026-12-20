@@ -61,8 +61,12 @@ The [issue #324 count research](../../research/parser-automation-counts-324-resu
 confirms complete outer-event framing for F11/F23 but no qualified object,
 placement, point-count or reference grammar. Automation extraction and Library
 display remain separate future G6 steps.
-The corpus now has forty-six files, including the four exact approved
-[automation differentials](../../research/automation-differentials-324-result.md).
+The corpus now has fifty-eight files, including the four exact approved
+[automation differentials](../../research/automation-differentials-324-result.md)
+and the 2026-12-19 FL 21 promotion derivative
+[`FIX-FL21-3914.flp`](../../../fixtures/parser-corpus/FIX-FL21-3914.flp) for
+exact build `21.2.2.3914` (profile `FL21` version 1, five qualified fields;
+see the [verification record](../pp3-slice-6-fl21-verification-20261219.md)).
 Three approved [object/minimum-point examples](../../research/automation-objects-324-result.md)
 add same-count/two-object evidence and a failed empty-curve attempt that retained
 one point. Three approved [reorder/removal controls](../../research/automation-enumeration-324-result.md)
@@ -115,7 +119,7 @@ must not be presented as the full phase exit.
 
 | Proposed Phase 3 item                          | Current assessment                                                                       | Remaining acceptance work                                                                                                                  |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Compatibility matrix and approved corpus    | Maintained narrow corpus and ordinary tests; three exact builds                          | Broader representative version/feature coverage; FL20/21, absent tempo and zero-channel genuine saves remain unverified.                   |
+| 1. Compatibility matrix and approved corpus    | Narrow corpus and tests; three verified builds plus promoted FL 21 21.2.2.3914           | Broader coverage: FL 20, other builds, absent tempo and zero-channel saves remain unverified.                                              |
 | 2. Metadata normalization and provenance       | Selected facts have typed validation, immutable storage and honest display               | Broader project/arrangement fields and independent field ground truth.                                                                     |
 | 3. Duration/bar estimates                      | Verified pattern-clip endpoint and explicitly low-confidence bars/nominal seconds        | Richer arrangements, audio clips, tempo automation and tails; no finished-song duration claim.                                             |
 | 4. Channel/pattern/automation/MIDI summaries   | Channels, saved patterns and saved note-record counts displayed                          | Automation/MIDI remain absent; pattern/note support covers only the qualified exact 2026 build and ordering.                               |

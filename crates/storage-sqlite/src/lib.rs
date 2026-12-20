@@ -19,6 +19,7 @@ mod migrations;
 pub use metadata::{
     MAX_METADATA_JSON_BYTES, MAX_METADATA_PAGE_SIZE, MetadataCursor, MetadataInput,
     MetadataOutcome, MetadataPage, MetadataSnapshot, MetadataSnapshotHeader, MetadataSource,
+    decode_metadata_payload,
 };
 mod board;
 #[cfg(feature = "parser-metadata")]
@@ -81,6 +82,7 @@ pub use tasks::{
     ProjectTask, TaskList, TaskSummary,
 };
 mod publication;
+mod saved_facts;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{
     ExplorerEntry, ExplorerMetadata, ExplorerRead, MAX_EXPLORER_ENTRIES, MAX_EXPLORER_INPUT_BYTES,

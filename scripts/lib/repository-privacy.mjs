@@ -31,6 +31,11 @@ const sqliteCompanionSuffix = /\.(?:db|sqlite3?)-(?:wal|shm|journal)$/iu;
 // Only these separately approved public parser fixtures bypass the FLP block.
 // Both the exact repository path and SHA-256 must match.
 const approvedFlpFixtureHashes = new Map([
+  // FL21 21.2.2.3914 sanitized owner-existing derivative approved 2026-12-19.
+  [
+    "fixtures/parser-corpus/FIX-FL21-3914.flp",
+    "900bfdd3642073d657bd29e1f423ce0276f89e0419c0d8099c8f315a1c0b816b",
+  ],
   // Installed-build controls approved on 2026-12-14 (#399).
   [
     "fixtures/parser-corpus/FB4922-B.flp",
@@ -270,6 +275,7 @@ const approvedFlpFixtureHashes = new Map([
 // These older saves use the documented FLP event framing. The 2026 fixtures
 // have newer opaque events, so only their raw path scan can be applied here.
 const inspectableFlpFixtures = new Set([
+  "fixtures/parser-corpus/FIX-FL21-3914.flp",
   "fixtures/parser-corpus/FB4922-B.flp",
   "fixtures/parser-corpus/FB4922-N.flp",
   "fixtures/parser-corpus/FB4922-S.flp",

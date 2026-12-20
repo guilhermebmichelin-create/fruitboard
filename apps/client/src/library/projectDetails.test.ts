@@ -371,6 +371,222 @@ describe("typed project details", () => {
     expect(parseProjectDetails(details, identity)).toEqual(details);
   });
 
+  it("limits an explicitly promoted FL21 profile to its five approved fields", () => {
+    const offered = {
+      ...identity,
+      state: "available" as const,
+      snapshotId: "12345678-1234-1234-1234-123456789abc",
+      outcome: "complete" as const,
+      provenance: {
+        state: "promoted-profile" as const,
+        contract: "era-profile-promotion-v1" as const,
+        profileId: "FL21" as const,
+        profileVersion: 1 as const,
+        savedEra: "FL21_TO_23" as const,
+        profileBuild: "21.2.2.3914" as const,
+      },
+      facts: [
+        {
+          key: "savedVersion" as const,
+          status: "extracted" as const,
+          value: "21.2.2.3914",
+          explanation: null,
+        },
+        {
+          key: "baseTempoBpm" as const,
+          status: "extracted" as const,
+          value: "130",
+          explanation: null,
+        },
+        {
+          key: "channelCount" as const,
+          status: "extracted" as const,
+          value: "2",
+          explanation: null,
+        },
+        {
+          key: "projectCreatedLocal" as const,
+          status: "extracted" as const,
+          value: "2026-03-31T12:00:00.000",
+          explanation: null,
+        },
+        {
+          key: "filesystemCreatedAtMs" as const,
+          status: "extracted" as const,
+          value: "1767312000000",
+          explanation: null,
+        },
+        {
+          key: "flStudioTimeSpentMs" as const,
+          status: "extracted" as const,
+          value: "3600000",
+          explanation: null,
+        },
+        {
+          key: "playlistPatternEndTick" as const,
+          status: "unsupported" as const,
+          value: null,
+          explanation:
+            "Playlist pattern clips are not verified for this saved layout or build.",
+        },
+        {
+          key: "playlistPatternSpanBars" as const,
+          status: "unsupported" as const,
+          value: null,
+          explanation:
+            "Playlist pattern clips are not verified for this saved layout or build.",
+        },
+        {
+          key: "playlistPatternNominalSeconds" as const,
+          status: "unsupported" as const,
+          value: null,
+          explanation:
+            "Playlist pattern clips are not verified for this saved layout or build.",
+        },
+      ],
+      channels: [
+        {
+          position: 1,
+          name: {
+            status: "extracted" as const,
+            value: "FIXCH01",
+            explanation: null,
+          },
+          instrument: {
+            status: "unsupported" as const,
+            value: null,
+            explanation:
+              "Instrument names are not verified for this saved FL Studio build.",
+          },
+        },
+        {
+          position: 2,
+          name: {
+            status: "unavailable" as const,
+            value: null,
+            explanation: "No channel label was stored.",
+          },
+          instrument: {
+            status: "unsupported" as const,
+            value: null,
+            explanation:
+              "Instrument names are not verified for this saved FL Studio build.",
+          },
+        },
+      ],
+      sampleReferences: [
+        {
+          position: 1,
+          status: "extracted" as const,
+          value:
+            "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample.wav",
+        },
+        { position: 2, status: "unavailable" as const, value: null },
+      ],
+      pluginReferences: {
+        coverage: "top-level-saved-references" as const,
+        items: [
+          {
+            position: 1,
+            className: { status: "extracted" as const, value: "3x Osc" },
+            name: {
+              status: "extracted" as const,
+              value: "UNAPPROVED FL21 PLUGIN",
+            },
+            vendor: {
+              status: "unavailable" as const,
+              value: null,
+              reason: "PLUGIN_VENDOR_NOT_STORED" as const,
+            },
+          },
+        ],
+      },
+    };
+    expect(() =>
+      parseProjectDetails({ ...offered, provenance: undefined }, identity),
+    ).toThrow();
+    const displayed = parseProjectDetails(offered, identity);
+    if (displayed.state !== "available") throw new Error("expected available");
+    expect(displayed.facts.map((fact) => fact.key)).toEqual([
+      "savedVersion",
+      "baseTempoBpm",
+      "channelCount",
+    ]);
+    expect(displayed.facts[0]?.value).toBe("21.2.2.3914");
+    expect(displayed.facts[1]?.value).toBe("130");
+    expect(displayed.facts[2]?.value).toBe("2");
+    expect(displayed.channels.map((channel) => channel.name.value)).toEqual([
+      "FIXCH01",
+      null,
+    ]);
+    expect(displayed.sampleReferences?.[0]?.value).toBe(
+      "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample.wav",
+    );
+    expect(displayed.pluginReferences).toBeUndefined();
+    const displayedText = JSON.stringify(displayed);
+    for (const forbiddenValue of [
+      "2026-03-31T12:00:00.000",
+      "1767312000000",
+      "3600000",
+      "UNAPPROVED FL21 PLUGIN",
+    ])
+      expect(displayedText).not.toContain(forbiddenValue);
+    for (const provenance of [
+      { ...offered.provenance, contract: "era-profile-promotion-v2" },
+      { ...offered.provenance, profileId: "FL20" },
+      { ...offered.provenance, profileVersion: 2 },
+      { ...offered.provenance, savedEra: "FL20" },
+      { ...offered.provenance, profileBuild: "21.2.3.4004" },
+      { ...offered.provenance, warning: "UNVERIFIED_SAVED_BUILD" },
+      { ...offered.provenance, extra: true },
+    ]) {
+      expect(() =>
+        parseProjectDetails({ ...offered, provenance }, identity),
+      ).toThrow("internal");
+    }
+    expect(() =>
+      parseProjectDetails(
+        { ...offered, warnings: ["unverified_build"] },
+        identity,
+      ),
+    ).toThrow("internal");
+    expect(() =>
+      parseProjectDetails(
+        {
+          ...offered,
+          facts: offered.facts.map((fact, index) =>
+            index === 0 ? { ...fact, provenance: "partial" } : fact,
+          ),
+        },
+        identity,
+      ),
+    ).toThrow("internal");
+    expect(() =>
+      parseProjectDetails(
+        {
+          ...offered,
+          channels: offered.channels.map((channel, index) =>
+            index === 0
+              ? { ...channel, name: { ...channel.name, provenance: "partial" } }
+              : channel,
+          ),
+        },
+        identity,
+      ),
+    ).toThrow("internal");
+    expect(() =>
+      parseProjectDetails(
+        {
+          ...offered,
+          sampleReferences: offered.sampleReferences.map((sample, index) =>
+            index === 0 ? { ...sample, provenance: "partial" } : sample,
+          ),
+        },
+        identity,
+      ),
+    ).toThrow("internal");
+  });
+
   it("invokes a bounded read with IDs and the displayed fingerprint only", async () => {
     const invoke = vi.fn().mockResolvedValue({
       schemaVersion: 1,

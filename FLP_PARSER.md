@@ -1,9 +1,9 @@
 # FLP parser architecture and feasibility
 
 Status: **Rust selected on 2026-09-28; read-only parser and Windows background
-analysis delivered. The owner approved default activation on 2026-12-19.
-Broader compatibility, qualification and production distribution gates remain
-open.**
+analysis delivered. The owner approved default activation on 2026-12-19 and
+the FL 21 exact-build promotion implementation opened for owner go. Broader
+compatibility, qualification and production distribution gates remain open.**
 
 ## Conclusion
 
@@ -35,7 +35,18 @@ delivered [LICENSE](LICENSE) and [LICENSE_INTENT.md](LICENSE_INTENT.md).
   not certification; measurements are characterization only.
 - Promotion (PP-1): the experimental flag stays off until genuine
   era-representative saves and GUI expectations exist; promotion is an
-  explicit versioned capability with a written per-era checklist.
+  explicit versioned capability with a written per-era checklist. On
+  2026-12-19 the owner registered `FL21` profile version 1 under
+  `era-profile-promotion-v1` for exact build `21.2.2.3914` only (sanitized
+  public derivative, D3 Option A; see
+  [owner decisions](docs/review/owner-decisions-20261219.md) and
+  [fixture approval](fixtures/parser-corpus/FIXTURE_APPROVAL.md)). The parser
+  descriptor advertises the capability, exact-build replies carry an
+  `eraProfile` marker, and native validation accepts the five qualified fields
+  by default without the experimental flag; layout, generator and
+  sample-resolution fields remain unqualified. Neighboring FL 21 builds and
+  FL 2024 gain no support, and existing verified-build outputs and immutable
+  older snapshots are unchanged.
 - Eras (PP-2): do not guess pre-11.5 encoding; collect era
   representatives 25.2.4.5242 and 26.1.1.5547 before promoting their
   eras. Decided 2026-12-16 (voice calls 11:44/11:45 BRT): FL20-23 matter

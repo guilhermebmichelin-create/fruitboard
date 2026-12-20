@@ -29,6 +29,7 @@ mod pattern_note_sequences;
 mod pattern_notes;
 mod plugin_references;
 mod project_info;
+pub mod promotion;
 #[cfg(feature = "compatibility-research")]
 pub mod research;
 pub mod supervisor;
@@ -105,6 +106,10 @@ pub fn failed(code: &str) -> Value {
         "pluginReferences":field("failed",Value::Null,Some(code)),
         "diagnostics":[]
     })
+}
+
+fn profile_allows_field(profile: Option<promotion::PromotedProfile>, field: &str) -> bool {
+    profile.is_none_or(|profile| profile.fields().contains(&field))
 }
 
 fn le_u32(bytes: &[u8]) -> u32 {
@@ -374,6 +379,9 @@ fn channel_generator_names_json(
     })
 }
 
+/// Exact builds verified by the original per-build fixtures. Promoted era
+/// profiles are a separate versioned capability (see `promotion`); they do not
+/// join this list and keep `buildVerified` false.
 fn supported_saved_version(version: &str) -> bool {
     matches!(version, "24.1.0.4225" | "25.1.3.4922" | "26.1.0.5530")
 }
@@ -620,6 +628,7 @@ fn parse_inner(
     // production policy walks on and only *warns* for unverified builds.
     let mut era = era::Era::Unknown;
     let mut build_verified = false;
+    let mut promoted_profile: Option<promotion::PromotedProfile> = None;
     let mut soft = false;
     let mut pattern_layout = false;
     let mut text_utf16 = false;
@@ -721,7 +730,8 @@ fn parse_inner(
         if pattern_layout {
             mixer_inserts.observe(id, data);
         }
-        if matches!(id, 64 | 65 | 100 | 233 | 236)
+        if profile_allows_field(promoted_profile, "pluginReferences")
+            && matches!(id, 64 | 65 | 100 | 233 | 236)
             && let Err(code) = plugins.boundary()
         {
             if soft {
@@ -736,7 +746,7 @@ fn parse_inner(
         } else if matches!(id, 65 | 98 | 99 | 100 | 233 | 236) {
             plugin_channel_scope = false;
         }
-        if id == 201 {
+        if id == 201 && profile_allows_field(promoted_profile, "pluginReferences") {
             if soft && !text_utf16 {
                 warn(&mut diagnostics, "TEXT_ENCODING_UNVERIFIED");
                 plugin_poison = Some("TEXT_ENCODING_UNVERIFIED");
@@ -758,7 +768,7 @@ fn parse_inner(
                     }
                 }
             }
-        } else if id == 213 {
+        } else if id == 213 && profile_allows_field(promoted_profile, "pluginReferences") {
             let name = plugins.data(data);
             if plugin_channel_scope
                 && let Some(index) = current_channel.and_then(|context| context.resolve(&channels))
@@ -771,7 +781,10 @@ fn parse_inner(
                     *event = GeneratorEvent::Wrapped(name.map(str::to_owned));
                 }
             }
-        } else if id == 237 {
+        } else if id == 237
+            && (profile_allows_field(promoted_profile, "projectCreatedLocal")
+                || profile_allows_field(promoted_profile, "flStudioTimeSpentMs"))
+        {
             project_info.observe(data);
         }
         match id {
@@ -899,9 +912,14 @@ fn parse_inner(
                 text_utf16 = era.text_is_utf16();
                 if generic {
                     build_verified = supported_saved_version(s);
+                    let promoted = if build_verified {
+                        None
+                    } else {
+                        promotion::profile_for_build(s)
+                    };
                     soft = !build_verified;
                     pattern_layout = era == era::Era::Fl2026;
-                    if soft {
+                    if soft && promoted.is_none() {
                         diagnostics.push(json!({
                             "code": if era.is_known() {
                                 "UNVERIFIED_SAVED_BUILD"
@@ -912,11 +930,13 @@ fn parse_inner(
                             "era": era.name(),
                         }));
                     }
+                    promoted_profile = promoted;
                 } else {
                     if !accept_saved_version(s) {
                         return unsupported_version(s);
                     }
                     build_verified = supported_saved_version(s);
+                    promoted_profile = None;
                     pattern_layout = s == "26.1.0.5530";
                 }
                 version = Some(s.to_owned());
@@ -1042,8 +1062,20 @@ fn parse_inner(
             && !automation_rack_unverified,
         playlist_payload.as_ref().is_some_and(Vec::is_empty) && !multiple_playlist_payloads,
     );
-    let (project_created_local, fl_studio_time_spent_ms) = project_info.into_fields();
-    let plugin_references = if let Some(code) = plugin_poison {
+    let (parsed_project_created_local, parsed_fl_studio_time_spent_ms) = project_info.into_fields();
+    let project_created_local = if profile_allows_field(promoted_profile, "projectCreatedLocal") {
+        parsed_project_created_local
+    } else {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    };
+    let fl_studio_time_spent_ms = if profile_allows_field(promoted_profile, "flStudioTimeSpentMs") {
+        parsed_fl_studio_time_spent_ms
+    } else {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    };
+    let plugin_references = if !profile_allows_field(promoted_profile, "pluginReferences") {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    } else if let Some(code) = plugin_poison {
         field("unsupported", Value::Null, Some(code))
     } else {
         match plugins.into_field(|index| {
@@ -1231,7 +1263,12 @@ fn parse_inner(
             }).collect::<Vec<_>>()
         })
     };
-    json!({
+    let promoted_marker = promoted_profile.and_then(|profile| {
+        version
+            .as_deref()
+            .and_then(|saved_version| profile.marker_json(saved_version))
+    });
+    let mut result = json!({
         "outcome":if diagnostics.is_empty() {"complete"} else {"partial"},
         "savedVersion":saved_version,
         "savedEra":era.name(),
@@ -1257,7 +1294,11 @@ fn parse_inner(
         "pluginReferences":plugin_references,
         "diagnostics":diagnostics,
         "eventCount":event_count
-    })
+    });
+    if let Some(marker) = promoted_marker {
+        result["eraProfile"] = marker;
+    }
+    result
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]

@@ -63,7 +63,7 @@ fn context(bytes: &[u8]) -> ParseContext {
     }
 }
 fn descriptor() -> Value {
-    json!({"adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),"fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],"maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024})
+    json!({"adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),"fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],"maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024,"promotionContract":"era-profile-promotion-v1","promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()})
 }
 fn reply(bytes: &[u8]) -> Value {
     let mut value = parse_bytes(bytes);
@@ -441,8 +441,13 @@ fn approved_corpus_exercises_extended_projection_without_mutating_bytes() {
         )
         .unwrap();
         if let ValidatedProjectReply::Metadata(value) = result {
-            assert!(value.project_created_local().value().is_some());
-            assert!(value.fl_studio_time_spent_ms().value().is_some());
+            if path.file_name().unwrap() == "FIX-FL21-3914.flp" {
+                assert!(value.project_created_local().value().is_none());
+                assert!(value.fl_studio_time_spent_ms().value().is_none());
+            } else {
+                assert!(value.project_created_local().value().is_some());
+                assert!(value.fl_studio_time_spent_ms().value().is_some());
+            }
             if path.file_name().unwrap() == "FIX-FL2026-PATTERNS.flp" {
                 assert_eq!(value.arrangement_end_tick().value(), Some(&1536));
                 assert_eq!(value.arrangement_span_bars().value(), Some(&4.0));

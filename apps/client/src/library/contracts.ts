@@ -202,7 +202,7 @@ export interface SavedCompactFacts {
   readonly mixerStatus?: CompactFactStatus;
   readonly snapshotOutcome?:
     "complete" | "partial" | "unsupported" | "failed" | "rejected";
-  readonly provenanceState?: "unverified-partial";
+  readonly provenanceState?: "unverified-partial" | "promoted-profile";
 }
 
 const COMPACT_FACT_STATUSES: readonly CompactFactStatus[] = [
@@ -330,17 +330,25 @@ export function validateSavedCompactFacts(
     return null;
   }
   const provenance = record["provenanceState"];
-  if (provenance !== undefined && provenance !== "unverified-partial") {
+  if (
+    provenance !== undefined &&
+    provenance !== "unverified-partial" &&
+    provenance !== "promoted-profile"
+  ) {
     return null;
   }
   return {
     ...(typeof tempo === "number" ? { baseTempoBpm: tempo } : {}),
     ...(tempoStatus !== undefined ? { baseTempoStatus: tempoStatus } : {}),
     ...(typeof channels === "number" ? { channelCount: channels } : {}),
-    ...(typeof patterns === "number" ? { patternCount: patterns } : {}),
-    ...(patternsStatus !== undefined ? { patternsStatus } : {}),
-    ...(typeof mixer === "number" ? { mixerInsertCount: mixer } : {}),
-    ...(mixerStatus !== undefined ? { mixerStatus } : {}),
+    ...(provenance === "promoted-profile"
+      ? {}
+      : {
+          ...(typeof patterns === "number" ? { patternCount: patterns } : {}),
+          ...(patternsStatus !== undefined ? { patternsStatus } : {}),
+          ...(typeof mixer === "number" ? { mixerInsertCount: mixer } : {}),
+          ...(mixerStatus !== undefined ? { mixerStatus } : {}),
+        }),
     ...(typeof outcome === "string"
       ? {
           snapshotOutcome: outcome as NonNullable<

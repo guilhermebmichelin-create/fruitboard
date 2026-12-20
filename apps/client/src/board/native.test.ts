@@ -135,6 +135,39 @@ describe("createNativeBoardAdapter", () => {
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
+  it("suppresses FL21 time and unqualified compact facts on Board cards", async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: {
+        ...boardData,
+        projects: boardData.projects.map((project) => ({
+          ...project,
+          compactFacts: {
+            baseTempoBpm: 128,
+            baseTempoStatus: "extracted",
+            channelCount: 2,
+            patternCount: 7,
+            patternsStatus: "extracted",
+            mixerInsertCount: 16,
+            mixerStatus: "extracted",
+            provenanceState: "promoted-profile",
+          },
+        })),
+      },
+    });
+    const adapter = createNativeBoardAdapter({ invoke });
+    const board = await adapter.getBoard();
+    expect(board.projects[0]?.flTimeMs).toBeNull();
+    expect(board.projects[0]?.compactFacts).toEqual({
+      baseTempoBpm: 128,
+      baseTempoStatus: "extracted",
+      channelCount: 2,
+      provenanceState: "promoted-profile",
+    });
+  });
+
   it("reads the board with the typed command and schema version", async () => {
     const invoke = vi.fn().mockResolvedValue({
       status: "ok",

@@ -944,6 +944,46 @@ fn promotion_bytes() -> Vec<u8> {
     bytes
 }
 
+fn fl21_with_unqualified_records() -> Vec<u8> {
+    fn event(id: u8, data: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![id];
+        if id >= 192 {
+            let mut size = data.len();
+            loop {
+                let byte = (size & 127) as u8;
+                size >>= 7;
+                bytes.push(byte | if size == 0 { 0 } else { 128 });
+                if size == 0 {
+                    break;
+                }
+            }
+        }
+        bytes.extend_from_slice(data);
+        bytes
+    }
+    fn utf16(value: &str) -> Vec<u8> {
+        value
+            .encode_utf16()
+            .chain([0])
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/parser-corpus/FIX-FL21-3914.flp");
+    let mut bytes = fs::read(path).unwrap();
+    let project_info = [
+        46_112.5_f64.to_le_bytes(),
+        (90.0_f64 / 1440.0).to_le_bytes(),
+    ]
+    .concat();
+    bytes.extend_from_slice(&event(237, &project_info));
+    bytes.extend_from_slice(&event(201, &utf16("UNAPPROVED EXTRA PLUGIN")));
+    let data_len = (bytes.len() - 22) as u32;
+    bytes[18..22].copy_from_slice(&data_len.to_le_bytes());
+    bytes
+}
+
 fn promotion_capabilities() -> ParserCapabilities {
     validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
         "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames",
@@ -955,7 +995,9 @@ fn promotion_capabilities() -> ParserCapabilities {
         "maxPatterns":1024,"maxPlaylistClips":1024,
         "maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
         "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":1024,"maxNoteSequenceBytes":131072,
-        "maxMixerInserts":512,"maxMixerInsertCandidates":512})).unwrap()
+        "maxMixerInserts":512,"maxMixerInsertCandidates":512,
+        "promotionContract":"era-profile-promotion-v1",
+        "promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()})).unwrap()
 }
 
 fn setup_sized(
@@ -980,6 +1022,178 @@ fn setup_sized(
         .capture_metadata_input(&root.id, "location")
         .unwrap();
     (database, input)
+}
+
+#[test]
+fn promoted_fl21_profile_persists_default_complete_provenance_and_validates_on_read() {
+    let bytes = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/parser-corpus/FIX-FL21-3914.flp"),
+    )
+    .unwrap();
+    let directory = TestDirectory::new();
+    let (mut database, input) = setup_sized(&directory, MIGRATIONS.len(), bytes.len());
+    let mut reply = parse_bytes(&bytes);
+    reply["inputFingerprint"] = json!({"size":bytes.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(&bytes)}});
+    reply["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    let header = database
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result(reply),
+            100,
+        )
+        .unwrap();
+    assert_eq!(header.outcome, MetadataOutcome::Complete);
+    assert!(header.unsupported_saved_version.is_none());
+    let current = database
+        .current_metadata_snapshot("project")
+        .unwrap()
+        .unwrap();
+    assert_eq!(current.header().id, header.id);
+    let payload: Value = serde_json::from_str(
+        database
+            .metadata_snapshot(&header.id)
+            .unwrap()
+            .unwrap()
+            .payload_json()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        payload["provenance"],
+        json!({
+            "state":"promoted-profile",
+            "contract":"era-profile-promotion-v1",
+            "profileId":"FL21",
+            "profileVersion":1,
+            "savedEra":"FL21_TO_23",
+            "profileBuild":"21.2.2.3914"
+        })
+    );
+    assert_eq!(payload["savedVersion"], "21.2.2.3914");
+    assert_eq!(
+        payload["baseTempoBpm"],
+        json!({"status":"extracted","value":130.0})
+    );
+    assert_eq!(payload["channelCount"], 10);
+    assert_eq!(
+        payload["patterns"],
+        json!({"status":"unsupported","reason":"PATTERN_DETAILS_NOT_ADVERTISED"})
+    );
+    assert_eq!(
+        payload["channelGeneratorNames"],
+        json!({"status":"unsupported","reason":"GENERATOR_NAMES_NOT_ADVERTISED"})
+    );
+    assert_eq!(
+        payload["projectCreatedLocal"],
+        json!({"status":"unsupported","reason":"FIELD_NOT_IN_PROFILE"})
+    );
+    assert_eq!(
+        payload["flStudioTimeSpentMs"],
+        json!({"status":"unsupported","reason":"FIELD_NOT_IN_PROFILE"})
+    );
+    assert_eq!(
+        payload["filesystemCreatedAtMs"],
+        json!({"status":"unsupported","reason":"FIELD_NOT_IN_PROFILE"})
+    );
+    assert_eq!(payload["pluginReferences"]["items"], json!([]));
+    assert!(payload.get("automationCounts").is_none());
+    assert_eq!(payload["diagnostics"], json!([]));
+    assert!(!payload.to_string().contains("unverified-partial"));
+}
+
+#[test]
+fn promoted_fl21_does_not_persist_unqualified_project_info_or_plugin_records() {
+    let bytes = fl21_with_unqualified_records();
+    let directory = TestDirectory::new();
+    let (mut database, input) = setup_sized(&directory, MIGRATIONS.len(), bytes.len());
+    let mut reply = parse_bytes(&bytes);
+    reply["inputFingerprint"] = json!({"size":bytes.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(&bytes)}});
+    reply["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    let header = database
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result(reply),
+            100,
+        )
+        .unwrap();
+    assert_eq!(header.outcome, MetadataOutcome::Complete);
+    let payload: Value = serde_json::from_str(
+        database
+            .metadata_snapshot(&header.id)
+            .unwrap()
+            .unwrap()
+            .payload_json()
+            .unwrap(),
+    )
+    .unwrap();
+
+    for field in [
+        "projectCreatedLocal",
+        "flStudioTimeSpentMs",
+        "filesystemCreatedAtMs",
+    ] {
+        assert_eq!(payload[field]["status"], "unsupported", "{field}");
+        assert_eq!(payload[field]["reason"], "FIELD_NOT_IN_PROFILE", "{field}");
+        assert!(payload[field].get("value").is_none(), "{field}");
+    }
+    assert_eq!(payload["pluginReferences"]["items"], json!([]));
+    assert!(!payload.to_string().contains("UNAPPROVED EXTRA PLUGIN"));
+    assert!(!payload.to_string().contains("2026-03-31"));
+
+    database
+        .connection
+        .execute_batch(
+            "DROP TRIGGER metadata_snapshot_no_update; PRAGMA ignore_check_constraints = ON;",
+        )
+        .unwrap();
+    for (key, value) in [
+        (
+            "projectCreatedLocal",
+            json!({"status":"extracted","value":"2026-03-31T12:00:00.000"}),
+        ),
+        ("filesystemCreatedAtMs", json!(1000)),
+        (
+            "flStudioTimeSpentMs",
+            json!({"status":"unsupported","reason":"FIELD_NOT_IN_PROFILE","value":3600000}),
+        ),
+        (
+            "pluginReferences",
+            json!({"coverage":"top-level-saved-references","items":[{
+                "className":{"status":"extracted","value":"3x Osc"},
+                "name":{"status":"extracted","value":"3x Osc"},
+                "vendor":{"status":"unavailable","reason":"PLUGIN_VENDOR_NOT_STORED"}
+            }]}),
+        ),
+    ] {
+        let mut malformed = payload.clone();
+        malformed[key] = value;
+        database
+            .connection
+            .execute(
+                "UPDATE metadata_snapshot SET payload_json = ?1 WHERE id = ?2",
+                params![malformed.to_string(), header.id],
+            )
+            .unwrap();
+        assert!(
+            matches!(
+                database.metadata_snapshot(&header.id),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{key}"
+        );
+        assert!(
+            matches!(
+                database.current_metadata_snapshot(input.project_file_id()),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{key}"
+        );
+    }
 }
 
 #[test]

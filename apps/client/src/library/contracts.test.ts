@@ -170,6 +170,31 @@ describe("saved compact facts projection", () => {
     });
   });
 
+  it("accepts explicit promoted-profile compact facts without an unverified label", () => {
+    const facts = validateSavedCompactFacts({
+      baseTempoBpm: 130,
+      baseTempoStatus: "extracted",
+      channelCount: 10,
+      patternCount: 7,
+      patternsStatus: "extracted",
+      mixerInsertCount: 16,
+      mixerStatus: "extracted",
+      snapshotOutcome: "complete",
+      provenanceState: "promoted-profile",
+    })!;
+    expect(facts).toEqual({
+      baseTempoBpm: 130,
+      baseTempoStatus: "extracted",
+      channelCount: 10,
+      snapshotOutcome: "complete",
+      provenanceState: "promoted-profile",
+    });
+    expect(stripQualifier(facts)).toBeUndefined();
+    expect(
+      validateSavedCompactFacts({ provenanceState: "verified" }),
+    ).toBeNull();
+  });
+
   it("accepts unavailable and unsupported statuses without values", () => {
     expect(
       validateSavedCompactFacts({

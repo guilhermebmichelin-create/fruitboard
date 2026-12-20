@@ -14,6 +14,7 @@ pub(super) const FIELDS: [&str; 8] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectReason {
+    FieldNotInProfile,
     ProjectInfoNotStored,
     ProjectInfoLayoutUnsupported,
     MultipleProjectInfoRecords,
@@ -41,6 +42,7 @@ pub enum ProjectReason {
 
 fn reason(value: &Value) -> Result<ProjectReason, ValidationError> {
     Ok(match value.as_str().ok_or(ValidationError::InvalidReply)? {
+        "FIELD_NOT_IN_PROFILE" => ProjectReason::FieldNotInProfile,
         "PROJECT_INFO_NOT_STORED" => ProjectReason::ProjectInfoNotStored,
         "PROJECT_INFO_LAYOUT_UNSUPPORTED" => ProjectReason::ProjectInfoLayoutUnsupported,
         "MULTIPLE_PROJECT_INFO_RECORDS" => ProjectReason::MultipleProjectInfoRecords,
@@ -658,32 +660,47 @@ pub fn validate_project_reply_with_policy(
         }
         ValidatedReply::Rejected(code) => return Ok(ValidatedProjectReply::Rejected(code)),
     };
-    let raw = raw.ok_or(ValidationError::InvalidReply)?;
-    // Structural gates mirror the qualified grammar of the promotable era's
-    // representative build; inference-gated text keeps the actual version so
-    // a spoofed default can never be accepted.
-    let promotion = match initial.provenance() {
-        SnapshotProvenance::Verified => None,
-        SnapshotProvenance::UnverifiedPartial { era } => Some(era),
+    let profile = match initial.provenance() {
+        SnapshotProvenance::PromotedProfile(profile) => Some(profile),
+        SnapshotProvenance::Verified | SnapshotProvenance::UnverifiedPartial { .. } => None,
     };
+    // A promoted profile grants authority only for its registered field list.
+    // Other builds retain their existing capability and era validation.
+    let profile_allows =
+        |field: &str| profile.is_none_or(|profile| profile.fields().contains(&field));
+    let raw = raw.ok_or(ValidationError::InvalidReply)?;
+    // Structural gates mirror the qualified grammar of an experimental
+    // representative or of the explicitly admitted exact build; inference-
+    // gated text keeps the actual version so a spoofed default can never be
+    // accepted.
     let saved_version = initial.saved_version().to_owned();
-    let grammar_build: &str = match promotion {
-        Some(era) => era.profile_build(),
-        None => &saved_version,
+    let (grammar_build, unverified_experimental): (&str, bool) = match initial.provenance() {
+        SnapshotProvenance::Verified => (&saved_version, false),
+        SnapshotProvenance::UnverifiedPartial { era } => (era.profile_build(), true),
+        SnapshotProvenance::PromotedProfile(profile) => (
+            (*profile)
+                .admitted_build(&saved_version)
+                .ok_or(ValidationError::InvalidReply)?,
+            false,
+        ),
     };
     let automation_counts = automation_counts::validate(
         &raw["automationCounts"],
-        capabilities.automation_counts,
+        capabilities.automation_counts && profile_allows("automationCounts"),
         grammar_build,
         initial.channel_count(),
     )?;
-    let plugins = plugins(
-        &raw["pluginReferences"],
-        initial.saved_version(),
-        raw["eventCount"]
-            .as_u64()
-            .ok_or(ValidationError::InvalidReply)?,
-    )?;
+    let plugins = if profile_allows("pluginReferences") {
+        plugins(
+            &raw["pluginReferences"],
+            initial.saved_version(),
+            raw["eventCount"]
+                .as_u64()
+                .ok_or(ValidationError::InvalidReply)?,
+        )?
+    } else {
+        Vec::new()
+    };
     let plugin_names = plugins
         .iter()
         .filter_map(|plugin| match plugin.name() {
@@ -693,16 +710,16 @@ pub fn validate_project_reply_with_policy(
         .collect();
     let channel_generators = channel_generators::validate(
         &raw["channelGeneratorNames"],
-        capabilities.channel_generators,
+        capabilities.channel_generators && profile_allows("channelGeneratorNames"),
         grammar_build,
         initial.channel_count() as usize,
         &plugin_names,
     )?;
-    // An empty generator slot on an unverified build must not inherit the
-    // qualified-build Sampler default: demote the inference to absent. Only
-    // names actually stored in the file keep partial provenance.
-    let channel_generators = match (promotion, channel_generators) {
-        (Some(_), ChannelGenerators::Items(items)) => ChannelGenerators::Items(
+    // An empty generator slot on an unverified experimental build must not
+    // inherit the qualified-build Sampler default: demote the inference to
+    // absent. Only names actually stored in the file keep partial provenance.
+    let channel_generators = match (unverified_experimental, channel_generators) {
+        (true, ChannelGenerators::Items(items)) => ChannelGenerators::Items(
             items
                 .into_iter()
                 .map(|entry| match entry {
@@ -715,21 +732,30 @@ pub fn validate_project_reply_with_policy(
         ),
         (_, generators) => generators,
     };
-    let project_created_local = project_created(&raw["projectCreatedLocal"])?;
+    let project_created_local = if profile_allows("projectCreatedLocal") {
+        project_created(&raw["projectCreatedLocal"])?
+    } else {
+        ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+    };
     let patterns = patterns::validate(
         &raw["patternCount"],
         &raw["patternNames"],
-        capabilities.patterns,
+        capabilities.patterns && profile_allows("patternCount") && profile_allows("patternNames"),
         grammar_build,
         capabilities.max_patterns,
     )?;
     let pattern_note_counts = pattern_notes::validate(
         &raw["patternNoteCounts"],
-        capabilities.note_limits,
+        capabilities
+            .note_limits
+            .filter(|_| profile_allows("patternNoteCounts")),
         grammar_build,
         &patterns,
     )?;
-    if capabilities.sequence_limits.is_some()
+    let sequence_limits = capabilities
+        .sequence_limits
+        .filter(|_| profile_allows("patternNoteSequences"));
+    if sequence_limits.is_some()
         && serde_json::to_vec(&raw)
             .map_err(|_| ValidationError::InvalidReply)?
             .len()
@@ -739,26 +765,32 @@ pub fn validate_project_reply_with_policy(
     }
     let pattern_note_sequences = note_sequences::validate(
         &raw["patternNoteSequences"],
-        capabilities.sequence_limits,
+        sequence_limits,
         grammar_build,
         &patterns,
         &pattern_note_counts,
         initial.channel_count() as usize,
     )?;
-    let fl_studio_time_spent_ms = integer(
-        &raw["flStudioTimeSpentMs"],
-        255_611_462_399_999,
-        &[ProjectReason::ProjectInfoNotStored],
-        &[
-            ProjectReason::ProjectInfoLayoutUnsupported,
-            ProjectReason::MultipleProjectInfoRecords,
-            ProjectReason::ProjectTimeSpentInvalid,
-        ],
-    )?;
+    let fl_studio_time_spent_ms = if profile_allows("flStudioTimeSpentMs") {
+        integer(
+            &raw["flStudioTimeSpentMs"],
+            255_611_462_399_999,
+            &[ProjectReason::ProjectInfoNotStored],
+            &[
+                ProjectReason::ProjectInfoLayoutUnsupported,
+                ProjectReason::MultipleProjectInfoRecords,
+                ProjectReason::ProjectTimeSpentInvalid,
+            ],
+        )?
+    } else {
+        ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+    };
     let mixer_inserts = mixer_inserts::validate(
         &raw["mixerInsertCount"],
         &raw["mixerInsertNames"],
-        capabilities.mixer_limits,
+        capabilities
+            .mixer_limits
+            .filter(|_| profile_allows("mixerInsertCount") && profile_allows("mixerInsertNames")),
         grammar_build,
     )?;
     for code in [
@@ -772,14 +804,28 @@ pub fn validate_project_reply_with_policy(
             return Err(ValidationError::InvalidReply);
         }
     }
-    let filesystem_created_at_ms = integer(
-        &raw["filesystemCreatedAtMs"],
-        u64::MAX,
-        &[ProjectReason::FilesystemCreationTimeUnavailable],
-        &[],
-    )?;
-    let arrangement_end_tick = arrangement_end(&raw, capabilities.max_playlist_clips)?;
-    if capabilities.patterns && raw["playlistPatternClips"]["status"] == "extracted" {
+    let filesystem_created_at_ms = if profile_allows("filesystemCreatedAtMs") {
+        integer(
+            &raw["filesystemCreatedAtMs"],
+            u64::MAX,
+            &[ProjectReason::FilesystemCreationTimeUnavailable],
+            &[],
+        )?
+    } else {
+        ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+    };
+    let arrangement_in_profile =
+        profile_allows("playlistPatternClips") && profile_allows("playlistPatternEndTick");
+    let arrangement_end_tick = if arrangement_in_profile {
+        arrangement_end(&raw, capabilities.max_playlist_clips)?
+    } else {
+        ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+    };
+    if capabilities.patterns
+        && profile_allows("playlistPatternClips")
+        && profile_allows("playlistPatternEndTick")
+        && raw["playlistPatternClips"]["status"] == "extracted"
+    {
         let clips = raw["playlistPatternClips"]["value"]
             .as_array()
             .ok_or(ValidationError::InvalidReply)?;
@@ -798,23 +844,35 @@ pub fn validate_project_reply_with_policy(
     if grammar_build != "26.1.0.5530"
         && !matches!(
             arrangement_end_tick,
-            ProjectField::Unsupported(ProjectReason::PlaylistClipsUnverifiedBuild)
+            ProjectField::Unsupported(
+                ProjectReason::PlaylistClipsUnverifiedBuild | ProjectReason::FieldNotInProfile
+            )
         )
     {
         return Err(ValidationError::InvalidReply);
     }
-    let arrangement_span_bars = estimate(
-        &raw["playlistPatternSpanBars"],
-        &arrangement_end_tick,
-        initial.base_tempo_bpm(),
-        true,
-    )?;
-    let arrangement_estimated_seconds = estimate(
-        &raw["playlistPatternNominalSeconds"],
-        &arrangement_end_tick,
-        initial.base_tempo_bpm(),
-        false,
-    )?;
+    let arrangement_span_bars =
+        if arrangement_in_profile && profile_allows("playlistPatternSpanBars") {
+            estimate(
+                &raw["playlistPatternSpanBars"],
+                &arrangement_end_tick,
+                initial.base_tempo_bpm(),
+                true,
+            )?
+        } else {
+            ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+        };
+    let arrangement_estimated_seconds =
+        if arrangement_in_profile && profile_allows("playlistPatternNominalSeconds") {
+            estimate(
+                &raw["playlistPatternNominalSeconds"],
+                &arrangement_end_tick,
+                initial.base_tempo_bpm(),
+                false,
+            )?
+        } else {
+            ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+        };
     if let ProjectField::Unsupported(
         ProjectReason::PpqUnverified | ProjectReason::MeterUnverified,
     ) = &arrangement_span_bars

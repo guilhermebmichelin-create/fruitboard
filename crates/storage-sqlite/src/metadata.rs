@@ -10,6 +10,8 @@ use fruitboard_flp_parser::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+mod json;
+pub use json::decode_metadata_payload;
 mod payload;
 mod source;
 pub use source::MetadataSource;
@@ -274,13 +276,14 @@ impl MetadataSnapshot {
             return Err(StorageError::InvalidSchema);
         }
         if let Some(payload) = &self.payload_json {
-            let value: serde_json::Value =
-                serde_json::from_str(payload).map_err(|_| StorageError::InvalidSchema)?;
+            let value = decode_metadata_payload(payload)?;
             if value["projectionVersion"] != 1
                 || value["contentSha256"].as_str() != self.header.input_content_sha256.as_deref()
             {
                 return Err(StorageError::InvalidSchema);
             }
+            payload::validate_provenance(&value)?;
+            payload::validate_promoted_profile_scope(&value)?;
             payload::validate_sequences(&value)?;
             payload::validate_automation_counts(&value)?;
         }

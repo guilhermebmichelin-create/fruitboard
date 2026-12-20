@@ -1,0 +1,203 @@
+{
+  "fixture": "FIX-FL21-3914.flp",
+  "bytes": 1693,
+  "sha256": "900bfdd3642073d657bd29e1f423ce0276f89e0419c0d8099c8f315a1c0b816b",
+  "contractVersion": "era-profile-promotion-v1",
+  "profileId": "FL21",
+  "profileVersion": 1,
+  "exactBuild": "21.2.2.3914",
+  "framingEra": "FL21_TO_23",
+  "savedVersionFamily": "FL 21",
+  "noFl22Fl23Slot": true,
+  "provenance": {
+    "basis": "Owner-existing genuine save selected before parser/oracle reads (PR #633 private preregistration); sanitized minimal derivative with same core framing/version/tempo/channel-count and synthetic public stored text.",
+    "rawFileCommitted": false,
+    "rawIdentityRetainedPrivately": true,
+    "sanitation": "Removed 3,661 non-core events (including registration event 200 and all project/plugin/playlist/pattern/mixer/automation state); replaced 9 stored channel-name payloads and 6 stored sample-reference payloads in place with same-length synthetic UTF-16LE public fixture text; retained 22 non-text core event bytes byte-identical; corrected FLdt length.",
+    "privacyReview": "Bounded Latin-1 and both UTF-16LE alignment scans found no non-Public home path, email, private token, embedded media signature, or registration event 200.",
+    "oracleDifferential": "Original owner save agreed field-for-field across current parser, PyFLP-community 2.3.0 and flpkit 0.9.0 with no divergence (PR #633, C7 passed); oracles test-time only, never embedded."
+  },
+  "ownerDecision": {
+    "date": "2026-12-19",
+    "timeBrt": "15:05",
+    "d3": "A - accept owner-confirmed facts plus frozen independent test-time PyFLP-community 2.3.0 and flpkit 0.9.0 readings; no FL21 GUI reopen claim",
+    "c4C6": "Approved: sanitized derivative allowed without any private data; raw owner .flp never enters the repository",
+    "d5C13": "Approved first promotion set FL21 profile version 1, exact build 21.2.2.3914, fields savedVersion, baseTempoBpm, channelCount, channelNames, sampleReferences; only FL21, not FL2024; no FL22/FL23 slot"
+  },
+  "expected": {
+    "outcome": "complete",
+    "diagnostics": [],
+    "savedVersion": {
+      "status": "extracted",
+      "value": "21.2.2.3914"
+    },
+    "savedEra": "FL21_TO_23",
+    "buildVerified": false,
+    "baseTempoBpm": {
+      "status": "extracted",
+      "value": 130.0
+    },
+    "channelCount": {
+      "status": "extracted",
+      "value": 10
+    },
+    "channelNames": {
+      "items": [
+        {
+          "status": "extracted",
+          "value": "FIXCH01XXXXXXXXX"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH02XXXXXXXXXXXXX"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXC"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH"
+        },
+        {
+          "reason": "CHANNEL_NAME_NOT_STORED",
+          "status": "unavailable"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH06XX"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH07XXX"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH08XXXXXXXXXXXXXXXXX"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH09X"
+        },
+        {
+          "status": "extracted",
+          "value": "FIXCH10XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+        }
+      ],
+      "reason": "CHANNEL_NAME_NOT_STORED",
+      "status": "unavailable"
+    },
+    "sampleReferences": {
+      "items": [
+        {
+          "reason": "SAMPLE_REFERENCE_NOT_STORED",
+          "status": "unavailable"
+        },
+        {
+          "reason": "SAMPLE_REFERENCE_NOT_STORED",
+          "status": "unavailable"
+        },
+        {
+          "reason": "SAMPLE_REFERENCE_NOT_STORED",
+          "status": "unavailable"
+        },
+        {
+          "status": "extracted",
+          "value": "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample-04xxxxxxxxxxxx.wav"
+        },
+        {
+          "status": "extracted",
+          "value": "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample-05xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav"
+        },
+        {
+          "reason": "SAMPLE_REFERENCE_NOT_STORED",
+          "status": "unavailable"
+        },
+        {
+          "status": "extracted",
+          "value": "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample-07xxxxxxxxxxxxxxxxxxxxxxx.wav"
+        },
+        {
+          "status": "extracted",
+          "value": "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample-08xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav"
+        },
+        {
+          "status": "extracted",
+          "value": "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample-09xxxxxxxxxxxxxxxxxxxxx.wav"
+        },
+        {
+          "status": "extracted",
+          "value": "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample-10xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav"
+        }
+      ],
+      "reason": "SAMPLE_REFERENCE_NOT_STORED",
+      "status": "unavailable"
+    },
+    "layoutAndGeneratorStatuses": {
+      "patternCount": {
+        "reason": "PATTERN_COUNT_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "patternNames": {
+        "reason": "PATTERN_NAMES_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "patternNoteCounts": {
+        "coverage": "stored-pattern-note-records",
+        "reason": "PATTERN_NOTES_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "patternNoteSequences": {
+        "coverage": "stored-pattern-note-records",
+        "reason": "PATTERN_NOTE_SEQUENCES_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "automationCounts": {
+        "reason": "AUTOMATION_COUNTS_UNVERIFIED_BUILD",
+        "status": "unavailable"
+      },
+      "mixerInsertCount": {
+        "coverage": "explicit-saved-mixer-insert-records",
+        "reason": "MIXER_INSERT_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "mixerInsertNames": {
+        "coverage": "explicit-saved-mixer-insert-records",
+        "reason": "MIXER_INSERT_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "playlistPatternClips": {
+        "reason": "PLAYLIST_CLIPS_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "playlistPatternEndTick": {
+        "reason": "PLAYLIST_CLIPS_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "playlistPatternNominalSeconds": {
+        "reason": "PLAYLIST_CLIPS_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "playlistPatternSpanBars": {
+        "reason": "PLAYLIST_CLIPS_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      },
+      "channelGeneratorNames": {
+        "reason": "GENERATOR_NAMES_UNVERIFIED_BUILD",
+        "status": "unsupported"
+      }
+    },
+    "projectCreatedLocal": {
+      "reason": "FIELD_NOT_IN_PROFILE",
+      "status": "unsupported"
+    },
+    "flStudioTimeSpentMs": {
+      "reason": "FIELD_NOT_IN_PROFILE",
+      "status": "unsupported"
+    },
+    "pluginReferences": {
+      "reason": "FIELD_NOT_IN_PROFILE",
+      "status": "unsupported"
+    }
+  }
+}

@@ -172,7 +172,7 @@ fn actual_parser_corpus_replies_pass_project_metadata_validation_without_mutatio
         .filter(|path| path.extension().is_some_and(|extension| extension == "flp"))
         .collect::<Vec<_>>();
     fixtures.sort();
-    assert_eq!(fixtures.len(), 57, "only the maintained approved corpus");
+    assert_eq!(fixtures.len(), 58, "only the maintained approved corpus");
     for (index, path) in fixtures.into_iter().enumerate() {
         let before = fs::read(&path).unwrap();
         let attributes = fs::metadata(&path).unwrap();
@@ -481,8 +481,13 @@ fn actual_parser_corpus_replies_pass_project_metadata_validation_without_mutatio
                 assert!(matches!(items[0].count(), NoteRecordCount::Unavailable));
             }
             assert_eq!(metadata.file_modified_at_ms(), expected.modified_at_ms);
-            assert!(metadata.project_created_local().value().is_some());
-            assert!(metadata.fl_studio_time_spent_ms().value().is_some());
+            if name == "FIX-FL21-3914.flp" {
+                assert!(metadata.project_created_local().value().is_none());
+                assert!(metadata.fl_studio_time_spent_ms().value().is_none());
+            } else {
+                assert!(metadata.project_created_local().value().is_some());
+                assert!(metadata.fl_studio_time_spent_ms().value().is_some());
+            }
         }
         assert_eq!(
             fs::read(path).unwrap(),

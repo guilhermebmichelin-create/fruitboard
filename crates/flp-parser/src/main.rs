@@ -123,7 +123,9 @@ fn respond(line: &[u8]) -> Value {
             "maxNoteSequenceBytes":fruitboard_flp_parser::MAX_NOTE_SEQUENCE_BYTES,
             "maxMixerInserts":fruitboard_flp_parser::MAX_MIXER_INSERTS,
             "maxMixerInsertCandidates":fruitboard_flp_parser::MAX_MIXER_INSERT_CANDIDATES,
-            "maxEventBytes":fruitboard_flp_parser::MAX_EVENT_BYTES
+            "maxEventBytes":fruitboard_flp_parser::MAX_EVENT_BYTES,
+            "promotionContract":fruitboard_flp_parser::promotion::CONTRACT_VERSION,
+            "promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()
         }),
         "healthCheck" if request.params.is_none() => json!({"status":"ok"}),
         "parse" => {

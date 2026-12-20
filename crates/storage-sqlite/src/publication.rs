@@ -335,6 +335,10 @@ pub(crate) fn register_library_functions(
     let flags = FunctionFlags::SQLITE_UTF8
         | FunctionFlags::SQLITE_DETERMINISTIC
         | FunctionFlags::SQLITE_DIRECTONLY;
+    // SQLite can decode a lone JSON surrogate into invalid UTF-8 tagged as TEXT.
+    connection.create_scalar_function("fb_valid_utf8", 1, flags, |ctx| {
+        Ok(ctx.get_raw(0).as_str().is_ok())
+    })?;
     connection.create_scalar_function("fb_search_path", 1, flags, |ctx| {
         Ok(ctx.get::<String>(0)?.replace('\\', "/").to_lowercase())
     })?;
@@ -1594,28 +1598,6 @@ pub(crate) fn published_location_from_row(
     })
 }
 
-/// SQL fragment (aliased `ms` for the current metadata snapshot) extracting
-/// the bounded compact projection at consecutive columns starting at the
-/// caller's offset: outcome, tempo value/status, channel count, pattern
-/// count/status, mixer count/status, provenance state. Values are gated on
-/// `status = 'extracted'` in SQL so unavailable/unsupported payloads never
-/// surface a stale or fabricated value.
-pub(crate) const COMPACT_FACTS_COLUMNS: &str = "
-        ms.outcome,
-        CASE WHEN json_extract(ms.payload_json, '$.baseTempoBpm.status') = 'extracted'
-             THEN json_extract(ms.payload_json, '$.baseTempoBpm.value') END,
-        json_extract(ms.payload_json, '$.baseTempoBpm.status'),
-        json_extract(ms.payload_json, '$.channelCount'),
-        CASE WHEN json_extract(ms.payload_json, '$.patterns.status') = 'extracted'
-             THEN json_extract(ms.payload_json, '$.patterns.count') END,
-        json_extract(ms.payload_json, '$.patterns.status'),
-        CASE WHEN json_extract(ms.payload_json, '$.mixerInserts.count.status') = 'extracted'
-             THEN json_extract(ms.payload_json, '$.mixerInserts.count.value') END,
-        COALESCE(
-            json_extract(ms.payload_json, '$.mixerInserts.count.status'),
-            json_extract(ms.payload_json, '$.mixerInserts.status')),
-        json_extract(ms.payload_json, '$.provenance.state')";
-
 pub(crate) fn saved_compact_facts_from_row(
     row: &rusqlite::Row<'_>,
     offset: usize,
@@ -2119,22 +2101,20 @@ impl Database {
         let limit = i64::try_from(query.page_size + 1).map_err(|_| StorageError::Conflict)?;
         // Both SQL fragments come from closed enums. Values, including search
         // punctuation and cursor IDs, are exclusively bound parameters.
+        let creation_date = crate::saved_facts::creation_date();
+        let creation_sort_key = format!(
+            "COALESCE((SELECT {creation_date} FROM project_file p
+             JOIN metadata_snapshot ms ON ms.id = p.current_metadata_snapshot_id
+             WHERE p.id = file_location.project_file_id), '')"
+        );
         let (key, comparison, direction) = match view.sort {
             LibrarySort::Path => ("file_location.locator_key", ">", "ASC"),
             LibrarySort::Name => ("fb_file_name(file_location.relative_path)", ">", "ASC"),
             LibrarySort::Newest => ("file_location.modified_at_ns", "<", "DESC"),
             LibrarySort::Oldest => ("file_location.modified_at_ns", ">", "ASC"),
             LibrarySort::Largest => ("file_location.byte_size", "<", "DESC"),
-            LibrarySort::CreatedNewest => (
-                "COALESCE((SELECT CASE WHEN json_extract(m.payload_json, '$.projectCreatedLocal.status') = 'extracted' THEN json_extract(m.payload_json, '$.projectCreatedLocal.value') END FROM project_file p JOIN metadata_snapshot m ON m.id = p.current_metadata_snapshot_id WHERE p.id = file_location.project_file_id), '')",
-                "<",
-                "DESC",
-            ),
-            LibrarySort::CreatedOldest => (
-                "COALESCE((SELECT CASE WHEN json_extract(m.payload_json, '$.projectCreatedLocal.status') = 'extracted' THEN json_extract(m.payload_json, '$.projectCreatedLocal.value') END FROM project_file p JOIN metadata_snapshot m ON m.id = p.current_metadata_snapshot_id WHERE p.id = file_location.project_file_id), '')",
-                ">",
-                "ASC",
-            ),
+            LibrarySort::CreatedNewest => (creation_sort_key.as_str(), "<", "DESC"),
+            LibrarySort::CreatedOldest => (creation_sort_key.as_str(), ">", "ASC"),
         };
         let presence = view.presence.map(|presence| match presence {
             FilePresence::Present => "present",
@@ -2175,7 +2155,9 @@ impl Database {
                 {
                     return Err(StorageError::InvalidSchema);
                 }
-                numbered_predicate.push_str(&format!(" AND json_extract(ms.payload_json, '$.projectCreatedLocal.status') = 'extracted' AND substr(json_extract(ms.payload_json, '$.projectCreatedLocal.value'), 1, 10) {op} ?{next_parameter}"));
+                numbered_predicate.push_str(&format!(
+                    " AND substr({creation_date}, 1, 10) {op} ?{next_parameter}"
+                ));
                 next_parameter += 1;
                 values.push(date.clone().into());
             }
@@ -2188,7 +2170,7 @@ impl Database {
                     file_location.identity_volume_serial, file_location.identity_file_id,
                     file_location.presence, file_location.last_seen_scan_run_id,
                     file_location.last_seen_at_ms,
-                    {COMPACT_FACTS_COLUMNS}
+                    {compact}
              FROM file_location
              JOIN file_location AS fl ON fl.id = file_location.id
              LEFT JOIN project_board_state AS bs ON bs.project_file_id = fl.project_file_id
@@ -2204,7 +2186,8 @@ impl Database {
                AND {archive_predicate}
                {numbered_predicate}
              ORDER BY {key} {direction}, file_location.id {direction}
-             LIMIT ?5"
+             LIMIT ?5",
+            compact = crate::saved_facts::compact_columns(),
         ))?;
         let mut locations = statement
             .query_map(

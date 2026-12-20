@@ -73,14 +73,46 @@ Unverified builds fail soft instead of returning `UNSUPPORTED_SAVED_VERSION`:
 - Structural framing failures (truncated stream, out-of-bounds event
   lengths, channel-count disagreement, resource limits) still fail typed.
 
-The native validation boundary is unchanged in effect: a generic
-unverified-build reply is discarded wholesale and mapped to the typed
-`UnsupportedSavedVersion` result, so nothing unverified is persisted and
-existing snapshots are untouched. Promoting an era into stored metadata
-still requires genuine per-era qualification in a separate slice. The
-`compatibility-research` probe keeps its strict exact-profile admission
-for hypothesis comparison. See the
+The native validation boundary is unchanged in effect for unpromoted builds:
+a generic unverified-build reply is discarded wholesale and mapped to the typed
+`UnsupportedSavedVersion` result, so nothing unverified is persisted by the
+default path. The `compatibility-research` probe keeps its strict exact-profile
+admission for hypothesis comparison. See the
 [per-era report](../../docs/research/generic-parser-era-report-399.md).
+
+## Explicit era-profile promotion (`era-profile-promotion-v1`)
+
+Adapter 0.1.10 adds the versioned promotion capability required by PP-1/D2 and
+the slice-6 design. `describe` advertises `promotionContract:
+"era-profile-promotion-v1"` and the immutable `promotedProfiles` registry; the
+first registered row is `FL21` profile version 1, exact build `21.2.2.3914`,
+era `FL21_TO_23`, with qualified fields `savedVersion`, `baseTempoBpm`,
+`channelCount`, `channelNames` and `sampleReferences`. No neighboring build or
+FL 22/FL 23/FL 2024 row is admitted, and promotion is never selected by
+`FRUITBOARD_EXPERIMENTAL_UNVERIFIED_BUILDS`.
+
+A promoted exact-build reply carries an additive `eraProfile` marker:
+`contract`, `id`, `version` and exact `build`. It keeps `buildVerified:false`,
+emits no blanket `UNVERIFIED_SAVED_BUILD` warning, and leaves unqualified
+layout, mixer, playlist, automation and generator fields at their fixed
+unsupported/unavailable states. Field poison remains fail-soft per field.
+Native validation requires the descriptor capability and exact marker match,
+verifies era/build/profile/contract pairings, rejects missing markers,
+spoofed versions or verified claims, and accepts the promoted profile by
+default (independent of the experimental policy). Snapshot provenance records
+`state:"promoted-profile"`, contract, profile id/version, era and exact build;
+qualified values use normal extracted/unavailable states without the
+experimental partial/unverified badge. Existing verified-build outputs,
+unpromoted build behavior and immutable older snapshots remain unchanged.
+
+The approved sanitized public fixture and frozen expectations are
+[FIX-FL21-3914.flp](../../fixtures/parser-corpus/FIX-FL21-3914.flp) and
+[fl21-3914-expectations.json](../../fixtures/parser-corpus/fl21-3914-expectations.json);
+the private raw owner save is never committed, and PyFLP-community (GPL-3.0) /
+flpkit remain test-time oracles only. See the
+[verification record](../../docs/review/pp3-slice-6-fl21-verification-20261219.md),
+[approval packet](../../fixtures/parser-corpus/FIXTURE_APPROVAL.md) and
+[owner decisions](../../docs/review/owner-decisions-20261219.md).
 
 The native `supervisor` module implements the process-transport slice. A trusted
 native caller supplies the absolute executable path, input fingerprint, and

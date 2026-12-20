@@ -119,6 +119,43 @@ test("the committed parser corpus passes its binary privacy scan", () => {
   }
 });
 
+test("FL21 promoted fixture permits only its exact sanitized bytes and expectations", () => {
+  const registered = readFileSync(
+    new URL(
+      "../fixtures/parser-corpus/fl21-3914-expectations.json",
+      import.meta.url,
+    ),
+  );
+  assert.equal(registered.length, 7188);
+  assert.equal(
+    createHash("sha256").update(registered).digest("hex"),
+    "5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010",
+  );
+  const expected = JSON.parse(registered.toString("utf8"));
+  const path = `fixtures/parser-corpus/${expected.fixture}`;
+  const bytes = readFileSync(new URL(`../${path}`, import.meta.url));
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+  assert.equal(bytes.length, expected.bytes);
+  assert.equal(hash(bytes), expected.sha256);
+  assert.deepEqual(inspectTrackedPath(path, hash(bytes)), []);
+  assert.deepEqual(inspectApprovedFixtureBinary(path, bytes), []);
+  const changed = Buffer.from(bytes);
+  changed[changed.length - 1] ^= 1;
+  assert.equal(
+    inspectTrackedPath(path, hash(changed))[0].rule,
+    "fixture-hash-mismatch",
+  );
+  assert.equal(
+    inspectTrackedPath("fixtures/parser-corpus/other.flp", hash(bytes))[0].rule,
+    "blocked-extension",
+  );
+  assert.ok(
+    inspectApprovedFixtureBinary(path, smallFlp(200)).some(
+      ({ rule }) => rule === "fixture-registration-metadata",
+    ),
+  );
+});
+
 test("installed-build controls require exact approved paths, bytes and GUI observations", () => {
   const packet = readFileSync(
     new URL(
