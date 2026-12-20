@@ -1,10 +1,10 @@
 # PP-3 slice 4 design: richer arrangements and duration
 
 Status: **Spec for review; no parser implementation and no new fixture
-approval.** This is PP-3 slice 4 of the owner-ordered list set on the
-2026-12-16 11:47 BRT voice call and recorded in the pending owner-decisions
-packet ([PR #545](https://github.com/guilhermebmichelin-create/fruitboard/pull/545),
-`docs/review/owner-decisions-20261216.md`, not yet merged on main):
+approval.** This is PP-3 slice 4 of the owner-ordered list decided on the
+2026-12-16 11:47 BRT voice call and recorded in
+[owner decisions](../owner-decisions-20261216.md) and
+[owner-open-questions](../owner-open-questions-20261215.md):
 (1) automation targets/curves/placement, (2) MIDI summaries, (3) mixer
 effects/routing/nested plugins, (4) richer arrangements/duration, (5)
 generator names for other eras. One field-backed slice at a time with
@@ -21,6 +21,11 @@ Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliabi
 [per-era report](../../research/generic-parser-era-report-399.md),
 [cross-build collection](../cross-build-399/README.md),
 [corpus manifest](../../../fixtures/parser-corpus/manifest.md).
+
+The companion [controlled fixture preregistration](arrangement-duration-fixture-preregistration.md)
+turns the first-profile multi-arrangement, audio, tempo and meter cases into
+four Gui-owned exact-approval slots. It does not approve fixture bytes or
+authorize implementation.
 
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a

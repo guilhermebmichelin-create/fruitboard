@@ -8,6 +8,11 @@ below are owned by the [manifest](../../../fixtures/parser-corpus/manifest.md)
 and the frozen expectation files; this plan only records their candidacy
 for slice 4. No expectation is rewritten here.
 
+For the four new first-profile GUI cases, see the [controlled fixture
+preregistration](arrangement-duration-fixture-preregistration.md). Its slots
+do not replace the existing-corpus controls below, and no fixture is approved
+or implementation authorized by that document.
+
 ## Preregistered candidate fixtures (existing corpus, unchanged)
 
 No existing file has GUI-registered multi-arrangement, audio-clip,
