@@ -870,7 +870,7 @@ describe("ScanRootsManager", () => {
     );
   });
 
-  it("allows revoking a saved grant while explaining unavailable playback", async () => {
+  it("allows revoking a saved grant while explaining disabled playback", async () => {
     const user = userEvent.setup();
     const platform = createFakePlatform();
     const root = await platform.addScanRoot("Projects", "C:\\Music\\Projects");
@@ -885,7 +885,7 @@ describe("ScanRootsManager", () => {
     renderManager(platform);
     expect(
       await screen.findByText(
-        "audio playback is unavailable in this version of Fruitboard.",
+        "audio playback is disabled in this build. a version with playback enabled is required to change this setting.",
       ),
     ).toBeTruthy();
     const toggle = screen.getByRole("checkbox", {
@@ -912,6 +912,32 @@ describe("ScanRootsManager", () => {
     // Granting anew stays unavailable in this build.
     expect(toggle).toHaveProperty("checked", false);
     expect(toggle).toHaveProperty("disabled", true);
+  });
+
+  it("explains why new folder playback grants are disabled in this build", async () => {
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    vi.spyOn(platform, "getAppHealth").mockResolvedValue({
+      status: "ok",
+      runtime: "desktop",
+      version: "test",
+      mediaPlaybackAvailable: false,
+    });
+    renderManager(platform);
+
+    expect(
+      await screen.findByText(
+        "audio playback is disabled in this build. a version with playback enabled is required to change this setting.",
+      ),
+    ).toBeTruthy();
+    const toggle = screen.getByRole("checkbox", {
+      name: "Projects audio playback allowed",
+    });
+    expect(toggle).toHaveProperty("checked", false);
+    expect(toggle).toHaveProperty("disabled", true);
+    expect(toggle.getAttribute("aria-describedby")).toBe(
+      "playback-availability",
+    );
   });
 
   it("retries an unknown capability without changing a grant", async () => {

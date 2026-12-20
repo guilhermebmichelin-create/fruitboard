@@ -396,7 +396,7 @@ export function ScanRootsManager({
         {loadState.roots.length > 0 && playback !== "available" && (
           <div id="playback-availability" className="preference-hint">
             {playback === "unavailable"
-              ? "audio playback is unavailable in this version of Fruitboard."
+              ? "audio playback is disabled in this build. a version with playback enabled is required to change this setting."
               : playback === "loading"
                 ? "checking audio playback availability..."
                 : "audio playback availability could not be checked."}
