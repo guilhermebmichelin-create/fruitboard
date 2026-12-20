@@ -714,6 +714,24 @@ pub fn validate_project_reply_with_policy(
         grammar_build,
         initial.channel_count(),
     )?;
+    if let (
+        SavedAutomationCounts::Extracted {
+            object_count,
+            point_count,
+        },
+        SavedAutomationDetails::Extracted(details),
+    ) = (&automation_counts, &automation_details)
+    {
+        let detail_object_count =
+            u64::try_from(details.len()).map_err(|_| ValidationError::InvalidReply)?;
+        let detail_point_count = details
+            .iter()
+            .try_fold(0_u64, |sum, detail| sum.checked_add(detail.point_count()))
+            .ok_or(ValidationError::InvalidReply)?;
+        if *object_count != detail_object_count || *point_count != detail_point_count {
+            return Err(ValidationError::InvalidReply);
+        }
+    }
     let plugins = if profile_allows("pluginReferences") {
         plugins(
             &raw["pluginReferences"],

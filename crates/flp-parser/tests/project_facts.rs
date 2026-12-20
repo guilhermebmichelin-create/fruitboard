@@ -501,6 +501,63 @@ fn arrangement_uses_maximum_clip_end_and_rejects_inconsistent_estimates() {
 }
 
 #[test]
+fn project_reply_rejects_automation_details_that_disagree_with_totals() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/parser-corpus/FIX-FL2026-AUTO-TWO-OBJECTS.flp");
+    let bytes = fs::read(path).unwrap();
+    let mut value = reply(&bytes);
+    assert_eq!(value["automationCounts"]["value"]["objectCount"], 2);
+    assert_eq!(
+        value["automationDetails"]["value"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // Each field is valid by itself. Together, these details disagree with
+    // the separately declared total of two objects and seven curve points.
+    let first_detail = value["automationDetails"]["value"][0].clone();
+    value["automationDetails"]["value"] = json!([first_detail]);
+    value["automationDetails"]["value"][0]["curve"]["value"]["pointCount"] = json!(3);
+    value["automationCounts"]["value"]["objectCount"] = json!(2);
+    value["automationCounts"]["value"]["pointCount"] = json!(7);
+
+    let channel_count = value["channelCount"]["value"].as_u64().unwrap() as u16;
+    assert!(
+        validate_stored_automation_counts(
+            Some(&value["automationCounts"]),
+            "26.1.0.5530",
+            channel_count,
+        )
+        .is_ok()
+    );
+    assert!(
+        validate_stored_automation_details(
+            Some(&value["automationDetails"]),
+            "26.1.0.5530",
+            channel_count,
+        )
+        .is_ok()
+    );
+
+    let mut capabilities = descriptor();
+    let fields = capabilities["fields"].as_array_mut().unwrap();
+    fields.push(json!("automationCounts"));
+    fields.push(json!("automationDetails"));
+    let capabilities = validate_descriptor(&capabilities).unwrap();
+    assert!(matches!(
+        validate_project_reply(
+            ProtocolReply::Result(value),
+            &capabilities,
+            &context(&bytes),
+            &context(&bytes),
+        ),
+        Err(ValidationError::InvalidReply)
+    ));
+}
+
+#[test]
 fn extended_limits_and_native_freshness_fail_closed() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/parser-corpus/FIX-FL2026-PATTERNS.flp");

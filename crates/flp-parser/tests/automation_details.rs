@@ -139,6 +139,31 @@ fn unqualified_layouts_and_builds_never_emit_partial_details() {
 }
 
 #[test]
+fn unverified_fl2026_build_keeps_details_withheld() {
+    // Keep the genuine FL2026 event layout, but change only its build string
+    // to exercise the era-wide path without claiming compatibility evidence.
+    let mut bytes = fs::read(fixture("FIX-FL2026-AUTOMATION.flp")).unwrap();
+    let verified_build = b"26.1.0.5530";
+    let offset = bytes
+        .windows(verified_build.len())
+        .position(|window| window == verified_build)
+        .expect("fixture saved build");
+    bytes[offset..offset + verified_build.len()].copy_from_slice(b"26.1.1.5547");
+
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["savedVersion"]["value"], "26.1.1.5547");
+    assert_eq!(parsed["buildVerified"], false);
+    assert_eq!(
+        parsed["automationDetails"],
+        json!({
+            "status": "unavailable",
+            "reason": "AUTOMATION_DETAILS_UNVERIFIED_BUILD",
+            "coverage": "stored-native-automation-clips",
+        })
+    );
+}
+
+#[test]
 fn no_corpus_file_claims_a_placement_count() {
     let corpus = fixture("FIX-FL2026-MIN.flp")
         .parent()

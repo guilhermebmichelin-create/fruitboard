@@ -1067,8 +1067,12 @@ fn parse_inner(
     );
     // Computed before channel names are taken below: the stored clip label
     // is the target text, and later fields consume `channel.name`.
+    // This field has an exact-build qualification; the broader FL2026 era
+    // gate used by other summaries is not sufficient here.
+    let automation_details_build_qualified =
+        build_verified && version.as_deref() == Some(automation_details::BUILD);
     let automation_details = automation_details::summary(
-        pattern_layout,
+        automation_details_build_qualified,
         &channels,
         format == 0
             && header_ppq == 96
