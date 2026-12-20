@@ -126,7 +126,18 @@ fn exercise(retain: Option<std::path::PathBuf>) {
     for _ in 0..2 {
         let result = read(request.clone());
         assert_eq!(result["status"], "ok");
+        assert_eq!(result["data"]["state"], "available");
         assert_eq!(result["data"]["snapshotId"], saved.id);
+        assert_eq!(result["data"]["facts"][1]["status"], "extracted");
+        assert_eq!(result["data"]["facts"][2]["status"], "extracted");
+        assert_eq!(
+            result["data"]["facts"][2]["value"],
+            result["data"]["channels"]
+                .as_array()
+                .unwrap()
+                .len()
+                .to_string()
+        );
         assert_eq!(
             result["data"]["patterns"],
             json!({"state":"available","count":3,"items":[
@@ -146,6 +157,7 @@ fn exercise(retain: Option<std::path::PathBuf>) {
     assert_eq!(result["data"]["state"], "no_current");
     assert!(result["data"].get("patterns").is_none());
     let db = database.lock().unwrap();
+    #[cfg(feature = "analysis-jobs")]
     assert!(db.analysis_status(&location.id).unwrap().is_none());
     assert_eq!(
         db.metadata_snapshot(&saved.id)

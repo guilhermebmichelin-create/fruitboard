@@ -8,7 +8,7 @@
     "dev": "tauri dev",
     "frontend:build": "pnpm --filter @fruitboard/client build",
     "frontend:dev": "pnpm --filter @fruitboard/client dev",
-    "package:windows:smoke": "tauri build --ci --no-sign --config src-tauri/tauri.package.conf.json --features scan-console,packaging-smoke --bundles nsis -- --no-default-features",
+    "package:windows:smoke": "tauri build --ci --no-sign --config src-tauri/tauri.package.conf.json --features saved-project-details,scan-console,packaging-smoke --bundles nsis -- --no-default-features",
     "prepare:parser": "node ../../scripts/prepare-parser-sidecar.mjs",
     "prepare:parser:release": "node ../../scripts/prepare-parser-sidecar.mjs --release",
     "package:windows:analysis-smoke": "tauri build --ci --no-sign --config src-tauri/tauri.package.conf.json --features analysis-jobs,packaging-smoke --bundles nsis -- --no-default-features",

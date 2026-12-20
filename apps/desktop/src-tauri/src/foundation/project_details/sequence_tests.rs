@@ -176,6 +176,7 @@ fn approved_note_sequences_reach_details_after_restart_and_disappear_on_root_los
                 .payload_json(),
             Some(original.as_str())
         );
+        #[cfg(feature = "analysis-jobs")]
         assert!(
             database
                 .lock()

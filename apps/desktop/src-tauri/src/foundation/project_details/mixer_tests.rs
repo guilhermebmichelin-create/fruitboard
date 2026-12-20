@@ -152,6 +152,7 @@ fn approved_mixer_records_survive_publication_refresh_restart_and_root_revocatio
                 .payload_json(),
             Some(stored.as_str())
         );
+        #[cfg(feature = "analysis-jobs")]
         assert!(
             database
                 .lock()

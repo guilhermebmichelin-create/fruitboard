@@ -9,9 +9,12 @@ publish = false
 [features]
 default = ["scan-console", "analysis-jobs"]
 packaging-smoke = ["dep:tauri-plugin-shell"]
+# Read-only projection of saved parser snapshots. Independent of analysis jobs
+# so packaging smoke builds can display details retained in the local database.
+saved-project-details = ["scan-console"]
 # Background parser composition. Independent of packaging-smoke: the installed
 # analysis smoke lane explicitly enables both features.
-analysis-jobs = ["scan-console", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
+analysis-jobs = ["saved-project-details", "dep:fruitboard-analysis-execution", "dep:fruitboard-sample-presence", "fruitboard-storage/analysis-jobs"]
 # Phase 7 metadata-only export enumeration commands. Default builds expose the
 # commands as fixed unavailable/disabled envelopes without enabling the desktop
 # traversal wiring; storage still links the validation crate transitively.
