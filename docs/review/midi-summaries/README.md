@@ -20,6 +20,10 @@ Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliabi
 [parser crate](../../../crates/flp-parser/README.md),
 [corpus manifest](../../../fixtures/parser-corpus/manifest.md).
 
+The companion [controlled fixture preregistration](controller-fixture-preregistration.md)
+turns the first-profile fixture gate into six Gui-owned, exact-approval slots.
+It does not approve fixture bytes or authorize implementation.
+
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a
 separate later step and are explicitly out of scope here. No FLP bytes are

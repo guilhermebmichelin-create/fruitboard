@@ -8,6 +8,11 @@ owned by the [manifest](../../../fixtures/parser-corpus/manifest.md) and the
 frozen expectation files; this plan only records their candidacy for slice 2.
 No expectation is rewritten here.
 
+For the owner-created first-profile cases, see the [controlled fixture
+preregistration](controller-fixture-preregistration.md). Its six requested
+slots do not replace the existing-corpus roles or the later build/era
+expansion matrix below.
+
 ## Preregistered candidate fixtures (existing corpus, unchanged)
 
 No existing file has GUI-registered MIDI-controller observations, so none
