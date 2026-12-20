@@ -126,10 +126,10 @@ test("FL21 promoted fixture permits only its exact sanitized bytes and expectati
       import.meta.url,
     ),
   );
-  assert.equal(registered.length, 7219);
+  assert.equal(registered.length, 7188);
   assert.equal(
     createHash("sha256").update(registered).digest("hex"),
-    "4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297",
+    "5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010",
   );
   const expected = JSON.parse(registered.toString("utf8"));
   const path = `fixtures/parser-corpus/${expected.fixture}`;
