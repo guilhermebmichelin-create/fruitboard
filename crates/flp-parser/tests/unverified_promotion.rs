@@ -106,7 +106,7 @@ fn descriptor() -> Value {
         "sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs",
         "pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
         "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences",
-        "mixerInsertCount","mixerInsertNames","automationCounts"],
+        "mixerInsertCount","mixerInsertNames","automationCounts","automationDetails"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,
         "maxPatterns":1024,"maxPlaylistClips":1024,
         "maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
@@ -257,6 +257,56 @@ fn flag_on_promotes_cb26_cases_with_warning_and_partial_provenance() {
             "CB26-{id}"
         );
     }
+}
+
+#[test]
+fn unverified_fl2026_automation_details_are_withheld_and_never_extracted() {
+    // The bytes use the genuine corpus fixture's layout but carry a different
+    // FL2026 savedVersion. This exercises the complete parser reply validator;
+    // the representative build must not qualify automationDetails.
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/parser-corpus/FIX-FL2026-AUTOMATION.flp");
+    let verified_bytes = std::fs::read(&fixture).unwrap();
+    let mut unverified_bytes = verified_bytes.clone();
+    let verified_build = b"26.1.0.5530";
+    let offset = unverified_bytes
+        .windows(verified_build.len())
+        .position(|window| window == verified_build)
+        .expect("fixture saved build");
+    unverified_bytes[offset..offset + verified_build.len()].copy_from_slice(b"26.1.1.5547");
+
+    let mut withheld_reply = reply(&unverified_bytes);
+    assert_eq!(withheld_reply["savedVersion"]["value"], "26.1.1.5547");
+    assert_eq!(
+        withheld_reply["automationDetails"]["reason"],
+        "AUTOMATION_DETAILS_UNVERIFIED_BUILD"
+    );
+    let accepted = validate_with(
+        withheld_reply.clone(),
+        &unverified_bytes,
+        UnverifiedBuildPolicy::PromotePartial,
+    )
+    .expect("withheld details for the unverified saved build should validate");
+    let ValidatedProjectReply::Metadata(metadata) = accepted else {
+        panic!("expected partial project metadata");
+    };
+    assert_eq!(
+        metadata.automation_details(),
+        &SavedAutomationDetails::UnverifiedBuild
+    );
+
+    // An exact-build parser result forged into that same reply must be refused
+    // even though FL2026 uses 26.1.0.5530 as its structural representative.
+    withheld_reply["automationDetails"] = parse_bytes(&verified_bytes)["automationDetails"].clone();
+    assert_eq!(withheld_reply["automationDetails"]["status"], "extracted");
+    assert!(matches!(
+        validate_with(
+            withheld_reply,
+            &unverified_bytes,
+            UnverifiedBuildPolicy::PromotePartial,
+        ),
+        Err(ValidationError::InvalidReply)
+    ));
 }
 
 #[test]

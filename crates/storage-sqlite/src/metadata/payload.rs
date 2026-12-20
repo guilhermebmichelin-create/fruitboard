@@ -209,6 +209,9 @@ pub(super) fn encode(metadata: &ValidatedProjectMetadata) -> Result<String> {
     if let Some(counts) = automation_counts(metadata.automation_counts()) {
         value["automationCounts"] = counts;
     }
+    if let Some(details) = automation_details(metadata.automation_details()) {
+        value["automationDetails"] = details;
+    }
     let mut writer = BoundedJson(Vec::new());
     serde_json::to_writer(&mut writer, &value).map_err(|_| StorageError::InvalidSchema)?;
     String::from_utf8(writer.0).map_err(|_| StorageError::InvalidSchema)
@@ -232,6 +235,60 @@ fn automation_counts(value: SavedAutomationCounts) -> Option<Value> {
     })
 }
 
+fn automation_details(value: &SavedAutomationDetails) -> Option<Value> {
+    let coverage = "stored-native-automation-clips";
+    Some(match value {
+        SavedAutomationDetails::NotAdvertised => return None,
+        SavedAutomationDetails::UnverifiedBuild => {
+            json!({"status":"unavailable","reason":"AUTOMATION_DETAILS_UNVERIFIED_BUILD","coverage":coverage})
+        }
+        SavedAutomationDetails::UnverifiedLayout => {
+            json!({"status":"unavailable","reason":"AUTOMATION_DETAILS_UNVERIFIED_LAYOUT","coverage":coverage})
+        }
+        SavedAutomationDetails::Extracted(items) => {
+            let items: Vec<Value> = items
+                .iter()
+                .map(|item| {
+                    json!({
+                        "clipIndex": item.clip_index(),
+                        "target": match item.target() {
+                            SavedAutomationTarget::Extracted(name) => {
+                                json!({"status":"extracted","value":name})
+                            }
+                            SavedAutomationTarget::Unavailable => {
+                                json!({"status":"unavailable","reason":"AUTOMATION_TARGET_NOT_STORED"})
+                            }
+                        },
+                        "targetBinding": {"status":"unsupported","reason":"AUTOMATION_TARGET_BINDING_UNVERIFIED"},
+                        "curve": {"status":"extracted","value":{"pointCount":item.point_count()}},
+                        "placements": {"status":"unsupported","reason":"AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED"},
+                    })
+                })
+                .collect();
+            json!({"status":"extracted","coverage":coverage,"value":items})
+        }
+    })
+}
+
+pub(super) fn validate_automation_details(value: &Value) -> Result<()> {
+    let Some(details) = value.get("automationDetails") else {
+        return Ok(());
+    };
+    // The automationDetails contract is tied to one exact saved build. The
+    // provenance profileBuild is only an era representative and cannot
+    // authorize extracted details for a different savedVersion.
+    let build = value["savedVersion"]
+        .as_str()
+        .ok_or(StorageError::InvalidSchema)?;
+    let channels = value["channelCount"]
+        .as_u64()
+        .and_then(|n| u16::try_from(n).ok())
+        .ok_or(StorageError::InvalidSchema)?;
+    validate_stored_automation_details(Some(details), build, channels)
+        .map_err(|_| StorageError::InvalidSchema)?;
+    Ok(())
+}
+
 pub(super) fn validate_automation_counts(value: &Value) -> Result<()> {
     let Some(counts) = value.get("automationCounts") else {
         return Ok(());
@@ -243,6 +300,41 @@ pub(super) fn validate_automation_counts(value: &Value) -> Result<()> {
         .ok_or(StorageError::InvalidSchema)?;
     validate_stored_automation_counts(Some(counts), build, channels)
         .map_err(|_| StorageError::InvalidSchema)?;
+    Ok(())
+}
+
+pub(super) fn validate_automation_totals(value: &Value) -> Result<()> {
+    let (Some(counts), Some(details)) = (
+        value.get("automationCounts"),
+        value.get("automationDetails"),
+    ) else {
+        return Ok(());
+    };
+    if counts["status"] != "extracted" || details["status"] != "extracted" {
+        return Ok(());
+    }
+
+    let count_value = &counts["value"];
+    let object_count = count_value["objectCount"]
+        .as_u64()
+        .ok_or(StorageError::InvalidSchema)?;
+    let point_count = count_value["pointCount"]
+        .as_u64()
+        .ok_or(StorageError::InvalidSchema)?;
+    let items = details["value"]
+        .as_array()
+        .ok_or(StorageError::InvalidSchema)?;
+    let detail_object_count =
+        u64::try_from(items.len()).map_err(|_| StorageError::InvalidSchema)?;
+    let detail_point_count = items
+        .iter()
+        .try_fold(0_u64, |sum, detail| {
+            sum.checked_add(detail["curve"]["value"]["pointCount"].as_u64()?)
+        })
+        .ok_or(StorageError::InvalidSchema)?;
+    if object_count != detail_object_count || point_count != detail_point_count {
+        return Err(StorageError::InvalidSchema);
+    }
     Ok(())
 }
 
@@ -348,6 +440,7 @@ pub(super) fn validate_promoted_profile_scope(value: &Value) -> Result<()> {
         "playlistPatternSpanBars",
         "playlistPatternNominalSeconds",
         "automationCounts",
+        "automationDetails",
         "pluginReferences",
         "diagnostics",
     ];
@@ -392,7 +485,11 @@ fn valueless_status(value: &Value) -> bool {
                 "status" | "reason" => true,
                 "coverage" => matches!(
                     field.as_str(),
-                    Some("explicit-saved-mixer-insert-records" | "stored-pattern-note-records")
+                    Some(
+                        "explicit-saved-mixer-insert-records"
+                            | "stored-pattern-note-records"
+                            | "stored-native-automation-clips"
+                    )
                 ),
                 _ => false,
             })
@@ -622,5 +719,62 @@ mod provenance_tests {
         assert!(promotion_profile(&value).is_err());
         value["savedVersion"] = json!("26.1.0.5530");
         assert_eq!(promotion_profile(&value).unwrap(), None);
+    }
+
+    #[test]
+    fn automation_details_projection_validates_and_stays_valueless_when_unqualified() {
+        let detail = json!({
+            "clipIndex": 0,
+            "target": {"status": "extracted", "value": "Sampler - Channel volume"},
+            "targetBinding": {
+                "status": "unsupported",
+                "reason": "AUTOMATION_TARGET_BINDING_UNVERIFIED"
+            },
+            "curve": {"status": "extracted", "value": {"pointCount": 3}},
+            "placements": {
+                "status": "unsupported",
+                "reason": "AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED"
+            },
+        });
+        let mut value = json!({
+            "savedVersion": "26.1.0.5530",
+            "channelCount": 2,
+            "automationDetails": {
+                "status": "extracted",
+                "coverage": "stored-native-automation-clips",
+                "value": [detail],
+            },
+        });
+        validate_automation_details(&value).unwrap();
+        value["automationDetails"]["value"][0]["placements"] =
+            json!({"status": "extracted", "value": 1});
+        assert!(validate_automation_details(&value).is_err());
+
+        // A promoted FL21 row may carry only the valueless placeholder for
+        // this unqualified field, never saved detail data.
+        let promoted = json!({
+            "savedVersion": "21.2.2.3914",
+            "provenance": {
+                "state": "promoted-profile",
+                "contract": "era-profile-promotion-v1",
+                "profileId": "FL21",
+                "profileVersion": 1,
+                "savedEra": "FL21_TO_23",
+                "profileBuild": "21.2.2.3914"
+            },
+            "automationDetails": {
+                "status": "unsupported",
+                "reason": "FIELD_NOT_IN_PROFILE",
+                "coverage": "stored-native-automation-clips",
+            },
+        });
+        validate_promoted_profile_scope(&promoted).unwrap();
+        let mut forged = promoted.clone();
+        forged["automationDetails"] = json!({
+            "status": "extracted",
+            "coverage": "stored-native-automation-clips",
+            "value": [],
+        });
+        assert!(validate_promoted_profile_scope(&forged).is_err());
     }
 }

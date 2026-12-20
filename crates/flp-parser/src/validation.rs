@@ -13,6 +13,11 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 mod automation_counts;
 pub use automation_counts::{SavedAutomationCounts, validate_stored_automation_counts};
+mod automation_details;
+pub use automation_details::{
+    SavedAutomationDetail, SavedAutomationDetails, SavedAutomationTarget,
+    validate_stored_automation_details,
+};
 mod project_facts;
 pub use project_facts::*;
 mod channel_generators;
@@ -61,6 +66,7 @@ pub struct ParserCapabilities {
     sequence_limits: Option<note_sequences::NoteSequenceLimits>,
     mixer_limits: Option<(usize, usize)>,
     automation_counts: bool,
+    automation_details: bool,
     promoted_profiles: Vec<PromotedProfile>,
 }
 
@@ -179,6 +185,7 @@ pub fn validate_descriptor(value: &Value) -> Result<ParserCapabilities, Validati
         sequence_limits,
         mixer_limits,
         automation_counts: names.contains("automationCounts"),
+        automation_details: names.contains("automationDetails"),
         project_facts: project_facts::FIELDS
             .iter()
             .all(|field| names.contains(field)),

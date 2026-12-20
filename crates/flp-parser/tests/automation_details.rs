@@ -1,0 +1,317 @@
+use fruitboard_flp_parser::parse_bytes;
+use fruitboard_flp_parser::validation::{
+    SavedAutomationDetails, SavedAutomationTarget, ValidationError,
+    validate_stored_automation_details,
+};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::PathBuf;
+
+const PLAIN: &str = "Sampler - Channel volume";
+const SECOND: &str = "Sampler - Channel volume #2";
+const UNSUPPORTED_PLACEMENTS: &str = "AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED";
+
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/parser-corpus")
+        .join(name)
+}
+
+fn detail(clip_index: u64, target: &str, point_count: u64) -> Value {
+    json!({
+        "clipIndex": clip_index,
+        "target": {"status": "extracted", "value": target},
+        "targetBinding": {
+            "status": "unsupported",
+            "reason": "AUTOMATION_TARGET_BINDING_UNVERIFIED"
+        },
+        "curve": {"status": "extracted", "value": {"pointCount": point_count}},
+        "placements": {"status": "unsupported", "reason": UNSUPPORTED_PLACEMENTS},
+    })
+}
+
+fn extracted(items: Vec<Value>) -> Value {
+    json!({
+        "status": "extracted",
+        "coverage": "stored-native-automation-clips",
+        "value": items,
+    })
+}
+
+fn parse(name: &str) -> Value {
+    let bytes = fs::read(fixture(name)).unwrap();
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(fs::read(fixture(name)).unwrap(), bytes, "{name} mutated");
+    parsed
+}
+
+/// GUI expectations come from the frozen approval JSONs (F11/F23,
+/// automation-differential F39-F42, automation-objects F43-F45,
+/// automation-enumeration F46-F48). Fixture bytes are never rewritten here.
+#[test]
+fn approved_corpus_details_match_frozen_gui_expectations() {
+    let cases: Vec<(&str, Value)> = vec![
+        ("FIX-FL2026-MIN.flp", extracted(vec![])),
+        ("FIX-FL2026-AUTO-REMOVED.flp", extracted(vec![])),
+        (
+            "FIX-FL2026-AUTOMATION.flp",
+            extracted(vec![detail(0, PLAIN, 3)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-2POINT.flp",
+            extracted(vec![detail(0, PLAIN, 2)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-4POINT.flp",
+            extracted(vec![detail(0, PLAIN, 4)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-REPEATED.flp",
+            extracted(vec![detail(0, PLAIN, 3)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-UNPLACED.flp",
+            extracted(vec![detail(0, PLAIN, 3)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-MOVED.flp",
+            extracted(vec![detail(0, PLAIN, 3)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-TWO-OBJECTS.flp",
+            extracted(vec![detail(0, PLAIN, 2), detail(1, SECOND, 4)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-1POINT.flp",
+            extracted(vec![detail(0, PLAIN, 1)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-REORDERED.flp",
+            extracted(vec![detail(0, SECOND, 4), detail(1, PLAIN, 2)]),
+        ),
+        (
+            "FIX-FL2026-AUTO-4POINT-ONLY.flp",
+            extracted(vec![detail(0, SECOND, 4)]),
+        ),
+    ];
+    for (name, expected) in cases {
+        let parsed = parse(name);
+        assert_eq!(parsed["savedVersion"]["value"], "26.1.0.5530", "{name}");
+        assert_eq!(parsed["automationDetails"], expected, "{name}");
+        // The detail list and the totals field must agree exactly.
+        let counts = &parsed["automationCounts"];
+        assert_eq!(counts["status"], "extracted", "{name}");
+        let items = expected["value"].as_array().unwrap();
+        assert_eq!(counts["value"]["objectCount"], items.len(), "{name}");
+        let points: u64 = items
+            .iter()
+            .map(|item| item["curve"]["value"]["pointCount"].as_u64().unwrap())
+            .sum();
+        assert_eq!(counts["value"]["pointCount"], points, "{name}");
+    }
+}
+
+#[test]
+fn unqualified_layouts_and_builds_never_emit_partial_details() {
+    for name in [
+        "FIX-FL2026-SAMPLE.flp",
+        "FIX-FL2026-PATTERNS.flp",
+        "FIX-FL2026-MULTISAMPLER.flp",
+    ] {
+        assert_eq!(
+            parse(name)["automationDetails"],
+            json!({
+                "status": "unavailable",
+                "reason": "AUTOMATION_DETAILS_UNVERIFIED_LAYOUT",
+                "coverage": "stored-native-automation-clips",
+            }),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        parse("FIX-FL2025-MIN.flp")["automationDetails"],
+        json!({
+            "status": "unavailable",
+            "reason": "AUTOMATION_DETAILS_UNVERIFIED_BUILD",
+            "coverage": "stored-native-automation-clips",
+        })
+    );
+}
+
+#[test]
+fn unverified_fl2026_build_keeps_details_withheld() {
+    // Keep the genuine FL2026 event layout, but change only its build string
+    // to exercise the era-wide path without claiming compatibility evidence.
+    let mut bytes = fs::read(fixture("FIX-FL2026-AUTOMATION.flp")).unwrap();
+    let verified_build = b"26.1.0.5530";
+    let offset = bytes
+        .windows(verified_build.len())
+        .position(|window| window == verified_build)
+        .expect("fixture saved build");
+    bytes[offset..offset + verified_build.len()].copy_from_slice(b"26.1.1.5547");
+
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["savedVersion"]["value"], "26.1.1.5547");
+    assert_eq!(parsed["buildVerified"], false);
+    assert_eq!(
+        parsed["automationDetails"],
+        json!({
+            "status": "unavailable",
+            "reason": "AUTOMATION_DETAILS_UNVERIFIED_BUILD",
+            "coverage": "stored-native-automation-clips",
+        })
+    );
+}
+
+#[test]
+fn no_corpus_file_claims_a_placement_count() {
+    let corpus = fixture("FIX-FL2026-MIN.flp")
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let mut files: Vec<_> = fs::read_dir(&corpus)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "flp"))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty());
+    for path in files {
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let parsed = parse_bytes(&fs::read(&path).unwrap());
+        let details = parsed["automationDetails"].to_string();
+        assert!(!details.contains("occurrenceCount"), "{name}");
+        assert!(!details.contains("placementCount"), "{name}");
+        if parsed["automationDetails"]["status"] == "extracted" {
+            for item in parsed["automationDetails"]["value"].as_array().unwrap() {
+                assert_eq!(
+                    item["placements"],
+                    json!({"status": "unsupported", "reason": UNSUPPORTED_PLACEMENTS}),
+                    "{name}"
+                );
+            }
+        }
+        if parsed["outcome"] == "failed" {
+            assert_eq!(
+                parsed["automationDetails"],
+                json!({"status": "failed", "reason": parsed["code"]}),
+                "{name}"
+            );
+        }
+    }
+}
+
+fn stored(value: Value) -> Result<SavedAutomationDetails, ValidationError> {
+    validate_stored_automation_details(Some(&value), "26.1.0.5530", 2)
+}
+
+#[test]
+fn native_validation_accepts_only_the_exact_detail_shape() {
+    let good = extracted(vec![detail(0, PLAIN, 3), detail(1, SECOND, 4)]);
+    let validated = stored(good.clone()).unwrap();
+    let SavedAutomationDetails::Extracted(items) = &validated else {
+        panic!("expected extracted details");
+    };
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].clip_index(), 0);
+    assert_eq!(
+        items[1].target(),
+        &SavedAutomationTarget::Extracted(SECOND.to_owned())
+    );
+    assert_eq!(items[1].point_count(), 4);
+
+    let reject = |mut value: Value, mutate: &str| {
+        match mutate {
+            "numeric-placements" => {
+                value["value"][0]["placements"] = json!({"status": "extracted", "value": 1});
+            }
+            "zero-placements" => {
+                value["value"][0]["placements"] = json!(0);
+            }
+            "reordered-index" => value["value"][0]["clipIndex"] = json!(1),
+            "zero-points" => value["value"][0]["curve"]["value"]["pointCount"] = json!(0),
+            "extra-target-key" => value["value"][0]["target"]["channel"] = json!("Sampler"),
+            "binding-claim" => {
+                value["value"][0]["targetBinding"] =
+                    json!({"status": "extracted", "value": "Sampler"});
+            }
+            "missing-coverage" => {
+                value.as_object_mut().unwrap().remove("coverage");
+            }
+            _ => unreachable!(),
+        }
+        assert_eq!(
+            stored(value),
+            Err(ValidationError::InvalidReply),
+            "{mutate}"
+        );
+    };
+    for case in [
+        "numeric-placements",
+        "zero-placements",
+        "reordered-index",
+        "zero-points",
+        "extra-target-key",
+        "binding-claim",
+        "missing-coverage",
+    ] {
+        reject(good.clone(), case);
+    }
+
+    // Absent stored label stays per-object unavailable, never inferred.
+    let mut absent = good.clone();
+    absent["value"][0]["target"] =
+        json!({"status": "unavailable", "reason": "AUTOMATION_TARGET_NOT_STORED"});
+    let validated = stored(absent).unwrap();
+    let SavedAutomationDetails::Extracted(items) = &validated else {
+        panic!("expected extracted details");
+    };
+    assert_eq!(items[0].target(), &SavedAutomationTarget::Unavailable);
+
+    // Empty extracted list requires the one-channel empty-set shape.
+    assert!(matches!(
+        validate_stored_automation_details(
+            Some(&extracted(vec![])),
+            "26.1.0.5530",
+            1,
+        )
+        .unwrap(),
+        SavedAutomationDetails::Extracted(ref items) if items.is_empty()
+    ));
+    assert_eq!(
+        validate_stored_automation_details(Some(&extracted(vec![])), "26.1.0.5530", 2,),
+        Err(ValidationError::InvalidReply)
+    );
+
+    // Whole-field refusals keep their fixed reasons and coverage.
+    assert_eq!(
+        stored(json!({
+            "status": "unavailable",
+            "reason": "AUTOMATION_DETAILS_UNVERIFIED_LAYOUT",
+            "coverage": "stored-native-automation-clips",
+        }))
+        .unwrap(),
+        SavedAutomationDetails::UnverifiedLayout
+    );
+    assert_eq!(
+        validate_stored_automation_details(Some(&good), "25.1.3.4922", 2),
+        Err(ValidationError::InvalidReply)
+    );
+    assert_eq!(
+        validate_stored_automation_details(
+            Some(&json!({
+                "status": "unavailable",
+                "reason": "AUTOMATION_DETAILS_UNVERIFIED_BUILD",
+                "coverage": "stored-native-automation-clips",
+            })),
+            "25.1.3.4922",
+            2,
+        )
+        .unwrap(),
+        SavedAutomationDetails::UnverifiedBuild
+    );
+    assert_eq!(
+        validate_stored_automation_details(None, "26.1.0.5530", 2).unwrap(),
+        SavedAutomationDetails::NotAdvertised
+    );
+}

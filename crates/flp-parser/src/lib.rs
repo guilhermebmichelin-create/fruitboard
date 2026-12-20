@@ -23,6 +23,7 @@ pub fn authorize_source(
         .map_err(|_| SourceAuthorizationError::Unavailable)
 }
 mod automation_counts;
+mod automation_details;
 pub mod era;
 mod mixer_inserts;
 mod pattern_note_sequences;
@@ -92,6 +93,7 @@ pub fn failed(code: &str) -> Value {
         "patternNoteCounts":field("failed",Value::Null,Some(code)),
         "patternNoteSequences":field("failed",Value::Null,Some(code)),
         "automationCounts":field("failed",Value::Null,Some(code)),
+        "automationDetails":field("failed",Value::Null,Some(code)),
         "mixerInsertCount":field("failed",Value::Null,Some(code)),
         "mixerInsertNames":field("failed",Value::Null,Some(code)),
         "playlistPatternClips":field("failed",Value::Null,Some(code)),
@@ -400,6 +402,7 @@ fn unsupported_version(version: &str) -> Value {
         "patternNames":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "patternNoteSequences":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "automationCounts":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
+        "automationDetails":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "playlistPatternClips":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "playlistPatternEndTick":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "playlistPatternNominalSeconds":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
@@ -1062,6 +1065,21 @@ fn parse_inner(
             && !automation_rack_unverified,
         playlist_payload.as_ref().is_some_and(Vec::is_empty) && !multiple_playlist_payloads,
     );
+    // Computed before channel names are taken below: the stored clip label
+    // is the target text, and later fields consume `channel.name`.
+    // This field has an exact-build qualification; the broader FL2026 era
+    // gate used by other summaries is not sufficient here.
+    let automation_details_build_qualified =
+        build_verified && version.as_deref() == Some(automation_details::BUILD);
+    let automation_details = automation_details::summary(
+        automation_details_build_qualified,
+        &channels,
+        format == 0
+            && header_ppq == 96
+            && playlist_payload.is_some()
+            && !automation_rack_unverified,
+        playlist_payload.as_ref().is_some_and(Vec::is_empty) && !multiple_playlist_payloads,
+    );
     let (parsed_project_created_local, parsed_fl_studio_time_spent_ms) = project_info.into_fields();
     let project_created_local = if profile_allows_field(promoted_profile, "projectCreatedLocal") {
         parsed_project_created_local
@@ -1279,6 +1297,7 @@ fn parse_inner(
         "patternNoteCounts":pattern_notes.summary(pattern_layout, &pattern_ids),
         "patternNoteSequences":pattern_note_sequences,
         "automationCounts":automation_counts,
+        "automationDetails":automation_details,
         "mixerInsertCount":mixer_insert_count,
         "mixerInsertNames":mixer_insert_names,
         "patternNames":pattern_names,
