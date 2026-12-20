@@ -1144,6 +1144,38 @@ fn promoted_fl21_does_not_persist_unqualified_project_info_or_plugin_records() {
     assert_eq!(payload["pluginReferences"]["items"], json!([]));
     assert!(!payload.to_string().contains("UNAPPROVED EXTRA PLUGIN"));
     assert!(!payload.to_string().contains("2026-03-31"));
+
+    let mut malformed = payload;
+    malformed["projectCreatedLocal"] =
+        json!({"status":"extracted","value":"2026-03-31T12:00:00.000"});
+    malformed["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    malformed["flStudioTimeSpentMs"] = json!({"status":"extracted","value":3600000});
+    malformed["pluginReferences"]["items"] = json!([{
+        "className":{"status":"extracted","value":"3x Osc"},
+        "name":{"status":"extracted","value":"3x Osc"},
+        "vendor":{"status":"unavailable","reason":"PLUGIN_VENDOR_NOT_STORED"}
+    }]);
+    database
+        .connection
+        .execute_batch(
+            "DROP TRIGGER metadata_snapshot_no_update; PRAGMA ignore_check_constraints = ON;",
+        )
+        .unwrap();
+    database
+        .connection
+        .execute(
+            "UPDATE metadata_snapshot SET payload_json = ?1 WHERE id = ?2",
+            params![malformed.to_string(), header.id],
+        )
+        .unwrap();
+    assert!(matches!(
+        database.metadata_snapshot(&header.id),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert!(matches!(
+        database.current_metadata_snapshot("project"),
+        Err(StorageError::InvalidSchema)
+    ));
 }
 
 #[test]

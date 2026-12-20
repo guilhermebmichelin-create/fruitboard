@@ -371,7 +371,7 @@ describe("typed project details", () => {
     expect(parseProjectDetails(details, identity)).toEqual(details);
   });
 
-  it("accepts an explicitly promoted FL21 profile without experimental badges", () => {
+  it("limits an explicitly promoted FL21 profile to its five approved fields", () => {
     const offered = {
       ...identity,
       state: "available" as const,
@@ -406,9 +406,9 @@ describe("typed project details", () => {
         },
         {
           key: "projectCreatedLocal" as const,
-          status: "unavailable" as const,
-          value: null,
-          explanation: "The project does not store this project information.",
+          status: "extracted" as const,
+          value: "2026-03-31T12:00:00.000",
+          explanation: null,
         },
         {
           key: "filesystemCreatedAtMs" as const,
@@ -418,9 +418,9 @@ describe("typed project details", () => {
         },
         {
           key: "flStudioTimeSpentMs" as const,
-          status: "unavailable" as const,
-          value: null,
-          explanation: "The project does not store this project information.",
+          status: "extracted" as const,
+          value: "3600000",
+          explanation: null,
         },
         {
           key: "playlistPatternEndTick" as const,
@@ -483,8 +483,51 @@ describe("typed project details", () => {
         },
         { position: 2, status: "unavailable" as const, value: null },
       ],
+      pluginReferences: {
+        coverage: "top-level-saved-references" as const,
+        items: [
+          {
+            position: 1,
+            className: { status: "extracted" as const, value: "3x Osc" },
+            name: {
+              status: "extracted" as const,
+              value: "UNAPPROVED FL21 PLUGIN",
+            },
+            vendor: {
+              status: "unavailable" as const,
+              value: null,
+              reason: "PLUGIN_VENDOR_NOT_STORED" as const,
+            },
+          },
+        ],
+      },
     };
-    expect(parseProjectDetails(offered, identity)).toEqual(offered);
+    const displayed = parseProjectDetails(offered, identity);
+    if (displayed.state !== "available") throw new Error("expected available");
+    expect(displayed.facts.map((fact) => fact.key)).toEqual([
+      "savedVersion",
+      "baseTempoBpm",
+      "channelCount",
+    ]);
+    expect(displayed.facts[0]?.value).toBe("21.2.2.3914");
+    expect(displayed.facts[1]?.value).toBe("130");
+    expect(displayed.facts[2]?.value).toBe("2");
+    expect(displayed.channels.map((channel) => channel.name.value)).toEqual([
+      "FIXCH01",
+      null,
+    ]);
+    expect(displayed.sampleReferences?.[0]?.value).toBe(
+      "C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample.wav",
+    );
+    expect(displayed.pluginReferences).toBeUndefined();
+    const displayedText = JSON.stringify(displayed);
+    for (const forbiddenValue of [
+      "2026-03-31T12:00:00.000",
+      "1767312000000",
+      "3600000",
+      "UNAPPROVED FL21 PLUGIN",
+    ])
+      expect(displayedText).not.toContain(forbiddenValue);
     for (const provenance of [
       { ...offered.provenance, contract: "era-profile-promotion-v2" },
       { ...offered.provenance, profileId: "FL20" },

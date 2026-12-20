@@ -282,6 +282,7 @@ impl MetadataSnapshot {
                 return Err(StorageError::InvalidSchema);
             }
             payload::validate_provenance(&value)?;
+            payload::validate_promoted_profile_scope(&value)?;
             payload::validate_sequences(&value)?;
             payload::validate_automation_counts(&value)?;
         }

@@ -387,6 +387,10 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
     // profile build; only the experimental path adds the visible blanket
     // warning and per-field partial/unverified markers.
     let promoted = promotion(&value, version)?;
+    let promoted_profile = match promoted {
+        Some(StoredPromotion::PromotedProfile(profile)) => Some(profile),
+        _ => None,
+    };
     let experimental = matches!(promoted, Some(StoredPromotion::UnverifiedPartial { .. }));
     let build = match promoted {
         Some(StoredPromotion::UnverifiedPartial { profile_build, .. }) => profile_build,
@@ -395,6 +399,15 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
         }
         None => version,
     };
+    if let Some(profile) = promoted_profile {
+        let fields = profile.fields();
+        value.as_object_mut().ok_or(())?.retain(|key, _| {
+            matches!(
+                key.as_str(),
+                "projectionVersion" | "contentSha256" | "provenance"
+            ) || fields.contains(&key.as_str())
+        });
+    }
     let channels = value["channelCount"]
         .as_u64()
         .filter(|v| *v <= 256)
@@ -424,7 +437,17 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
         "playlistPatternSpanBars",
         "playlistPatternNominalSeconds",
     ] {
-        facts.push(scalar(key, &value[key])?);
+        if promoted_profile.is_some_and(|profile| !profile.fields().contains(&key)) {
+            facts.push(Fact {
+                key,
+                status: "unsupported",
+                value: None,
+                explanation: Some("This field is outside the promoted profile's qualified scope."),
+                provenance: None,
+            });
+        } else {
+            facts.push(scalar(key, &value[key])?);
+        }
     }
     if experimental {
         // Experimental promoted snapshots never carry verified markers:
@@ -443,7 +466,13 @@ fn project(payload: &str) -> Result<DisplayProjection, ()> {
         channels as usize,
         experimental,
     )?;
-    let plugin_references = plugins::project(value.get("pluginReferences"), build)?;
+    let plugin_references = if promoted_profile
+        .is_some_and(|profile| !profile.fields().contains(&"pluginReferences"))
+    {
+        None
+    } else {
+        plugins::project(value.get("pluginReferences"), build)?
+    };
     let patterns = patterns::project(value.get("patterns"), build)?;
     let pattern_note_counts = pattern_notes::project(&value, build)?;
     let mixer_inserts = mixer_inserts::project(value.get("mixerInserts"), build)?;
@@ -1105,10 +1134,13 @@ mod tests {
             "sampleReferences":{"status":"unavailable","reason":"SAMPLE_REFERENCE_NOT_STORED","items":[
                 {"status":"extracted","value":"C:\\Users\\Public\\Documents\\FruitboardFixtures\\FL21\\sample.wav"},
                 {"status":"unavailable","reason":"SAMPLE_REFERENCE_NOT_STORED"}]},
-            "projectCreatedLocal":{"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"},
-            "flStudioTimeSpentMs":{"status":"unavailable","reason":"PROJECT_INFO_NOT_STORED"},
+            "projectCreatedLocal":{"status":"extracted","value":"2026-01-02T03:04:05.000"},
+            "flStudioTimeSpentMs":{"status":"extracted","value":3600000},
             "filesystemCreatedAtMs":{"status":"extracted","value":1000},
-            "pluginReferences":{"coverage":"top-level-saved-references","items":[]},
+            "pluginReferences":{"coverage":"top-level-saved-references","items":[
+                {"className":{"status":"extracted","value":"3x Osc"},
+                    "name":{"status":"extracted","value":"3x Osc"},
+                    "vendor":{"status":"unavailable","reason":"PLUGIN_VENDOR_NOT_STORED"}}]},
             "playlistPatternClips":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
             "playlistPatternEndTick":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
             "playlistPatternSpanBars":{"status":"unsupported","reason":"PLAYLIST_CLIPS_UNVERIFIED_BUILD"},
@@ -1146,6 +1178,25 @@ mod tests {
         );
         let facts = serde_json::to_value(facts).unwrap();
         assert_eq!(facts[0]["value"], "21.2.2.3914");
+        assert_eq!(facts[1]["value"], "130");
+        assert_eq!(facts[2]["value"], "2");
+        for key in [
+            "projectCreatedLocal",
+            "filesystemCreatedAtMs",
+            "flStudioTimeSpentMs",
+            "playlistPatternEndTick",
+            "playlistPatternSpanBars",
+            "playlistPatternNominalSeconds",
+        ] {
+            let fact = facts
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|fact| fact["key"] == key)
+                .unwrap();
+            assert_eq!(fact["status"], "unsupported", "{key}");
+            assert!(fact["value"].is_null(), "{key}");
+        }
         assert!(
             facts
                 .as_array()
@@ -1168,27 +1219,24 @@ mod tests {
                 .iter()
                 .all(|item| item.get("provenance").is_none())
         );
-        assert!(plugins.is_some());
+        assert!(plugins.is_none());
         assert_eq!(
             serde_json::to_value(patterns).unwrap(),
-            json!({"state":"unsupported","reason":"unverified_build"})
+            json!({"state":"unsupported","reason":"not_saved"})
         );
         assert_eq!(
             serde_json::to_value(notes).unwrap(),
-            json!({"state":"unsupported","reason":"unverified_build"})
+            json!({"state":"unsupported","reason":"not_saved"})
         );
         assert_eq!(
             serde_json::to_value(mixer).unwrap(),
-            json!({"state":"unsupported","reason":"unverified_build"})
+            json!({"state":"unsupported","reason":"not_saved"})
         );
         assert_eq!(
             serde_json::to_value(sequences).unwrap(),
-            json!({"state":"unsupported","reason":"unverified_build"})
+            json!({"state":"unsupported","reason":"not_saved"})
         );
-        assert_eq!(
-            serde_json::to_value(automation).unwrap(),
-            json!({"state":"unverified_build"})
-        );
+        assert!(automation.is_none());
 
         for (pointer, replacement) in [
             ("/provenance/contract", json!("era-profile-promotion-v2")),

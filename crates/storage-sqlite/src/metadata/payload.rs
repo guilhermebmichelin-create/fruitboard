@@ -315,6 +315,75 @@ pub(super) fn validate_provenance(value: &Value) -> Result<()> {
     promotion_profile(value).map(|_| ())
 }
 
+/// Stored FL21 projections must retain the same five-field scope as parser
+/// validation. The writer records unsupported placeholders for other known
+/// fields, but a corrupted row may never turn one of those fields into saved
+/// data or add an unrecognized payload extension.
+pub(super) fn validate_promoted_profile_scope(value: &Value) -> Result<()> {
+    let invalid = || StorageError::InvalidSchema;
+    if value["provenance"]["state"] != "promoted-profile" {
+        return Ok(());
+    }
+
+    let build = promotion_profile(value)?.ok_or_else(invalid)?;
+    let provenance = &value["provenance"];
+    let profile_id = provenance["profileId"].as_str().ok_or_else(invalid)?;
+    let profile_version = provenance["profileVersion"].as_u64().ok_or_else(invalid)?;
+    let profile = promotion::profile(profile_id, profile_version, build).ok_or_else(invalid)?;
+    let shared_keys = ["projectionVersion", "contentSha256", "provenance"];
+    let known_unqualified_keys = [
+        "channelGeneratorNames",
+        "patterns",
+        "patternNoteCounts",
+        "patternNoteSequences",
+        "mixerInserts",
+        "projectCreatedLocal",
+        "flStudioTimeSpentMs",
+        "filesystemCreatedAtMs",
+        "playlistPatternEndTick",
+        "playlistPatternSpanBars",
+        "playlistPatternNominalSeconds",
+        "automationCounts",
+        "pluginReferences",
+        "diagnostics",
+    ];
+
+    for (key, field) in value.as_object().ok_or_else(invalid)? {
+        if profile.fields().contains(&key.as_str()) || shared_keys.contains(&key.as_str()) {
+            continue;
+        }
+        if !known_unqualified_keys.contains(&key.as_str()) {
+            return Err(invalid());
+        }
+        if key == "pluginReferences" {
+            let object = field.as_object().ok_or_else(invalid)?;
+            let items = field["items"].as_array().ok_or_else(invalid)?;
+            if object.len() != 2
+                || field["coverage"] != "top-level-saved-references"
+                || !items.is_empty()
+            {
+                return Err(invalid());
+            }
+        } else if key != "diagnostics" && contains_qualified_value(field) {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
+fn contains_qualified_value(value: &Value) -> bool {
+    match value {
+        Value::Object(object) => {
+            matches!(
+                object.get("status").and_then(Value::as_str),
+                Some("extracted" | "inferred")
+            ) || object.values().any(contains_qualified_value)
+        }
+        Value::Array(items) => items.iter().any(contains_qualified_value),
+        _ => false,
+    }
+}
+
 fn effective_build(value: &Value) -> Result<&str> {
     if let Some(profile) = promotion_profile(value)? {
         return Ok(profile);

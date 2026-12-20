@@ -344,16 +344,25 @@ export function parseProjectDetails(
       };
     },
   );
+  const fl21Profile = provenance?.state === "promoted-profile";
+  const displayedFacts = fl21Profile
+    ? facts.filter(
+        (fact) =>
+          fact.key === "savedVersion" ||
+          fact.key === "baseTempoBpm" ||
+          fact.key === "channelCount",
+      )
+    : facts;
   const channels = value["channels"];
   const count = Number(
-    facts.find((fact) => fact.key === "channelCount")?.value,
+    displayedFacts.find((fact) => fact.key === "channelCount")?.value,
   );
   const build =
     provenance?.profileBuild ??
-    facts.find((fact) => fact.key === "savedVersion")?.value;
+    displayedFacts.find((fact) => fact.key === "savedVersion")?.value;
   if (!Array.isArray(channels) || channels.length !== count) return fail();
   const pluginReferences =
-    value["pluginReferences"] === undefined
+    fl21Profile || value["pluginReferences"] === undefined
       ? undefined
       : parseProjectPlugins(value["pluginReferences"], build ?? "");
   const pluginNames = new Set(
@@ -367,7 +376,14 @@ export function parseProjectDetails(
     (entry: unknown, index: number): ProjectChannel => {
       if (!record(entry) || entry["position"] !== index + 1) return fail();
       const name = parseChannelDetail(entry["name"], false);
-      const instrument = parseChannelDetail(entry["instrument"], true);
+      const instrument = fl21Profile
+        ? {
+            status: "unsupported" as const,
+            value: null,
+            explanation:
+              "Instrument names are outside this promoted profile's qualified scope.",
+          }
+        : parseChannelDetail(entry["instrument"], true);
       if (
         instrument.status === "extracted" &&
         instrument.value !== "3x Osc" &&
@@ -424,11 +440,11 @@ export function parseProjectDetails(
   )
     return fail();
   const patterns =
-    value["patterns"] === undefined
+    fl21Profile || value["patterns"] === undefined
       ? undefined
       : parseProjectPatterns(value["patterns"], build ?? "");
   const patternNoteCounts =
-    value["patternNoteCounts"] === undefined
+    fl21Profile || value["patternNoteCounts"] === undefined
       ? undefined
       : parseProjectPatternNotes(
           value["patternNoteCounts"],
@@ -436,7 +452,7 @@ export function parseProjectDetails(
           patterns,
         );
   const patternNoteSequences =
-    value["patternNoteSequences"] === undefined
+    fl21Profile || value["patternNoteSequences"] === undefined
       ? undefined
       : parseProjectNoteSequences(
           value["patternNoteSequences"],
@@ -459,11 +475,11 @@ export function parseProjectDetails(
     state,
     snapshotId: value["snapshotId"],
     outcome: value["outcome"] as "complete" | "partial",
-    facts,
+    facts: displayedFacts,
     channels: selectedChannels,
     ...(pluginReferences === undefined ? {} : { pluginReferences }),
     ...(patterns === undefined ? {} : { patterns }),
-    ...(value["mixerInserts"] === undefined
+    ...(fl21Profile || value["mixerInserts"] === undefined
       ? {}
       : {
           mixerInserts: parseProjectMixerInserts(
@@ -471,7 +487,7 @@ export function parseProjectDetails(
             build ?? "",
           ),
         }),
-    ...(value["automationCounts"] === undefined
+    ...(fl21Profile || value["automationCounts"] === undefined
       ? {}
       : {
           automationCounts: parseAutomationCounts(
@@ -493,7 +509,7 @@ export function parseProjectDetails(
     ...(value["analysis"] === undefined
       ? {}
       : { analysis: parseProjectAnalysis(value["analysis"]) }),
-    ...(warnings === undefined
+    ...(fl21Profile || warnings === undefined
       ? {}
       : {
           warnings: warnings as ("unverified_events" | "unverified_build")[],
