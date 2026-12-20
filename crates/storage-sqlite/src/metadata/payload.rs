@@ -47,6 +47,7 @@ fn confidence(value: Confidence) -> &'static str {
 }
 fn project_reason(reason: ProjectReason) -> &'static str {
     match reason {
+        ProjectReason::FieldNotInProfile => "FIELD_NOT_IN_PROFILE",
         ProjectReason::ProjectInfoNotStored => "PROJECT_INFO_NOT_STORED",
         ProjectReason::ProjectInfoLayoutUnsupported => "PROJECT_INFO_LAYOUT_UNSUPPORTED",
         ProjectReason::MultipleProjectInfoRecords => "MULTIPLE_PROJECT_INFO_RECORDS",

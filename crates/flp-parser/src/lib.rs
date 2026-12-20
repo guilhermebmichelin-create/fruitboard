@@ -108,6 +108,10 @@ pub fn failed(code: &str) -> Value {
     })
 }
 
+fn profile_allows_field(profile: Option<promotion::PromotedProfile>, field: &str) -> bool {
+    profile.is_none_or(|profile| profile.fields().contains(&field))
+}
+
 fn le_u32(bytes: &[u8]) -> u32 {
     u32::from_le_bytes(bytes.try_into().expect("checked four-byte slice"))
 }
@@ -726,7 +730,8 @@ fn parse_inner(
         if pattern_layout {
             mixer_inserts.observe(id, data);
         }
-        if matches!(id, 64 | 65 | 100 | 233 | 236)
+        if profile_allows_field(promoted_profile, "pluginReferences")
+            && matches!(id, 64 | 65 | 100 | 233 | 236)
             && let Err(code) = plugins.boundary()
         {
             if soft {
@@ -741,7 +746,7 @@ fn parse_inner(
         } else if matches!(id, 65 | 98 | 99 | 100 | 233 | 236) {
             plugin_channel_scope = false;
         }
-        if id == 201 {
+        if id == 201 && profile_allows_field(promoted_profile, "pluginReferences") {
             if soft && !text_utf16 {
                 warn(&mut diagnostics, "TEXT_ENCODING_UNVERIFIED");
                 plugin_poison = Some("TEXT_ENCODING_UNVERIFIED");
@@ -763,7 +768,7 @@ fn parse_inner(
                     }
                 }
             }
-        } else if id == 213 {
+        } else if id == 213 && profile_allows_field(promoted_profile, "pluginReferences") {
             let name = plugins.data(data);
             if plugin_channel_scope
                 && let Some(index) = current_channel.and_then(|context| context.resolve(&channels))
@@ -776,7 +781,10 @@ fn parse_inner(
                     *event = GeneratorEvent::Wrapped(name.map(str::to_owned));
                 }
             }
-        } else if id == 237 {
+        } else if id == 237
+            && (profile_allows_field(promoted_profile, "projectCreatedLocal")
+                || profile_allows_field(promoted_profile, "flStudioTimeSpentMs"))
+        {
             project_info.observe(data);
         }
         match id {
@@ -1054,8 +1062,20 @@ fn parse_inner(
             && !automation_rack_unverified,
         playlist_payload.as_ref().is_some_and(Vec::is_empty) && !multiple_playlist_payloads,
     );
-    let (project_created_local, fl_studio_time_spent_ms) = project_info.into_fields();
-    let plugin_references = if let Some(code) = plugin_poison {
+    let (parsed_project_created_local, parsed_fl_studio_time_spent_ms) = project_info.into_fields();
+    let project_created_local = if profile_allows_field(promoted_profile, "projectCreatedLocal") {
+        parsed_project_created_local
+    } else {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    };
+    let fl_studio_time_spent_ms = if profile_allows_field(promoted_profile, "flStudioTimeSpentMs") {
+        parsed_fl_studio_time_spent_ms
+    } else {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    };
+    let plugin_references = if !profile_allows_field(promoted_profile, "pluginReferences") {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    } else if let Some(code) = plugin_poison {
         field("unsupported", Value::Null, Some(code))
     } else {
         match plugins.into_field(|index| {

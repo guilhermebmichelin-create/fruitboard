@@ -188,17 +188,16 @@
       }
     },
     "projectCreatedLocal": {
-      "reason": "PROJECT_INFO_NOT_STORED",
-      "status": "unavailable"
+      "reason": "FIELD_NOT_IN_PROFILE",
+      "status": "unsupported"
     },
     "flStudioTimeSpentMs": {
-      "reason": "PROJECT_INFO_NOT_STORED",
-      "status": "unavailable"
+      "reason": "FIELD_NOT_IN_PROFILE",
+      "status": "unsupported"
     },
     "pluginReferences": {
-      "coverage": "top-level-saved-references",
-      "status": "extracted",
-      "value": []
+      "reason": "FIELD_NOT_IN_PROFILE",
+      "status": "unsupported"
     }
   }
 }

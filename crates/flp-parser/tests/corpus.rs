@@ -594,10 +594,10 @@ fn approved_automation_enumeration_controls_preserve_metadata_and_match_counts()
 #[test]
 fn sanitized_fl21_profile_fixture_matches_frozen_expectations_read_only() {
     let registered = include_bytes!("../../../fixtures/parser-corpus/fl21-3914-expectations.json");
-    assert_eq!(registered.len(), 7219);
+    assert_eq!(registered.len(), 7188);
     assert_eq!(
         fruitboard_flp_parser::sha256_hex(registered),
-        "4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297"
+        "5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010"
     );
     let expected: Value = serde_json::from_slice(registered).unwrap();
     let path = fixture(expected["fixture"].as_str().unwrap());

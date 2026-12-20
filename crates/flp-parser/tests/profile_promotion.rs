@@ -26,6 +26,41 @@ fn reply(bytes: &[u8]) -> Value {
     value
 }
 
+fn event(id: u8, data: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![id];
+    if id >= 192 {
+        let mut size = data.len();
+        loop {
+            let byte = (size & 127) as u8;
+            size >>= 7;
+            bytes.push(byte | if size == 0 { 0 } else { 128 });
+            if size == 0 {
+                break;
+            }
+        }
+    }
+    bytes.extend_from_slice(data);
+    bytes
+}
+
+fn utf16(value: &str) -> Vec<u8> {
+    value
+        .encode_utf16()
+        .chain([0])
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
+
+fn append_events(bytes: &[u8], events: impl IntoIterator<Item = Vec<u8>>) -> Vec<u8> {
+    let mut result = bytes.to_vec();
+    for event in events {
+        result.extend_from_slice(&event);
+    }
+    let data_len = (result.len() - 22) as u32;
+    result[18..22].copy_from_slice(&data_len.to_le_bytes());
+    result
+}
+
 fn descriptor() -> Value {
     let mut value = json!({
         "adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),
@@ -192,21 +227,80 @@ fn promoted_profile_is_default_and_replaces_the_experimental_path() {
         );
         assert!(matches!(
             result.patterns(),
-            SavedPatterns::Unsupported(PatternSupport::UnverifiedBuild)
+            SavedPatterns::Unsupported(PatternSupport::NotAdvertised)
         ));
         assert!(matches!(
             result.channel_generators(),
-            ChannelGenerators::Unsupported(GeneratorReason::UnverifiedBuild)
+            ChannelGenerators::Unsupported(GeneratorReason::NotAdvertised)
         ));
         assert_eq!(
             result.automation_counts(),
-            SavedAutomationCounts::UnverifiedBuild
+            SavedAutomationCounts::NotAdvertised
         );
         assert!(matches!(
             result.arrangement_end_tick(),
-            ProjectField::Unsupported(ProjectReason::PlaylistClipsUnverifiedBuild)
+            ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
         ));
+        assert!(matches!(
+            result.project_created_local(),
+            ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+        ));
+        assert!(matches!(
+            result.fl_studio_time_spent_ms(),
+            ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+        ));
+        assert!(matches!(
+            result.filesystem_created_at_ms(),
+            ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+        ));
+        assert!(result.plugins().is_empty());
     }
+}
+
+#[test]
+fn exact_fl21_profile_drops_constructed_project_info_and_plugin_records() {
+    let base = std::fs::read(fixture()).unwrap();
+    let project_info = [
+        46_112.5_f64.to_le_bytes(),
+        (90.0_f64 / 1440.0).to_le_bytes(),
+    ]
+    .concat();
+    let bytes = append_events(
+        &base,
+        [
+            event(237, &project_info),
+            event(201, &utf16("UNAPPROVED EXTRA PLUGIN")),
+        ],
+    );
+
+    let parsed = parse_bytes(&bytes);
+    for field in [
+        "projectCreatedLocal",
+        "flStudioTimeSpentMs",
+        "pluginReferences",
+    ] {
+        assert_eq!(parsed[field]["status"], "unsupported", "{field}");
+        assert_eq!(parsed[field]["reason"], "FIELD_NOT_IN_PROFILE", "{field}");
+        assert!(parsed[field].get("value").is_none(), "{field}");
+    }
+    assert!(!parsed.to_string().contains("UNAPPROVED EXTRA PLUGIN"));
+    assert!(!parsed.to_string().contains("2026-03-31"));
+
+    // Exercise the native trust boundary even if an older or compromised
+    // parser reply includes the unqualified values.
+    let mut forged = reply(&bytes);
+    forged["projectCreatedLocal"] = json!({"status":"extracted",
+        "value":"2026-03-31T12:00:00.000","timezone":"unspecified-local"});
+    forged["flStudioTimeSpentMs"] = json!({"status":"extracted","value":5_400_000});
+    forged["pluginReferences"] = json!({"status":"extracted","coverage":"top-level-saved-references",
+        "value":[{"className":{"status":"extracted","value":"UNAPPROVED EXTRA PLUGIN"},
+            "name":{"status":"extracted","value":"UNAPPROVED EXTRA PLUGIN"},
+            "vendor":{"status":"unavailable","reason":"PLUGIN_VENDOR_NOT_STORED"}}]});
+    let result = metadata(forged, &bytes, UnverifiedBuildPolicy::Discard);
+    assert!(result.project_created_local().value().is_none());
+    assert!(result.fl_studio_time_spent_ms().value().is_none());
+    assert!(result.filesystem_created_at_ms().value().is_none());
+    assert!(result.plugins().is_empty());
 }
 
 #[test]
