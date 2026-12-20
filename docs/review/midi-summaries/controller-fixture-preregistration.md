@@ -78,7 +78,7 @@ expectation that must be frozen before saving and before byte inspection.
 | `MIDI-PITCH-BEND` | Save exactly one pitch-bend event and no other controller class. | Pitch bend present, count 1; all other classes absent. | The GUI control used, the displayed gesture/readout, and its pattern/channel context if shown. |
 | `MIDI-CHANNEL-PRESSURE` | Save exactly one channel-pressure event and no other controller class. | Channel pressure present, count 1; all other classes absent. | The GUI control used, the displayed gesture/readout, and its pattern/channel context if shown. |
 | `MIDI-PROGRAM-CHANGE` | Save exactly one program-change event and no other controller class. | Program change present, count 1; all other classes absent. | The GUI control used and displayed program/bank selection; values remain opaque to the proposed parser output. |
-| `MIDI-SYSEX` | Save exactly one SysEx blob and no other controller class. | SysEx present, count 1, total byte size equal to the preregistered length; all other classes absent. | The sender and exact intended byte length, registered before creation; SysEx contents remain opaque and private. |
+| `MIDI-SYSEX` | Save exactly one SysEx blob and no other controller class. | SysEx present, count 1, total byte size equal to the preregistered length; all other classes absent. | Register sender and length before creation; use synthetic data only. |
 | `MIDI-EMPTY` | Save a separate same-profile control with no CC, pitch-bend, channel-pressure, program-change, or SysEx event. | The complete recognized set is empty; all five classes may qualify extracted zero only after this gate passes. | Show each relevant GUI event/editor view empty and record the complete set being claimed absent. |
 
 These are requested slot names, not approved corpus filenames. This document
@@ -138,13 +138,17 @@ required slots is currently filled.
    Latin-1 and both UTF-16LE alignments for registration data, non-Public
    home paths, accounts, emails, embedded audio/images, and unexpected
    nonempty sample/note payloads. Record opaque state as not exhaustively
-   decoded.
+   decoded. Keep SysEx payload contents out of the approval packet and
+   expectation file; record only the sender, length, and fixture hash.
 8. Request Gui's written approval of that exact candidate and expectations.
    Only after all six first-profile packets are approved may a focused corpus
    PR add the new FLPs, expectation records, manifest entries, and privacy
    allowlist hashes. That fixture PR must not contain parser or application
-   behavior changes. Raw saves, screenshots, and detailed receipts stay
-   private outside Git and outside disposable compiler caches.
+   behavior changes. Synthetic SysEx payload bytes may be committed only
+   inside the exact sanitized FLP after Gui approves that file and hash; its
+   expectation record contains no payload contents. Raw saves, screenshots,
+   and detailed receipts stay private outside Git and outside disposable
+   compiler caches.
 
 ## Oracle, extraction, and fail-soft boundary
 
@@ -162,9 +166,10 @@ only for the complete recognized empty set in the exact qualified profile.
 Unknown events are skipped only when their checked lengths permit it; an
 invalid length remains a typed failure. One contradictory or ambiguous
 controller scope withholds that scope without discarding unrelated verified
-fields, and no partial count is emitted for the refused scope. SysEx contents
-stay opaque and never enter logs, UI values, sync payloads, or fixture
-expectations.
+fields, and no partial count is emitted for the refused scope. SysEx payload
+contents never appear in parser outputs, logs, sync payloads, or expectation
+files. Synthetic payload bytes may remain inside the exact sanitized FLP
+fixture committed after Gui approves that fixture's bytes and hash.
 
 This preregistration does not authorize era-wide support, controller values,
 channel/pattern binding, tick decoding, plugin-state inspection, or production
