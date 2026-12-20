@@ -16,6 +16,11 @@ fn allow_test_corruption(db: &Database) {
 #[test]
 fn current_and_historical_reads_apply_identical_payload_validation() {
     for sql in [
+        r#"UPDATE metadata_snapshot SET payload_json = '{"savedVersion":"21.2.2.3914",' || substr(payload_json, 2)"#,
+        r#"UPDATE metadata_snapshot SET payload_json = substr(payload_json, 1, length(payload_json)-1) || ',"savedVersion":"21.2.2.3914"}'"#,
+        r#"UPDATE metadata_snapshot SET payload_json = '{"provenance":{"profileId":"FL21"},"provenance":null,' || substr(payload_json, 2)"#,
+        r#"UPDATE metadata_snapshot SET payload_json = '{"provenance":{"profileBuild":"21.2.2.3914","profileBuild":"26.1.0.5530"},' || substr(payload_json, 2)"#,
+        r#"UPDATE metadata_snapshot SET payload_json = '{"extra":[{"profileId":"FL21","profile\u0049d":"FL2026"}],' || substr(payload_json, 2)"#,
         "UPDATE metadata_snapshot SET payload_json = '{'",
         "UPDATE metadata_snapshot SET payload_json = json_set(payload_json, '$.projectionVersion', 2)",
         "UPDATE metadata_snapshot SET payload_json = json_set(payload_json, '$.contentSha256', 'wrong')",

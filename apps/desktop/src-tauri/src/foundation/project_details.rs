@@ -367,10 +367,7 @@ fn promotion(value: &Value, version: &str) -> Result<Option<StoredPromotion>, ()
 
 #[cfg(feature = "analysis-jobs")]
 fn project(payload: &str) -> Result<DisplayProjection, ()> {
-    if payload.len() > fruitboard_storage::MAX_METADATA_JSON_BYTES {
-        return Err(());
-    }
-    let mut value: Value = serde_json::from_str(payload).map_err(|_| ())?;
+    let mut value = fruitboard_storage::decode_metadata_payload(payload).map_err(|_| ())?;
     if value["projectionVersion"] != 1 {
         return Err(());
     }
@@ -1121,6 +1118,32 @@ mod tests {
         );
         assert!(details.get("payloadJson").is_none());
         assert!(!details.to_string().contains("Analysis Fixture"));
+    }
+
+    #[test]
+    #[cfg(feature = "analysis-jobs")]
+    fn ambiguous_saved_facts_are_rejected_before_profile_selection() {
+        let valid = payload().to_string();
+        assert!(project(&valid).is_ok());
+        for raw in [
+            format!(r#"{{"savedVersion":"21.2.2.3914",{}"#, &valid[1..]),
+            format!(
+                r#"{},"savedVersion":"21.2.2.3914"}}"#,
+                &valid[..valid.len() - 1]
+            ),
+            format!(
+                r#"{{"provenance":{{"profileId":"FL21"}},"provenance":null,{}"#,
+                &valid[1..]
+            ),
+            format!(
+                r#"{{"provenance":{{"profileId":"FL21","profileId":"FL2026"}},{}"#,
+                &valid[1..]
+            ),
+        ] {
+            assert!(project(&raw).is_err());
+            assert!(explorer_plugins(&raw).is_err());
+            assert!(saved_sample_values(&raw).is_err());
+        }
     }
 
     #[test]

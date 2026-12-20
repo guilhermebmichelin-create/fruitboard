@@ -36,7 +36,21 @@ fn scoped(key: &str, value: String) -> String {
 }
 
 fn json_field(key: &str, suffix: &str) -> String {
-    format!("json_extract(ms.payload_json, '$.{key}{suffix}')")
+    let path = format!("'$.{key}{suffix}'");
+    let value = format!("json_extract(ms.payload_json, {path})");
+    let kind = format!("json_type(ms.payload_json, {path})");
+    // SQLite maps booleans to integers and oversized JSON integers to REAL.
+    // Check both the JSON token and its SQLite representation before row.get.
+    let valid = match (key, suffix) {
+        ("baseTempoBpm", ".value") => {
+            format!("{kind} IN ('integer', 'real') AND {value} BETWEEN 1 AND 999")
+        }
+        ("projectCreatedLocal", ".value") | (_, ".state" | ".status" | ".count.status") => {
+            format!("{kind} = 'text'")
+        }
+        _ => format!("{kind} = 'integer' AND typeof({value}) = 'integer'"),
+    };
+    format!("CASE WHEN {valid} THEN {value} END")
 }
 
 fn field(key: &str, suffix: &str) -> String {

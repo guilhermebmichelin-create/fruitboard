@@ -19,6 +19,7 @@ mod migrations;
 pub use metadata::{
     MAX_METADATA_JSON_BYTES, MAX_METADATA_PAGE_SIZE, MetadataCursor, MetadataInput,
     MetadataOutcome, MetadataPage, MetadataSnapshot, MetadataSnapshotHeader, MetadataSource,
+    decode_metadata_payload,
 };
 mod board;
 #[cfg(feature = "parser-metadata")]

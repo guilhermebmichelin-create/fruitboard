@@ -5003,6 +5003,10 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
         "fl21-markerless.flp",
         "fl21-mismatched-build.flp",
         "fl21-duplicate-version.flp",
+        "fl21-reverse.flp",
+        "broken.flp",
+        "types.flp",
+        "other-types.flp",
         "other-era.flp",
     ];
     let observations = names.map(|name| staged_observation(name, 100, 5, None));
@@ -5059,6 +5063,23 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
         markerless.to_string(),
         mismatched.to_string(),
         duplicate_version,
+        format!(
+            "{{\"savedVersion\":\"21.2.2.3914\",{}",
+            &other_era.to_string()[1..]
+        ),
+        json!({"savedVersion":"21.2.2.3914","channelCount":"broken",
+            "baseTempoBpm":{"status":"extracted","value":"broken"}})
+        .to_string(),
+        json!({"savedVersion":"21.2.2.3914","channelCount":true,
+            "baseTempoBpm":{"status":false,"value":true},"provenance":{"state":4}})
+        .to_string(),
+        json!({"savedVersion":"26.1.0.5530","channelCount":1.5,
+            "baseTempoBpm":{"status":1,"value":[]},
+            "patterns":{"status":false,"count":false},
+            "mixerInserts":{"count":{"status":4,"value":1.2}},
+            "flStudioTimeSpentMs":{"value":9223372036854775808_u64},
+            "projectCreatedLocal":{"status":"extracted","value":123}})
+        .to_string(),
         other_era.to_string(),
     ]) {
         let location = page
@@ -5094,9 +5115,14 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
             .unwrap();
     }
 
+    let valid = |name: &str| !matches!(name, "broken.flp" | "types.flp" | "other-types.flp");
     let check_compact = |name: &str, facts: &SavedCompactFacts| {
-        assert_eq!(facts.base_tempo_bpm, Some(130.0), "{name}");
-        assert_eq!(facts.channel_count, Some(1), "{name}");
+        assert_eq!(facts.base_tempo_bpm, valid(name).then_some(130.0), "{name}");
+        assert_eq!(facts.channel_count, valid(name).then_some(1), "{name}");
+        if name.ends_with("types.flp") {
+            assert_eq!(facts.base_tempo_status, None);
+            assert_eq!(facts.provenance_state, None);
+        }
         let other_era = name == "other-era.flp";
         assert_eq!(facts.pattern_count, other_era.then_some(7), "{name}");
         assert_eq!(
@@ -5113,7 +5139,7 @@ fn malformed_fl21_rows_cannot_expose_unqualified_facts_on_board_or_library() {
     };
     let check_board = |entry: &BoardEntry| {
         let name = entry.file_name.as_str();
-        assert_eq!(entry.bpm, Some(130.0), "{name}");
+        assert_eq!(entry.bpm, valid(name).then_some(130.0), "{name}");
         assert_eq!(
             entry.fl_time_ms,
             (name == "other-era.flp").then_some(3600000),
