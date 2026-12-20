@@ -140,7 +140,10 @@ fn unqualified_layouts_and_builds_never_emit_partial_details() {
 
 #[test]
 fn no_corpus_file_claims_a_placement_count() {
-    let corpus = fixture("FIX-FL2026-MIN.flp").parent().unwrap().to_path_buf();
+    let corpus = fixture("FIX-FL2026-MIN.flp")
+        .parent()
+        .unwrap()
+        .to_path_buf();
     let mut files: Vec<_> = fs::read_dir(&corpus)
         .unwrap()
         .map(|entry| entry.unwrap().path())
