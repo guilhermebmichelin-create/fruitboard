@@ -36,9 +36,7 @@ sanitation sizes in section 3 are 26.1-measured and must be re-measured for
       built-in Sampler with File `(none)`, complete eighteen-record mixer
       section (ordinary positions 1–16; Master position 0; Current
       position 17), and no notes/steps, media, external plugins, automation
-      or other unregistered content. Confirm the common eighteen-record
-      section frame on the sanitized target-build bytes; a mismatch blocks
-      the slot.
+      or other unregistered content.
 
 No other 26.x build, PPQ, format or era is covered by this checklist. The
 historical `26.1.0.5530` corpus (including F18–F21) remains historical
@@ -56,7 +54,7 @@ absence claims (what must remain untouched).
 
 | Slot | The one GUI gesture | Write down before saving | Reopen must confirm | Proves only |
 | --- | --- | --- | --- | --- |
-| `MIXER-UNTOUCHED-CONTROL` (first target-build gate, paired with `MIXER-SLOT-POSITIVE`) | Open a fresh F18 copy in FL Studio `26.2.2.5885`; make no project, mixer or other GUI change; save once | Build/executable SHA-256; byte size; raw/sanitized SHA-256; verified registration payload/framing length; confirmed baseline GUI facts | Matching-build and sanitized reopens confirm unchanged facts and hashes; sanitized bytes confirm common eighteen-record section frame | Target-build single/empty baseline and common frame only. Never extracted zero or populated-slot grammar; historical `26.1.0.5530` F18 is not a cross-build substitute |
+| `MIXER-UNTOUCHED-CONTROL` (first target-build gate, paired with `MIXER-SLOT-POSITIVE`) | Open a fresh F18 copy in FL Studio `26.2.2.5885`; make no project, mixer or other GUI change; save once | Build/executable SHA-256; confirmed baseline GUI facts (no-change gesture) | Matching-build reopen confirms unchanged GUI facts and raw hash; sanitized reopen confirms unchanged facts and sanitized hash; read-only inspection confirms common eighteen-record section frame (section 3) | Target-build single/empty baseline and common frame only. Never extracted zero or populated-slot grammar; historical `26.1.0.5530` F18 is not a cross-build substitute |
 | `MIXER-SLOT-POSITIVE` (first populated gate; paired with `MIXER-UNTOUCHED-CONTROL`) | Load one stock built-in effect into one GUI-visible slot on a named ordinary insert; leave other slots untouched | Insert position/name: ____; slot position: ____; stock effect: ____; populated/empty state of the relevant selectors | Effect remains at the registered position | Populated-slot occupancy for that variant, compared only with `MIXER-UNTOUCHED-CONTROL` saved in `26.2.2.5885`. Both sides must pass their gates and confirm the common eighteen-record section frame. Not effect identity, routing, send or nesting; empty slots are not zero |
 | `MIXER-EFFECT-IDENTITY` | Load one stock built-in effect at a registered ordinary insert/slot; do not change preset or parameters | Insert/slot: ____; exact GUI-visible effect name and any GUI-shown class/category text: ____ | Same visible identity and placement | Top-level effect identity as inert text, separate from saved bytes. Independent of the occupancy gate |
 | `MIXER-CHANNEL-ROUTING` | From the F18 one-Sampler baseline, make one explicit channel-to-insert assignment in the GUI | Source channel: ____; destination insert position/name: ____; GUI control used: ____; all displayed routing state: ____ | Same GUI assignment | Nothing until a distinct complete byte rule passes; the existing `FB5530-Mixer.flp` GUI fact ("Sampler routed to Insert 1") is not byte-binding evidence |
@@ -77,7 +75,8 @@ contrast for any field they confound.
    (`MIXER-UNTOUCHED-CONTROL` takes no project or mixer change). Do not play
    the project. Capture the GUI facts before saving and before any
    byte/parser/oracle inspection.
-2. Save once to a private candidate path; record the raw SHA-256.
+2. Save once to a private candidate path; record the raw byte size and
+   SHA-256.
 3. Reopen in the same build without saving or playback. Every registered GUI
    fact and the raw hash must be unchanged, or the candidate is inconclusive.
 4. Sanitize only the exact-build registration event, if present. First verify
@@ -90,10 +89,11 @@ contrast for any field they confound.
 5. Reopen the sanitized candidate without saving or playback; confirm the
    GUI state and unchanged sanitized hash. Only then inspect complete event
    framing read-only, recording structural differences separately from GUI
-   observations. For `MIXER-UNTOUCHED-CONTROL`, verify the common
-   eighteen-record section frame before pairing it with `MIXER-SLOT-POSITIVE`
-   and compare its structure and measurements with historical F18 separately
-   from GUI facts.
+   observations. Verify the common eighteen-record section frame on the
+   sanitized target-build bytes; for `MIXER-UNTOUCHED-CONTROL`, do this
+   before pairing it with `MIXER-SLOT-POSITIVE` and compare its structure and
+   measurements with historical F18 separately from GUI facts. A frame
+   mismatch blocks the slot.
 6. PyFLP-community `2.3.0` and flpkit `0.9.0` are test-time oracles only,
    never ground truth. Any disagreement with GUI expectations is an
    unresolved finding; never edit an expectation to match an oracle.
@@ -103,7 +103,9 @@ contrast for any field they confound.
 Prepare a private `FIXTURE_APPROVAL.md` containing: provisional/final name;
 byte size; raw and sanitized SHA-256; expectation-file hash; exact
 application/executable provenance; F18 baseline hash; source/license; GUI
-evidence; sanitation inventory; oracle findings; and bounded privacy results.
+evidence; sanitation inventory (including the verified `26.2.2.5885`
+registration payload/framing length); oracle findings; and bounded privacy
+results.
 Keep raw saves, screenshots, GUI receipts and the approval packet private —
 outside Git and outside compiler caches.
 

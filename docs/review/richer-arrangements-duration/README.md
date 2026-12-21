@@ -116,10 +116,11 @@ the current arrangement, how audio-clip records are framed, how tempo or
 meter changes are stored, or how track tokens map to normalized track
 numbers. No multi-arrangement, audio-clip, tempo-change, or alternate-meter
 byte has GUI-registered ground truth in the current corpus. A controlled
-per-shape differential (a positive pattern-only multi-arrangement fixture
-plus separate audio, tempo and meter refusal controls) is required before
-any extraction, and rendered seconds stay out of scope until their own gate
-qualifies them.
+per-shape differential (the target-build single-arrangement
+`ARR-SINGLE-CONTROL` baseline, a positive pattern-only multi-arrangement
+fixture, and separate audio, tempo and meter refusal controls) is required
+before any extraction, and rendered seconds stay out of scope until their
+own gate qualifies them.
 
 ### Current span baseline (qualified narrow layout only)
 
@@ -356,10 +357,10 @@ is not a persistent cross-save identity.
 - Preregistered before creation: intended GUI construction, expected
   arrangement count and current arrangement, expected per-arrangement
   pattern placements with bar and beat readouts, the exact audio or tempo
-  or meter gesture for a refusal control (none for the pattern-only positive
-  fixture), and the expected raw endpoints. GUI facts recorded before saving
-  and before any byte inspection; parser or oracle output never sets
-  expectations.
+  or meter gesture for a refusal control (none for `ARR-SINGLE-CONTROL` or
+  the pattern-only positive fixture), and the expected raw endpoints. GUI
+  facts recorded before saving and before any byte inspection; parser or
+  oracle output never sets expectations.
 - Reopened in the matching build without saving or playback with all
   registered facts and hashes unchanged; sanitation removes only the
   narrow registration event and framing measured for that exact saved
@@ -450,7 +451,7 @@ force-adds the named FLPs, updates the manifest and the privacy allowlist,
 and passes privacy review with unchanged existing hashes. Arrangement
 fixtures additionally record the exact arrangement gestures, placement
 readouts, the one audio or tempo or meter input for a refusal control (none
-for the pattern-only positive fixture) and the expected raw endpoints in the
-approval packet. Personal production projects are never CI fixtures
-unless the owner explicitly approves a minimized or sanitized derivative in
-writing.
+for `ARR-SINGLE-CONTROL` or the pattern-only positive fixture) and the
+expected raw endpoints in the approval packet. Personal production projects
+are never CI fixtures unless the owner explicitly approves a minimized or
+sanitized derivative in writing.
