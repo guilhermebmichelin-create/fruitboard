@@ -656,6 +656,9 @@ function ProjectDetailHeader({
         : currentEligibility !== true
           ? "ineligible"
           : null;
+  // Only reserve native disabled for unavailable actions: disabling the focused
+  // button while an open request is pending or the version picker is open would
+  // drop keyboard focus. aria-disabled and the submitOpen guard block repeats.
   const openDisabled =
     openDisabledReason !== null ||
     currentOpenState.kind === "pending" ||
@@ -939,7 +942,7 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--primary"
-          disabled={openDisabled}
+          disabled={openDisabledReason !== null}
           aria-disabled={openDisabled || undefined}
           onClick={() => void submitOpen("flStudio")}
           type="button"
@@ -952,7 +955,7 @@ function ProjectDetailHeader({
             openDisabledReason !== null ? "project-detail-open-hint" : undefined
           }
           className="library-button library-button--secondary"
-          disabled={openDisabled}
+          disabled={openDisabledReason !== null}
           aria-disabled={openDisabled || undefined}
           onClick={() => void submitOpen("containingFolder")}
           type="button"
