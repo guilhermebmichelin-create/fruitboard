@@ -1127,3 +1127,286 @@ fn report_contains_only_fixed_outcomes_and_correlation_without_saved_paths() {
     ));
     assert!(port.calls.is_empty());
 }
+
+#[test]
+fn absolute_arabic_letter_mark_is_rejected_before_any_candidate_query() {
+    for value in [
+        "C:\\Projects\\bad\u{061c}name\\Kick.wav",
+        "C:\\Projects\\bad\u{061c}\\..\\Kick.wav",
+    ] {
+        let mut port = Port::default();
+        let report = run(&input(&[Some(value)]), &mut port).unwrap();
+        assert_eq!(
+            outcomes(&report),
+            vec![unchecked(UncheckedReason::UnsupportedPathSyntax)],
+            "{value:?}"
+        );
+        assert_eq!(candidate_calls(&port), 0, "{value:?}");
+    }
+}
+
+#[test]
+fn malformed_captured_root_and_source_are_unavailable_before_execution() {
+    let reject = |root: &str, source: &str, expected: UncheckedReason| {
+        let result = CapturedInput::new(
+            context(),
+            root,
+            source,
+            fence(),
+            Some(vec![Some(r"C:\Projects\Kick.wav".into())]),
+        );
+        assert!(
+            matches!(result, Err(RequestFailure::Unavailable(actual)) if actual == expected),
+            "root={root:?} source={source:?} expected={expected:?}"
+        );
+    };
+    reject(
+        "Projects",
+        r"C:\Projects\song.flp",
+        UncheckedReason::RelativeReference,
+    );
+    reject(
+        r"C:\Projects",
+        "song.flp",
+        UncheckedReason::RelativeReference,
+    );
+    reject(
+        r"C:\Projects\..\Projects",
+        r"C:\Projects\song.flp",
+        UncheckedReason::UnsupportedPathSyntax,
+    );
+    reject(
+        r"C:\Projects",
+        "C:\\Projects\\bad\u{061c}source.flp",
+        UncheckedReason::UnsupportedPathSyntax,
+    );
+    reject(
+        r"C:\%ROOT%",
+        r"C:\Projects\song.flp",
+        UncheckedReason::UnresolvedPlaceholder,
+    );
+    reject(
+        "",
+        r"C:\Projects\song.flp",
+        UncheckedReason::UnsupportedPathSyntax,
+    );
+    let over_long = format!(r"C:\{}", "a".repeat(4093));
+    reject(
+        &over_long,
+        r"C:\Projects\song.flp",
+        UncheckedReason::LimitReached,
+    );
+    reject(r"C:\Projects", &over_long, UncheckedReason::LimitReached);
+}
+
+#[test]
+fn reference_limits_are_inclusive_and_aggregate_counts_utf8_bytes() {
+    let capture = |values: Vec<Option<String>>| {
+        CapturedInput::new(
+            context(),
+            r"C:\Projects",
+            r"C:\Projects\song.flp",
+            fence(),
+            Some(values),
+        )
+    };
+    let max_cjk = "\u{4e00}".repeat(MAX_REFERENCE_UTF16);
+    assert_eq!(max_cjk.len(), MAX_REFERENCE_BYTES);
+    assert!(capture(vec![Some(max_cjk.clone())]).is_ok());
+    assert!(matches!(
+        capture(vec![Some("\u{4e00}".repeat(MAX_REFERENCE_UTF16 + 1))]),
+        Err(RequestFailure::InvalidInput)
+    ));
+
+    let max_path = format!(r"C:\{}", "\u{4e00}".repeat(MAX_REFERENCE_UTF16 - 3));
+    assert_eq!(max_path.encode_utf16().count(), MAX_REFERENCE_UTF16);
+    assert_eq!(
+        AbsolutePath::parse(&max_path).unwrap().components().len(),
+        1
+    );
+    let over_path = format!(r"C:\{}", "\u{4e00}".repeat(MAX_REFERENCE_UTF16 - 2));
+    assert_eq!(over_path.encode_utf16().count(), MAX_REFERENCE_UTF16 + 1);
+    assert!(matches!(
+        AbsolutePath::parse(&over_path),
+        Err(UncheckedReason::LimitReached)
+    ));
+
+    let mut exact = vec![Some(max_cjk.clone()); 21];
+    let remainder = MAX_REFERENCE_TOTAL_BYTES - 21 * MAX_REFERENCE_BYTES;
+    let cjk_count = remainder / 3;
+    let tail = format!(
+        "{}{}",
+        "\u{4e00}".repeat(cjk_count),
+        "x".repeat(remainder - cjk_count * 3)
+    );
+    assert_eq!(tail.len(), remainder);
+    assert!(tail.encode_utf16().count() <= MAX_REFERENCE_UTF16);
+    exact.push(Some(tail));
+    assert_eq!(
+        exact.iter().flatten().map(String::len).sum::<usize>(),
+        MAX_REFERENCE_TOTAL_BYTES
+    );
+    assert!(capture(exact.clone()).is_ok());
+    exact.push(Some("x".into()));
+    assert!(matches!(capture(exact), Err(RequestFailure::InvalidInput)));
+}
+
+#[test]
+fn item_level_observation_errors_do_not_abort_later_channels() {
+    let mut port = Port::default();
+    port.nodes.insert(
+        "denied.wav".into(),
+        Node::Error(PortError::Unchecked(UncheckedReason::AccessDenied)),
+    );
+    port.nodes.insert(
+        "unknown.wav".into(),
+        Node::Error(PortError::Unchecked(UncheckedReason::UnqualifiedFilesystem)),
+    );
+    port.nodes.insert("ok.wav".into(), Node::File);
+    let report = run(
+        &input(&[
+            Some(r"C:\Projects\denied.wav"),
+            Some(r"C:\Projects\unknown.wav"),
+            None,
+            Some(r"C:\Projects\ok.wav"),
+        ]),
+        &mut port,
+    )
+    .unwrap();
+    assert_eq!(
+        outcomes(&report),
+        vec![
+            unchecked(UncheckedReason::AccessDenied),
+            unchecked(UncheckedReason::UnqualifiedFilesystem),
+            Outcome::NoSavedReference,
+            Outcome::Present,
+        ]
+    );
+    assert_eq!(
+        child_calls(&port),
+        vec!["child:denied.wav", "child:unknown.wav", "child:ok.wav"]
+    );
+    assert_eq!(port.calls.last().unwrap(), "revalidate");
+    let encoded = String::from_utf8(report.to_json().unwrap()).unwrap();
+    assert!(!encoded.contains("denied.wav"));
+    assert!(!encoded.contains("unknown.wav"));
+}
+
+#[test]
+fn item_level_limit_reached_without_budget_exhaustion_keeps_later_channels_checked() {
+    let mut port = Port::default();
+    port.nodes.insert(
+        "refused.wav".into(),
+        Node::Error(PortError::Unchecked(UncheckedReason::LimitReached)),
+    );
+    port.nodes.insert("ok.wav".into(), Node::File);
+    let over_depth = format!(r"C:\Projects\{}\x.wav", vec!["a"; 63].join("\\"));
+    let report = run(
+        &input(&[
+            Some(r"C:\Projects\refused.wav"),
+            Some(&over_depth),
+            Some(r"C:\Projects\ok.wav"),
+            Some(r"C:\Projects\refused.wav"),
+        ]),
+        &mut port,
+    )
+    .unwrap();
+    assert_eq!(
+        outcomes(&report),
+        vec![
+            unchecked(UncheckedReason::LimitReached),
+            unchecked(UncheckedReason::LimitReached),
+            Outcome::Present,
+            unchecked(UncheckedReason::LimitReached),
+        ]
+    );
+    assert_eq!(
+        child_calls(&port),
+        vec!["child:refused.wav", "child:ok.wav"]
+    );
+    assert_eq!(port.calls.last().unwrap(), "revalidate");
+}
+
+#[test]
+fn maximum_timestamp_is_inclusive_and_invalid_timestamp_precedes_operations() {
+    const MAX_TIMESTAMP: u64 = 253_402_300_799_999;
+    let gate = WorkerGate::default();
+    let mut lease = gate.try_start(Arc::new(Clock::default())).unwrap();
+    let mut port = Port::default();
+    let report = check(&input(&[]), &mut lease, &mut port, MAX_TIMESTAMP).unwrap();
+    assert!(report.channels().is_empty());
+    assert_eq!(
+        port.calls,
+        vec!["qualify".to_owned(), "revalidate".to_owned()]
+    );
+    let value: serde_json::Value = serde_json::from_slice(&report.to_json().unwrap()).unwrap();
+    assert_eq!(
+        value["checked_at_unix_ms"],
+        serde_json::json!(MAX_TIMESTAMP)
+    );
+    drop(lease);
+
+    let mut lease = gate.try_start(Arc::new(Clock::default())).unwrap();
+    let mut port = Port::default();
+    assert!(matches!(
+        check(&input(&[]), &mut lease, &mut port, MAX_TIMESTAMP + 1),
+        Err(RequestFailure::InvalidInput)
+    ));
+    assert!(port.calls.is_empty());
+}
+
+#[test]
+fn broken_and_boundary_monotonic_clocks_fail_closed_at_the_deadline() {
+    let clock = Arc::new(Clock::default());
+    clock.0.store(100, Ordering::SeqCst);
+    let gate = WorkerGate::default();
+    let mut lease = gate.try_start(clock.clone()).unwrap();
+    clock.0.store(99, Ordering::SeqCst);
+    assert_eq!(
+        lease.control().poll_deadline(),
+        Err(RequestFailure::Deadline)
+    );
+    let mut port = Port::default();
+    assert!(matches!(
+        check(
+            &input(&[Some(r"C:\Projects\kick.wav")]),
+            &mut lease,
+            &mut port,
+            0
+        ),
+        Err(RequestFailure::Deadline)
+    ));
+    assert!(port.calls.is_empty());
+    drop(lease);
+
+    clock.0.store(100, Ordering::SeqCst);
+    let lease = gate.try_start(clock.clone()).unwrap();
+    clock.0.store(100 + DEADLINE_MS - 1, Ordering::SeqCst);
+    assert!(lease.control().poll_deadline().is_ok());
+    clock.0.store(100 + DEADLINE_MS, Ordering::SeqCst);
+    assert_eq!(
+        lease.control().poll_deadline(),
+        Err(RequestFailure::Deadline)
+    );
+    drop(lease);
+    clock.0.store(100, Ordering::SeqCst);
+    assert!(gate.try_start(clock).is_ok());
+}
+
+#[test]
+fn context_identifiers_reject_empty_oversized_and_non_identifier_bytes() {
+    let valid = "a".repeat(128);
+    assert!(Context::new(&valid, &valid, &valid, &valid, &valid).is_ok());
+    for invalid in [
+        String::new(),
+        "x".repeat(129),
+        "bad.id".into(),
+        "bad id".into(),
+        "é".into(),
+    ] {
+        assert!(matches!(
+            Context::new(&invalid, "root", "location", "snapshot", "session"),
+            Err(RequestFailure::InvalidInput)
+        ));
+    }
+}

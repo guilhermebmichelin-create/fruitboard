@@ -92,11 +92,7 @@ impl RelativeCandidate {
         if value.len() > MAX_REFERENCE_BYTES || value.encode_utf16().count() > MAX_REFERENCE_UTF16 {
             return Err(LimitReached);
         }
-        if value.is_empty()
-            || value
-                .chars()
-                .any(|character| unsafe_control(character) || character == '\u{061c}')
-        {
+        if value.is_empty() || value.chars().any(unsafe_control) {
             return Err(UnsupportedPathSyntax);
         }
         if value.contains('%') {
@@ -182,7 +178,14 @@ impl RelativeCandidate {
 
 fn unsafe_control(value: char) -> bool {
     value.is_control()
-        || matches!(value, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+        || matches!(
+            value,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
 }
 
 fn reserved(component: &str) -> bool {
