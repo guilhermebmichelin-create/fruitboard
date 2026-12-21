@@ -252,7 +252,7 @@ Pins selected and verified on 2026-09-04:
 | -------- | ------------------------------------ | ---------------------------------------------- |
 | Node.js  | 24.20.0 LTS                          | JavaScript runtime and client tooling          |
 | pnpm     | 11.25.0                              | Workspace package manager                      |
-| Corepack | 0.36.0                               | Verifies and launches the pinned pnpm release  |
+| Corepack | 0.37.0                               | Verifies and launches the pinned pnpm release  |
 | Rust     | 1.98.1 MSVC                          | Native workspace, with `clippy` and `rustfmt`  |
 | Python   | 3.11.16                              | Isolated parser research baseline only         |
 | uv       | 0.12.9                               | Python runtime/environment and lock management |
@@ -288,7 +288,7 @@ then run these commands from the repository root:
 
 ```powershell
 node --version
-npm.cmd install --global corepack@0.36.0
+npm.cmd install --global corepack@0.37.0
 corepack.cmd enable
 corepack.cmd install
 rustup toolchain install 1.98.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
