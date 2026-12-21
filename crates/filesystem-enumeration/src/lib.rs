@@ -1709,7 +1709,7 @@ where
             }
         };
         if let Some(outcome) = self.validate_final_root(&final_root) {
-            return outcome;
+            return self.status.unwrap_or(outcome);
         }
         self.status.unwrap_or(Outcome::Complete)
     }
@@ -1962,6 +1962,7 @@ where
     fn append_observation(&mut self, observation: Observation) -> bool {
         let bytes = observation.estimated_bytes();
         if bytes > self.limits.max_batch_bytes {
+            self.status = Some(Outcome::ResourceLimit);
             return false;
         }
         if !self.pending.is_empty()
@@ -1998,6 +1999,7 @@ where
         if self.cancellation.is_cancelled() {
             self.pending.clear();
             self.pending_bytes = 0;
+            self.status = Some(Outcome::Cancelled);
             return false;
         }
         if self.report.batches_delivered >= self.limits.max_batches {
@@ -3310,6 +3312,8 @@ mod windows_port {
 
     #[cfg(test)]
     mod existing_only_tests;
+    #[cfg(test)]
+    mod name_parsing_tests;
 }
 
 #[cfg(test)]
