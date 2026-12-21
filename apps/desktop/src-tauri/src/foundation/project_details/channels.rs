@@ -96,7 +96,7 @@ pub(super) fn project(
                 extracted += 1;
                 detail("extracted", Some(text), None)
             }
-            Some("inferred") if matches!(build, "25.1.3.4922" | "26.1.0.5530") => {
+            Some("inferred") if !promoted && matches!(build, "25.1.3.4922" | "26.1.0.5530") => {
                 has_value(field, "inferred")?;
                 inferred += 1;
                 let legacy = match field["method"].as_str() {
@@ -150,6 +150,7 @@ pub(super) fn project(
                     count,
                     index,
                     &plugin_names,
+                    promoted,
                 )?,
                 promoted,
             ),
@@ -201,6 +202,7 @@ pub(super) fn project(
                 count,
                 0,
                 &plugin_names,
+                promoted,
             )?,
             promoted,
         );
@@ -213,6 +215,7 @@ fn instrument(
     count: usize,
     index: usize,
     plugin_names: &std::collections::BTreeSet<&str>,
+    promoted: bool,
 ) -> Result<Detail, ()> {
     let Some(field) = field else {
         return Ok(detail(
@@ -268,7 +271,7 @@ fn instrument(
                 .ok_or(())?;
             Ok(detail("extracted", Some(name), None))
         }
-        Some("inferred") => {
+        Some("inferred") if !promoted => {
             has_value(item, "inferred")?;
             if item["value"] != "Sampler"
                 || item["method"] != "sampler-generator-default-for-known-build"
@@ -290,6 +293,9 @@ fn instrument(
                 return Err(());
             }
             let explanation = match item["reason"].as_str() {
+                Some("GENERATOR_NAMES_UNVERIFIED_BUILD") if promoted => {
+                    "Instrument names are not verified for this saved FL Studio build."
+                }
                 Some("GENERATOR_CLASS_UNVERIFIED") => {
                     "This instrument class is not verified. The channel label does not identify its plugin."
                 }

@@ -20,12 +20,14 @@ pub const DEFAULT_MAX_FILES: usize = 5;
 pub const DEFAULT_MAX_AGE_MILLIS: u64 = 14 * 24 * 60 * 60 * 1000;
 
 static BEARER_CREDENTIAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\bbearer\s+[a-z0-9._~+/=-]+")
-        .expect("the static bearer credential pattern must compile")
+    Regex::new(
+        r#"(?i)\bbearer\s+(?:"(?:[^"\\]|\\.)*(?:"|$)|'(?:[^'\\]|\\.)*(?:'|$)|[a-z0-9._~+/=-]+)"#,
+    )
+    .expect("the static bearer credential pattern must compile")
 });
 static SECRET_PAIR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r#"(?i)\b(access[_-]?token|refresh[_-]?token|id[_-]?token|authorization[_-]?code|authorization|client[_-]?secret|oauth[_-]?(?:code|state|token)|code[_-]?(?:verifier|challenge)|code)\b(?:\s*["']?\s*[:=]\s*["']?)[^&,\s"'}]+"#,
+        r#"(?i)\b(access[_-]?token|refresh[_-]?token|id[_-]?token|authorization[_-]?code|authorization|client[_-]?secret|oauth[_-]?(?:code|state|token)|code[_-]?(?:verifier|challenge)|code)\b(?:\s*["']?\s*[:=]\s*)(?:"(?:[^"\\]|\\.)*(?:"|$)|'(?:[^'\\]|\\.)*(?:'|$)|[^&,\s"'}]+)"#,
     )
     .expect("the static secret pair pattern must compile")
 });
@@ -470,6 +472,35 @@ mod tests {
             assert!(!redacted.contains(forbidden), "leaked {forbidden}");
         }
         assert!(redacted.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn redacts_quoted_bearer_and_secret_values_without_leaking_suffixes() {
+        for (input, forbidden) in [
+            (
+                r#"request failed: Bearer "header.payload.signature""#,
+                "header.payload.signature",
+            ),
+            (
+                "request failed: Bearer 'header.payload.signature'",
+                "header.payload.signature",
+            ),
+            (
+                r#"Authorization: Bearer "header.payload.signature""#,
+                "header.payload.signature",
+            ),
+            (r#"refresh_token="refresh secret""#, "refresh secret"),
+            (r#"client_secret="abc,def""#, "abc,def"),
+            (r#"oauth_code='oauth state'"#, "oauth state"),
+            (r#"Bearer "unterminated secret"#, "unterminated secret"),
+        ] {
+            let redacted = SafeDiagnostic::new(input);
+            assert!(
+                !redacted.as_str().contains(forbidden),
+                "leaked {forbidden:?} from {input:?}: {:?}",
+                redacted.as_str()
+            );
+        }
     }
 
     #[test]

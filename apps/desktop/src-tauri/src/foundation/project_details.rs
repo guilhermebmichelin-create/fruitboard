@@ -595,7 +595,7 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
     let status = field["status"].as_str().ok_or(())?;
     let (status, value, explanation) = match status {
         "extracted" | "inferred" => {
-            if field.get("reason").is_some() {
+            if field.get("reason").is_some() || field.get("items").is_some() {
                 return Err(());
             }
             let explanation = if status == "inferred" {
@@ -604,7 +604,7 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
                         "playlistPatternSpanBars",
                         Some("pattern-clip-span-at-verified-meter"),
                         Some("low"),
-                    ) => Some(
+                    ) if field.get("assumptions").is_none() => Some(
                         "Low confidence. Pattern clip span calculated using the verified meter; excludes unverified clip kinds.",
                     ),
                     (
@@ -624,6 +624,12 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
                     _ => return Err(()),
                 }
             } else {
+                if field.get("method").is_some()
+                    || field.get("confidence").is_some()
+                    || field.get("assumptions").is_some()
+                {
+                    return Err(());
+                }
                 None
             };
             if (status == "inferred")
@@ -668,7 +674,15 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
                     if number > max || (key == "baseTempoBpm" && number < 1.0) {
                         return Err(());
                     }
-                    number.to_string()
+                    if number == 0.0 {
+                        "0".to_owned()
+                    } else {
+                        let text = number.to_string();
+                        if text.len() > 64 {
+                            return Err(());
+                        }
+                        text
+                    }
                 }
             };
             (
@@ -682,7 +696,12 @@ fn scalar(key: &'static str, field: &Value) -> Result<Fact, ()> {
             )
         }
         "unavailable" | "unsupported" => {
-            if field.get("value").is_some() || field.get("method").is_some() {
+            if field.get("value").is_some()
+                || field.get("method").is_some()
+                || field.get("confidence").is_some()
+                || field.get("items").is_some()
+                || field.get("assumptions").is_some()
+            {
                 return Err(());
             }
             let reason = field["reason"].as_str().ok_or(())?;
@@ -1389,6 +1408,75 @@ mod tests {
         let mut raw = raw.clone();
         raw["provenance"] = json!({"state":"unverified-partial","savedEra":"FL2024_TO_2025",
             "warning":"UNVERIFIED_SAVED_BUILD","profileBuild":"26.1.0.5530"});
+        assert!(project(&raw.to_string()).is_err());
+    }
+
+    #[test]
+    #[cfg(feature = "saved-project-details")]
+    fn promoted_experimental_snapshot_accepts_demoted_generators_but_rejects_inferred_claims() {
+        let mut raw = payload();
+        raw["savedVersion"] = json!("26.1.1.5547");
+        raw["provenance"] = json!({
+            "state":"unverified-partial",
+            "savedEra":"FL2026",
+            "warning":"UNVERIFIED_SAVED_BUILD",
+            "profileBuild":"26.1.0.5530"
+        });
+        raw["channelGeneratorNames"] = json!({"items":[
+            {"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"},
+            {"status":"extracted","value":"3x Osc"},
+            {"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}
+        ]});
+        let (_, channels, warnings, ..) = project(&raw.to_string()).unwrap();
+        assert_eq!(warnings, ["unverified_build"]);
+        let channels = serde_json::to_value(channels).unwrap();
+        assert_eq!(channels[0]["instrument"]["status"], "unsupported");
+        assert_eq!(channels[0]["instrument"]["provenance"], "unverified");
+        assert_eq!(channels[1]["instrument"]["status"], "extracted");
+        assert_eq!(channels[1]["instrument"]["value"], "3x Osc");
+        assert_eq!(channels[1]["instrument"]["provenance"], "partial");
+        assert_eq!(channels[2]["instrument"]["status"], "unsupported");
+
+        let mut forged_generator = raw.clone();
+        forged_generator["channelGeneratorNames"]["items"][0] = json!({
+            "status":"inferred","value":"Sampler",
+            "method":"sampler-generator-default-for-known-build","confidence":"high"
+        });
+        assert!(project(&forged_generator.to_string()).is_err());
+
+        let mut forged_name = raw.clone();
+        forged_name["channelNames"]["items"][0] = json!({
+            "status":"inferred","value":"Sampler",
+            "method":"sampler-label-for-known-build","confidence":"high"
+        });
+        assert!(project(&forged_name.to_string()).is_err());
+    }
+
+    #[test]
+    #[cfg(feature = "saved-project-details")]
+    fn scalar_facts_reject_contradictory_metadata_and_bound_float_display_text() {
+        for (fact, extra) in [
+            ("baseTempoBpm", "confidence"),
+            ("baseTempoBpm", "method"),
+            ("baseTempoBpm", "items"),
+            ("baseTempoBpm", "assumptions"),
+            ("flStudioTimeSpentMs", "confidence"),
+            ("flStudioTimeSpentMs", "items"),
+            ("playlistPatternEndTick", "assumptions"),
+            ("playlistPatternSpanBars", "assumptions"),
+        ] {
+            let mut raw = payload();
+            raw[fact][extra] = json!("contradictory");
+            assert!(project(&raw.to_string()).is_err(), "{fact}/{extra}");
+        }
+
+        let mut raw = payload();
+        raw["playlistPatternSpanBars"]["value"] = json!(-0.0);
+        let facts = serde_json::to_value(project(&raw.to_string()).unwrap().0).unwrap();
+        assert_eq!(facts[7]["value"], "0");
+
+        let mut raw = payload();
+        raw["playlistPatternSpanBars"]["value"] = json!(f64::from_bits(1));
         assert!(project(&raw.to_string()).is_err());
     }
 }

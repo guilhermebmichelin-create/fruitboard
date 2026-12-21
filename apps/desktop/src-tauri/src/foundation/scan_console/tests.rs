@@ -1019,6 +1019,97 @@ fn scan_now_runs_to_completion_and_statuses_report_contract_fields() {
 }
 
 #[test]
+fn cancelling_a_queued_job_clears_previous_terminal_counters_and_error() {
+    let harness = Harness::new("cancel-queued-stale");
+    let (runtime, _) = test_runtime();
+
+    ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    harness.tick(tree(vec![
+        file_entry("a.flp", 101),
+        file_entry("b.flp", 102),
+    ]));
+    let completed = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(completed[0]["state"], "completed");
+    assert_eq!(completed[0]["counters"]["filesObserved"], 2);
+
+    let queued = ok_data(handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    ));
+    let second_job = queued["jobId"].as_str().expect("job id").to_owned();
+    let cancelled = ok_data(handle_cancel_scan(
+        &runtime,
+        &harness.service,
+        cancel_request(&second_job),
+    ));
+    assert_eq!(cancelled["outcome"], "cancelled");
+
+    let events = harness.sink.events();
+    let last = events.last().expect("cancelled transition emitted");
+    assert_eq!(last.roots[0].state, ScanExecutionState::Cancelled);
+    assert_eq!(last.roots[0].counters.files_observed, 0);
+    assert_eq!(last.roots[0].counters.directories_visited, 0);
+    assert!(last.roots[0].counters.total_files.is_none());
+
+    let statuses = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(statuses[0]["state"], "cancelled");
+    assert_eq!(statuses[0]["counters"]["filesObserved"], 0);
+    assert_eq!(statuses[0]["counters"]["directoriesVisited"], 0);
+    assert!(statuses[0]["counters"]["totalFiles"].is_null());
+    assert_eq!(statuses[0]["errorCode"], "cancelled");
+
+    // A prior failed run's host-cached error must not leak into a queued job
+    // that is cancelled before it ever executes.
+    let failed_harness = Harness::new("cancel-queued-stale-error");
+    let (runtime, _) = test_runtime();
+    ok_data(handle_scan_now(
+        &runtime,
+        &failed_harness.service,
+        scan_now_request(&failed_harness.root_id),
+    ));
+    failed_harness.tick_port(FakePort::offline(tree(vec![])));
+    let failed = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &failed_harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(failed[0]["state"], "failed");
+    assert_eq!(failed[0]["errorCode"], "unavailable");
+
+    let queued = ok_data(handle_scan_now(
+        &runtime,
+        &failed_harness.service,
+        scan_now_request(&failed_harness.root_id),
+    ));
+    let second_job = queued["jobId"].as_str().expect("job id").to_owned();
+    ok_data(handle_cancel_scan(
+        &runtime,
+        &failed_harness.service,
+        cancel_request(&second_job),
+    ));
+    let statuses = ok_data(handle_list_scan_statuses(
+        &runtime,
+        &failed_harness.service,
+        statuses_request(),
+    ));
+    assert_eq!(statuses[0]["state"], "cancelled");
+    assert_eq!(statuses[0]["errorCode"], "cancelled");
+}
+
+#[test]
 fn cancelling_a_queued_job_is_immediate_and_creates_no_run() {
     let harness = Harness::new("cancel-queued");
     let (runtime, _) = test_runtime();
@@ -2620,6 +2711,62 @@ fn library_note_search_validates_queries_and_invalidates_filtered_cursors() {
 }
 
 #[test]
+fn library_page_malformed_view_is_invalid_request_before_storage() {
+    let harness = Harness::new("library-malformed-view");
+    let (runtime, logs) = test_runtime();
+    let request = |root_id: &str, view: Value| {
+        Some(json!({
+            "schemaVersion": 1,
+            "rootId": root_id,
+            "limit": 10,
+            "cursor": null,
+            "snapshotId": null,
+            "view": view,
+        }))
+    };
+    for view in [
+        json!({"search": "a".repeat(161), "sort": "path"}),
+        json!({"search": "bad\u{0000}query", "sort": "path"}),
+        json!({"search": "", "sort": "path", "createdFrom": "2026-1-1"}),
+        json!({"search": "", "sort": "path", "createdTo": "2026/01/01"}),
+        json!({"search": "", "sort": "path", "filters": {"query": "name:"}}),
+        json!({"search": "", "sort": "path", "filters": {"query": "unknown:value"}}),
+    ] {
+        let response = serde_json::to_value(handle_get_library_page(
+            &runtime,
+            &harness.service,
+            request(&harness.root_id, view.clone()),
+        ))
+        .unwrap();
+        assert_eq!(
+            response["error"]["code"], "invalid_request",
+            "malformed view must fail as invalid_request: {view}"
+        );
+        assert_eq!(response["error"]["message"], "The request was not valid.");
+        assert!(!response.to_string().contains("bad"));
+    }
+    // Malformed request validation precedes root lookup and storage access.
+    for view in [
+        json!({"search": "", "sort": "path", "filters": {"query": "name:"}}),
+        json!({"search": "a".repeat(161), "sort": "path"}),
+    ] {
+        let response = handle_get_library_page(
+            &runtime,
+            &harness.service,
+            request("missing-root", view.clone()),
+        );
+        assert_eq!(
+            error_code(response),
+            "invalid_request",
+            "malformed view must not become unknown_root: {view}"
+        );
+    }
+    let events = format!("{:?}", logs.events());
+    assert!(!events.contains("bad"));
+    assert!(!events.contains("name:"));
+}
+
+#[test]
 fn malformed_and_wrong_root_cursors_return_typed_invalid_cursor() {
     let harness = Harness::new("invalid-cursors");
     let (runtime, _) = test_runtime();
@@ -2928,6 +3075,45 @@ fn disabled_failed_roots_do_not_offer_or_start_recovery() {
     let job = database.scan_job(&job_id).expect("failed job");
     assert_eq!(job.state, ScanJobState::Failed);
     assert_eq!(job.attempt, 1);
+}
+
+#[test]
+fn scan_control_commands_reject_empty_ids_as_invalid_request() {
+    let harness = Harness::new("scan-empty-ids");
+    let (runtime, logs) = test_runtime();
+
+    let responses = [
+        serde_json::to_value(handle_scan_now(
+            &runtime,
+            &harness.service,
+            scan_now_request(""),
+        ))
+        .unwrap(),
+        serde_json::to_value(handle_cancel_scan(
+            &runtime,
+            &harness.service,
+            cancel_request(""),
+        ))
+        .unwrap(),
+        serde_json::to_value(handle_retry_scan(
+            &runtime,
+            &harness.service,
+            retry_request(""),
+        ))
+        .unwrap(),
+    ];
+    for response in responses {
+        assert_eq!(response["status"], "error", "{response}");
+        assert_eq!(response["error"]["code"], "invalid_request", "{response}");
+        assert_eq!(response["error"]["message"], "The request was not valid.");
+    }
+    assert_eq!(logs.events().len(), 3);
+    assert!(logs.events().iter().all(|event| {
+        event.kind == crate::foundation::logging::LogEventKind::Rejected
+            && event.error_code == Some(ErrorCode::InvalidRequest)
+    }));
+    let database = harness.database.lock().unwrap();
+    assert!(database.list_scan_jobs().unwrap().is_empty());
 }
 
 #[test]
@@ -3246,6 +3432,11 @@ fn rfc3339_formatter_preserves_nanoseconds_and_trims_zeroes() {
         unix_ns_to_rfc3339(1_709_164_800_000_000_000),
         "2024-02-29T00:00:00Z"
     );
+    assert_eq!(
+        unix_ms_to_rfc3339(32_503_680_000_000),
+        "3000-01-01T00:00:00Z"
+    );
+    assert_eq!(unix_ms_to_rfc3339(-1), "1969-12-31T23:59:59.999Z");
 }
 
 #[test]

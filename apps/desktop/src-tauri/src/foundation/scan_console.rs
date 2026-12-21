@@ -41,7 +41,8 @@ use super::command::CommandRuntime;
 use super::errors::{AppError, DiagnosticCode, ErrorCode};
 use fruitboard_storage::{
     Database, FilePresence, LibraryCursor, LibrarySnapshot, LibraryView, PublishedLocation,
-    SavedCompactFacts, ScanRoot, StorageError, note_search_fingerprint, valid_note_search,
+    SavedCompactFacts, ScanRoot, StorageError, note_search_fingerprint, parse_board_query,
+    valid_note_search,
 };
 #[cfg(feature = "scan-console")]
 use fruitboard_storage::{
@@ -667,6 +668,9 @@ impl ScanConsoleService {
             _ => return Err(scan_job_conflict()),
         };
         if let Some(state) = emitted {
+            if outcome == CancelScanOutcome::Cancelled && job.state == ScanJobState::Queued {
+                host.clear_terminal_state(&job.scan_root_id);
+            }
             host.emit_transition(&job.scan_root_id, state);
             host.wake();
         }
@@ -1216,12 +1220,23 @@ fn parse_canonical_i64(value: &str) -> Result<i64, ()> {
     value.parse::<i64>().map_err(|_| ())
 }
 
-/// UTC RFC 3339 from Unix nanoseconds, retaining up to nine fractional digits
-/// with trailing zeroes trimmed (matching the client's `modifiedAt` parser).
+/// Canonical `YYYY-MM-DD` shape accepted by the storage Library date filters.
+fn valid_library_date(value: &str) -> bool {
+    value.len() == 10
+        && value.bytes().enumerate().all(|(index, byte)| {
+            if matches!(index, 4 | 7) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_digit()
+            }
+        })
+}
+
+/// UTC RFC 3339 from Unix seconds plus a nanosecond fraction, retaining up to
+/// nine fractional digits with trailing zeroes trimmed (matching the client's
+/// `modifiedAt` parser).
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
-pub(crate) fn unix_ns_to_rfc3339(nanoseconds: i64) -> String {
-    let seconds = nanoseconds.div_euclid(1_000_000_000);
-    let nanos = nanoseconds.rem_euclid(1_000_000_000);
+fn rfc3339_from_seconds(seconds: i64, nanos: u32) -> String {
     let days = seconds.div_euclid(86_400);
     let time_of_day = seconds.rem_euclid(86_400);
     let (hour, minute, second) = (
@@ -1242,9 +1257,23 @@ pub(crate) fn unix_ns_to_rfc3339(nanoseconds: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}{fraction}Z")
 }
 
+/// UTC RFC 3339 from Unix nanoseconds.
+#[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
+pub(crate) fn unix_ns_to_rfc3339(nanoseconds: i64) -> String {
+    rfc3339_from_seconds(
+        nanoseconds.div_euclid(1_000_000_000),
+        nanoseconds.rem_euclid(1_000_000_000) as u32,
+    )
+}
+
+/// UTC RFC 3339 from Unix milliseconds without narrowing through i64
+/// nanoseconds (which would saturate at 2262).
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
 pub(crate) fn unix_ms_to_rfc3339(milliseconds: i64) -> String {
-    unix_ns_to_rfc3339(milliseconds.saturating_mul(1_000_000))
+    rfc3339_from_seconds(
+        milliseconds.div_euclid(1_000),
+        (milliseconds.rem_euclid(1_000) as u32) * 1_000_000,
+    )
 }
 
 /// Days to civil date (Howard Hinnant's algorithm); deterministic for the
@@ -1340,6 +1369,7 @@ fn map_page_storage_error(error: StorageError) -> AppError {
         StorageError::NotFound => unknown_root(),
         StorageError::Busy => AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy),
         StorageError::Conflict => scan_job_conflict(),
+        StorageError::InvalidSchema => invalid_request(),
         _ => storage_failed(),
     }
 }
@@ -1357,7 +1387,7 @@ pub(crate) fn handle_scan_now(
 ) -> super::CommandEnvelope<ScanStartResult> {
     commands.execute("scan_now", move || {
         let request: ScanNowRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION || request.root_id.is_empty() {
             return Err(invalid_request());
         }
         scan.scan_now(request.root_id)
@@ -1371,7 +1401,7 @@ pub(crate) fn handle_cancel_scan(
 ) -> super::CommandEnvelope<CancelScanResult> {
     commands.execute("cancel_scan", move || {
         let request: CancelScanRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION || request.job_id.is_empty() {
             return Err(invalid_request());
         }
         scan.cancel_scan(request.job_id)
@@ -1385,7 +1415,7 @@ pub(crate) fn handle_retry_scan(
 ) -> super::CommandEnvelope<ScanStartResult> {
     commands.execute("retry_scan", move || {
         let request: RetryScanRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION || request.job_id.is_empty() {
             return Err(invalid_request());
         }
         scan.retry_scan(request.job_id)
@@ -1413,13 +1443,23 @@ pub(crate) fn handle_get_library_page(
 ) -> super::CommandEnvelope<LibraryPageResponse> {
     commands.execute("get_library_page", move || {
         let request: GetLibraryPageRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION
+        let malformed_view = request.view.search.chars().count() > 160
+            || request.view.search.chars().any(char::is_control)
             || request
                 .view
-                .filters
-                .as_ref()
-                .is_some_and(|filters| !valid_note_search(&filters.note_search))
-        {
+                .created_from
+                .as_deref()
+                .is_some_and(|date| !valid_library_date(date))
+            || request
+                .view
+                .created_to
+                .as_deref()
+                .is_some_and(|date| !valid_library_date(date))
+            || request.view.filters.as_ref().is_some_and(|filters| {
+                !valid_note_search(&filters.note_search)
+                    || parse_board_query(&filters.query).is_none()
+            });
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION || malformed_view {
             return Err(invalid_request());
         }
         scan.get_library_page(
