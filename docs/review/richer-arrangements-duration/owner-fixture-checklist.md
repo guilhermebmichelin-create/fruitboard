@@ -4,7 +4,10 @@ Status: **Owner working checklist; no candidate created or approved.** Prepared
 against `main` at `a6a579b9` after merged [slice-4
 preregistration](arrangement-duration-fixture-preregistration.md) (PR #644;
 profile amended to `26.2.2.5885` by PR #653 under Gui's 2026-12-20 22:36 BRT
-decision). Related issue: [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399);
+decision). Audit status (2026-12-21): all five slots remain unfilled and the
+parser still has no slice-4 implementation for the amended profile; see the
+[fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md).
+Related issue: [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399);
 this document does not close it. It adds no FLP bytes, creates no fixture,
 changes no corpus/manifest/privacy allowlist or expectation file, and
 authorizes no parser or application work. The parent [design](README.md),

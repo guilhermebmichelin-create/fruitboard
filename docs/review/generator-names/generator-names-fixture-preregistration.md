@@ -46,7 +46,8 @@ fields, never permission to copy one into the other.
 
 New evidence in this packet targets the installed FL Studio build
 `26.2.2.5885` (FL2026 era), consistent with the exact-profile decision
-recorded for slice 2 in PR #645. Proposing that build here changes only the
+recorded for slice 2 in PR #645 and the profile amendments for slices 3 and 4
+in PR #653. Proposing that build here changes only the
 profile for new candidates; it does not approve any candidate, and Gui's
 review of this document is the approval point for the profile choice in
 this slice.
@@ -61,10 +62,16 @@ this slice.
 The existing exact-`26.1.0.5530` qualification (F14 primary positive, F11,
 F12, F13, F15, F16, F17, F23, F48 and the FB5530 controls, including the
 preserved constructed-tests-only `Fruity Wrapper` hosted-name path) is
-unchanged by this packet. It does not transfer to `26.2.2.5885`: today a
-`26.2.2.5885` save returns generator names `unsupported` with
-`GENERATOR_NAMES_UNVERIFIED_BUILD`, and no name may be reported for it until
-the slots below pass their gate and a separate implementation slice lands.
+unchanged by this packet. It does not transfer to `26.2.2.5885`: the current
+parser's verified-build list still admits only exact `26.1.0.5530` for
+qualified generator names (plus the separate FL 21 five-field promotion), and
+default native validation discards a `26.2.2.5885` reply as an unverified
+build (`UnsupportedSavedVersion`). Raw generic parsing may emit unverified
+FL2026 partial generator values for this build with `UNVERIFIED_SAVED_BUILD`;
+that is not qualification evidence, and no name may be reported for
+`26.2.2.5885` until the slots below pass their gate and a separate
+implementation slice lands (see the
+[fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md)).
 No other 26.x build, PPQ, format, or era-only framing result substitutes
 for this profile. Pending representatives `25.2.4.5242` and `26.1.1.5547`
 remain unqualified and gain nothing here.

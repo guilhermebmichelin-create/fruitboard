@@ -47,7 +47,11 @@ per-question annotations in
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a
 separate later step and are explicitly out of scope here. No FLP bytes are
-added or changed by this PR.
+added or changed by this PR. Readiness audit (2026-12-21): all four new
+`26.2.2.5885` slots remain unfilled and the parser still qualifies generator
+names only for exact `26.1.0.5530` (plus the separate FL 21 five-field
+promotion); see the
+[fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md).
 
 ## Owner outcome
 
@@ -141,13 +145,15 @@ nothing here is a general FLP specification.
   boundary, yet that documented boundary alone does not qualify any saved
   generator class or default.
 - Unverified builds warn with `UNVERIFIED_SAVED_BUILD` or
-  `UNKNOWN_SAVED_ERA` and parse partially; per-field layouts outside a
-  qualified profile stay `unsupported` or `unavailable` while verified
-  metadata remains readable. PP-1 keeps the experimental unverified-promotion
-  flag off; promotion is an explicit versioned capability with a written
-  per-era checklist. Native validation currently rejects or demotes
-  unverified replies, and a raw inferred default on an unverified build is
-  never persisted evidence.
+  `UNKNOWN_SAVED_ERA` and parse partially. Raw parsing can emit unverified
+  partial FL2026 layout values; default native validation discards an
+  unverified build reply as `UnsupportedSavedVersion`, and the experimental
+  opt-in remains unqualified and off by default. PP-1 keeps the experimental
+  unverified-promotion flag off; promotion is an explicit versioned capability
+  with a written per-era checklist. Native validation currently rejects or
+  demotes unverified replies, and a raw inferred default on an unverified
+  build is never persisted evidence. See the
+  [fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md).
 - PyFLP-community (2.3.0) and flpkit (0.9.0) are **test-time differential
   oracles only**. They are never embedded, never a dependency, and never
   ground truth. GPL isolation (P0-C, RM-6) is unchanged. Matching-build GUI
@@ -210,7 +216,9 @@ in the FL 2026 era. Its observed structure is:
   `GENERATOR_NAME_ENCODING_UNVERIFIED` for malformed class text,
   `MULTIPLE_GENERATOR_EVENTS_UNVERIFIED` for repeated class records, and
   `GENERATOR_NAMES_NOT_ADVERTISED` when the descriptor does not advertise
-  the field.
+  the field. At the default native validation boundary an unverified
+  `26.2.2.5885` reply is discarded wholesale as `UnsupportedSavedVersion`;
+  raw partial values are not qualified for reporting or persistence.
 
 What is **not** established by the current baseline:
 
@@ -233,7 +241,10 @@ What is **not** established by the current baseline:
   `3x Osc` is assumed present in FL 20/21/2024/2025 without a genuine save.
 - Pending representatives `25.2.4.5242` (FL 2025 family) and `26.1.1.5547`
   (FL 2026 family) have no genuine save in the corpus. Constructed version
-  strings prove walker warnings only, not generator-name compatibility.
+  strings prove walker warnings only, not generator-name compatibility. The
+  installed `26.2.2.5885` build has its own four preregistered first-profile
+  slots in the [companion preregistration](generator-names-fixture-preregistration.md);
+  none is created or approved here.
 
 ## Qualification boundary: qualified versus unqualified names
 
@@ -307,7 +318,7 @@ checklist (PP-1). No era gains generator-name support from this design PR.
 | FL 21 (major 21; projects sometimes called FL 22/FL 23 are FL 21 saves) | `FL21_TO_23` (no major 22 or 23 saves exist) | No committed genuine save; F03 historical `not covered`; owner has genuine FL 21 files (PP-2) | Generator names `unsupported`; no name decoded from empty class or label | No name is preclaimed here. After owner-approved existing-save fixture(s) pass the FL 21 gate, only observed/qualified stored native class text as `extracted` and a qualified default `Sampler` as `inferred`; no FL 22/23 fixture row |
 | FL 2024 (major 24; corpus build 24.1.0.4225) | `FL2024_TO_2025` | F01, F04, F05: one built-in Sampler with stored label `Sampler` and empty event 201; F07-F10 derived robustness controls | Generator names `unsupported` (`GENERATOR_NAMES_UNVERIFIED_BUILD`); channel labels remain their separate field | Proposed F49 positive fixture required. After approval/gate: inferred `Sampler` from verified type-0 empty class; extracted observed native class `3x Osc` only if F49 confirms it; all other classes unsupported |
 | FL 2025 (major 25; corpus build 25.1.3.4922; pending 25.2.4.5242) | `FL2024_TO_2025` | F06, F22 (three cloned empty classes), FB4922-B/N/S/T: Sampler-only controls; stored labels in FB files; F22 labels inferred; no native generator class | Generator names `unsupported` (`GENERATOR_NAMES_UNVERIFIED_BUILD`); channel label inference is separate | Proposed F50 positive fixture required. After approval/gate: inferred `Sampler` from verified type-0 empty class; extracted observed native class `3x Osc` only if F50 confirms it; pending 25.2.4.5242 remains unsupported with its own future gate |
-| FL 2026 (major 26; qualified corpus build 26.1.0.5530; pending 26.1.1.5547) | `FL2026` | F14 primary positive (Sampler inferred plus `3x Osc` extracted, label separate); F11/F12/F13/F15/F16/F17/F48 Sampler inferred controls; F23 clip refusal; FB5530-Plugin second channel `3x Osc`; other approved FL 2026 rows | Exact 26.1.0.5530 current contract unchanged: `Sampler` inferred default, observed `3x Osc` extracted, plus the existing type-2 `Fruity Wrapper` hosted-name path (one recognized event 213 wrapper record validated against saved plugin references; constructed tests only); all other classes/types unsupported | Exact 26.1.0.5530 remains unchanged, including the existing wrapper-hosted path. Other FL 2026-era builds including 26.1.1.5547 stay `unsupported` until separately preregistered, approved and qualified; no inferred default on unverified builds |
+| FL 2026 (major 26; qualified corpus build 26.1.0.5530; installed first-profile target `26.2.2.5885`; pending 26.1.1.5547) | `FL2026` | F14 primary positive (Sampler inferred plus `3x Osc` extracted, label separate); F11/F12/F13/F15/F16/F17/F48 Sampler inferred controls; F23 clip refusal; FB5530-Plugin second channel `3x Osc`; other approved FL 2026 rows | Exact 26.1.0.5530 current contract unchanged: `Sampler` inferred default, observed `3x Osc` extracted, plus the existing type-2 `Fruity Wrapper` hosted-name path (one recognized event 213 wrapper record validated against saved plugin references; constructed tests only); all other classes/types unsupported | Exact 26.1.0.5530 remains unchanged, including the existing wrapper-hosted path. Installed `26.2.2.5885` needs its four preregistered `GEN-*` slots to pass before its own gate; other FL 2026-era builds including 26.1.1.5547 stay unqualified at the default native boundary (raw partial values are unverified); no inferred default on unverified builds |
 | FL 1-11.4 and UNKNOWN | earlier/unknown eras | None; pre-11.5 encoding undecided | Not decoded by guess; text/generator fields unavailable or unsupported | No pre-11.5 guessing; remains unsupported outside named eras |
 
 No existing or proposed era may report unqualified class strings as
@@ -565,6 +576,11 @@ bytes and hashes owned by the [fixture gate](fixture-plan.md) and
 Still needed, proposed in `fixture-plan.md` as uncommitted future slots
 (recheck allocation before use; no file or hash exists):
 
+- Four first-profile `26.2.2.5885` slots (`GEN-PRIMARY-CLASS-LABEL`,
+  `GEN-MULTI-DEFAULT`, `GEN-CLIP-REFUSAL`, `GEN-WRAPPER-REFUSAL`) in the
+  [controlled fixture preregistration](generator-names-fixture-preregistration.md),
+  all from independent F11 copies in the installed GUI; none is created or
+  approved here.
 - FL 2024 positive native-generator genuine save in exact build
   24.1.0.4225 (proposed F49), from an independent approved F01 copy in
   the matching installed GUI, plus existing Sampler controls.

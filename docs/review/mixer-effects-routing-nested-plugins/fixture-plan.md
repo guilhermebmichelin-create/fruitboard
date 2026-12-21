@@ -1,7 +1,8 @@
 # PP-3 slice 3 fixture gate: mixer effects, routing and nested plugins
 
 Status: **Preregistered controls from the existing corpus; no new fixture
-generated or approved.** Parent [design](README.md). This PR adds no FLP
+generated or approved; all six target-build `26.2.2.5885` slots remain
+unfilled (2026-12-21 readiness audit: [readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md)).** Parent [design](README.md). This PR adds no FLP
 bytes and approves no fixture. A separate fixture PR is required for any new
 file. All hashes, bytes, provenance, license and GUI expectations below are
 owned by the [manifest](../../../fixtures/parser-corpus/manifest.md) and the
@@ -51,9 +52,15 @@ cover: any loaded effect, any routing edit, any send assignment, any nested
 container, any populated slot-selector value, any channel-binding byte,
 other builds/eras/PPQs, or extracted-zero semantics.
 
-## Still-needed era fixtures (pending inventory, not preregistered here)
+## Still-needed first-profile and era fixtures (not committed or hashed here)
 
-Awaiting the separate FL20-23 owner-inventory thread. Do not re-search the
+The currently installed first-qualification profile `26.2.2.5885` has six
+preregistered exact-approval slots in the
+[controlled fixture preregistration](controlled-fixture-preregistration.md):
+`MIXER-UNTOUCHED-CONTROL`, `MIXER-SLOT-POSITIVE`,
+`MIXER-EFFECT-IDENTITY`, `MIXER-CHANNEL-ROUTING`, `MIXER-INSERT-SEND` and
+`MIXER-NESTED-PLUGIN`; none is created or approved. Awaiting the separate
+FL20-23 owner-inventory thread for later-era expansion. Do not re-search the
 PC for `.flp` files. Once it reports, preregister in a later packet (never
 in this design PR), each under the genuine-fixture rules in the parent
 design:

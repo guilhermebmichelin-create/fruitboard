@@ -1,7 +1,8 @@
 # PP-3 slice 4 fixture gate: richer arrangements and duration
 
 Status: **Preregistered controls from the existing corpus; no new fixture
-generated or approved.** Parent [design](README.md). This PR adds no FLP
+generated or approved; all five target-build `26.2.2.5885` slots remain
+unfilled (2026-12-21 readiness audit: [readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md)).** Parent [design](README.md). This PR adds no FLP
 bytes and approves no fixture. A separate fixture PR is required for any
 new file. All hashes, bytes, provenance, license and GUI expectations
 below are owned by the [manifest](../../../fixtures/parser-corpus/manifest.md)
@@ -116,55 +117,59 @@ target-build fixture before extraction accepts it.
   It does not qualify a second arrangement, audio, tempo/meter changes or
   extracted zero. If provenance or frame does not match, mark it blocked and
   do not use historical F13 as a cross-build substitute. This gate must pass
-  before P1 and before R2/R3 rely on an independently qualified raw pattern
-  endpoint.
-- **P1 positive multi-arrangement span fixture (required; unnamed pending
-  approval packet):** two pattern-only arrangements with distinct endpoints
-  and a GUI-recorded current arrangement; no audio clip, no tempo change, no
-  meter change, no unqualified payload. Expected raw endpoints, arrangement
-  count and current arrangement are recorded from the matching-build GUI
-  before saving and before any byte inspection. Make the current arrangement
-  the shorter one so current-marker selection and longest-extent fallback are
-  distinguishable. Expected result: per-arrangement `patternEndTick`
-  `extracted`; `spanBars` and `nominalSeconds` `inferred`/`low` with their
-  methods; and `effective` selected from the qualified current arrangement
-  only if a stored current-arrangement marker qualifies, otherwise the
-  longest-extent fallback stays `inferred`/`low` with its method. This gate
-  runs only after `ARR-SINGLE-CONTROL` qualifies the target-build
+  before `ARR-MULTI-PATTERN` and before `ARR-TEMPO-REFUSAL`/`ARR-METER-REFUSAL`
+  rely on an independently qualified raw pattern endpoint.
+- **`ARR-MULTI-PATTERN` positive multi-arrangement span fixture (required;
+  unnamed pending approval packet):** two pattern-only arrangements with
+  distinct endpoints and a GUI-recorded current arrangement; no audio clip,
+  no tempo change, no meter change, no unqualified payload. Expected raw
+  endpoints, arrangement count and current arrangement are recorded from the
+  matching-build GUI before saving and before any byte inspection. Make the
+  current arrangement the shorter one so current-marker selection and
+  longest-extent fallback are distinguishable. Expected result: per-arrangement
+  `patternEndTick` `extracted`; `spanBars` and `nominalSeconds` `inferred`/`low`
+  with their methods; and `effective` selected from the qualified current
+  arrangement only if a stored current-arrangement marker qualifies, otherwise
+  the longest-extent fallback stays `inferred`/`low` with its method. This
+  gate runs only after `ARR-SINGLE-CONTROL` qualifies the target-build
   single-arrangement layout. This is the only fixture allowed to qualify the
   two-arrangement layout, and it must pass before extraction accepts that
   layout.
-- **R1 audio-clip control (separate refusal control):** one audio-clip
-  placement in an otherwise qualified single-arrangement profile, with no
-  second arrangement, tempo change or meter change; expected `unsupported`
-  for the affected scope with no partial numeric summary.
-- **R2 tempo-change control (separate refusal control):** one tempo change in
-  an otherwise qualified single-arrangement profile, with no audio clip,
-  second arrangement or meter change; expected the raw tick endpoint
-  independently qualified by `ARR-SINGLE-CONTROL` available and nominal
-  conversion `unsupported`/`unavailable` with no partial numeric summary for
-  the refused scope.
-- **R3 alternate-meter control (separate refusal control):** one alternate
-  meter in an otherwise qualified single-arrangement profile, with no audio
-  clip, second arrangement or tempo change; preserves only raw pattern facts
-  independently qualified by `ARR-SINGLE-CONTROL` in the target build;
-  expected bars/nominal conversion `unsupported` with no partial numeric
+- **`ARR-AUDIO-REFUSAL` audio-clip control (separate refusal control):** one
+  audio-clip placement in an otherwise qualified single-arrangement profile,
+  with no second arrangement, tempo change or meter change; expected
+  `unsupported` for the affected scope with no partial numeric summary.
+- **`ARR-TEMPO-REFUSAL` tempo-change control (separate refusal control):** one
+  tempo change in an otherwise qualified single-arrangement profile, with no
+  audio clip, second arrangement or meter change; expected the raw tick
+  endpoint independently qualified by `ARR-SINGLE-CONTROL` available and
+  nominal conversion `unsupported`/`unavailable` with no partial numeric
   summary for the refused scope.
+- **`ARR-METER-REFUSAL` alternate-meter control (separate refusal control):**
+  one alternate meter in an otherwise qualified single-arrangement profile,
+  with no audio clip, second arrangement or tempo change; preserves only raw
+  pattern facts independently qualified by `ARR-SINGLE-CONTROL` in the target
+  build; expected bars/nominal conversion `unsupported` with no partial
+  numeric summary for the refused scope.
 - Each recipe preregisters the exact arrangement gestures, placement
   readouts, the one audio or tempo or meter input for a control (none for
-  `ARR-SINGLE-CONTROL` or P1) and expected raw endpoints before creation or
-  byte inspection. Keep the positive P1 fixture free of refusal triggers; do
-  not bundle audio, tempo or meter changes into it.
+  `ARR-SINGLE-CONTROL` or `ARR-MULTI-PATTERN`) and expected raw endpoints
+  before creation or byte inspection. Keep the positive `ARR-MULTI-PATTERN`
+  fixture free of refusal triggers; do not bundle audio, tempo or meter
+  changes into it.
 
-No filename, hash, byte size or expectation for `ARR-SINGLE-CONTROL`, P1 or
-R1-R3 is preregistered by this PR, and none is approved until its own exact
+No filename, hash, byte size or expectation for `ARR-SINGLE-CONTROL`,
+`ARR-MULTI-PATTERN` or `ARR-AUDIO-REFUSAL`/`ARR-TEMPO-REFUSAL`/`ARR-METER-REFUSAL`
+is preregistered by this PR, and none is approved until its own exact
 approval packet. Do not fabricate them from another build, from oracle
 agreement, or from personal production projects.
 
-## Still-needed era fixtures (pending inventory, not preregistered here)
+## Still-needed later-era fixtures (pending inventory; no hashes preregistered here)
 
-Awaiting the separate FL20 through FL23 owner-inventory thread. Do not
-re-search the PC for `.flp` files. That thread reported 2,938 owner files
+First-profile `26.2.2.5885` slots are preregistered in the
+[controlled fixture preregistration](arrangement-duration-fixture-preregistration.md);
+the five slots remain unfilled. Awaiting the separate FL20 through FL23
+owner-inventory thread. Do not re-search the PC for `.flp` files. That thread reported 2,938 owner files
 (FL20 632, FL21 853, FL2024 675, FL2025 455, FL2026 289, FL12 34; no FL22
 or FL23 saves exist because Image-Line skipped those numbers). Once it
 reports paths for collection, preregister in a later packet (never in this
