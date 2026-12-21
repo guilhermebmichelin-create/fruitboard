@@ -1,7 +1,8 @@
 # PP-3 slice 5 fixture gate: generator names for other eras
 
 Status: **Preregistered candidates and proposed future slots; no new fixture
-generated or approved.** Parent [design](README.md). Planning source:
+generated or approved; all four target-build `26.2.2.5885` slots remain
+unfilled (2026-12-21 readiness audit: [readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md)).** Parent [design](README.md). Planning source:
 `35ce6c05`. This PR adds no FLP bytes and approves no fixture. A separate
 fixture PR is required for any new file. All hashes, bytes, provenance,
 license and GUI expectations below are owned by the
@@ -10,9 +11,13 @@ expectation files; this plan only records their candidacy and future roles
 for slice 5. No existing expectation is rewritten here.
 
 For the four new first-profile GUI cases, see the [controlled fixture
-preregistration](generator-names-fixture-preregistration.md). Its slots do
-not replace the existing-corpus controls below, and no fixture is approved
-or implementation authorized by that document.
+preregistration](generator-names-fixture-preregistration.md) and
+[owner checklist](owner-fixture-checklist.md). Their `26.2.2.5885` slots are
+`GEN-PRIMARY-CLASS-LABEL`, `GEN-MULTI-DEFAULT`, `GEN-CLIP-REFUSAL` and
+`GEN-WRAPPER-REFUSAL` (the last is refusal-only and may be recorded blocked
+if no stock-only GUI case exists). They do not replace the existing-corpus
+controls below, and no fixture is approved or implementation authorized by
+that document.
 
 Owner decisions of 2026-12-16 apply (PP-2 and PP-3; PP-2 voice calls 11:44
 and 11:45 BRT, PP-3 11:47 BRT), recorded in
@@ -90,7 +95,10 @@ FL 2026 exact `26.1.0.5530` needs no new proposed slot: F14 and the listed
 controls are already approved. Its existing type-2 `Fruity Wrapper`
 hosted-name path (checked event 213 wrapper metadata validated against
 saved plugin references; constructed tests only) is preserved unchanged
-without a new genuine wrapper fixture. Pending representative `25.2.4.5242`
+without a new genuine wrapper fixture. The installed first-profile target
+`26.2.2.5885` has the four separately preregistered `GEN-*` slots above (not
+created, hashed or approved here); they are not F49-F52. Pending
+representatives `25.2.4.5242`
 (FL 2025 family) and `26.1.1.5547` (FL 2026 family) remain unqualified and
 are not preregistered by hash here; a genuine save for either needs a
 later preregistration and its own gate before expansion. Other generator

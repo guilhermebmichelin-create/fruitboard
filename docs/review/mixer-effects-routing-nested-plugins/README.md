@@ -22,7 +22,10 @@ Parent evidence: [mixer insert qualification](../../research/parser-mixer-insert
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a
 separate later step and are explicitly out of scope here. No FLP bytes are
-added or changed by this PR.
+added or changed by this PR. Readiness audit (2026-12-21): all six new
+`26.2.2.5885` slots remain unfilled and the current parser still has no
+slice-3 fields or `26.2.2.5885` profile; see the
+[fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md).
 
 ## Owner outcome
 
@@ -99,6 +102,11 @@ research; nothing here is a general FLP specification.
   warn with `UNVERIFIED_SAVED_BUILD` or `UNKNOWN_SAVED_ERA` and parse
   partially; per-field layouts outside the qualified build stay
   `unsupported` or `unavailable` while verified metadata remains readable.
+  Current raw generic parsing applies FL2026-era layout observers to other
+  major-26 builds such as `26.2.2.5885` and emits unverified partial values;
+  default native validation discards them, experimental promotion is not
+  qualification, and no slice-3 field exists yet (see the
+  [readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md)).
 - PyFLP-community (2.3.0) and flpkit (0.9.0) are **test-time differential
   oracles only**. They are never embedded, never a dependency, and never
   ground truth. GPL isolation (P0-C, RM-6) is unchanged. GUI observation is
@@ -256,7 +264,7 @@ era mapping: `crates/flp-parser/src/era.rs`; documented breaking changes:
 | FL 20 | Multiple arrangements; playlist tracks counted down from 499 | Not tested; owner projects exist (PP-2), inventory thread owns discovery |
 | FL 21-23 | Playlist stride change; era framing per implemented mapping | Not tested; owner projects exist (PP-2), inventory thread owns discovery |
 | FL 2024-2025 | Event-172 escape from 25.2.3; event-ID relocations in that era | Representatives 24.1.0.4225 and 25.1.3.4922 verified for existing fields only (inserts/names unqualified there too); default mixer present but carries no effect/routing/nesting assertions; 25.2.4.5242 pending (PP-1) |
-| FL 2026 | Escape framing applies; 88-byte playlist stride | Representative 26.1.0.5530 verified for existing fields including sixteen ordinary inserts; slot occupancy, effect identity, routing, sends and nesting unqualified; 26.1.1.5547 pending (PP-1) |
+| FL 2026 | Escape framing applies; 88-byte playlist stride | Representative 26.1.0.5530 verified for existing fields including sixteen ordinary inserts; slot occupancy, effect identity, routing, sends and nesting unqualified; installed first-qualification profile amended to `26.2.2.5885` by PR #653 (pending fixture gate); 26.1.1.5547 pending (PP-1) |
 | UNKNOWN era | Text not decoded by guess (`TEXT_ENCODING_UNVERIFIED`); layout fields unsupported | No support by definition |
 
 Pre-11.5 text encoding is undecided (PP-2: do not guess the code page), so

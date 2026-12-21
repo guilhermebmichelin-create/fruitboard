@@ -4,7 +4,11 @@ Status: **Owner checklist only; no fixture created or approved.** Derived from
 the merged [controlled fixture preregistration](controlled-fixture-preregistration.md)
 (PR #643, merge commit `eecb76b0`; profile amended to `26.2.2.5885` by PR #653
 under Gui's 2026-12-20 22:36 BRT decision), its parent [design](README.md) and
-[fixture plan](fixture-plan.md). This checklist changes no parser, code,
+[fixture plan](fixture-plan.md). Audit status (2026-12-21): all six slots
+remain unfilled and the parser still has no slice-3 implementation for the
+`26.2.2.5885` profile; see the
+[fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md).
+This checklist changes no parser, code,
 corpus, manifest or expectation file, and creates no FLP. Related issue #399
 stays open; this document does not close it.
 

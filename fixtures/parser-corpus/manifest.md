@@ -590,14 +590,23 @@ bytes, no fixture approval.** Parent design:
 `docs/review/richer-arrangements-duration/README.md` with the fixture
 gate in `docs/review/richer-arrangements-duration/fixture-plan.md`.
 PP-3 slice 4 follows the owner-set order from the 2026-12-16 11:47 BRT
-voice call, recorded in the pending owner-decisions packet
-(`docs/review/owner-decisions-20261216.md` in
-[PR #545](https://github.com/guilhermebmichelin-create/fruitboard/pull/545),
-not yet merged on main). This section only records the candidacy of
-already-approved files for that slice. No multi-arrangement, audio-clip,
-tempo-change, or alternate-meter expectation exists in the corpus, so no
-existing file qualifies a richer arrangement or rendered-duration
-assertion.
+voice call, recorded in the owner-decisions record
+(`docs/review/owner-decisions-20261216.md` on `main`). This section
+records the candidacy of already-approved files for that slice; the profile
+was amended to installed FL Studio `26.2.2.5885` by PR #653 (see the
+readiness update below). No multi-arrangement, audio-clip, tempo-change, or
+alternate-meter expectation exists in the corpus, so no existing file
+qualifies a richer arrangement or rendered-duration assertion.
+
+Readiness update (2026-12-21): the amended first-qualification profile is
+installed FL Studio `26.2.2.5885` (FL2026, header format 0, 96 PPQ, 4/4,
+one constant base tempo), pending five unfilled exact-approval slots:
+`ARR-SINGLE-CONTROL`, `ARR-MULTI-PATTERN`, `ARR-AUDIO-REFUSAL`,
+`ARR-TEMPO-REFUSAL` and `ARR-METER-REFUSAL`. None is created, hashed or
+approved here; the current parser has no slice-4 implementation and keeps
+only the existing `26.1.0.5530` playlist fields. See the
+[fixture readiness audit](../../docs/review/pp3-slices-3-5-fixture-readiness-20261221.md)
+and the [controlled preregistration](../../docs/review/richer-arrangements-duration/arrangement-duration-fixture-preregistration.md).
 
 Candidate framing, distinction, and refusal controls (all hashes
 recomputed from the committed bytes and unchanged by this PR):
@@ -642,14 +651,21 @@ no track-token normalization; no tail, marker, or mute rule; no
 extracted-zero semantics. They supply framing, distinction, and refusal
 controls, not the slice-4 grammar.
 
-Required first-qualification positive fixture (not generated, hashed, or
-approved here): in the initial qualified profile (`26.1.0.5530`, FL2026,
-format 0, 96 PPQ, 4/4, one constant base tempo), two pattern-only
-arrangements with distinct endpoints and a GUI-recorded current arrangement,
-with no audio clip, tempo change or meter change. Audio-clip, tempo-change
-and alternate-meter cases are separate refusal controls, not part of that
-positive fixture. The preregistered recipe and expectations are in
-[fixture-plan.md](../../docs/review/richer-arrangements-duration/fixture-plan.md);
+Required first-qualification fixtures (not generated, hashed, or approved
+here; profile amended to `26.2.2.5885` by PR #653): in the initial qualified
+profile (`26.2.2.5885`, FL2026, format 0, 96 PPQ, 4/4, one constant base
+tempo), an independent F13 copy re-saved unchanged in the matching build for
+`ARR-SINGLE-CONTROL`, a positive two-pattern-only-arrangement save with
+distinct endpoints and a GUI-recorded current arrangement for
+`ARR-MULTI-PATTERN`, and separate audio-clip (`ARR-AUDIO-REFUSAL`),
+tempo-change (`ARR-TEMPO-REFUSAL`) and alternate-meter (`ARR-METER-REFUSAL`)
+refusal controls. `ARR-SINGLE-CONTROL` must pass first to qualify the
+target-build single-arrangement layout and raw pattern endpoint; audio-clip,
+tempo-change and alternate-meter cases are separate controls and never part
+of the positive two-arrangement save. The preregistered recipes and
+expectations are in
+[fixture-plan.md](../../docs/review/richer-arrangements-duration/fixture-plan.md)
+and the [owner checklist](../../docs/review/richer-arrangements-duration/owner-fixture-checklist.md);
 no filename, hash, byte size or expectation for these new fixtures is
 registered by this PR.
 
@@ -758,7 +774,17 @@ nesting expectations, so no existing file qualifies a positive or an
 extracted-zero slice-3 assertion. The preregistered files below are
 complete-section framing inputs, binding-precedent inputs,
 refusal-behavior inputs and cross-field distinction controls only (exact
-bytes and hashes recorded in their sections above, unchanged by this PR):
+bytes and hashes recorded in their sections above, unchanged by this PR).
+
+Readiness update (2026-12-21): PR #653 amended the first-qualification
+profile to installed FL Studio `26.2.2.5885` and the six unfilled
+exact-approval slots are `MIXER-UNTOUCHED-CONTROL`, `MIXER-SLOT-POSITIVE`,
+`MIXER-EFFECT-IDENTITY`, `MIXER-CHANNEL-ROUTING`, `MIXER-INSERT-SEND` and
+`MIXER-NESTED-PLUGIN`. None is created, hashed or approved here; the current
+parser has no slice-3 implementation and keeps only the existing
+`26.1.0.5530` mixer-insert fields. See the
+[fixture readiness audit](../../docs/review/pp3-slices-3-5-fixture-readiness-20261221.md)
+and the [controlled preregistration](../../docs/review/mixer-effects-routing-nested-plugins/controlled-fixture-preregistration.md).
 
 - F18 `FIX-FL2026-MIXER-DEFAULT.flp`: untouched-mixer empty-slot baseline
   and complete eighteen-record framing; populated-slot grammar refused.
@@ -795,16 +821,19 @@ channel-binding byte, no other builds/eras/PPQs, and no extracted-zero
 semantics. They supply framing/distinction/refusal controls, not the
 slice-3 grammar.
 
-Still needed (pending the separate FL20-23 owner-inventory thread; do not
-re-search the PC for `.flp` files): first the target-build `26.1.0.5530`
-empty-vs-populated slot-selector differential (loaded effect at a known GUI
-slot plus paired untouched-mixer control), then per other era that supports
-mixer inserts (at minimum FL20, FL21-23 and FL2024-2025 representatives,
-plus any second 26.x representative the inventory surfaces), one
-mixer-varied genuine save plus one untouched-mixer control. No era
-fixture is claimed, hashed or approved by this PR. Each future fixture needs
-its own preregistered recipe, matching-build GUI oracle, sanitation/digest
-review and exact owner approval under
+Readiness update and still needed (2026-12-21; pending the separate FL20-23
+owner-inventory thread; do not re-search the PC for `.flp` files): first the
+target-build `26.2.2.5885` empty-vs-populated slot-selector differential is
+preregistered as `MIXER-UNTOUCHED-CONTROL` plus `MIXER-SLOT-POSITIVE` (both
+from independent F18 copies in `26.2.2.5885`, with their own gates; never
+compare a `26.2.2.5885` candidate against historical `26.1.0.5530` F18).
+Then, per other era that supports mixer inserts (at minimum FL20, FL21-23 and
+FL2024-2025 representatives, plus any second 26.x representative the
+inventory surfaces), one mixer-varied genuine save plus one untouched-mixer
+control under a separate preregistration. No era fixture is claimed, hashed
+or approved by this PR. Each future fixture needs its own preregistered
+recipe, matching-build GUI oracle, sanitation/digest review and exact owner
+approval under
 [the fixture rules](../../DEVELOPMENT.md#parser-fixture-rules) before any
 corpus addition.
 
@@ -882,11 +911,22 @@ effects/routing/nested plugins, 4. richer arrangements/duration,
 coverage investment for FL20-23 within the guardrails: do not guess
 pre-11.5 encoding, and existing owner FL20-23 files can serve as era
 fixtures without installing old FL Studio (parser tests read only the FLP
-file with test-time PyFLP oracle). This section records only existing
+file with test-time PyFLP oracle). This section records the existing
 approved candidates and uncommitted proposed future roles; no fixture is
 approved and no bytes or hashes change. FL22 and FL23 version numbers were
 skipped by Image-Line (21 to 2024), so no FL22 or FL23 saves exist; the
 owner's projects from that period are FL21 saves, not separate fixtures.
+
+Readiness update (2026-12-21): PR #646 preregistered four unfilled
+`26.2.2.5885` first-profile slots in the installed GUI:
+`GEN-PRIMARY-CLASS-LABEL`, `GEN-MULTI-DEFAULT`, `GEN-CLIP-REFUSAL` and
+`GEN-WRAPPER-REFUSAL` (the last is refusal-only and may be recorded blocked
+if no stock-only GUI case exists). None is created, hashed or approved; the
+current parser still qualifies generator names only for exact `26.1.0.5530`
+(plus the separate FL 21 five-field promotion). See the
+[fixture readiness audit](../../docs/review/pp3-slices-3-5-fixture-readiness-20261221.md),
+the [controlled preregistration](../../docs/review/generator-names/generator-names-fixture-preregistration.md)
+and the [owner checklist](../../docs/review/generator-names/owner-fixture-checklist.md).
 
 Existing approved candidates (hashes recomputed from the committed bytes,
 all exactly 64 lowercase hex characters, unchanged by this PR):
@@ -923,10 +963,14 @@ all exactly 64 lowercase hex characters, unchanged by this PR):
 | FB `FB5530-Plugin.flp` | FL 2026 26.1.0.5530 | Second 3x Osc class corroboration | 47766 | `65cf26d030893e9639082d6f468cb34b93ef8f84ba75b3486ff94f2e6f6ef59a` |
 | FB `FB5530-Mixer.flp` | FL 2026 26.1.0.5530 | Mixer non-source control | 46596 | `cb0902bb8575320c19dcc90ac6c0f7832f8214dc975f2ae395dee447c7ee2d88` |
 
-Independent frozen expectations (existing files unchanged; FL 21 file added):
+Independent frozen expectations (existing files unchanged; FL 21 file added
+2026-12-19):
 
-- `fl21-3914-expectations.json` (7,219 bytes,
-  `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`).
+- `fl21-3914-expectations.json` (committed file and parser/privacy tests:
+  7,188 bytes, `5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010`;
+  older approval/verification prose lists 7,219 bytes,
+  `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`; see the
+  2026-12-21 readiness audit for the owner-review discrepancy).
 - `pattern-note-expectations.json` (2,934 bytes,
   `6a7b161bc9d2d6240887a1ae04d5e0978bb4f9fcf072aa41e803a46b6f9a6295`).
 - `fl2025-multisampler-expectations.json` (3,546 bytes,
@@ -950,10 +994,12 @@ Limits of these candidates: FL 2026 only exact `26.1.0.5530` is currently
 qualified for `Sampler` inferred and `3x Osc` extracted; its existing
 type-2 `Fruity Wrapper` hosted-name path (one recognized event 213 wrapper
 record validated against saved plugin references, constructed tests only)
-is preserved unchanged. Other classes, wrapper hosted names outside that
-exact-build path, clip/audio defaults, labels and plugin state remain
-unqualified. FL 2024 and FL 2025 have only Sampler controls; their proposed
-positive fixtures are not created or approved here. FL 20 has no committed
+is preserved unchanged. Installed `26.2.2.5885` has the four unfilled
+`GEN-*` first-profile slots above and no implementation yet. Other classes,
+wrapper hosted names outside that exact-build path, clip/audio defaults,
+labels and plugin state remain unqualified. FL 2024 and FL 2025 have only
+Sampler controls; their proposed positive fixtures are not created or
+approved here. FL 20 has no committed
 genuine save; FL 21 has only the approved sanitized promotion derivative
 `FIX-FL21-3914.flp` described above, while F02 and F03 remain owner-recorded
 `not covered` for their historical allocation. Any other owner-existing

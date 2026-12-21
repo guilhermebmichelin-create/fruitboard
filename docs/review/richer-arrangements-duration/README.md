@@ -30,7 +30,10 @@ not approve fixture bytes or authorize implementation.
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a
 separate later step and are explicitly out of scope here. No FLP bytes are
-added or changed by this PR.
+added or changed by this PR. Readiness audit (2026-12-21): all five new
+`26.2.2.5885` slots remain unfilled and the parser still has no slice-4
+implementation for the amended profile; see the
+[fixture readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md).
 
 ## Owner outcome
 
@@ -100,7 +103,12 @@ research; nothing here is a general FLP specification.
   Unverified builds warn with `UNVERIFIED_SAVED_BUILD` or
   `UNKNOWN_SAVED_ERA` and parse partially; per-field layouts outside the
   qualified build stay `unsupported` or `unavailable` while verified
-  metadata remains readable.
+  metadata remains readable. Current raw generic parsing applies FL2026-era
+  layout observers to other major-26 builds such as `26.2.2.5885` and emits
+  unverified partial values; default native validation discards them,
+  experimental promotion is not qualification, and no slice-4 field exists
+  yet (see the
+  [readiness audit](../pp3-slices-3-5-fixture-readiness-20261221.md)).
 - PyFLP-community (2.3.0) and flpkit (0.9.0) are **test-time differential
   oracles only**. They are never embedded, never a dependency, and never
   ground truth. GPL isolation stays unchanged. GUI observation is the
@@ -174,7 +182,7 @@ breaking changes: [FLP_PARSER.md](../../../FLP_PARSER.md) era table.
 | FL 20 | Multiple arrangements; playlist tracks counted down from 499, not 198 | Not tested; owner projects exist, inventory thread owns discovery |
 | FL 21-23 | 60-byte stride; era framing per implemented mapping | Not tested; owner projects exist, inventory thread owns discovery |
 | FL 2024-2025 | 80-byte stride; event-172 escape from 25.2.3; event-ID relocations in that era | Representatives 24.1.0.4225 and 25.1.3.4922 verified for existing metadata only; arrangement span unqualified there; 25.2.4.5242 pending |
-| FL 2026 | 88-byte stride; clip offsets in ticks; escape framing applies | Representative 26.1.0.5530 verified for single-arrangement pattern span only; multiple arrangements, audio clips, tempo changes and alternate meters unqualified; 26.1.1.5547 pending |
+| FL 2026 | 88-byte stride; clip offsets in ticks; escape framing applies | Representative 26.1.0.5530 verified for single-arrangement pattern span only; multiple arrangements, audio clips, tempo changes and alternate meters unqualified; installed first-qualification profile amended to `26.2.2.5885` by PR #653 (pending fixture gate); 26.1.1.5547 pending |
 | UNKNOWN era | Text not decoded by guess; layout fields unsupported | No support by definition |
 
 Pre-11.5 text encoding is undecided, so arrangement names and any other
