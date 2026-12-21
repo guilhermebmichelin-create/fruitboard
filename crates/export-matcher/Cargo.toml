@@ -7,5 +7,8 @@ publish = false
 
 [dependencies]
 fruitboard-media-enumeration = { path = "../media-enumeration" }
+# Pinned UCD version (Unicode 17.0.0) backing the NFC stem rule, matching
+# fruitboard-filesystem-enumeration.
+unicode-normalization = "=0.1.25"
 serde.workspace = true
 serde_json.workspace = true

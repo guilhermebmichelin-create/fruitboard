@@ -18,6 +18,7 @@
 use fruitboard_media_enumeration::validate_display_filename;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use unicode_normalization::UnicodeNormalization;
 
 mod limits;
 mod text;
@@ -804,11 +805,43 @@ fn build_evidence(
     }
 }
 
+/// Folder components are display spellings of one on-disk folder, so
+/// comparison is spelling-insensitive: NFC-normalize, case-fold with Unicode
+/// lowercase, and re-normalize. This matches the case-insensitive common
+/// prefix rule below and the NFC key rule in filesystem-enumeration.
+fn folder_component_eq(left: &str, right: &str) -> bool {
+    fn folded(value: &str) -> String {
+        value
+            .nfc()
+            .flat_map(|character| character.to_lowercase())
+            .collect::<String>()
+            .nfc()
+            .collect()
+    }
+    folded(left) == folded(right)
+}
+
+fn folder_components_eq(candidate: &[String], project: &[String]) -> bool {
+    candidate.len() == project.len()
+        && candidate
+            .iter()
+            .zip(project.iter())
+            .all(|(left, right)| folder_component_eq(left, right))
+}
+
+fn folder_starts_with(components: &[String], prefix: &[String]) -> bool {
+    components.len() >= prefix.len()
+        && components
+            .iter()
+            .zip(prefix.iter())
+            .all(|(component, prefix)| folder_component_eq(component, prefix))
+}
+
 fn folder_relation(candidate: &[String], project: &[String]) -> MatchEvidenceClause {
-    if candidate == project {
+    if folder_components_eq(candidate, project) {
         return MatchEvidenceClause::new(MatchEvidenceCode::SameFolder, 20);
     }
-    if candidate.len() > project.len() && candidate.starts_with(project) {
+    if candidate.len() > project.len() && folder_starts_with(candidate, project) {
         let extra_depth = candidate.len() - project.len();
         let first_extra = candidate
             .get(project.len())
@@ -821,7 +854,7 @@ fn folder_relation(candidate: &[String], project: &[String]) -> MatchEvidenceCla
             return MatchEvidenceClause::new(MatchEvidenceCode::NestedExportFolder, 15);
         }
     }
-    if project.len() > candidate.len() && project.starts_with(candidate) {
+    if project.len() > candidate.len() && folder_starts_with(project, candidate) {
         let extra_depth = project.len() - candidate.len();
         if extra_depth <= 2 {
             return MatchEvidenceClause::new(MatchEvidenceCode::NearbyFolder, 10);
@@ -830,7 +863,7 @@ fn folder_relation(candidate: &[String], project: &[String]) -> MatchEvidenceCla
     let common = candidate
         .iter()
         .zip(project.iter())
-        .take_while(|(left, right)| left.eq_ignore_ascii_case(right))
+        .take_while(|(left, right)| folder_component_eq(left, right))
         .count();
     let max_depth = candidate.len().max(project.len());
     if common + 1 >= max_depth {
@@ -868,7 +901,9 @@ fn strip_extension(filename: &str) -> &str {
 fn tokenize(stem: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut current = String::new();
-    for character in stem.chars() {
+    // NFC first so decomposed (NFD) and precomposed spellings of the same
+    // display name tokenize identically; lowercasing then applies per char.
+    for character in stem.nfc() {
         if character.is_alphanumeric() {
             for lower in character.to_lowercase() {
                 if current.len() + lower.len_utf8() <= MAX_MATCH_TOKEN_BYTES {

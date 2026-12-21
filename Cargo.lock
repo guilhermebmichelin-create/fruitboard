@@ -928,6 +928,7 @@ dependencies = [
  "fruitboard-media-enumeration",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]
