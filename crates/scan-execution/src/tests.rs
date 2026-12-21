@@ -673,6 +673,110 @@ fn retry_sweep_cursor_reaches_due_work_past_future_jitter_page() {
     assert_eq!(harness.db.list_scan_jobs().expect("history").len(), 65);
 }
 
+// Failure isolation: one job whose retry update fails must not starve the
+// remaining due jobs in the same bounded sweep page. The error is still
+// surfaced after the page completes, and once the fault clears the skipped
+// job converges on a later sweep.
+#[test]
+fn retry_sweep_isolates_a_failing_job_and_still_requeues_the_rest() {
+    let mut harness = Harness::new("retry-sweep-isolation");
+    let bad_root = harness
+        .db
+        .add_scan_root("Retry bad root", r"C:\Synthetic\RetryBad")
+        .expect("bad retry root");
+    let good_root = harness
+        .db
+        .add_scan_root("Retry good root", r"C:\Synthetic\RetryGood")
+        .expect("good retry root");
+    let insert_failed = |id: &str, root_id: &str, created_at_ms: i64| ScanJob {
+        id: id.to_owned(),
+        scan_root_id: root_id.to_owned(),
+        kind: ScanKind::Manual,
+        state: ScanJobState::Failed,
+        retry_chain_id: format!("chain-{id}"),
+        attempt: 1,
+        max_attempts: 4,
+        not_before_ms: T0,
+        priority: 0,
+        follow_up_requested: false,
+        cancellation_requested: false,
+        created_at_ms,
+        updated_at_ms: T0,
+        last_error_code: Some("worker_failed".to_owned()),
+    };
+    let bad_job = insert_failed("retry-bad-001", &bad_root.id, T0);
+    let good_job = insert_failed("retry-good-001", &good_root.id, T0 + 1);
+    let eligible_at =
+        ScanWorker::retry_eligible_at(&bad_job).max(ScanWorker::retry_eligible_at(&good_job));
+    let fixture = Connection::open(harness.db_path()).expect("fixture connection");
+    for job in [&bad_job, &good_job] {
+        fixture
+            .execute(
+                "INSERT INTO scan_job
+                 (id, scan_root_id, kind, state, retry_chain_id, attempt,
+                  max_attempts, not_before_ms, priority, follow_up_requested,
+                  cancellation_requested, created_at_ms, updated_at_ms,
+                  last_error_code)
+                 VALUES (?1, ?2, 'manual', 'failed', ?3, 1, 4, ?4, 0, 0,
+                         0, ?5, ?4, 'worker_failed')",
+                params![
+                    job.id,
+                    job.scan_root_id,
+                    job.retry_chain_id,
+                    T0,
+                    job.created_at_ms
+                ],
+            )
+            .expect("insert failed job");
+    }
+    fixture
+        .execute_batch(
+            "CREATE TRIGGER fruitboard_test_retry_bad_abort
+             BEFORE UPDATE ON scan_job
+             WHEN OLD.id = 'retry-bad-001'
+             BEGIN
+                 SELECT RAISE(ABORT, 'injected_retry_failure');
+             END;",
+        )
+        .expect("arm injected retry failure");
+    harness.clock.set(eligible_at);
+
+    let sweep = harness
+        .worker
+        .service_retries(&mut harness.db, &harness.clock);
+    assert!(sweep.is_err(), "the per-job failure is still surfaced");
+    assert_eq!(
+        harness.db.scan_job("retry-bad-001").expect("bad job").state,
+        ScanJobState::Failed,
+        "the failing job stays failed"
+    );
+    assert_eq!(
+        harness
+            .db
+            .scan_job("retry-good-001")
+            .expect("good job")
+            .state,
+        ScanJobState::Queued,
+        "the rest of the page is not starved by the failing job"
+    );
+
+    fixture
+        .execute_batch("DROP TRIGGER fruitboard_test_retry_bad_abort;")
+        .expect("disarm injected retry failure");
+    drop(fixture);
+    assert_eq!(
+        harness
+            .worker
+            .service_retries(&mut harness.db, &harness.clock)
+            .expect("second sweep"),
+        1
+    );
+    assert_eq!(
+        harness.db.scan_job("retry-bad-001").expect("bad job").state,
+        ScanJobState::Queued
+    );
+}
+
 #[test]
 fn worker_config_rejects_invalid_lease_settings() {
     assert_eq!(
@@ -2879,6 +2983,137 @@ fn seeded_adapter_fences_replayed_hints_from_a_dead_generation() {
     assert!(!outcome.requests[0].coalesced);
     assert_eq!(follow_ups.stale_generation_dropped(), 2);
     assert_eq!(harness.root_jobs().len(), 1);
+}
+
+// Failure isolation: a stale `watch_started` seed must never regress the
+// generation fence. Re-seeding an older generation (or re-seeding the ended
+// generation after `watch_ended`) leaves the current fence intact, so
+// replayed hints from a dead generation stay dropped.
+#[test]
+fn stale_watch_started_seed_never_regresses_the_generation_fence() {
+    let mut harness = Harness::new("followup-stale-seed");
+    let mut follow_ups =
+        WatcherFollowUpAdapter::new(FakeMapping::track(WATCH_ROOT, &harness.root_id));
+    let hint = |generation: u64| WatchHint {
+        root: WATCH_ROOT,
+        generation,
+        kind: HintKind::ReconciliationRequested,
+    };
+
+    follow_ups.watch_started(WATCH_ROOT, 10);
+    follow_ups.watch_started(WATCH_ROOT, 5);
+    let replayed = follow_ups
+        .process_hints(&mut harness.db, &[hint(7)], &harness.clock)
+        .expect("adapter");
+    assert_eq!(replayed.stale_generation_dropped, 1);
+    assert!(replayed.requests.is_empty());
+    let current = follow_ups
+        .process_hints(&mut harness.db, &[hint(10)], &harness.clock)
+        .expect("adapter");
+    assert_eq!(current.requests.len(), 1);
+
+    follow_ups.watch_ended(WATCH_ROOT);
+    follow_ups.watch_started(WATCH_ROOT, 10);
+    let after_end = follow_ups
+        .process_hints(&mut harness.db, &[hint(10)], &harness.clock)
+        .expect("adapter");
+    assert_eq!(after_end.stale_generation_dropped, 1);
+    assert!(after_end.requests.is_empty());
+    follow_ups.watch_started(WATCH_ROOT, 11);
+    let revived = follow_ups
+        .process_hints(&mut harness.db, &[hint(11)], &harness.clock)
+        .expect("adapter");
+    assert_eq!(revived.requests.len(), 1);
+}
+
+// Counter honesty: when `process_hints` fails mid-batch, the cumulative
+// counters reflect every hint already processed before the failure — the
+// same accounting the successful path reports — and the durable follow-up
+// queued before the failure stays queued exactly once.
+#[test]
+fn process_hints_cumulative_counters_survive_a_mid_batch_failure() {
+    let mut harness = Harness::new("followup-mid-batch-error");
+    let bad_root = harness
+        .db
+        .add_scan_root("Bad follow-up root", r"C:\Synthetic\BadFollowUp")
+        .expect("bad root");
+    let disabled_root = harness
+        .db
+        .add_scan_root("Disabled follow-up root", r"C:\Synthetic\DisabledFollowUp")
+        .expect("disabled root");
+    harness
+        .db
+        .set_scan_root_enabled_at(&disabled_root.id, false, harness.clock.now_ms())
+        .expect("disable root");
+    let trigger = Connection::open(harness.db_path()).expect("fixture connection");
+    let bad_root_literal = bad_root.id.replace('\'', "''");
+    trigger
+        .execute_batch(&format!(
+            "CREATE TRIGGER fruitboard_test_enqueue_bad_abort
+             BEFORE INSERT ON scan_job
+             WHEN NEW.scan_root_id = '{bad_root_literal}'
+             BEGIN
+                 SELECT RAISE(ABORT, 'injected_enqueue_failure');
+             END;"
+        ))
+        .expect("arm injected enqueue failure");
+
+    let mut mapping = FakeMapping::track(WATCH_ROOT, &harness.root_id);
+    mapping.roots.insert(2, bad_root.id.clone());
+    mapping.roots.insert(4, disabled_root.id.clone());
+    let mut follow_ups = WatcherFollowUpAdapter::new(mapping);
+    for root in [WATCH_ROOT, RootId(2), RootId(3), RootId(4)] {
+        follow_ups.watch_started(root, 1);
+    }
+    let hint = |root: RootId, generation: u64, kind: HintKind| WatchHint {
+        root,
+        generation,
+        kind,
+    };
+    let batch = [
+        hint(WATCH_ROOT, 0, HintKind::ReconciliationRequested),
+        hint(RootId(3), 1, HintKind::ReconciliationRequested),
+        hint(RootId(4), 1, HintKind::CoverageLost),
+        hint(WATCH_ROOT, 1, HintKind::CoverageLost),
+        hint(RootId(2), 1, HintKind::ReconciliationRequested),
+    ];
+    let result = follow_ups.process_hints(&mut harness.db, &batch, &harness.clock);
+    assert!(result.is_err(), "the storage failure is surfaced");
+    assert_eq!(follow_ups.stale_generation_dropped(), 1);
+    assert_eq!(follow_ups.unknown_root_dropped(), 1);
+    assert_eq!(follow_ups.suppressed(), 1);
+    assert_eq!(follow_ups.overflow_follow_ups(WATCH_ROOT), 1);
+    assert_eq!(
+        follow_ups.overflow_follow_ups(RootId(4)),
+        0,
+        "a suppressed overflow request is no follow-up"
+    );
+    assert_eq!(harness.root_jobs().len(), 1, "the good hint queued once");
+    drop(trigger);
+}
+
+// Empty inputs are stable no-ops: an empty hint batch, an empty retry sweep
+// and an idle poll change no counters and queue no work.
+#[test]
+fn empty_inputs_are_stable_no_ops() {
+    let mut harness = Harness::new("empty-inputs");
+    let mut follow_ups = adapter(&harness);
+    let outcome = follow_ups
+        .process_hints(&mut harness.db, &[], &harness.clock)
+        .expect("adapter");
+    assert_eq!(outcome, FollowUpOutcome::default());
+    assert_eq!(follow_ups.stale_generation_dropped(), 0);
+    assert_eq!(follow_ups.unknown_root_dropped(), 0);
+    assert_eq!(follow_ups.suppressed(), 0);
+    assert_eq!(
+        harness
+            .worker
+            .service_retries(&mut harness.db, &harness.clock)
+            .expect("empty sweep"),
+        0
+    );
+    assert!(harness.drain(tree(vec![])).is_none());
+    assert_eq!(harness.root_jobs().len(), 0);
 }
 
 /// The fake consumer proving the exact trait shape the desktop host binds:
