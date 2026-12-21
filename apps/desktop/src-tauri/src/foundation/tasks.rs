@@ -9,9 +9,13 @@
 
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
-use fruitboard_storage::{Database, ProjectTask, TaskList};
+use fruitboard_storage::{Database, MAX_PROJECT_TASKS_PER_FILE, ProjectTask, TaskList};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
+
+const MAX_TASK_REQUEST_BYTES: usize = 16 * 1024;
+const MAX_OPAQUE_ID_BYTES: usize = 128;
+const MAX_SAFE_JSON_INTEGER: i64 = 9_007_199_254_740_991;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -37,16 +41,29 @@ struct AddProjectTaskRequest {
 struct UpdateProjectTaskRequest {
     schema_version: u64,
     task_id: String,
-    #[serde(default)]
+    /// Non-nullable patch fields: absent leaves the value unchanged, while an
+    /// explicit JSON null is rejected instead of silently dropped.
+    #[serde(default, deserialize_with = "deserialize_present_non_null")]
     title: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_present_non_null")]
     notes: Option<String>,
     /// Tri-state due date: absent leaves it unchanged, null clears it, a
-    /// number sets it (validated non-negative by storage). `Option` alone
+    /// number sets it (validated by the command and storage). `Option` alone
     /// cannot distinguish absent from null, so an explicit deserializer
     /// preserves the middle state.
     #[serde(default, deserialize_with = "deserialize_optional_due_date")]
     due_date_ms: Option<Option<i64>>,
+}
+
+/// Non-nullable patch fields distinguish absent (leave unchanged) from an
+/// explicit JSON null, which fails deserialization instead of applying a
+/// partial update or advancing `updated_at_ms` without changing content.
+fn deserialize_present_non_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 /// Keeps `{"dueDateMs": null}` distinct from a missing `dueDateMs`:
@@ -122,11 +139,13 @@ impl TaskService {
     }
 
     fn now_millis(&self) -> i64 {
-        i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX)
+        i64::try_from(self.clock.now_millis())
+            .unwrap_or(MAX_SAFE_JSON_INTEGER)
+            .min(MAX_SAFE_JSON_INTEGER)
     }
 
     fn list(&self, project_file_id: String) -> Result<TaskListResponse, AppError> {
-        reject_blank_id(&project_file_id)?;
+        reject_malformed_id(&project_file_id)?;
         let database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .list_project_tasks(&project_file_id)
@@ -141,7 +160,8 @@ impl TaskService {
         notes: Option<String>,
         due_date_ms: Option<i64>,
     ) -> Result<TaskResponse, AppError> {
-        reject_blank_id(&project_file_id)?;
+        reject_malformed_id(&project_file_id)?;
+        validate_due_date(due_date_ms)?;
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .add_project_task(
@@ -162,7 +182,10 @@ impl TaskService {
         notes: Option<String>,
         due_date_ms: Option<Option<i64>>,
     ) -> Result<TaskResponse, AppError> {
-        reject_blank_id(&task_id)?;
+        reject_malformed_id(&task_id)?;
+        if let Some(due) = due_date_ms {
+            validate_due_date(due)?;
+        }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .update_project_task(
@@ -177,7 +200,7 @@ impl TaskService {
     }
 
     fn set_completed(&self, task_id: String, completed: bool) -> Result<TaskResponse, AppError> {
-        reject_blank_id(&task_id)?;
+        reject_malformed_id(&task_id)?;
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .set_task_completed(&task_id, completed, self.now_millis())
@@ -186,7 +209,7 @@ impl TaskService {
     }
 
     fn delete(&self, task_id: String) -> Result<TaskDeletedResponse, AppError> {
-        reject_blank_id(&task_id)?;
+        reject_malformed_id(&task_id)?;
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .delete_project_task(&task_id)
@@ -199,11 +222,10 @@ impl TaskService {
         project_file_id: String,
         ordered_ids: Vec<String>,
     ) -> Result<TaskListResponse, AppError> {
-        reject_blank_id(&project_file_id)?;
-        if ordered_ids
-            .iter()
-            .any(|id| id.is_empty() || id.contains('\0'))
-        {
+        reject_malformed_id(&project_file_id)?;
+        let within_task_cap =
+            i64::try_from(ordered_ids.len()).is_ok_and(|len| len <= MAX_PROJECT_TASKS_PER_FILE);
+        if !within_task_cap || ordered_ids.iter().any(|id| !valid_opaque_id(id)) {
             return Err(invalid_request());
         }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
@@ -214,13 +236,46 @@ impl TaskService {
     }
 }
 
-/// Malformed IDs fail closed before any storage read: an empty or NUL
-/// value can never name a task or a project file.
-fn reject_blank_id(id: &str) -> Result<(), AppError> {
-    if id.is_empty() || id.contains('\0') {
+/// Malformed IDs fail closed before any storage read: an empty, NUL-bearing,
+/// oversized, or non-opaque value (for example a path-shaped string) can never
+/// name a task or a project file.
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_OPAQUE_ID_BYTES
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+fn reject_malformed_id(id: &str) -> Result<(), AppError> {
+    if !valid_opaque_id(id) {
         return Err(invalid_request());
     }
     Ok(())
+}
+
+/// Due dates are user-supplied JSON integers whose value must survive a
+/// JavaScript Number round trip; negative or unsafe values are rejected
+/// before storage instead of being silently rounded by the renderer.
+fn validate_due_date(due_date_ms: Option<i64>) -> Result<(), AppError> {
+    if due_date_ms.is_some_and(|stamp| !(0..=MAX_SAFE_JSON_INTEGER).contains(&stamp)) {
+        return Err(invalid_request());
+    }
+    Ok(())
+}
+
+/// Bound the decoded request before serde allocation. The ceiling covers the
+/// largest valid task request: 2,000 note characters and a 200-character
+/// title, both conservatively JSON-escaped up to six bytes per character.
+fn bounded_json(value: Option<serde_json::Value>) -> Result<serde_json::Value, AppError> {
+    let Some(value) = value else {
+        return Err(invalid_request());
+    };
+    let bytes = serde_json::to_vec(&value).map_err(|_| invalid_request())?;
+    if bytes.len() > MAX_TASK_REQUEST_BYTES {
+        return Err(invalid_request());
+    }
+    Ok(value)
 }
 
 /// Storage errors on the task surface use fixed Board diagnostics. A
@@ -270,7 +325,7 @@ pub(crate) fn handle_list_project_tasks(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TaskListResponse> {
     commands.execute("list_project_tasks", move || {
-        let request: ListProjectTasksRequest = decode_request(request)?;
+        let request: ListProjectTasksRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -284,7 +339,7 @@ pub(crate) fn handle_add_project_task(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TaskResponse> {
     commands.execute("add_project_task", move || {
-        let request: AddProjectTaskRequest = decode_request(request)?;
+        let request: AddProjectTaskRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -303,7 +358,7 @@ pub(crate) fn handle_update_project_task(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TaskResponse> {
     commands.execute("update_project_task", move || {
-        let request: UpdateProjectTaskRequest = decode_request(request)?;
+        let request: UpdateProjectTaskRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -322,7 +377,7 @@ pub(crate) fn handle_set_task_completed(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TaskResponse> {
     commands.execute("set_task_completed", move || {
-        let request: SetTaskCompletedRequest = decode_request(request)?;
+        let request: SetTaskCompletedRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -336,7 +391,7 @@ pub(crate) fn handle_delete_project_task(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TaskDeletedResponse> {
     commands.execute("delete_project_task", move || {
-        let request: DeleteProjectTaskRequest = decode_request(request)?;
+        let request: DeleteProjectTaskRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -350,7 +405,7 @@ pub(crate) fn handle_reorder_project_tasks(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TaskListResponse> {
     commands.execute("reorder_project_tasks", move || {
-        let request: ReorderProjectTasksRequest = decode_request(request)?;
+        let request: ReorderProjectTasksRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -679,5 +734,266 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(listed["data"]["totalCount"], 0);
+    }
+
+    #[test]
+    fn task_update_rejects_null_non_nullable_fields_without_mutation() {
+        let directory = TestDirectory::new();
+        let clock = Arc::new(FakeClock::new(100));
+        let tasks = TaskService::new(
+            Arc::new(Mutex::new(
+                Database::open(directory.path()).expect("task test db"),
+            )),
+            clock.clone(),
+        );
+        let project_file_id = seed_scan(&tasks);
+
+        let (commands, _) = runtime();
+        let added = serde_json::to_value(handle_add_project_task(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Original title",
+                "notes": "Original notes",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(added["status"], "ok");
+        let task_id = added["data"]["id"].as_str().unwrap().to_owned();
+
+        clock.set(500);
+        for request in [
+            json!({
+                "schemaVersion": 1,
+                "taskId": task_id,
+                "title": null,
+                "notes": "Mutated notes",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "taskId": task_id,
+                "title": "Mutated title",
+                "notes": null,
+            }),
+        ] {
+            let (commands, _) = runtime();
+            let response =
+                serde_json::to_value(handle_update_project_task(&commands, &tasks, Some(request)))
+                    .unwrap();
+            assert_eq!(
+                response["error"]["code"], "invalid_request",
+                "non-nullable task patch fields must reject explicit null"
+            );
+        }
+
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_list_project_tasks(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["tasks"][0]["title"], "Original title");
+        assert_eq!(listed["data"]["tasks"][0]["notes"], "Original notes");
+        assert_eq!(listed["data"]["tasks"][0]["updatedAtMs"], 100);
+    }
+
+    #[test]
+    fn task_commands_reject_unsafe_due_dates_and_malformed_ids() {
+        let directory = TestDirectory::new();
+        let tasks = test_service(&directory);
+        let project_file_id = seed_scan(&tasks);
+        const UNSAFE_STAMP: i64 = 9_007_199_254_740_992;
+        const MAX_SAFE_STAMP: i64 = 9_007_199_254_740_991;
+
+        let (commands, _) = runtime();
+        let unsafe_add = serde_json::to_value(handle_add_project_task(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Unsafe due",
+                "dueDateMs": UNSAFE_STAMP,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unsafe_add["error"]["code"], "invalid_request");
+
+        let (commands, _) = runtime();
+        let added = serde_json::to_value(handle_add_project_task(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Valid task",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(added["status"], "ok");
+        let task_id = added["data"]["id"].as_str().unwrap().to_owned();
+
+        let (commands, _) = runtime();
+        let unsafe_update = serde_json::to_value(handle_update_project_task(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "taskId": task_id,
+                "dueDateMs": UNSAFE_STAMP,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unsafe_update["error"]["code"], "invalid_request");
+
+        let (commands, _) = runtime();
+        let max_safe_add = serde_json::to_value(handle_add_project_task(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Max safe due",
+                "dueDateMs": MAX_SAFE_STAMP,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(max_safe_add["status"], "ok");
+        assert_eq!(max_safe_add["data"]["dueDateMs"], MAX_SAFE_STAMP);
+
+        for (command, request) in [
+            (
+                "list",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "C:\\Private\\project-root",
+                }),
+            ),
+            (
+                "list",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "a".repeat(129),
+                }),
+            ),
+            (
+                "add",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": "C:\\Private\\project-root",
+                    "title": "Must not be stored",
+                }),
+            ),
+            (
+                "delete",
+                json!({
+                    "schemaVersion": 1,
+                    "taskId": "tasks/../../escape",
+                }),
+            ),
+            (
+                "complete",
+                json!({
+                    "schemaVersion": 1,
+                    "taskId": "a".repeat(129),
+                    "completed": true,
+                }),
+            ),
+            (
+                "reorder",
+                json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "orderedIds": ["tasks/../../escape"],
+                }),
+            ),
+        ] {
+            let (commands, _) = runtime();
+            let response = match command {
+                "list" => serde_json::to_value(handle_list_project_tasks(
+                    &commands,
+                    &tasks,
+                    Some(request),
+                ))
+                .unwrap(),
+                "add" => {
+                    serde_json::to_value(handle_add_project_task(&commands, &tasks, Some(request)))
+                        .unwrap()
+                }
+                "delete" => serde_json::to_value(handle_delete_project_task(
+                    &commands,
+                    &tasks,
+                    Some(request),
+                ))
+                .unwrap(),
+                "complete" => serde_json::to_value(handle_set_task_completed(
+                    &commands,
+                    &tasks,
+                    Some(request),
+                ))
+                .unwrap(),
+                "reorder" => serde_json::to_value(handle_reorder_project_tasks(
+                    &commands,
+                    &tasks,
+                    Some(request),
+                ))
+                .unwrap(),
+                _ => unreachable!(),
+            };
+            assert_eq!(
+                response["error"]["code"], "invalid_request",
+                "{command} must reject malformed IDs before storage access"
+            );
+        }
+    }
+
+    #[test]
+    fn task_timestamps_are_clamped_to_the_safe_json_integer_range() {
+        let directory = TestDirectory::new();
+        let tasks = TaskService::new(
+            Arc::new(Mutex::new(
+                Database::open(directory.path()).expect("task test db"),
+            )),
+            Arc::new(FakeClock::new(u64::MAX)),
+        );
+        let project_file_id = seed_scan(&tasks);
+        const MAX_SAFE_STAMP: i64 = 9_007_199_254_740_991;
+
+        let (commands, _) = runtime();
+        let added = serde_json::to_value(handle_add_project_task(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "title": "Overflow clock",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(added["status"], "ok");
+        assert_eq!(added["data"]["createdAtMs"], MAX_SAFE_STAMP);
+        assert_eq!(added["data"]["updatedAtMs"], MAX_SAFE_STAMP);
+        let task_id = added["data"]["id"].as_str().unwrap().to_owned();
+
+        let (commands, _) = runtime();
+        let completed = serde_json::to_value(handle_set_task_completed(
+            &commands,
+            &tasks,
+            Some(json!({
+                "schemaVersion": 1,
+                "taskId": task_id,
+                "completed": true,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(completed["status"], "ok");
+        assert_eq!(completed["data"]["completedAtMs"], MAX_SAFE_STAMP);
+        assert_eq!(completed["data"]["updatedAtMs"], MAX_SAFE_STAMP);
     }
 }
