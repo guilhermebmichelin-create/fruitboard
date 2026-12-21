@@ -25,6 +25,15 @@ export type BoardFocusTarget =
   | { readonly kind: "card"; readonly locationId: string }
   | { readonly kind: "lane"; readonly stageId: string };
 
+export interface HomeSessionState {
+  readonly entryKey: string;
+  readonly stageId: string | null;
+  readonly favorites: boolean;
+  readonly limit: number;
+  readonly locationId: string;
+  readonly scroll: ScrollSnapshot;
+}
+
 export interface LibrarySessionState {
   readonly rootId: string | null;
   readonly view: LibraryView;
@@ -107,9 +116,11 @@ export interface ShellSession {
   currentNavigation(): LocationSnapshot;
   originForCurrent(): EntryOrigin | null;
   isInitialEntry(): boolean;
+  home: HomeSessionState | null;
   library: LibrarySessionState | null;
   board: BoardSessionState | null;
   shellStatus: ShellStatusInfo | null;
+  setHome(state: HomeSessionState | null): void;
   setLibrary(state: LibrarySessionState | null): void;
   setBoard(state: BoardSessionState | null): void;
   setShellStatus(status: ShellStatusInfo | null): void;
@@ -128,6 +139,7 @@ export function createShellSession(): ShellSession {
   let seenLocation = false;
 
   const session: ShellSession = {
+    home: null,
     library: null,
     board: null,
     shellStatus: null,
@@ -195,6 +207,9 @@ export function createShellSession(): ShellSession {
     },
     isInitialEntry() {
       return entries.get(current.key)?.initial ?? true;
+    },
+    setHome(state) {
+      session.home = state;
     },
     setLibrary(state) {
       session.library = state;

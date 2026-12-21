@@ -1,3 +1,4 @@
+import { Cover } from "../app/Cover";
 import {
   useCallback,
   useEffect,
@@ -859,6 +860,7 @@ function ProjectDetailHeader({
       tabIndex={-1}
       data-stage={stage?.builtInKey ?? undefined}
     >
+      <Cover id={currentEntry.projectFileId} />
       <div className="project-detail-header__corner" aria-hidden="true">
         <ProjectDetailCorner tone="stage" />
       </div>
@@ -1283,6 +1285,15 @@ function MetadataSection({
     (fact) => fact.key === "baseTempoBpm",
   );
 
+  const tempo = Number(tempoFact?.value);
+  const beatMs =
+    tempoFact?.status === "extracted" &&
+    !availableDetails?.warnings?.includes("unverified_build") &&
+    Number.isFinite(tempo) &&
+    tempo > 0 &&
+    Number.isFinite(60000 / tempo)
+      ? 60000 / tempo
+      : null;
   return (
     <SectionFrame glyph="metadata" id="metadata" title="metadata">
       <p aria-atomic="true" aria-live="polite" role="status">
@@ -1397,6 +1408,39 @@ function MetadataSection({
                   unverified
                 </span>
               </p>
+            )}
+            {beatMs !== null && (
+              <dl
+                className="beat-times"
+                aria-label="Calculated durations at base tempo"
+              >
+                {[1, 2, 4].map((division) => (
+                  <div key={division}>
+                    <dt>
+                      {division === 1
+                        ? "1 beat"
+                        : division === 2
+                          ? "½ beat"
+                          : "¼ beat"}
+                    </dt>
+                    <dd>{Number((beatMs / division).toFixed(1))} ms</dd>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 120 16"
+                      fill="none"
+                      stroke="currentColor"
+                    >
+                      <path d="M1 15H119" stroke="var(--guide)" />
+                      {Array.from({ length: 17 }, (_, i) => (
+                        <path
+                          key={i}
+                          d={`M${2 + i * 7.25} 15V${i % (16 / division) === 0 ? 1 : 11}`}
+                        />
+                      ))}
+                    </svg>
+                  </div>
+                ))}
+              </dl>
             )}
           </figure>
         </>

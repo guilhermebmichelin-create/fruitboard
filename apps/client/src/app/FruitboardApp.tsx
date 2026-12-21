@@ -1,10 +1,10 @@
+import { SectionFigure } from "./BlueprintFigures";
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
 } from "react";
 import {
@@ -24,7 +24,6 @@ import {
   isNavigationItemCurrent,
   isPluginsView,
   navigationItems,
-  type NavigationItem,
 } from "./navigation";
 import {
   ShellSessionContext,
@@ -86,10 +85,6 @@ function NativeConnection({ state }: { readonly state: HealthState }) {
   );
 }
 
-function tabStyle(item: NavigationItem): CSSProperties {
-  return { "--tab-color": `var(${item.colorToken})` } as CSSProperties;
-}
-
 function projectBackLabel(origin: EntryOrigin | null): string {
   if (origin === null) return "back to library";
   const source = getNavigationItem(origin.pathname, origin.search);
@@ -135,7 +130,7 @@ function PrimaryNavigation({
                 className={`index-tab${current ? " index-tab--current" : ""}`}
                 data-tab={item.id}
                 onFocus={() => onTabFocus(item.id)}
-                style={tabStyle(item)}
+                aria-label={`${item.label} ${item.subtitle}`}
                 to={item.path}
               >
                 <span aria-hidden="true" className="index-tab__fin" />
@@ -173,7 +168,7 @@ function RailFooter({ status }: { readonly status: ShellStatusInfo | null }) {
   const lastScan = formatLastScan(status);
   const state = status?.state ?? "idle";
   return (
-    <div className="rail-footer" data-root-state={state}>
+    <div className="rail-footer" data-root-state={state} hidden={!status}>
       <p className="rail-footer__root">
         <span
           aria-hidden="true"
@@ -439,7 +434,7 @@ export function FruitboardApp({
             skip to main content
           </a>
 
-          <div className="app-shell">
+          <div className="app-shell" data-route={route.id}>
             <header className="shell-rail">
               <div className="rail-brand">
                 <Link
@@ -459,10 +454,7 @@ export function FruitboardApp({
                   </span>{" "}
                   <span className="rail-model">fb-01</span>
                 </Link>
-                <NativeConnection state={healthState} />
               </div>
-
-              {!compact && <RailFooter status={shellStatus} />}
             </header>
 
             {!compact && (
@@ -471,6 +463,7 @@ export function FruitboardApp({
               </div>
             )}
 
+            <NativeConnection state={healthState} />
             <div key="shell-column" className="shell-column">
               <div className="screen">
                 <main
@@ -479,7 +472,13 @@ export function FruitboardApp({
                   id="main-content"
                   tabIndex={-1}
                 >
-                  <div className="screen-head">
+                  <div
+                    className={
+                      route.id === "home"
+                        ? "library-visually-hidden"
+                        : "screen-head"
+                    }
+                  >
                     <div className="screen-head__leading">
                       {route.id === "project-detail" && (
                         <button
@@ -494,6 +493,11 @@ export function FruitboardApp({
                           </span>
                         </button>
                       )}
+                      {route.id !== "home" &&
+                        route.id !== "not-found" &&
+                        route.id !== "project-detail" && (
+                          <SectionFigure route={route.id} />
+                        )}
                       <div className="screen-head__copy">
                         <h1 id="page-title" tabIndex={-1}>
                           {headingTitle}
@@ -538,6 +542,7 @@ export function FruitboardApp({
                     </div>
                   )}
                   <Outlet />
+                  {!compact && <RailFooter status={shellStatus} />}
                 </main>
               </div>
             </div>

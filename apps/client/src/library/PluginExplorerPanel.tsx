@@ -67,27 +67,8 @@ export function PluginExplorerPanel({
             <span id={titleId}>plugin explorer</span>
           </h2>
         </div>
-        <button
-          type="button"
-          className="library-button library-button--secondary"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? "close plugin explorer" : "open plugin explorer"}
-        </button>
-      </div>
-      <p>
-        find saved plugin names across <bdi>{channelLabel(rootLabel)}</bdi>.
-        matching counts refer to library file entries; copies and repeated
-        references are kept.
-      </p>
-      <p role="status" aria-atomic="true">
-        {open ? announcement : ""}
-      </p>
-      <div id={bodyId} hidden={!open}>
-        {open && (
-          <>
+        <div className="plugin-explorer__actions">
+          {open && (
             <button
               type="button"
               className="library-button library-button--secondary"
@@ -95,6 +76,29 @@ export function PluginExplorerPanel({
             >
               refresh plugin explorer
             </button>
+          )}
+          <button
+            type="button"
+            className="library-button library-button--secondary"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? "close plugin explorer" : "open plugin explorer"}
+          </button>
+        </div>
+      </div>
+      <p>
+        find saved plugin names across <bdi>{channelLabel(rootLabel)}</bdi>.
+        matching counts refer to library file entries; copies and repeated
+        references are kept.
+      </p>
+      <p className="library-visually-hidden" role="status" aria-atomic="true">
+        {open ? announcement : ""}
+      </p>
+      <div className="plugin-explorer__results" id={bodyId} hidden={!open}>
+        {open && (
+          <>
             <ExplorerResult
               key={`${rootId}:${sourceSnapshotId}:${refresh}`}
               adapter={adapter}
@@ -341,9 +345,6 @@ function PluginGroup({
       </h3>
       {current > 0 && (
         <div className="plugin-group__usage">
-          <span className="plugin-group__usage-name">
-            <bdi>{pluginName}</bdi>
-          </span>
           <span
             aria-label={`${pluginName}: ${group.matches.length} of ${current} current entries`}
             className="plugin-usage-bar"

@@ -253,13 +253,13 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
   const treatment = readRootFile("apps/client/src/visual-treatment.css");
   const entry = readRootFile("apps/client/src/entries/desktop.tsx");
 
-  // The later desktop treatment paints keys and fields by fill, not by the
-  // zero-width borders in the older rules. These assertions tie the color
-  // pairs below to those declarations; this is not a rendered measurement.
-  assert.ok(entry.includes('import "../styles.css"'));
-  assert.ok(
-    entry.indexOf('import "../visual-treatment.css"') >
-      entry.indexOf('import "../styles.css"'),
+  const blueprint = readRootFile("apps/client/src/blueprint.css");
+  // Keep the underlying control states and their contrast pairs available
+  // beneath the workspace rules, including high-contrast system colors.
+  assert.ok(entry.includes('import "../blueprint.css"'));
+  assert.match(
+    blueprint,
+    /@import "\.\/styles\.css" layer\(foundation\);\s*@import "\.\/visual-treatment\.css" layer\(controls\);\s*@import "\.\/navigation-treatment\.css";/,
   );
   for (const role of [
     "key-primary",
@@ -454,7 +454,35 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
   );
 });
 
-test("Step 2 uses role-based typography and shared stage roles", () => {
+test("Blueprint text, selected states and control boundaries remain legible", () => {
+  const tokens = readRootFile("packages/ui/src/tokens.css");
+  for (const surface of ["enclosure", "recess", "deck"]) {
+    for (const role of [
+      "paper",
+      "muted",
+      "blueprint",
+      "signal",
+      "result",
+      "guide",
+    ]) {
+      const minimum = role === "guide" ? 3 : 4.5;
+      const ratio = contrastRatio(
+        readHexToken(tokens, surface),
+        readHexToken(tokens, role),
+      );
+      assert.ok(
+        ratio >= minimum,
+        role + " on " + surface + " falls below " + minimum + ":1",
+      );
+    }
+  }
+  const styles = readRootFile("apps/client/src/blueprint.css");
+  assert.match(styles, /prefers-reduced-motion: reduce/);
+  assert.match(styles, /forced-colors: active/);
+  assert.doesNotMatch(styles, /https?:/);
+});
+
+test("Blueprint uses bundled typefaces and shared stage roles", () => {
   const tokens = readRootFile("packages/ui/src/tokens.css");
   const legacyStageTokens = readRootFile(
     "packages/ui/src/library-projects-tokens.css",
@@ -463,11 +491,11 @@ test("Step 2 uses role-based typography and shared stage roles", () => {
 
   assert.match(
     tokens,
-    /--font-family-sans:\s*"Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;/,
+    /--font-family-sans:\s*"Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;/,
   );
   assert.match(
     tokens,
-    /--font-family-mono:\s*"IBM Plex Mono", ui-monospace, Menlo, monospace;/,
+    /--font-family-mono:\s*"Space Mono", ui-monospace, Menlo, monospace;/,
   );
   assert.doesNotMatch(tokens, /Segoe|Cascadia/);
   assert.match(tokens, /font-synthesis:\s*none;/);

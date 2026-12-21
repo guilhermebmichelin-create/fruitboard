@@ -1601,6 +1601,12 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     renderDetail();
     expect(await screen.findByText("02a · base tempo")).toBeTruthy();
+    const durations = screen.getByLabelText(
+      "Calculated durations at base tempo",
+    );
+    expect(durations.textContent).toContain("500 ms");
+    expect(durations.textContent).toContain("250 ms");
+    expect(durations.textContent).toContain("125 ms");
     expect(screen.getByText("120")).toBeTruthy();
     expect(screen.queryByText(/no pending suggestions/)).toBeNull();
     const channelsGroup = document.getElementById("project-detail-channels");
@@ -1610,6 +1616,14 @@ describe("ProjectDetailPage", () => {
     expect(channelsGroup).toHaveProperty("open", true);
     expect(document.activeElement?.tagName).toBe("SUMMARY");
     expect(screen.getByRole("button", { name: /mixer inserts/ })).toBeTruthy();
+  });
+
+  it("omits duration calculations for an unverified build", async () => {
+    renderDetail({ details: { warnings: ["unverified_build"] } });
+    await screen.findByText("02a · base tempo");
+    expect(
+      screen.queryByLabelText("Calculated durations at base tempo"),
+    ).toBeNull();
   });
 
   it("distinguishes unavailable dependency groups from verified empty ones", async () => {

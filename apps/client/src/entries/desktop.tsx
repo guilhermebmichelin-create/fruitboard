@@ -1,6 +1,4 @@
-import "../styles.css";
-import "../visual-treatment.css";
-import "../navigation-treatment.css";
+import "../blueprint.css";
 import { mountFruitboard } from "../mount";
 import {
   createTauriBoardAdapter,

@@ -1,3 +1,4 @@
+import { Cover } from "../app/Cover";
 import {
   useCallback,
   useEffect,
@@ -44,7 +45,6 @@ import {
   NextTickIcon,
   PluginSignalIcon,
   PreviousTickIcon,
-  ProjectFileIcon,
   RefreshFrameIcon,
   ScanFrameIcon,
   SearchFrameIcon,
@@ -1653,39 +1653,47 @@ function ConnectedLibraryPage({
         <header className="library-index-heading">
           <h2 id="library-content-title">
             <LibraryIndexIcon className="app-icon" />
-            {archived ? "Archive" : "project index"}
+            {pluginsView
+              ? "Reference folder"
+              : archived
+                ? "Archive"
+                : "project index"}
           </h2>
           <div className="library-jumps">
-            <button
-              aria-disabled={archive.pending}
-              aria-pressed={archived}
-              className="library-button library-button--secondary"
-              onClick={() => {
-                if (!archive.pending) {
-                  changeView({
-                    ...view,
-                    archiveScope: archived ? undefined : "archived",
-                    ...(requestedNoteSearch !== noteSearch && {
-                      filters: noteFilters,
-                    }),
-                  });
-                }
-              }}
-              ref={archiveScopeButton}
-              type="button"
-            >
-              Archive
-            </button>
-            {selectedStatus && (
-              <Link
-                className="library-jumps__link"
-                id="library-plugins-jump"
-                onClick={rememberPluginsJump}
-                to="/library?view=plugins"
-              >
-                <PluginSignalIcon className="app-icon app-icon--small" />
-                plugins
-              </Link>
+            {!pluginsView && (
+              <>
+                <button
+                  aria-disabled={archive.pending}
+                  aria-pressed={archived}
+                  className="library-button library-button--secondary"
+                  onClick={() => {
+                    if (!archive.pending) {
+                      changeView({
+                        ...view,
+                        archiveScope: archived ? undefined : "archived",
+                        ...(requestedNoteSearch !== noteSearch && {
+                          filters: noteFilters,
+                        }),
+                      });
+                    }
+                  }}
+                  ref={archiveScopeButton}
+                  type="button"
+                >
+                  Archive
+                </button>
+                {selectedStatus && (
+                  <Link
+                    className="library-jumps__link"
+                    id="library-plugins-jump"
+                    onClick={rememberPluginsJump}
+                    to="/library?view=plugins"
+                  >
+                    <PluginSignalIcon className="app-icon app-icon--small" />
+                    plugins
+                  </Link>
+                )}
+              </>
             )}
             <button
               type="button"
@@ -1703,7 +1711,7 @@ function ConnectedLibraryPage({
             review harness · fake adapter
           </span>
         )}
-        {selectedStatus !== null && (
+        {!pluginsView && selectedStatus !== null && (
           <SelectedRootScanBar
             actionState={actionState}
             cancelButtonReferences={cancelButtonReferences}
@@ -1739,240 +1747,291 @@ function ConnectedLibraryPage({
                 ))}
               </select>
             </label>
-            <label className="index-field" htmlFor="library-search">
-              <span>
-                <SearchFrameIcon className="app-icon app-icon--small" />
-                find a project
-              </span>
-              <input
-                id="library-search"
-                type="search"
-                ref={searchInput}
-                placeholder="name or folder…"
-                maxLength={160}
-                value={searchDraft}
-                onChange={(event) => setSearchDraft(event.target.value)}
-              />
-            </label>
-            <label className="index-field" htmlFor="library-note-search">
-              <span id="library-note-search-label">Search notes</span>
-              <input
-                id="library-note-search"
-                type="search"
-                aria-labelledby="library-note-search-label"
-                aria-describedby="library-note-search-hint"
-                aria-invalid={!noteSearchValid || undefined}
-                value={noteSearchDraft}
-                onChange={(event) => setNoteSearchDraft(event.target.value)}
-              />
-              <small id="library-note-search-hint" aria-live="polite">
-                {noteSearchTooLong
-                  ? `Use ${NOTE_SEARCH_MAX_CHARACTERS} characters or fewer.`
-                  : noteSearchValid
-                    ? `${NOTE_SEARCH_MAX_CHARACTERS} character limit.`
-                    : `Use plain text, up to ${NOTE_SEARCH_MAX_CHARACTERS} characters.`}
-              </small>
-            </label>
-            <label className="index-field" htmlFor="library-presence">
-              <span>file status</span>
-              <select
-                id="library-presence"
-                value={view.presence ?? ""}
-                onChange={(event) =>
-                  changeView({
-                    ...view,
-                    search: searchDraft.trim(),
-                    presence:
-                      (event.target.value as LibraryView["presence"]) || null,
-                  })
-                }
-              >
-                <option value="">all files</option>
-                <option value="present">present files</option>
-                <option value="missing">missing files</option>
-              </select>
-            </label>
-            <label className="index-field" htmlFor="library-sort">
-              <span>
-                <SortTicksIcon className="app-icon app-icon--small" />
-                sort by
-              </span>
-              <select
-                id="library-sort"
-                value={view.sort}
-                onChange={(event) =>
-                  changeView({
-                    ...view,
-                    search: searchDraft.trim(),
-                    sort: event.target.value as LibraryView["sort"],
-                  })
-                }
-              >
-                <option value="path">folder order</option>
-                <option value="name">name a–z</option>
-                <option value="newest">newest modified</option>
-                <option value="oldest">oldest modified</option>
-                <option value="largest">largest first</option>
-                <option value="createdNewest">newest project creation</option>
-                <option value="createdOldest">oldest project creation</option>
-              </select>
-            </label>
-            <label className="index-field">
-              created from
-              <input
-                type="date"
-                value={view.createdFrom ?? ""}
-                onChange={(event) =>
-                  changeView({
-                    ...view,
-                    createdFrom: event.target.value || null,
-                  })
-                }
-              />
-            </label>
-            <label className="index-field">
-              created to
-              <input
-                type="date"
-                value={view.createdTo ?? ""}
-                onChange={(event) =>
-                  changeView({ ...view, createdTo: event.target.value || null })
-                }
-              />
-            </label>
-            <label className="index-field">
-              query
-              <input
-                value={libraryFilters.query ?? ""}
-                onChange={(event) =>
-                  setLibraryFilter({ query: event.target.value })
-                }
-                placeholder={"name:word tag:word"}
-              />
-            </label>
-            <label className="index-field">
-              stage ID
-              <input
-                value={libraryFilters.stageId ?? ""}
-                onChange={(event) =>
-                  setLibraryFilter({ stageId: event.target.value || null })
-                }
-              />
-            </label>
-            <label className="index-field">
-              favorites only
-              <input
-                type="checkbox"
-                checked={libraryFilters.favoritesOnly}
-                onChange={(event) =>
-                  setLibraryFilter({ favoritesOnly: event.target.checked })
-                }
-              />
-            </label>
-            <label className="index-field">
-              rating
-              <select
-                value={libraryFilters.rating ?? ""}
-                onChange={(event) =>
-                  setLibraryFilter({
-                    rating: event.target.value
-                      ? Number(event.target.value)
-                      : null,
-                  })
-                }
-              >
-                <option value="">all ratings</option>
-                {[1, 2, 3, 4, 5].map((rating) => (
-                  <option key={rating} value={rating}>
-                    {rating}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="index-field">
-              priority
-              <select
-                value={libraryFilters.priority ?? ""}
-                onChange={(event) =>
-                  setLibraryFilter({
-                    priority: (event.target.value || null) as Exclude<
-                      BoardFilters["priority"],
-                      undefined
-                    >,
-                  })
-                }
-              >
-                <option value="">all priorities</option>
-                {["none", "low", "medium", "high"].map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="index-field">
-              disposition
-              <select
-                value={libraryFilters.disposition ?? ""}
-                onChange={(event) =>
-                  setLibraryFilter({
-                    disposition: (event.target.value || null) as Exclude<
-                      BoardFilters["disposition"],
-                      undefined
-                    >,
-                  })
-                }
-              >
-                <option value="">all dispositions</option>
-                {["normal", "abandoned", "deprecated"].map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {(
-              [
-                ["tags", "tagMode", "tags"],
-                ["albums", "albumMode", "albums"],
-                ["genres", "genreMode", "genres"],
-              ] as const
-            ).map(([field, mode, label]) => (
-              <div key={field}>
-                <label>
-                  {label}
+            {!pluginsView && (
+              <>
+                <label className="index-field" htmlFor="library-search">
+                  <span>
+                    <SearchFrameIcon className="app-icon app-icon--small" />
+                    find a project
+                  </span>
                   <input
-                    disabled={field !== "tags"}
-                    key={(libraryFilters[field] ?? []).join(", ")}
-                    defaultValue={(libraryFilters[field] ?? []).join(", ")}
-                    onBlur={(event) =>
-                      setLibraryFilter({
-                        [field]: event.target.value
-                          .split(",")
-                          .map((value) => value.trim())
-                          .filter(Boolean),
-                      })
-                    }
+                    id="library-search"
+                    type="search"
+                    ref={searchInput}
+                    placeholder="name or folder…"
+                    maxLength={160}
+                    value={searchDraft}
+                    onChange={(event) => setSearchDraft(event.target.value)}
                   />
                 </label>
-                <label>
-                  {label} matching
+                <label className="index-field" htmlFor="library-sort">
+                  <span>
+                    <SortTicksIcon className="app-icon app-icon--small" />
+                    sort by
+                  </span>
                   <select
-                    disabled={field !== "tags"}
-                    value={libraryFilters[mode] ?? "and"}
+                    id="library-sort"
+                    value={view.sort}
                     onChange={(event) =>
-                      setLibraryFilter({ [mode]: event.target.value })
+                      changeView({
+                        ...view,
+                        search: searchDraft.trim(),
+                        sort: event.target.value as LibraryView["sort"],
+                      })
                     }
                   >
-                    <option value="and">all</option>
-                    <option value="or">any</option>
+                    <option value="path">folder order</option>
+                    <option value="name">name a–z</option>
+                    <option value="newest">newest modified</option>
+                    <option value="oldest">oldest modified</option>
+                    <option value="largest">largest first</option>
+                    <option value="createdNewest">
+                      newest project creation
+                    </option>
+                    <option value="createdOldest">
+                      oldest project creation
+                    </option>
                   </select>
                 </label>
-              </div>
-            ))}
-            <p>
-              Albums and genres will be available when their data is stored.
-            </p>
+                <details className="tool-drawer">
+                  <summary>
+                    More filters
+                    {(noteSearchDraft ||
+                      view.presence ||
+                      view.createdFrom ||
+                      view.createdTo ||
+                      libraryFilters.query ||
+                      libraryFilters.stageId ||
+                      libraryFilters.favoritesOnly ||
+                      libraryFilters.rating ||
+                      libraryFilters.priority ||
+                      libraryFilters.disposition ||
+                      libraryFilters.tags.length > 0) && <span> Active</span>}
+                  </summary>
+                  <div className="filter-grid">
+                    <label
+                      className="index-field"
+                      htmlFor="library-note-search"
+                    >
+                      <span id="library-note-search-label">Search notes</span>
+                      <input
+                        id="library-note-search"
+                        type="search"
+                        aria-labelledby="library-note-search-label"
+                        aria-describedby="library-note-search-hint"
+                        aria-invalid={!noteSearchValid || undefined}
+                        value={noteSearchDraft}
+                        onChange={(event) =>
+                          setNoteSearchDraft(event.target.value)
+                        }
+                      />
+                      <small
+                        className={
+                          noteSearchValid
+                            ? "library-visually-hidden"
+                            : undefined
+                        }
+                        id="library-note-search-hint"
+                        aria-live="polite"
+                      >
+                        {noteSearchTooLong
+                          ? `Use ${NOTE_SEARCH_MAX_CHARACTERS} characters or fewer.`
+                          : noteSearchValid
+                            ? `${NOTE_SEARCH_MAX_CHARACTERS} character limit.`
+                            : `Use plain text, up to ${NOTE_SEARCH_MAX_CHARACTERS} characters.`}
+                      </small>
+                    </label>
+                    <label className="index-field" htmlFor="library-presence">
+                      <span>file status</span>
+                      <select
+                        id="library-presence"
+                        value={view.presence ?? ""}
+                        onChange={(event) =>
+                          changeView({
+                            ...view,
+                            search: searchDraft.trim(),
+                            presence:
+                              (event.target.value as LibraryView["presence"]) ||
+                              null,
+                          })
+                        }
+                      >
+                        <option value="">all files</option>
+                        <option value="present">present files</option>
+                        <option value="missing">missing files</option>
+                      </select>
+                    </label>
+                    <label className="index-field">
+                      created from
+                      <input
+                        type="date"
+                        value={view.createdFrom ?? ""}
+                        onChange={(event) =>
+                          changeView({
+                            ...view,
+                            createdFrom: event.target.value || null,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="index-field">
+                      created to
+                      <input
+                        type="date"
+                        value={view.createdTo ?? ""}
+                        onChange={(event) =>
+                          changeView({
+                            ...view,
+                            createdTo: event.target.value || null,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="index-field">
+                      query
+                      <input
+                        value={libraryFilters.query ?? ""}
+                        onChange={(event) =>
+                          setLibraryFilter({ query: event.target.value })
+                        }
+                        placeholder={"name:word tag:word"}
+                      />
+                    </label>
+                    <label className="index-field">
+                      stage ID
+                      <input
+                        value={libraryFilters.stageId ?? ""}
+                        onChange={(event) =>
+                          setLibraryFilter({
+                            stageId: event.target.value || null,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="index-field">
+                      favorites only
+                      <input
+                        type="checkbox"
+                        checked={libraryFilters.favoritesOnly}
+                        onChange={(event) =>
+                          setLibraryFilter({
+                            favoritesOnly: event.target.checked,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="index-field">
+                      rating
+                      <select
+                        value={libraryFilters.rating ?? ""}
+                        onChange={(event) =>
+                          setLibraryFilter({
+                            rating: event.target.value
+                              ? Number(event.target.value)
+                              : null,
+                          })
+                        }
+                      >
+                        <option value="">all ratings</option>
+                        {[1, 2, 3, 4, 5].map((rating) => (
+                          <option key={rating} value={rating}>
+                            {rating}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="index-field">
+                      priority
+                      <select
+                        value={libraryFilters.priority ?? ""}
+                        onChange={(event) =>
+                          setLibraryFilter({
+                            priority: (event.target.value || null) as Exclude<
+                              BoardFilters["priority"],
+                              undefined
+                            >,
+                          })
+                        }
+                      >
+                        <option value="">all priorities</option>
+                        {["none", "low", "medium", "high"].map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="index-field">
+                      disposition
+                      <select
+                        value={libraryFilters.disposition ?? ""}
+                        onChange={(event) =>
+                          setLibraryFilter({
+                            disposition: (event.target.value ||
+                              null) as Exclude<
+                              BoardFilters["disposition"],
+                              undefined
+                            >,
+                          })
+                        }
+                      >
+                        <option value="">all dispositions</option>
+                        {["normal", "abandoned", "deprecated"].map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {(
+                      [
+                        ["tags", "tagMode", "tags"],
+                        ["albums", "albumMode", "albums"],
+                        ["genres", "genreMode", "genres"],
+                      ] as const
+                    ).map(([field, mode, label]) => (
+                      <div key={field}>
+                        <label>
+                          {label}
+                          <input
+                            disabled={field !== "tags"}
+                            key={(libraryFilters[field] ?? []).join(", ")}
+                            defaultValue={(libraryFilters[field] ?? []).join(
+                              ", ",
+                            )}
+                            onBlur={(event) =>
+                              setLibraryFilter({
+                                [field]: event.target.value
+                                  .split(",")
+                                  .map((value) => value.trim())
+                                  .filter(Boolean),
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          {label} matching
+                          <select
+                            disabled={field !== "tags"}
+                            value={libraryFilters[mode] ?? "and"}
+                            onChange={(event) =>
+                              setLibraryFilter({ [mode]: event.target.value })
+                            }
+                          >
+                            <option value="and">all</option>
+                            <option value="or">any</option>
+                          </select>
+                        </label>
+                      </div>
+                    ))}
+                    <p>
+                      Albums and genres will be available when their data is
+                      stored.
+                    </p>
+                  </div>
+                </details>
+              </>
+            )}
           </div>
         )}
       </section>
@@ -2076,7 +2135,8 @@ function ConnectedLibraryPage({
           ? "loading projects…"
           : ""}
       </p>
-      {pageState.kind === "ready" &&
+      {!pluginsView &&
+        pageState.kind === "ready" &&
         filtered &&
         !pageHasRecords &&
         !hasNoRoots && (
@@ -2107,7 +2167,8 @@ function ConnectedLibraryPage({
             </button>
           </section>
         )}
-      {(pageState.kind === "ready" || showEmptyForMissingRoots) &&
+      {!pluginsView &&
+        (pageState.kind === "ready" || showEmptyForMissingRoots) &&
         (!filtered || hasNoRoots) &&
         !pageHasRecords && (
           <section
@@ -2200,7 +2261,7 @@ function ConnectedLibraryPage({
           </section>
         )}
 
-      {pageState.kind === "ready" && pageHasRecords && (
+      {!pluginsView && pageState.kind === "ready" && pageHasRecords && (
         <section
           aria-labelledby="library-list-title"
           className="library-results"
@@ -2327,29 +2388,32 @@ function ConnectedLibraryPage({
           key={`${resolvedRootId}:${selectedStatus.root.enabled}:${selectedStatus.root.mode}`}
           adapter={adapter}
           expanded={
-            pluginsView &&
-            ((explorerSnapshot?.rootId === resolvedRootId &&
-              explorerSnapshot.snapshotId !== "no-page") ||
-              pageState.kind === "error")
+            !pluginsView
+              ? undefined
+              : (explorerSnapshot?.rootId === resolvedRootId &&
+                  explorerSnapshot.snapshotId !== "no-page") ||
+                pageState.kind === "error"
           }
-          onExpandedChange={(next) => {
-            if (next) {
-              void navigate("/library?view=plugins");
-              return;
-            }
-            const origin = shell?.session.originForCurrent() ?? null;
-            const originIsLibraryList =
-              origin !== null &&
-              origin.pathname.toLowerCase().replace(/\/+$/, "") ===
-                "/library" &&
-              new URLSearchParams(origin.search).get("view")?.toLowerCase() !==
-                "plugins";
-            if (originIsLibraryList) {
-              void navigate(-1);
-              return;
-            }
-            void navigate("/library", { replace: true });
-          }}
+          onExpandedChange={
+            !pluginsView
+              ? undefined
+              : (next) => {
+                  if (next) return;
+                  const origin = shell?.session.originForCurrent() ?? null;
+                  const originIsLibraryList =
+                    origin !== null &&
+                    origin.pathname.toLowerCase().replace(/\/+$/, "") ===
+                      "/library" &&
+                    new URLSearchParams(origin.search)
+                      .get("view")
+                      ?.toLowerCase() !== "plugins";
+                  if (originIsLibraryList) {
+                    void navigate(-1);
+                    return;
+                  }
+                  void navigate("/library", { replace: true });
+                }
+          }
           rootId={resolvedRootId}
           rootLabel={selectedStatus.root.displayName}
           sourceSnapshotId={
@@ -2534,7 +2598,7 @@ function SelectedRootScanBar({
           {formatAvailability(status.root.availability)}
         </span>
         <dl className="library-scan-bar__facts">
-          <div>
+          <div className="library-visually-hidden">
             <dt>root availability</dt>
             <dd>{formatAvailability(status.root.availability)}</dd>
           </div>
@@ -3097,7 +3161,7 @@ function LibraryRecord({
     <li className="library-record-item" data-presence={record.presence}>
       <article aria-labelledby={`library-record-${record.locationId}`}>
         <div className="library-file">
-          <ProjectFileIcon className="library-file__icon" />
+          <Cover id={record.projectFileId ?? record.locationId} />
           <div className="library-file__identity">
             <h3 id={`library-record-${record.locationId}`}>
               <bdi>{record.fileName}</bdi>

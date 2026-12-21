@@ -37,7 +37,7 @@ export function createRoutes(
       element: <FruitboardApp platform={platform} session={session} />,
       errorElement: <SafeApplicationError />,
       children: [
-        { index: true, element: <HomePage /> },
+        { index: true, element: <HomePage adapter={boardAdapter} /> },
         { path: "releases", element: <ReleasesPage /> },
         {
           path: "library",
