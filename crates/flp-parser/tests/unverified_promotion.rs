@@ -439,6 +439,38 @@ fn promotion_rejects_spoofed_or_warningless_replies() {
 }
 
 #[test]
+fn mixed_event_255_flood_and_later_warning_stay_within_the_diagnostic_cap() {
+    let mut events = Vec::new();
+    for _ in 0..1023 {
+        events.extend_from_slice(&[255, 0]);
+    }
+    events.extend_from_slice(&tempo_event(0));
+    let bytes = stream(CB26, 0, &events);
+
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["outcome"], "partial", "{parsed}");
+    let diagnostics = parsed["diagnostics"].as_array().unwrap();
+    assert!(diagnostics.len() <= 1024, "{parsed}");
+    assert!(
+        diagnostics
+            .iter()
+            .any(|entry| entry["code"] == "UNVERIFIED_SAVED_BUILD"),
+        "{parsed}"
+    );
+    assert_eq!(parsed["baseTempoBpm"]["status"], "unavailable");
+    assert_eq!(parsed["baseTempoBpm"]["reason"], "INVALID_BASE_TEMPO");
+
+    assert!(matches!(
+        validate_with(reply(&bytes), &bytes, UnverifiedBuildPolicy::Discard),
+        Ok(ValidatedProjectReply::UnsupportedSavedVersion(found)) if found == CB26
+    ));
+    assert!(matches!(
+        validate_with(reply(&bytes), &bytes, UnverifiedBuildPolicy::PromotePartial),
+        Ok(ValidatedProjectReply::Metadata(_))
+    ));
+}
+
+#[test]
 fn unknown_era_stays_discarded_with_the_flag_on() {
     let mut events = tempo_event(140_000);
     events.extend_from_slice(&channel_events(0, 0, Some("Ghost"), None));

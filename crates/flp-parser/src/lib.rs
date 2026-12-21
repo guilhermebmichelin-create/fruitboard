@@ -79,7 +79,8 @@ fn valid_saved_version(version: &str) -> bool {
 /// Record a fail-soft warning once per code. Warnings keep the outcome
 /// `partial`; they never carry file content beyond the fixed code.
 fn warn(diagnostics: &mut Vec<Value>, code: &'static str) {
-    if !diagnostics.iter().any(|entry| entry["code"] == code) {
+    if diagnostics.len() < MAX_DIAGNOSTICS && !diagnostics.iter().any(|entry| entry["code"] == code)
+    {
         diagnostics.push(json!({"code": code}));
     }
 }
@@ -925,7 +926,7 @@ fn parse_inner(
                     };
                     soft = !build_verified;
                     pattern_layout = era == era::Era::Fl2026;
-                    if soft && promoted.is_none() {
+                    if soft && promoted.is_none() && diagnostics.len() < MAX_DIAGNOSTICS {
                         diagnostics.push(json!({
                             "code": if era.is_known() {
                                 "UNVERIFIED_SAVED_BUILD"
