@@ -302,7 +302,16 @@ impl Database {
                 [entry_id],
                 |row| row.get(0),
             )?;
-            let next_number = next_number.unwrap_or(0) + 1;
+            // Migration 015 bounds revision numbers only from below
+            // (`>= 1`), so a stored row can sit at the i64 ceiling. Fail
+            // closed there instead of overflowing (debug panic) or
+            // wrapping to a negative number that the CHECK rejects as a
+            // generic database error.
+            let next_number = next_number
+                .unwrap_or(0)
+                .checked_add(1)
+                .filter(|number| *number >= 1)
+                .ok_or(StorageError::Conflict)?;
             transaction.execute(
                 "INSERT INTO journal_entry_revision
                      (id, journal_entry_id, revision_number, body, plain_text,
@@ -795,6 +804,49 @@ mod tests {
                 .unwrap()
                 .total_entries,
             2
+        );
+    }
+
+    #[test]
+    fn journal_update_fails_closed_when_latest_revision_number_is_at_the_ceiling() {
+        let directory = JournalTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        let entry = database
+            .create_journal_entry(&project_file_id, 100, "Draft.", 10)
+            .unwrap();
+
+        // A stored row at the i64 ceiling satisfies migration 015
+        // (`revision_number >= 1`, unique), so this state is reachable
+        // without breaking any SQL check.
+        database
+            .connection
+            .execute(
+                "UPDATE journal_entry_revision SET revision_number = ?1
+                 WHERE journal_entry_id = ?2",
+                rusqlite::params![i64::MAX, entry.id],
+            )
+            .unwrap();
+
+        // Saving identical content stays a no-op: it needs no new number.
+        let same = database
+            .update_journal_entry(&entry.id, 100, "Draft.", 20)
+            .unwrap();
+        assert_eq!(same, entry);
+
+        // A content-changing save fails closed instead of overflowing:
+        // debug builds must not panic and release builds must not wrap
+        // into a negative revision number.
+        assert!(matches!(
+            database.update_journal_entry(&entry.id, 100, "Changed.", 30),
+            Err(StorageError::Conflict)
+        ));
+
+        // The failed save changed nothing.
+        assert_eq!(database.get_journal_entry(&entry.id).unwrap(), entry);
+        assert_eq!(
+            database.journal_history(&entry.id).unwrap().total_revisions,
+            1
         );
     }
 
