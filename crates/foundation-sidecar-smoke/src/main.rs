@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;
@@ -48,10 +48,12 @@ const MAX_RESPOND_INPUT_BYTES: u64 = 1024;
 
 fn respond_from<R: Read>(mut reader: R) -> Result<(), ()> {
     let mut input = String::new();
-    reader
-        .by_ref()
-        .take(MAX_RESPOND_INPUT_BYTES + 1)
-        .read_to_string(&mut input)
+    // Read one bounded line, stopping at the newline: the harness writes
+    // `ping\n` and waits for `pong` without closing stdin, so reading to
+    // EOF would block until timeout. The `take` cap keeps an oversized
+    // line from buffering without bound.
+    io::BufReader::new(reader.by_ref().take(MAX_RESPOND_INPUT_BYTES + 1))
+        .read_line(&mut input)
         .map_err(|_| ())?;
     if u64::try_from(input.len()).unwrap_or(u64::MAX) > MAX_RESPOND_INPUT_BYTES
         || input.trim_end() != "ping"
@@ -207,6 +209,36 @@ mod tests {
     }
 
     #[test]
+    fn answers_ping_without_waiting_for_stdin_eof() {
+        use std::io::Write as _;
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let (reader, mut writer) = io::pipe().expect("pipe should be created");
+        writer.write_all(b"ping\n").expect("ping should be written");
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(respond_from(reader));
+        });
+
+        // The writer is deliberately still open: the packaging harness
+        // writes `ping\n` and waits for `pong` without closing stdin.
+        let result = receiver
+            .recv_timeout(Duration::from_secs(2))
+            .expect("respond should answer ping without waiting for EOF");
+        assert_eq!(result, Ok(()));
+        drop(writer);
+    }
+
+    #[test]
+    fn accepts_ping_as_first_line_and_ignores_what_follows() {
+        assert_eq!(
+            respond_from(Cursor::new(b"ping\nextra data\n".as_slice())),
+            Ok(())
+        );
+    }
+
+    #[test]
     fn stops_reading_oversized_input_instead_of_buffering_it_all() {
         let mut payload = b"ping".to_vec();
         payload.resize(1024 * 1024, b'x');
@@ -220,6 +252,20 @@ mod tests {
             reader.bytes_read <= 1025,
             "buffered {} bytes of oversized input",
             reader.bytes_read
+        );
+
+        let mut terminated = b"ping".to_vec();
+        terminated.resize(1024 * 1024, b'x');
+        terminated.push(b'\n');
+        let mut terminated_reader = CountingReader {
+            inner: Cursor::new(terminated),
+            bytes_read: 0,
+        };
+        assert_eq!(respond_from(&mut terminated_reader), Err(()));
+        assert!(
+            terminated_reader.bytes_read <= 1025,
+            "buffered {} bytes of oversized line",
+            terminated_reader.bytes_read
         );
     }
 }
