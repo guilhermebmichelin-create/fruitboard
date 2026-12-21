@@ -91,7 +91,8 @@ pub struct ActivityEvent {
     pub event_type: ActivityEventType,
     pub occurred_at_ms: i64,
     pub actor: ActivityActor,
-    /// Concise versioned JSON object; validated on write, opaque to SQL.
+    /// Concise versioned JSON object; validated on write and re-validated
+    /// on read (stored rows fail closed), opaque to SQL.
     pub payload_json: String,
     pub source_entity_id: Option<String>,
 }
@@ -289,6 +290,23 @@ pub(crate) fn insert_activity_event_tx(
     Ok(())
 }
 
+/// The write boundary validates payloads and references, but the schema
+/// CHECKs cannot express JSON validity/object-ness or NUL-free text, so a
+/// stored row that bypassed the writer (raw SQL, tampered backup) must be
+/// re-checked on read and fail closed instead of being trusted.
+fn validate_stored_event(event: &ActivityEvent) -> Result<()> {
+    validate_event_reference(&event.id)?;
+    validate_event_reference(&event.project_file_id)?;
+    if event.occurred_at_ms <= 0 {
+        return Err(StorageError::InvalidSchema);
+    }
+    validate_event_payload(&event.payload_json)?;
+    if let Some(source) = &event.source_entity_id {
+        validate_event_reference(source)?;
+    }
+    Ok(())
+}
+
 fn event_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ActivityEvent> {
     Ok(ActivityEvent {
         id: row.get(0)?,
@@ -343,7 +361,7 @@ impl Database {
         }
         let take = limit.clamp(1, MAX_ACTIVITY_PAGE_SIZE);
         let fetch = take.saturating_add(1);
-        let events = match cursor {
+        let fetched = match cursor {
             None => {
                 let mut statement = self.connection.prepare(&format!(
                     "{ACTIVITY_COLUMNS}
@@ -382,8 +400,11 @@ impl Database {
             [project_file_id],
             |row| row.get(0),
         )?;
-        let has_more = events.len() > take;
-        let mut events = events;
+        for event in &fetched {
+            validate_stored_event(event)?;
+        }
+        let has_more = fetched.len() > take;
+        let mut events = fetched;
         events.truncate(take);
         Ok(ActivityPage {
             events,
@@ -863,5 +884,88 @@ mod tests {
             database.list_activity_events(&project_file_id, None, MAX_ACTIVITY_PAGE_SIZE),
             Err(StorageError::NotFound)
         ));
+    }
+
+    #[test]
+    fn stored_rows_with_malformed_payloads_and_references_fail_closed() {
+        let directory = ActivityTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)], 100);
+        let project_file_id = file_id_for(&database, "song.flp");
+
+        // The schema CHECKs bound payload length but cannot express JSON
+        // validity or object-ness, and nothing in the read path re-checks
+        // the write-time rules. Raw rows below satisfy every CHECK yet
+        // violate rules the write boundary enforces; reading them back
+        // must fail closed instead of returning them as trustworthy.
+        let insert_raw = |database: &Database,
+                          id: &str,
+                          payload_json: &str,
+                          source_entity_id: Option<&str>,
+                          occurred_at_ms: i64| {
+            database
+                .connection
+                .execute(
+                    "INSERT INTO activity_event
+                      (id, project_file_id, event_type, occurred_at_ms, actor,
+                       payload_json, source_entity_id, dedupe_key)
+                     VALUES (?1, ?2, 'discovered', ?3, 'scanner', ?4, ?5, NULL)",
+                    rusqlite::params![
+                        id,
+                        project_file_id,
+                        occurred_at_ms,
+                        payload_json,
+                        source_entity_id,
+                    ],
+                )
+                .unwrap();
+        };
+        let delete_raw = |database: &Database, id: &str| {
+            database
+                .connection
+                .execute("DELETE FROM activity_event WHERE id = ?1", [id])
+                .unwrap();
+        };
+
+        // Control: a well-formed raw row still reads back fine.
+        insert_raw(&database, "raw-valid", "{\"v\":1}", None, 500);
+        let page = database
+            .list_activity_events(&project_file_id, None, MAX_ACTIVITY_PAGE_SIZE)
+            .unwrap();
+        assert!(page.events.iter().any(|event| event.id == "raw-valid"));
+        delete_raw(&database, "raw-valid");
+
+        for (label, id, payload, source) in [
+            ("non-object payload", "raw-array", "[1,2]", None),
+            ("invalid JSON payload", "raw-text", "not json", None),
+            ("scalar payload", "raw-scalar", "42", None),
+            ("truncated payload", "raw-truncated", "{\"v\":1", None),
+            (
+                "NUL in source reference",
+                "raw-nul-source",
+                "{\"v\":1}",
+                Some("run\0id"),
+            ),
+            ("NUL in event id", "raw\0id", "{\"v\":1}", None),
+        ] {
+            insert_raw(&database, id, payload, source, 600);
+            assert!(
+                matches!(
+                    database.list_activity_events(&project_file_id, None, MAX_ACTIVITY_PAGE_SIZE),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "{label} must fail closed on read"
+            );
+            delete_raw(&database, id);
+        }
+
+        // With every malformed row gone the legitimate row reads again.
+        let page = database
+            .list_activity_events(&project_file_id, None, MAX_ACTIVITY_PAGE_SIZE)
+            .unwrap();
+        assert_eq!(page.total_count, 1);
     }
 }
