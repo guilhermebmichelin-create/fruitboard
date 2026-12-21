@@ -1,16 +1,30 @@
 # PP-3 slice 2 controlled MIDI fixture preregistration
 
-Status: **Draft for Gui review; no MIDI fixture has been created or approved.**
-This companion preregistration is based on `main` at `94ea4f99` (after PR #638).
-Gui approved the exact-profile change on 2026-12-20: the first-qualification
-profile is the installed FL Studio build `26.2.2.5885`, and fixture evidence
-will cover that build. This approval changes only the build number; it does
-not approve any candidate fixture or replace Gui's approval of each candidate.
-The owner-decided PP-3 order places MIDI summaries after automation and before
-mixer effects. The order authorizes planning this slice; it does not approve
-these recipes or any fixture bytes. Gui's go is required before this critical
-design document is merged, and exact owner approval of all six first-profile
-fixtures is required before MIDI summary implementation begins.
+Status: **RETIRED as preregistered on 2026-12-20 (owner decision, 22:25
+BRT).** No MIDI fixture was created, sanitized or approved, and the six
+requested slots are retired and not reused. The 2026-12-20 matching-build
+attempt and route research found 0 of 6 slots qualifying in FL Studio
+`26.2.2.5885`: FL Studio stores controller movements as Event Automation and
+MIDI Out settings as opaque plugin configuration, not as raw saved MIDI
+channel messages; SysEx had no native project-storage route. The one private
+`MIDI-EMPTY` raw save was blocked by an unresolved four-C5-note reopen
+discrepancy and was never approved. The historical recipes below are retained
+for traceability only and authorize no fixture work, byte editing or
+implementation. Replacement scope:
+[PP-3 event-automation and plugin-configuration controlled fixture preregistration](../event-automation-plugin-summaries/controlled-fixture-preregistration.md).
+
+Historical status before retirement: **Draft for Gui review; no MIDI fixture
+has been created or approved.** This companion preregistration is based on
+`main` at `94ea4f99` (after PR #638). Gui approved the exact-profile change on
+2026-12-20: the first-qualification profile is the installed FL Studio build
+`26.2.2.5885`, and fixture evidence will cover that build. This approval
+changes only the build number; it does not approve any candidate fixture or
+replace Gui's approval of each candidate. The owner-decided PP-3 order places
+MIDI summaries after automation and before mixer effects. The order authorizes
+planning this slice; it does not approve these recipes or any fixture bytes.
+Gui's go is required before this critical design document is merged, and exact
+owner approval of all six first-profile fixtures is required before MIDI
+summary implementation begins.
 
 Parent [slice design](README.md) and [fixture plan](fixture-plan.md). This
 document adds no FLP bytes, does not change existing expectations or the
