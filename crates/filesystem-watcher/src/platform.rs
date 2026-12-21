@@ -727,15 +727,23 @@ impl WatcherPort for HandleBoundWatcher {
             self.coalescer
                 .record_activity(self.root, self.generation, now);
         }
-        if self.shared.coverage_lost.swap(false, Ordering::AcqRel) {
-            self.coalescer
-                .record_coverage_lost(self.root, self.generation);
-        }
+        // Observe the terminal outcome before consuming the overflow flag:
+        // the worker sets the flag before publishing its outcome, so an
+        // outcome visible here subsumes any pending flag state. Recording
+        // the flag loss as well would deliver the terminal loss twice -
+        // once now and once when the flag path fired on a later poll,
+        // after the first delivery had already drained.
         self.observe_worker_outcome();
-        if self.ended.is_some() && !self.loss_signaled {
-            // An ended watch means coverage from watching is gone until the
-            // consumer restarts it: surface one final coverage-loss hint.
-            self.loss_signaled = true;
+        let overflow_pending = self.shared.coverage_lost.swap(false, Ordering::AcqRel);
+        if self.ended.is_some() {
+            if !self.loss_signaled {
+                // An ended watch means coverage from watching is gone until
+                // the consumer restarts it: surface one final loss hint.
+                self.loss_signaled = true;
+                self.coalescer
+                    .record_coverage_lost(self.root, self.generation);
+            }
+        } else if overflow_pending {
             self.coalescer
                 .record_coverage_lost(self.root, self.generation);
         }
@@ -763,10 +771,11 @@ mod platform_unit_tests {
     use super::{
         ERROR_ACCESS_DENIED, ERROR_BAD_NET_NAME, ERROR_BAD_NETPATH, ERROR_DELETE_PENDING,
         ERROR_DIRECTORY, ERROR_FILE_NOT_FOUND, ERROR_INVALID_HANDLE, ERROR_NETNAME_DELETED,
-        ERROR_NOT_READY, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        ERROR_NOT_READY, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, WatcherConfig,
         check_root_attributes, classify_start_failure, terminal_reason,
     };
     use crate::{EndReason, StartError};
+    use std::time::Duration;
     use windows_sys::Win32::Foundation::{ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION};
 
     #[test]
@@ -857,6 +866,31 @@ mod platform_unit_tests {
         assert_eq!(
             classify_start_failure(None, 0),
             StartError::ResourceUnavailable { os_code: 0 }
+        );
+    }
+
+    #[test]
+    fn watcher_config_normalization_clamps_buffer_and_poll_interval() {
+        let normalized = |notify_buffer_bytes: usize, validity_poll_ms: u32| {
+            WatcherConfig {
+                notify_buffer_bytes,
+                validity_poll_ms,
+                ..WatcherConfig::default()
+            }
+            .normalized()
+        };
+        // Buffer bounds are [4096, 1 MiB]; poll bounds are [50ms, 10s].
+        // Out-of-range configuration clamps instead of reaching the OS.
+        assert_eq!(normalized(0, 0), (4096, Duration::from_millis(50)));
+        assert_eq!(normalized(4095, 49), (4096, Duration::from_millis(50)));
+        assert_eq!(normalized(4096, 50), (4096, Duration::from_millis(50)));
+        assert_eq!(
+            normalized(1024 * 1024, 10_000),
+            (1024 * 1024, Duration::from_millis(10_000))
+        );
+        assert_eq!(
+            normalized(usize::MAX, u32::MAX),
+            (1024 * 1024, Duration::from_millis(10_000))
         );
     }
 }
