@@ -719,22 +719,26 @@ impl Drop for HandleBoundWatcher {
     }
 }
 
-impl WatcherPort for HandleBoundWatcher {
-    fn poll_hints(&mut self, now: u64) -> Vec<WatchHint> {
+impl HandleBoundWatcher {
+    fn poll_hints_inner(
+        &mut self,
+        now: u64,
+        between_observe_and_swap: &dyn Fn(),
+    ) -> Vec<WatchHint> {
         // Relative-path bytes and action codes are intentionally not
         // inspected here: hints carry only the fact of activity.
         while self.rx.try_recv().is_ok() {
             self.coalescer
                 .record_activity(self.root, self.generation, now);
         }
-        // Observe the terminal outcome before consuming the overflow flag:
-        // the worker sets the flag before publishing its outcome, so an
-        // outcome visible here subsumes any pending flag state. Recording
-        // the flag loss as well would deliver the terminal loss twice -
-        // once now and once when the flag path fired on a later poll,
-        // after the first delivery had already drained.
+        // The worker sets the overflow flag before publishing its outcome,
+        // so an outcome visible at either observation subsumes any pending
+        // flag state: the terminal loss is recorded once, in this poll,
+        // instead of the flag path re-delivering it on a later poll.
         self.observe_worker_outcome();
+        between_observe_and_swap();
         let overflow_pending = self.shared.coverage_lost.swap(false, Ordering::AcqRel);
+        self.observe_worker_outcome();
         if self.ended.is_some() {
             if !self.loss_signaled {
                 // An ended watch means coverage from watching is gone until
@@ -748,6 +752,20 @@ impl WatcherPort for HandleBoundWatcher {
                 .record_coverage_lost(self.root, self.generation);
         }
         self.coalescer.poll(now)
+    }
+
+    /// Test seam: runs `barrier` between the outcome observation and the
+    /// overflow-flag consumption, forcing the interleaving where the
+    /// worker sets the flag and publishes its outcome mid-poll.
+    #[cfg(test)]
+    fn poll_hints_with_barrier(&mut self, now: u64, barrier: &dyn Fn()) -> Vec<WatchHint> {
+        self.poll_hints_inner(now, barrier)
+    }
+}
+
+impl WatcherPort for HandleBoundWatcher {
+    fn poll_hints(&mut self, now: u64) -> Vec<WatchHint> {
+        self.poll_hints_inner(now, &|| {})
     }
 
     fn outcome(&mut self) -> Option<WatchOutcome> {
@@ -771,10 +789,14 @@ mod platform_unit_tests {
     use super::{
         ERROR_ACCESS_DENIED, ERROR_BAD_NET_NAME, ERROR_BAD_NETPATH, ERROR_DELETE_PENDING,
         ERROR_DIRECTORY, ERROR_FILE_NOT_FOUND, ERROR_INVALID_HANDLE, ERROR_NETNAME_DELETED,
-        ERROR_NOT_READY, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, WatcherConfig,
-        check_root_attributes, classify_start_failure, terminal_reason,
+        ERROR_NOT_READY, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        HandleBoundWatcher, Shared, WatcherConfig, WorkerHandle, check_root_attributes,
+        classify_start_failure, terminal_reason,
     };
-    use crate::{EndReason, StartError};
+    use crate::coalescer::{Coalescer, CoalescerConfig};
+    use crate::{EndReason, HintKind, RootId, StartError, WatchHint, WatchOutcome, WatcherPort};
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64};
+    use std::sync::{Arc, Mutex, mpsc::sync_channel};
     use std::time::Duration;
     use windows_sys::Win32::Foundation::{ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION};
 
@@ -892,5 +914,66 @@ mod platform_unit_tests {
             normalized(usize::MAX, u32::MAX),
             (1024 * 1024, Duration::from_millis(10_000))
         );
+    }
+
+    #[test]
+    fn terminal_loss_fires_once_when_flag_and_outcome_land_during_poll() {
+        // Regression for the duplicate terminal loss: the worker sets the
+        // overflow flag and publishes its outcome while a poll is between
+        // observing the outcome and consuming the flag. The terminal loss
+        // must subsume the pending flag in that same poll; the original
+        // swap-then-observe ordering delivered it again on the next poll.
+        let root = RootId(99);
+        let (queue_tx, rx) = sync_channel(4);
+        let shared = Arc::new(Shared {
+            root,
+            generation: 7,
+            queue_tx,
+            stopping: AtomicBool::new(false),
+            armed: AtomicBool::new(false),
+            coverage_lost: AtomicBool::new(false),
+            outcome: Mutex::new(None),
+            exit_os_code: AtomicU32::new(0),
+            dropped_raw_events: AtomicU64::new(0),
+            notify_buffer_overflows: AtomicU64::new(0),
+            obscured_events: AtomicU64::new(0),
+        });
+        let mut watcher = HandleBoundWatcher {
+            shared: Arc::clone(&shared),
+            rx,
+            coalescer: Coalescer::new(CoalescerConfig {
+                window: 1_000,
+                max_tracked_roots: 8,
+            })
+            .unwrap(),
+            root,
+            generation: 7,
+            join: Mutex::new(None),
+            stop: WorkerHandle(std::ptr::null_mut()),
+            ended: None,
+            loss_signaled: false,
+        };
+        let barrier_shared = Arc::clone(&shared);
+        let hints = watcher.poll_hints_with_barrier(0, &move || {
+            barrier_shared.mark_coverage_lost();
+            barrier_shared.finish(WatchOutcome {
+                root,
+                generation: 7,
+                reason: EndReason::RootLost,
+            });
+        });
+        assert_eq!(
+            hints,
+            [WatchHint {
+                root,
+                generation: 7,
+                kind: HintKind::CoverageLost
+            }]
+        );
+        assert!(
+            watcher.poll_hints_with_barrier(1, &|| {}).is_empty(),
+            "the terminal loss must not fire again on the next poll"
+        );
+        assert!(watcher.poll_hints(2).is_empty());
     }
 }
