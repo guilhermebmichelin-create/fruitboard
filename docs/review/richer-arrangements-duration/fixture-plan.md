@@ -93,7 +93,7 @@ a separate positive fixture below.
 ## Required first-qualification fixtures (not generated or approved here)
 
 Preregistered recipe for the initial qualified profile: saved build
-`26.1.0.5530`, FL2026 era, header format 0, 96 PPQ, 4/4 meter, one constant
+`26.2.2.5885`, FL2026 era, header format 0, 96 PPQ, 4/4 meter, one constant
 base tempo. All fixtures use only empty built-in Samplers and an approved
 baseline copy, and follow the genuine-fixture and approval sequence below.
 

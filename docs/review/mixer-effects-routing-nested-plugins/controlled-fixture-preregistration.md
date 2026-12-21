@@ -2,11 +2,16 @@
 
 Status: **Draft for Gui review; no new mixer/routing fixture has been created
 or approved.** Prepared against `origin/main` at
-`6be1fee3d211b0c7e199a2034ede4e8dd0430eeb` on 2026-12-20. PP-3's ordering
-authorizes planning slice 3; it does not approve these recipes, any fixture
-bytes, or implementation. Gui's written go is required before this critical
-design document is merged. Each exact fixture and its expectations also needs
-separate owner approval before corpus publication or field implementation.
+`6be1fee3d211b0c7e199a2034ede4e8dd0430eeb` on 2026-12-20. Gui approved the
+exact-profile change on 2026-12-20 (22:36 BRT): the first-qualification
+profile is the installed FL Studio build `26.2.2.5885`, and fixture evidence
+will cover that build. This approval changes only the build number; it does
+not approve any candidate fixture or replace Gui's approval of each
+candidate. PP-3's ordering authorizes planning slice 3; it does not approve
+these recipes, any fixture bytes, or implementation. Gui's written go is
+required before this critical design document is merged. Each exact fixture
+and its expectations also needs separate owner approval before corpus
+publication or field implementation.
 
 Parent [slice design](README.md) and [fixture plan](fixture-plan.md). This is
 a documentation-only preregistration. It adds no FLP bytes, changes no
@@ -34,29 +39,32 @@ meaning, plugin loading, or preset/nested state decoding is proposed.
 
 ## Exact first-profile boundary
 
-The first candidate profile is the exact, already verified FL Studio
-`26.1.0.5530` (FL2026) saved layout only:
+The first candidate profile is the exact FL Studio `26.2.2.5885` (FL2026)
+saved layout only:
 
 | Property | Preregistered requirement |
 | --- | --- |
 | Baseline | An independent copy of approved F18 `FIX-FL2026-MIXER-DEFAULT.flp`, 46,571 bytes, SHA-256 `d66225e0b36a39ed27e2473d7ad51b410e1f2f6b5ec21009ebf8a011b86126c3`. Never overwrite F18. |
-| FL Studio build | `26.1.0.5530`; the previously recorded executable SHA-256 is `a3ef478a54d660d763113b04dae0a8b985e8610eca213eb3bf0222eed5df4b67`. Gui records the actual executable hash used for every candidate and stops if the installed build/hash does not match the registered profile. |
+| FL Studio build | `26.2.2.5885`. The prior exact-profile verification recorded the FL Studio `26.1.0.5530` executable SHA-256 `a3ef478a54d660d763113b04dae0a8b985e8610eca213eb3bf0222eed5df4b67`; that hash is historical and does not identify the approved `26.2.2.5885` executable. Gui records the actual executable hash used for every candidate and stops if the installed build/hash does not match the registered profile. |
 | Project profile | 130 BPM, FLP format 0, PPQ 96, one built-in Sampler with File `(none)`, and the same complete eighteen-record mixer section as F18. Preserve F18's baseline channel, Playlist, and other project facts; no notes/steps, media, external plugins, automation or other unregistered content. |
 | Mixer identity frame | The already qualified complete section has ordinary saved positions 1–16, with Master/Current at positions 0/17. This is per-save positional identity only, not stable identity across edits. No effect, routing, send, or nested-plugin meaning is inherited from that frame. |
 
-The saved build and F18 project profile are supported by the approved F18-F21
-records. Format 0 and PPQ 96 are the F18 header values. Do not widen the profile
-to another 26.x build, another PPQ or format, or another FL Studio era from
-these facts.
+The F18-F21 records support the F18 project profile and the historical
+`26.1.0.5530` layout; they do not establish build `26.2.2.5885`. Format 0 and
+PPQ 96 are the F18 header values and must be recorded for each matching-build
+save. Do not widen the profile to another 26.x build, another PPQ or format, or
+another FL Studio era from these facts.
 
-The already verified `24.1.0.4225` and `25.1.3.4922` fixtures provide only
-existing field/era-framing context; they have no slice-3 GUI assertions.
-`25.2.4.5242` and `26.1.1.5547` are pending candidates in the parent design,
-not qualified slice-3 profiles. FL20, FL21-23, FL2024-2025, and any second
-26.x build need an exact version from the separate owner inventory, a matching
-installed build, a new preregistration, and their own fixture gates. Do not
-search private project folders for candidate FLPs or substitute a build from
-another era.
+The historical `26.1.0.5530` build remains the source of the F18 baseline and
+existing corpus controls; it is not a substitute profile for new `26.2.2.5885`
+candidates. The already verified `24.1.0.4225` and `25.1.3.4922` fixtures
+provide only existing field/era-framing context; they have no slice-3 GUI
+assertions. `25.2.4.5242` and `26.1.1.5547` are pending candidates in the
+parent design, not qualified slice-3 profiles. FL20, FL21-23, FL2024-2025,
+and any second 26.x build need an exact version from the separate owner
+inventory, a matching installed build, a new preregistration, and their own
+fixture gates. Do not search private project folders for candidate FLPs or
+substitute a build from another era.
 
 ## Fixtures Gui must supply and approve
 
@@ -115,10 +123,13 @@ those profiles from FL2026 framing or from the current F18-F21 files.
    in the same build without saving or playback. Confirm every registered
    GUI fact and the unchanged raw hash. A changed or unobservable fact makes
    the candidate inconclusive.
-4. Sanitize only the exact-build registration event, if present: remove its
-   16-byte event-200 payload and 2-byte framing, correct the FLdt length, and
-   prove by direct-splice comparison that every other retained event is
-   byte-identical. Do not normalize, reconstruct, or patch mixer content.
+4. Sanitize only the exact-build registration event, if present. First verify
+   and record the payload/framing length in the `26.2.2.5885` candidate; do
+   not assume the 16-byte event-200 payload and 2-byte framing measured for
+   `26.1.0.5530`. Remove only the verified registration bytes, correct the
+   FLdt length, and prove by direct-splice comparison that every other
+   retained event is byte-identical. Do not normalize, reconstruct, or patch
+   mixer content.
 5. Reopen the sanitized candidate in the matching build without saving or
    playback. Confirm the registered GUI state and unchanged sanitized hash.
    Only then inspect complete event framing read-only and record the full

@@ -2,12 +2,16 @@
 
 Status: **Draft for Gui review; no candidate has been created or approved.**
 Prepared against `main` at `6be1fee3d211b0c7e199a2034ede4e8dd0430eeb` on
-2026-12-20. This is a documentation-only companion to the existing slice-4
-[design](README.md) and [fixture plan](fixture-plan.md). It adds no FLP bytes,
-does not change expectations or the corpus manifest, and does not define an
-implementation. Gui's go is required before this critical design document is
-merged. A separate written approval of every exact fixture and its expectations
-is required before implementation begins.
+2026-12-20. Gui approved the exact-profile change on 2026-12-20 (22:36 BRT):
+the first-qualification profile is the installed FL Studio build `26.2.2.5885`,
+and fixture evidence will cover that build. This approval changes only the
+build number; it does not approve any candidate fixture or replace Gui's
+approval of each candidate. This is a documentation-only companion to the
+existing slice-4 [design](README.md) and [fixture plan](fixture-plan.md). It
+adds no FLP bytes, does not change expectations or the corpus manifest, and
+does not define an implementation. Gui's go is required before this critical
+design document is merged. A separate written approval of every exact fixture
+and its expectations is required before implementation begins.
 
 This packet follows the focused fixture-review pattern in [PP-3 automation
 PR #629](https://github.com/guilhermebmichelin-create/fruitboard/pull/629)
@@ -43,13 +47,15 @@ no guessed numeric value.
 
 ## Exact first-qualification profile
 
-The one proposed profile is FL Studio `26.1.0.5530` (FL2026), saved header
-format `0`, PPQ `96`, `4/4` meter, and a constant base tempo. The existing
-approved F13 baseline is `FIX-FL2026-PATTERNS.flp`, SHA-256
+The one proposed profile is the installed FL Studio `26.2.2.5885` (FL2026),
+saved header format `0`, PPQ `96`, `4/4` meter, and a constant base tempo.
+The existing approved F13 baseline is `FIX-FL2026-PATTERNS.flp`, SHA-256
 `227b44e0a409e067f59d0e21da7c187537e242e45c48ad015e9396aadc005c2a`; it is a
-130 BPM, 96 PPQ, single-arrangement pattern fixture. Gui must use an
-independent copy of those committed synthetic bytes for every candidate and
-must not edit or overwrite F13. Keep the baseline's empty built-in Samplers.
+historical `26.1.0.5530`, 130 BPM, 96 PPQ, single-arrangement pattern fixture.
+Gui must use an independent copy of those committed synthetic bytes for every
+candidate and must not edit or overwrite F13. Keep the baseline's empty
+built-in Samplers. F13 remains the baseline source and historical corpus
+control, not evidence of a `26.2.2.5885` save.
 
 Before each candidate is saved, Gui records the About/build display, actual
 FL Studio executable SHA-256, saved format, PPQ, base BPM, meter, arrangement
@@ -57,10 +63,10 @@ count/order, current arrangement, and exact GUI gestures/readouts in a private
 receipt. Build identity must be verified for each save; version labels or a
 matching era alone do not qualify a profile. If the installed build differs,
 or the GUI cannot establish a registered fact, stop that slot and mark it
-blocked. FL2024 `24.1.0.4225`, FL2025 `25.1.3.4922`, FL21 `21.2.2.3914`, other
-26.x builds, other PPQ values, and era-only framing are not substitutes. Any
-additional build or profile needs its own preregistration and exact-fixture
-gate.
+blocked. FL2024 `24.1.0.4225`, FL2025 `25.1.3.4922`, FL21 `21.2.2.3914`,
+`26.1.0.5530`, other 26.x builds, other PPQ values, and era-only framing are
+not substitutes. Any additional build or profile needs its own preregistration
+and exact-fixture gate.
 
 The three refusal controls below retain the exact build, format and PPQ, and
 start from the same F13 copy. Each deliberately adds just its named refusal
@@ -111,9 +117,12 @@ assertion unqualified.
    confirm the frozen GUI facts and unchanged raw hash.
 3. Sanitize only the exact build-registration data and other narrowly
    identified privacy fields authorized by the fixture plan. Do not rewrite
-   arrangement, pattern, audio, tempo or meter content. Record every removed
-   byte and prove by direct-splice comparison that every retained event is
-   byte-identical, with the required FLdt length correction.
+   arrangement, pattern, audio, tempo or meter content. First verify and
+   record the registration payload/framing length in the `26.2.2.5885`
+   candidate; do not assume the 16 payload plus 2 framing bytes measured for
+   `26.1.0.5530`. Record every removed byte and prove by direct-splice
+   comparison that every retained event is byte-identical, with the required
+   FLdt length correction.
 4. Reopen the sanitized candidate in the same build without saving or
    playback. Confirm the same registered facts and unchanged sanitized hash.
    If a sanitized audio-reference candidate cannot reopen without a personal

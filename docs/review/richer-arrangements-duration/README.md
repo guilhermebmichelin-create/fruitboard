@@ -47,12 +47,13 @@ Studio build, then add parsing and Library display separately.
 ## Scope
 
 Slice 4 covers **saved arrangement structure and pattern-span duration
-only** in the already qualified exact build **26.1.0.5530 at 96 PPQ**:
-per-arrangement pattern-clip endpoints, current versus longest
-arrangement selection, and low-confidence bars and nominal seconds under a
-constant base tempo. It builds on the delivered `playlistPatternClips`,
-`playlistPatternEndTick`, `playlistPatternNominalSeconds` and
-`playlistPatternSpanBars` without changing their meaning.
+only** in the exact build **26.2.2.5885 at 96 PPQ** (profile amended by Gui
+on 2026-12-20 from `26.1.0.5530`): per-arrangement pattern-clip endpoints,
+current versus longest arrangement selection, and low-confidence bars and
+nominal seconds under a constant base tempo. It builds on the delivered
+`playlistPatternClips`, `playlistPatternEndTick`,
+`playlistPatternNominalSeconds` and `playlistPatternSpanBars` without
+changing their meaning.
 
 Covered inputs (read-only span inputs, never rendered audio):
 
@@ -188,7 +189,7 @@ re-search is authorized by this PR.
 ## Extraction rules (for the later implementation slice, not this PR)
 
 1. Require the qualified profile before any arrangement or duration value:
-   exact build `26.1.0.5530`, FL2026 era, header format 0, header PPQ 96,
+   exact build `26.2.2.5885`, FL2026 era, header format 0, header PPQ 96,
    single complete channel section with header channel-count agreement,
    unique saved IDs, and a layout demonstrated by an approved fixture. The
    existing corpus qualifies only the single-arrangement ordering; the
@@ -352,12 +353,13 @@ is not a persistent cross-save identity.
   expectations.
 - Reopened in the matching build without saving or playback with all
   registered facts and hashes unchanged; sanitation removes only the
-  narrow registration event plus framing with FLdt correction (16 payload
-  plus 2 framing bytes for 26.1.0.5530 saves; 40 plus 2 for 25.1.3.4922
-  saves), proven by direct-splice byte identity; bounded Latin-1 and
-  both-UTF-16LE scans find no registration, non-Public home path, account,
-  email or embedded audio or image signature (opaque state not exhaustively
-  decoded).
+  narrow registration event and framing measured for that exact saved
+  build, with FLdt correction, proven by direct-splice byte identity. Prior
+  measured sizes were 16 payload plus 2 framing bytes for 26.1.0.5530 saves
+  and 40 plus 2 for 25.1.3.4922 saves; do not assume either size for
+  26.2.2.5885 without measurement. Bounded Latin-1 and both-UTF-16LE scans
+  find no registration, non-Public home path, account, email or embedded
+  audio or image signature (opaque state not exhaustively decoded).
 - Exact owner approval of bytes plus expectations (filenames, sizes,
   SHA-256, provenance and license, sanitation inventory, privacy scope) in
   a reviewable packet before any corpus addition. Raw saves, screenshots
@@ -400,7 +402,7 @@ distinction and refusal controls, not the slice-4 grammar.
 
 The separate positive multi-arrangement fixture is required before any
 multi-arrangement extraction: in the initial qualified profile
-(`26.1.0.5530`, FL2026, format 0, 96 PPQ, 4/4, one constant base tempo) it
+(`26.2.2.5885`, FL2026, format 0, 96 PPQ, 4/4, one constant base tempo) it
 uses two pattern-only arrangements with distinct endpoints and a
 GUI-recorded current arrangement, with no audio clip, tempo change or meter
 change. Its preregistered recipe is in the [fixture gate](fixture-plan.md);

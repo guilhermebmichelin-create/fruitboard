@@ -267,7 +267,7 @@ sources disagree on are detected from the file, never stated as fact.
 ## Extraction rules (for the later implementation slice, not this PR)
 
 1. Require the common qualified section frame before any
-   slot/effect/routing/send/nesting value: exact build `26.1.0.5530`,
+   slot/effect/routing/send/nesting value: exact build `26.2.2.5885`,
    complete eighteen-record mixer section with entry/boundary/termination
    rules, exact ordinary ID set 1-16 with Master/Current excluded at 0/17,
    and unique section positions. Any deviation from this common frame yields
@@ -278,7 +278,7 @@ sources disagree on are detected from the file, never stated as fact.
    frame: the demonstrated empty-state selector shape is only the basis for
    a future explicit-empty zero rule (its own gate, not claimed here), while
    populated selector variants are qualified for slot occupancy by their own
-   genuine empty-vs-populated differential in target build `26.1.0.5530`,
+   genuine empty-vs-populated differential in target build `26.2.2.5885`,
    never by another era or by the common frame. Until such a gate passes, a
    populated selector value refuses `slots` with a fixed unverified-grammar
    reason, never a guessed count, zero, or authority over another subfield,
@@ -412,11 +412,13 @@ identity.
   parser/oracle output never sets expectations.
 - Reopened in the matching build without saving or playback with all
   registered facts and hashes unchanged; sanitation removes only the narrow
-  registration event plus framing with FLdt correction (16 payload + 2
-  framing bytes for 26.1.0.5530 saves; 40 + 2 for 25.1.3.4922 saves), proven
-  by direct-splice byte identity; bounded Latin-1 and both-UTF-16LE scans
-  find no registration, non-Public home path, account, email or embedded
-  audio/image signature (opaque state not exhaustively decoded).
+  registration event and framing measured for that exact saved build, with
+  FLdt correction, proven by direct-splice byte identity. Prior measured
+  sizes were 16 payload + 2 framing bytes for 26.1.0.5530 saves and 40 + 2
+  for 25.1.3.4922 saves; do not assume either size for 26.2.2.5885 without
+  measurement. Bounded Latin-1 and both-UTF-16LE scans find no registration,
+  non-Public home path, account, email or embedded audio/image signature
+  (opaque state not exhaustively decoded).
 - Exact owner approval of bytes + expectations (filenames, sizes, SHA-256,
   provenance/license, sanitation inventory, privacy scope) in a reviewable
   packet before any corpus addition. Raw saves, screenshots and detailed
@@ -463,7 +465,7 @@ binding byte, no other builds/eras/PPQs, and no extracted-zero semantics.
 They supply framing/distinction/refusal controls, not the slice-3 grammar.
 
 Still needed (pending the separate FL20-23 owner-inventory thread; do not
-re-search the PC for `.flp` files): first, in target build `26.1.0.5530`,
+re-search the PC for `.flp` files): first, in target build `26.2.2.5885`,
 the first empty-vs-populated slot-selector differential (one loaded stock
 built-in effect at a known GUI slot position plus its paired
 untouched-mixer control) to qualify a populated slot variant for occupancy

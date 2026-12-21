@@ -58,7 +58,7 @@ PC for `.flp` files. Once it reports, preregister in a later packet (never
 in this design PR), each under the genuine-fixture rules in the parent
 design:
 
-- First, in the target build `26.1.0.5530`, register the first
+- First, in the target build `26.2.2.5885`, register the first
   empty-vs-populated slot-selector differential: one mixer-varied genuine
   save with a loaded stock built-in effect at a known GUI slot position plus
   its paired untouched-mixer control. That pair qualifies any populated
