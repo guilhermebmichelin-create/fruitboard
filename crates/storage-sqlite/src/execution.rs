@@ -61,6 +61,28 @@ pub(crate) fn test_retry_window_rows() -> usize {
 /// database cannot reset automatic retries.
 pub const DEFAULT_SCAN_MAX_ATTEMPTS: i64 = 4;
 const RETRY_BACKOFF_BASE_MS: i64 = 1_000;
+/// Hard ceiling for one retry-candidate page request. The worker's retry sweep
+/// requests 64 candidates per call; larger requests fail closed instead of
+/// materializing an unbounded failed-job window.
+pub(crate) const MAX_RETRY_CANDIDATE_PAGE_SIZE: usize = 64;
+/// Hard ceiling for one full scan job/run history read. A tampered or corrupt
+/// ledger beyond this bound fails closed instead of loading unbounded rows.
+pub(crate) const MAX_SCAN_HISTORY_ROWS: usize = 10_000;
+const MAX_OPAQUE_ID_BYTES: usize = 128;
+const MAX_ERROR_CODE_BYTES: usize = 64;
+
+fn valid_stored_opaque(value: &str) -> bool {
+    !value.is_empty() && value.len() <= MAX_OPAQUE_ID_BYTES && !value.contains('\0')
+}
+
+fn validate_optional_error_code(value: Option<&str>) -> Result<()> {
+    if let Some(code) = value
+        && (code.is_empty() || code.len() > MAX_ERROR_CODE_BYTES || code.contains('\0'))
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -368,11 +390,17 @@ pub(crate) const RUN_COLUMNS: &str =
 /// follow-up (`SELECT id` + one `SELECT` per row made `list_scan_jobs` O(N)
 /// queries under the process-wide database mutex).
 pub(crate) fn list_scan_jobs_query() -> String {
-    format!("SELECT {JOB_COLUMNS} FROM scan_job ORDER BY created_at_ms, id")
+    format!(
+        "SELECT {JOB_COLUMNS} FROM scan_job ORDER BY created_at_ms, id LIMIT {}",
+        MAX_SCAN_HISTORY_ROWS + 1
+    )
 }
 
 pub(crate) fn list_scan_runs_query() -> String {
-    format!("SELECT {RUN_COLUMNS} FROM scan_run ORDER BY started_at_ms, id")
+    format!(
+        "SELECT {RUN_COLUMNS} FROM scan_run ORDER BY started_at_ms, id LIMIT {}",
+        MAX_SCAN_HISTORY_ROWS + 1
+    )
 }
 
 pub(crate) fn latest_finished_scan_run_query() -> String {
@@ -525,9 +553,16 @@ fn job_from_raw(raw: RawJob) -> Result<ScanJob> {
         updated_at_ms,
         last_error_code,
     ) = raw;
-    if attempt < 0 || max_attempts <= 0 {
+    if !valid_stored_opaque(&id)
+        || !valid_stored_opaque(&root_id)
+        || !valid_stored_opaque(&retry_chain_id)
+        || attempt < 0
+        || max_attempts <= 0
+        || attempt > max_attempts
+    {
         return Err(StorageError::InvalidSchema);
     }
+    validate_optional_error_code(last_error_code.as_deref())?;
     Ok(ScanJob {
         id,
         scan_root_id: root_id,
@@ -567,8 +602,33 @@ fn run_from_raw(raw: RawRun) -> Result<ScanRun> {
         outcome,
         error_code,
     ) = raw;
-    if generation < 0 || configuration_revision < 0 || attempt <= 0 {
+    if !valid_stored_opaque(&id)
+        || !valid_stored_opaque(&scan_job_id)
+        || !valid_stored_opaque(&scan_root_id)
+        || !valid_stored_opaque(&retry_chain_id)
+        || !valid_stored_opaque(&session_id)
+        || !valid_stored_opaque(&lease_token)
+        || generation < 0
+        || configuration_revision < 0
+        || attempt <= 0
+    {
         return Err(StorageError::InvalidSchema);
+    }
+    validate_optional_error_code(error_code.as_deref())?;
+    let state = ScanRunState::parse(&state)?;
+    let outcome = outcome.as_deref().map(ScanRunOutcome::parse).transpose()?;
+    match state {
+        ScanRunState::Running => {
+            if outcome.is_some() || finished_at_ms.is_some() {
+                return Err(StorageError::InvalidSchema);
+            }
+        }
+        _ => {
+            let parsed = outcome.ok_or(StorageError::InvalidSchema)?;
+            if finished_at_ms.is_none() || parsed.as_str() != state.as_str() {
+                return Err(StorageError::InvalidSchema);
+            }
+        }
     }
     Ok(ScanRun {
         id,
@@ -580,12 +640,12 @@ fn run_from_raw(raw: RawRun) -> Result<ScanRun> {
         attempt,
         session_id,
         lease_token,
-        state: ScanRunState::parse(&state)?,
+        state,
         cancellation_requested: parse_flag(cancellation_requested)?,
         started_at_ms,
         finished_at_ms,
         lease_expires_at_ms,
-        outcome: outcome.as_deref().map(ScanRunOutcome::parse).transpose()?,
+        outcome,
         error_code,
     })
 }
@@ -793,7 +853,7 @@ fn select_root_execution(connection: &Connection, id: &str) -> Result<ScanRootEx
 }
 
 fn select_session(connection: &Connection, id: &str) -> Result<ScanSession> {
-    connection
+    let session = connection
         .query_row(
             "SELECT id, started_at_ms, ended_at_ms FROM scan_session WHERE id = ?1",
             [id],
@@ -805,7 +865,11 @@ fn select_session(connection: &Connection, id: &str) -> Result<ScanSession> {
                 })
             },
         )
-        .map_err(map_not_found)
+        .map_err(map_not_found)?;
+    if !valid_stored_opaque(&session.id) {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(session)
 }
 
 pub(crate) fn wall_clock_ms() -> i64 {
@@ -1412,7 +1476,7 @@ impl Database {
     /// process. Interrupted work keeps its job and retry chain; roots without
     /// eligible work receive one durable recovery job.
     pub fn begin_scan_session(&mut self, session_id: &str, now_ms: i64) -> Result<ScanSession> {
-        if session_id.is_empty() {
+        if !valid_stored_opaque(session_id) {
             return Err(StorageError::InvalidSchema);
         }
         let session = self.transaction(|transaction| {
@@ -1481,7 +1545,7 @@ impl Database {
         now_ms: i64,
         lease_duration_ms: i64,
     ) -> Result<Option<LeasedScan>> {
-        if session_id.is_empty() || lease_duration_ms <= 0 {
+        if !valid_stored_opaque(session_id) || lease_duration_ms <= 0 {
             return Err(StorageError::InvalidSchema);
         }
         let leased = self.transaction(|transaction| {
@@ -1609,7 +1673,10 @@ impl Database {
         now_ms: i64,
         lease_duration_ms: i64,
     ) -> Result<i64> {
-        if session_id.is_empty() || lease_token.is_empty() || lease_duration_ms <= 0 {
+        if !valid_stored_opaque(session_id)
+            || !valid_stored_opaque(lease_token)
+            || lease_duration_ms <= 0
+        {
             return Err(StorageError::InvalidSchema);
         }
         let lease_expires_at_ms = now_ms
@@ -1811,7 +1878,7 @@ impl Database {
         now_ms: i64,
         options: ScanRunFinalization<'_>,
     ) -> Result<ScanRunState> {
-        if session_id.is_empty() || lease_token.is_empty() {
+        if !valid_stored_opaque(session_id) || !valid_stored_opaque(lease_token) {
             return Err(StorageError::InvalidSchema);
         }
         // Keep the string-shaped argument for compatibility with the worker
@@ -2007,17 +2074,22 @@ impl Database {
     /// creation order. Root configuration and active-slot checks are applied
     /// only to that bounded window, and the cursor advances past every row in
     /// the window even if those checks reject every row. The worker applies the
-    /// existing deterministic jitter after this method returns.
+    /// existing deterministic jitter after this method returns. Limits outside
+    /// `1..=MAX_RETRY_CANDIDATE_PAGE_SIZE` and malformed cursors fail closed.
     pub fn retry_candidate_page(
         &self,
         now_ms: i64,
         limit: usize,
         after: Option<&ScanRetryCursor>,
     ) -> Result<ScanRetryCandidatePage> {
-        let limit = i64::try_from(limit).map_err(|_| StorageError::InvalidSchema)?;
-        if limit <= 0 {
+        if after.is_some_and(|cursor| !valid_stored_opaque(&cursor.id)) {
+            return Err(StorageError::InvalidCursor);
+        }
+        if limit == 0 || limit > MAX_RETRY_CANDIDATE_PAGE_SIZE {
             return Err(StorageError::InvalidSchema);
         }
+        let limit_usize = limit;
+        let limit = i64::try_from(limit).map_err(|_| StorageError::InvalidSchema)?;
         let query = retry_candidate_query(after.is_some());
         let mut statement = self.connection.prepare(&query)?;
         let raw_candidates = if let Some(after) = after {
@@ -2032,7 +2104,7 @@ impl Database {
                 .query_map(params![now_ms, limit], raw_retry_candidate_from_row)?
                 .collect::<rusqlite::Result<Vec<_>>>()?
         };
-        let next_cursor = (raw_candidates.len() == usize::try_from(limit).unwrap_or(usize::MAX))
+        let next_cursor = (raw_candidates.len() == limit_usize)
             .then(|| {
                 raw_candidates.last().map(|(raw_job, _)| ScanRetryCursor {
                     created_at_ms: raw_job.11,
@@ -2042,8 +2114,9 @@ impl Database {
             .flatten();
         let mut jobs = Vec::with_capacity(raw_candidates.len());
         for (raw_job, retry_slot_available) in raw_candidates {
+            let job = job_from_raw(raw_job)?;
             if retry_slot_available {
-                jobs.push(job_from_raw(raw_job)?);
+                jobs.push(job);
             }
         }
         Ok(ScanRetryCandidatePage { jobs, next_cursor })
@@ -2071,6 +2144,9 @@ impl Database {
             .optional()?;
         selected
             .map(|(raw_job, run_id)| {
+                if run_id.as_deref().is_some_and(|id| !valid_stored_opaque(id)) {
+                    return Err(StorageError::InvalidSchema);
+                }
                 Ok(ScanRootStatus {
                     job: job_from_raw(raw_job)?,
                     run_id,
@@ -2151,6 +2227,9 @@ impl Database {
         let raws = statement
             .query_map([], raw_job_from_row)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        if raws.len() > MAX_SCAN_HISTORY_ROWS {
+            return Err(StorageError::InvalidSchema);
+        }
         raws.into_iter().map(job_from_raw).collect()
     }
 
@@ -2159,6 +2238,9 @@ impl Database {
         let raws = statement
             .query_map([], raw_run_from_row)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        if raws.len() > MAX_SCAN_HISTORY_ROWS {
+            return Err(StorageError::InvalidSchema);
+        }
         raws.into_iter().map(run_from_raw).collect()
     }
 
@@ -2323,3 +2405,6 @@ impl Database {
         self.remove_scan_root_at(id, wall_clock_ms())
     }
 }
+
+#[cfg(test)]
+mod tests;
