@@ -120,17 +120,20 @@ plugin class or a personal project.
    private candidate path, record the raw SHA-256, then reopen in the same
    build without saving or playback. Confirm the GUI facts and raw hash are
    unchanged; unexplained notes/content make the candidate blocked/inconclusive.
-4. Sanitize only the exact-build registration event if present. First measure
-   and record the payload/framing length in the `26.2.2.5885` candidate; do
-   not assume the historical 16+2 bytes from `26.1.0.5530` or 40+2 from
-   `25.1.3.4922`. Remove only the verified registration bytes and correct the
-   FLdt length; prove by direct-splice comparison that every retained event
-   byte is unchanged. Do not patch Event Automation, pattern, plugin-state or
-   MIDI Out bytes. Reopen the sanitized candidate in the matching build without
-   saving or playback and confirm the registered GUI facts and sanitized hash
-   stay unchanged. If Gui's written approval withholds authorization for even
-   this narrow registration sanitation, the candidate is blocked; preserve it
-   privately and do not edit it.
+4. Before any sanitation, obtain Gui's explicit written authorization for
+   narrow registration-event removal. Only if authorized, sanitize only the
+   exact-build registration event if present. First measure and record the
+   payload/framing length in the `26.2.2.5885` candidate; do not assume the
+   historical 16+2 bytes from `26.1.0.5530` or 40+2 from `25.1.3.4922`.
+   Remove only the verified registration bytes and correct the FLdt length;
+   prove by direct-splice comparison that every retained event byte is
+   unchanged. Do not patch Event Automation, pattern, plugin-state, MIDI Out or
+   other project-data bytes. Reopen the sanitized candidate in the matching
+   build without saving or playback and confirm the registered GUI facts and
+   sanitized hash stay unchanged. If authorization is withheld, or the
+   exact-build registration event cannot be isolated and removed without
+   changing other bytes, the candidate is blocked; preserve it privately and do
+   not edit it.
 5. Only after GUI expectations and sanitized hashes are frozen, inspect the
    file read-only. Check complete event framing, declaration order/scope,
    Event Automation data-set record count/scope, built-in MIDI Out state

@@ -128,28 +128,38 @@ agreement, from byte editing or from personal production projects.
    channel/pattern context) before saving and before any byte/parser/oracle
    inspection. Do not play the project, import MIDI or use external hardware
    unless a later slot explicitly registers that path.
-3. Hash the original. Sanitize only narrowly identified registration and
-   project-data fields; measure the exact `26.2.2.5885` registration payload
-   and framing (do not assume prior build lengths) and prove every retained
-   event byte-identical by direct-splice comparison with FLdt correction.
-   Reopen sanitized in the matching build without saving/playback; require all
-   registered facts and hashes unchanged. Never edit Event Automation,
-   pattern, plugin-state or MIDI Out bytes to repair a candidate.
-4. Inspect sanitized bytes read-only: complete event framing, channel/pattern
+3. Hash the original raw save and reopen it in the matching build without
+   saving or playback. Confirm all registered GUI facts and the raw hash are
+   unchanged; unexplained notes/content make the candidate blocked/inconclusive.
+4. Before any sanitation, obtain Gui's explicit written authorization for
+   narrow registration-event removal. Only if authorized, sanitize only the
+   exact-build registration event if present. First measure and record the
+   payload/framing length in the `26.2.2.5885` candidate; do not assume the
+   historical 16+2 bytes from `26.1.0.5530` or 40+2 from `25.1.3.4922`. Remove
+   only the verified registration bytes and correct the FLdt length; prove
+   every retained event byte-identical by direct-splice comparison. Never edit
+   Event Automation, pattern, plugin-state, MIDI Out or other project-data
+   bytes. Reopen the sanitized candidate in the matching build without saving
+   or playback and require every registered GUI fact and the sanitized hash
+   unchanged. If authorization is withheld, or the exact-build registration
+   event cannot be isolated and removed without changing other bytes, the
+   candidate is blocked; preserve it privately and do not edit it.
+5. Only after GUI expectations, sanitized hashes and sanitation are frozen,
+   inspect sanitized bytes read-only: complete event framing, channel/pattern
    declaration order/scope, event-automation payload count/scope, built-in
    MIDI Out state-record association and opaque boundaries, and explicit
    separation of GUI facts from structural observations. Run
    PyFLP-community/flpkit differentials as test-time oracles only; disagreement
    never revises GUI expectations, and missing oracle coverage is recorded as
    missing evidence.
-5. Prepare `FIXTURE_APPROVAL.md` with exact filenames, sizes, raw and
+6. Prepare `FIXTURE_APPROVAL.md` with exact filenames, sizes, raw and
    sanitized SHA-256, expectation-file hash, provenance/license, sanitation
    inventory and bounded privacy review (Latin-1 + both UTF-16LE alignments;
    no registration, non-Public home path, account, email, embedded
    audio/image, or nonempty unexpected sample/note payload; opaque plugin
    state noted as not exhaustively decoded and kept out of expectation/test
    text). Keep raw saves, screenshots and detailed receipts private.
-6. Ask the owner to approve those exact bytes/expectations. Only after exact
+7. Ask the owner to approve those exact bytes/expectations. Only after exact
    approval, publish in a focused corpus PR: force-add named FLPs, update the
    manifest and the privacy allowlist at their approved hashes, preserve all
    existing hashes, and keep the design/parser unchanged in that PR. A design
