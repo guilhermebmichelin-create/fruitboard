@@ -34,7 +34,8 @@ pub use associations::{
     ExportAssociationDecisionProjection, ExportAssociationDecisionRecord, ExportAssociationOrigin,
     ExportAssociationPage, ExportAssociationPlaybackGate, ExportAssociationReplacement,
     ExportAssociationState, ExportAssociationSuggestion, ExportAssociationSummary,
-    ExportPlaybackSubject, MANUAL_ASSOCIATION_ALGORITHM_VERSION, MAX_EXPORT_ASSOCIATION_DECISIONS,
+    ExportPlaybackSubject, MANUAL_ASSOCIATION_ALGORITHM_VERSION,
+    MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS, MAX_EXPORT_ASSOCIATION_DECISIONS,
     MAX_EXPORT_ASSOCIATION_PAGE_SIZE, ManualDecisionAction, ManualDecisionProvenance,
     ManualDecisionSource, REPLACEMENT_RECONFIRMATION_ALGORITHM_VERSION,
 };
