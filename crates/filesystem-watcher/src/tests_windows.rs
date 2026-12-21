@@ -497,6 +497,162 @@ fn start_failure_after_thread_spawn_never_touches_a_closed_handle() {
     );
 }
 
+#[test]
+fn ended_watch_surfaces_exactly_one_terminal_coverage_loss() {
+    let dir = temp_root("terminal-loss-once");
+    let mut watcher = HandleBoundWatcher::start(
+        RootId(24),
+        dir.as_os_str(),
+        watcher_config(4, 1_000_000_000, 64),
+    )
+    .expect("live watch must start");
+
+    std::fs::remove_dir(&dir).expect("removal must be permitted by the share mode");
+    let outcome = wait_for_outcome(&mut watcher, Duration::from_secs(30))
+        .expect("the deleted root must end the watch");
+    assert_eq!(outcome.reason, EndReason::RootLost);
+
+    // Polling an ended watch must surface its final coverage loss exactly
+    // once: repeated polls, and polls after stop(), never re-fire it.
+    let mut losses = 0u64;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < deadline {
+        for hint in watcher.poll_hints(monotonic_nanos()) {
+            if hint.kind == HintKind::CoverageLost {
+                assert_eq!(hint.generation, 4);
+                losses += 1;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert_eq!(losses, 1, "the terminal loss must fire exactly once");
+
+    assert_eq!(
+        watcher.stop().map(|outcome| outcome.reason),
+        Some(EndReason::RootLost)
+    );
+    for _ in 0..20 {
+        for hint in watcher.poll_hints(monotonic_nanos()) {
+            if hint.kind == HintKind::CoverageLost {
+                losses += 1;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert_eq!(losses, 1, "stop() must not re-fire the terminal loss");
+}
+
+#[test]
+fn watch_recovers_after_overflow_and_delivers_fresh_activity() {
+    let dir = temp_root("overflow-recovery");
+    let mut watcher = HandleBoundWatcher::start(
+        RootId(25),
+        dir.as_os_str(),
+        WatcherConfig {
+            generation: 9,
+            window: 1_000_000_000,
+            // The burst overflows the queue (polling starts only after it);
+            // the bound still fits a single recovery batch, whose events
+            // must not drop against each other and re-raise a loss that
+            // would subsume the recovery window.
+            raw_queue_bound: 64,
+            notify_buffer_bytes: 4096,
+            validity_poll_ms: 50,
+        },
+    )
+    .expect("live watch must start");
+    for index in 0..300 {
+        std::fs::write(dir.join(format!("burst-{index}.flp")), b"burst")
+            .expect("burst files must be writable");
+    }
+    let loss = wait_for_hint(&mut watcher, Duration::from_secs(60), |hint| {
+        hint.kind == HintKind::CoverageLost
+    })
+    .expect("the burst must raise a coverage-loss hint");
+    assert_eq!(loss.generation, 9);
+    let stats = watcher.stats();
+    assert!(
+        stats.dropped_raw_events + stats.notify_buffer_overflows >= 1,
+        "a miss counter must be visible after the loss: {stats:?}"
+    );
+
+    // Settle: drain any remaining burst backlog (queued events, pending
+    // flags, open windows) so the recovery write starts from quiescence.
+    let settle_deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < settle_deadline {
+        let _ = watcher.poll_hints(monotonic_nanos());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(
+        watcher.outcome(),
+        None,
+        "an overflowed watch must still be live, not ended"
+    );
+
+    // Recovery: the worker re-arms after an OS overflow, so fresh activity
+    // on the same generation coalesces into a normal hint again.
+    std::fs::write(dir.join("recovery.flp"), b"after").expect("recovery file must be writable");
+    let recovered = wait_for_hint(&mut watcher, Duration::from_secs(60), |hint| {
+        hint.kind == HintKind::ReconciliationRequested
+    });
+    let hint = recovered.unwrap_or_else(|| {
+        panic!(
+            "fresh activity after the loss must deliver a reconciliation hint; \
+             outcome={:?} stats={:?}",
+            watcher.outcome(),
+            watcher.stats()
+        )
+    });
+    assert_eq!(hint.root, RootId(25));
+    assert_eq!(hint.generation, 9);
+
+    assert_eq!(
+        watcher.stop().map(|outcome| outcome.reason),
+        Some(EndReason::Stopped)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn invalid_start_configuration_and_root_path_are_typed() {
+    let dir = temp_root("invalid-start");
+
+    // Zero coalescing window.
+    assert!(matches!(
+        HandleBoundWatcher::start(RootId(26), dir.as_os_str(), watcher_config(1, 0, 64)),
+        Err(StartError::InvalidConfig)
+    ));
+    // Zero raw-queue bound.
+    let mut zero_queue = watcher_config(1, 1_000_000_000, 64);
+    zero_queue.raw_queue_bound = 0;
+    assert!(matches!(
+        HandleBoundWatcher::start(RootId(26), dir.as_os_str(), zero_queue),
+        Err(StartError::InvalidConfig)
+    ));
+    // Empty root path.
+    assert!(matches!(
+        HandleBoundWatcher::start(
+            RootId(26),
+            std::ffi::OsStr::new(""),
+            watcher_config(1, 1_000_000_000, 64)
+        ),
+        Err(StartError::InvalidRootPath)
+    ));
+    // Embedded NUL in the root path can never reach the OS boundary.
+    use std::os::windows::ffi::OsStringExt;
+    let nul_path = std::ffi::OsString::from_wide(&[u16::from(b'C'), 0, u16::from(b'x')]);
+    assert!(matches!(
+        HandleBoundWatcher::start(
+            RootId(26),
+            nul_path.as_os_str(),
+            watcher_config(1, 1_000_000_000, 64)
+        ),
+        Err(StartError::InvalidRootPath)
+    ));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // --- Explicitly unverified fixtures (never counted as support) ---
 
 fn env_root(name: &str) -> Option<PathBuf> {

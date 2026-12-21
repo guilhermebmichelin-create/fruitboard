@@ -118,6 +118,101 @@ fn sustained_activity_yields_at_most_one_hint_per_window() {
 }
 
 #[test]
+fn window_deadline_saturates_at_u64_max_without_wrapping() {
+    // A caller clock near the top of the range must not wrap the deadline
+    // into the past (which would fire immediately) or re-fire after firing.
+    let mut coalescer = coalescer(1_000, 8);
+    coalescer.record_activity(RootId(1), 1, u64::MAX - 10);
+    assert!(coalescer.poll(u64::MAX - 1).is_empty());
+    assert_eq!(
+        coalescer.poll(u64::MAX),
+        [WatchHint {
+            root: RootId(1),
+            generation: 1,
+            kind: HintKind::ReconciliationRequested
+        }]
+    );
+    assert!(coalescer.poll(u64::MAX).is_empty());
+}
+
+#[test]
+fn backwards_clock_and_out_of_order_activity_do_not_fire_early_or_move_the_deadline() {
+    let mut coalescer = coalescer(100, 8);
+    coalescer.record_activity(RootId(1), 1, 1_000);
+    // Stamped earlier than the window opener (out-of-order delivery): the
+    // fixed window neither extends nor moves in either direction.
+    coalescer.record_activity(RootId(1), 1, 0);
+    assert!(
+        coalescer.poll(500).is_empty(),
+        "a backwards poll must not fire"
+    );
+    assert!(coalescer.poll(1_099).is_empty());
+    assert_eq!(
+        coalescer.poll(1_100),
+        [WatchHint {
+            root: RootId(1),
+            generation: 1,
+            kind: HintKind::ReconciliationRequested
+        }]
+    );
+    assert!(coalescer.poll(1_100).is_empty(), "no duplicate re-fire");
+}
+
+#[test]
+fn activity_after_a_drained_coverage_loss_recovers_on_the_same_generation() {
+    // Overflow recovery at the coalescer seam: once the loss has been
+    // delivered, fresh activity on the still-live generation coalesces
+    // into a normal reconciliation hint instead of staying suppressed.
+    let mut coalescer = coalescer(100, 8);
+    coalescer.record_coverage_lost(RootId(1), 7);
+    assert_eq!(
+        coalescer.poll(0),
+        [WatchHint {
+            root: RootId(1),
+            generation: 7,
+            kind: HintKind::CoverageLost
+        }]
+    );
+    coalescer.record_activity(RootId(1), 7, 10);
+    assert!(coalescer.poll(109).is_empty());
+    assert_eq!(
+        coalescer.poll(110),
+        [WatchHint {
+            root: RootId(1),
+            generation: 7,
+            kind: HintKind::ReconciliationRequested
+        }]
+    );
+    assert_eq!(coalescer.stale_generation_signals(), 0);
+    assert_eq!(coalescer.rejected_signals(), 0);
+}
+
+#[test]
+fn coverage_loss_after_a_fired_window_still_delivers_immediately() {
+    let mut coalescer = coalescer(100, 8);
+    coalescer.record_activity(RootId(1), 3, 0);
+    assert_eq!(
+        coalescer.poll(100),
+        [WatchHint {
+            root: RootId(1),
+            generation: 3,
+            kind: HintKind::ReconciliationRequested
+        }]
+    );
+    coalescer.record_coverage_lost(RootId(1), 3);
+    assert_eq!(
+        coalescer.poll(100),
+        [WatchHint {
+            root: RootId(1),
+            generation: 3,
+            kind: HintKind::CoverageLost
+        }],
+        "a loss after the window fired is immediate, never windowed"
+    );
+    assert!(coalescer.poll(10_000).is_empty());
+}
+
+#[test]
 fn coverage_lost_is_immediate_and_never_windowed() {
     let mut coalescer = coalescer(1_000_000, 8);
     coalescer.record_coverage_lost(RootId(1), 7);
@@ -531,6 +626,117 @@ fn parse_stops_on_malformed_chain_offsets_and_reports_truncation() {
     assert!(parse_notify_buffer(&buffer).truncated);
     let empty = parse_notify_buffer(&[]);
     assert!(empty.events.is_empty() && !empty.truncated);
+}
+
+#[test]
+fn parse_obscures_zero_length_names_and_zero_action_codes_without_truncation() {
+    // Visited-but-unusable records are obscured activity, not truncation:
+    // the chain itself was well-formed, so coverage stays certain.
+    let buffer = chain(vec![
+        record(FILE_ACTION_ADDED, &[]),
+        record(0, &utf16("a.flp")),
+    ]);
+    let batch = parse_notify_buffer(&buffer);
+    assert_eq!(batch.events, [RawEvent::Obscured, RawEvent::Obscured]);
+    assert_eq!(batch.obscured, 2);
+    assert!(!batch.truncated);
+}
+
+#[test]
+fn parse_lossy_converts_unpaired_surrogates_instead_of_panicking() {
+    let name: Vec<u8> = [0xD800u16, 0x0061]
+        .iter()
+        .flat_map(|unit| unit.to_le_bytes())
+        .collect();
+    let buffer = chain(vec![record(FILE_ACTION_ADDED, &name)]);
+    let batch = parse_notify_buffer(&buffer);
+    assert!(!batch.truncated);
+    match &batch.events[..] {
+        [
+            RawEvent::Change {
+                action: NotifyAction::Added,
+                relative_path,
+            },
+        ] => {
+            // Lossy conversion replaces the unpaired surrogate with U+FFFD.
+            assert_eq!(relative_path.as_bytes(), [0xEF, 0xBF, 0xBD, b'a']);
+        }
+        other => panic!("expected one lossy change event, got {other:?}"),
+    }
+}
+
+#[test]
+fn parse_reports_truncation_when_the_chain_ends_in_a_partial_header() {
+    let mut buffer = record(FILE_ACTION_ADDED, &utf16("a.flp"));
+    let first_len = buffer.len() as u32;
+    buffer.extend_from_slice(&[0xFF; 5]);
+    buffer[0..4].copy_from_slice(&first_len.to_le_bytes());
+    let batch = parse_notify_buffer(&buffer);
+    assert_eq!(batch.events.len(), 1, "the complete record still surfaces");
+    assert!(
+        matches!(batch.events[0], RawEvent::Change { .. }),
+        "the complete record is activity"
+    );
+    assert!(
+        batch.truncated,
+        "the partial trailing header loses coverage"
+    );
+}
+
+#[test]
+fn parse_notify_buffer_never_panics_and_preserves_invariants_on_arbitrary_bytes() {
+    // Deterministic pseudo-random hardening: mutated chains and raw noise
+    // must never panic, and every surfaced change must still validate.
+    let mut state = 0x243F_6A88_85A3_08D3u64;
+    let mut next = move || {
+        state = state.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(1);
+        (state >> 32) as u32
+    };
+    let valid = chain(vec![
+        record(FILE_ACTION_ADDED, &utf16("new.flp")),
+        record(FILE_ACTION_MODIFIED, &utf16("project\\song.flp")),
+        record(FILE_ACTION_REMOVED, &utf16("gone.flp")),
+    ]);
+    for _ in 0..1_500 {
+        let mut buffer = if next() % 2 == 0 {
+            valid.clone()
+        } else {
+            (0..next() % 600).map(|_| (next() % 256) as u8).collect()
+        };
+        for _ in 0..next() % 8 {
+            if !buffer.is_empty() {
+                let index = (next() as usize) % buffer.len();
+                buffer[index] = (next() % 256) as u8;
+            }
+        }
+        if next() % 3 == 0 && !buffer.is_empty() {
+            buffer.truncate((next() as usize) % buffer.len());
+        }
+        let batch = parse_notify_buffer(&buffer);
+        let obscured = batch
+            .events
+            .iter()
+            .filter(|event| **event == RawEvent::Obscured)
+            .count() as u64;
+        assert_eq!(
+            batch.obscured, obscured,
+            "obscured counter must match events"
+        );
+        for event in &batch.events {
+            if let RawEvent::Change { relative_path, .. } = event {
+                assert!(
+                    RelativePath::from_bytes(relative_path.as_bytes().to_vec()).is_ok(),
+                    "surfaced paths must always re-validate"
+                );
+            }
+        }
+        assert!(
+            batch.events.len() <= buffer.len() / 12 + 1,
+            "each visited record consumes at least a header: {} events, {} bytes",
+            batch.events.len(),
+            buffer.len()
+        );
+    }
 }
 
 // --- Privacy regression ---
