@@ -614,10 +614,15 @@ off after the repository became public on 2026-09-07. They were activated on
 settings (validity checks and non-provider patterns remain off), Dependabot
 alerts and security updates are enabled, and the informational CodeQL and
 dependency-review workflows from the [#148 proposal](docs/review/security/issue-148-proposal-20260920.md)
-run alongside the existing baseline. The baseline keeps executable privacy
-regressions, `pnpm audit`, RustSec, and weekly Dependabot updates for pnpm,
-Cargo, and GitHub Actions, and never represents an unavailable or skipped
-integration as a passing security check.
+run alongside the existing baseline. The 2026-12-21
+[activation audit](docs/review/security/issue-148-activation-audit-20261221.md)
+records the live configuration, action pin provenance, open findings, and
+remaining owner-only steps: CodeQL uses the advanced workflow (default setup
+stays `not-configured`), and neither CodeQL nor dependency review is a required
+context until the owner promotes it after successful observation. The baseline
+keeps executable privacy regressions, `pnpm audit`, RustSec, and weekly
+Dependabot updates for pnpm, Cargo, and GitHub Actions, and never represents an
+unavailable or skipped integration as a passing security check.
 
 Bug and feature issue forms require bounded outcomes, acceptance/non-goals,
 accessibility states, and a privacy confirmation. Security reports route to a

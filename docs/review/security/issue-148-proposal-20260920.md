@@ -1,5 +1,10 @@
 # Issue #148 security activation proposal — 2026-09-20
 
+> Status update 2026-12-21: this document remains the historical 2026-09-20
+> review-only proposal. The products were activated on 2026-09-29; current
+> configuration, findings, and owner-only steps are recorded in the
+> [2026-12-21 activation audit](issue-148-activation-audit-20261221.md).
+
 This is a review-only proposal. It contains configuration text and an activation
 sequence, not an active workflow or a repository-setting change. The owner must
 approve and perform the GitHub-side activation before any proposed workflow is

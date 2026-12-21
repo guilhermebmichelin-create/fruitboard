@@ -6,17 +6,28 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   process.exit(2);
 }
 
+function isAppTarget(candidate) {
+  if (candidate.type !== "page" || typeof candidate.url !== "string") {
+    return false;
+  }
+  try {
+    const url = new URL(candidate.url);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.hostname === "tauri.localhost"
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function discoverTarget() {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       const targets = await response.json();
-      const target = targets.find(
-        (candidate) =>
-          candidate.type === "page" &&
-          candidate.url?.startsWith("http://tauri.localhost"),
-      );
+      const target = targets.find(isAppTarget);
       if (target?.webSocketDebuggerUrl) return target;
     } catch {
       // The packaged WebView may take a moment to expose its debug endpoint.

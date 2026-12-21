@@ -585,10 +585,13 @@ print only fixed safe text.
   [the issue-148 security proposal](docs/review/security/issue-148-proposal-20260920.md)
   are committed and run on every pull request. The proposal's executable
   positive/clean verification pairs are owner-run procedures and are not
-  claimed as evidence until they are recorded; the executable privacy
-  regressions, `pnpm audit --audit-level moderate`, and RustSec checks below remain
-  the baseline, and an unavailable integration is never represented as a
-  passing security check.
+  claimed as evidence until they are recorded; the 2026-12-21
+  [activation audit](docs/review/security/issue-148-activation-audit-20261221.md)
+  records the live settings, action pin provenance, open findings, and
+  remaining owner-only steps (including required-check promotion). The
+  executable privacy regressions, `pnpm audit --audit-level moderate`, and
+  RustSec checks below remain the baseline, and an unavailable integration is
+  never represented as a passing security check.
 - The isolated Python research lock has no runtime dependency and no Python
   parser ships. Add Python dependency auditing if that boundary acquires
   dependencies; the selected shipped development parser is Rust.
