@@ -357,6 +357,9 @@ pub fn check<P: MetadataPort>(
     let mut exhausted = false;
     for reference in &input.references {
         operations.control.checkpoint()?;
+        if operations.used >= operations.limit {
+            exhausted = true;
+        }
         let outcome = match reference {
             None => Outcome::NoSavedReference,
             Some(_) if exhausted => Outcome::NotChecked {

@@ -1410,3 +1410,58 @@ fn context_identifiers_reject_empty_oversized_and_non_identifier_bytes() {
         ));
     }
 }
+
+#[test]
+fn exhausting_the_probe_budget_marks_remaining_channels_unchecked_even_for_duplicates() {
+    let mut port = Port {
+        burn_operations: MAX_OPERATIONS - 256 - 2,
+        ..Port::default()
+    };
+    port.nodes.insert("kick.wav".into(), Node::File);
+    let report = run(
+        &input(&[
+            Some(r"C:\Projects\kick.wav"),
+            Some(r"C:\Projects\kick.wav"),
+            Some(r"C:\Projects\other.wav"),
+            Some(r"C:\Projects\kick.wav"),
+            Some(r"C:\Projects\bad\\name"),
+            None,
+        ]),
+        &mut port,
+    )
+    .unwrap();
+    assert_eq!(
+        outcomes(&report),
+        vec![
+            Outcome::Present,
+            unchecked(UncheckedReason::LimitReached),
+            unchecked(UncheckedReason::LimitReached),
+            unchecked(UncheckedReason::LimitReached),
+            unchecked(UncheckedReason::LimitReached),
+            Outcome::NoSavedReference,
+        ]
+    );
+    assert_eq!(candidate_calls(&port), 1);
+    assert_eq!(port.calls.last().unwrap(), "revalidate");
+}
+
+#[test]
+fn drive_letter_case_is_canonicalized_while_component_case_remains_literal() {
+    let parsed = AbsolutePath::parse(r"c:\Projects\kick.wav").unwrap();
+    assert_eq!(parsed.drive(), b'C');
+    assert_eq!(
+        parsed.components(),
+        &["Projects".to_owned(), "kick.wav".to_owned()]
+    );
+
+    let mut port = Port::default();
+    port.nodes.insert("kick.wav".into(), Node::File);
+    assert_eq!(
+        outcomes(&run(&input(&[Some(r"c:\Projects\kick.wav")]), &mut port).unwrap()),
+        vec![Outcome::Present]
+    );
+    assert_eq!(
+        outcomes(&run(&input(&[Some(r"c:\projects\kick.wav")]), &mut port).unwrap()),
+        vec![unchecked(UncheckedReason::OutsideRoot)]
+    );
+}
