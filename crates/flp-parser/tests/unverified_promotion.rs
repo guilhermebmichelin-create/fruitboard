@@ -541,3 +541,45 @@ fn verified_builds_keep_identical_results_with_and_without_the_flag() {
         );
     }
 }
+
+#[test]
+fn playlist_position_overflow_partial_is_accepted_by_both_policies() {
+    // Damaged unverified FL2026 file: one clip whose end position overflows
+    // u32. The parser keeps it fail-soft (partial, playlist field refused),
+    // and validation must accept that reply instead of rejecting the whole
+    // reply as invalid: Discard still discards typed, PromotePartial
+    // validates it as partial metadata.
+    let mut events = tempo_event(130_000);
+    events.extend_from_slice(&channel_events(0, 0, Some("Compatibility Sampler"), None));
+    events.extend_from_slice(&[65, 1, 0]);
+    let mut clip = [0u8; 88];
+    clip[0..4].copy_from_slice(&u32::MAX.to_le_bytes());
+    clip[4..8].copy_from_slice(&((0x5001_u32 << 16) | 0x5000).to_le_bytes());
+    clip[8..12].copy_from_slice(&2_u32.to_le_bytes());
+    events.push(233);
+    events.extend_from_slice(&varlen(clip.len()));
+    events.extend_from_slice(&clip);
+    let bytes = stream(CB26, 1, &events);
+    assert!(has_warning(&bytes, "PLAYLIST_POSITION_OVERFLOW"));
+
+    let discarded = validate_with(reply(&bytes), &bytes, UnverifiedBuildPolicy::Discard);
+    assert!(
+        matches!(discarded, Ok(ValidatedProjectReply::UnsupportedSavedVersion(found)) if found == CB26),
+        "discard must keep the typed unsupported-version outcome"
+    );
+
+    let result = promoted(&bytes);
+    assert_eq!(result.initial().outcome(), MetadataOutcome::Partial);
+    assert!(matches!(
+        result.arrangement_end_tick(),
+        ProjectField::Unsupported(ProjectReason::PlaylistPositionOverflow)
+    ));
+    assert!(matches!(
+        result.arrangement_span_bars(),
+        ProjectField::Unsupported(ProjectReason::PlaylistPositionOverflow)
+    ));
+    assert!(matches!(
+        result.arrangement_estimated_seconds(),
+        ProjectField::Unsupported(ProjectReason::PlaylistPositionOverflow)
+    ));
+}

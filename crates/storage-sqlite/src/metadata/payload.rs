@@ -69,6 +69,7 @@ fn project_reason(reason: ProjectReason) -> &'static str {
             "PLAYLIST_PATTERN_REFERENCE_UNVERIFIED"
         }
         ProjectReason::ZeroLengthPlaylistClipUnverified => "ZERO_LENGTH_PLAYLIST_CLIP_UNVERIFIED",
+        ProjectReason::PlaylistPositionOverflow => "PLAYLIST_POSITION_OVERFLOW",
         ProjectReason::NoPlaylistPatternClips => "NO_PLAYLIST_PATTERN_CLIPS",
         ProjectReason::PpqUnverified => "PPQ_UNVERIFIED",
         ProjectReason::MeterUnverified => "METER_UNVERIFIED",
@@ -719,6 +720,16 @@ mod provenance_tests {
         assert!(promotion_profile(&value).is_err());
         value["savedVersion"] = json!("26.1.0.5530");
         assert_eq!(promotion_profile(&value).unwrap(), None);
+    }
+
+    #[test]
+    fn playlist_position_overflow_reason_round_trips_to_its_stored_code() {
+        // The parser's fail-soft overflow reason must survive validated
+        // projection into stored payloads instead of being unmapped.
+        assert_eq!(
+            project_reason(ProjectReason::PlaylistPositionOverflow),
+            "PLAYLIST_POSITION_OVERFLOW"
+        );
     }
 
     #[test]

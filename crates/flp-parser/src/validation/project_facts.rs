@@ -34,6 +34,7 @@ pub enum ProjectReason {
     PlaylistClipLimit,
     PlaylistPatternReferenceUnverified,
     ZeroLengthPlaylistClipUnverified,
+    PlaylistPositionOverflow,
     NoPlaylistPatternClips,
     PpqUnverified,
     MeterUnverified,
@@ -64,6 +65,7 @@ fn reason(value: &Value) -> Result<ProjectReason, ValidationError> {
             ProjectReason::PlaylistPatternReferenceUnverified
         }
         "ZERO_LENGTH_PLAYLIST_CLIP_UNVERIFIED" => ProjectReason::ZeroLengthPlaylistClipUnverified,
+        "PLAYLIST_POSITION_OVERFLOW" => ProjectReason::PlaylistPositionOverflow,
         "NO_PLAYLIST_PATTERN_CLIPS" => ProjectReason::NoPlaylistPatternClips,
         "PPQ_UNVERIFIED" => ProjectReason::PpqUnverified,
         "METER_UNVERIFIED" => ProjectReason::MeterUnverified,
@@ -407,7 +409,7 @@ fn plugins(
         .collect()
 }
 
-const PLAYLIST_UNSUPPORTED: [ProjectReason; 8] = [
+const PLAYLIST_UNSUPPORTED: [ProjectReason; 9] = [
     ProjectReason::PlaylistClipsUnverifiedBuild,
     ProjectReason::MultipleArrangementsUnverified,
     ProjectReason::PlaylistClipLayoutUnverified,
@@ -415,6 +417,7 @@ const PLAYLIST_UNSUPPORTED: [ProjectReason; 8] = [
     ProjectReason::PlaylistClipLimit,
     ProjectReason::PlaylistPatternReferenceUnverified,
     ProjectReason::ZeroLengthPlaylistClipUnverified,
+    ProjectReason::PlaylistPositionOverflow,
     ProjectReason::MeterUnverified,
 ];
 
@@ -540,6 +543,7 @@ fn estimate(
             ProjectReason::PlaylistClipLimit,
             ProjectReason::PlaylistPatternReferenceUnverified,
             ProjectReason::ZeroLengthPlaylistClipUnverified,
+            ProjectReason::PlaylistPositionOverflow,
             ProjectReason::PpqUnverified,
             ProjectReason::MeterUnverified,
         ],

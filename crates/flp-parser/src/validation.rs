@@ -1248,6 +1248,7 @@ const GENERIC_DIAGNOSTIC_CODES: &[&str] = &[
     "PATTERN_NAME_WITHOUT_ID",
     "TEXT_ENCODING_UNVERIFIED",
     "PLUGIN_REFERENCE_LIMIT",
+    "PLAYLIST_POSITION_OVERFLOW",
 ];
 
 /// Structural checks for a generic fail-soft reply on an unverified build.
