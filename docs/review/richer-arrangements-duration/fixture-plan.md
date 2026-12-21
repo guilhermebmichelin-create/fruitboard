@@ -8,7 +8,7 @@ below are owned by the [manifest](../../../fixtures/parser-corpus/manifest.md)
 and the frozen expectation files; this plan only records their candidacy
 for slice 4. No expectation is rewritten here.
 
-For the four new first-profile GUI cases, see the [controlled fixture
+For the five new first-profile GUI cases, see the [controlled fixture
 preregistration](arrangement-duration-fixture-preregistration.md). Its slots
 do not replace the existing-corpus controls below, and no fixture is approved
 or implementation authorized by that document.
@@ -93,10 +93,31 @@ a separate positive fixture below.
 ## Required first-qualification fixtures (not generated or approved here)
 
 Preregistered recipe for the initial qualified profile: saved build
-`26.1.0.5530`, FL2026 era, header format 0, 96 PPQ, 4/4 meter, one constant
+`26.2.2.5885`, FL2026 era, header format 0, 96 PPQ, 4/4 meter, one constant
 base tempo. All fixtures use only empty built-in Samplers and an approved
 baseline copy, and follow the genuine-fixture and approval sequence below.
+Each candidate must be re-saved in `26.2.2.5885` with target-build
+provenance; historical F13 alone does not establish the `26.2.2.5885`
+single-arrangement layout, which must be demonstrated by an approved
+target-build fixture before extraction accepts it.
 
+- **`ARR-SINGLE-CONTROL` single-arrangement target-build control (required;
+  unnamed pending approval packet):** an independent copy of historical F13
+  opened and re-saved unchanged in `26.2.2.5885`, with no arrangement,
+  placement, audio, tempo or meter change. Record matching-build
+  About/executable provenance, frozen baseline GUI facts (one arrangement,
+  four one-bar pattern placements A/A/B/C on Track 1, 130 BPM, 96 PPQ, 4/4),
+  raw and sanitized hashes, verified registration payload/framing length,
+  and target-build sanitized framing read-only. Compare structure and
+  measurements with historical F13 separately from GUI facts. Expected
+  result: confirms the `26.2.2.5885` single-arrangement layout and raw
+  pattern endpoint (four consecutive 88-byte records, endpoint tick 1536 if
+  confirmed by target-build bytes rather than assumed from historical F13).
+  It does not qualify a second arrangement, audio, tempo/meter changes or
+  extracted zero. If provenance or frame does not match, mark it blocked and
+  do not use historical F13 as a cross-build substitute. This gate must pass
+  before P1 and before R2/R3 rely on an independently qualified raw pattern
+  endpoint.
 - **P1 positive multi-arrangement span fixture (required; unnamed pending
   approval packet):** two pattern-only arrangements with distinct endpoints
   and a GUI-recorded current arrangement; no audio clip, no tempo change, no
@@ -108,32 +129,37 @@ baseline copy, and follow the genuine-fixture and approval sequence below.
   `extracted`; `spanBars` and `nominalSeconds` `inferred`/`low` with their
   methods; and `effective` selected from the qualified current arrangement
   only if a stored current-arrangement marker qualifies, otherwise the
-  longest-extent fallback stays `inferred`/`low` with its method. This is the
-  only fixture allowed to qualify the two-arrangement layout, and it must
-  pass before extraction accepts that layout.
+  longest-extent fallback stays `inferred`/`low` with its method. This gate
+  runs only after `ARR-SINGLE-CONTROL` qualifies the target-build
+  single-arrangement layout. This is the only fixture allowed to qualify the
+  two-arrangement layout, and it must pass before extraction accepts that
+  layout.
 - **R1 audio-clip control (separate refusal control):** one audio-clip
   placement in an otherwise qualified single-arrangement profile, with no
   second arrangement, tempo change or meter change; expected `unsupported`
   for the affected scope with no partial numeric summary.
 - **R2 tempo-change control (separate refusal control):** one tempo change in
   an otherwise qualified single-arrangement profile, with no audio clip,
-  second arrangement or meter change; expected raw tick endpoint available
-  and nominal conversion `unsupported`/`unavailable` with no partial numeric
-  summary for the refused scope.
+  second arrangement or meter change; expected the raw tick endpoint
+  independently qualified by `ARR-SINGLE-CONTROL` available and nominal
+  conversion `unsupported`/`unavailable` with no partial numeric summary for
+  the refused scope.
 - **R3 alternate-meter control (separate refusal control):** one alternate
   meter in an otherwise qualified single-arrangement profile, with no audio
-  clip, second arrangement or tempo change; expected bars/nominal conversion
-  `unsupported` with no partial numeric summary for the refused scope.
+  clip, second arrangement or tempo change; preserves only raw pattern facts
+  independently qualified by `ARR-SINGLE-CONTROL` in the target build;
+  expected bars/nominal conversion `unsupported` with no partial numeric
+  summary for the refused scope.
 - Each recipe preregisters the exact arrangement gestures, placement
-  readouts, the one audio or tempo or meter input for a control (none for P1)
-  and expected raw endpoints before creation or byte inspection. Keep the
-  positive P1 fixture free of refusal triggers; do not bundle audio, tempo or
-  meter changes into it.
+  readouts, the one audio or tempo or meter input for a control (none for
+  `ARR-SINGLE-CONTROL` or P1) and expected raw endpoints before creation or
+  byte inspection. Keep the positive P1 fixture free of refusal triggers; do
+  not bundle audio, tempo or meter changes into it.
 
-No filename, hash, byte size or expectation for P1 or R1-R3 is preregistered
-by this PR, and none is approved until its own exact approval packet. Do not
-fabricate them from another build, from oracle agreement, or from personal
-production projects.
+No filename, hash, byte size or expectation for `ARR-SINGLE-CONTROL`, P1 or
+R1-R3 is preregistered by this PR, and none is approved until its own exact
+approval packet. Do not fabricate them from another build, from oracle
+agreement, or from personal production projects.
 
 ## Still-needed era fixtures (pending inventory, not preregistered here)
 
@@ -167,9 +193,9 @@ agreement, or from personal production projects.
 1. Preregister the recipe privately (baseline copy, exact build, tempo and
    PPQ, arrangement count and current arrangement, placements with bar and
    beat readouts, the one audio or tempo or meter gesture for a refusal
-   control or none for the pattern-only positive fixture, expected raw
-   endpoints) before creation or byte inspection. Record the matching FL
-   Studio executable and build provenance privately.
+   control or none for `ARR-SINGLE-CONTROL` or the pattern-only positive
+   fixture, expected raw endpoints) before creation or byte inspection.
+   Record the matching FL Studio executable and build provenance privately.
 2. Save once through the matching GUI; record GUI facts (arrangement names
    and order, current arrangement, pattern placements per arrangement,
    audio lane readouts where a control uses audio, tempo and meter readouts,
