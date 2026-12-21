@@ -81,9 +81,18 @@ impl AnalysisHost {
         }
     }
     pub(crate) fn start(&self, application: &Path) -> Result<(), StorageError> {
+        if !super::packaged_parser::valid_application_path(application) {
+            return Err(StorageError::UnsafeLocation);
+        }
         let mut running = self.running.lock().map_err(|_| StorageError::Io)?;
-        if running.is_some() {
+        if let Some(active) = running.as_ref()
+            && !active.join.is_finished()
+            && !active.stop.load(Ordering::Acquire)
+        {
             return Err(StorageError::Conflict);
+        }
+        if let Some(active) = running.take() {
+            let _ = active.join.join();
         }
         let clock = SystemClock;
         let session = self
@@ -322,6 +331,60 @@ mod tests {
         host.shutdown();
         host.start(&application).unwrap();
         host.shutdown();
+        drop(host);
+        drop(database);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn analysis_host_rejects_relative_or_aliased_application_paths() {
+        let directory = std::env::temp_dir().join(format!(
+            "fruitboard-analysis-host-path-{}",
+            uuid::Uuid::now_v7()
+        ));
+        let database = Arc::new(Mutex::new(Database::open(&directory).unwrap()));
+        let host = AnalysisHost::new(database.clone());
+        for application in [
+            PathBuf::from("relative").join("application.exe"),
+            directory.join("sub").join("..").join("application.exe"),
+            directory.join(".").join("application.exe"),
+        ] {
+            assert_eq!(
+                host.start(&application),
+                Err(StorageError::UnsafeLocation),
+                "application path {application:?} must fail closed"
+            );
+            assert!(!host.is_available());
+        }
+        drop(host);
+        drop(database);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn analysis_host_reaps_a_finished_worker_before_restart() {
+        let directory = std::env::temp_dir().join(format!(
+            "fruitboard-analysis-host-reap-{}",
+            uuid::Uuid::now_v7()
+        ));
+        let database = Arc::new(Mutex::new(Database::open(&directory).unwrap()));
+        let host = AnalysisHost::new(database.clone());
+        let (wake, _receiver) = mpsc::channel();
+        let join = thread::spawn(|| {});
+        while !join.is_finished() {
+            thread::yield_now();
+        }
+        *host.running.lock().unwrap() = Some(Running {
+            stop: Arc::new(AtomicBool::new(false)),
+            wake,
+            join,
+        });
+        assert!(!host.is_available());
+        let application = directory.join("application.exe");
+        host.start(&application).unwrap();
+        assert!(host.is_available());
+        host.shutdown();
+        assert!(!host.is_available());
         drop(host);
         drop(database);
         std::fs::remove_dir_all(directory).unwrap();

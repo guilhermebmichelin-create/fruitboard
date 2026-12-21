@@ -17,7 +17,7 @@ use std::fs;
 use std::fs::OpenOptions;
 #[cfg(feature = "packaging-smoke")]
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 #[cfg(feature = "packaging-smoke")]
 use std::thread;
 #[cfg(feature = "packaging-smoke")]
@@ -35,8 +35,45 @@ pub(super) enum PackageError {
     Unsafe,
 }
 
+/// The application path must be an absolute, normalized path naming a file;
+/// dot/dot-dot aliases and directory/root paths are never authority.
+pub(super) fn valid_application_path(application: &Path) -> bool {
+    #[cfg(windows)]
+    const SEPARATORS: [char; 2] = ['/', '\\'];
+    #[cfg(not(windows))]
+    const SEPARATORS: [char; 1] = ['/'];
+    application.is_absolute()
+        && application.file_name().is_some()
+        && !application
+            .components()
+            .any(|component| matches!(component, Component::CurDir | Component::ParentDir))
+        && !application
+            .to_string_lossy()
+            .split(SEPARATORS)
+            .any(|segment| segment == "." || segment == "..")
+}
+
+fn regular_non_reparse_file(metadata: &fs::Metadata) -> bool {
+    if !metadata.is_file() || metadata.file_type().is_symlink() {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            return false;
+        }
+    }
+    true
+}
+
 pub(super) fn installed_executable(application: &Path) -> Result<PathBuf, PackageError> {
-    if !application.is_absolute() {
+    if !valid_application_path(application) {
+        return Err(PackageError::Unsafe);
+    }
+    let application_metadata =
+        fs::symlink_metadata(application).map_err(|_| PackageError::Unsafe)?;
+    if !regular_non_reparse_file(&application_metadata) {
         return Err(PackageError::Unsafe);
     }
     let directory = application.parent().ok_or(PackageError::Unsafe)?;
@@ -48,15 +85,8 @@ pub(super) fn installed_executable(application: &Path) -> Result<PathBuf, Packag
         }
         Err(_) => return Err(PackageError::Unsafe),
     };
-    if !metadata.is_file() || metadata.file_type().is_symlink() {
+    if !regular_non_reparse_file(&metadata) {
         return Err(PackageError::Unsafe);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if metadata.file_attributes() & 0x400 != 0 {
-            return Err(PackageError::Unsafe);
-        }
     }
     Ok(executable)
 }
@@ -243,5 +273,38 @@ mod tests {
         fs::remove_file(parser).unwrap();
         fs::remove_file(application).unwrap();
         fs::remove_dir(directory).unwrap();
+    }
+
+    #[test]
+    fn application_path_must_be_a_regular_normal_absolute_file() {
+        let root =
+            std::env::temp_dir().join(format!("fruitboard-package-path-{}", uuid::Uuid::now_v7()));
+        fs::create_dir_all(root.join("child")).unwrap();
+        fs::write(root.join(PARSER_NAME), b"synthetic parser").unwrap();
+        fs::write(root.join("app.exe"), b"synthetic app").unwrap();
+
+        // A directory, a missing application, and dot/dot-dot aliases must all
+        // fail closed even when the parser sibling exists in the parent.
+        assert_eq!(
+            installed_executable(&root.join("child")),
+            Err(PackageError::Unsafe)
+        );
+        assert_eq!(
+            installed_executable(&root.join("missing.exe")),
+            Err(PackageError::Unsafe)
+        );
+        assert_eq!(
+            installed_executable(&root.join("child").join("..").join("app.exe")),
+            Err(PackageError::Unsafe)
+        );
+        assert_eq!(
+            installed_executable(&root.join(".").join("app.exe")),
+            Err(PackageError::Unsafe)
+        );
+        assert_eq!(
+            installed_executable(&root.join("app.exe")),
+            Ok(root.join(PARSER_NAME))
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 }
