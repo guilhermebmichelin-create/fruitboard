@@ -36,7 +36,7 @@ effect, automation, MIDI, arrangement, sample, or plugin-reference field.
 | Per-item `extracted` | Stored native generator class text (event 201) on a qualified type-2 channel in the exact approved profile | `extracted` only for the class identity registered from the matching-build GUI for that exact candidate; never copied from event 203, a label, a filename, a mixer slot, or plugin inventory. |
 | Per-item `inferred` | Built-in Sampler default for a verified type-0 channel with an explicitly stored empty event 201 | Literal `Sampler` only, with method `sampler-generator-default-for-known-build` and `high` confidence; never `extracted`, never numbered (`Sampler 2` is not invented). |
 | Aggregate | Combination of the per-item states in dense parser order | Mixed extracted/inferred lists keep both item states, method `mixed-extracted-and-sampler-generator-default`, `medium` confidence. An aggregate is never labelled `extracted` while any item is inferred or unsupported, and a refused scope emits no consolidated value list. |
-| Per-item `unsupported` | Clip/other channel types, unapproved classes, missing/duplicate/contradictory or malformed class records | Fixed reason such as `GENERATOR_CLASS_UNVERIFIED`; sibling items and unrelated metadata stay readable. |
+| Per-item `unsupported` / `unavailable` | Clip/other channel types and unapproved classes stay `unsupported`; missing event 201, missing channel type, or duplicate/contradictory/malformed class records stay `unsupported` or `unavailable` (parent design qualification table) | Fixed reason such as `GENERATOR_CLASS_UNVERIFIED`; never inferred and never extracted; sibling items and unrelated metadata stay readable. |
 
 Channel labels stay in the separate `channelNames` field under their own
 rules. Equal label and class text in one save is two independent saved
@@ -86,7 +86,7 @@ no `26.2.2.5885` class spelling, label, or expectation.
 | `GEN-PRIMARY-CLASS-LABEL` | On an independent F11 copy, keep the original empty Sampler unchanged and add one stock built-in native generator channel; rename its editable label so the label differs from the generator identity the GUI shows. No notes, sample file, playlist content, effects, automation, external plugin, or playback. Record both channel labels, both generator identities, and File `(none)` for both before saving. | After exact approval and the later implementation gate: the unchanged Sampler reports inferred literal `Sampler`; the native channel reports `extracted` only for the GUI-registered class identity frozen for this candidate; the editable label stays in `channelNames` only. If the GUI identity differs from the registered recipe, stop and record the finding before amending this registration. |
 | `GEN-MULTI-DEFAULT` | On a separate F11 copy, clone the empty built-in Sampler to three channels with no stored labels and no other content change. Record the three GUI channel rows and File `(none)` state before saving. | After the gate, three literal inferred `Sampler` values with no positional suffix; channel-label inference remains the separate `channelNames` rule and never supplies a generator name. |
 | `GEN-CLIP-REFUSAL` | On a separate F11 copy, keep the Sampler and add exactly one GUI-visible clip channel of a non-Sampler kind (the automation-clip shape used by F23 at `26.1.0.5530`), with no other content change. Record the visible clip row and its label before saving. | The clip item stays `unsupported` with `GENERATOR_CLASS_UNVERIFIED` and the aggregate is `unsupported` with per-item states and no consolidated value list; an empty class record on a clip type never becomes a Sampler default. |
-| `GEN-WRAPPER-REFUSAL` | On a separate F11 copy, add one wrapper-hosted channel only if the matching GUI exposes a stock-only case with no external plugin and no personal file. Record the wrapper row, displayed hosted identity, and label before saving. If no stock-only case exists, mark this slot blocked; do not substitute an external plugin or a personal project. | No hosted name is extracted for `26.2.2.5885` under this packet: a wrapper container class is not itself an instrument, and hosted names outside the preserved exact-`26.1.0.5530` path stay `unsupported` until their own genuine wrapper gate. This slot registers the refusal only. |
+| `GEN-WRAPPER-REFUSAL` | On a separate F11 copy, add one wrapper-hosted channel only if the matching GUI exposes a stock-only case with no external plugin and no personal file. Record the wrapper row, displayed hosted identity, and label before saving. If no stock-only case exists, mark this slot blocked; do not substitute an external plugin or a personal project. | No hosted name is extracted for `26.2.2.5885` under this packet: a wrapper container class is not itself an instrument, and hosted names outside the preserved exact-`26.1.0.5530` path stay `unsupported` until their own genuine wrapper gate. This slot registers the refusal only. If the slot is blocked, only the wrapper-hosted assertion stays unqualified and hosted names remain `unsupported`; a blocked wrapper slot does not block implementation gated on the other three slots. |
 
 No existing fixture fills any slot above. F14, F15, and F23 remain the
 `26.1.0.5530` positive, duplicate-default, and clip-refusal controls for
@@ -94,7 +94,11 @@ that exact build only. F01, F04, F05, F06, and F22 remain other-build
 controls. All four new slots must use one-contrast-at-a-time recipes; a
 candidate that changes unregistered properties cannot serve as evidence
 for the fields those changes confound. A blocked or unfilled slot leaves
-its assertion unqualified.
+its assertion unqualified. For `GEN-WRAPPER-REFUSAL`, a blocked slot means
+only wrapper-hosted names stay `unsupported` and that assertion remains
+unqualified; it does not block implementation gated on the other three
+slots, because hosted-name refusal is the default behavior whether or
+not a genuine wrapper fixture exists.
 
 ## Expansion beyond the first profile (separate later gates)
 
@@ -203,12 +207,18 @@ implementation remains bound by the parent design:
    including the `26.2.2.5885` profile choice, before merge. Review of the
    recipes is not approval of any fixture bytes and does not authorize
    parser, native validation, storage, or UI implementation.
-2. **Exact fixture gate:** Gui supplies and approves all four slots
-   (`GEN-PRIMARY-CLASS-LABEL`, `GEN-MULTI-DEFAULT`, `GEN-CLIP-REFUSAL`,
-   `GEN-WRAPPER-REFUSAL`, the last as a registered refusal or a recorded
-   blocked slot) and their frozen expectations in separate packets. Each
-   packet passes matching-build reopen/hash, sanitation, privacy, and
-   provenance review. Existing corpus controls do not replace these slots.
+2. **Exact fixture gate:** Gui supplies and approves
+   `GEN-PRIMARY-CLASS-LABEL`, `GEN-MULTI-DEFAULT`, and `GEN-CLIP-REFUSAL`
+   and their frozen expectations in separate packets; each supplied packet
+   passes matching-build reopen/hash, sanitation, privacy, and provenance
+   review. `GEN-WRAPPER-REFUSAL` is resolved in exactly one of two ways:
+   either a supplied fixture packet passing the same checks, or a recorded
+   blocked packet documenting the GUI limitation (no fixture bytes exist,
+   so no hash/reopen/sanitation check applies). A blocked wrapper slot
+   leaves only the wrapper-hosted assertion unqualified, with hosted names
+   remaining `unsupported`; it does not prevent implementation gated on
+   the other three slots. Existing corpus controls do not replace any
+   supplied slot.
 3. **Field gate for later implementation:** the positive candidate's
    GUI-registered identities match exactly; inferred `Sampler` keeps its
    method and confidence; labels never become generator names; the clip
