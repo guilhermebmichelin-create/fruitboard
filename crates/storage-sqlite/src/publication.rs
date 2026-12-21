@@ -1448,6 +1448,22 @@ pub(crate) fn publish_scan_run_tx(
         |row| row.get(0),
     )?;
     if root_mode == "local_ntfs" {
+        // Select the exact present-to-missing transitions before applying the
+        // update. Filtering afterwards by timestamp alone can re-match an
+        // already-missing row updated at the same millisecond by an earlier run.
+        let flipped: Vec<(String, String)> = {
+            let mut missing = transaction.prepare(
+                "SELECT id, project_file_id FROM file_location
+                 WHERE scan_root_id = ?1 AND presence = 'present'
+                   AND (last_seen_scan_run_id IS NULL
+                        OR last_seen_scan_run_id <> ?2)",
+            )?;
+            missing
+                .query_map(params![&context.root_id, &context.run_id], |row| {
+                    Ok((row.get(0)?, row.get(1)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        };
         transaction.execute(
             "UPDATE file_location
              SET presence = 'missing', updated_at_ms = ?1
@@ -1457,23 +1473,8 @@ pub(crate) fn publish_scan_run_tx(
         )?;
         // Every row flipped by the statement above is a genuine
         // present-to-missing transition of this completed publication, so
-        // each one is scanner history. `updated_at_ms` plus the run fence
-        // identifies exactly those rows; Drive virtual roots retain their
+        // each one is scanner history. Drive virtual roots retain their
         // presence because a streamed scan cannot prove absence.
-        let flipped: Vec<(String, String)> = {
-            let mut missing = transaction.prepare(
-                "SELECT id, project_file_id FROM file_location
-                 WHERE scan_root_id = ?1 AND presence = 'missing'
-                   AND updated_at_ms = ?2
-                   AND (last_seen_scan_run_id IS NULL
-                        OR last_seen_scan_run_id <> ?3)",
-            )?;
-            missing
-                .query_map(params![&context.root_id, now_ms, &context.run_id], |row| {
-                    Ok((row.get(0)?, row.get(1)?))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-        };
         for (location_id, project_file_id) in &flipped {
             let payload = scan_payload();
             insert_activity_event_tx(

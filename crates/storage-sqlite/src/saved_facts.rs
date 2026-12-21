@@ -71,11 +71,11 @@ pub(crate) fn creation_date() -> String {
 }
 
 pub(crate) fn board_tempo() -> String {
-    field("baseTempoBpm", ".value")
+    extracted("baseTempoBpm", ".status", ".value")
 }
 
 pub(crate) fn board_time() -> String {
-    field("flStudioTimeSpentMs", ".value")
+    extracted("flStudioTimeSpentMs", ".status", ".value")
 }
 
 /// Fixed column order shared by the row decoder and all Board/Library reads.

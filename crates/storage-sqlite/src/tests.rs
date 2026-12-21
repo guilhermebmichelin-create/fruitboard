@@ -4028,6 +4028,93 @@ fn publication_marks_missing_and_restores_each_alias_without_collapsing_it() {
 }
 
 #[test]
+fn repeated_publication_at_same_timestamp_does_not_duplicate_missing_events() {
+    fn publish(
+        database: &mut Database,
+        root_id: &str,
+        session_id: &str,
+        observations: &[ScanObservation],
+        now_ms: i64,
+    ) {
+        database
+            .enqueue_scan(root_id, ScanKind::Manual, now_ms)
+            .unwrap();
+        let lease = database
+            .lease_next_scan(session_id, now_ms, 1_000)
+            .unwrap()
+            .unwrap();
+        database
+            .begin_scan_staging(&lease.run.id, session_id, &lease.run.lease_token, now_ms)
+            .unwrap();
+        database
+            .stage_scan_observations(
+                &lease.run.id,
+                session_id,
+                &lease.run.lease_token,
+                now_ms,
+                observations,
+            )
+            .unwrap();
+        database
+            .publish_scan_run(&lease.run.id, session_id, &lease.run.lease_token, now_ms)
+            .unwrap();
+    }
+
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = database
+        .add_scan_root("Projects", "C:\\Music\\Projects")
+        .unwrap();
+    database
+        .begin_scan_session("same-instant-publication", 1)
+        .unwrap();
+    let a = staged_observation("a.flp", 10, 20, None);
+    let b = staged_observation("b.flp", 11, 21, None);
+
+    publish(
+        &mut database,
+        &root.id,
+        "same-instant-publication",
+        &[a.clone(), b],
+        500,
+    );
+    publish(
+        &mut database,
+        &root.id,
+        "same-instant-publication",
+        std::slice::from_ref(&a),
+        500,
+    );
+    publish(
+        &mut database,
+        &root.id,
+        "same-instant-publication",
+        std::slice::from_ref(&a),
+        500,
+    );
+
+    let b_file = database
+        .list_published_locations(&root.id)
+        .unwrap()
+        .into_iter()
+        .find(|location| location.relative_path == "b.flp")
+        .unwrap()
+        .project_file_id;
+    let events = database
+        .list_activity_events(&b_file, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+        .unwrap();
+    assert_eq!(events.total_count, 2);
+    assert_eq!(
+        events
+            .events
+            .iter()
+            .filter(|event| event.event_type == ActivityEventType::ScanMissing)
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn historical_missing_identity_is_not_reused_by_a_new_path() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
@@ -4880,6 +4967,7 @@ fn library_and_board_reads_project_saved_compact_facts_with_status_gating() {
     let beta_payload = serde_json::json!({
         "projectionVersion": 1,
         "baseTempoBpm": {"status": "unavailable", "reason": "BASE_TEMPO_ABSENT", "value": 99.0},
+        "flStudioTimeSpentMs": {"status": "unavailable", "reason": "PROJECT_TIME_SPENT_INVALID", "value": 3600000},
         "channelCount": 999,
         "patterns": {"status": "unavailable", "reason": "no_stored_patterns"},
         "mixerInserts": {"status": "unsupported", "reason": "MIXER_INSERTS_NOT_ADVERTISED"}
@@ -4977,6 +5065,16 @@ fn library_and_board_reads_project_saved_compact_facts_with_status_gating() {
     assert_eq!(compact.channel_count, Some(12));
     assert_eq!(compact.pattern_count, Some(7));
     assert_eq!(compact.mixer_insert_count, Some(16));
+    assert_eq!(alpha_entry.bpm, Some(140.0));
+    let beta_entry = board
+        .entries
+        .iter()
+        .find(|entry| entry.file_name == "beta.flp")
+        .unwrap();
+    let compact = beta_entry.compact.as_ref().expect("beta board facts");
+    assert_eq!(compact.base_tempo_bpm, None);
+    assert_eq!(beta_entry.bpm, None);
+    assert_eq!(beta_entry.fl_time_ms, None);
     let single = db.get_board_entry(&alpha_entry.project_file_id).unwrap();
     assert_eq!(single.compact.as_ref().unwrap().pattern_count, Some(7));
     let locations = db
