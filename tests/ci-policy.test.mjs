@@ -87,8 +87,8 @@ test("security workflows stay pinned, read-only, and informational", () => {
   const approvedSecurityActionReferences = new Set([
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec",
-    "github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
-    "github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
+    "github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c",
+    "github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c",
   ]);
 
   for (const securityWorkflow of securityWorkflows) {
