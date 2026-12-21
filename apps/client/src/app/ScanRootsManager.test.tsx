@@ -852,21 +852,25 @@ describe("ScanRootsManager", () => {
     expect(await screen.findByText("folder added.")).toBeTruthy();
     expect(document.activeElement).toBe(addButton);
 
-    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("checkbox", { name: "Projects enabled" }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "rename Projects" }),
+    );
+    await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "remove Projects" }),
     );
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "rename Projects" }),
-    );
-    await user.tab({ shift: true });
-    expect(document.activeElement).toBe(
-      screen.getByRole("checkbox", { name: "Projects audio playback allowed" }),
-    );
-    await user.tab({ shift: true });
-    expect(document.activeElement).toBe(
-      screen.getByRole("checkbox", { name: "Projects enabled" }),
     );
   });
 

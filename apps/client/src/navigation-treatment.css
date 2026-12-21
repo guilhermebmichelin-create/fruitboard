@@ -97,8 +97,8 @@
 .index-tab {
   justify-content: center;
   gap: 0.5rem;
-  border-radius: var(--radius-pill);
-  min-block-size: 2.625rem;
+  border-radius: var(--control-radius);
+  min-block-size: var(--control-height);
   padding: 0.5rem 1rem;
   color: var(--muted);
   background: transparent;

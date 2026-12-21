@@ -1,0 +1,231 @@
+/* The disclosure stays on the search line. Its content gets a separate row. */
+.library-controls {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr)
+    var(--action-width);
+  align-items: end;
+  gap: 0.75rem;
+}
+.board-controls {
+  grid-template-columns:
+    minmax(0, 1.4fr) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr))
+    var(--action-width);
+}
+.library-controls .index-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+}
+.index-field > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.library-controls .index-field > span:first-child {
+  min-height: 1rem;
+  font: var(--field-label);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.library-controls .index-field svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.library-controls :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+}
+.tool-drawer {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.tool-drawer > summary {
+  list-style: none;
+  width: 100%;
+  padding-inline: 0.625rem;
+  justify-content: center;
+  white-space: nowrap;
+}
+.tool-drawer[open] > summary {
+  color: var(--enclosure);
+  border-color: var(--paper);
+  background: var(--paper);
+}
+.tool-drawer[open] > summary .filter-chevron {
+  transform: rotate(180deg);
+}
+.filter-count {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--blueprint);
+  color: var(--enclosure);
+  font: 700 0.6875rem var(--font-family-mono);
+  border-radius: 0.25rem;
+}
+.tool-drawer:not([open]) > .filter-grid {
+  display: none;
+}
+@supports selector(details::details-content) {
+  .tool-drawer,
+  .tool-drawer::details-content {
+    display: contents;
+  }
+}
+.filter-grid {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding-top: 1rem;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--rule);
+}
+.filter-group {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+.filter-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--paper);
+  font-weight: 500;
+  margin-top: 1.875rem;
+}
+.filter-group-title::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 1px;
+  background: var(--blueprint);
+}
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.filter-query {
+  grid-column: span 2;
+}
+.filter-fields > :only-child {
+  grid-column: 1/-1;
+}
+.index-field .favorite-field {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: var(--control-height);
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--guide);
+  border-radius: var(--control-radius);
+  font: var(--control-font);
+  cursor: pointer;
+  gap: var(--control-gap);
+  background: var(--enclosure);
+  color: var(--paper);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.favorite-field:has(:checked) {
+  border-color: var(--blueprint);
+  background: var(--hover);
+}
+.favorite-field input[type="checkbox"] {
+  margin: 0;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  min-width: 0;
+  cursor: pointer;
+}
+.filter-grid small,
+.inactive-filters {
+  color: var(--muted);
+  font: 400 0.8125rem/1.45 var(--font-family-sans);
+  letter-spacing: normal;
+}
+.filter-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--control-gap);
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+  align-items: start;
+}
+.filter-footer > button {
+  min-width: var(--action-width);
+}
+.inactive-filters summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--control-height);
+  list-style: none;
+  width: fit-content;
+}
+.inactive-filters summary::before {
+  content: "+";
+  font: 1rem var(--font-family-mono);
+}
+.inactive-filters[open] summary::before {
+  content: "−";
+}
+.inactive-filters p {
+  margin-bottom: 0.75rem;
+}
+.inactive-field {
+  display: contents;
+}
+@media (max-width: 62rem) {
+  .filter-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .filter-group-title {
+    margin-top: 0;
+  }
+  .library-controls {
+    gap: var(--control-gap);
+  }
+}
+@media (max-width: 47.999rem) {
+  .library-controls,
+  .board-controls,
+  .filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .board-controls > .tool-drawer > summary {
+    grid-column: 1/-1;
+  }
+  .index-field .favorite-field {
+    padding-inline: 0.5rem;
+  }
+  .filter-footer:has(.inactive-filters[open]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 23rem) {
+  .library-controls,
+  .board-controls,
+  .filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filter-query {
+    grid-column: 1/-1;
+  }
+  .filter-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,6 +3,7 @@
 @import "./navigation-treatment.css";
 @import "./workspace.css";
 @import "./panels.css";
+@import "./filters.css";
 @font-face {
   font-family: "Inter Tight";
   font-weight: 100 900;
@@ -44,7 +45,13 @@
   --color-border: var(--rule);
   --radius-card: 0.875rem;
   --radius-module: 0.875rem;
-  --radius-input: 0.5rem;
+  --control-height: 2.5rem;
+  --action-width: 7.75rem;
+  --control-radius: 0.5rem;
+  --control-gap: 0.5rem;
+  --control-font: 500 0.875rem/1.25 var(--font-family-sans);
+  --field-label: 400 0.6875rem/1.45 var(--font-family-mono);
+  --radius-input: var(--control-radius);
   --scroll-track: var(--enclosure);
   --scroll-thumb: var(--guide);
   --scroll-thumb-hover: var(--muted);
@@ -62,153 +69,174 @@ select {
 [aria-disabled="true"] {
   cursor: not-allowed;
 }
-:is(
-  .library-button,
-  .preference-button,
-  .inline-action,
-  .shallow-key,
-  .library-jumps button,
-  .library-jumps__link,
-  .board-shortcuts button,
-  button.library-status-chip,
-  .project-group > summary,
-  .studio-link,
-  .desk-note button,
-  .desk-empty button,
-  .tool-drawer > summary,
-  .card-drawer > summary
-) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-block-size: 2.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--guide);
-  border-radius: var(--radius-pill);
-  font: 500 0.875rem/1.25 var(--font-family-sans);
-  letter-spacing: normal;
-  background: transparent;
-  color: var(--paper);
-  text-decoration: none;
-  transition:
-    background-color var(--duration-press),
-    border-color var(--duration-press);
-  overflow-wrap: anywhere;
-}
-:is(
-  .library-button,
-  .preference-button,
-  .inline-action,
-  .shallow-key,
-  .library-jumps button,
-  .library-jumps__link,
-  .board-shortcuts button,
-  button.library-status-chip,
-  .project-group > summary
-)::before,
-:is(
-  .library-button,
-  .preference-button,
-  .inline-action,
-  .shallow-key,
-  .library-jumps button,
-  .library-jumps__link,
-  .board-shortcuts button,
-  button.library-status-chip,
-  .project-group > summary
-)::after {
-  content: none;
-}
-:is(
-  .library-button,
-  .preference-button,
-  .inline-action,
-  .shallow-key,
-  .library-jumps button,
-  .library-jumps__link,
-  .board-shortcuts button,
-  button.library-status-chip,
-  .project-group > summary,
-  .studio-link,
-  .desk-note button,
-  .desk-empty button,
-  .tool-drawer > summary,
-  .card-drawer > summary
-):hover {
-  background: var(--hover);
-  border-color: var(--blueprint);
-}
-:is(
-  .library-button--primary,
-  .preference-button:not(.preference-button--secondary),
-  .inline-action--primary,
-  .studio-link--primary,
-  button[aria-pressed="true"].library-button,
-  button[aria-pressed="true"].library-status-chip
-) {
-  background: var(--paper);
-  border-color: var(--paper);
-  color: var(--enclosure);
-}
-:is(
-  .library-button--primary,
-  .preference-button:not(.preference-button--secondary),
-  .inline-action--primary,
-  .studio-link--primary,
-  button[aria-pressed="true"].library-button
-):hover {
-  color: var(--enclosure);
-  background: var(--blueprint);
-}
-:is(
-  .library-button,
-  .preference-button,
-  .inline-action,
-  .shallow-key,
-  .library-jumps button,
-  .board-shortcuts button
-):is(:disabled, [aria-disabled="true"]) {
-  color: var(--muted);
-  border-color: var(--rule);
-  background: var(--recess);
-}
-:is(
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
-  select,
-  textarea
-) {
-  padding: 0.625rem 0.75rem;
-  min-inline-size: 0;
-  max-width: 100%;
-  min-height: 2.625rem;
-  border: 1px solid var(--guide);
-  border-radius: var(--radius-input);
-  font: 400 0.9375rem/1.35 var(--font-family-sans);
-  background: var(--enclosure);
-  color: var(--paper);
-  box-shadow: none;
-}
-:is(input, select, textarea):hover:not(:disabled) {
-  border-color: var(--muted);
-}
-:is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--blueprint);
-  outline-offset: 1px;
-}
-:is(input, textarea)::placeholder {
-  color: var(--muted);
-}
-input {
-  accent-color: var(--blueprint);
-}
-:is(input, select, textarea):disabled {
-  color: var(--muted);
-  background: var(--recess);
-  border-color: var(--rule);
+@layer blueprint-controls {
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .project-group > summary,
+    .studio-link,
+    .desk-note button,
+    .desk-empty button,
+    .tool-drawer > summary,
+    .card-drawer > summary,
+    .board-clear
+  ) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-block-size: var(--control-height);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--guide);
+    border-radius: var(--control-radius);
+    font: var(--control-font);
+    letter-spacing: normal;
+    background: transparent;
+    color: var(--paper);
+    text-decoration: none;
+    transition:
+      background-color var(--duration-press),
+      border-color var(--duration-press);
+    overflow-wrap: anywhere;
+  }
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .project-group > summary
+  )::before,
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .project-group > summary
+  )::after {
+    content: none;
+  }
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .library-jumps button,
+    .library-jumps__link,
+    .board-shortcuts button,
+    button.library-status-chip,
+    .project-group > summary,
+    .studio-link,
+    .desk-note button,
+    .desk-empty button,
+    .tool-drawer > summary,
+    .card-drawer > summary,
+    .board-clear
+  ):hover {
+    background: var(--hover);
+    border-color: var(--blueprint);
+  }
+  :is(
+    .library-button--primary,
+    .preference-button:not(.preference-button--secondary),
+    .inline-action--primary,
+    .studio-link--primary,
+    button[aria-pressed="true"].library-button,
+    button[aria-pressed="true"].library-status-chip
+  ) {
+    background: var(--paper);
+    border-color: var(--paper);
+    color: var(--enclosure);
+  }
+  :is(
+    .library-button--primary,
+    .preference-button:not(.preference-button--secondary),
+    .inline-action--primary,
+    .studio-link--primary,
+    button[aria-pressed="true"].library-button
+  ):hover {
+    color: var(--enclosure);
+    background: var(--blueprint);
+  }
+  :is(
+    .library-button,
+    .preference-button,
+    .inline-action,
+    .shallow-key,
+    .library-jumps button,
+    .board-shortcuts button
+  ):is(:disabled, [aria-disabled="true"]) {
+    color: var(--muted);
+    border-color: var(--rule);
+    background: var(--recess);
+  }
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    select,
+    textarea
+  ) {
+    padding: 0.5rem 0.75rem;
+    min-inline-size: 0;
+    max-width: 100%;
+    min-block-size: var(--control-height);
+    border: 1px solid var(--guide);
+    border-radius: var(--radius-input);
+    font: 400 0.875rem/1.35 var(--font-family-sans);
+    background: var(--enclosure);
+    color: var(--paper);
+    box-shadow: none;
+  }
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    select
+  ) {
+    block-size: var(--control-height);
+  }
+  select:not([multiple]) {
+    appearance: none;
+    padding-inline-end: 2rem;
+    background-image: url("./assets/select-chevron.svg");
+    background-size: 1rem 1rem;
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    text-overflow: ellipsis;
+  }
+  :is(input, select, textarea):hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+  :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--blueprint);
+    outline-offset: 1px;
+  }
+  :is(input, textarea)::placeholder {
+    color: var(--muted);
+  }
+  input {
+    accent-color: var(--blueprint);
+  }
+  :is(input, select, textarea):disabled {
+    color: var(--muted);
+    background: var(--recess);
+    border-color: var(--rule);
+  }
 }
 :is(.eyebrow, .project-strip__label, .index-field > span:first-child) {
-  font: 400 0.6875rem/1.45 var(--font-family-mono);
+  font: var(--field-label);
   text-transform: uppercase;
   letter-spacing: 0.075em;
   color: var(--muted);
@@ -300,6 +328,10 @@ input {
   }
 }
 @media (forced-colors: active) {
+  select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+  }
   :focus-visible {
     outline-color: Highlight;
   }

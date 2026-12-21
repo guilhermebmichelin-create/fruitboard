@@ -1386,6 +1386,33 @@ describe("BoardPage", () => {
     );
   });
 
+  it("keeps the count visible when filters collapse and resets the whole tray", async () => {
+    const user = userEvent.setup();
+    renderBoard(
+      createFakeBoardAdapter({
+        projects: [
+          makeBoardProject({ projectFileId: "song-a", isFavorite: true }),
+        ],
+      }),
+    );
+    const summary = await screen.findByText("Filters");
+    expect(summary.closest("details")?.open).toBe(false);
+    await user.click(summary);
+    const favorites = screen.getByLabelText("favorites only");
+    const direction = screen.getByLabelText("direction");
+    await user.click(favorites);
+    await user.selectOptions(direction, "desc");
+    await user.click(summary);
+    expect(summary.closest("details")?.open).toBe(false);
+    expect(summary.textContent).toContain("2 active");
+    await user.click(summary);
+    await user.click(screen.getByRole("button", { name: "Reset filters" }));
+    expect(favorites).toHaveProperty("checked", false);
+    expect(direction).toHaveProperty("value", "asc");
+    expect(summary.textContent).toBe("Filters");
+    expect(document.activeElement?.id).toBe("board-search");
+  });
+
   it("filters by stage, favorites, tags and sorts by tempo", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter({
@@ -3901,6 +3928,12 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "production board" });
+    const jump = screen.getByText("Jump to");
+    await user.click(jump);
+    await user.keyboard("{Escape}");
+    expect(jump.closest("details")?.open).toBe(false);
+    expect(document.activeElement).toBe(jump);
+    await user.click(jump);
     const nav = screen.getByRole("navigation", { name: "stage shortcuts" });
     for (const name of ["Idea", "Sketch", "Arrangement", "Mix", "Finalized"]) {
       expect(within(nav).getByRole("button", { name })).toBeTruthy();
@@ -3908,6 +3941,7 @@ describe("BoardPage", () => {
     expect(window.location.hash).toBe("");
     await user.click(within(nav).getByRole("button", { name: "Mix" }));
     expect(document.activeElement?.id).toBe("board-column-ws_mix");
+    expect(jump.closest("details")?.open).toBe(false);
     expect(window.location.hash).toBe("");
   });
 

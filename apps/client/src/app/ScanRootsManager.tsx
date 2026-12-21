@@ -364,7 +364,7 @@ export function ScanRootsManager({
 
     return (
       <>
-        <div className="section-heading section-heading--compact">
+        <div className="section-heading section-heading--compact scan-roots-heading">
           <div>
             <h2 id="scan-roots-title">scan roots</h2>
           </div>
@@ -372,6 +372,16 @@ export function ScanRootsManager({
             choose the folders shown in your library. removing a folder keeps
             its files on disk.
           </p>
+          <button
+            aria-busy={busy}
+            className="preference-button"
+            disabled={busy}
+            onClick={(event) => addFolderFromButton(event.currentTarget)}
+            ref={addButtonReference}
+            type="button"
+          >
+            add folder
+          </button>
         </div>
 
         {loadState.roots.length > 0 && scanningState !== "available" && (
@@ -664,19 +674,6 @@ export function ScanRootsManager({
             ))}
           </ul>
         )}
-
-        <div className="scan-roots-item__actions">
-          <button
-            aria-busy={busy}
-            className="preference-button"
-            disabled={busy}
-            onClick={(event) => addFolderFromButton(event.currentTarget)}
-            ref={addButtonReference}
-            type="button"
-          >
-            add folder
-          </button>
-        </div>
       </>
     );
   };
