@@ -1013,3 +1013,234 @@ fn relative_candidate_probe_is_discarded_after_source_save_replacement_or_revoca
         }
     }
 }
+
+#[test]
+fn missing_root_or_source_before_qualification_is_stale_without_candidate_queries() {
+    for remove_root in [false, true] {
+        let fixture = Fixture::new();
+        let sample = fixture.sample("unreached.wav");
+        let input = fixture.input(&[Some(&sample)]);
+        if remove_root {
+            fs::rename(&fixture.root, fixture.base.join("moved-root")).unwrap();
+        } else {
+            fs::remove_file(&fixture.source).unwrap();
+        }
+        let queries = Arc::new(Mutex::new(Vec::new()));
+        let recorded = queries.clone();
+        let mut port = WindowsPort::new(Fence::default());
+        port.hook = Some(Box::new(move |stage, name| {
+            if stage == TestStage::BeforeQuery {
+                recorded.lock().unwrap().push(name.to_owned());
+            }
+        }));
+        assert!(
+            matches!(run(&input, &mut port), Err(RequestFailure::Stale)),
+            "remove_root={remove_root}"
+        );
+        assert!(
+            !queries
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|name| name == "unreached.wav"),
+            "remove_root={remove_root}"
+        );
+    }
+}
+
+#[test]
+fn unreadable_root_or_source_qualification_is_unavailable_without_candidate_queries() {
+    for deny_root in [false, true] {
+        let fixture = Fixture::new();
+        let sample = fixture.sample("unreached.wav");
+        let input = fixture.input(&[Some(&sample)]);
+        let _restore = ffi::deny_read_attributes(if deny_root {
+            &fixture.root
+        } else {
+            &fixture.source
+        });
+        let queries = Arc::new(Mutex::new(Vec::new()));
+        let recorded = queries.clone();
+        let mut port = WindowsPort::new(Fence::default());
+        port.hook = Some(Box::new(move |stage, name| {
+            if stage == TestStage::BeforeQuery {
+                recorded.lock().unwrap().push(name.to_owned());
+            }
+        }));
+        assert!(
+            matches!(
+                run(&input, &mut port),
+                Err(RequestFailure::Unavailable(UncheckedReason::AccessDenied))
+            ),
+            "deny_root={deny_root}"
+        );
+        assert!(
+            !queries
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|name| name == "unreached.wav"),
+            "deny_root={deny_root}"
+        );
+    }
+}
+
+#[test]
+fn unreadable_source_at_the_final_fence_discards_provisional_results() {
+    let fixture = Fixture::new();
+    let sample = fixture.sample("present.wav");
+    let sample_before = fs::read(&sample).unwrap();
+    let input = fixture.input(&[Some(&sample)]);
+    let source = fixture.source.clone();
+    let restore = Arc::new(Mutex::new(None::<ffi::RestoreAcl>));
+    let restore_hook = restore.clone();
+    let probed = Arc::new(AtomicBool::new(false));
+    let probed_hook = probed.clone();
+    let mut port = WindowsPort::new(Fence::default());
+    port.hook = Some(Box::new(move |stage, name| {
+        if stage == TestStage::AfterOpen && name == "present.wav" {
+            probed_hook.store(true, Ordering::SeqCst);
+            *restore_hook.lock().unwrap() = Some(ffi::deny_read_attributes(&source));
+        }
+    }));
+    assert!(matches!(
+        run(&input, &mut port),
+        Err(RequestFailure::Unavailable(UncheckedReason::AccessDenied))
+    ));
+    assert!(probed.load(Ordering::SeqCst));
+    assert_eq!(fs::read(&sample).unwrap(), sample_before);
+    let acl = restore.lock().unwrap().take();
+    assert!(acl.is_some());
+    drop(acl);
+}
+
+#[test]
+fn candidate_deleted_between_query_and_open_is_unchecked_not_missing() {
+    let fixture = Fixture::new();
+    let sample = fixture.sample("vanish.wav");
+    let input = fixture.input(&[Some(&sample)]);
+    let target = sample.clone();
+    let mut port = WindowsPort::new(Fence::default());
+    port.hook = Some(Box::new(move |stage, name| {
+        if stage == TestStage::BeforeOpen && name == "vanish.wav" {
+            fs::remove_file(&target).unwrap();
+        }
+    }));
+    assert_eq!(
+        outcomes(&run(&input, &mut port).unwrap()),
+        vec![unchecked(UncheckedReason::UnqualifiedFilesystem)]
+    );
+}
+
+#[test]
+fn captured_source_outside_or_equal_to_root_is_stale_before_qualification_io() {
+    let fixture = Fixture::new();
+    let sample = fixture.sample("unreached.wav");
+    let original = fixture.input(&[Some(&sample)]);
+    let sources = [
+        fixture.root.to_str().unwrap().to_owned(),
+        fixture
+            .base
+            .join("projects2")
+            .join("song.flp")
+            .to_str()
+            .unwrap()
+            .to_owned(),
+        r"D:\Projects\song.flp".to_owned(),
+    ];
+    for source in sources {
+        let input = CapturedInput::new(
+            original.context().clone(),
+            fixture.root.to_str().unwrap(),
+            &source,
+            original.fence().clone(),
+            Some(vec![Some(sample.to_str().unwrap().to_owned())]),
+        )
+        .unwrap();
+        let queries = Arc::new(Mutex::new(Vec::new()));
+        let recorded = queries.clone();
+        let mut port = WindowsPort::new(Fence::default());
+        port.hook = Some(Box::new(move |stage, name| {
+            if stage == TestStage::BeforeQuery {
+                recorded.lock().unwrap().push(name.to_owned());
+            }
+        }));
+        assert!(
+            matches!(run(&input, &mut port), Err(RequestFailure::Stale)),
+            "{source}"
+        );
+        assert!(queries.lock().unwrap().is_empty(), "{source}");
+    }
+}
+
+#[test]
+fn directory_source_is_unavailable_not_regular_file_before_candidate_queries() {
+    let fixture = Fixture::new();
+    let folder = fixture.root.join("folder-source");
+    fs::create_dir(&folder).unwrap();
+    let sample = fixture.sample("unreached.wav");
+    let original = fixture.input(&[Some(&sample)]);
+    let input = CapturedInput::new(
+        original.context().clone(),
+        fixture.root.to_str().unwrap(),
+        folder.to_str().unwrap(),
+        original.fence().clone(),
+        Some(vec![Some(sample.to_str().unwrap().to_owned())]),
+    )
+    .unwrap();
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let recorded = queries.clone();
+    let mut port = WindowsPort::new(Fence::default());
+    port.hook = Some(Box::new(move |stage, name| {
+        if stage == TestStage::BeforeQuery {
+            recorded.lock().unwrap().push(name.to_owned());
+        }
+    }));
+    assert!(matches!(
+        run(&input, &mut port),
+        Err(RequestFailure::Unavailable(UncheckedReason::NotRegularFile))
+    ));
+    assert!(
+        !queries
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|name| name == "unreached.wav")
+    );
+}
+
+#[test]
+fn mismatched_captured_root_identity_is_stale_before_source_or_candidate_queries() {
+    let fixture = Fixture::new();
+    let sample = fixture.sample("unreached.wav");
+    let original = fixture.input(&[Some(&sample)]);
+    let mut fence = original.fence().clone();
+    let root_identity = fence
+        .root_identity
+        .clone()
+        .expect("fixture captures root id");
+    fence.root_identity = Some(ObjectIdentity {
+        volume: root_identity.volume,
+        file: root_identity.file ^ 1,
+    });
+    let input = CapturedInput::new(
+        original.context().clone(),
+        fixture.root.to_str().unwrap(),
+        fixture.source.to_str().unwrap(),
+        fence,
+        Some(vec![Some(sample.to_str().unwrap().to_owned())]),
+    )
+    .unwrap();
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let recorded = queries.clone();
+    let mut port = WindowsPort::new(Fence::default());
+    port.hook = Some(Box::new(move |stage, name| {
+        if stage == TestStage::BeforeQuery {
+            recorded.lock().unwrap().push(name.to_owned());
+        }
+    }));
+    assert!(matches!(run(&input, &mut port), Err(RequestFailure::Stale)));
+    let queries = queries.lock().unwrap();
+    assert!(!queries.iter().any(|name| name == "project.flp"));
+    assert!(!queries.iter().any(|name| name == "unreached.wav"));
+}
