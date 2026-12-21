@@ -1,6 +1,8 @@
 # ADR-008: Project-relative sample candidates
 
-- Status: **Accepted 2026-10-21; implementation and validation are pending.**
+- Status: **Accepted 2026-10-21; implemented and validated via
+  [#348](https://github.com/guilhermebmichelin-create/fruitboard/pull/348),
+  merged 2026-10-28.**
 - Date: 2026-10-18
 - Decision owner: product owner
 - Acceptance: product owner accepted the explained rule and scoped native review
@@ -132,7 +134,9 @@ The owner accepted this precise app-defined rule and its scoped native review
 on 2026-10-21, after an explanation of the project-file-folder base, selected-root
 boundary and candidate-only meaning. This dated decision authorizes the scoped
 implementation in #347. The earlier proposal merge did not record acceptance.
-Relative references remain unchecked until the reviewed implementation lands.
+Relative references have been checked under this rule since
+[#348](https://github.com/guilhermebmichelin-create/fruitboard/pull/348) merged
+on 2026-10-28.
 
 After acceptance, use separate reviewed policy, Windows-authority and app/UI
 slices with the tests and installed evidence in the native review. If a slice
