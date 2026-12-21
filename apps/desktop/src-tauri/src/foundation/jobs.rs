@@ -135,6 +135,35 @@ mod tests {
         JobTracker::new(ids.next_id(IdKind::Job), ids.next_id(IdKind::Correlation))
     }
 
+    fn assert_transition_rejected(
+        job: &mut JobTracker,
+        to: JobState,
+        transition: fn(&mut JobTracker) -> Result<(), JobTransitionError>,
+    ) {
+        let from = job.state();
+        assert_eq!(
+            transition(job),
+            Err(JobTransitionError::InvalidTransition { from, to })
+        );
+        assert_eq!(job.state(), from);
+    }
+
+    fn assert_terminal_transitions_rejected(job: &mut JobTracker) {
+        assert_transition_rejected(job, JobState::Running, JobTracker::start);
+        assert_transition_rejected(
+            job,
+            JobState::CancellationRequested,
+            JobTracker::request_cancellation,
+        );
+        assert_transition_rejected(
+            job,
+            JobState::Cancelled,
+            JobTracker::acknowledge_cancellation,
+        );
+        assert_transition_rejected(job, JobState::Completed, JobTracker::complete);
+        assert_transition_rejected(job, JobState::Failed, JobTracker::fail);
+    }
+
     #[test]
     fn follows_the_cooperative_cancellation_states() {
         let mut job = tracker();
@@ -191,5 +220,144 @@ mod tests {
             job.progress(6, Some(5)),
             Err(JobTransitionError::InvalidProgress)
         );
+    }
+
+    #[test]
+    fn queued_job_accepts_cancellation_before_start_and_requires_acknowledgement() {
+        let mut job = tracker();
+        job.request_cancellation()
+            .expect("queued job should accept cancellation");
+        assert_eq!(job.state(), JobState::CancellationRequested);
+        assert_transition_rejected(&mut job, JobState::Running, JobTracker::start);
+        assert_transition_rejected(&mut job, JobState::Completed, JobTracker::complete);
+        assert_transition_rejected(&mut job, JobState::Failed, JobTracker::fail);
+
+        job.request_cancellation()
+            .expect("duplicate cancellation should stay idempotent");
+        job.acknowledge_cancellation()
+            .expect("requested cancellation should be acknowledged");
+        assert_eq!(job.state(), JobState::Cancelled);
+        assert_terminal_transitions_rejected(&mut job);
+    }
+
+    #[test]
+    fn failure_is_allowed_from_queued_or_running_but_not_after_cancellation_request() {
+        let mut queued = tracker();
+        assert_transition_rejected(&mut queued, JobState::Completed, JobTracker::complete);
+        assert_transition_rejected(
+            &mut queued,
+            JobState::Cancelled,
+            JobTracker::acknowledge_cancellation,
+        );
+        queued.fail().expect("queued job should fail");
+        assert_eq!(queued.state(), JobState::Failed);
+        assert_terminal_transitions_rejected(&mut queued);
+
+        let mut running = tracker();
+        running.start().expect("queued job should start");
+        assert_transition_rejected(&mut running, JobState::Running, JobTracker::start);
+        assert_transition_rejected(
+            &mut running,
+            JobState::Cancelled,
+            JobTracker::acknowledge_cancellation,
+        );
+        running.fail().expect("running job should fail");
+        assert_eq!(running.state(), JobState::Failed);
+        assert_terminal_transitions_rejected(&mut running);
+
+        let mut cancelling = tracker();
+        cancelling
+            .request_cancellation()
+            .expect("queued job should accept cancellation");
+        assert_transition_rejected(&mut cancelling, JobState::Failed, JobTracker::fail);
+    }
+
+    #[test]
+    fn completed_jobs_reject_every_mutating_transition() {
+        let mut job = tracker();
+        job.start().expect("queued job should start");
+        job.complete().expect("running job should complete");
+        assert_eq!(job.state(), JobState::Completed);
+        assert_terminal_transitions_rejected(&mut job);
+    }
+
+    #[test]
+    fn progress_accepts_boundaries_and_omits_an_absent_total() {
+        let mut job = tracker();
+        let mut event = job
+            .progress(0, None)
+            .expect("open-ended progress should be valid");
+        assert_eq!(event.state, JobState::Queued);
+        assert!(event.total_units.is_none());
+        assert_eq!(
+            serde_json::to_value(&event).expect("progress should serialize"),
+            json!({
+                "jobId": "job_00000000000000000000000000000001",
+                "correlationId": "correlation_00000000000000000000000000000002",
+                "state": "queued",
+                "completedUnits": 0,
+            })
+        );
+
+        event = job
+            .progress(0, Some(0))
+            .expect("zero completed units out of zero should be valid");
+        assert_eq!(
+            serde_json::to_value(&event).expect("progress should serialize")["totalUnits"],
+            0
+        );
+
+        event = job
+            .progress(u64::MAX, Some(u64::MAX))
+            .expect("maximum completed units matching the total should be valid");
+        assert_eq!(event.completed_units, u64::MAX);
+        assert_eq!(event.total_units, Some(u64::MAX));
+
+        job.start().expect("queued job should start");
+        job.complete().expect("running job should complete");
+        let terminal = job
+            .progress(5, Some(5))
+            .expect("progress query should remain read-only after completion");
+        assert_eq!(terminal.state, JobState::Completed);
+        assert_eq!(job.state(), JobState::Completed);
+        assert_eq!(
+            job.progress(1, Some(0)),
+            Err(JobTransitionError::InvalidProgress)
+        );
+    }
+
+    #[test]
+    fn serializes_every_job_state_as_snake_case() {
+        for (state, expected) in [
+            (JobState::Queued, "queued"),
+            (JobState::Running, "running"),
+            (JobState::CancellationRequested, "cancellation_requested"),
+            (JobState::Cancelled, "cancelled"),
+            (JobState::Completed, "completed"),
+            (JobState::Failed, "failed"),
+        ] {
+            assert_eq!(
+                serde_json::to_value(state).expect("job state should serialize"),
+                json!(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn transition_errors_expose_fixed_plain_text_messages() {
+        let invalid = JobTransitionError::InvalidTransition {
+            from: JobState::Queued,
+            to: JobState::Completed,
+        };
+        assert_eq!(
+            invalid.to_string(),
+            "job cannot move from Queued to Completed"
+        );
+        assert_eq!(
+            JobTransitionError::InvalidProgress.to_string(),
+            "job progress exceeds its total"
+        );
+        fn assert_error<E: std::error::Error>() {}
+        assert_error::<JobTransitionError>();
     }
 }
