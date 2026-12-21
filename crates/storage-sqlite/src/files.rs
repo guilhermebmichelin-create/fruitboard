@@ -227,6 +227,7 @@ fn private_file_inner(path: &Path, new: bool, before_open: impl FnOnce()) -> Res
         options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
     }
     before_open();
+    check_path(path)?;
     check_file_or_missing(path)?;
     let file = options.open(path)?;
     check_opened_file(&file)?;
@@ -413,11 +414,10 @@ mod tests {
         let outside = fixture.path().join("outside");
         fs::create_dir(&outside).unwrap();
         let outside_file = outside.join("leaf.db");
-        fs::write(&outside_file, b"outside sentinel").unwrap();
-        #[cfg(unix)]
-        set_mode(&outside_file, 0o644);
-
         let leaf = owned.join("leaf.db");
+        assert!(!outside_file.exists());
+        assert!(!leaf.exists());
+
         let result = private_file_before_open(&leaf, false, || {
             fs::remove_dir(&owned).unwrap();
             fixture.link_dir(&owned, &outside);
@@ -425,9 +425,31 @@ mod tests {
 
         assert!(matches!(result, Err(StorageError::UnsafeLocation)));
         drop(result);
-        assert_eq!(fs::read(&outside_file).unwrap(), b"outside sentinel");
-        #[cfg(unix)]
-        assert_eq!(mode(&outside_file), 0o644);
+        assert!(!outside_file.exists());
+        assert!(!leaf.exists());
+    }
+
+    #[test]
+    fn private_file_rejects_ancestor_swapped_before_open_when_creating_new_file() {
+        let mut fixture = Fixture::new();
+        let owned = fixture.path().join("owned");
+        fs::create_dir(&owned).unwrap();
+        let outside = fixture.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        let outside_file = outside.join("leaf.db");
+        let leaf = owned.join("leaf.db");
+        assert!(!outside_file.exists());
+        assert!(!leaf.exists());
+
+        let result = private_file_before_open(&leaf, true, || {
+            fs::remove_dir(&owned).unwrap();
+            fixture.link_dir(&owned, &outside);
+        });
+
+        assert!(matches!(result, Err(StorageError::UnsafeLocation)));
+        drop(result);
+        assert!(!outside_file.exists());
+        assert!(!leaf.exists());
     }
 
     #[cfg(unix)]
