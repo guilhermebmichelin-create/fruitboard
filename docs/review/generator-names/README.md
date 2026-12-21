@@ -10,6 +10,10 @@ effects/routing/nested plugins, 4. richer arrangements/duration, 5.
 generator names for other eras. One field-backed slice at a time with
 preregistered genuine fixtures (RM-2). Planning source: `35ce6c05`.
 Slices 1, 2, 3 and 4 are specced separately and are not edited here.
+The companion [controlled fixture preregistration](generator-names-fixture-preregistration.md)
+turns the new installed-build `26.2.2.5885` cases into four Gui-owned
+exact-approval slots. It does not approve fixture bytes or authorize
+implementation.
 Related issue: [#399](https://github.com/guilhermebmichelin-create/fruitboard/issues/399).
 Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliability.md),
 [gap ledger](../flp-intelligence-readiness/gap-ledger.md) (G3/G6),
