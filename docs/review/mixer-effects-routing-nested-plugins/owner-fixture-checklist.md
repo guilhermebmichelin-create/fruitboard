@@ -14,6 +14,18 @@ means stop: mark the slot blocked/inconclusive.
 
 ## 0. Profile gate — stop if any line does not match
 
+> **Profile honesty — read before ticking:** The gate below is the profile
+> preregistered in #643, unchanged. The currently installed FL Studio build
+> is `26.2.2.5885`, approved for the MIDI slice in merged #645 on this PR's
+> base (`a6a579b9`); it is not the build below, and the recorded 26.1
+> executable hash does not identify it. Before any fixture is created, Gui
+> must decide whether to keep the mixer preregistration at `26.1.0.5530` and
+> install that exact build, or amend the mixer preregistration to
+> `26.2.2.5885`. This checklist makes neither decision and does not change
+> the profile. If amended, the 16 payload + 2 framing sanitation sizes in
+> section 3 are 26.1-measured and must be re-measured for `26.2.2.5885`
+> before use.
+
 - [ ] FL Studio build is exactly `26.1.0.5530`; recorded executable SHA-256 is
       `a3ef478a54d660d763113b04dae0a8b985e8610eca213eb3bf0222eed5df4b67`. Record
       the actual executable hash used for every candidate.
