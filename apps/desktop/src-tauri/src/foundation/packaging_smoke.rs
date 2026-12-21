@@ -25,6 +25,9 @@ const RESPOND_TIMEOUT: Duration = Duration::from_secs(3);
 const FAIL_TIMEOUT: Duration = Duration::from_secs(3);
 const WAIT_READY_TIMEOUT: Duration = Duration::from_millis(250);
 const WAIT_TERMINATE_TIMEOUT: Duration = Duration::from_secs(3);
+const MAX_EVENT_LINE_BYTES: usize = 4096;
+const MAX_CAPTURED_EVENT_LINES: usize = 256;
+const MAX_CAPTURED_OUTPUT_BYTES: usize = 64 * 1024;
 
 /// Fixed progress-stage names only. The progress file carries stage names and
 /// elapsed milliseconds; it never carries paths, arguments, output text, or
@@ -102,8 +105,14 @@ impl SmokeConfiguration {
 
 fn validated_output(output: Option<&OsStr>) -> Option<PathBuf> {
     let output = PathBuf::from(output?);
-    (output.is_absolute() && output.extension().and_then(|value| value.to_str()) == Some("json"))
-        .then_some(output)
+    (output.is_absolute()
+        && output.extension().and_then(|value| value.to_str()) == Some("json")
+        && !output
+            .as_os_str()
+            .to_string_lossy()
+            .chars()
+            .any(char::is_control))
+    .then_some(output)
 }
 
 #[derive(Serialize)]
@@ -164,8 +173,14 @@ struct ProcessEvents {
 }
 
 fn normalized_event_line(bytes: Vec<u8>) -> Result<Option<String>, &'static str> {
+    if bytes.len() > MAX_EVENT_LINE_BYTES {
+        return Err("sidecar_output_too_large");
+    }
     let line = String::from_utf8(bytes).map_err(|_| "sidecar_output_invalid")?;
     let line = line.trim_matches(['\r', '\n']);
+    if line.chars().any(char::is_control) {
+        return Err("sidecar_output_invalid");
+    }
     Ok((!line.is_empty()).then(|| line.to_owned()))
 }
 
@@ -191,16 +206,32 @@ fn collect(
         stdout: Vec::new(),
         terminated_code: None,
     };
+    let mut captured_lines = 0_usize;
+    let mut captured_bytes = 0_usize;
 
     while Instant::now() < deadline {
         match receiver.try_recv() {
             Ok(CommandEvent::Stdout(bytes)) => {
                 if let Some(line) = normalized_event_line(bytes)? {
+                    captured_lines = captured_lines.saturating_add(1);
+                    captured_bytes = captured_bytes.saturating_add(line.len());
+                    if captured_lines > MAX_CAPTURED_EVENT_LINES
+                        || captured_bytes > MAX_CAPTURED_OUTPUT_BYTES
+                    {
+                        return Err("sidecar_output_too_large");
+                    }
                     events.stdout.push(line);
                 }
             }
             Ok(CommandEvent::Stderr(bytes)) => {
                 if let Some(line) = normalized_event_line(bytes)? {
+                    captured_lines = captured_lines.saturating_add(1);
+                    captured_bytes = captured_bytes.saturating_add(line.len());
+                    if captured_lines > MAX_CAPTURED_EVENT_LINES
+                        || captured_bytes > MAX_CAPTURED_OUTPUT_BYTES
+                    {
+                        return Err("sidecar_output_too_large");
+                    }
                     events.stderr.push(line);
                 }
             }
@@ -412,6 +443,47 @@ mod tests {
             Some("pong:path-accepted".to_owned())
         );
         assert_eq!(normalized_event_line(b"\n".to_vec()).unwrap(), None);
+    }
+
+    #[test]
+    fn sidecar_output_lines_reject_oversize_and_control_payloads() {
+        assert_eq!(
+            normalized_event_line(vec![b'x'; 4097]),
+            Err("sidecar_output_too_large")
+        );
+        assert_eq!(
+            normalized_event_line(b"pong\0".to_vec()),
+            Err("sidecar_output_invalid")
+        );
+        assert_eq!(
+            normalized_event_line(vec![0xff, 0xfe]),
+            Err("sidecar_output_invalid")
+        );
+    }
+
+    #[test]
+    fn collect_bounds_captured_sidecar_lines_before_stream_growth() {
+        let (sender, mut receiver) = tauri::async_runtime::channel(260);
+        for _ in 0..=256 {
+            sender
+                .try_send(tauri_plugin_shell::process::CommandEvent::Stdout(
+                    b"line".to_vec(),
+                ))
+                .unwrap();
+        }
+        drop(sender);
+        match super::collect(&mut receiver, std::time::Duration::from_secs(1)) {
+            Err(code) => assert_eq!(code, "sidecar_output_too_large"),
+            Ok(_) => panic!("oversized sidecar output was accepted"),
+        }
+    }
+
+    #[test]
+    fn output_paths_with_control_characters_do_not_arm_diagnostics() {
+        let absolute = std::env::temp_dir().join("bad\nselected.json");
+        let config =
+            SmokeConfiguration::parse(Some("shutdown-diagnostics"), Some(absolute.as_os_str()));
+        assert!(config.shutdown_diagnostics.is_none());
     }
 
     #[test]
