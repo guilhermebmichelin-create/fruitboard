@@ -30,7 +30,7 @@
     "verify:toolchains": "node scripts/verify-toolchains.mjs"
   },
   "devDependencies": {
-    "corepack": "0.36.0",
+    "corepack": "0.37.0",
     "markdownlint-cli": "0.50.0",
     "prettier": "3.9.10"
   }
