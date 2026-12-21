@@ -251,6 +251,16 @@ test("repository ownership and update automation use real maintainers and ecosys
     assert.match(dependabot, new RegExp(`package-ecosystem: ${ecosystem}`));
   }
   assert.equal((dependabot.match(/package-ecosystem:/g) ?? []).length, 3);
+  assert.equal(
+    (dependabot.match(/^      interval: weekly$/gm) ?? []).length,
+    3,
+  );
+  assert.equal((dependabot.match(/^      day: monday$/gm) ?? []).length, 3);
+  assert.equal(
+    (dependabot.match(/^    open-pull-requests-limit: 5$/gm) ?? []).length,
+    3,
+  );
+  assert.doesNotMatch(dependabot, /auto-merge|target-branch/i);
 });
 
 test("issue forms require scoped, privacy-aware reports", () => {
@@ -289,6 +299,42 @@ test("portable CI covers plugin inventory pure policy and non-Windows adapter", 
   assert.match(portable, /cargo test -p fruitboard-plugin-inventory --locked/);
 });
 
+test("security workflows keep the approved triggers, matrix, and dependency policy", () => {
+  const codeql = readRootFile(".github/workflows/codeql.yml");
+  const dependencyReview = readRootFile(
+    ".github/workflows/dependency-review.yml",
+  );
+
+  assert.match(codeql, /^name: CodeQL$/m);
+  assert.match(codeql, /^on:\n  pull_request:\n    branches: \[main\]$/m);
+  assert.match(codeql, /^  push:\n    branches: \[main\]$/m);
+  assert.match(codeql, /^  schedule:\n    - cron: "41 4 \* \* 1"$/m);
+  assert.match(codeql, /^  workflow_dispatch:$/m);
+  assert.match(codeql, /^    runs-on: ubuntu-latest$/m);
+  assert.match(
+    codeql,
+    /^      - name: Analyze\n        uses: github\/codeql-action\/analyze@[0-9a-f]{40}$/m,
+  );
+  assert.match(
+    codeql,
+    /- language: javascript-typescript\n\s+build-mode: none/,
+  );
+  assert.match(codeql, /- language: rust\n\s+build-mode: none/);
+  assert.match(codeql, /category: \/language:\$\{\{ matrix\.language \}\}$/m);
+
+  assert.match(dependencyReview, /^name: Dependency Review$/m);
+  assert.match(
+    dependencyReview,
+    /^on:\n  pull_request:\n    branches: \[main\]$/m,
+  );
+  assert.doesNotMatch(
+    dependencyReview,
+    /^  (?:push|schedule|workflow_dispatch):$/m,
+  );
+  assert.match(dependencyReview, /fail-on-severity: high/);
+  assert.match(dependencyReview, /comment-summary-in-pr: never/);
+});
+
 test("CodeQL initialization and analysis use the same reviewed release", () => {
   const codeql = readFileSync(
     new URL("../.github/workflows/codeql.yml", import.meta.url),
@@ -305,6 +351,49 @@ test("CodeQL initialization and analysis use the same reviewed release", () => {
     1,
     "CodeQL cannot mix initialization and analysis versions",
   );
+
+  const provenance = codeql.match(
+    /^\s*# - github\/codeql-action@([0-9a-f]{40}) = tag (v\d+\.\d+\.\d+)$/m,
+  );
+  assert.ok(
+    provenance,
+    "the CodeQL workflow must record the pinned action tag provenance",
+  );
+  assert.equal(
+    provenance[1],
+    pins[0],
+    "the CodeQL provenance comment must match the pinned action commit",
+  );
+  assert.equal(
+    provenance[2],
+    "v4.39.7",
+    "the CodeQL provenance comment must name the reviewed tag",
+  );
+  assert.match(
+    codeql,
+    /^\s*#   \(annotated tag [0-9a-f]{40} dereferences to it\)$/m,
+    "the CodeQL provenance comment must record the annotated tag object",
+  );
+});
+
+test("issue #148 audit records live settings, findings, and owner-only steps", () => {
+  const audit = readRootFile(
+    "docs/review/security/issue-148-activation-audit-20261221.md",
+  );
+  for (const path of ["README.md", "DEVELOPMENT.md", "SECURITY.md"]) {
+    assert.match(
+      readRootFile(path),
+      /docs\/review\/security\/issue-148-activation-audit-20261221\.md/,
+      `${path} must link the current issue #148 audit`,
+    );
+  }
+  assert.match(audit, /Aguardando Gui/);
+  assert.match(audit, /secret_scanning_push_protection/);
+  assert.match(audit, /not-configured/);
+  assert.match(audit, /analyze \(javascript-typescript\)/);
+  assert.match(audit, /analyze \(rust\)/);
+  assert.match(audit, /dependency-review/);
+  assert.match(audit, /not claimed as (?:passed|a pass)/i);
 });
 
 test("Dependabot proposes CodeQL action steps together", () => {

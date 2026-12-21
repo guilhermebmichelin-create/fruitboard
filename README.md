@@ -78,7 +78,9 @@ record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
   checks on up-to-date branches (Owner decision 2026-12-16 RM-9:
   `flp-parser-portable` is now required on `main`; the earlier wording counted
   ten). Secret scanning, push protection and Dependabot are enabled. CodeQL and
-  dependency review are informational.
+  dependency review are informational and not required contexts yet; the
+  [2026-12-21 audit](docs/review/security/issue-148-activation-audit-20261221.md)
+  records the exact settings, open findings, and owner-only steps.
   [Development workflow](DEVELOPMENT.md#github-governance) ·
   [Security reporting](SECURITY.md#vulnerability-handling)
 

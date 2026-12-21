@@ -154,10 +154,15 @@ try {
       return true;
     })()`);
   };
-  const waitForExpression = async (expression, timeoutMs = 15000) => {
+  const waitForValue = async (
+    expression,
+    predicate,
+    timeoutMs = 15000,
+    description = expression,
+  ) => {
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
-      if (await evaluate(`Boolean(${expression})`)) return;
+      if (predicate(await evaluate(expression))) return;
       await delay(80);
     }
     const debug = await evaluate(`({
@@ -166,12 +171,17 @@ try {
       hash: location.hash,
     })`);
     throw new Error(
-      `Timed out waiting for ${expression}\n${JSON.stringify(debug, null, 2)}`,
+      `Timed out waiting for ${description}\n${JSON.stringify(debug, null, 2)}`,
     );
   };
+  const waitForExpression = (expression, timeoutMs = 15000) =>
+    waitForValue(expression, Boolean, timeoutMs);
   const waitForText = (text) =>
-    waitForExpression(
-      `Array.from(document.querySelectorAll("body *")).some((node) => node.textContent?.trim() === ${JSON.stringify(text)})`,
+    waitForValue(
+      `Array.from(document.querySelectorAll("body *"), (node) => node.textContent?.trim() ?? "")`,
+      (texts) => texts.includes(text),
+      15000,
+      `text ${JSON.stringify(text)}`,
     );
   const waitForSelector = (selector) =>
     waitForExpression(

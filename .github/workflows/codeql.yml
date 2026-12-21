@@ -2,11 +2,13 @@
 # (docs/review/security/issue-148-proposal-20260920.md). Informational
 # check: it is not a required context; branch protection is unchanged.
 #
-# Action SHA provenance (verified 2026-10-28 via the GitHub API):
-# - github/codeql-action@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 = tag v4.39.1
-#   (annotated tag 8498dc4c2b27cdd99baf0f87955b29ebbf30c78d dereferences to it)
+# Action SHA provenance (verified 2026-12-21 via the GitHub API):
+# - github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c = tag v4.39.7
+#   (annotated tag faf3e3d1797bc5b1e86869552ce4a683cbc8d678 dereferences to it)
 # - actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 is the pin
 #   already reviewed and allowlisted for foundation.yml.
+# Dependabot bumps must update both CodeQL steps, the policy allowlist,
+# provenance block, and expected tag assertion together.
 name: CodeQL
 on:
   pull_request:
