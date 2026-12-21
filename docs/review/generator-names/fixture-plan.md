@@ -9,6 +9,11 @@ license and GUI expectations below are owned by the
 expectation files; this plan only records their candidacy and future roles
 for slice 5. No existing expectation is rewritten here.
 
+For the four new first-profile GUI cases, see the [controlled fixture
+preregistration](generator-names-fixture-preregistration.md). Its slots do
+not replace the existing-corpus controls below, and no fixture is approved
+or implementation authorized by that document.
+
 Owner decisions of 2026-12-16 apply (PP-2 and PP-3; PP-2 voice calls 11:44
 and 11:45 BRT, PP-3 11:47 BRT), recorded in
 `docs/review/owner-decisions-20261216.md` with matching annotations in
