@@ -115,7 +115,10 @@ impl SourceAuthority for Authority {
 }
 impl OpenSource for Guard {
     fn observe(&mut self, _: &CancellationToken) -> Result<SourceObservation, AnalysisFailure> {
-        let value = self.observations[self.reads.min(self.observations.len() - 1)].clone();
+        let Some(last) = self.observations.len().checked_sub(1) else {
+            return Err(AnalysisFailure::SourceUnavailable);
+        };
+        let value = self.observations[self.reads.min(last)].clone();
         self.reads += 1;
         Ok(value)
     }
@@ -126,6 +129,8 @@ struct Parser {
     on_parse: Option<ParseHook>,
     bad_hash: bool,
     transport: bool,
+    bad_health: bool,
+    bad_describe: bool,
 }
 impl ParserPort for Parser {
     fn request(
@@ -135,8 +140,19 @@ impl ParserPort for Parser {
     ) -> Result<ProtocolReply, SupervisorError> {
         self.calls.fetch_add(1, Ordering::Relaxed);
         Ok(ProtocolReply::Result(match request {
-            ParserRequest::HealthCheck => json!({"status":"ok"}),
+            ParserRequest::HealthCheck => {
+                if self.bad_health {
+                    json!({"status":"ok","extra":1})
+                } else {
+                    json!({"status":"ok"})
+                }
+            }
             ParserRequest::Describe => {
+                if self.bad_describe {
+                    return Ok(ProtocolReply::Result(
+                        json!({"adapter":ADAPTER_ID,"adapterVersion":"0.0.0"}),
+                    ));
+                }
                 json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
                 "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],
                 "maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024})
@@ -167,6 +183,8 @@ fn worker(observations: Vec<SourceObservation>) -> AnalysisWorker<Parser, Author
             on_parse: None,
             bad_hash: false,
             transport: false,
+            bad_health: false,
+            bad_describe: false,
         },
         Authority {
             observations,
@@ -418,6 +436,181 @@ fn worker_transport_failure_requeues_once_and_shutdown_cancellation_stops_before
             .attempt,
         2
     );
+}
+
+#[test]
+fn worker_fails_closed_when_lease_source_has_no_qualified_identity() {
+    // Legacy observations carry no volume/file identity. The crate README
+    // requires them to fail closed until an authoritative scan supplies one;
+    // that must hold at the worker seam, not only inside WindowsAuthority.
+    for observed_identity in [None, Some((7, 3))] {
+        let directory = Directory::new();
+        let mut seeded = observation();
+        seeded.identity = None;
+        let (db, _, location, session) = seed(&directory.0, "C:\\Synthetic", &seeded);
+        let lease = lease(&db, &session);
+        let mut observed = seeded.clone();
+        observed.identity = observed_identity;
+        let mut worker = worker(vec![observed]);
+        assert_eq!(
+            worker
+                .execute(
+                    &db,
+                    &lease,
+                    &Clock(AtomicI64::new(9)),
+                    &CancellationToken::default()
+                )
+                .unwrap(),
+            ExecutionOutcome::Stale
+        );
+        assert_eq!(worker.parser.calls.load(Ordering::Relaxed), 0);
+        let status = db
+            .lock()
+            .unwrap()
+            .analysis_status(&location)
+            .unwrap()
+            .unwrap();
+        assert_eq!(status.state, AnalysisState::Stale);
+        assert_eq!(status.error_code.as_deref(), Some("SOURCE_CHANGED"));
+        assert!(status.snapshot_id.is_none());
+    }
+}
+
+#[test]
+fn worker_empty_observation_stream_fails_closed_without_panicking() {
+    let directory = Directory::new();
+    let (db, _, location, session) = seed(&directory.0, "C:\\Synthetic", &observation());
+    let lease = lease(&db, &session);
+    let mut worker = worker(vec![]);
+    assert_eq!(
+        worker
+            .execute(
+                &db,
+                &lease,
+                &Clock(AtomicI64::new(9)),
+                &CancellationToken::default()
+            )
+            .unwrap(),
+        ExecutionOutcome::Failed
+    );
+    assert_eq!(worker.parser.calls.load(Ordering::Relaxed), 0);
+    let status = db
+        .lock()
+        .unwrap()
+        .analysis_status(&location)
+        .unwrap()
+        .unwrap();
+    assert_eq!(status.state, AnalysisState::Failed);
+    assert_eq!(status.error_code.as_deref(), Some("SOURCE_UNAVAILABLE"));
+    assert!(status.snapshot_id.is_none());
+}
+
+#[test]
+fn worker_rejects_malformed_health_and_descriptor_replies_without_parsing() {
+    for (bad_health, expected_calls) in [(true, 1usize), (false, 2usize)] {
+        let directory = Directory::new();
+        let (db, _, location, session) = seed(&directory.0, "C:\\Synthetic", &observation());
+        let lease = lease(&db, &session);
+        let mut worker = worker(vec![observation()]);
+        worker.parser.bad_health = bad_health;
+        worker.parser.bad_describe = !bad_health;
+        assert_eq!(
+            worker
+                .execute(
+                    &db,
+                    &lease,
+                    &Clock(AtomicI64::new(9)),
+                    &CancellationToken::default()
+                )
+                .unwrap(),
+            ExecutionOutcome::Failed
+        );
+        assert_eq!(worker.parser.calls.load(Ordering::Relaxed), expected_calls);
+        let status = db
+            .lock()
+            .unwrap()
+            .analysis_status(&location)
+            .unwrap()
+            .unwrap();
+        assert_eq!(status.state, AnalysisState::Failed);
+        assert_eq!(status.error_code.as_deref(), Some("INVALID_REPLY"));
+        assert!(status.snapshot_id.is_none());
+    }
+}
+
+#[test]
+fn worker_token_cancellation_during_parse_never_publishes() {
+    let directory = Directory::new();
+    let (db, _, location, session) = seed(&directory.0, "C:\\Synthetic", &observation());
+    let lease = lease(&db, &session);
+    let mut worker = worker(vec![observation()]);
+    let token = CancellationToken::default();
+    let hook_token = token.clone();
+    worker.parser.on_parse = Some(Box::new(move |_| {
+        hook_token.cancel();
+    }));
+    assert_eq!(
+        worker
+            .execute(&db, &lease, &Clock(AtomicI64::new(10)), &token)
+            .unwrap(),
+        ExecutionOutcome::RetryQueued
+    );
+    assert_eq!(worker.parser.calls.load(Ordering::Relaxed), 3);
+    let status = db
+        .lock()
+        .unwrap()
+        .analysis_status(&location)
+        .unwrap()
+        .unwrap();
+    assert_eq!(status.state, AnalysisState::Queued);
+    assert_eq!(status.error_code.as_deref(), Some("INTERRUPTED"));
+    assert!(status.snapshot_id.is_none());
+}
+
+#[test]
+fn worker_replayed_lease_cannot_republish_a_completed_job() {
+    let directory = Directory::new();
+    let (db, _, location, session) = seed(&directory.0, "C:\\Synthetic", &observation());
+    let lease = lease(&db, &session);
+    let mut worker = worker(vec![observation()]);
+    assert_eq!(
+        worker
+            .execute(
+                &db,
+                &lease,
+                &Clock(AtomicI64::new(9)),
+                &CancellationToken::default()
+            )
+            .unwrap(),
+        ExecutionOutcome::Complete
+    );
+    let snapshot_id = db
+        .lock()
+        .unwrap()
+        .analysis_status(&location)
+        .unwrap()
+        .unwrap()
+        .snapshot_id;
+    assert_eq!(
+        worker
+            .execute(
+                &db,
+                &lease,
+                &Clock(AtomicI64::new(10)),
+                &CancellationToken::default()
+            )
+            .unwrap(),
+        ExecutionOutcome::Stale
+    );
+    let status = db
+        .lock()
+        .unwrap()
+        .analysis_status(&location)
+        .unwrap()
+        .unwrap();
+    assert_eq!(status.state, AnalysisState::Complete);
+    assert_eq!(status.attempt, 1);
+    assert_eq!(status.snapshot_id, snapshot_id);
 }
 
 #[cfg(windows)]
