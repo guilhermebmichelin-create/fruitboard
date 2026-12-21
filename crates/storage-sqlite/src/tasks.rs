@@ -78,6 +78,43 @@ fn task_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ProjectTask> {
     })
 }
 
+/// Validate a stored row against the same contract every writer enforces.
+/// A damaged or externally edited database must fail closed instead of
+/// surfacing malformed task text or timestamps to clients.
+fn validate_stored_task(task: &ProjectTask) -> Result<()> {
+    let title_too_long = task
+        .title
+        .chars()
+        .take(MAX_PROJECT_TASK_TITLE_CHARS + 1)
+        .count()
+        > MAX_PROJECT_TASK_TITLE_CHARS;
+    let notes_too_long = task
+        .notes
+        .chars()
+        .take(MAX_PROJECT_TASK_NOTES_CHARS + 1)
+        .count()
+        > MAX_PROJECT_TASK_NOTES_CHARS;
+    if task.id.is_empty()
+        || task.id.contains('\0')
+        || task.project_file_id.is_empty()
+        || task.project_file_id.contains('\0')
+        || task.title.is_empty()
+        || task.title.contains('\0')
+        || task.title.trim() != task.title
+        || title_too_long
+        || task.notes.contains('\0')
+        || notes_too_long
+        || task.completed_at_ms.is_some_and(|stamp| stamp < 0)
+        || task.due_date_ms.is_some_and(|stamp| stamp < 0)
+        || task.rank_key < 0
+        || task.created_at_ms < 0
+        || task.updated_at_ms < 0
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
+}
+
 fn require_project_file(connection: &rusqlite::Connection, project_file_id: &str) -> Result<()> {
     if project_file_id.is_empty() || project_file_id.contains('\0') {
         return Err(StorageError::NotFound);
@@ -95,11 +132,11 @@ fn require_project_file(connection: &rusqlite::Connection, project_file_id: &str
 }
 
 fn check_title(title: &str) -> Result<String> {
-    if title.contains('\0') || title.chars().count() > MAX_PROJECT_TASK_TITLE_CHARS {
-        return Err(StorageError::Conflict);
-    }
     let trimmed = title.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty()
+        || trimmed.contains('\0')
+        || trimmed.chars().count() > MAX_PROJECT_TASK_TITLE_CHARS
+    {
         return Err(StorageError::Conflict);
     }
     Ok(trimmed.to_owned())
@@ -135,7 +172,7 @@ impl Database {
         if task_id.is_empty() || task_id.contains('\0') {
             return Err(StorageError::NotFound);
         }
-        connection
+        let task = connection
             .query_row(
                 "SELECT id, project_file_id, title, notes, completed_at_ms,
                         due_date_ms, rank_key, created_at_ms, updated_at_ms
@@ -146,7 +183,9 @@ impl Database {
             .map_err(|error| match error {
                 rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
                 other => other.into(),
-            })
+            })?;
+        validate_stored_task(&task)?;
+        Ok(task)
     }
 
     fn collect_tasks(
@@ -157,11 +196,23 @@ impl Database {
             "SELECT id, project_file_id, title, notes, completed_at_ms,
                     due_date_ms, rank_key, created_at_ms, updated_at_ms
              FROM project_task WHERE project_file_id = ?1
-             ORDER BY rank_key, id",
+             ORDER BY rank_key, id
+             LIMIT ?2",
         )?;
+        // Fetch one row past the write cap so an over-cap stored set fails
+        // closed without materializing an unbounded result.
         let tasks = statement
-            .query_map([project_file_id], task_from_row)?
+            .query_map(
+                rusqlite::params![project_file_id, MAX_PROJECT_TASKS_PER_FILE + 1],
+                task_from_row,
+            )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        if tasks.len() as i64 > MAX_PROJECT_TASKS_PER_FILE {
+            return Err(StorageError::InvalidSchema);
+        }
+        for task in &tasks {
+            validate_stored_task(task)?;
+        }
         Ok(tasks)
     }
 
@@ -206,6 +257,11 @@ impl Database {
                 [project_file_id],
                 |row| row.get(0),
             )?;
+            let rank_key = match rank {
+                None => 0,
+                Some(max) if max < 0 => return Err(StorageError::InvalidSchema),
+                Some(max) => max.checked_add(1).ok_or(StorageError::Conflict)?,
+            };
             let task = ProjectTask {
                 id: uuid::Uuid::now_v7().to_string(),
                 project_file_id: project_file_id.to_owned(),
@@ -213,7 +269,7 @@ impl Database {
                 notes: notes.to_owned(),
                 completed_at_ms: None,
                 due_date_ms,
-                rank_key: rank.map_or(0, |max| max.saturating_add(1)),
+                rank_key,
                 created_at_ms: now_ms,
                 updated_at_ms: now_ms,
             };
@@ -825,6 +881,396 @@ mod tests {
         assert!(matches!(
             database.list_project_tasks(&project_file_id),
             Err(StorageError::NotFound)
+        ));
+    }
+
+    fn reset_stored_task(database: &mut Database, task: &ProjectTask) {
+        database
+            .connection
+            .execute(
+                "UPDATE project_task
+                 SET title = ?1, notes = ?2, completed_at_ms = ?3,
+                     due_date_ms = ?4, rank_key = ?5, created_at_ms = ?6,
+                     updated_at_ms = ?7
+                 WHERE id = ?8",
+                rusqlite::params![
+                    task.title,
+                    task.notes,
+                    task.completed_at_ms,
+                    task.due_date_ms,
+                    task.rank_key,
+                    task.created_at_ms,
+                    task.updated_at_ms,
+                    task.id,
+                ],
+            )
+            .unwrap();
+    }
+
+    fn insert_stored_tasks(
+        database: &mut Database,
+        project_file_id: &str,
+        count: usize,
+    ) -> Vec<String> {
+        let ids = (0..count)
+            .map(|index| format!("stored-task-{index:04}"))
+            .collect::<Vec<_>>();
+        let transaction = database.connection.transaction().unwrap();
+        for (rank, id) in ids.iter().enumerate() {
+            transaction
+                .execute(
+                    "INSERT INTO project_task
+                         (id, project_file_id, title, notes, completed_at_ms,
+                          due_date_ms, rank_key, created_at_ms, updated_at_ms)
+                     VALUES (?1, ?2, ?3, '', NULL, NULL, ?4, 10, 10)",
+                    rusqlite::params![
+                        id,
+                        project_file_id,
+                        format!("Task {rank}"),
+                        i64::try_from(rank).unwrap(),
+                    ],
+                )
+                .unwrap();
+        }
+        transaction.commit().unwrap();
+        ids
+    }
+
+    #[test]
+    fn title_limit_measures_the_trimmed_stored_title() {
+        let directory = TaskTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let project_file_id = seeded_project_file(&mut database);
+
+        let max_title = "é".repeat(MAX_PROJECT_TASK_TITLE_CHARS);
+        let padded = format!(" \t{max_title}\r\n ");
+        let added = database
+            .add_project_task(&project_file_id, &padded, "", None, 10)
+            .expect("surrounding whitespace is trimmed before the character bound");
+        assert_eq!(added.title, max_title);
+        assert_eq!(added.title.chars().count(), MAX_PROJECT_TASK_TITLE_CHARS);
+
+        let updated_title = format!("\n{}\t", "b".repeat(MAX_PROJECT_TASK_TITLE_CHARS));
+        let updated = database
+            .update_project_task(&added.id, Some(&updated_title), None, None, 20)
+            .unwrap();
+        assert_eq!(updated.title, "b".repeat(MAX_PROJECT_TASK_TITLE_CHARS));
+
+        assert!(matches!(
+            database.add_project_task(
+                &project_file_id,
+                &format!(" {}", "x".repeat(MAX_PROJECT_TASK_TITLE_CHARS + 1)),
+                "",
+                None,
+                30
+            ),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.update_project_task(&added.id, Some(&format!("{max_title}x")), None, None, 31),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.add_project_task(&project_file_id, " \t", "", None, 32),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.add_project_task(
+                &project_file_id,
+                &format!("  {}  ", "x".repeat(MAX_PROJECT_TASK_TITLE_CHARS + 1)),
+                "",
+                None,
+                33
+            ),
+            Err(StorageError::Conflict)
+        ));
+        assert_eq!(
+            database
+                .list_project_tasks(&project_file_id)
+                .unwrap()
+                .tasks
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn task_list_read_cap_fails_closed_on_over_cap_stored_rows() {
+        let directory = TaskTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let project_file_id = seeded_project_file(&mut database);
+
+        let count = usize::try_from(MAX_PROJECT_TASKS_PER_FILE).unwrap();
+        let ids = insert_stored_tasks(&mut database, &project_file_id, count);
+        let listed = database.list_project_tasks(&project_file_id).unwrap();
+        assert_eq!(listed.tasks.len(), ids.len());
+        assert_eq!(listed.summary.total_count, MAX_PROJECT_TASKS_PER_FILE);
+
+        database
+            .connection
+            .execute(
+                "INSERT INTO project_task
+                     (id, project_file_id, title, notes, completed_at_ms,
+                      due_date_ms, rank_key, created_at_ms, updated_at_ms)
+                 VALUES ('stored-task-over-cap', ?1, 'Overflow', '', NULL, NULL, ?2, 10, 10)",
+                rusqlite::params![project_file_id, MAX_PROJECT_TASKS_PER_FILE],
+            )
+            .unwrap();
+        assert!(matches!(
+            database.list_project_tasks(&project_file_id),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+
+    #[test]
+    fn task_reorder_rejects_over_cap_stored_rows_without_mutating() {
+        let directory = TaskTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let project_file_id = seeded_project_file(&mut database);
+
+        let count = usize::try_from(MAX_PROJECT_TASKS_PER_FILE).unwrap() + 1;
+        let ids = insert_stored_tasks(&mut database, &project_file_id, count);
+        let reversed = ids.iter().rev().cloned().collect::<Vec<_>>();
+        assert!(matches!(
+            database.reorder_project_tasks(&project_file_id, &reversed, 50),
+            Err(StorageError::InvalidSchema)
+        ));
+        let (rank, updated_at): (i64, i64) = database
+            .connection
+            .query_row(
+                "SELECT rank_key, updated_at_ms FROM project_task WHERE id = ?1",
+                [&ids[0]],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((rank, updated_at), (0, 10));
+    }
+
+    #[test]
+    fn malformed_stored_task_rows_fail_closed_without_mutation() {
+        let directory = TaskTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let project_file_id = seeded_project_file(&mut database);
+        let added = database
+            .add_project_task(&project_file_id, "Baseline", "Baseline notes", Some(5), 10)
+            .unwrap();
+        let baseline = database.set_task_completed(&added.id, true, 20).unwrap();
+
+        // A same-user SQLite writer or damaged schema can bypass the table
+        // CHECK constraints; cover both CHECK-allowed NUL/untrimmed values and
+        // CHECK-forbidden empty/overlong/negative values.
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = ON")
+            .unwrap();
+        let overlong_title = "x".repeat(MAX_PROJECT_TASK_TITLE_CHARS + 1);
+        let overlong_notes = "n".repeat(MAX_PROJECT_TASK_NOTES_CHARS + 1);
+        let cases = [
+            ("empty title", "title", ""),
+            ("whitespace title", "title", "   "),
+            ("overlong title", "title", overlong_title.as_str()),
+            ("overlong notes", "notes", overlong_notes.as_str()),
+        ];
+        for (label, column, value) in cases {
+            reset_stored_task(&mut database, &baseline);
+            database
+                .connection
+                .execute(
+                    &format!("UPDATE project_task SET {column} = ?1 WHERE id = ?2"),
+                    rusqlite::params![value, baseline.id],
+                )
+                .unwrap();
+            assert!(
+                matches!(
+                    database.list_project_tasks(&project_file_id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "list accepted {label}"
+            );
+            assert!(
+                matches!(
+                    database.update_project_task(&baseline.id, None, Some("Attempted"), None, 30),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "update accepted {label}"
+            );
+            assert!(
+                matches!(
+                    database.set_task_completed(&baseline.id, false, 40),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "completion accepted {label}"
+            );
+            let (notes, updated_at): (String, i64) = database
+                .connection
+                .query_row(
+                    "SELECT notes, updated_at_ms FROM project_task WHERE id = ?1",
+                    [&baseline.id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            let expected_notes = if column == "notes" {
+                value
+            } else {
+                baseline.notes.as_str()
+            };
+            assert_eq!(notes.as_str(), expected_notes, "update mutated {label}");
+            assert_eq!(
+                updated_at, baseline.updated_at_ms,
+                "completion mutated {label}"
+            );
+        }
+
+        for (label, column, value) in [
+            ("NUL title", "title", "Bad\0Title"),
+            ("NUL notes", "notes", "Bad\0Notes"),
+            ("padded title", "title", " padded "),
+        ] {
+            reset_stored_task(&mut database, &baseline);
+            database
+                .connection
+                .execute(
+                    &format!("UPDATE project_task SET {column} = ?1 WHERE id = ?2"),
+                    rusqlite::params![value, baseline.id],
+                )
+                .unwrap();
+            assert!(
+                matches!(
+                    database.list_project_tasks(&project_file_id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "list accepted {label}"
+            );
+        }
+
+        for (label, column) in [
+            ("completed stamp", "completed_at_ms"),
+            ("due stamp", "due_date_ms"),
+            ("rank", "rank_key"),
+            ("created stamp", "created_at_ms"),
+            ("updated stamp", "updated_at_ms"),
+        ] {
+            reset_stored_task(&mut database, &baseline);
+            database
+                .connection
+                .execute(
+                    &format!("UPDATE project_task SET {column} = -1 WHERE id = ?1"),
+                    [&baseline.id],
+                )
+                .unwrap();
+            assert!(
+                matches!(
+                    database.list_project_tasks(&project_file_id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "list accepted negative {label}"
+            );
+            assert!(
+                matches!(
+                    database.update_project_task(&baseline.id, None, Some("Attempted"), None, 30),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "update accepted negative {label}"
+            );
+            let (notes, updated_at): (String, i64) = database
+                .connection
+                .query_row(
+                    "SELECT notes, updated_at_ms FROM project_task WHERE id = ?1",
+                    [&baseline.id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(notes, baseline.notes, "update mutated negative {label}");
+            if column != "updated_at_ms" {
+                assert_eq!(
+                    updated_at, baseline.updated_at_ms,
+                    "update mutated stamp for negative {label}"
+                );
+            }
+        }
+
+        reset_stored_task(&mut database, &baseline);
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = OFF")
+            .unwrap();
+        assert_eq!(
+            database.list_project_tasks(&project_file_id).unwrap().tasks,
+            vec![baseline]
+        );
+    }
+
+    #[test]
+    fn stored_task_exact_boundaries_remain_readable() {
+        let directory = TaskTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let project_file_id = seeded_project_file(&mut database);
+        let title = "é".repeat(MAX_PROJECT_TASK_TITLE_CHARS);
+        let notes = "n".repeat(MAX_PROJECT_TASK_NOTES_CHARS);
+        let added = database
+            .add_project_task(&project_file_id, &title, &notes, Some(i64::MAX), 10)
+            .unwrap();
+        let completed = database
+            .set_task_completed(&added.id, true, i64::MAX)
+            .unwrap();
+        assert_eq!(completed.title, title);
+        assert_eq!(completed.notes, notes);
+        assert_eq!(completed.due_date_ms, Some(i64::MAX));
+        assert_eq!(completed.completed_at_ms, Some(i64::MAX));
+        let listed = database.list_project_tasks(&project_file_id).unwrap();
+        assert_eq!(listed.tasks, vec![completed]);
+        assert_eq!(listed.summary.total_count, 1);
+        assert_eq!(listed.summary.completed_count, 1);
+    }
+
+    #[test]
+    fn task_rank_ceiling_and_negative_stored_rank_fail_closed_on_append() {
+        let directory = TaskTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let project_file_id = seeded_project_file(&mut database);
+        let first = database
+            .add_project_task(&project_file_id, "First", "", None, 10)
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE project_task SET rank_key = ?1 WHERE id = ?2",
+                rusqlite::params![i64::MAX, first.id],
+            )
+            .unwrap();
+        assert!(matches!(
+            database.add_project_task(&project_file_id, "Overflow", "", None, 20),
+            Err(StorageError::Conflict)
+        ));
+        let count: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_task", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = ON")
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE project_task SET rank_key = -1 WHERE id = ?1",
+                [&first.id],
+            )
+            .unwrap();
+        assert!(matches!(
+            database.add_project_task(&project_file_id, "Negative", "", None, 30),
+            Err(StorageError::InvalidSchema)
+        ));
+        let count: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM project_task", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+        assert!(matches!(
+            database.list_project_tasks(&project_file_id),
+            Err(StorageError::InvalidSchema)
         ));
     }
 
