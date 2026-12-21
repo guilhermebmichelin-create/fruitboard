@@ -5,18 +5,72 @@ table, the closed status vocabulary, and the maintenance rule are accepted.
 Re-verification ACTIVE: the watch-job body wording update was applied on
 2026-12-16 (~20:43 BRT, Gui-approved via cron.update); RM-1 re-verification
 is active in the general watch and reads the Last verified stamp live from
-this note (Section 3). This note records
-verified repository state and the owner decisions noted on the 2026-12-16
-call plus the 2026-12-17 PR scope call; it decides nothing else. Owner scope
+this note (Section 3). This note records verified repository state and owner decisions recorded in
+source documents and PRs through 2026-12-19; it decides nothing else. Owner scope
 decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
-Last verified: **2026-12-18** against `origin/main` at
-`7750d33219c99b912e9429e963b25ce1b4619355` (PR #596,
-`Make scan-root audio playback availability truthful`); this DS-10 refresh
-is docs-only and records no phase acceptance.
-Earlier baselines: `5980d88c12cf63c3b182798de353d376a8f40954` (#561),
-`b7a0ebc3` (#564), `8bdfbd12` (#565),
+Last verified: **2026-12-20** against `origin/main` at
+`a6a579b99ca83583d782fd8a2f0dedbbd6c29307` (PR #645, PP-3 MIDI profile amendment).
+Previous stamp: **2026-12-20** against `origin/main` at
+`6be1fee3d211b0c7e199a2034ede4e8dd0430eeb` (PR #641, PP-3 MIDI fixture preregistration).
+At that stamp, the note recorded PRs #639-#642 since the 94ea4f99 stamp;
+no phase label changed.
+Earlier stamp: **2026-12-20** against `origin/main` at
+`94ea4f99496e1e4bd0fa0df6f25e30f52e4b8010` (PR #638, PP-3 slice 1 Phase A).
+At that stamp, the note recorded PR #598 and #600-#638, plus the 2026-12-19
+feature-scope decisions behind #627 and #635; neither was phase acceptance.
+Phase 5 note-search was complete, with Phase 5 checkpoint acceptance still
+pending.
+Earlier stamp: **2026-12-18** against `origin/main` at
+`887b2c65dd939e5e65b59872a04036a89ec447e4` (PR #599).
+Current re-verification: since the 6be1fee3 stamp, origin/main includes
+PRs #643-#645; the live GitHub open-PR query returns none. PR #643 adds
+five exact-profile PP-3 slice-3 mixer routing fixture slots; none is
+created or approved and exact fixture approval is still required before
+implementation. PR #644 adds four exact-profile PP-3 slice-4 arrangement
+and duration fixture slots; none is created or approved and exact fixture
+approval is still required before implementation. PR #645 amends the
+MIDI first-qualification profile from 26.1.0.5530 to 26.2.2.5885 with the
+owner's approval of the exact-profile change only; no MIDI fixture is
+approved. All three are docs-only PP-3 preregistration or profile records
+with no parser implementation, so no phase label changed. No new phase
+checkpoint acceptance or relevant issue state changed after the prior
+stamp. Issues #40, #259, #306, #324, #366, #399 and #503 remain open.
+Issue #399 remains reopened; its 2026-12-14 comment records reopening
+after PR #461 accidentally closed it before the prior stamps. A merge
+alone is not owner acceptance.
+Earlier baselines: `6aebb3a3b28875a0ec825aec88136d1620e02d0c` (#597),
+`7750d33219c99b912e9429e963b25ce1b4619355` (#596),
+`7b2ed0d870d1cf9d7c6cbd25c27361340513bbc9` (#595),
+`0c50de39a922b1690086463d2275e015f4d9fbc5` (#594),
+`686ea7e07c79199efe1902a96b38ca1641ddcdc6` (#591),
+`d65ef2e8024a7cc6faeedf2b397ee3e3374df5b7` (#592),
+`0615ea5be8b25d1e6030380ae751035e858a3a90` (#593),
+`d18c6b04c2dd11f6f9476eed9c83d74bfab61225` (#589),
+`758d6b2f605a230d9005d76a570727868f9fd6ed` (#590),
+`1839a9295727c9ad045df1ba0110e2b0a4ae1b6e` (#588),
+`a35cfb4f378c59c16d8219c4c3e0697f08611ba6` (#587),
+`4be19fe8e852589a3bb19313eddc2f0cb912d654` (#586),
+`0b42c5d51ec4b8b84cdfcb3aedddf78b820a3db2` (#584),
+`dcecda22fdebda461a4f10aaeba875425107c9a8` (#581),
+`b9c38076a8348832669ad29b3dc69b4bc25ad7fd` (#582),
+`c738a0199405393aebefafd111aea9f4c5011ffa` (#580),
+`de96d48ebcd4d871fe9754aac763a39462ba063c` (#579),
+`8634b1409bc5deea871b158a5e6dd85eac1e89de` (#577),
+`7d3e06238e76a32a810cc46719e3cb1f0d4f64a4` (#578),
+`f9bac01826c3db71d03ba9018dffd43ef040fc04` (#576),
+`db9aece1cf3f4b721f69e6ab49517a8bb5ff05b7` (#573),
+`2076cef3e72d6f510fc553b6856ce2e11e3c6680` (#575),
+`fa9966443ed521110585ec862601a62235c5f11e` (#574),
+`d5e0c9c99f5957b0d009556acbc5eba83fd818f2` (#572),
+`dcb7364b668d6b39ef65f1ffc157fffd01bd3067` (#571),
+`b839827d8828b307eda3052b9573d420f1ee1dbc` (#570),
+`6b2ec12ae92bdea85fdbde8e159133d4e97474c1` (#566),
+`763e5a38580780b47d61a0a5b9dfebfafa44e2a8` (#569),
+`456306a67b99306435a529762f89d0057b7ece3d` (#567), `bc2b3869` (#542),
+`5980d88c` (#561), `b7a0ebc3` (#564),
+`8bdfbd12` (#565),
 `a0358131a0adaabec10124219721996711f52a4e` (#560), `4a3a0e9b` (#562),
 `be2b6bab` (#563), `c2e6307c` (#559), `f4921ddf` (#557), `1c004cef` (#558),
 `19398bdb` (#555), `3e74e5ed` (#556), `cbc3c33f` (#546), `1860d2b0` (#553),
@@ -25,24 +79,768 @@ Earlier baselines: `5980d88c12cf63c3b182798de353d376a8f40954` (#561),
 `3ba27e03` (#551), `51f29858` (#544), `54df8bda` (#538), `9740d7da` (#535,
 F3 design approved/merged, closing F3), `b066849f` (#537 F3 measurement),
 `35ce6c05` (#539), `43e1f840` (#541), and `04d6a4c6` (#536).
-The 2026-12-18 DS-10 refresh is docs-only: it re-audits all 19 findings
-against `7750d332` after #578-#587, #590 and #595 (and the #572 borderless
-treatment, #573 filters, #591 archive and #594 note search) landed, updating
-`docs/review/a11y-ds10-reaudit-20261217.md` in place, the Step 5 table in
-`docs/review/visual-unification-guide/README.md`, and the DS-10 lines here.
-Source/test status at `7750d332`: CLOSED (code/test) for A11Y-01, 02, 04,
-05, 06, 07, 11, 12, 13, 14, 17 and 18; PARTIAL for A11Y-03, 08, 09, 10, 15,
-16 and 19; OPEN for none. Gate blockers 01/17 closed at code/test level;
-03/08/09/15/16 remain not closed (16's token subpart closed at 136
-calculated pairs, rendered subpart open). Still-open specifics: A11Y-03
-three conditional announcement surfaces, A11Y-08 one missing association
-assertion, A11Y-09 archive-switch announcement, A11Y-10 constant-name
-history landmarks, A11Y-15 one dangling Detail `aria-controls`, A11Y-19
-untested no-match branch. Rendered evidence on the current head remains
-absent for every finding (the `2076cef3` installed bundle predates #573 and
-the #578-#595 fixes), so the DS-10 release bar stays open; NVDA remains
-deferred per owner direction and is not proposed. No client code changed,
-no phase status changed, and a merge is not owner acceptance.
+PR #542 is docs-only: it adds this `docs/review/phase-gate-status-note.md`
+(RM-1) to main (`bc2b38692a4db6efa177928bdf5247cdea406671`, merged
+2026-12-17 15:45 BRT after the owner's merge go at 15:44 BRT). The merge puts
+the accepted note on main; it is not phase acceptance, changes no phase
+status, and preserves the owner scope decision (broader note scope; #556
+updates ride with it) recorded above.
+PR #599 (`887b2c65dd939e5e65b59872a04036a89ec447e4`, merged 2026-12-18
+22:04 BRT; final head `76a0b9d4`) is a Phase 6 Preferences/scan-root fix
+(application code/tests only, 2 files; no docs, migration, schema, native
+or storage change): it removes the "add Google Drive virtual drive
+(experimental)" button and its `drive-virtual-help` text from
+`ScanRootsManager`, drops the now-dead `ScanRootMode` threading
+(`addFolder()`/`addFolderFromButton()` take no mode and `addScanRoot` is
+called without one), and replaces the Drive-add tests with a regression
+test asserting the add-folder button stays, the Drive add action and
+help are gone, and an already-stored `driveVirtual` root still shows its
+"Google Drive virtual drive · experimental" badge. This implements the
+RM-8 owner decision of 2026-12-16 (the experimental Preferences add
+action is not supported; Drive folders are a later-phase exploration
+item with no phase number assigned). Normal folder add/scan flows, the
+playback-availability behavior from #596, the `ScanRootMode` type and
+stored `driveVirtual` roots are unchanged. Checks 15/15 green, no closing
+references, issue #399 remains open. The PR claims no DS-10 finding
+closure, so the C28 recount at `7b2ed0d8` (CLOSED 17/19, PARTIAL 13/16,
+OPEN none) is unchanged. No phase label changed: Phase 6 remains
+`working-ahead` with no acceptance recorded, Phase 11 Google Drive Sync
+(current Phase 12) remains `not started` (removing the unsupported add
+action is not Drive-sync implementation; no OAuth, sync, protocol or
+conflict work exists), and Phase 2 remains `accepted` (folder add/scan
+flows and P2-08 Partial are unchanged). The RM-8 context in
+`owner-open-questions-20261215.md` still says the Preferences UI still
+exposes the action (C30). Open PRs at verification (2026-12-18 ~22:16
+BRT) are #598 (stage FLP parser beside app executables), #600
+(decouple analysis-jobs from packaging-smoke), #601 (DS-10 re-audit
+against `7750d332`), #602 (plan RM-5 guided setup), #603 (show scanning
+availability in preference scan roots), #604 (Board stage/progress
+editors on card), #605 (correct scan-console default-build
+documentation) and #606 (Library scan error copy/refresh-error tests),
+all unmerged, so they change no status here (superseding the #597
+paragraph's open-PR sentence). A merge alone is not owner acceptance.
+PR #597 (`6aebb3a3b28875a0ec825aec88136d1620e02d0c`, merged 2026-12-18
+21:19 BRT; final head `e83162a9`) makes `scan-console` a default feature
+of the desktop build (`default = ["scan-console"]` in
+`apps/desktop/src-tauri/Cargo.toml`), so the scanner host/worker behind
+the always-registered Library scan commands now ship in standard builds
+instead of answering with the feature-disabled envelope; `analysis-jobs`,
+`plugin-inventory` and `media-playback` remain opt-in features outside
+the default set (boundary tests switch from `default = []` assertions to
+not-default assertions and add a desktop-boundary test pinning the
+default composition, handler registration and capabilities). No docs,
+migration, schema or client change; the packaging-smoke harness now
+seeds a custom workflow stage and requires it (by `customStageId`) to
+survive reinstall/relaunch, and default-mode relaunch no longer requires
+the whole database to stay byte-identical (scanner sessions legitimately
+change operational rows; both uninstalls still require byte preservation
+and the `-AnalysisJobs` immutable snapshot/payload/source checks remain).
+Checks 15/15 green, no closing references. The PR claims no DS-10 finding
+closure, so the C28 recount at `7b2ed0d8` (CLOSED 17/19, PARTIAL 13/16,
+OPEN none) is unchanged. No phase label changed: Phase 2 remains
+`accepted` (default-build scanner activation alters neither the
+2026-09-14 acceptance nor P2-08 Partial), Phase 6 remains
+`working-ahead` with no acceptance recorded, Phase 3 remains `accepted`
+with backlog (FLP analysis stays behind opt-in `analysis-jobs`), and no
+other phase changed. `ARCHITECTURE.md` on main still describes the hidden
+feature-only runner (C29). Open PRs at verification (2026-12-18 ~21:37
+BRT) are #598 (stage FLP parser beside app executables), #599 (remove
+Google Drive virtual-drive add action), #600 (decouple analysis-jobs from
+packaging-smoke), #601 (DS-10 re-audit against `7750d332`), #602 (plan
+RM-5 guided setup), #603 (show scanning availability in preference scan
+roots) and #604 (Board stage/progress editors on card), all unmerged, so
+they change no status here (superseding the #596 paragraph's only-open-PR
+sentence). A merge alone is not owner acceptance.
+PR #596 (`7750d33219c99b912e9429e963b25ce1b4619355`, merged 2026-12-18
+19:57 BRT; final head `3e3d511a`) is a Phase 6 Preferences/scan-root
+capability-truthfulness fix (application code/tests and two Windows
+Foundation CI steps; no docs/migration/schema change and no
+feature-default or scan-authority change): the native health response and
+typed platform contract now expose `mediaPlaybackAvailable` (an older host
+response without the field is treated as unknown), and Preferences disables
+each scan root's audio-permission switch with the explanation associated
+via `aria-describedby` when playback is unavailable in the current build,
+keeping the stored grant and the scan-enabled setting independent; when
+availability cannot be checked the switch stays disabled with a retry that
+does not change the saved grant. Windows Foundation CI now runs
+`health_command_matches_the_client_envelope` with and without the
+`media-playback` feature. Checks 15/15 green, no closing references, issue #399
+remains open. The PR claims no DS-10 finding closure, so the C28
+recount at `7b2ed0d8` (CLOSED 17/19, PARTIAL 13/16, OPEN none) is unchanged
+and no document on main is left describing the old always-usable switch
+(no new C-item); screenshots were not captured and manual visual/
+accessibility verification remains outstanding per the PR body. Phase 6
+remains `working-ahead` with no acceptance recorded, and no other phase
+status changed. The only open PR at verification is PR #597 (scan-console
+activation in the default desktop build, head `e83162a9`, checks 15/15
+green), unmerged, so it changes no status here (superseding the #595
+paragraph's no-open-PRs sentence). A merge alone is not owner acceptance.
+PR #595 (`7b2ed0d870d1cf9d7c6cbd25c27361340513bbc9`, merged 2026-12-18
+17:04 BRT with Gui go; final head `ba2ff7e8`) is Phase 6 DS-10
+accessibility implementation (A11Y-01 and A11Y-03 closures plus A11Y-16
+contrast-coverage extension; application code/tests only, no
+docs/migration): Board field/tag saves capture focus before editors
+disable and restore in `finally` (A11Y-01 Board residual fixed in code,
+with load-more buttons switched to `aria-disabled` focus retention);
+the three remaining conditional alerts (Library refresh-error, checklist
+addError, Board tagError) now live in always-mounted status/alert regions
+(A11Y-03 source-closed; caveat: no dedicated transition tests for the
+Library refresh-error and tagError instances, so closure rests on
+unconditional JSX plus existing persistent-alert tests); contrast policy
+test extended with documented exemptions (A11Y-16 coverage subpart).
+Checks 15/15 green, no closing references, issue #399 remains open by
+design. Recount at `7b2ed0d8`: CLOSED 17/19, PARTIAL 13/16, OPEN none
+(C28; supersedes the C26 count as the live reading - C26 stands as the
+dated `686ea7e0` record, and the A11Y-01 scoping swing is resolved by the
+code fix, not by scoping). A11Y-13 remains partial (search-border
+declaration still not linked to the locked tokens) and A11Y-16 remains
+partial for its rendered-pass subpart; rendered axe, NVDA, forced-colors
+and installed traces remain outstanding per the PR body (NVDA deferral
+unchanged), so the DS-10 release bar stays open, Phase 6 remains
+`working-ahead` with no acceptance recorded, and no other phase status
+changed. No open PRs at verification (superseding the #594 paragraph's
+open-PR sentence). A merge alone is not owner acceptance.
+PR #594 (`0c50de39a922b1690086463d2275e015f4d9fbc5`, merged 2026-12-18
+16:23 BRT; final head `43093301`) is the Phase 5 notes slice 4 FTS
+implementation: migration 030 adds a content-storing FTS5 index
+(`project_note_fts`, unicode61, backfilled from current-note plain text
+with insert/update/delete triggers and a singleton search revision), and
+Board/Library gain a local Search notes filter over the current saved
+note title/visible text inside the Active or Archive view, composing with
+existing filters. 25 files (storage, desktop commands, client,
+DATA_MODEL/ROADMAP docs); checks 15/15 green, no closing references,
+issue #399 remains open. With #594 merged, all four pulled-in RM-10 notes
+items are now on main (#567 journal deletion migration 025, #566 revision
+history 026, #574 rich formatting 028, #594 FTS 030); the #592
+implementation-plan document still says preparatory/no implementation
+delivered (C27). No Phase 5 checkpoint acceptance or owner acceptance is
+recorded (the merge adds no docs/review acceptance document), so Phase 5
+remains `working-ahead` under the RM-10 hold pending an explicit owner
+acceptance decision; Phase 4 remains `not started` (030 adds no logical
+project table). This supersedes the later-re-verification annotation
+below that recorded PR #594 as OPEN. The only open PR at verification is
+PR #595 (DS-10 accessibility partials for focus/announcements, rebasing onto
+this main, head `e8e78f6b`); unmerged, so Phase 6 remains `working-ahead`
+and the C26 recount is unchanged. A merge alone is not owner acceptance.
+PR #591 (`686ea7e07c79199efe1902a96b38ca1641ddcdc6`, merged 2026-12-18
+14:48 BRT; final head `01d7b89c`) adds reversible project Archive views in
+Board and Library and migration 029. Archive scope is applied before counts
+and pagination; restoring preserves manual project state. The owner approved
+visuals and merge at 14:16 BRT (per owner direction); that is not phase
+acceptance. Final-head checks passed 15/15 and closing references are empty;
+issue #399 remains open. The PR body still says desktop/narrow captures pending and
+retains pre-merge checklist wording; do not infer additional installed evidence
+from that text. Notes FTS remains a plan (#592), requiring its archive/ledger
+recheck before implementation. Phase 5 and Phase 6 remain `working-ahead`,
+Phase 4 remains `not started` (029 is archive state, not a logical project
+spine), and Releases (Phase 9) remains `blocked`. No phase label changed.
+At that verification there were no open PRs (PR #594 opened later; see the
+re-verification note below).
+
+Later re-verification the same day (2026-12-18) against the same
+`686ea7e0` main adds two annotations and changes no phase status: PR #594
+(`Search current project notes on Board and Library`, head `43093301` on
+`feat/project-note-search`) is OPEN not merged, so the notes FTS slice
+remains unlanded on main (highest migration is 029; #592 proposes a future
+migration 030) and Phase 5 remains `working-ahead` with acceptance held
+under RM-10; and the DS-10 source/test recount at `686ea7e0` is CLOSED
+02/04/05/06/07/08/09/10/11/12/14/15/17/18/19 (15/19), PARTIAL 01/03/13/16,
+OPEN none - the owner's 16/3 audit count holds only if A11Y-01 is scoped to
+its enumerated surfaces excluding the Board card fields/tags focus-restore
+residual, a scoping choice left to the owner (C26). Gate blockers 01/03/16
+remain partial and 08/09/15/17 are source-closed (superseding the earlier
+"all seven gate blockers remain not closed" wording at source/test level
+only); rendered/installed evidence on the current head remains pending for
+every finding (#576 bundle pinned to `2076cef3`), so the DS-10 release bar
+stays open and Phase 6 remains `working-ahead` with no acceptance recorded.
+
+At the preceding verification, PR #592 (`d65ef2e8024a7cc6faeedf2b397ee3e3374df5b7`, merged 2026-12-18
+14:09 BRT; final head `1ab9146f`) adds a preparatory Phase 5 current-note
+FTS5 search plan, including a proposed migration 030, recovery, active/archive
+scope and future validation. It delivers no implementation or migration; it
+requires rechecking the final merged #591 archive code and migration ledger
+before implementation. At that verification #591 was open at head `4ef215d0`,
+newer than the `7915c18b` diff examined by the plan; it has since merged as
+recorded above. All 15 final-head checks passed; #592
+has no closing issue references and #399 remains open. The owner authorized
+the merge, not Phase 5 acceptance. Notes search remains pending and Phase 5
+remains `working-ahead`; dependent Phase 6 remains `working-ahead` and
+Releases (Phase 9) remains `blocked`. No phase label changed.
+
+At the previous verification, PR #593 (`0615ea5be8b25d1e6030380ae751035e858a3a90`, merged 2026-12-18
+13:35 BRT; final head `90fa3efa`) distinguishes scan-root enabled-switch and
+audio-playback permission-switch error messages and tests both failures and
+unchanged checkbox state. It is client text/tests only; it does not establish
+which switch caused the original report. All 15 final-head checks passed, no
+issue-closing references were present, and #399 remains open. This improvement
+does not close DS-10 or establish owner acceptance: Phase 6 remains
+`working-ahead`, Phase 5 remains `working-ahead`, and Releases (Phase 9)
+remained `blocked`. No phase label changed. At that verification PRs #591
+and #592 were open; #592 has since merged as recorded above.
+
+At the preceding verification, three Phase 6 working-ahead changes had landed:
+
+- PR #585 (`dbcc3c168c8e890aa23fb9d7fa38311e3ad1388c`, 2026-12-18
+  11:39 BRT; final head `370b9e2e`) scopes Board disclosure targets and
+  preserves the timeline trigger, focus and announcement regions; tests cover
+  aliases, lazy reads, reopening, paging and retry. Board A11Y-15 and timeline
+  A11Y-03 still need rendered and installed accessibility evidence.
+- PR #583 (`6bedb7afb091aef6aae2f5bf003f87ecbe46447c`, 2026-12-18
+  12:10 BRT; final head `e44a7dee`) improves Library project action focus,
+  availability reasons, status/error announcements and disclosure targets,
+  with component and host tests. Rendered and installed accessibility
+  evidence remains outstanding; the sample-check reason combines two
+  prerequisites.
+- PR #589 (`d18c6b04c2dd11f6f9476eed9c83d74bfab61225`, 2026-12-18
+  12:47 BRT; final head `21c8ca0c`) corrects responsive Library grid areas
+  for narrow filenames. Mobile and desktop visual verification remains open;
+  desktop album/genre filter crowding is deferred.
+
+Each PR has 15/15 final-head checks passing and no closing issue references;
+issue #399 remains open. These are code/test or CSS changes, with no roadmap or
+review-doc updates. The #561 DS-10 audit remains an earlier snapshot; none of
+these PRs claims DS-10 closure. Phase 6 remains `working-ahead`; Phase 5 remains
+`working-ahead` with checkpoint acceptance held, and Releases (current Phase 9)
+remains `blocked` by its prerequisites. No owner phase acceptance or label
+change was recorded. At that verification only PR #591 (Archive) was open;
+the current open PRs are recorded above.
+PR #590 is Phase 6 DS-10 accessibility implementation (A11Y-19 and the
+pagination-notice portion of A11Y-03; application code/tests only; three
+Library client files, no docs/migration/storage/privacy/security/visual
+change): it consumes `pendingPageFocus` on any terminal
+(`pageState.kind !== "loading"`) page commit and attaches
+`listHeadingReference` to empty, no-match and error headings as well as
+populated results while respecting later user interaction; includes the page
+number in empty-page announcements; keeps the `paginationNotice` polite
+`role="status"` `aria-atomic="true"` region mounted (visually hidden when null)
+before snapshot restarts; and marks `pageAnnouncement`, `scanNotice` and
+`scanAlert` with `aria-atomic="true"` and separate classes. Tests cover
+keyboard paging, empty and failed pages, later refresh without stealing focus,
+and the persistent snapshot notice. Merged
+`758d6b2f605a230d9005d76a570727868f9fd6ed` on 2026-12-18 11:13 BRT (final head
+`f2a458fd`), checks 15/15 green, closes no issue; no comments or reviews
+recorded. No docs changed, so #561 re-audit/guide still show A11Y-19 OPEN and
+A11Y-03 OPEN (C25); rendered keyboard, forced-colors and NVDA/installed-app
+evidence remains outstanding and wider A11Y-03 surfaces remain; none of the
+seven DS-10 gate blockers is recorded closed, no DS-10 closure, owner
+acceptance or phase label change (Phase 6 remains `working-ahead`).
+PR #588 is Phase 3 PP-4 Plugin Explorer Slice 7 docs-only closure
+(`ARCHITECTURE.md` and `docs/review/plugin-explorer-mvp/README.md`; no product
+code, migration, ADR status or ROADMAP gate change): it documents the
+`fruitboard-plugin-inventory` crate, default-disabled `plugin-inventory` Tauri
+commands, migration 027 complete-refresh atomicity, path-free renderer
+projections and separation from saved plugin references in `ARCHITECTURE.md`,
+and records synthetic installed-device qualification from unchanged Slice 6
+baseline `8634b1409bc5deea871b158a5e6dd85eac1e89de` (fresh
+`com.fruitboard.pp4review.slice7` profile at schema 28, synthetic
+VST3/VST2/CLAP placeholders and storage-helper complete refresh without
+invoking the app's `Refresh inventory` action on real folders/registry/
+`CLAP_PATH`). Merged `1839a9295727c9ad045df1ba0110e2b0a4ae1b6e` on 2026-12-18
+10:24 BRT (final head `31f857bf`), checks 15/15 green, closes no issue; comment
+on pre-final head `0a858053` confirmed missing accessibility-tree evidence was
+qualified. Open limits in the closure record: missing
+`synthetic-ui-accessibility-tree.txt` capture leaves installed
+renderer/accessibility-tree path-freeness PARTIAL, 200% forced WebView2 scale
+has right-edge clipping (PARTIAL), installed axe reports zero violations with
+1 incomplete `color-contrast` result covering eight nodes (PARTIAL), actual
+pre-feature binary downgrade was NOT RUN, and performance qualification remains
+NOT RUN (Phase 3 item 9); saved plugin references and installed inventory
+remain separate models with alias merging and saved-reference identity
+undecided, and the doc explicitly marks no ROADMAP phase gate complete. No
+owner acceptance recorded; Phase 3 remains `accepted` with backlog (PP-4
+slices 1-7 merged with Slice 7 open limits and other Phase 3 backlog items
+open), Phase 4 remains `not started`, and no phase label changed.
+PR #587 is Phase 6 DS-10 accessibility implementation (Library scan feedback
+and disabled scan-control reasons; application code/tests only; three Library
+client files, no docs/migration/storage/privacy/security change): it keeps
+separate atomic polite (`scanNotice`) and urgent (`scanAlert`) scan
+announcement regions mounted and announces root-specific scan state transitions
+without announcing counter updates (clearing on root change and announcing
+stopped runtime or scan-status errors once), and associates disabled
+scan/retry/cancel controls in the selected-root scan bar and scan status card
+with visible `disabledReason` explanations via `aria-describedby` (`useId`);
+tests cover transitions, repeated actions, root switching, counter updates,
+stopped workers, status errors and disabled reasons. Merged
+`a35cfb4f378c59c16d8219c4c3e0697f08611ba6` on 2026-12-18 09:56 BRT (final head
+`0a026056`), checks 15/15 green, closes no issue (related to #399, still open);
+no comments or reviews recorded. No docs changed, so #561 re-audit/guide still
+show A11Y-03 OPEN, A11Y-05 OPEN and A11Y-08 PARTIAL (C24); rendered axe,
+keyboard/focus traces, installed WebView2/NVDA speech, forced-colors and
+reduced-motion evidence remain outstanding and other A11Y-03/A11Y-08 surfaces
+remain; none of the seven DS-10 gate blockers is recorded closed, no DS-10
+closure, owner acceptance or phase label change (Phase 6 remains
+`working-ahead`).
+PR #586 is Phase 6 DS-10 tests-only regression coverage (A11Y-13, A11Y-14,
+A11Y-16; application tests only; two test files, no production/CSS/docs/
+migration/security/privacy change): it adds alias-aware color-token resolution
+and contrast assertions for stage colors on dark planes plus primary/secondary
+key fills, search and focus colors bound to current desktop CSS declarations,
+and adds reduced-motion CSS assertions plus Library scan queued/running/cancel
+tests with simulated `matchMedia` preference changes. Merged
+`4be19fe8e852589a3bb19313eddc2f0cb912d654` on 2026-12-18 08:29 BRT (final head
+`6160c63c`), checks 15/15 green, closes no issue (related to #399, still
+open); no comments or reviews recorded. No docs changed, so #561 re-audit/guide
+still show A11Y-13 PARTIAL, A11Y-14 OPEN and A11Y-16 OPEN (C23); token and
+jsdom tests are not rendered contrast or motion evidence and no finding is
+claimed closed; focus-ring geometry, routed states, installed reduced-motion,
+rendered contrast, axe with contrast/incomplete classification, forced colors,
+keyboard traces and NVDA remain outstanding; none of the seven DS-10 gate
+blockers is recorded closed, no DS-10 closure, owner acceptance or phase label
+change (Phase 6 remains `working-ahead`).
+PR #584 is Phase 6 DS-10 accessibility implementation (partial A11Y-15 Export
+picker slice; application code/tests only; two export client files, no docs/
+migration/security/privacy change): it omits `aria-controls` on the manual
+export picker trigger while the picker is absent and uses stable
+instance-specific IDs via `useId` for the picker, candidate select and manual
+section heading, so the trigger describes its current expanded state and
+points to an existing unique target; tests cover closed, open and reopened
+states, two simultaneous instances, keyboard focus, lazy candidate reads and
+preserved selection/association behavior. Merged
+`0b42c5d51ec4b8b84cdfcb3aedddf78b820a3db2` on 2026-12-18 07:45 BRT (final head
+`fc97a201`), checks 15/15 green, closes no issue (related to #399, still
+open); no comments or reviews recorded. No docs changed, so #561 re-audit/guide
+still show A11Y-15 OPEN (C22); other A11Y-15 surfaces remain and unrelated
+whole-panel IDs may still collide when multiple entire panels mount;
+rendered/installed accessibility evidence remains outstanding; none of the
+seven DS-10 gate blockers is recorded closed, no DS-10 closure, owner
+acceptance or phase label change (Phase 6 remains `working-ahead`).
+PR #581 is Phase 6 DS-10 accessibility implementation (preference and
+scan-root actions, DS-10 slice 2 per PR body; A11Y-01, A11Y-03, A11Y-18;
+application code/tests only; four app client files, no docs/migration/privacy/
+security change): it keeps separate atomic polite status and urgent alert
+regions mounted for preference and scan-root actions including working and
+success messages and across load transitions, restores focus after preference
+saves and root toggles unless later interaction cancels the request, keeps both
+add-folder action names stable (local add folder and experimental virtual
+drive) while putting the working action in persistent status, and adds focused
+regression cases including delayed toggle outcomes, failed toggle preserving
+later focus, and stable names for both add actions. Merged
+`dcecda22fdebda461a4f10aaeba875425107c9a8` on 2026-12-18 05:19 BRT (final head
+`170e1431`), checks 15/15 green, closes no issue (related to #399, still open);
+no comments or reviews recorded. No docs changed, so #561 re-audit/guide still
+show A11Y-01 PARTIAL, A11Y-03 OPEN and A11Y-18 OPEN (C21);
+rendered/installed verification remains pending and the PR body records NVDA
+as deferred by the owner; A11Y-01/A11Y-03 remain gate blockers (other areas
+remain) and A11Y-18 is not a gate blocker; none of the seven DS-10 gate
+blockers is recorded closed, no DS-10 closure, owner acceptance or phase label
+change (Phase 6 remains `working-ahead`).
+PR #582 is Phase 6 DS-10 accessibility implementation (Plugin Explorer portion
+of A11Y-03 and A11Y-15, DS-10 slice 7; application code/tests only; two
+Library client files, no docs/migration/privacy/security change): it keeps the
+hidden Explorer body and plugin-match containers mounted while mounting their
+contents only when open, scopes disclosure and nested detail IDs per React
+instance and plugin group via `useId`, and preserves/transfers the legacy
+`plugin-explorer-title` navigation focus hook while keeping instance labels
+unique; it keeps one persistent polite status region mounted in the Explorer,
+announcing loading, updated, limited, unavailable and read-failure outcomes
+without repeating an error in another live region; tests cover simultaneous
+instances and aliases, unique stable disclosure targets, collapse/reopen
+without eager detail reads, refresh status transitions and focus-hook
+transfer, preserving #577 installed inventory behavior. Merged
+`b9c38076a8348832669ad29b3dc69b4bc25ad7fd` on 2026-12-18 04:53 BRT (final head
+`06fd787a`), checks 15/15 green, closes no issue (related to #399, still
+open); no comments or reviews recorded. No docs changed, so #561 re-audit/guide
+still show A11Y-03 OPEN and A11Y-15 OPEN (C20); rendered/installed verification
+remains outstanding and the PR body records NVDA as deferred by the owner and
+not a blocker; other A11Y-03/A11Y-15 surfaces (Project Details, Board panels,
+Export picker, Timeline) remain; none of the seven DS-10 gate blockers is
+recorded closed, no DS-10 closure, owner acceptance or phase label change
+(Phase 6 remains `working-ahead`).
+PR #580 is Phase 6 DS-10 accessibility implementation (Board feedback/focus;
+application code/tests only; five Board client files, no docs/migration/storage/
+security/privacy change): it announces and focuses the stage-deletion warning
+with an id, status live region and `aria-describedby` on the replacement select
+and delete confirm, and associates the only-stage reason with the disabled
+delete control; restores focus after Board progress saves (heading fallback);
+adds a persistent polite filter-results status separate from write feedback
+that announces settled results including repeated identical counts, no matches,
+listed scope and clearing without moving focus while typing; keeps polite
+status and urgent alert regions mounted for Board settings, note, journal and
+checklist feedback; and uses one current checklist action error so an earlier
+edit failure cannot hide a later add/complete/delete failure. Merged
+`c738a0199405393aebefafd111aea9f4c5011ffa` on 2026-12-18 04:25 BRT (final head
+`2d8bc34d`), checks 15/15 green, closes no issue (related to #399, still open);
+no comments or reviews recorded. No docs changed, so #561 re-audit/guide still
+show the earlier A11Y-01 PARTIAL, A11Y-03 OPEN, A11Y-08 PARTIAL, A11Y-09 OPEN
+and A11Y-17 OPEN snapshot (C19); rendered/installed verification remains
+pending and the PR body records NVDA as deferred by the owner and not a
+blocker; none of the seven DS-10 gate blockers is recorded closed (Board
+portions of A11Y-01/03/08/09/17 improved in code/tests, while other
+A11Y-01/03/08 areas remain), no DS-10 closure, owner acceptance or phase label
+change (Phase 6 remains `working-ahead`).
+PR #579 is Phase 6 DS-10 accessibility implementation (application code/tests
+only; 16 client files, no docs, migration, storage, privacy or FLP fixture
+change): it removes repeated named `<section aria-label>` landmarks from
+expanded Project Detail subsections (`ProjectChannels`, `ProjectSamples`,
+`ProjectPlugins`, `SavedPatterns`, `SavedMixerInserts`,
+`SavedAutomationCounts`, `SavedNoteSequence`) while retaining visible headings
+and adding contextual note-record headings; adds a dedicated
+`labelInName.test.tsx` SavedNoteSequence regression covering the first batch
+("show next 64 notes"), short final batch ("show next 2 notes") and collapse
+("show fewer notes") under the axe `label-content-name-mismatch` rule; and
+improves the Detail header portions of A11Y-01/A11Y-03: pending open/stage
+actions remain focusable via `aria-disabled` with duplicate activation
+suppressed, persistent polite status and alert regions stay mounted, stage
+pending/error state is held at project-page scope across location changes,
+late open results are discarded after a location switch, and focus moves to
+the header after a terminal stage advance when focus would otherwise be lost.
+Merged `de96d48ebcd4d871fe9754aac763a39462ba063c` on 2026-12-18 03:52 BRT
+(final head `3bddae63`), checks 15/15 green, closes no issue (related to #399,
+still open); no comments or reviews recorded. No docs changed, so #561
+re-audit/guide still show A11Y-10 OPEN, the A11Y-07 dedicated labelInName
+fixture pending, and the earlier A11Y-01/A11Y-03 Detail snapshot (C18);
+A11Y-07/A11Y-10 are not gate blockers; A11Y-01 remains PARTIAL and A11Y-03
+OPEN among the seven DS-10 gate blockers, which all remain not closed.
+Rendered/installed verification remains outstanding and the PR body records
+NVDA verification as deferred by the owner and not a blocker; no DS-10 gate
+closure, owner acceptance or phase label change (Phase 6 remains
+`working-ahead`).
+At the previous verification, PRs #583, #585, #589 and #591 were open;
+PRs #583, #585 and #589 have since merged as recorded above. No PRs above change
+any phase label.
+PR #577 is Phase 3 PP-4 Slice 6 implementation (application code/tests/styles
+only; client Library/Plugins inventory view plus strict decoding, native
+adapter/fake and component/accessibility tests; no migration and no docs/ADR
+update, which the PR body defers to slice 7). Merged
+`8634b1409bc5deea871b158a5e6dd85eac1e89de` on 2026-12-18 01:16 BRT (final head
+`03b4e39d`), checks 15/15 green, closes no issue (related to #399, still
+open); no comments or reviews recorded. It adds an explicitly refreshed
+device-local plugin inventory alongside saved plugin references in the
+existing Plugins view: source disclosure, refresh/cancel, fixed filters,
+bounded artifact/class paging, native-picker folder management, inline clear
+confirmation and inert untrusted display text; inventory stays independent of
+saved references (no matching or aliasing). Installed-device rendered evidence
+at desktop, narrow and 200% text sizes, visual/keyboard/contrast/forced-colors/
+reduced-motion and performance qualification, plus docs/ADR updates remain
+pending and owned by slice 7; no DS-10 closure, owner acceptance or phase label
+change (Phase 3 remains `accepted` with backlog, PP-4 slices 1-6 merged and
+slice 7 pending at that baseline; Slice 7 docs closure later merged via #588).
+The merged PR body still carries draft/pending-check/
+known-limitation wording from its draft state; live GitHub shows 15/15 checks
+green and merged state.
+PR #578 is Phase 6 A11Y-11 implementation (application code and component
+tests only; four client app files, no docs, migration, data or UI styling
+change): it focuses the explanatory heading when a startup preference error or
+fatal application error appears, so keyboard users start at the heading and
+can proceed through the recovery actions. `SafeApplicationError` and the
+`StartupRouter` error view attach refs to their `tabIndex={-1}` headings and
+focus them on entry (`StartupRouter` on `state.kind === "error"`, including a
+repeated startup failure) without stealing focus on unrelated rerenders; tests
+cover heading focus, safe alert text without private diagnostics, startup Tab
+order retry then Home, the fatal action, repeated entry and refocus. Merged
+`7d3e06238e76a32a810cc46719e3cb1f0d4f64a4` on 2026-12-18 00:33 BRT (final head
+`f6a00032`), checks 15/15 green, closes no issue (part of #399, still open).
+Rendered keyboard/axe and installed evidence for startup/fatal error states
+remain pending and the PR records NVDA proof as deferred by the owner; no docs
+were updated, so #561 re-audit/guide still list A11Y-11 OPEN (C17). A11Y-11 is
+not one of the seven DS-10 gate blockers; no DS-10 gate closure, Phase 6
+acceptance or phase label change is recorded.
+PR #576 is docs-only: [DS-10 installed-app evidence](ds10-installed-evidence-20261217.md)
+records rendered axe, keyboard/focus, forced-colors, reduced-motion and
+screenshots for Library, Board and Project Detail at desktop and narrow sizes.
+The installed build was `2076cef3` (#575), before #573 changed Board/Library;
+it does not verify the newer UI. Axe reported zero violations in sampled
+states but incomplete contrast nodes remain; manual contrast, NVDA (not
+installed), other routes/states, widths and text scaling remain outstanding.
+The report fixes no findings, changes no #561 source/test classifications and
+does not close the DS-10 gate or record owner acceptance. Phase 5 and Phase 6
+remain `working-ahead`, Releases (current Phase 9) remains `blocked`, and no
+phase label changed. Raw evidence remains on the separately linked evidence
+branch.
+PR #573 is Phase 5 checkpoint gap #4 implementation (application code/tests
+plus one checkpoint-doc annotation; no migration): it adds expanded full-store
+Board and Library filtering in the native store before applying lane/page
+limits - rating, priority, disposition, query expressions, selectable all/any
+tag matching, Board filter preservation across in-app navigation, and Library
+saved project creation-date ranges and creation-date sorting alongside existing
+name/modification/folder/size sorts. Board reads filter before the 100-card
+per-lane limit and return a full-store `matchedProjects` count plus filtered
+per-stage counts; Library reads filter before paging. Release/album and genre
+storage and allocation do not yet exist, so the filter contract accepts those
+dimensions (`albums`/`albumMode`/`genres`/`genreMode`) but their controls
+remain disabled and selected values cannot match until real data is available
+(no parallel model invented). Library creation date is the saved FL Studio
+local project date when extracted (projects without one do not match a date
+range; unknown dates sort first in oldest-first order); Library stage
+filtering accepts a stage ID and query expressions can use `stage:name`.
+Dots audit comment 7820148721 findings were fixed in `cf134863`: shared
+Unicode-aware SQLite matching (`fb_search_path`/`fb_file_name`, later plus
+registered `fb_lower` for `stage:`) fixes accented-capital Board
+search/name/path/stage queries, and Clear filters remains available after an
+invalid query follows zero results. The later head `bba0431b` added the
+`fb_lower` `stage:` fix, Board/Library copy fixes, lowercase Library filter
+labels and a Library UI control test while keeping Rust Unicode escapes in
+test fixtures at 0 non-ASCII added lines (acknowledging Dots comments
+7820148721/7820973062). Final head `5d0776fe`, checks 15/15 green; closes no
+issue. The +3-line annotation in
+`docs/review/phase5-checkpoint-refresh-20261215.md` records Gui's 2026-12-17
+owner decision that the remaining filter model blocks the checkpoint and is
+not deferred to Phase 9 (the item text describes the checkpoint state; see the
+implementing change for current status). No migration; no visual screenshots
+were captured, and manual visual/accessibility review remains pending. Merge
+alone is not owner acceptance: gap #4 implementation is now merged on main;
+Phase 5 remains `working-ahead` with acceptance held under RM-10 while FTS
+inside notes (slice 4) remains pending; Phase 8 Releases remains `blocked`
+(album/genre storage/data still absent and other blockers open); no phase label
+changed.
+PR #575 is Phase 3 PP-4 Slice 5 implementation (code, tests, CI and workflow;
+no new migration, no docs change, no UI): it adds six typed Tauri commands over
+the device-local plugin inventory storage/Windows adapter -
+`get_plugin_inventory`, `refresh_plugin_inventory`,
+`cancel_plugin_inventory_refresh`, `clear_plugin_inventory`,
+`add_plugin_search_folder` and `remove_plugin_search_folder`. Default builds
+register the commands and return fixed `unavailable` /
+`plugin_inventory_disabled` envelopes without linking the adapter; an explicit
+`plugin-inventory` Cargo feature (default remains `[]`) enables the optional
+dependency, host/worker and command implementation. Strict decoders reject
+unknown fields, paths, registry values, extensions, oversize payloads,
+non-opaque IDs/cursors and wrong schema versions before I/O; one bounded
+refresh worker holds cooperative cancellation, a shared 60-second deadline,
+stale-generation fencing/state-lock publication and releases SQLite during
+filesystem I/O, with native-only path/opened-identity handling and a Rust
+folder picker on a blocking thread. Successful responses contain only opaque
+IDs/cursors, fixed enums/flags, bounded display fields, counts and source
+kinds (no paths, registry values, file identities, raw metadata or raw OS
+errors); six scoped permissions and exact capability entries are added with
+no broad dialog/fs/shell/sql/process/opener renderer capability; fixed
+`plugin_inventory_*` diagnostics and `SafeDiagnostic` redaction for plugin
+folders/sidecars/extensions are added; CI gains feature-enabled
+plugin-inventory tests and warning-denied Clippy inside the existing
+`windows-foundation` job without changing jobs or required-check policy. The #570
+delegated-review follow-ups are addressed: M1 class pages use a 512 KiB
+serialized-item budget to chunk deterministically within the 1 MiB response
+ceiling with a keyset cursor, M2 user-folder paths are canonicalized at
+storage time, and M3 deduplicated-root contract accepts only opened-identity
+or nested-path covered descendants; L4-L7/N8/N9 remain follow-ups. There is no
+new migration (latest stays 028), no Slice 6 Plugin Explorer UI at that
+baseline (Slice 6 later merged in #577), no sync projection change, no alias
+merging or saved-reference linkage, and no issue closed. Final head `79fab437`,
+checks 15/15 green; merge alone is not owner acceptance: Phase 3 remains
+`accepted` with backlog, PP-4 slices 1-5 merged and slices 6-7 were pending at
+that baseline (Slice 6 later merged in #577 leaving slice 7: synthetic
+installed-device qualification and MVP closure), Phase 4 remains `not started`,
+and no phase label changed.
+PR #574 is Phase 5 notes slice 3 implementation (code, storage migration 028,
+desktop bound updates, client UI, tests, CI and docs): it implements rich
+formatting for the main project note body from plan NQ-1 F1, NQ-2 and NQ-3,
+without FTS/search (slice 4), sync or Phase 4 rekey. Migration
+`028_project_note_rich_format.sql` rebuilds `project_note` and
+`project_note_revision` to allow `document_version IN (1, 2)` and v2 bounds
+(plain title <= 200, stored body <= 40,000, derived `plain_text` <= 40,202);
+populated v1 notes are escaped into literal v2 Markdown-subset text with
+visible text/`plain_text`/`updated_at_ms` preserved and one v2 upgrade
+revision, while every v1 snapshot stays untouched; cleared/never-saved notes
+get no upgrade revision; restoring a v1 snapshot converts literally to v2 and
+unchanged restores (including legacy cleared v1) no-op. `board.rs` adds the
+native document-v2 subset/parser and one version-aware `plain_text` routine
+(paragraphs/line breaks, one `##` heading level, same-line bold/italic without
+nesting, flat bulleted/numbered lists; links, bare URLs, images, raw HTML,
+code, quotes, `#`/`###`, checklists, nested lists and underscores stay
+literal; client never writes `plain_text`; formatting-only changes append
+revisions without changing visible text). Client `projectNoteFormat.ts`
+mirrors the subset/escapes/toolbox edits; `ProjectNotePreview.tsx` renders only
+plain React headings, paragraphs, lists, `<strong>` and `<em>` (never anchors,
+images, scripts or raw HTML) for Board draft/conflict/revision previews and
+Project Detail's saved view, with v1 snapshots rendered literally. The Board
+note editor adds a keyboard-accessible formatting toolbar (heading, bold,
+italic, bullet list, numbered list), Ctrl/Cmd+B/I shortcuts, restored
+focus/selection, persistent `aria-atomic` polite status region and a preview
+toggle (`aria-pressed`, `aria-controls` only while open); contracts/adapters
+accept v1/v2 and the 40,000 body bound, and no new desktop command/permission
+was needed. The branch was rebased after #570 so migration 028 follows 027 at
+ledger position 28; the plugin-inventory 027 upgrade test was made positional;
+`DATA_MODEL.md` and `docs/review/project-note/README.md` are updated (README
+retains stale pre-merge "awaiting owner review and merge" wording, C15).
+Installed WebView2/NVDA rendered capture was not run locally; automated
+component, keyboard/focus/live-region and axe tests were added, and history
+comparison/extra formatting/sync remain deferred. Final head `e656647f`, checks
+15/15 green; closes no issue; merge alone is not owner acceptance: Phase 5
+remains `working-ahead` with acceptance held under RM-10 because FTS inside
+notes (slice 4) is the only remaining pulled-in notes item after #574 (third
+of four) lands; no phase label changed.
+PR #572 is Phase 6 implementation (application code and tests only; tokens,
+client CSS, component class changes and tests; no docs, migration, parser,
+notes or storage change): it begins the #569 borderless surface/revised
+action-key treatment while preserving DS-8a identity tokens - adds
+panel/card/tab/action/scrollbar roles, sets the decorative outline/division/
+guide border-width tokens to 0 (focus remains an independent 3px indicator),
+imports `visual-treatment.css` and `navigation-treatment.css` in the desktop
+entry, applies cut-corner borderless controls/planes/fields/navigation,
+restyles action keys (empty-Board manage folders primary, open library
+supporting; Library/startup actions prioritized; scan/retry supporting),
+keeps empty progress cells visible and restores the journal focus outline
+after decorative widths become zero. `navigation-treatment.css` also sets the
+disabled Project reason to wrap (`overflow: visible; overflow-wrap: anywhere;
+text-overflow: clip; white-space: normal`), addressing the desktop truncation
+finding in source pending rendered confirmation; `shellSession.ts` is
+unchanged so the `.app-shell` scroll-history finding remains code-unresolved.
+Dots audit comment 7819148660 findings were fixed in the final code: empty
+Board primary/supporting action priority is explicit, hover does not apply
+while a key is held (pressed face/displacement wins), and selector/action
+tests cover simultaneous hover+press and the Board hierarchy. No screenshots
+were captured; installed Windows WebView2 desktop and narrow populated states,
+long Library names, keyboard focus, forced colors, text scaling and contrast
+remain unverified, the remaining surface/control inventory still needs review
+against #569, and this is not visual or DS-10 sign-off. PR checks were 15/15
+green on final head `8406007d`; closes no issue, and no phase label changed:
+Phase 6 remains `working-ahead` with no checkpoint or acceptance.
+PR #571 is docs-only: it adds `docs/review/phase-8-gate-readiness-20261217.md`
+(325 lines), a read-only audit of the six **Phase 5 checkpoint items and
+Releases preparation (Phase 9, formerly Phase 8)** gate-readiness blockers at
+audit boundary `456306a67b99306435a529762f89d0057b7ece3d` (PR #567; with #542
+the only two merges after the note's old `5980d88c` baseline). It explicitly
+does not evaluate the current Phase 8 Audio Exports gate; future album/release
+and genre filters are not, by themselves, blockers of Audio Exports. Per-blocker
+verdicts at that boundary: (1) Phase 5 acceptance STILL OPEN (RM-10 hold; #567
+only slice 1; #566 was still open then and #566/#570/#574 have since landed
+without owner acceptance, #574 adding rich formatting while FTS remains
+pending); (2) RM-1 status note PARTIALLY MET because the main
+`bc2b3869` copy still had stamp `5980d88c` and pre-#567 Phase 5 text (RM-1
+re-verifications live on the unmerged note branch; this update does not merge
+the note and no Gui go for a note PR exists); (3) one-click Board editing STILL
+OPEN (move/progress behind `<details>`/`<summary>edit project</summary>`);
+(4) accessibility gate blockers STILL OPEN (A11Y-01/08 partial,
+A11Y-03/09/15/16/17 open; no post-re-audit merge closes them); (5) filter-model
+classification STILL OPEN implementation - Gui decided in main chat on
+2026-12-17 17:12 BRT that completing the partial filter model is **BLOCKING
+work**, not deferred to Phase 9, and a Terra thread (`mcp:a7458011`) is
+implementing the expanded Board/Library filter model now in PR #573
+(Board: album/release, genre, rating, priority, disposition, free search,
+AND/OR tags, whole-library filtering; Library: all the same plus project
+creation-date filter and sort options; no implementation was merged at the
+audit boundary, and PR #573 has since merged the implementation recorded above
+without owner acceptance); the report also
+notes the note's "no session persistence" wording was stale because PR #517
+already added session-scoped in-memory Board filter persistence (resets on app
+close/restart); (6) installed-app/GUI evidence STILL OPEN - Gui ordered Luna
+(`mcp:8630f2a8`, running since 2026-12-17 17:17 BRT) to build/install/run the
+app and collect axe/contrast on the real screen, keyboard/focus,
+forced-colors, reduced-motion and NVDA if installed; owner path is collect, not
+accept-or-defer, and evidence later landed via #576, with gaps remaining. Dots scope findings
+7818397094/7818618294 were resolved by correcting the report title/summary and
+the PR title/body to separate the Phase 5 checkpoint/Releases preparation
+(Phase 9) items from the current Phase 8 Audio Exports gate. The PR closes no
+issue, changes no code/tests/migrations, and its final head `b57f523d` had
+15/15 green checks; no phase label changed: Phase 5 remains `working-ahead`,
+Phase 8 Releases (current Phase 9) remains `blocked`, and the current Phase 8
+Audio Exports phase remains `working-ahead`.
+PR #570 is Phase 3 PP-4 Slice 4 implementation (code, storage migration 027,
+tests, CI and `DATA_MODEL.md` docs): it adds device-local installed-plugin
+inventory storage with five strict `plugin_inventory_*` tables and explicit
+indexes in `crates/storage-sqlite/migrations/027_plugin_inventory.sql`;
+complete-only generation-fenced transactional commits; non-authoritative
+outcomes return `NotCommitted` without writing committed
+inventory/presence/generation, with separately fenced outcome history;
+user-folder add/remove and clear/reset semantics (adding a folder advances
+generation in the same transaction, removal deletes its config and derived
+observations, clear/reset preserves configured folders while invalidating
+stale cursors and late refreshes); and bounded path-free read models (100-item
+page cap, limit+1 continuation, format/presence filters before paging,
+serialized page ceiling, generation/shape-bound opaque cursors, indexed
+class-UID lookup, duplicate UID preservation, missing-only-on-authoritative-
+present-root behavior). `DATA_MODEL.md` records the additive tables, sync
+exclusion, complete-only semantics and saved-reference `read_plugin_explorer`
+query-plan audit. It is storage-only and inactive in apps: no desktop command,
+UI, scanner wiring, parser, registry access, binary open/load, sync projection
+or saved-reference linkage; alias merging and saved-reference matching remain
+undecided; closes no issue. Dots audit comment 7813034704 findings were
+addressed in the final merged state: migration 027 now follows landed 025/026
+in the ledger, and user-folder add advances generation with a regression test
+preserving published inventory. Final head `65a417a8`, checks 15/15 green;
+merge alone is not owner acceptance: Phase 3 remains `accepted` with backlog;
+PP-4 slices 1-4 were merged at that baseline, and Slice 5 later merged
+in #575 and Slice 6 in #577 leaving slice 7 (synthetic installed-device
+qualification and MVP closure); Phase 4 remains `not started`, and no phase
+status changed.
+PR #566 is Phase 5 notes slice 2 implementation (code, storage migration 026,
+desktop commands, client UI, tests, CI and docs): it implements project-note
+revision history from plan NQ-7 R1, NQ-8 and NQ-9 - migration
+`026_project_note_revision.sql` adds the STRICT append-only
+`project_note_revision` snapshot table, backfilling each existing populated
+note as revision 1, retained for the life of the owning `project_file` with
+no automatic pruning and cascade on file deletion; storage `board.rs` now
+returns `revision_number`/`document_version` (never-saved revision 0 versus a
+retained clear revision), checks `base_revision`, no-ops identical saves,
+appends every changed save including formatting-only edits and cleared
+snapshots, and adds restore plus cursor-paged history where the 500-row
+ceiling is per read only, never a cap on accessible history (a test restores
+revision 1 beyond the 500 most recent); desktop adds
+`get_project_note_history`/`restore_project_note_revision`, extends
+`set_project_note` with `baseRevision`, adds fixed
+`project_note_revision_conflict`/`unknown_project_note_revision` diagnostics
+and Board permissions/capability entries; Board and Project Detail expose
+dated history/preview/restore-as-new-revision, empty-editor history access
+and stale-draft/stale-restore protection (never silent retry);
+`DATA_MODEL.md`, the Phase 5 plan and `docs/review/project-note/README.md`
+document the semantics. Dots's comments were addressed in the final heads:
+restoring a revision while an unsaved Board draft exists now preserves the
+draft with an explicit keep/discard notice (comment 7810004649, fixed in
+`55edbef5`), and the migration-order finding was closed by rebasing onto #567
+so 025 precedes 026, with an every-prefix upgrade test plus a disposable
+025-to-026 validation (Dots confirmed for `6fa72c8`; the migration job log
+passed in CI); PR #566 checks were 15/15 green. It closes no issue, produced
+no installed WebView2/NVDA capture (jsdom component tests only), and its
+merge alone is not owner acceptance: Phase 5 remains `working-ahead` with
+acceptance held under RM-10; at that baseline rich formatting and FTS inside
+notes remained pending (journal deletion #567 and note revision history #566
+were two of the four pulled-in items), and rich formatting has since landed
+via PR #574 (above), leaving FTS inside notes pending; the merged
+project-note review README still carries stale pre-merge status wording
+(C15).
+PR #569 is docs-only (Phase 6 design specification, with no CSS, component,
+asset or runtime change): it specifies borderless surfaces and a new action
+hierarchy after Gui reviewed Luna's #565 prints on 2026-12-17 at 13:01 BRT
+and directed removing the white lines and redesigning the buttons -
+decorative rules, hatching, joints and button edges are replaced by six dark
+planes and measured gaps (the four shared border-width tokens go to 0 for
+decoration, scrollbar fallback tokens included), one ivory primary next
+action and slate supporting keys with a single cut corner, preserving DS-8a
+colors/drawings, English copy and the dark-only theme, and retaining the
+independent 3px focus indicator with a dark 2px gap; it documents contrast
+calculations, selection/disabled cues and the DS-10 rendered evidence
+required on the separate implementation head, and records a separate narrow
+Library scroll/wrapping check (removing lines cannot recover clipped text).
+It updates only `docs/review/visual-unification-guide/README.md` and
+`docs/design/fruitboard-design-system-reference.md`, closes issue #568, and
+its checks were 15/15 green. Dots's audit (on `3487a0d`) reported no new
+findings preventing review and recalculated the tightest pairs (hover-blue
+text 4.55:1; secondary-key fill outline 3.06:1 on plane 4, avoided on plane 5
+at 2.30:1), without running the app. Implementation, rendered
+contrast/WebView2/NVDA evidence, new Luna captures and Gui's visual
+acceptance of the implemented result remain pending: Phase 6 remains
+`working-ahead` with no checkpoint or acceptance, a merge alone is not owner
+acceptance, and the merged specification still carries pre-merge "proposed
+for Gui's review" status wording (C16), while its "no implementation or
+visual acceptance claimed" substance remains true. The #565 Luna capture
+itself now exists as the specification's Before evidence (capture commit
+`795c15c4`, reviewed by Gui), but the C12 code findings are not fixed by this
+docs-only specification.
+PR #567 is Phase 5 notes slice 1 implementation (code, storage migration 025,
+desktop commands, client UI, tests, CI and docs): it implements journal entry
+deletion/history from plan NQ-10 J3, NQ-11 and NQ-12 - migration
+`025_journal_history.sql` adds nullable `deleted_at_ms` and a
+`(project_file_id, deleted_at_ms, occurred_at_ms, id)` index; storage adds
+delete/restore/purge and older-revision removal with active/deleted sections
+bounded at 500 rows each and exact totals; desktop adds four Board commands
+with strict schemas, permission/capability entries and fixed diagnostics;
+Board shows a separate journal history section with restore, revision history,
+remove-one-older-revision and purge controls using the exact plan prompts,
+two-step inline confirmation/focus return/persistent live region, while
+Project Detail filters deleted entries from the timeline and no journal action
+emits `activity_event` rows; `DATA_MODEL.md` and
+`docs/review/journal/README.md` document the semantics. Dots's concurrency
+finding (comment 7809972100: late restore/remove responses overwriting newer
+state) was addressed in the final head by atomic updates to one latest
+JournalList state, stale-getJournal sequence guarding, same-row pending-action
+gating and a controlled out-of-order regression test; PR #567 checks were
+15/15 green on the final head. It closes no issue and its merge alone is not
+owner acceptance: Phase 5 remains `working-ahead`, acceptance stays held under
+RM-10, and the other pulled-in notes improvements (rich formatting, FTS
+inside notes, note revision history) remained unimplemented on main at that
+baseline; project-note revision history has since landed via PR #566 and rich
+formatting via PR #574 (recorded above), leaving FTS inside notes pending; the
+merged journal review README still carries stale pre-merge status wording
+(C14).
 PR #561 is docs-only: it re-audits all 19 DS-10 accessibility findings at
 source/component-test level against main `1c004cef` (all nine fixing
 PRs #517, #528, #532, #533, #534, #535, #539, #541 and #558 verified merged)
@@ -79,9 +877,10 @@ test), and the Slice 3 registry hint allowlist decision record
 with ADR-010/decisions-record references. No migration is added and the
 adapter remains inactive in the desktop app, storage, commands and UI;
 alias merging and saved-reference linkage remain open; it closes no issue.
-Status-neutral: Phase 3 remains `accepted` with backlog (slices 4-7 remain:
-storage/query indexes, commands/feature gate, UI, synthetic installed-device
-qualification and MVP closure), Phase 4 remains `not
+Status-neutral: Phase 3 remains `accepted` with backlog (slices 4-7 remained
+at that baseline; Slice 4 has since merged in #570, Slice 5 in #575 and Slice
+6 in #577, leaving slice 7: synthetic installed-device qualification and MVP
+closure), Phase 4 remains `not
 started` (plugin inventory is not the project-identity spine), no phase
 status change and a merge alone is not owner acceptance. Dots's audit comment
 7804031157 on an earlier head flagged source resolution starting a separate
@@ -101,12 +900,18 @@ single-line ellipsis for the disabled Project reason and 8px gaps;
 `apps/client/src/app/shellStyles.test.ts` adds computed-style/cascade tests.
 Hairline tokens from #562 are preserved unchanged; no docs, migration, color
 palette or phase status changed. The PR reports local headless Chromium
-measurements only; post-merge Luna capture remains pending. Dots's audit
-comments: the low-height collapse finding was fixed in `43b5bf8a` and
-confirmed resolved; two findings remain unresolved on final head `37470d96` -
-`.app-shell` scroll position is not captured/restored in shellSession history,
-and the desktop disabled Project reason is truncated to "choose a project..."
-against DS-2's no-truncation rule; recorded in C12, not owner accepted. A
+measurements only; the post-merge Luna capture was pending in the PR and was
+later made (capture commit `795c15c4`), reviewed by Gui and made the Before
+evidence for the docs-only #569 specification; implementation began via
+PR #572, whose screenshots/installed/rendered verification remain pending.
+Dots's
+audit comments: the low-height collapse finding was fixed in `43b5bf8a` and
+confirmed resolved; two findings were unresolved on #565 final head `37470d96` -
+`.app-shell` scroll position is not captured/restored in shellSession history
+(still unresolved in code), and the desktop disabled Project reason is
+truncated to "choose a project..." against DS-2's no-truncation rule (PR #572
+later sets it to wrap in source pending rendered confirmation); recorded in
+C12, not owner accepted. A
 merge alone is not owner acceptance.
 PR #560 is docs-only: it syncs `DEVELOPMENT.md` with current main and corrects
 remaining #545-sweep status notes, touching only `DEVELOPMENT.md`, `README.md`,
@@ -134,8 +939,10 @@ removes the white prism drop-shadow filters and white `.board-card`/
 `apps/client/src/app/shellStyles.test.ts` token/no-drop-shadow assertions.
 No color palette, icon artwork, typography, docs, or phase status changed.
 The PR reports local headless-Chromium checks; native Tauri/populated
-Library/Board/Project Detail/Export verification, final comparison with
-PR #558 captures, and the planned Luna capture on merged main remain pending.
+Library/Board/Project Detail/Export verification and final comparison with
+PR #558 captures remain pending; a Luna capture of merged main after #565
+(which includes #562) was later made as #569 Before evidence, but it does not
+supply the populated/native verification described here or close C10.
 Dots's audit comment on PR #562 (2026-12-17T09:33:26Z) flags the Library
 shortcuts' remaining 1.93:1 wall-vs-surface contrast after the light bottom
 outline removal against A11Y-13's 3:1 functional-border rule; merged code
@@ -159,9 +966,10 @@ The plan remains plan-only: no code, migration, dependency, command,
 permission, UI, other existing-doc rewrite or owner-question wording change;
 it closes no issue.
 Phase 5 remains `working-ahead` and acceptance stays on hold under RM-10
-pending implementation (the NQ decisions are delegated plan choices, not owner
-acceptance); no other phase status changed and a merge alone is not owner
-acceptance.
+pending the remaining notes implementation (the NQ decisions are delegated
+plan choices, not owner acceptance; the same-day PR #567 journal-deletion
+slice is recorded above, not owner acceptance); no other phase status changed
+and a merge alone is not owner acceptance.
 PR #559 is a Phase 3 PP-4 implementation PR (code plus prerequisite docs and
 tests): it adds the Slice 1 records
 `docs/adr/010-installed-plugin-inventory-boundary.md`,
@@ -175,7 +983,8 @@ zero package dependencies). No OS adapter, storage schema, native command,
 sync projection, telemetry or UI is activated; candidate plugin binaries are
 never opened, loaded, validated or executed; it closes no issue. It is
 status-neutral: Phase 3 remains `accepted` with backlog (PP-4 slices 3-7
-remained at #559; Slice 3 has since merged in #564, leaving slices 4-7, and
+remained at #559; Slice 3 has since merged in #564, Slice 4 in #570, Slice 5
+in #575 and Slice 6 in #577, leaving slice 7, and
 alias merging/saved-reference linkage stay open), and Phase 4 Project
 Identity & Versions remains `not started` because plugin inventory is not the
 project-identity spine; no Phase 3 exit acceptance is implied and a merge
@@ -235,17 +1044,43 @@ slice-4 specs, PR #544 PP-4 design, and PR #538 RM-6 license record (P0-C
 legal review pending).
 Phase 7 remains `working-ahead` (entry gate accepted 2026-12-15; no exit
 acceptance), Phase 3 remains accepted with backlog (#557 docs-only design,
-PR #559 PP-4 slices 1-2 and PR #564 Slice 3 Windows adapter are
+PR #559 PP-4 slices 1-2, PR #564 Slice 3 Windows adapter, PR #570 Slice 4
+device-local inventory storage and PR #575 Slice 5 native commands/worker are
 status-neutral), Phase 4 remains `not
-started` (#559/#564 plugin inventory is not the project-identity spine), Phase 6
-remains `working-ahead` with no checkpoint (#558, #562 and #565 are code only
-and #561 is docs-only re-audit; not acceptance), and Phase 5 acceptance still waits on the notes implementation
-landing after PR #539's docs-only plan (updated by PR #563 with the NQ-1
-through NQ-13 delegated plan decisions; still plan-only and not owner
-acceptance). PR #560 is a docs-only sync and status-neutral; its "Phase 3
+started` (#559/#564/#570/#575 plugin inventory work is not the
+project-identity spine), Phase 6
+remains `working-ahead` with no checkpoint (#558, #562, #565 and #572 are code
+only - #572 begins the #569 borderless UI/action-key treatment with Dots
+findings addressed in code but no screenshots, installed visual or DS-10
+verification yet; PR #561 is docs-only re-audit and #569 is a docs-only
+borderless-surface design specification; not acceptance; PR #573 adds Board/
+Library filter controls without rendered/installed WebView2 or visual/a11y
+review; not acceptance), and Phase 5
+acceptance still waits on the remaining notes implementation after PR #539's
+docs-only plan (updated by PR #563 with NQ-1 through NQ-13 delegated plan
+decisions), the merged PR #567 journal-deletion slice, PR #566
+note-revision-history slice and PR #574 rich-formatting slice (three of four
+pulled-in items; only FTS inside notes remains pending; no owner acceptance).
+The Phase 5 checkpoint gap #4 filter-model implementation merged via PR #573
+without owner acceptance: full-store Board/Library filters and creation-date
+ranges/sorts are on main, while album/release and genre dimensions remain
+disabled and cannot match until Phase 8 storage/data exists and manual visual/
+accessibility review remains pending.
+PR #571 is a docs-only gate-readiness audit of
+Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase 8),
+status-neutral: at audit boundary `456306a6` the six blockers remain
+open/partial (#566, #570 and #574 have since landed but do not supply owner
+acceptance, and #574 leaves only FTS inside notes pending for the notes work), the report records Gui's 2026-12-17 17:12 BRT classification of
+the partial filter model as blocking work (implementation later merged via
+PR #573, recorded above, without owner acceptance) and the 17:17 BRT order for
+Luna (`mcp:8630f2a8`) to collect
+DS-10 installed-app evidence (reported on main via #576, with gaps remaining), and it does not evaluate the
+current Phase 8 Audio Exports gate; Releases preparation (Phase 9) remains
+`blocked`. PR #560 is a docs-only sync and status-neutral; its "Phase 3
 FLP Intelligence active" status wording is recorded in C11, not a status
 change.
-Live GitHub merged-PR and issue state was checked with `gh` on the same date.
+Live GitHub merged-PR and issue state was checked with `gh` on the same date,
+including the merged PR #573 (`db9aece1`) and issue #399 still open.
 
 Prepared for RM-1 in
 [owner-open-questions-20261215.md](owner-open-questions-20261215.md), which asks
@@ -305,17 +1140,17 @@ label after `->`; no phase status changed.
 | -------------------------------------------- | ------ | ----------------------------------------------- | --------- | ------------------ | --------------- |
 | 0 Product & Architecture | `complete` | #6, #7, #8, #9, #19; epic #1 closed | `docs/PHASE_0_REVIEW.md` (2026-09-04) | None | Closed; Phase 1 followed |
 | 1 Application Foundation | `complete` | #20-#26, #29; #30-#31 follow-ups; epic #10 closed | `docs/PHASE_1_REVIEW.md` (2026-09-06) | None | Closed; Phase 2 followed |
-| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc) | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
-| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc); #559 (PP-4 slices 1-2: ADR-010/decisions records + pure inventory policy crate); #564 (PP-4 slice-3 Windows read-only source adapter code/tests/CI/docs) | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate merged #559 (`c2e6307c`, 2026-12-17 07:19 BRT; adds ADR-010, plugin-explorer MVP decisions record, ADR index row, and `fruitboard-plugin-inventory` crate with fixed vocabulary/budgets/ports/metadata-only traversal/JSON5 moduleinfo parser/normalization/tests; no OS adapter, storage schema, native command, sync, telemetry or UI; binaries never opened/loaded/validated/executed; closes no issue; alias merging/saved-reference linkage still open; Phase 3 remains accepted with backlog; Phase 4 remains not started; no phase status change); PP-4 Slice 3 Windows read-only source adapter merged #564 (`b7a0ebc3`, 2026-12-17 12:41 BRT; Windows Known Folder/registry/`CLAP_PATH`/handle-relative source adapter behind Slice 2 injected ports, read-only allowlisted registry views and `%FLPath%` verification, fixed sidecar reads and reparse/recall refusal, never opens candidate plugin binaries for content, non-Windows unavailable adapter; tests/policy checks, target-gated `windows-sys` features, `Cargo.lock`, rust-portable CI + DEVELOPMENT row 570, Slice 3 registry allowlist record and ADR-010/decisions references; no migration; adapter inactive in desktop app/storage/commands/UI; closes no issue; alias merging/saved-reference linkage open; Dots deadline/cancellation comment addressed in final code; Phase 3 remains accepted with backlog, slices 4-7 pending; Phase 4 remains not started; no phase status change) | Phase 3 backlog slices open (PP-3 slice-6 D3 GUI-expectation equivalence open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected; PP-4 implementation partial: slices 2-3 merged (policy crate + Windows read-only source adapter; no migration; adapter inactive in app/storage/commands/UI), slices 4-7 pending (storage/query indexes, commands/feature gate, UI, installed-device qualification/MVP closure), alias merging/saved-reference linkage open); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (default features opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 open; budget list owner-flagged incomplete | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
-| 4 Project Identity & Versions | `not started` | None; no phase issues/PRs; no logical `project` table in migrations 001-024 | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559/#564 plugin-inventory slices 2-3 are Phase 3 PP-4 work, not the Phase 4 project-identity spine (no #564 migration); RM-1 next-milestone choice pending | No checkpoint exists; owner must choose next milestone |
-| 5 Project Management | `working-ahead` | #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation) | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands | Notes improvements pulled into scope now: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only: no implementation code; F1/S2/R1/J3 choices and delivery order recorded; merge alone is not owner acceptance), so Phase 5 acceptance still waits on notes work landing; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); no installed GUI evidence; state keyed by `project_file_id` | Phase 5 checkpoint acceptance held pending notes implementation (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; implementation pending) |
-| 6 Project Workspace & Polish | `working-ahead` | #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending); #565 (compact tab nav visible/unwrapped + desktop top-tab grid project fix; code/tests only; Luna capture and Dots label/scroll findings pending); #561 (DS-10 a11y re-audit doc/status table), refreshed 2026-12-18 at `7750d332` (source/test CLOSED (code/test) 01/02/04/05/06/07/11/12/13/14/17/18, PARTIAL 03/08/09/10/15/16/19, OPEN none; rendered evidence on current head pending, `2076cef3` bundle stale; NVDA deferred per owner) | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; #561 DS-10 a11y re-audit refreshed 2026-12-18 at `7750d332`: source/test CLOSED (code/test) 01/02/04/05/06/07/11/12/13/14/17/18, PARTIAL 03/08/09/10/15/16/19, OPEN none; gate blockers 01/17 closed at code/test level, 03/08/09/15/16 remain not closed; rendered/installed evidence on the current head absent (`2076cef3` bundle stale); NVDA deferred per owner; Dots regression gap for A11Y-07 closed by the #579 fixture, A11Y-12 class assertion still absent (C13); Board filter review; one-click edit still behind `<details>`; project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flags Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10); #565 post-merge Luna capture pending and Dots findings unresolved (desktop Project reason truncation vs DS-2; `.app-shell` scroll position missing from navigation history; Section 8 C12) | No checkpoint document; RM-1 gate sequence pending |
+| 2 Scanner MVP | `accepted` | #52, #55, #59, #60, #62, #68, #70, #80, #92, #110, #121, #123, #132, #143, #466, #535 (F3 design doc), #536 (RM-4 #107 annotation), #537 (F3 measurement doc); #554 (Phase 2 p95 upper-bound-only clarification doc); #597 (scan-console enabled in the default desktop build, `default = ["scan-console"]`; code/tests/packaging-smoke only, no migration/client/docs change; Phase 2 acceptance and P2-08 Partial unchanged); #613 (790c1be0) carries live and terminal directoriesVisited; #630 (712494d2) reports honest live file counters and a terminal total only after successful publication. | `acceptance-2026-09-14.md` (accepted with known gaps; Phase 2 acceptance stands as recorded - a merge is not owner acceptance); F1/F2 decided (F2 closed as met under the 11,000 ms upper-bound-only decision; #554 (`8c18ec0a`, 2026-12-16 19:34 BRT) records that clarification across the Phase 2 plan/evidence docs, docs-only with no code/threshold change); F3 closed (measurement recorded non-qualifying via #537; design approved and merged via #535 `9740d7da`, 2026-12-16 13:22 BRT); #107 closed by owner 2026-09-15 (#536 annotated RM-4); #47/#48 closed as NOT_PLANNED out of scope 2026-12-16 | P2-08 remains Partial (unsupported/worker_failed installed evidence and owner disposition); #40 open; RM-4 pending | No further Phase 2 checkpoint; RM-4 dispositions pending |
+| 3 FLP Intelligence | `accepted` | Parser/Library/automation/genuine-save slices #224-#493; generic parser #461/#463/#464; fuzz #468/#487/#491; #493; #538 (RM-6 license record doc); #544 (PP-4 inventory design doc); #547 (PP-3 slice-1 spec/fixture preregistration doc); #548 (PP-3 slice-2 spec/fixture preregistration doc); #550 (PP-3 slice-3 spec/fixture preregistration doc); #551 (PP-3 slice-4 spec/fixture preregistration doc); #552 (PP-3 slice-5 spec/fixture preregistration doc); #553 (parser license-wording update doc); #556 (PP-3 slice-6 era-support scope proposal doc); #555 (Plugin Explorer MVP implementation plan doc); #557 (PP-3 slice-6 era-profile promotion design/fixture preregistration doc); #559 (PP-4 slices 1-2: ADR-010/decisions records + pure inventory policy crate); #564 (PP-4 slice-3 Windows read-only source adapter code/tests/CI/docs); #570 (PP-4 slice-4 device-local inventory storage code/tests/CI/docs; migration 027); #575 (PP-4 slice-5 native Tauri commands/worker code/tests/CI/workflow/permissions; feature-gated default-disabled; no migration/UI); #577 (PP-4 slice-6 device-local inventory view client code/tests/styles; no migration/docs; installed-device/visual evidence and docs/ADR deferred to slice 7); #588 (PP-4 slice 7 docs-only synthetic installed-device qualification and ARCHITECTURE.md boundary note; no product code/migration/ROADMAP gate change); #598 parser sidecar staged for dev/build; #600 decoupled analysis from packaging-smoke; #616 synthetic PP-4 tests for slices 2-3 and 5; #627 default analysis activation; #629 PP-3 Playlist-visibility preregistration; #633/#635 FL21 21.2.2.3914 verification and exact-profile promotion; #638 PP-3 Phase A automationDetails target labels and curve-point counts; #641 PP-3 MIDI controller fixture preregistration (six exact-profile slots, none filled; exact owner approval required before implementation); #642 exposes saved parser-detail snapshots in Smoke builds without enabling analysis-jobs; #643 PP-3 slice-3 mixer routing fixture preregistration (five exact-profile slots, none created or approved; docs-only, no implementation); #644 PP-3 slice-4 arrangement and duration fixture preregistration (four exact-profile slots, none created or approved; docs-only, no implementation); #645 amends the MIDI first-qualification profile from 26.1.0.5530 to 26.2.2.5885 (owner-approved profile change only; no fixture approved). | Owner decision 2026-12-16: RM-2 scope and exit accepted with generic-parser framing + Phase 3 backlog; RM-3 accepted as targets only; RM-5 first-run guided setup decided; RM-6 PolyForm Noncommercial 1.0.0 decided and PyFLP oracle-only decided; #538 merged (`54df8bda`, 2026-12-16 13:53 BRT) records LICENSE/LICENSE_INTENT on main; #553 (`1860d2b0`, 2026-12-16 19:56 BRT) updates stale parser license wording in FLP_PARSER.md/ADR-002 to that decision (docs-only; P0-C legal review still pending); PP-4 inventory design record merged #544 (`51f29858`, 2026-12-16 14:57 BRT; design only, alias merging undecided); PP-3 slice-4 spec/fixture preregistration merged #551 (`3ba27e03`, 2026-12-16 15:27 BRT; spec only, no implementation/fixture approval); PP-3 slice-2 spec/fixture preregistration merged #548 (`656bdbb5`, 2026-12-16 15:54 BRT; spec only, no implementation/fixture approval); PP-3 slice-3 spec/fixture preregistration merged #550 (`4b4df4bc`, 2026-12-16 16:17 BRT; spec only, no implementation/fixture approval); PP-3 slice-1 spec/fixture preregistration merged #547 (`d3bcd4ca`, 2026-12-16 16:43 BRT; spec only, no implementation/fixture approval); PP-3 slice-5 spec/fixture preregistration merged #552 (`c4830299`, 2026-12-16 19:06 BRT; spec only, no implementation/fixture approval); PP-3 slice-6 era-support scope proposal merged #556 (`3e74e5ed`, 2026-12-16 21:54 BRT; scope proposal + D1-D7 owner decisions, era support only, sample resolution deferred; no parser implementation, fixture approval, era promotion, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 MVP implementation plan merged #555 (`19398bdb`, 2026-12-16 22:50 BRT; docs-only draft implementation plan for owner review, seven slices, ten Astra-delegated v1 decisions in Section 6; no implementation, fixture approval, or existing-doc rewrite; closes no issue; alias merging and saved-reference matching still open; no phase status change); PP-3 slice-6 era-profile promotion design/fixture preregistration merged #557 (`f4921ddf`, 2026-12-17 06:51 BRT; docs-only: `era-profile-promotion-v1` contract, C1-C14 checklist, all era profiles unpromoted, PP-1/PP-2 fixture requirements; D3 GUI-expectation equivalence for FL20/FL21 remains OPEN, D5 first promotion set pending; D4 collection check found zero `25.2.4.5242` and zero `26.1.1.5547` saves among 2,938 owner files, matching-build acquisition/install NOT authorized; no parser implementation, fixture approval, era promotion, experimental-flag change, sample-resolution grant, or Phase 3 acceptance; no phase status change); PP-4 Slice 1 prerequisite records and Slice 2 pure policy crate merged #559 (`c2e6307c`, 2026-12-17 07:19 BRT; adds ADR-010, plugin-explorer MVP decisions record, ADR index row, and `fruitboard-plugin-inventory` crate with fixed vocabulary/budgets/ports/metadata-only traversal/JSON5 moduleinfo parser/normalization/tests; no OS adapter, storage schema, native command, sync, telemetry or UI; binaries never opened/loaded/validated/executed; closes no issue; alias merging/saved-reference linkage still open; Phase 3 remains accepted with backlog; Phase 4 remains not started; no phase status change); PP-4 Slice 3 Windows read-only source adapter merged #564 (`b7a0ebc3`, 2026-12-17 12:41 BRT; Windows Known Folder/registry/`CLAP_PATH`/handle-relative source adapter behind Slice 2 injected ports, read-only allowlisted registry views and `%FLPath%` verification, fixed sidecar reads and reparse/recall refusal, never opens candidate plugin binaries for content, non-Windows unavailable adapter; tests/policy checks, target-gated `windows-sys` features, `Cargo.lock`, rust-portable CI + DEVELOPMENT row 570, Slice 3 registry allowlist record and ADR-010/decisions references; no migration; adapter inactive in desktop app/storage/commands/UI; closes no issue; alias merging/saved-reference linkage open; Dots deadline/cancellation comment addressed in final code; Phase 3 remains accepted with backlog, slices 4-7 remained pending at #564; Phase 4 remains not started; no phase status change); PP-4 Slice 4 device-local inventory storage merged #570 (`b839827d`, 2026-12-17 18:57 BRT; adds migration 027 with five strict device-local `plugin_inventory_*` tables and explicit query indexes, complete-only generation-fenced transactional commits, non-authoritative outcomes returning NotCommitted without writing with separately fenced outcome history, user-folder add/remove/clear/reset semantics, bounded path-free query pages with 100-item cap/cursors/indexed class-UID lookup, and saved-reference query-plan audit; storage-only/inactive in apps; final head `65a417a8`, checks 15/15 green; Dots comment 7813034704 addressed via landed 025/026 ledger order and add-folder generation advance with regression test; alias merging/saved-reference linkage open); PP-4 Slice 5 native commands/worker merged #575 (`2076cef3`, 2026-12-17 21:55 BRT; six typed Tauri commands default-registered returning fixed unavailable/plugin_inventory_disabled envelopes without linking adapter, explicit default-off `plugin-inventory` Cargo feature enabling host/worker/optional dependency; strict request decoding, one bounded worker with cooperative cancellation/60s deadline/stale-generation fencing/state-lock publication, SQLite released during I/O, native-only paths/Rust folder picker; opaque path-free projections; six scoped permissions/exact capability entries, SafeDiagnostic redaction and fixed diagnostics; feature-enabled CI tests/Clippy in existing windows-foundation job; #570 review M1-M3 addressed and L4-L7/N8/N9 follow-ups; no new migration, no UI/sync/alias/saved-reference linkage; final head `79fab437`, checks 15/15 green; closes no issue; Phase 3 remains accepted with backlog, PP-4 slices 1-5 merged and slices 6-7 were pending at that baseline; Slice 6 later merged in #577 leaving slice 7 synthetic installed-device qualification/MVP closure, Phase 4 not started); PP-4 Slice 7 docs closure merged #588 (1839a929, 2026-12-18 10:24 BRT; docs-only qualification from Slice 6 baseline 8634b140; missing installed a11y-tree capture leaves path-freeness PARTIAL, 200% scale right-edge clipping PARTIAL, installed axe 0 violations/1 incomplete color-contrast on 8 nodes PARTIAL, pre-feature downgrade NOT RUN, performance qualification item 9 NOT RUN; alias merging/saved-reference identity undecided; no ROADMAP gate complete and no owner acceptance; Phase 3 remains accepted with backlog, Phase 4 not started); 2026-12-19 PP-2 and analysis decisions are feature-scope approvals, not a new Phase 3 acceptance; #643/#644 preregistrations merged docs-only with no fixture approval or phase acceptance; #645 records Gui approval on 2026-12-20 of the MIDI exact-profile change to 26.2.2.5885 only, not fixture or phase acceptance; Phase 3 remains `accepted` with backlog. | Phase 3 backlog slices open (PP-3 slice-6 D3 Option A accepted for FL21; FL20 GUI-expectation equivalence remains open; 25.2.4.5242 and 26.1.1.5547 representatives uncollected; PP-4 implementation partial: slices 1-7 merged (policy crate + Windows read-only source adapter + device-local inventory storage/query indexes with migration 027 + native Tauri commands/worker feature-gated default-disabled + slice 6 device-local inventory view + slice 7 docs-only synthetic installed-device qualification and ARCHITECTURE.md note via #588 with open limits: missing installed a11y-tree path capture, 200% right-edge clipping, incomplete axe contrast on 8 nodes, pre-feature binary downgrade not run, no real-folder installed refresh, performance qualification item 9 not run and no owner acceptance of closure; inventory remains separate from saved references, no matching/aliasing), alias merging/saved-reference linkage open); RM-6 license is recorded on main via #538 (`54df8bda`), P0-C legal review still pending before public binary; RM-5 first-run guided setup implementation pending (scan-console and analysis-jobs enabled by default; plugin-inventory and media-playback remain opt-in); quiet-host evidence is characterization; #259/#306/#324/#366/#399 remain open; budget list owner-flagged incomplete; PP-3 placements remain unsupported in #638; one-tick saved-record treatment is undecided; #324 and #399 remain open. | Phase 3 exit accepted with backlog; new performance phase decided; RM-1 next-milestone choice pending |
+| 4 Project Identity & Versions | `not started` | None; no project identity/grouping implementation or issue set; no logical project table in migrations 001-031; #637 migration 031 persists the last successful FL Studio install choice only (029 adds project-file archive state and 030 adds the Phase 5 note FTS5 index, neither is the logical spine) | None | No Phase 4 issue set; logical spine absent (Phase 8 G1 depends on it); PR #559/#564/#570/#575/#577 plugin-inventory work is Phase 3 PP-4, not the Phase 4 project-identity spine (migration 027 is device-local plugin inventory storage; Slice 5 native commands/worker and Slice 6 client inventory view add no migration); PR #567 migration 025 is Phase 5 journal history, PR #566 migration 026 is Phase 5 note revision history, and PR #574 migration 028 is Phase 5 note rich formatting, none is the project-identity spine; RM-1 next-milestone choice pending; #637 is a launch preference, not project-file identity, grouping, or version-history implementation; #639 grants the chooser command access without adding identity or history. | No checkpoint exists; owner must choose next milestone |
+| 5 Project Management | `working-ahead` | #591 (reversible project Archive in Board/Library, migration 029; no phase acceptance); #592 (preparatory note-search plan, proposed migration 030; no implementation or migration; conditional on final #591 and ledger); #594 (notes FTS implementation; migration 030 FTS5 index and Board/Library Search notes within Active/Archive views; code/tests/docs; all four pulled-in RM-10 notes items now merged; merge alone is not owner acceptance); #585 and #583 improve Board/Library accessibility code/tests but do not close the DS-10 checkpoint evidence gap; #465, #469, #471-#475, #479-#483, #496, #521, #529, #539 (docs-only plan); #563 (docs-only plan update: NQ-1..NQ-13 settled by delegation); #567 (Phase 5 notes slice 1 journal deletion/history; migration 025; code/tests/CI/docs); #566 (Phase 5 notes slice 2 project-note revision history; migration 026; code/tests/CI/docs); #574 (Phase 5 notes slice 3 project-note rich formatting; migration 028; code/tests/CI/docs); #573 (Phase 5 checkpoint gap #4 full-store Board/Library filters; code/tests plus checkpoint-doc annotation; no migration); #576 (partial installed DS-10 evidence, pre-#573 build); #571 (docs-only gate-readiness audit at boundary 456306a6; no status change); #604 makes stage/progress editors direct on Board cards; #612 adds BR-1 backup-now only; #626 records the #594 FTS implementation closeout; #632 restores Board drag-and-drop. | **RM-10 NOT accepted as-is (2026-12-16)**; Phase 5 acceptance held until notes work lands (journal deletion landed via #567, note revision history via #566, rich formatting via #574 and notes FTS via #594 `0c50de39` migration 030; all four pulled-in items merged, acceptance decision pending the owner; no owner acceptance recorded); checkpoint gap #4 filter-model implementation merged via #573 without owner acceptance (album/genre storage/data and visual/a11y review pending); #626 explicitly says this is not Phase 5 checkpoint acceptance. | Notes improvements pulled into scope: rich formatting, FTS inside notes, revision history, journal entry delete; PR #539 docs-only plan merged (`35ce6c05`) and updated by PR #563 (`be2b6bab`) settling NQ-1 through NQ-13 by delegation (plan only; merge alone is not owner acceptance); PR #567 implements journal deletion/history (migration 025; code/tests/CI/docs; final head Dots concurrency comment addressed; merge alone is not owner acceptance), PR #566 implements note revision history (migration 026; code/tests/CI/docs; Dots draft-preservation and migration-order findings addressed in final heads) and PR #574 implements rich formatting (migration 028; document v2 subset/escape, Board formatting toolbar/safe preview, shared rendering; final head e656647f, checks 15/15 green; no installed WebView2/NVDA capture; code/tests/CI/docs; merge alone is not owner acceptance), with notes FTS (slice 4) since landed via #594 (migration 030), leaving all four pulled-in notes items merged and the owner acceptance decision pending; plus checkpoint gaps #3 a11y, #4 Board filter model, #5 one-click edit, #6 progress clearing UI (desktop #529 fixed, no UI change); PR #573 merges gap #4 full-store Board/Library filters (rating, priority, disposition, query, all/any tags, Board `matchedProjects` and filtered counts before the 100-card lane cap, Library creation-date ranges/sorts, Board session-scoped filter preservation across in-app navigation extending #517's in-memory persistence) without owner acceptance, while album/release and genre storage/data remain absent so those controls stay disabled/unmatchable and manual visual/a11y review is pending; #571 docs-only audit at boundary 456306a6 keeps these readiness blockers open: accessibility seven blockers not closed, filter-model completion classified BLOCKING work by Gui 2026-12-17 17:12 BRT (implementation merged via #573 after the audit boundary without owner acceptance; existing filters have session-scoped in-memory persistence that resets on app close/restart), one-click edit was behind details at the #571 audit; #604 fixes that source/test gap, installed-app DS-10 evidence ordered from Luna `mcp:8630f2a8` (17:17 BRT; reported on main via #576, with gaps remaining); state keyed by `project_file_id`; all four RM-10 note changes, including FTS, are landed; remaining checkpoint gaps and owner review still block acceptance. | Phase 5 checkpoint acceptance held under RM-10 pending the owner's explicit acceptance after implementation completion (PR #539 plan merged; #563 updated/settled NQ-1..NQ-13; #567 journal deletion, #566 note revision history, #574 rich formatting and #594 notes FTS landed (all four pulled-in items merged); owner acceptance decision pending; #571 audit keeps acceptance open; filter-model implementation merged via #573 without owner acceptance, album/genre storage/data and visual/a11y review pending; DS-10 partial installed evidence recorded via #576; remaining coverage and acceptance pending) |
+| 6 Project Workspace & Polish | `working-ahead` | #599 (unsupported Google Drive virtual-drive add action removed from Preferences per RM-8: button/help text and dead `ScanRootMode` threading gone, regression test asserts absence; add-folder flow unchanged and already-stored `driveVirtual` roots keep their badge/mode; code/tests only, no migration/native/storage/docs change; no DS-10 finding claimed closed, C28 recount unchanged; stale RM-8 context wording recorded C30); #597 (scan-console enabled in the default desktop build so the scan-root/Library scan commands run in standard builds; `analysis-jobs`/`plugin-inventory`/`media-playback` remain opt-in; code/tests/packaging-smoke only, no migration/client/docs change; no DS-10 finding claimed closed, C28 recount unchanged; stale `ARCHITECTURE.md` hidden-runner wording recorded C29); #596 (scan-root audio playback availability truthful: Preferences disables the audio-permission switch with an associated explanation when media playback is unavailable in the current build, an unknown capability state is retryable without changing the saved grant, and the stored grant and scan-enabled setting stay independent; `mediaPlaybackAvailable` health flag with older hosts read as unknown; code/tests/CI only, no docs/migration/defaults/scan-authority change; manual visual/accessibility verification pending; related open #399); #595 (DS-10 A11Y-01/A11Y-03 source closures and A11Y-16 contrast-coverage extension; code/tests only, no migration/docs; rendered/NVDA evidence still deferred per PR body; related open #399); #591 (Board/Library Archive views and restore controls; owner visual approval is not phase acceptance); #585 (Board disclosure and timeline accessibility code/tests; rendered/installed evidence pending); #583 (Library project action accessibility code/tests; rendered/installed evidence pending); #589 (narrow Library filename responsive grid CSS; mobile/desktop visual verification pending); #590 (A11Y-19 and A11Y-03 pagination-notice slice: terminal-page heading focus on ready/empty/no-match/error states, empty-page number announcement, persistent paginationNotice region and atomic scan regions; code/tests only; no docs/migration/visual change; rendered/installed evidence pending); #587 (Library scan portions of A11Y-03/A11Y-05/A11Y-08: persistent atomic scanNotice/scanAlert transition regions and aria-describedby disabled reasons on scan/retry/cancel controls; code/tests only; no docs/migration; rendered/installed evidence pending); #586 (tests-only DS-10 A11Y-13/A11Y-14/A11Y-16 regression guards: alias-aware stage/control/focus color contrast assertions bound to CSS declarations and reduced-motion CSS plus simulate-matchMedia Library scan tests; no production code/docs/migration; rendered/installed evidence pending); #584 (Export picker A11Y-15 portion: conditional aria-controls plus instance-scoped picker/select/heading IDs; code/tests only; no docs/migration; rendered/installed evidence pending); #581 (preference/scan-root portions of A11Y-01/A11Y-03/A11Y-18: persistent atomic status/alert regions through load transitions, focus restore after saves/toggles, stable add-folder action names; code/tests only; no docs/migration; rendered/installed evidence pending); #582 (Explorer portion of A11Y-03/A11Y-15: stable hidden disclosure targets/scoped IDs, single persistent read/refresh status; code/tests only; no docs/migration; rendered/installed evidence pending); #580 (Board portions of A11Y-01/03/08/09/17: stage-delete warning/focus/describedby and only-stage reason, progress focus restore, settled filter status, persistent status/alert regions; code/tests only; no docs/migration; rendered/installed evidence pending); #579 (A11Y-10/A11Y-07 and Detail header portions of A11Y-01/A11Y-03 code/tests only; no docs/migration; rendered/installed evidence pending); #578 (A11Y-11 startup/fatal error heading focus code/tests only; no docs/migration; rendered/installed evidence pending); #576 (partial installed DS-10 evidence, pre-#573 build); #467, #485, #486, #488-#490, #492, #494, #495, #501, #502, #511, #514, #517, #520, #525, #528, #532, #533, #534, #541; #558 (DS-9 dark-only theme + approved custom icon set code; pending DS-8b/DS-8c visual sign-off and installed captures); #562 (hairline strokes + reduced prism depth code/tests only; Luna visual capture and Dots A11Y-13 Library-shortcut contrast finding pending); #565 (compact tab nav visible/unwrapped + desktop top-tab grid project fix; code/tests only; Luna capture made/Gui-reviewed leading to #569 spec; Dots label/scroll findings: truncation wrap later added by #572 pending rendered confirmation, scroll history remains unresolved in code); #561 (DS-10 a11y re-audit doc/status table; source/test closed 02/06/07/12, partial 01/08/13, others open; rendered/installed evidence partly recorded via #576; remaining coverage pending); #569 (borderless-surface/action-button design specification, docs only, closes #568; implementation started via #572, remaining surface/control inventory, remaining Luna captures and rendered DS-10 coverage pending (#576 records partial evidence)); #572 (borderless dark UI + revised action keys implementation start; code/tests only; Dots comment 7819148660 addressed; partial installed WebView2 screenshots, keyboard and forced-colors evidence in #576; further populated states, text scaling and contrast checks pending); #573 (Board/Library filter controls UI plus native full-store filters; code/tests plus checkpoint-doc annotation; no migration; rendered/installed visual, keyboard, contrast and a11y verification pending); #601 DS-10 re-audit at 7750d332; #611, #614-#615, #617-#621 and #623-#624 individual accessibility/error/focus fixes; #616 PP-4 qualification and #622 playback announcements; #628 compact-shell history scroll restore; #631 Project explanation wrap; #636 six-tab navigation; #637 FL Studio install chooser; #639 grants chooser access; #640 clarifies disabled playback-setting copy while preserving saved-grant revocation; #642 displays saved project details in Smoke builds without enabling new analysis. | None recorded; no Phase 6 checkpoint document found | No Phase 6 checkpoint/acceptance; Phase 5 acceptance precedence; #561 DS-10 a11y re-audit: source/test CLOSED 02/06/07/12, PARTIAL 01/08/13, OPEN 03/04/05/09/10/11/14/15/16/17/18/19 at that audit boundary; A11Y-11 startup/fatal heading focus fixed in code/tests by #578 (docs still list it OPEN, C17; rendered/installed evidence pending); A11Y-10 named detail landmarks and A11Y-07 dedicated labelInName fixture fixed/added in code/tests and Detail header portions of A11Y-01/A11Y-03 improved by #579 (docs still #561 snapshot, C18; rendered/installed evidence pending; A11Y-01/03 gate blockers remain open/partial); Board portions of A11Y-01/03/08/09/17 improved/fixed by #580 (stage-delete focus/announcement/association, only-stage reason, progress focus restore, settled filter status, persistent status/alert regions; docs still #561 snapshot, C19; rendered/installed evidence pending; none of seven gate blockers recorded closed); Explorer portion of A11Y-03/A11Y-15 improved/fixed by #582 (stable hidden/scoped disclosure targets, single persistent read/refresh status; docs still #561 snapshot, C20; rendered/installed evidence pending; other surfaces remain; none of seven gate blockers recorded closed); preference/scan-root portions of A11Y-01/A11Y-03/A11Y-18 improved/fixed by #581 (persistent atomic status/alert regions through load transitions, focus restore after saves/toggles, stable add-folder action names; docs still #561 snapshot, C21; rendered/installed evidence pending; other areas remain; none of seven gate blockers recorded closed); Export picker A11Y-15 portion improved/fixed by #584 (conditional aria-controls, instance-scoped picker/select/heading IDs, tests for closed/open/reopened/two instances/keyboard/lazy reads; docs still #561 snapshot, C22; rendered/installed evidence pending; other surfaces remain; none of seven gate blockers recorded closed); tests-only regression guards for A11Y-13/A11Y-14/A11Y-16 added by #586 (token contrast assertions bound to CSS and reduced-motion CSS/scan status tests; docs still #561 snapshot, C23; rendered/installed evidence pending; no finding claimed closed); Library scan portions of A11Y-03/A11Y-05/A11Y-08 improved/fixed by #587 (persistent atomic scanNotice/scanAlert transition regions and aria-describedby disabled reasons on scan/retry/cancel controls; docs still #561 snapshot, C24; rendered/installed evidence pending; other A11Y-03/A11Y-08 areas remain; none of seven gate blockers recorded closed); A11Y-19 and A11Y-03 pagination-notice slice improved/fixed by #590 (terminal-page heading focus, empty-page number announcement, persistent paginationNotice region; docs still #561 snapshot, C25; rendered/installed evidence pending; wider A11Y-03 surfaces remain; none of seven gate blockers recorded closed); all seven gate blockers remain not closed; partial rendered/installed evidence recorded via #576; coverage and acceptance remain incomplete (#571 audit at boundary 456306a6 confirms no post-re-audit merge closes them and records Gui's 17:17 BRT order for Luna `mcp:8630f2a8` to collect DS-10 installed-app evidence; reported on main via #576, with gaps remaining); Dots regression gaps for A11Y-07/12 recorded C13; Board/Library filter UI added by #573 (expanded model classified blocking work for Phase 5/Releases preparation; implementation merged without owner acceptance; no screenshots or rendered/installed visual, keyboard, contrast or a11y verification yet; album/genre controls disabled until data exists); device-local plugin inventory UI added by #577 (component/axe tests only; installed-device desktop/narrow/200% text and visual/keyboard/contrast/forced-colors/reduced-motion evidence deferred to slice 7; no DS-10 or Phase 6 acceptance); one-click edit still behind `<details>` (#571 confirmed); project artwork design only; #558 visual gates pending (Gui sign-off for DS-8b app icon and revised DS-8c wordmark, installed WebView2 and ICO/Explorer/taskbar/window checks); six-tab route redesign and font bundling absent; #562 pending native/populated visual verification and Luna capture; Dots audit flagged Library shortcut border contrast (1.93:1 wall vs surface vs A11Y-13 3:1; Section 8 C10; superseded in source by #572 borderless filled keys but token guard/rendered contrast remains pending); #565 Luna capture now exists as #569 Before evidence (Gui reviewed the prints 2026-12-17 13:01 BRT); #572 begins the borderless UI/action-key implementation and replaces those hairline edges with borderless filled keys in source, and partial installed WebView2 desktop/narrow, keyboard and forced-colors evidence exists via #576, while long Library names, broader populated states, text scaling, manual contrast and visual sign-off remain pending; C12 truncation wrap added in source by `navigation-treatment.css` pending rendered confirmation, while `.app-shell` scroll position remains missing from `shellSession.ts` navigation history; #569 records a separate narrow-Library scroll/wrapping check that removing lines cannot satisfy; Section 8 C10/C12/C16; at `686ea7e0` the DS-10 source/test recount is CLOSED 02/04/05/06/07/08/09/10/11/12/14/15/17/18/19 (15/19), PARTIAL 01/03/13/16, OPEN none (C26; the owner's 16/3 count requires scoping A11Y-01 to its enumerated surfaces, owner to settle); gate blockers 01/03/16 remain partial and 08/09/15/17 are source-closed, and rendered/installed evidence on the current head remains pending for every finding so the release bar stays open; at `7b2ed0d8` (#595 merged, Gui go 17:04 BRT) the recount is CLOSED 17/19 (01/03 source-closed by #595; A11Y-01 swing resolved in code), PARTIAL 13/16, OPEN none (C28), leaving A11Y-16 the only remaining gate blocker and only for rendered evidence, with NVDA deferral unchanged); at `7750d332` (#596 merged 2026-12-18 19:57 BRT) the audio-permission switch reports unavailable playback truthfully with an associated reason and a grant-preserving retry (no DS-10 finding claimed closed, C28 recount unchanged, rendered/NVDA deferrals stand); at `6aebb3a3` (#597 merged 2026-12-18 21:19 BRT) scan-console is in the default desktop build (`default = ["scan-console"]`), with `analysis-jobs`/`plugin-inventory`/`media-playback` still opt-in; no DS-10 finding claimed closed so C28 stands and no Phase 6 acceptance is recorded; `ARCHITECTURE.md` hidden-runner wording is stale (C29); at `887b2c65` (#599 merged 2026-12-18 22:04 BRT) the unsupported Drive add action is removed per RM-8 with no DS-10 finding claimed closed (C28 stands) and no Phase 6 acceptance recorded; `owner-open-questions` RM-8 context still says the UI exposes the action (C30); #628/#631/#636 supersede the two C12 source findings about compact-shell scroll and Project explanation truncation; no current-head aggregate DS-10 re-audit or complete installed evidence was found. | No checkpoint document; RM-1 gate sequence pending |
 | New performance phase -> 7 Performance (inserted after Phase 6 / before former Phase 7) | `not started` | Decision recorded 2026-12-16; `ROADMAP.md` renumbered by PR #545 (`6c877538`) | Creation + placement decided 2026-12-16; scope/budget details are proposals | Scope, entry gate, and additional budget targets pending | New phase checkpoint; current label Phase 7 Performance |
-| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record) | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
-| 8 Releases -> 9 | `blocked` | Decisions #499, #512, #513, #518, #524 (docs only); no release/album/genre/artwork tables | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; Board filter data absent; P8-D7 scope open | Phase 8 checkpoint not defined; prerequisite decisions pending |
+| 7 Audio Exports -> 8 | `working-ahead` | Threat model #498 (accepted entry gate); #510, #515, #522, #523, #526, #527, #530, #531; migrations 020-024; #543 (AU-5 ADR-009 doc); #549 (AU-3 audio streaming measurement record); #609 makes saved media-read grants revocable in every build; #622 removes duplicate export-playback announcements; #640 clarifies the disabled audio-playback setting while preserving saved-grant revocation. | Entry gate accepted 2026-12-15 (#498); no exit acceptance recorded; AU-5 ADR-009 merged #543 (`2bd67e61`, 2026-12-16 17:34 BRT; docs-only, implementation/evidence pending); AU-3 measurement record merged #549 (`5b8a1413`, 2026-12-16 17:06 BRT; measurement only, final numeric limits still owner decision) | No Phase 7 exit checkpoint; A8 installed custom-control end-to-end evidence deferred to exit; A5 numeric numbers await final owner decision after synthetic master measurements recorded via #549; issue #503 still OPEN; AU-1..AU-8 decided 2026-12-16 | Phase 7 exit checkpoint (missing) - candidate next checkpoint; RM-1 pending |
+| 8 Releases -> 9 | `blocked` | #591 (project Archive state; future album archive remains distinct; no release gate acceptance); #585 and #583 improve Board/Library accessibility code/tests but do not establish closure of the DS-10 prerequisite; #576 (partial installed DS-10 evidence, pre-#573 build); decisions #499, #512, #513, #518, #524 (docs only); #571 (docs-only gate-readiness audit of Phase 5 checkpoint items and Releases preparation/Phase 9 at boundary 456306a6; no status change); #573 (full-store Board/Library filter contract with rating/priority/disposition/query/all-any tags and Library creation-date ranges/sorts; album/genre dimensions accepted but controls disabled/unmatchable until storage/data exists); no release/album/genre/artwork tables; #636 adds only a Releases navigation route with an unavailable state; release/album/genre/artwork data and tables remain absent. | P8-D1-D17 decisions recorded 2026-12-15; phase/gate not accepted; #571 audit keeps six Phase 5 checkpoint/Releases-preparation blockers open/partial at boundary 456306a6; #573 later merges the Phase 5 gap #4 filter-model implementation without owner acceptance; album/genre storage/data and other blockers remain open | Gate blockers B1-B8; G1 logical spine absent; Phase 7 checkpoint question; expanded Board/Library filter model classified BLOCKING work by Gui 2026-12-17 17:12 BRT (implementation merged via #573 without owner acceptance; album/release and genre storage/data still absent); installed-app DS-10 evidence collection ordered via Luna `mcp:8630f2a8` (17:17 BRT; reported on main via #576, with gaps remaining); #571 clarifies these are not blockers of the current Phase 8 Audio Exports gate; P8-D7 scope open | Phase 8 (renumbered 9) checkpoint not defined; prerequisite decisions pending |
 | 9 Analytics -> 10 | `not started` | None; no issues/PRs/design | None | Roadmap outline only; entry gate "Reliable source data" not met; earlier gates unresolved | No checkpoint; RM-1 next-milestone pending |
 | 10 Work-Time Tracking -> 11 | `not started` | None; no issues/PRs/design | None | Needs Windows FL process/window signal spike; entry gate "Signals validated on Windows" not met | No checkpoint |
-| 11 Google Drive Sync -> 12 | `not started` | None; no issues/PRs/design; RM-8 and SP-1..SP-5 decisions recorded 2026-12-16 (docs only) | None | RM-8: Drive support is a later-phase exploration item pending placement (no phase number assigned yet); experimental "Add Google Drive virtual drive" action in Preferences is NOT a current supported feature; entry gate protocol/security/encryption ADR not met; all implementation absent; SP-1..SP-5 decided 2026-12-16 and annotated in `owner-open-questions` by PR #545 (`6c877538`) | No checkpoint; item placement `[OWNER DECISION PENDING]` |
+| 11 Google Drive Sync -> 12 | `not started` | None for Drive sync; no phase issues/design; RM-8 and SP-1..SP-5 decisions recorded 2026-12-16 (docs only); #599 (Phase 6 Preferences code/tests, merged `887b2c65`) removed the unsupported experimental add action per RM-8 but is not Drive-sync implementation (stored `driveVirtual` mode/badge retained) | None | RM-8: Drive support is a later-phase exploration item pending placement (no phase number assigned yet); experimental "Add Google Drive virtual drive" action in Preferences is NOT a current supported feature and was removed by #599 (`887b2c65`); entry gate protocol/security/encryption ADR not met; all Drive-sync implementation absent; SP-1..SP-5 decided 2026-12-16 and annotated in `owner-open-questions` by PR #545 (`6c877538`); RM-8 context there still says the UI exposes the action (C30) | No checkpoint; item placement `[OWNER DECISION PENDING]` |
 | 12 PWA -> 13 | `not started` | None; no issues/PRs/design | None | Entry gate "Sync stable; real-device PoC passed" not met | No checkpoint |
 | 13 Advanced -> 14 | `not started` | None; no accepted feature epics/ADRs | None | Entry gate "Usage evidence" not met; safe rename needs research/threat review; Phase 3 deferred fields are explicitly not moved here | No checkpoint |
 
@@ -324,34 +1159,416 @@ label after `->`; no phase status changed.
 ## 3. Maintenance rule and verification boundary
 
 - **Last verified:** 2026-12-18 against `origin/main`
-  `7750d33219c99b912e9429e963b25ce1b4619355` (PR #596 merged; DS-10 refresh
-  docs-only at this head: source/test CLOSED for A11Y-01/02/04/05/06/07/11/12/13/14/17/18,
-  PARTIAL for A11Y-03/08/09/10/15/16/19, OPEN none; gate blockers 01/17 closed
-  at code/test level, 03/08/09/15/16 still not closed; rendered evidence on
-  the current head absent and the `2076cef3` bundle stale; NVDA deferred per
-  owner; no phase acceptance). Earlier baseline: 2026-12-17 against
-  `5980d88c12cf63c3b182798de353d376a8f40954` (PR #561 merged, docs-only: adds
-  `docs/review/a11y-ds10-reaudit-20261217.md` and updates the DS-10 status
-  table/re-audit notice in `docs/review/visual-unification-guide/README.md`;
-  source/test classification CLOSED for A11Y-02/06/07/12, PARTIAL for
-  A11Y-01/08/13, OPEN for A11Y-03/04/05/09/10/11/14/15/16/17/18/19; rendered
-  axe/contrast, keyboard/focus traces, NVDA, forced-colors, reduced-motion and
-  installed Luna evidence were not executed and remain pending; all seven
-  DS-10 gate blockers remain not closed; no client code or test changes; no
-  phase status change and no Phase 6 acceptance; Dots's PR #561 regression
-  gaps for A11Y-07/12 recorded C13). Earlier baselines: `b7a0ebc3` (#564
+  `887b2c65dd939e5e65b59872a04036a89ec447e4` (PR #599 removes the
+  unsupported Google Drive virtual-drive add action from Preferences per
+  RM-8; add-folder flow and stored `driveVirtual` roots/badge unchanged;
+  no DS-10 finding claimed closed so the C28 recount stands; RM-8 context
+  wording in `owner-open-questions` stale, C30; no phase label changed).
+  Earlier baseline
+  `6aebb3a3b28875a0ec825aec88136d1620e02d0c` (PR #597 scan-console enabled
+  in the default desktop build; `analysis-jobs`/`plugin-inventory`/
+  `media-playback` remain opt-in; no DS-10 finding claimed closed so the
+  C28 recount stands; `ARCHITECTURE.md` hidden-runner wording stale, C29;
+  no phase label changed). Earlier baseline
+  `7750d33219c99b912e9429e963b25ce1b4619355` (PR #596 scan-root audio
+  playback availability; no DS-10 finding claimed closed so the C28
+  recount stands; no phase label changed). Earlier baseline
+  `7b2ed0d870d1cf9d7c6cbd25c27361340513bbc9` (PR #595 DS-10 partial fixes;
+  recount 17/19 source-closed, PARTIAL 13/16, C28; rendered/NVDA evidence
+  deferral unchanged; no phase label changed). Earlier baseline
+  `0c50de39a922b1690086463d2275e015f4d9fbc5` (PR #594 notes FTS, migration
+  030; all four pulled-in RM-10 notes items now merged; no owner acceptance
+  recorded). Earlier baseline `686ea7e07c79199efe1902a96b38ca1641ddcdc6`
+  (#591): PR #591 adds reversible
+  project Archive and migration 029, with 15/15 final-head checks passing;
+  the owner approved visuals and merge, not phase acceptance. No phase label
+  changed. Earlier baseline:
+  `d65ef2e8024a7cc6faeedf2b397ee3e3374df5b7`. PR #592 adds the Phase 5
+  note-search plan only, conditional on the final merged #591 and ledger;
+  it delivers no implementation or migration, and Phase 5 acceptance remains
+  held. No phase label changed. Earlier baseline:
+  `0615ea5be8b25d1e6030380ae751035e858a3a90`. PR #593 distinguishes
+  scan-root switch errors with client tests, 15/15 final-head checks passing;
+  it closes no issue and does not establish phase acceptance or DS-10 closure.
+  No phase label changed. Earlier baseline:
+  `d18c6b04c2dd11f6f9476eed9c83d74bfab61225`. Since #590, #585 and #583
+  improved Board/Library accessibility in code and tests, and #589 corrected
+  narrow Library filename layout in CSS. Each final head has 15/15 checks
+  passing, no closing issue references and outstanding rendered/installed or
+  visual verification as applicable. No DS-10 closure or phase acceptance is
+  recorded; Phase 6 and Phase 5 remain `working-ahead`, Releases (Phase 9)
+  remains `blocked`, and no phase label changes. Earlier baseline:
+  `758d6b2f605a230d9005d76a570727868f9fd6ed` (PR #590 merged, Phase 6 DS-10
+  accessibility implementation for A11Y-19 and the pagination-notice portion
+  of A11Y-03 with application code/tests only and no docs/migration/storage/
+  privacy/security/visual change: consumes `pendingPageFocus` on any terminal
+  `pageState.kind !== "loading"` commit and attaches `listHeadingReference` to
+  empty, no-match and error headings as well as populated results while
+  respecting later user interaction; includes the page number in empty-page
+  announcements; keeps the `paginationNotice` polite `role="status"`
+  `aria-atomic="true"` region mounted before snapshot restarts; marks
+  `pageAnnouncement`, `scanNotice` and `scanAlert` with `aria-atomic="true"`
+  and separate classes; tests cover keyboard paging, empty and failed pages,
+  later refresh without focus theft, and persistent snapshot notice; final head
+  `f2a458fd`, checks 15/15 green; closes no issue; rendered keyboard,
+  forced-colors and NVDA/installed-app evidence outstanding and wider A11Y-03
+  surfaces remain; #561 audit/guide still show A11Y-19 OPEN and A11Y-03 OPEN,
+  C25; status-neutral: none of the seven DS-10 gate blockers is recorded
+  closed, Phase 6 remains `working-ahead`, no owner acceptance and no phase
+  label change). Earlier baselines:
+  `1839a9295727c9ad045df1ba0110e2b0a4ae1b6e` (PR #588 merged, Phase 3 PP-4
+  Plugin Explorer Slice 7 docs-only closure in `ARCHITECTURE.md` and
+  `docs/review/plugin-explorer-mvp/README.md` with no product code, migration,
+  ADR status or ROADMAP gate change: documents the `fruitboard-plugin-inventory`
+  crate, default-disabled `plugin-inventory` commands, migration 027
+  complete-refresh atomicity, path-free renderer projections and saved-
+  reference separation, and records synthetic installed-device qualification
+  from unchanged Slice 6 baseline `8634b140`; final head `31f857bf`, checks
+  15/15 green; closes no issue; open limits: missing
+  `synthetic-ui-accessibility-tree.txt` capture leaves installed path-freeness
+  PARTIAL, 200% scale has right-edge clipping PARTIAL, installed axe 0
+  violations/1 incomplete `color-contrast` across 8 nodes PARTIAL, pre-feature
+  binary downgrade NOT RUN, performance qualification item 9 NOT RUN,
+  `Refresh inventory` not run on real folders, alias merging/saved-reference
+  identity undecided, no ROADMAP gate complete; status-neutral: Phase 3 remains
+  `accepted` with backlog, Phase 4 remains `not started`, no owner acceptance
+  and no phase label change),
+  `a35cfb4f378c59c16d8219c4c3e0697f08611ba6` (PR #587 merged, Phase 6 DS-10
+  accessibility implementation for Library scan feedback and disabled
+  scan-control reasons with application code/tests only and no docs/migration/
+  storage/privacy/security change: keeps separate atomic polite (`scanNotice`)
+  and urgent (`scanAlert`) scan transition regions mounted without announcing
+  counter updates, clears on root change, announces stopped runtime/status
+  errors once, and links disabled scan/retry/cancel controls in the selected-
+  root scan bar and scan status card to visible `disabledReason` text via
+  `aria-describedby` (`useId`); tests cover transitions, repeated actions,
+  root switching, counters, stopped workers, errors and disabled reasons; final
+  head `0a026056`, checks 15/15 green; closes no issue, related to #399 still
+  open; rendered axe, keyboard/focus traces, installed WebView2/NVDA,
+  forced-colors and reduced-motion evidence outstanding and other A11Y-03/
+  A11Y-08 surfaces remain; #561 audit/guide still show A11Y-03 OPEN, A11Y-05
+  OPEN and A11Y-08 PARTIAL, C24; status-neutral: none of the seven DS-10 gate
+  blockers is recorded closed, Phase 6 remains `working-ahead`, no owner
+  acceptance and no phase label change),
+  `4be19fe8e852589a3bb19313eddc2f0cb912d654` (PR #586 merged, Phase 6 DS-10
+  tests-only regression coverage for A11Y-13/A11Y-14/A11Y-16 with no
+  production/CSS/docs/migration/security/privacy change: adds alias-aware
+  color-token resolution and contrast assertions for stage colors on dark
+  planes and primary/secondary key fills, search and focus colors bound to
+  current desktop CSS declarations; adds reduced-motion CSS assertions and
+  Library scan queued/running/cancel tests with simulated `matchMedia`
+  preference changes; final head `6160c63c`, checks 15/15 green; closes no
+  issue, related to #399 still open; token/jsdom tests are not rendered
+  contrast or motion evidence and no finding is claimed closed; rendered/
+  installed and other DS-10 evidence remains outstanding; #561 audit/guide
+  still show A11Y-13 PARTIAL, A11Y-14 OPEN and A11Y-16 OPEN, C23;
+  status-neutral: none of the seven DS-10 gate blockers is recorded closed,
+  Phase 6 remains `working-ahead`, no owner acceptance and no phase label
+  change). Earlier baselines:
+  `0b42c5d51ec4b8b84cdfcb3aedddf78b820a3db2` (PR #584 merged, Phase 6 DS-10
+  accessibility implementation for the partial A11Y-15 Export picker slice
+  with application code/tests only and no docs/migration/security/privacy
+  change: omits `aria-controls` on the manual export picker trigger while the
+  picker is absent; uses stable instance-specific IDs via `useId` for picker,
+  candidate select and manual section heading; tests cover closed, open and
+  reopened states, two simultaneous instances, keyboard focus, lazy candidate
+  reads and preserved selection/association behavior; final head `fc97a201`,
+  checks 15/15 green; closes no issue, related to #399 still open; rendered/
+  installed accessibility evidence outstanding; #561 audit/guide still show
+  A11Y-15 OPEN, C22; status-neutral: none of the seven DS-10 gate blockers is
+  recorded closed, Phase 6 remains `working-ahead`, no owner acceptance and no
+  phase label change),
+  `dcecda22fdebda461a4f10aaeba875425107c9a8` (PR #581 merged, Phase 6 DS-10
+  accessibility implementation for preference and scan-root actions (DS-10
+  slice 2 per PR body; A11Y-01, A11Y-03, A11Y-18) with application code/tests
+  only and no docs/migration/privacy/security change: separate atomic polite
+  status and urgent alert regions stay mounted for preference and scan-root
+  actions including working and success messages and across load transitions;
+  focus is restored after preference saves and root toggles unless later
+  interaction cancels the request; both add-folder action names stay stable
+  while the working action is announced in persistent status; focused
+  regression tests cover delayed and failed toggles, later-focus preservation
+  and stable action names; final head `170e1431`, checks 15/15 green; closes no
+  issue, related to #399 still open; rendered/installed verification
+  outstanding and NVDA deferred by the owner per PR body; #561 audit/guide
+  still show A11Y-01 PARTIAL, A11Y-03 OPEN and A11Y-18 OPEN, C21;
+  status-neutral: none of the seven DS-10 gate blockers is recorded closed,
+  Phase 6 remains `working-ahead`, no owner acceptance and no phase label
+  change),
+  `b9c38076a8348832669ad29b3dc69b4bc25ad7fd` (PR #582 merged, Phase 6 DS-10
+  accessibility implementation for the Plugin Explorer portion of A11Y-03/
+  A11Y-15, DS-10 slice 7, with application code/tests only and no docs/
+  migration/privacy/security change: hidden Explorer body and plugin-match
+  containers stay mounted while contents mount only when open; disclosure and
+  nested detail IDs are scoped per React instance/group via `useId`; the legacy
+  `plugin-explorer-title` navigation focus hook is preserved and transferred
+  when its owner unmounts while labels stay unique; one persistent polite
+  status region announces loading, updated, limited, unavailable and
+  read-failure outcomes without repeating an error in another live region;
+  tests cover simultaneous instances and aliases, stable unique targets,
+  collapse/reopen without eager detail reads, refresh transitions and
+  focus-hook transfer, preserving #577 installed inventory; final head
+  `06fd787a`, checks 15/15 green; closes no issue, related to #399 still open;
+  rendered/installed verification outstanding and NVDA deferred by the owner
+  per PR body; #561 audit/guide still show A11Y-03/A11Y-15 OPEN, C20;
+  status-neutral: none of the seven DS-10 gate blockers is recorded closed,
+  Phase 6 remains `working-ahead`, no owner acceptance and no phase label
+  change),
+  `c738a0199405393aebefafd111aea9f4c5011ffa` (PR #580 merged, Phase 6 DS-10
+  accessibility implementation for Board feedback/focus with application
+  code/tests only and no docs/migration/storage/security/privacy change:
+  stage-deletion warning gets id, status live region, `aria-describedby` on
+  replacement select/confirm and only-stage disabled delete reason; progress
+  saves restore focus; persistent polite filter-results status announces
+  settled results including repeated identical counts, no matches, listed
+  scope and clearing; polite status/urgent alert regions stay mounted for
+  settings/note/journal/checklist feedback; single current checklist action
+  error; final head `2d8bc34d`, checks 15/15 green; closes no issue, related to
+  #399 still open; rendered/installed verification pending and NVDA deferred by
+  the owner per PR body; #561 audit/guide still show the earlier
+  A11Y-01/03/08/09/17 snapshot, C19; status-neutral: none of the seven DS-10
+  gate blockers is recorded closed, Phase 6 remains `working-ahead`, no owner
+  acceptance and no phase label change),
+  `de96d48ebcd4d871fe9754aac763a39462ba063c` (PR #579 merged, Phase 6 DS-10
+  accessibility implementation with application code/tests only and no
+  docs/migration/storage/privacy/FLP fixture change: removes repeated named
+  section landmarks from expanded Project Detail subsections while retaining
+  visible headings and adding contextual note-record headings; adds a
+  dedicated SavedNoteSequence labelInName regression for first, short-final
+  and collapse note batches; improves Detail header portions of A11Y-01/
+  A11Y-03 with focusable `aria-disabled` pending actions, duplicate activation
+  suppression, persistent status/alert regions, project-wide pending stage
+  state across location changes, late open-result discard and terminal-advance
+  focus handling; final head `3bddae63`, checks 15/15 green; closes no issue,
+  related to #399 still open; rendered/installed verification outstanding and
+  NVDA deferred by the owner per PR body; #561 audit/guide still show the
+  earlier A11Y-10/A11Y-07/A11Y-01/A11Y-03 snapshot, C18; status-neutral: all
+  seven DS-10 gate blockers remain open/partial, Phase 6 remains
+  `working-ahead`, no owner acceptance and no phase label change),
+  `8634b1409bc5deea871b158a5e6dd85eac1e89de` (PR #577 merged, Phase 3 PP-4
+  Slice 6 device-local inventory view with client application code/tests/
+  styles only and no migration/docs: existing Plugins view adds explicitly
+  refreshed inventory alongside saved references with source disclosure,
+  refresh/cancel, fixed filters, bounded artifact/class paging, native-picker
+  folder management, inline clear confirmation and inert untrusted display
+  text; inventory independent of saved references/no matching or aliasing;
+  component/accessibility tests added; installed-device rendered
+  desktop/narrow/200% text evidence, visual/keyboard/contrast/forced-colors/
+  reduced-motion/performance qualification and docs/ADR updates deferred to
+  slice 7; merged PR body still retains draft/pending-check wording while live
+  checks are 15/15 green; final head `03b4e39d`, closes no issue, related to
+  #399 still open; status-neutral: Phase 3 remains `accepted` with backlog,
+  PP-4 slices 1-6 merged and slice 7 pending, Phase 4 remains `not started`,
+  no owner acceptance and no phase label change),
+  `7d3e06238e76a32a810cc46719e3cb1f0d4f64a4` (PR #578 merged, Phase 6 A11Y-11
+  startup/fatal error heading focus fix with application code/tests only and
+  no docs/migration: `SafeApplicationError` and `StartupRouter` error h1 refs
+  receive focus on entry and repeated startup error entry without focus theft
+  on unrelated rerenders; tests cover focus, safe alert text, Tab order retry
+  then Home, fatal action and no diagnostic leak; final head `f6a00032`,
+  checks 15/15 green; closes no issue, part of #399 still open; rendered
+  keyboard/axe and installed error-state evidence pending; #561 audit/guide
+  still show A11Y-11 OPEN, C17; status-neutral: all seven DS-10 gate blockers
+  remain open/partial, Phase 6 remains `working-ahead` with no acceptance,
+  no owner acceptance and no phase label change),
+  `f9bac01826c3db71d03ba9018dffd43ef040fc04` (PR #576 merged, docs-only DS-10
+  installed-app/GUI evidence report adding
+  `docs/review/ds10-installed-evidence-20261217.md` with rendered axe,
+  keyboard/focus, forced-colors, reduced-motion and 16 screenshots for
+  Library/Board/Project Detail at 1280x800 and 400x844 from build `2076cef3`
+  before #573; raw evidence on the separate linked evidence branch; axe zero
+  violations in sampled states but incomplete contrast nodes remain; NVDA not
+  installed and manual contrast, other routes/states, widths and text scaling
+  outstanding; fixes no findings, changes no #561 source/test classification
+  and closes no DS-10 gate; status-neutral: Phase 5/Phase 6 remain
+  `working-ahead`, Releases `blocked`, no owner acceptance and no phase label
+  change),
+  `db9aece1cf3f4b721f69e6ab49517a8bb5ff05b7` (PR #573 merged, Phase 5
+  checkpoint gap #4 full-store Board/Library filter implementation with
+  application code/tests plus a 3-line checkpoint-doc annotation and no
+  migration: native-store filtering before lane/page limits adds rating,
+  priority, disposition, query expressions with quoted phrases and
+  name/path/tag/stage/presence/rating/priority/disposition/favorite fields,
+  selectable all/any tag matching, full-store `matchedProjects` count and
+  filtered per-stage counts before the 100-card lane cap, Board filter
+  preservation across in-app navigation via `BoardSessionState.filters`,
+  Library filters before paging plus saved local FL Studio project
+  creation-date ranges and creation-date sorts alongside
+  name/modification/folder/size sorts; album/release and genre contract
+  dimensions are accepted but controls stay disabled and selected values
+  cannot match until Phase 8 storage/data exists (no parallel model invented);
+  Library creation date uses the extracted saved local project date only,
+  projects without one do not match a date range and unknown dates sort first
+  in oldest-first order; Library stage filtering takes a stage ID while query
+  expressions support `stage:name`; Dots comment 7820148721 findings were fixed
+  in `cf134863` (shared Unicode-aware `fb_search_path`/`fb_file_name`
+  matching; Clear filters still available when an invalid query follows zero
+  results) and final head `5d0776fe` includes registered `fb_lower` `stage:`
+  matching, Board/Library copy and lowercase label fixes, a Library filter UI
+  test and Rust Unicode escapes keeping added non-ASCII lines at 0; no visual
+  screenshots were captured and manual visual/accessibility review remains
+  pending; checks 15/15 green; closes no issue; the +3-line checkpoint
+  annotation records Gui's 2026-12-17 17:12 BRT decision that remaining
+  filter-model work blocks the checkpoint and is not deferred to Phase 9;
+  status-neutral: gap #4 implementation merged without owner acceptance,
+  Phase 5 remains `working-ahead` with acceptance held under RM-10 pending FTS
+  inside notes (slice 4), album/genre storage/data absent keeps Phase 8
+  Releases `blocked`, no phase label changed),
+  `2076cef3e72d6f510fc553b6856ce2e11e3c6680` (PR #575 merged, Phase 3 PP-4
+  Slice 5 native commands and worker with code/tests/CI/workflow and no
+  migration/docs/UI: six typed Tauri commands default-registered with fixed
+  `unavailable`/`plugin_inventory_disabled` envelopes without linking the
+  adapter; explicit `plugin-inventory` Cargo feature (default remains `[]`)
+  enables the host/worker and optional dependency; strict request decoding,
+  one bounded worker with cooperative cancellation, 60-second deadline,
+  stale-generation fencing/state-lock publication, SQLite released during
+  filesystem I/O, native-only paths and Rust folder picker on a blocking
+  thread; opaque path-free projections; six scoped permissions/exact
+  capability entries with no broad renderer capabilities, `SafeDiagnostic`
+  redaction and fixed diagnostic codes; feature-enabled plugin-inventory
+  tests/Clippy in the existing `windows-foundation` job without changing job
+  or required-check policy; #570 review follow-ups addressed (M1 class-page
+  512 KiB item budget within 1 MiB ceiling, M2 user-folder canonicalization at
+  storage, M3 deduplicated-root nested/identity contract); L4-L7/N8/N9 remain
+  follow-ups; no new migration (latest stays 028), no sync/alias/saved-ref
+  linkage, no Slice 6 UI at that baseline (Slice 6 later merged in #577);
+  final head `79fab437`, checks 15/15 green; closes no
+  issue; status-neutral: Phase 3 remains `accepted` with backlog, PP-4 slices
+  1-5 merged and slices 6-7 were pending at that baseline (Slice 6 later
+  merged in #577 leaving slice 7: synthetic installed-device qualification and
+  MVP closure), Phase 4 remains `not
+  started`, no owner acceptance and no phase label change),
+  `fa9966443ed521110585ec862601a62235c5f11e` (PR #574 merged, Phase 5 notes
+  slice 3 rich formatting with code, storage migration 028, desktop bound
+  updates, client UI, tests, CI and docs: `project_note` and
+  `project_note_revision` allow document_version 1/2 with v2 title 200/body
+  40,000/plain_text 40,202 bounds; populated v1 notes escaped literally to v2
+  with visible text/plain_text/updated_at preserved and one v2 upgrade
+  revision while v1 snapshots remain untouched; cleared/never-saved notes get
+  no upgrade revision; restoring v1 snapshots converts literally and unchanged
+  restores no-op; native version-aware v2 subset/plain_text derivation plus
+  client mirror and safe React preview; Board formatting toolbar, Ctrl/Cmd+B/I
+  shortcuts, focus/selection restore, persistent polite status and preview
+  toggle; no new desktop command/permission; migration 028 follows landed 027
+  in ledger after rebase; no FTS/search, sync or Phase 4 rekey; no installed
+  WebView2/NVDA rendered capture; final head `e656647f`, checks 15/15 green;
+  closes no issue; README retains stale pre-merge "awaiting owner review and
+  merge" wording C15; status-neutral: rich formatting is the third of four
+  RM-10 notes items, only FTS inside notes (slice 4) remains pending, Phase 5
+  remains `working-ahead` with acceptance held under RM-10 and no owner
+  acceptance),
+  `d5e0c9c99f5957b0d009556acbc5eba83fd818f2` (PR #572 merged, Phase 6
+  borderless dark UI and revised action-key implementation with application
+  code/tests only: tokens/CSS/component class changes add panel/card/tab/
+  action/scrollbar roles, zero the decorative outline/division/guide border
+  widths (focus remains independent), import `visual-treatment.css` and
+  `navigation-treatment.css` in the desktop entry, apply cut-corner borderless
+  controls/planes/fields/navigation and action-key styling, prioritize empty
+  Board/Library/startup actions, keep empty progress cells and restore the
+  journal focus outline; disabled Project reason wraps in
+  `navigation-treatment.css` pending rendered confirmation, while
+  `shellSession.ts` is unchanged so `.app-shell` scroll history remains
+  code-unresolved; Dots comment 7819148660 findings fixed in final code with
+  selector/action tests; no screenshots or installed WebView2 desktop/narrow
+  populated, long Library names, keyboard focus, forced colors, text scaling
+  or contrast verification; no docs/migration/parser/notes/storage change;
+  final head `8406007d`, checks 15/15 green; closes no issue; status-neutral:
+  Phase 6 remains `working-ahead` with no checkpoint/acceptance, C10/A11Y-13
+  token guard/rendered measurement still pending, C12 scroll-history finding
+  still open in code),
+  `dcb7364b668d6b39ef65f1ffc157fffd01bd3067` (PR #571 merged, docs-only: adds
+  `docs/review/phase-8-gate-readiness-20261217.md`, a read-only audit of six
+  Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase
+  8) gate-readiness blockers at audit boundary `456306a6`, explicitly not the
+  current Phase 8 Audio Exports gate: Phase 5 acceptance STILL OPEN; RM-1 note
+  PARTIALLY MET because the main `bc2b3869` copy still had stamp `5980d88c`
+  and pre-#567 Phase 5 text; one-click Board editing STILL OPEN behind
+  `<details>`/`<summary>edit project</summary>`; accessibility gate blockers
+  STILL OPEN (01/08 partial; 03/09/15/16/17 open); filter-model classification
+  STILL OPEN implementation (Gui decided 2026-12-17 17:12 BRT that completing
+  the partial filter model is BLOCKING work, not deferred to Phase 9; the
+  expanded Board/Library filter model was in PR #573 at that boundary and has
+  since merged (above) without owner acceptance; existing Board filters have
+  session-scoped in-memory persistence via #517, and #573 extends it to
+  preserve the expanded Board filters across in-app navigation); installed-app/GUI
+  evidence STILL OPEN (Gui ordered Luna `mcp:8630f2a8`, since 17:17 BRT, to
+  collect DS-10 installed-app evidence; owner path collect, not
+  accept-or-defer; evidence reported on main via #576, with gaps remaining); Dots scope findings
+  7818397094/7818618294 resolved by report title/summary and PR title/body
+  corrections; final head `b57f523d`, checks 15/15 green; closes no issue;
+  changes no code/tests/migrations and no phase label: Phase 5 remains
+  `working-ahead`, Phase 8 Releases (current Phase 9) remains `blocked`, and
+  current Phase 8 Audio Exports remains `working-ahead`),
+  `b839827d8828b307eda3052b9573d420f1ee1dbc` (PR #570 merged, Phase 3 PP-4
+  Slice 4 device-local installed-plugin inventory storage with code, storage
+  migration 027, tests, CI and DATA_MODEL docs: additive `plugin_inventory_*`
+  state/root/refresh/artifact/class tables and explicit query indexes;
+  complete-only generation-fenced transactional commits with non-authoritative
+  outcomes returning `NotCommitted` without writing, separately fenced
+  outcome history, user-folder add/remove/clear/reset semantics (add advances
+  generation in the same transaction), bounded path-free query pages (100-item
+  cap, limit+1 continuation, filters before paging, serialized page ceiling,
+  generation/shape-bound opaque cursors, indexed class-UID lookup) and
+  saved-reference `read_plugin_explorer` query-plan audit; storage-only and
+  inactive in apps - no desktop command, UI, scanner wiring, parser, registry
+  access, binary open/load, sync projection or saved-reference linkage; final
+  head `65a417a8`, checks 15/15 green; Dots comment 7813034704 addressed:
+  migration 027 now follows landed 025/026 in the ledger and user-folder add
+  advances generation with regression test; closes no issue; status-neutral:
+  Phase 3 remains `accepted` with backlog; PP-4 slices 1-4 were merged at that
+  baseline, and Slice 5 later merged in #575 and Slice 6 in #577 leaving
+  slice 7 (synthetic installed-device qualification and MVP closure);
+  Phase 4 remains `not started`, no owner acceptance),
+  `6b2ec12ae92bdea85fdbde8e159133d4e97474c1` (PR #566 merged, Phase 5 notes
+  slice 2 project-note revision history with code, storage migration 026,
+  desktop commands, client UI, tests, CI and docs: STRICT append-only
+  `project_note_revision` snapshots backfilled as revision 1, no automatic
+  pruning, `base_revision` stale-save checks, never-saved versus cleared
+  states, cursor-paged history with a per-read 500-row ceiling, dated
+  history/preview/restore-as-new-revision in Board and Project Detail and
+  stale-draft protection; Dots draft-preservation comment 7810004649 fixed in
+  `55edbef5` and the 025-before-026 migration-order/upgrade validation
+  confirmed for `6fa72c8`; PR checks 15/15 green; closes no issue; no
+  installed WebView2/NVDA capture; status-neutral: note revision history is
+  the second of four RM-10 notes items, rich formatting and FTS inside notes
+  still pending, Phase 5 remains `working-ahead` and acceptance stays held
+  under RM-10 with no owner acceptance; merged project-note review README
+  pre-merge status wording recorded C15),
+  `763e5a38580780b47d61a0a5b9dfebfafa44e2a8` (PR #569 merged, docs-only Phase
+  6 borderless-surface/action-button design specification: six dark planes,
+  ivory primary and slate supporting keys with a single cut corner, retained
+  independent 3px focus indicator, documented contrast pairs and a separate
+  narrow Library scroll/wrapping check; Dots audit on `3487a0d` reported no
+  new findings preventing review; closes #568; checks 15/15 green;
+  status-neutral: implementation, rendered DS-10 evidence, new Luna captures
+  and Gui visual acceptance of the implemented result remain pending, Phase 6
+  remains `working-ahead` with no checkpoint or acceptance; merged
+  specification "proposed for Gui's review" wording recorded C16),
+  `456306a67b99306435a529762f89d0057b7ece3d` (PR #567 merged, Phase 5 notes
+  slice 1 journal deletion/history with code, storage migration 025, desktop
+  commands, client UI, tests and docs; final head `6736a3dd` addresses Dots
+  concurrency comment 7809972100; checks 15/15 green; closes no issue;
+  at that baseline rich formatting/FTS/note revision history were still
+  pending; merged journal review README pre-merge status wording recorded
+  C14), `bc2b3869` (#542 docs-only: adds this RM-1 note;
+  the merge puts the accepted note on main and is not phase acceptance),
+  `5980d88c` (#561 docs-only DS-10 accessibility re-audit: source/test CLOSED
+  02/06/07/12, PARTIAL 01/08/13, OPEN others; rendered/installed evidence
+  pending; Dots A11Y-07/12 regression gaps C13), `b7a0ebc3` (#564
   Phase 3 PP-4 Slice 3 code/tests/CI/docs: Windows read-only inventory source
   adapter behind Slice 2 injected ports; tests/policy/CI/DEVELOPMENT row 570,
   Slice 3 registry allowlist record + ADR-010/decisions references; no
   migration; adapter inactive in desktop app/storage/commands/UI; status-
   neutral: Phase 3 accepted with backlog, Phase 4 not started),
   `8bdfbd12` (#565 application code/tests only: compact-shell/desktop top-tab
-  nav fix; Dots C12 findings unresolved and Luna capture pending),
+  nav fix; Dots C12 findings unresolved in code and Luna capture pending at
+  that baseline; the capture was later made/Gui-reviewed and led to #569),
   `a0358131a0adaabec10124219721996711f52a4e` (#560 docs-only DEVELOPMENT/
   status-notes sync), `4a3a0e9b` (#562
   application code/tests only: hairline stroke/prism-depth CSS and token
   changes; Dots A11Y-13 Library-shortcut contrast finding unresolved C10 and
-  Luna capture pending), `be2b6bab` (#563 docs-only Phase 5 plan updated,
+  Luna capture pending at that baseline), `be2b6bab` (#563 docs-only Phase 5
+  plan updated,
   NQ-1 through NQ-13 settled by delegation), `c2e6307c` (#559 code+docs/tests PP-4 Slice 1
   records and Slice 2 pure policy crate), `f4921ddf` (#557 docs-only PP-3
   slice-6 era-profile promotion design/fixture preregistration), `1c004cef`
@@ -376,8 +1593,10 @@ label after `->`; no phase status changed.
   `8c18ec0a` (#554 docs-only Phase 2 p95 clarification), `1860d2b0` (#553
   docs-only parser license-wording update), `cbc3c33f` (#546 docs-only design
   decisions and DS-7b icon set).
-  PR #561, #560, #563, #557, #556, #555, #546, #553, #554, #552, #543, #547,
-  #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537 are docs-only;
+  PR #571, #576, #569, #542, #561, #560, #563, #557, #556, #555, #546, #553, #554,
+  #552, #543,
+  #547, #550, #548, #551, #544, #538, #535, #539, #541, #536, and #537 are
+  docs-only;
   PR #549 is measurement
   tooling plus record; PR #545 applies decision docs plus test-expectation
   wording, with no application behavior change; PR #558 is application code
@@ -389,12 +1608,91 @@ label after `->`; no phase status changed.
   issue; PR #562 is application code and tests only (shared border-width
   tokens, client stroke/prism styles, shellStyles tests; no docs changes);
   PR #565 is application code and tests only (client compact-shell/top-tab
-  styles and shellStyles computed-style tests; no docs changes); PR #564 is
+  styles and shellStyles computed-style tests; no docs changes); PR #572 is
+  application code and tests only (tokens, visual/navigation treatment CSS,
+  component class priority changes and focused tests; no docs changes); PR #564 is
   code plus tests/CI/docs only (Windows plugin-inventory source adapter,
   native/policy/windows-synthetic tests, rust-portable CI/DEVELOPMENT row,
   Slice 3 registry allowlist record and ADR-010/decisions references, Cargo
   files; no migration and no desktop app/storage/command/UI activation) and
-  closes no issue.
+  closes no issue; PR #567 is code, storage migration 025, tests/CI and docs
+  (Phase 5 notes slice 1 journal deletion/history; Board history UI, desktop
+  commands/permissions, tombstone/restore/purge/older-revision removal,
+  timeline filtering, no journal activity events; closes no issue; no owner
+  acceptance or phase status change); PR #566 is code, storage migration 026,
+  tests/CI and docs (Phase 5 notes slice 2 project-note revision history;
+  append-only revision snapshots, base-revision checks, cursor-paged history,
+  Board/Project Detail history UI; closes no issue; no owner acceptance or
+  phase status change); PR #574 is code, storage migration 028, tests/CI and
+  docs (Phase 5 notes slice 3 project-note rich formatting; v2 document
+  subset/escape migration, Board toolbar/safe preview and shared rendering;
+  no FTS/sync/Phase 4 rekey; closes no issue; no owner acceptance or phase
+  status change); PR #573 is application code plus tests and one checkpoint-doc
+  annotation (Phase 5 checkpoint gap #4 full-store Board/Library filters:
+  native-store filtering before lane/page limits, rating/priority/disposition/
+  query/all-any tags, Board `matchedProjects` and filtered per-stage counts,
+  Board filter session persistence across in-app navigation, Library
+  creation-date ranges/sorts; album/genre dimensions accepted but controls
+  disabled/unmatchable until storage/data exists; no migration; closes no
+  issue; no owner acceptance or phase status change); PR #570 is code, storage migration 027, tests/CI and
+  docs (Phase 3 PP-4 Slice 4 device-local installed-plugin inventory storage;
+  additive strict inventory tables and indexes, complete-only generation-
+  fenced commits, path-free bounded query pages; storage-only/inactive in
+  apps; closes no issue; no owner acceptance or phase status change); PR #575
+  is code plus tests/CI/workflow/permissions only (Phase 3 PP-4 Slice 5 native
+  Tauri commands and feature-gated default-disabled worker; no migration, no
+  UI and no docs change; closes no issue; no owner acceptance or phase status
+  change); PR #590 is application code and tests only (Phase 6 DS-10 A11Y-19
+  and pagination-notice portion of A11Y-03: terminal-page heading focus,
+  empty-page number announcement, persistent `paginationNotice` region and
+  atomic scan regions; three Library client files, no docs/migration/storage/
+  visual change; closes no issue; no owner acceptance or phase status change);
+  PR #588 is docs-only (Phase 3 PP-4 Plugin Explorer Slice 7 synthetic
+  installed-device qualification and `ARCHITECTURE.md` boundary note; no
+  product code/migration/ROADMAP gate change; closes no issue; no owner
+  acceptance or phase status change); PR #587 is application code and tests
+  only (Phase 6 DS-10 Library scan transition announcements and
+  `aria-describedby` disabled reasons on scan/retry/cancel controls; three
+  Library client files, no docs/migration/storage; closes no issue; no owner
+  acceptance or phase status change); PR #586 is application tests only (Phase 6 DS-10 A11Y-13/A11Y-14/
+  A11Y-16 regression guards: alias-aware token contrast assertions bound to
+  desktop CSS declarations and reduced-motion CSS plus simulated-matchMedia
+  Library scan tests; two test files, no production/CSS/docs/migration/
+  security/privacy change; closes no issue; no owner acceptance or phase
+  status change); PR #584 is application code and tests only (Phase 6 DS-10 partial
+  A11Y-15 Export picker slice: conditional aria-controls plus instance-scoped
+  picker/select/heading IDs and closed/open/reopen/two-instance tests; two
+  export client files, no docs/migration/security/privacy; closes no issue; no
+  owner acceptance or phase status change); PR #581 is application code and
+  tests only (Phase 6 DS-10
+  preference/scan-root portions of A11Y-01/A11Y-03/A11Y-18: persistent atomic
+  status/alert regions through load transitions, focus restore after
+  saves/toggles, stable add-folder action names; four app client files, no
+  docs/migration/privacy/security; closes no issue; no owner acceptance or
+  phase status change); PR #582 is application code and tests only (Phase 6 DS-10 Plugin
+  Explorer portion of A11Y-03/A11Y-15: stable hidden/scoped disclosure
+  targets, single persistent read/refresh status, focus-hook preservation;
+  two Library client files, no docs/migration/privacy/security; closes no
+  issue; no owner acceptance or phase status change); PR #580 is application
+  code and tests only (Phase 6 DS-10 Board
+  portions of A11Y-01/03/08/09/17: stage-delete warning/focus/describedby and
+  only-stage reason, progress focus restore, settled filter status, persistent
+  status/alert regions; five Board client files, no docs/migration/storage;
+  closes no issue; no owner acceptance or phase status change); PR #579 is
+  application code and tests only (Phase 6 DS-10 A11Y-10, A11Y-07 dedicated
+  fixture, and Detail header portions of A11Y-01/A11Y-03; 16 client files, no
+  docs/migration/storage; closes no issue; no owner acceptance or phase
+  status change); PR #577 is application code/tests/styles only (Phase 3 PP-4 Slice 6
+  device-local inventory view in client Library/Plugins UI; no migration/docs;
+  closes no issue; no owner acceptance or phase status change); PR #578 is
+  application code and tests only (Phase 6 A11Y-11 startup/fatal error heading
+  focus; four client app files, no docs, migration or style change; closes no
+  issue; no owner acceptance or phase status change); PR #576 is docs-only
+  (DS-10 installed-app/GUI evidence report; no code/tests/migration; closes no
+  issue; no phase status change); PR #569
+  is docs-only (Phase 6 borderless-surface
+  design specification in the visual-unification guide and design-system
+  reference; closes #568; no implementation, captures or phase status change).
 - **Owner acceptance (2026-12-16, RM-1):** the per-phase status table, the
   closed status vocabulary, and this maintenance rule are ACCEPTED; the RM-1
   acceptance includes recurring re-verification in the general watch.
@@ -423,7 +1721,19 @@ label after `->`; no phase status changed.
   (`crates/plugin-inventory/src/native*`, `tests/policy.rs`,
   `tests/windows_sources.rs`, `.github/workflows/foundation.yml`,
   `docs/review/plugin-explorer-mvp-slice3-registry-allowlist-20261217.md`,
-  ADR-010/decisions-record references and DEVELOPMENT table row), the #562
+  ADR-010/decisions-record references and DEVELOPMENT table row), the #570
+  device-local plugin-inventory storage (`crates/storage-sqlite/migrations/
+  027_plugin_inventory.sql`, `crates/storage-sqlite/src/plugin_inventory/`
+  `mod.rs`/`refresh.rs`/`query.rs`/`tests.rs`, `crates/storage-sqlite/src/
+  lib.rs` and `migrations.rs`, `DATA_MODEL.md`, PR body/comments/checks), the
+  #571 gate-readiness audit report (`docs/review/phase-8-gate-readiness-20261217.md`,
+  PR title/body/comments/checks, PR #573 merge state/comments/checks), the #572 borderless UI
+  and action-key source/tests (`packages/ui/src/tokens.css`,
+  `apps/client/src/visual-treatment.css`, `navigation-treatment.css`,
+  `styles.css`, `visual-treatment.test.ts`, `app/shellStyles.test.ts`,
+  `board/BoardPage.tsx` and test, `library/LibraryPage.tsx` and test,
+  `app/StartupRouter.tsx`, `entries/desktop.tsx`, PR body/comments/checks),
+  the #562
   hairline/prism source and tests
   (`packages/ui/src/tokens.css`, `apps/client/src/styles.css`,
   `apps/client/src/app/shellStyles.test.ts`, PR body and Dots audit comment),
@@ -453,7 +1763,92 @@ label after `->`; no phase status changed.
   update (including the stale DS-8b/DS-8c packaging/sign-off statements in
   C8), Phase 3 checkpoint/readiness/budget records, the
   Phase 5 checkpoint refresh and the #563-updated Phase 5 notes/journal plan
-  (NQ-1 through NQ-13 delegated decisions), the Phase 7 threat-model and slice
+  (NQ-1 through NQ-13 delegated decisions), the merged #567 journal
+  deletion/history implementation (`crates/storage-sqlite/migrations/
+  025_journal_history.sql`, `crates/storage-sqlite/src/journal.rs` and
+  `migrations.rs`, `apps/desktop/src-tauri/src/foundation/journal.rs`,
+  `apps/desktop/src-tauri/src/lib.rs`, `capabilities/main.json` and
+  `permissions/board.toml`, `apps/client/src/board/BoardPage.tsx` and
+  `BoardPage.test.tsx`, `apps/client/src/project-detail/projectDetail.ts` and
+  tests, `tests/desktop-boundary.test.mjs`, `DATA_MODEL.md`,
+  `docs/review/journal/README.md`, PR body/comments/checks), the merged #566
+  project-note revision-history implementation (`crates/storage-sqlite/
+  migrations/026_project_note_revision.sql`, `crates/storage-sqlite/src/
+  board.rs` and `migrations.rs`, `apps/desktop/src-tauri/src/foundation/
+  board.rs` and `errors.rs`, `apps/desktop/src-tauri/src/lib.rs`,
+  `capabilities/main.json` and `permissions/board.toml`,
+  `apps/client/src/board/ProjectNoteHistory.tsx`, `BoardPage.tsx`,
+  `contracts.ts`, `native.ts` and `projectNote.ts`,
+  `apps/client/src/project-detail/ProjectDetailPage.tsx`, `styles.css`,
+  `tests/desktop-boundary.test.mjs`, `DATA_MODEL.md`,
+  `docs/review/phase-5-notes-improvement-plan.md`,
+  `docs/review/project-note/README.md`, PR body/comments/checks), the merged
+  #574 project-note rich-formatting implementation (`crates/storage-sqlite/
+  migrations/028_project_note_rich_format.sql`, `crates/storage-sqlite/src/
+  board.rs`, `lib.rs` and `migrations.rs`, `crates/storage-sqlite/src/
+  plugin_inventory/tests.rs`, `apps/desktop/src-tauri/src/foundation/board.rs`,
+  `apps/client/src/board/ProjectNotePreview.tsx`, `projectNoteFormat.ts`,
+  `BoardPage.tsx`, `ProjectNoteHistory.tsx`, `contracts.ts`, `fake.ts` and
+  tests, `apps/client/src/project-detail/ProjectDetailPage.tsx` and tests,
+  `styles.css`, `DATA_MODEL.md`, `docs/review/project-note/README.md`, PR
+  body/checks), the merged #573 full-store Board/Library filter implementation
+  (`apps/client/src/board/contracts.ts`, `BoardPage.tsx` and tests, `fake.ts`,
+  `native.ts` and test, `apps/client/src/library/contracts.ts`,
+  `LibraryPage.tsx` and test, `fake.ts`, `apps/client/src/app/shellSession.ts`,
+  `apps/desktop/src-tauri/src/foundation/board.rs`, `crates/storage-sqlite/src/
+  board.rs`, `publication.rs`, `lib.rs` and `tests.rs`,
+  `docs/review/phase5-checkpoint-refresh-20261215.md` annotation, PR
+  body/comments/checks), the merged #575 PP-4 Slice 5 native commands/worker
+  implementation (`apps/desktop/src-tauri/src/foundation/plugin_inventory.rs`,
+  `plugin_inventory/{request,projection,host,tests}.rs`, `lib.rs`,
+  `foundation/{mod,errors,logging}.rs`, `permissions/plugin-inventory.toml`,
+  `capabilities/main.json`, `Cargo.toml`/`Cargo.lock`, `crates/plugin-inventory/
+  src/{model,native,traversal,tests}.rs`, `crates/storage-sqlite/src/
+  plugin_inventory/{mod,query,refresh,tests}.rs` and `lib.rs`,
+  `.github/workflows/foundation.yml`, `tests/{ci-policy,desktop-boundary,
+  workspace-policy}.test.mjs`, PR body/checks), the merged #590 Library
+  pagination focus and persistent notice implementation
+  (`apps/client/src/library/LibraryPage.tsx`, `LibraryPage.test.tsx`,
+  `LibraryPage.accessibility.test.tsx`, PR body/checks), the merged #588 PP-4
+  Plugin Explorer Slice 7 closure docs (`ARCHITECTURE.md`,
+  `docs/review/plugin-explorer-mvp/README.md`, PR body/comment/checks), the
+  merged #587 Library scan feedback and disabled-reason implementation
+  (`apps/client/src/library/LibraryPage.tsx`, `LibraryPage.test.tsx`,
+  `LibraryPage.accessibility.test.tsx`, PR body/checks), the merged #586 tests-only
+  accessibility regression coverage (`apps/client/src/test/reducedMotion.test.tsx`,
+  `tests/workspace-policy.test.mjs`, PR body/checks), the merged #584 Export
+  picker accessibility implementation (`apps/client/src/exports/ExportAssociationsPanel.tsx`
+  and test, PR body/checks), the merged #581 preference/
+  scan-root accessibility implementation
+  (`apps/client/src/app/StartupViewPreference.tsx` and test,
+  `ScanRootsManager.tsx` and test, PR body/checks), the merged #582 Plugin
+  Explorer accessibility implementation
+  (`apps/client/src/library/PluginExplorerPanel.tsx` and test, PR body/checks),
+  the merged #580 Board
+  accessibility feedback implementation
+  (`apps/client/src/board/BoardPage.tsx` and test, `BoardSettings.tsx` and
+  test, `ProjectTaskChecklist.tsx`, PR body/checks), the merged #579
+  project-detail accessibility implementation
+  (`apps/client/src/library/ProjectChannels.tsx`, `ProjectSamples.tsx`,
+  `ProjectPlugins.tsx`, `SavedAutomationCounts.tsx`, `SavedMixerInserts.tsx`,
+  `SavedPatterns.tsx`, `SavedNoteSequence.tsx` and tests,
+  `apps/client/src/project-detail/ProjectDetailPage.tsx` and test,
+  `apps/client/src/test/labelInName.test.tsx`, PR body/checks), the merged
+  #578 A11Y-11 startup/fatal error heading focus implementation
+  (`apps/client/src/app/AppErrorBoundary.tsx` and test,
+  `StartupRouter.tsx` and test, PR body/checks), the merged #576 DS-10
+  installed-app/GUI evidence report (`docs/review/ds10-installed-evidence-20261217.md`,
+  linked evidence branch, PR body/files/checks), the merged #577 device-local
+  inventory view implementation (`apps/client/src/library/InstalledPluginsPanel.tsx`
+  and test, `installedPlugins.ts` and test, `LibraryPage.tsx` and tests,
+  `contracts.ts`, `fake.ts` and test, `native.ts` and test,
+  `pluginExplorer.test.ts`, `styles.css`, PR body/checks; merged PR body
+  retains draft/pending-check wording), the merged
+  #569 borderless-surface design specification
+  (`docs/review/visual-unification-guide/README.md`,
+  `docs/design/fruitboard-design-system-reference.md`, PR body/comments/
+  checks and closed issue #568), this
+  phase-gate-status note (merged via PR #542), the Phase 7 threat-model and slice
   review
   records, the Phase 7 audio streaming measurement record (PR #549), ADR-009
   dedicated Rust-protocol audio transport, the
@@ -461,10 +1856,13 @@ label after `->`; no phase status changed.
   `README.md`, `docs/PHASE_2_EXECUTION_PLAN.md`, owner decisions/questions,
   PR body and Dots comment), `owner-open-questions-20261215.md`,
   `owner-decisions-20261216.md`,
-  migrations 001-024, and relevant client/native/parser source for the
-  P2-08 finding. Live `gh` state was checked on 2026-12-17 for the merged
-  PR list, all listed issues, and the open PR list; every PR/SHA cited below
-  was verified against its live merged commit.
+  migrations 001-028, and relevant client/native/parser source for the
+  P2-08 finding. Live `gh` state was checked on 2026-12-18 for the merged
+  PR list (including #542, #566, #567, #569, #570, #571, #572, #573, #574,
+  #575, #576, #577, #578, #579, #580, #581, #582, #584, #586, #587, #588 and
+  #590, #585, #583, #589, #593, #592 and #591), no open PRs, issue
+  #568 (closed by #569) and issue #399 (still open); every merged PR/SHA cited
+  below was verified against its live merged commit.
 
 ## 4. Phase detail (0-13, depth on 3-8)
 
@@ -520,6 +1918,15 @@ label after `->`; no phase status changed.
 
 ### Phase 2 - Scanner MVP (`accepted`, with known gaps and 2026-12-16 decisions)
 
+- **Current re-verification (2026-12-20 at 94ea4f99):** PR #613 wires the
+  existing directory-visit progress count through live and terminal scan
+  execution; #630 reports honest partial file and directory counts, with
+  totalFiles unknown until a scan is successfully published. These are
+  scanner reporting updates only. They do not add the missing installed
+  unsupported/worker_failed evidence or owner disposition for P2-08. Issue
+  #40 remains open; the 2026-09-14 Phase 2 acceptance and accepted status are
+  unchanged.
+
 - **Done:** PRs
   [#52](https://github.com/guilhermebmichelin-create/fruitboard/pull/52)
   `5b1a6b6a89380b2a9abe72ca3aec61fd98ee7647`,
@@ -545,7 +1952,15 @@ label after `->`; no phase status changed.
   regression #466 `2964b4dff906c7c076b078f036dfb91352d46dc2`; RM-4
   #107-closure annotation #536 `04d6a4c635d5620c72f66703970baeb95d8d6cd5`;
   F3 design #535 `9740d7da9587a3385b6a3c0c79bea37fa5bb24e6`; F3 measurement
-  #537 `b066849f06ae0713c0b1bd97fc31a643a27f1d5c`.
+  #537 `b066849f06ae0713c0b1bd97fc31a643a27f1d5c`. PR #597
+  (`6aebb3a3b28875a0ec825aec88136d1620e02d0c`, merged 2026-12-18 21:19 BRT)
+  then enables `scan-console` in the default desktop build
+  (`default = ["scan-console"]`): the scanner previously compiled only
+  under the explicit feature now ships in standard builds, while
+  `analysis-jobs`, `plugin-inventory` and `media-playback` remain opt-in.
+  Code/tests/packaging-smoke only (no migration, client or docs change);
+  Phase 2 acceptance and P2-08 Partial are unchanged, and a merge alone
+  is not owner acceptance.
 - **Accepted:** [acceptance-2026-09-14.md](phase-2-integration/acceptance-2026-09-14.md)
   "Accepted by the owner with known gaps on 2026-09-14". P2-01-P2-07 and
   P2-09-P2-12 accepted (P2-11 carried performance non-qualification);
@@ -671,6 +2086,33 @@ label after `->`; no phase status changed.
   the owner's next-milestone choice (RM-1).
 
 ### Phase 3 - FLP Intelligence (`accepted` with Phase 3 backlog; generic parser)
+
+- **Prior re-verification (2026-12-20 at 94ea4f99):** PR #598 stages the
+  parser beside normal dev/build executables; #600 separated analysis-jobs
+  from packaging-smoke, and the 2026-12-19 owner decision enabled analysis in
+  the default desktop build through #627 (media playback remains disabled).
+  PR #602 is a docs-only guided setup plan; implementation remains pending.
+  PR #616 adds synthetic-device tests for PP-4 slices 2-3 and 5; it does not
+  close PP-4 or issue #399. PR #629 preregisters Playlist-visibility
+  contrast; it is not fixture approval. The 2026-12-19 owner decision selected
+  PP-2 D3 Option A for FL21; #633 records the owner-existing 21.2.2.3914 save
+  verification and #635 promotes only that exact FL21 profile version 1,
+  without GUI-reopen evidence or an FL2024/FL22/FL23 profile. PR #638
+  implements PP-3 Phase A automationDetails for qualified automation clips on
+  exact build 26.1.0.5530: inert saved labels and verified curve-point counts.
+  Placement remains unsupported, the visible-rectangle placement definition
+  does not settle one-tick saved-record treatment, and the client display is
+  still a follow-up. These changes do not revise RM-2 Phase 3 acceptance.
+  Issue #324 remains open; #399 remains open and its 2026-12-14 reopen comment
+  predates this stamp; #259, #306 and #366 remain open.
+- **Current re-verification (2026-12-20 at 6be1fee3):** PR #641 preregisters
+  six MIDI-controller fixture slots for exact FL2026 build 26.1.0.5530; the
+  document says none is filled and exact owner approval is required before
+  implementation. Its post-stamp discussion asks for merge go after re-review;
+  this does not approve fixture bytes or Phase 3. PR #642 makes the read-only
+  projection of saved parser snapshots available in Smoke builds independently
+  of `analysis-jobs`; new background analysis remains disabled there. Phase 3
+  remains `accepted` with backlog.
 
 - **Corrected scope (owner confirmed 2026-12-16):** the parser is **generic** -
   generic event walker + era detection, failing soft on unknown builds - as
@@ -847,8 +2289,9 @@ label after `->`; no phase status changed.
     projection, telemetry or UI is activated; candidate plugin binaries are
     never opened, loaded, validated or executed; no issue is closed. Status is
     neutral: Phase 3 remains `accepted` with backlog (PP-4 slices 3-7
-    remained at #559; Slice 3 has since merged in #564, leaving slices 4-7,
-    and alias merging/saved-reference linkage stay open) and Phase 4 Project
+    remained at #559; Slice 3 has since merged in #564, Slice 4 in #570, Slice
+    5 in #575 and Slice 6 in #577, leaving slice 7, and alias merging/
+    saved-reference linkage stay open) and Phase 4 Project
     Identity & Versions remains `not started` because plugin inventory is not
     the project-identity spine; a merge alone is not owner acceptance.
   - PP-4 Slice 3 Windows read-only source adapter: #564
@@ -872,9 +2315,79 @@ label after `->`; no phase status changed.
     commands and UI; candidate plugin binaries are never opened/loaded/
     validated for content; alias merging and saved-reference linkage remain
     open; no issue closed. Status neutral: Phase 3 remains `accepted` with
-    backlog (slices 4-7 pending: storage/query indexes, commands/feature gate,
-    UI, synthetic installed-device qualification and MVP closure) and Phase 4
+    backlog (slices 4-7 remained pending at #564; Slice 4 has since merged in
+    #570, Slice 5 in #575 and Slice 6 in #577, leaving slice 7: synthetic
+    installed-device qualification and MVP closure) and Phase 4
     remains `not started` (plugin inventory is not the
+    project-identity spine); a merge alone is not owner acceptance.
+  - PP-4 Slice 4 device-local inventory storage: #570
+    `b839827d8828b307eda3052b9573d420f1ee1dbc`
+    (`feat(plugin-inventory): implement PP-4 Slice 4 device-local inventory storage`)
+    adds `crates/storage-sqlite/migrations/027_plugin_inventory.sql`
+    (five strict additive device-local `plugin_inventory_state`/`root`/
+    `refresh`/`artifact`/`class` tables, fixed value checks and explicit query
+    indexes), `crates/storage-sqlite/src/plugin_inventory/{mod,refresh,query,tests}.rs`
+    (complete-only generation-fenced transactional commits; non-authoritative
+    outcomes return `NotCommitted` without writing and have separately fenced
+    outcome history; user-folder add/remove and clear/reset semantics with
+    generation advance on add/remove/clear; bounded path-free read models with
+    100-item page cap, limit+1 continuation, format/presence filters before
+    paging, serialized page ceiling, generation/shape-bound opaque cursors,
+    indexed class-UID lookup, duplicate UID preservation and
+    missing-only-on-authoritative-present-root behavior), `lib.rs` exports and
+    the `migrations.rs` 027 ledger entry, and updates `DATA_MODEL.md` with the
+    additive tables, sync exclusion, complete-only semantics and saved-
+    reference `read_plugin_explorer` query-plan audit (no new saved-reference
+    index justified; semantics unchanged). It is storage-only and inactive in
+    apps: no desktop command, UI, scanner wiring, parser, registry access,
+    binary open/load, sync projection or saved-reference linkage; alias
+    merging and saved-reference matching remain undecided; no issue is closed.
+    Dots comment 7813034704 findings were addressed in the final merged state:
+    migration 027 now follows landed 025/026 in the ledger and adding a
+    user-folder advances generation in the same transaction with a regression
+    test preserving published inventory; final head `65a417a8`, checks 15/15
+    green. Status neutral: Phase 3 remains `accepted` with backlog (PP-4
+    slices 1-4 merged; Slice 5 has since merged in #575 and Slice 6 in #577,
+    leaving slice 7: synthetic installed-device qualification and MVP closure)
+    and Phase 4
+    remains `not started` (plugin inventory storage is not the
+    project-identity spine); a merge alone is not owner acceptance.
+  - PP-4 Slice 5 native commands and worker: #575
+    `2076cef3e72d6f510fc553b6856ce2e11e3c6680`
+    (`feat(plugin-inventory): implement PP-4 Slice 5 native commands and worker`)
+    adds `apps/desktop/src-tauri/src/foundation/plugin_inventory.rs` with
+    `request.rs`/`projection.rs`/`host.rs`/`tests.rs`, permissions
+    `plugin-inventory.toml` and exact `capabilities/main.json` entries,
+    `SafeDiagnostic` redaction/fixed `plugin_inventory_*` diagnostics,
+    optional `fruitboard-plugin-inventory` dependency behind explicit
+    default-off `plugin-inventory` feature, command registration/shutdown,
+    feature-enabled tests/Clippy in the existing `windows-foundation` job and
+    boundary/CI/workspace policy tests. Six typed commands
+    (`get_plugin_inventory`, `refresh_plugin_inventory`,
+    `cancel_plugin_inventory_refresh`, `clear_plugin_inventory`,
+    `add_plugin_search_folder`, `remove_plugin_search_folder`) are registered
+    by default but return fixed `unavailable`/`plugin_inventory_disabled`
+    envelopes without linking the adapter unless the feature is enabled;
+    strict decoders reject unknown fields, paths, registry values, extensions,
+    oversize payloads, non-opaque IDs/cursors and wrong schema versions before
+    I/O; one bounded worker provides cooperative cancellation, shared
+    60-second deadline, stale-generation fencing/state-lock publication,
+    releases SQLite during filesystem I/O, native-only path/opened-identity
+    handling and a Rust folder picker on a blocking thread; successful
+    payloads contain only opaque IDs/cursors, fixed enums/flags, bounded
+    display fields, counts and source kinds; six scoped permissions add no
+    broad dialog/fs/shell/sql/process/opener renderer capability. Addresses
+    #570 review follow-ups M1 (class pages chunked with 512 KiB item budget
+    within 1 MiB ceiling), M2 (user-folder canonicalization at storage) and
+    M3 (deduplicated-root identity/nested-path contract); L4-L7/N8/N9 remain
+    follow-ups. No new migration (latest stays 028), no Slice 6 UI at that
+    baseline (Slice 6 later merged in #577), no sync/alias/saved-reference
+    linkage; final head `79fab437`, checks 15/15
+    green; closes no issue. Status neutral: Phase 3 remains `accepted` with
+    backlog (PP-4 slices 1-5 merged; slices 6-7 were pending at that baseline;
+    Slice 6 later merged in #577 leaving slice 7: synthetic installed-device
+    qualification and MVP closure) and Phase 4
+    remains `not started` (native commands/worker are not the
     project-identity spine); a merge alone is not owner acceptance.
 - **Accepted (2026-12-16 owner decisions, recorded here):**
   - **RM-2 scope and Phase 3 exit: ACCEPTED** with corrected generic-parser
@@ -910,11 +2423,12 @@ label after `->`; no phase status changed.
   app does **not** open ready to use; it presents an introductory
   step-by-step guided setup flow where the user configures folders, paths,
   and the scanner, and those settings persist across later opens. This is a
-  recorded product decision; implementation is future work. The default
-  desktop build is no longer feature-disabled: `scan-console` is in
-  `default` since #597 (`default = ["scan-console"]` in
-  `apps/desktop/src-tauri/Cargo.toml`); `analysis-jobs` and the media
-  features remain opt-in and off by default.
+  recorded product decision; the guided-setup implementation is future
+  work. PR #597 (`6aebb3a3`, merged 2026-12-18 21:19 BRT) has since put
+  `scan-console` into the default desktop build
+  (`default = ["scan-console"]`), so scanning is active in standard
+  builds while the guided setup flow itself remains unimplemented and
+  `analysis-jobs`/`plugin-inventory` stay opt-in.
 - **RM-6 decision (2026-12-16; license recorded on main via PR #538):**
   - **License - DECIDED: PolyForm Noncommercial 1.0.0.** The owner approved
     this suggestion. Public code; nobody may monetize it (no selling, no use
@@ -1084,9 +2598,76 @@ label after `->`; no phase status changed.
     traversal (Dots comment addressed); no migration; adapter inactive in
     desktop app/storage/commands/UI; binaries never opened/loaded/validated
     for content; closes no issue; alias merging/saved-reference linkage open.
-    Phase 3 remains accepted with backlog (slices 4-7 pending); Phase 4
-    remains `not started` (not the project-identity spine); a merge alone is
-    not owner acceptance. Phase 3 status is unchanged.
+    **Slice 4 device-local inventory storage merged 2026-12-17 (18:57 BRT) via
+    PR #570** `b839827d8828b307eda3052b9573d420f1ee1dbc`: adds migration 027
+    with five strict device-local `plugin_inventory_*` tables and explicit
+    query indexes, complete-only generation-fenced commits and fenced
+    non-authoritative outcome history, user-folder add/remove/clear/reset
+    semantics (add advances generation), bounded path-free query pages/cursors
+    and saved-reference query-plan audit; storage-only/inactive in apps (no
+    command, UI, scanner, parser, registry, binary open/load, sync or
+    saved-reference linkage); final head `65a417a8`, checks 15/15 green; Dots
+    comment 7813034704 addressed via landed 025/026 ledger order and
+    add-folder generation advance with regression test; closes no issue;
+    alias merging and saved-reference linkage remain undecided. **Slice 5
+    native commands and worker merged 2026-12-17 (21:55 BRT) via PR #575**
+    `2076cef3e72d6f510fc553b6856ce2e11e3c6680`: adds six typed
+    default-registered Tauri commands with fixed
+    `unavailable`/`plugin_inventory_disabled` envelopes unless the explicit
+    default-off `plugin-inventory` feature is enabled, strict request decoding,
+    one bounded refresh worker (cooperative cancellation, 60-second deadline,
+    stale-generation fencing/state-lock publication, SQLite released during
+    I/O), native-only paths/Rust folder picker, opaque path-free projections,
+    six scoped permissions/exact capability entries, SafeDiagnostic redaction
+    and fixed diagnostics, feature-enabled CI tests/Clippy in existing
+    `windows-foundation` job; addresses #570 review M1-M3 and leaves
+    L4-L7/N8/N9 follow-ups; no new migration, no Slice 6 UI at that baseline
+    (Slice 6 later merged in #577), no
+    sync/alias/saved-reference linkage; final head `79fab437`, checks 15/15
+    green; closes no issue. Phase 3 remains accepted with backlog (PP-4
+    slices 1-5 merged; Slice 6 later merged in #577 leaving slice 7: synthetic
+    installed-device qualification and MVP closure); Phase 4 remains
+    `not started` (not the project-identity spine); a merge alone is not owner
+    acceptance. Phase 3 status is unchanged. **Slice 6 device-local inventory
+    view merged 2026-12-18 (01:16 BRT) via PR #577**
+    `8634b1409bc5deea871b158a5e6dd85eac1e89de`: adds the device-local plugin
+    inventory view alongside saved plugin references in the existing Plugins
+    UI (`InstalledPluginsPanel.tsx`, `installedPlugins.ts`, contracts/native/
+    fake and component/accessibility tests, `LibraryPage.tsx` integration and
+    styles) with strict inventory command decoding, native adapter
+    methods/deterministic fake, source disclosure, refresh/cancel, fixed
+    filters, bounded artifact/class paging, native-picker folder management,
+    inline clear confirmation and inert untrusted text; inventory stays
+    independent of saved references (no matching/aliasing); no migration and
+    no docs/ADR update (deferred to slice 7); closes no issue, related to #399
+    still open; final head `03b4e39d`, checks 15/15 green; merged PR body
+    retains draft/pending-check wording. Phase 3 remains accepted with backlog
+    (PP-4 slices 1-6 merged; slice 7 pending at that baseline; Slice 7 docs
+    closure later merged via #588); Phase 4 remains `not started`
+    (not the project-identity spine); a merge alone is not owner acceptance.
+    **Slice 7 synthetic installed-device qualification and MVP closure docs
+    merged 2026-12-18 (10:24 BRT) via PR #588**
+    `1839a9295727c9ad045df1ba0110e2b0a4ae1b6e`: docs-only closure adding
+    the `Installed plugin inventory` section to `ARCHITECTURE.md` and
+    `docs/review/plugin-explorer-mvp/README.md` (no product code, migration,
+    ADR status or ROADMAP gate change; final head `31f857bf`, checks 15/15
+    green; closes no issue). Records synthetic installed-device qualification
+    from unchanged Slice 6 baseline `8634b140` (fresh
+    `com.fruitboard.pp4review.slice7` profile at schema 28, synthetic
+    VST3/VST2/CLAP placeholders and storage-helper complete refresh; the app's
+    `Refresh inventory` action was never invoked on real plugin folders,
+    registry or `CLAP_PATH`). Qualification open limits recorded in the doc:
+    missing `synthetic-ui-accessibility-tree.txt` capture leaves installed
+    renderer/accessibility-tree path-freeness PARTIAL, 200% forced WebView2
+    scale (`--force-device-scale-factor=2`) has right-edge clipping (PARTIAL),
+    installed axe reports zero violations with 1 incomplete `color-contrast`
+    result across eight nodes (PARTIAL), actual downgrade to a pre-feature
+    binary was NOT RUN, and performance qualification remains NOT RUN (Phase 3
+    item 9); saved plugin references and installed inventory remain separate
+    models with alias merging and saved-reference identity undecided, and the
+    doc explicitly states no ROADMAP phase gate is marked complete. Phase 3
+    remains `accepted` with backlog; Phase 4 remains `not started`; no owner
+    acceptance is recorded.
   - **PP-5 - DECIDED (2026-12-16):** follow the doc recommendation (and
     Gabumon's opinion, same) - keep sample reports **ephemeral and
     non-authoritative**; require a separate explicit grant and design review
@@ -1099,12 +2680,18 @@ label after `->`; no phase status changed.
 - **Missing/blocking:** Phase 3 backlog slices open (PP-3 slice-6 D3
   GUI-expectation equivalence for FL20/FL21 open; `25.2.4.5242` and
   `26.1.1.5547` representatives uncollected, matching-build
-  acquisition/install not authorized; PP-4 implementation partial: slices 2-3
-  merged (policy crate + Windows read-only source adapter; no migration;
-  adapter inactive in app/storage/commands/UI), slices 4-7 pending (storage/
-  query indexes, commands/feature gate, UI, synthetic installed-device
-  qualification and MVP closure), alias merging/saved-reference
-  linkage open); RM-6 license is recorded
+  acquisition/install not authorized; PP-4 implementation partial: slices 1-7
+  merged (policy crate + Windows read-only source adapter + device-local
+  inventory storage/query indexes with migration 027 + native Tauri
+  commands/worker feature-gated default-disabled + slice 6 device-local
+  inventory view in existing Plugins UI + slice 7 docs-only synthetic
+  installed-device qualification and `ARCHITECTURE.md` boundary note via #588
+  with documented open limits: missing installed accessibility-tree path
+  capture, 200% right-edge clipping, incomplete installed axe contrast on eight
+  nodes, pre-feature binary downgrade not run, no real-folder installed
+  refresh, performance qualification item 9 not run and no owner acceptance of
+  closure; inventory remains separate from saved references, no matching/
+  aliasing), alias merging/saved-reference linkage open); RM-6 license is recorded
   on main via merged PR #538 `54df8bda` (LICENSE/LICENSE_INTENT/ROADMAP docs),
   and P0-C legal review remains pending before any public binary/installer;
   RM-5 first-run guided setup implementation pending; quiet-host resource
@@ -1121,17 +2708,48 @@ label after `->`; no phase status changed.
 
 ### Phase 4 - Project Identity & Versions (`not started`)
 
-- **Done:** none. No Phase 4 issues or PRs exist; migrations 001-024 contain no
-  logical `project` table. Migration 017 states the logical `project` table
+- **Prior re-verification (2026-12-20 at 94ea4f99):** PR #637 adds a
+  Windows chooser for the installed FL Studio version used to open a project,
+  and migration 031 remembers the last successful choice. That preference
+  does not implement candidate matching, project identity, grouping,
+  merge/split, or project version history. The Phase 4 identity/grouping scope
+  and logical project table remain absent, with no Phase 4 checkpoint or owner
+  acceptance; status remains not started.
+- **Current re-verification (2026-12-20 at 6be1fee3):** PR #639 grants the
+  main window the scoped permission needed for the existing installed-version
+  chooser from #637 to run. Migration 031 stores the selected launch version;
+  no candidate matching, project identity, grouping, merge/split, or version
+  history exists. No Phase 4 checkpoint or owner acceptance is recorded; status
+  remains `not started`.
+
+- **Done:** none. No Phase 4 issues or PRs exist; migrations 001-028 contain no
+  logical `project` table (PR #567 migration 025 adds journal history only,
+  PR #566 migration 026 adds project-note revision history only, PR #570
+  migration 027 adds device-local plugin-inventory storage only, PR #574
+  migration 028 adds project-note rich formatting only, and
+  PR #559/#564/#570/#575 add plugin-inventory work only). Migration 017 states the
+  logical `project` table
   "does not exist yet (Phase 4 grouping is still open)"
   (`crates/storage-sqlite/migrations/017_board_quick_fields.sql:3-8`); manual
   state is keyed by `project_file_id`.
 - **Re-verification check (2026-12-17):** PR #559 (`c2e6307c`) adds the Phase 3
   PP-4 Slice 1 records and Slice 2 `fruitboard-plugin-inventory` policy crate,
-  and PR #564 (`b7a0ebc3`) adds the Slice 3 Windows read-only source adapter
-  with no migration; plugin inventory is not the project-identity spine. No
-  Phase 4 issue/PR or logical `project` table exists; Phase 4 remains
-  `not started`.
+  PR #564 (`b7a0ebc3`) adds the Slice 3 Windows read-only source adapter with
+  no migration, PR #570 (`b839827d`) adds the Slice 4 device-local
+  plugin-inventory storage with migration 027, PR #567 (`456306a6`) adds
+  journal history with migration 025, PR #566 (`6b2ec12a`) adds project-note
+  revision history with migration 026, PR #574 (`fa996644`) adds project-note
+  rich formatting with migration 028, PR #575 (`2076cef3`) adds PP-4 Slice 5
+  native commands/worker with no migration, PR #576 (`f9bac018`) is docs-only
+  evidence, PR #578 (`7d3e0623`) is client app error-focus code/tests only
+  with no migration, PR #577 (`8634b140`) adds client-only inventory view
+  with no migration, PR #588 (`1839a929`) is docs-only PP-4 Slice 7 closure
+  with no migration, PR #587 (`a35cfb4f`) and PR #590 (`758d6b2f`) are client
+  Library accessibility fixes with no migration, and PR #569 (`763e5a38`) is a docs-only
+  Phase 6 design specification with no migration; plugin inventory, journal
+  history, note revisions/rich formatting, accessibility fixes and the design specification are not
+  the project-identity spine. No Phase 4 issue/PR or logical `project` table
+  exists; Phase 4 remains `not started`.
 - **Accepted:** none. G1 minimal logical project spine is decided as Phase 8
   technical direction (P8-D1/P8-D2), not implemented.
 - **Missing/blocking:** no Phase 4 issue set or checkpoint; G1 spine absent;
@@ -1140,6 +2758,17 @@ label after `->`; no phase status changed.
   choose the next milestone.
 
 ### Phase 5 - Project Management (`working-ahead`)
+
+- **Current re-verification (2026-12-20 at 94ea4f99):** PR #626 closes out
+  documentation for the FTS implementation in #594 and explicitly keeps
+  Phase 5 owner acceptance separate. All four RM-10 additions are now on main
+  (#567 journal deletion, #566 note revision history, #574 rich formatting,
+  #594 FTS), superseding the earlier FTS-pending wording. PR #604 puts Board
+  stage/progress controls directly on the card, closing the old one-click-edit
+  source/test gap. PR #612 adds backup-now only, without retention, guided
+  restore, or scheduling; #632 restores Board drag-and-drop. No Phase 5
+  checkpoint acceptance or owner acceptance was found, so Phase 5 remains
+  working-ahead.
 
 - **Done:** PRs #465 `a4219df91ff40e111f9514f2d8ed92b1ad919017` (workflow v1),
   #469 `82a8883e06bf6d59c0238cf01c512e715be351a9` (move-anywhere/progress),
@@ -1162,7 +2791,26 @@ label after `->`; no phase status changed.
   `be2b6bab359291619253676006d556adb859018e` (docs-only plan update: NQ-1
   through NQ-13 settled by delegation on 2026-12-17; no code, migration,
   dependency, command, permission, UI, other existing-doc rewrite or
-  acceptance change).
+  acceptance change), and #567
+  `456306a67b99306435a529762f89d0057b7ece3d` (Phase 5 notes slice 1 journal
+  deletion/history implementation: storage migration 025, desktop commands,
+  Board history UI, tests, CI and docs; no owner phase acceptance), and #566
+  `6b2ec12ae92bdea85fdbde8e159133d4e97474c1` (Phase 5 notes slice 2
+  project-note revision history implementation: storage migration 026,
+  desktop commands, Board/Project Detail history UI, tests, CI and docs; no
+  owner phase acceptance), and #574
+  `fa9966443ed521110585ec862601a62235c5f11e` (Phase 5 notes slice 3
+  rich formatting implementation: storage migration 028, document v2
+  subset/escape and plain-text derivation, Board formatting toolbar and safe
+  preview, shared rendering, tests, CI and docs; no FTS/search, sync or Phase
+  4 rekey; no owner phase acceptance), and #573
+  `db9aece1cf3f4b721f69e6ab49517a8bb5ff05b7` (Phase 5 checkpoint gap #4
+  full-store Board/Library filter implementation: rating, priority,
+  disposition, query expressions, all/any tags, filtered counts before the
+  100-card lane cap, Board filter preservation across in-app navigation,
+  Library creation-date ranges/sorts, code/tests plus checkpoint-doc
+  annotation; no migration; album/genre controls disabled until storage/data
+  exists; no owner phase acceptance).
 - **Accepted:** **RM-10 NOT ACCEPTED as-is (owner decision 2026-12-16).** The
   Phase 5 shipped slices (project note, journal, tasks, activity timeline,
   quick fields, drag-and-drop) are not accepted with their v1 limits: the
@@ -1173,10 +2821,13 @@ label after `->`; no phase status changed.
   (`phase5-checkpoint-refresh-20261215.md`, merged via #521) remains a
   "Refreshed verification checkpoint for owner review".
 - **Pulled into scope now (RM-10):**
-  1. rich formatting in notes (not plain-text only);
-  2. full-text search inside notes;
-  3. revision/version history for notes;
-  4. journal entry delete (currently impossible).
+  1. rich formatting in notes (not plain-text only) - implemented by merged
+     PR #574 (below), without owner acceptance;
+  2. full-text search inside notes - pending (slice 4);
+  3. revision/version history for notes - implemented by merged PR #566
+     (below), without owner acceptance;
+  4. journal entry delete (not possible at the 2026-12-16 decision) -
+     implemented by merged PR #567 (below), without owner acceptance.
 - **Improvement plan merged/updated (docs-only):** PR #539
   `35ce6c058c1155187477f2a8d841b54c3cac2a99` merged
   `docs/review/phase-5-notes-improvement-plan.md` as a draft plan with owner
@@ -1236,11 +2887,159 @@ label after `->`; no phase status changed.
     restore.
   - **Delivery order NQ-13:** journal deletion, project-note revisions, rich
     formatting, then full-text search; deletion can ship independently.
-  The plan remains plan-only: no code, migration, dependency, command,
-  permission, UI, migration number, implementation start, merge, other
-  existing-doc rewrite or phase acceptance; merge alone is not owner
-  acceptance. Phase 5 acceptance remains held under RM-10 until the notes
-  work lands.
+  The #563 plan update itself remained docs-only: no code, migration,
+  dependency, command, permission, UI, migration number, implementation start,
+  merge, other existing-doc rewrite or phase acceptance; merge alone is not
+  owner acceptance. Phase 5 acceptance remains held under RM-10 until the
+  remaining notes work lands; see implementation progress next.
+- **Notes implementation progress (2026-12-17):** PR #567 merged
+  (`456306a67b99306435a529762f89d0057b7ece3d`, 2026-12-17 16:10 BRT; final
+  head `6736a3dd`) implements **Phase 5 notes
+  slice 1 - journal deletion/history** from plan NQ-10 J3, NQ-11 and NQ-12
+  (code, storage migration 025, desktop commands, client UI, tests, CI and
+  docs). Migration `025_journal_history.sql` adds nullable `deleted_at_ms` and
+  the `journal_entry_project_deleted_occurred` index; storage adds
+  `delete_journal_entry`, `restore_journal_entry`, `purge_journal_entry` and
+  `remove_journal_revision`, with active and deleted sections each bounded at
+  500 rows and exact totals, restore preserving journal date/stamps/body and
+  retained revisions, current/active guards, conflict on editing deleted
+  entries, and no journal `activity_event` rows. Desktop exposes the four new
+  Board commands with schema version 1, fixed diagnostics, `board.toml`
+  permissions and `main` capability entries. Board adds a separate journal
+  history section with restore, revision history, remove-one-older-revision
+  and purge controls using the exact plan prompts, two-step inline
+  confirmation, cancel-focused-first/focus-return and persistent polite live
+  region; Project Detail filters deleted entries from the merged timeline.
+  `DATA_MODEL.md` and `docs/review/journal/README.md` are updated (the latter
+  retains stale pre-merge status wording, C14). Dots's concurrency comment
+  7809972100 was addressed in the final head by applying changes atomically to
+  one latest JournalList state, discarding stale `getJournal` refreshes with a
+  monotonic request-sequence guard, gating same-row restore/purge overlap and
+  adding a controlled out-of-order regression test; PR checks were 15/15 green
+  on the final head. It closes no issue. At that baseline this was one of four
+  pulled-in notes improvements, and a merge alone is not owner acceptance:
+  Phase 5 remained `working-ahead` with acceptance held under RM-10 while
+  rich formatting, FTS inside notes and project-note revision history remained
+  pending on main; note revision history has since landed via PR #566 (next
+  bullet) and rich formatting via PR #574 (below).
+- **Notes slice 2 progress (2026-12-17):** PR #566 merged
+  (`6b2ec12ae92bdea85fdbde8e159133d4e97474c1`, 2026-12-17 18:04 BRT; final
+  pre-merge head `5ceee7f8`) implements **Phase 5 notes slice 2 - project-note
+  revision history** from plan NQ-7 R1, NQ-8 and NQ-9 (code, storage migration
+  026, desktop commands, client UI, tests, CI and docs). Migration
+  `026_project_note_revision.sql` adds the STRICT append-only
+  `project_note_revision` table (unique per-file revision number, bounded
+  title/body/plain_text, stored document_version), backfills each populated
+  note as revision 1, retains every revision for the life of the owning file
+  with no automatic pruning, and cascades on file deletion. Storage adds
+  `revision_number`/`document_version` to `get_project_note` (never-saved 0
+  versus a retained clear revision), `base_revision` checks in
+  `set_project_note` and `restore_project_note_revision` (an identical save
+  no-ops; changed and formatting-only saves append; a blank save appends a
+  cleared snapshot and deletes the current row/search projection), and
+  cursor-paged `get_project_note_history` with exact totals where the 500-row
+  ceiling is per read only (a test pages through all revisions and restores
+  revision 1 beyond the 500 most recent). Desktop adds the two
+  history/restore commands, `baseRevision` on save, fixed
+  `project_note_revision_conflict`/`unknown_project_note_revision`
+  diagnostics and Board permissions/capability entries. Board and Project
+  Detail expose dated read-only history, preview and
+  restore-as-new-revision (comparison deferred, no delete/prune UI), older
+  page loading, empty-editor history access and stale-draft/stale-restore
+  protection with explicit reload/reapply (never silent retry).
+  `DATA_MODEL.md`, the plan and `docs/review/project-note/README.md` are
+  updated (the latter retains stale pre-merge status wording, C15). Dots's
+  draft-preservation comment 7810004649 was fixed in `55edbef5` (restore
+  preserves an unsaved draft with a keep/discard notice; restoring the
+  current revision is a no-op) and Dots confirmed that protection; the
+  migration-order finding was closed by rebasing onto #567 (025 at position
+  25, 026 at 26) with an every-prefix upgrade test and a disposable
+  025-to-026 validation, confirmed by Dots for `6fa72c8` from the CI migration
+  job log. PR checks were 15/15 green on the final head; it closes no issue
+  and produced no installed WebView2/NVDA capture (jsdom tests only). This is
+  the second of four pulled-in notes improvements, and a merge alone is not
+  owner acceptance: Phase 5 remains `working-ahead` with acceptance held
+  under RM-10; at that baseline rich formatting (document v2) and FTS inside
+  notes remained pending, and rich formatting has since landed via PR #574
+  (next bullet), leaving FTS inside notes pending at that baseline; FTS has
+  since landed via PR #594 (migration 030), completing all four pulled-in
+  items without owner acceptance.
+- **Notes slice 3 progress (2026-12-17):** PR #574 merged
+  (`fa9966443ed521110585ec862601a62235c5f11e`, 2026-12-17 20:49 BRT; final
+  head `e656647f`) implements **Phase 5 notes slice 3 - project-note rich
+  formatting** from plan NQ-1 F1, NQ-2 and NQ-3 (code, storage migration 028,
+  desktop bound updates, client UI, tests, CI and docs). Migration
+  `028_project_note_rich_format.sql` rebuilds `project_note` and
+  `project_note_revision` to allow `document_version IN (1, 2)` and v2 bounds
+  (plain title <= 200, stored body <= 40,000, derived `plain_text` <= 40,202);
+  existing populated v1 notes are escaped into literal v2 Markdown-subset text
+  with visible text, `plain_text` and `updated_at_ms` preserved, gaining one
+  v2 upgrade revision while every v1 snapshot stays untouched; cleared and
+  never-saved notes get no upgrade revision; restoring a v1 snapshot converts
+  literally to v2 and unchanged restores (including legacy cleared v1) are
+  no-ops. `board.rs` adds the native document-v2 subset/parser and one
+  version-aware `plain_text` routine: paragraphs and line breaks, one `##`
+  heading level, same-line bold/italic without nesting, flat bulleted and
+  numbered lists; links, bare URLs, images, raw HTML, code, quotes, `#`/`###`,
+  checklists, nested lists and underscores stay literal text; the client never
+  writes `plain_text`; formatting-only changes append revisions while leaving
+  the visible projection unchanged. Client `projectNoteFormat.ts` mirrors the
+  subset, escapes and toolbox edits; `ProjectNotePreview.tsx` renders only
+  plain React headings, paragraphs, lists, `<strong>` and `<em>` (never
+  anchors, images, scripts or raw HTML) in Board draft/latest-conflict/
+  revision previews and Project Detail's saved view, with v1 snapshots
+  rendered literally. The Board note editor adds a keyboard-accessible
+  formatting toolbar (heading, bold, italic, bullet list, numbered list),
+  Ctrl/Cmd+B and Ctrl/Cmd+I shortcuts, restored focus/selection, a persistent
+  `aria-atomic` polite status region, and a preview toggle (`aria-pressed`,
+  `aria-controls` only while open); contracts/adapters accept v1/v2 and the
+  40,000 body bound; the fake adapter mirrors v1 restore conversion and
+  cleared no-op; no new desktop command or permission was needed. The branch
+  was rebased after #570 so migration 028 follows 027 at ledger position 28;
+  the plugin-inventory 027 upgrade test was made positional;
+  `DATA_MODEL.md` and `docs/review/project-note/README.md` are updated (the
+  README retains stale pre-merge "awaiting owner review and merge" wording,
+  C15). Installed WebView2/NVDA rendered capture was not run locally;
+  automated component, keyboard/focus/live-region and axe tests were added;
+  history comparison, extra formatting, FTS/search, sync and Phase 4 rekey
+  remain deferred. PR checks were 15/15 green on final head; closes no issue.
+  This is the third of four pulled-in notes improvements, and a merge alone is
+  not owner acceptance: Phase 5 remains `working-ahead` with acceptance held
+  under RM-10 while FTS inside notes (slice 4) is the only remaining pulled-in
+  notes item pending on main.
+- **Checkpoint gap #4 filter-model implementation (2026-12-17):** PR #573
+  merged (`db9aece1cf3f4b721f69e6ab49517a8bb5ff05b7`, 2026-12-17 22:54 BRT;
+  final head `5d0776fe`) implements the expanded Board/Library filter model in
+  the native store with code/tests plus a +3-line checkpoint annotation (no
+  migration; closes no issue). Storage adds `BoardFilters` (search, query,
+  presence, stage, favorites, all/any tags, rating, priority, disposition plus
+  contract-only album/genre fields), `parse_board_query` (quoted phrases and
+  `name:`/`path:`/`tag:`/`stage:`/`presence:`/`rating:`/`priority:`/
+  `disposition:`/`favorite:` fields) and a shared `board_filter_predicate`
+  using Unicode-aware SQLite `fb_search_path`/`fb_file_name`/`fb_lower`
+  matching; Board reads filter before the 100-card lane cap, return the
+  full-store `matchedProjects` count plus filtered per-stage counts, and
+  preserve filters across in-app navigation through `BoardSessionState.filters`
+  (in-memory session state extending #517; resets on app close/restart);
+  Library reads filter before paging and adds saved local FL Studio
+  `projectCreatedLocal` creation-date ranges plus `createdNewest`/
+  `createdOldest` sorts; Library stage filtering takes a stage ID while query
+  expressions accept `stage:name`. Release/album and genre storage/allocation
+  do not exist yet, so those contract dimensions cannot match and Board/Library
+  controls stay disabled; no parallel model was invented. Dots comment
+  7820148721 findings were fixed (`cf134863`: shared Unicode matching and Clear
+  filters remaining available after an invalid query follows zero results) and
+  final head `5d0776fe` includes `fb_lower` `stage:` matching, Board/Library
+  copy and lowercase label fixes, a Library filter UI test and 0 added
+  non-ASCII lines; checks 15/15 green. The checkpoint note annotation records
+  Gui's 2026-12-17 17:12 BRT decision that remaining filter-model work blocks
+  the checkpoint and is not deferred to Phase 9. No screenshots or installed
+  WebView2/NVDA/rendered checks were run; manual visual/accessibility review
+  remains pending. Merge alone is not owner acceptance: the gap #4
+  implementation is on main without owner acceptance, and Phase 5 remains
+  `working-ahead` with the RM-10 acceptance hold still open (FTS inside notes
+  is the only pending pulled-in notes item; the filter-model owner
+  classification remains recorded in #571/owner decisions).
 - **Owner decision LP-5 (2026-12-16) - DECIDED (journal delete):** journal
   entries **can be deleted**. A revision history is kept for the user, but the
   user can also choose to delete from the history (i.e. delete the history
@@ -1250,7 +3049,11 @@ label after `->`; no phase status changed.
   active database with no undo, earlier backups stay intact and can restore
   removed text; separate prompts state that backup scope. This is consistent
   with LP-5; the Dots Medium 7770898784 caveat remains a wording clarification
-  for the plan, not a change to this decision.
+  for the plan, not a change to this decision. Implemented by merged PR #567
+  (`456306a67b99306435a529762f89d0057b7ece3d`, Phase 5 notes slice 1 journal
+  deletion/history, storage migration 025, code/tests/CI/docs; final head
+  `6736a3dd`; closes no issue; merge alone is not owner acceptance of
+  Phase 5).
 - **Owner decision BR-1 (2026-12-16) - DECIDED (backup/restore workflow):**
   follow the doc recommendation - keep never-overwriting-live safety; add a
   native backup-now action and a guided restore that validates into a fresh
@@ -1280,37 +3083,270 @@ label after `->`; no phase status changed.
 - **Missing/blocking (current main):**
   - Phase 5 acceptance held pending the pulled-in notes improvements; PR #539
     docs-only improvement plan is merged (`35ce6c05`) and updated by PR #563
-    (`be2b6bab`) settling NQ-1 through NQ-13 by delegation, but no
-    implementation code exists, so acceptance still waits on the notes
-    implementation landing (a merge is not owner acceptance); the delegated
-    NQ choices govern implementation and owner acceptance remains held under
-    RM-10.
-  - Checkpoint gap #3: at `7750d332` A11Y-01 and A11Y-17 are CLOSED
-    (code/test); A11Y-03, A11Y-08, A11Y-09, A11Y-15 and A11Y-16 remain PARTIAL
-    (16's token subpart closed, rendered subpart open); the only installed
-    bundle (`2076cef3`) predates #573 and #578-#595, so no current-head
-    installed-app/interactive GUI verification exists.
-  - Gap #4: Board filter model is partial (search, presence, stage, favorite,
-    tags; no album/release or genre storage/filter; client-side over at most
-    100 cards/lane; no session persistence; no rating/priority/disposition
-    filtering or free-form query parser).
+    (`be2b6bab`) settling NQ-1 through NQ-13 by delegation, PR #567 merged
+    (`456306a6`) implements notes slice 1 journal deletion/history (migration
+    025; code/tests/CI/docs), PR #566 merged (`6b2ec12a`) implements notes
+    slice 2 project-note revision history (migration 026; code/tests/CI/docs)
+    and PR #574 merged (`fa996644`) implements notes slice 3 rich formatting
+    (migration 028; code/tests/CI/docs); those are three of four pulled-in
+    items and a merge is not owner acceptance: FTS inside notes (slice 4) is
+    the only remaining pulled-in notes item pending on main, so Phase 5
+    acceptance remains held under RM-10 and the delegated NQ choices govern
+    the remaining implementation.
+  - **#571 gate-readiness audit (docs-only, merged 2026-12-17, audit boundary
+    456306a6):** records six Phase 5 checkpoint items and Releases preparation
+    (Phase 9, formerly Phase 8) blockers still open/partially met at that
+    boundary (Phase 5 acceptance open; main RM-1 note copy partially met at
+    `bc2b3869`; one-click edit open; accessibility gate blockers open/partial;
+    filter-model implementation open; installed-app/GUI evidence open). It
+    explicitly does not evaluate the current Phase 8 Audio Exports gate and
+    clarifies future album/release and genre filters are not, by themselves,
+    blockers of Audio Exports. No phase label changes. Later #574 rich
+    formatting landed (above) without owner acceptance and #573 merged the
+    filter-model implementation (above) without owner acceptance; FTS inside
+    notes remains pending.
+  - Checkpoint gap #2: installed-app/interactive GUI evidence is absent from
+    the 2026-12-15 refresh. #571 records Gui's 2026-12-17 17:17 BRT order to
+    Luna (`mcp:8630f2a8`, running since then) to build, install and run the
+    app and collect rendered axe/contrast, keyboard/focus, forced-colors,
+    reduced-motion and NVDA if installed; the owner path is collect the
+    evidence, not accept-or-defer; partial evidence later landed via #576.
+  - Checkpoint gap #3: A11Y-01, A11Y-03, A11Y-08, A11Y-09, A11Y-15, A11Y-16
+    and A11Y-17 remain open/partial; #571 source checks on boundary `456306a6`
+    confirm A11Y-01 and A11Y-08 partial and A11Y-03/09/15/16/17 open, with no
+    post-re-audit merge closing them.
+  - Gap #4: Board/Library filter implementation merged via PR #573
+    (`db9aece1`, 2026-12-17 22:54 BRT; final head `5d0776fe`, checks 15/15
+    green) without owner acceptance; the checkpoint state was search,
+    presence, stage, favorite and tags only, client-side over at most 100
+    cards/lane, with in-memory session-scoped filter persistence across
+    in-app navigation from PR #517 resetting on app close/restart. The merged
+    native-store model filters before lane/page limits with rating, priority,
+    disposition, query expressions, user-selectable all/any tags, full-store
+    `matchedProjects`/filtered stage counts, Board filter preservation across
+    in-app navigation (still in-memory session state, resets on app close/
+    restart, not durable), Library expanded filters and saved project
+    creation-date ranges plus `createdNewest`/`createdOldest` sorts. Remaining
+    limits: no album/release or genre storage/allocation, so those contract
+    dimensions and UI controls remain disabled and selected values cannot
+    match (Phase 8 dependency; no parallel model invented); Library creation
+    date uses the extracted saved local project date only (a project without
+    one does not match a range; unknown dates sort first oldest-first);
+    Library stage filtering takes a stage ID while query expressions accept
+    `stage:name`; no screenshots, installed/rendered WebView2 checks or manual
+    visual/accessibility review. Gui decided in main chat on 2026-12-17 17:12
+    BRT that completing the partial filter model is **BLOCKING work**, not
+    deferred to Phase 9; the implementation is merged but no owner acceptance
+    is recorded, and #571's audit at boundary `456306a6` observed the
+    filter-model item open before this merge, so the owner-classified blocker
+    is not recorded closed or accepted.
   - Gap #5: one-click Board editing is not satisfied; move/progress editing
     still sits behind `<details>` / `<summary>edit project</summary>`
-    (`apps/client/src/board/BoardPage.tsx:1957-1958` at verified main).
+    (`apps/client/src/board/BoardPage.tsx:1978-2007` on verified main
+    `dcb7364b`; #571 confirms open at boundary `456306a6`).
   - Gap #6: desktop progress clear was fixed after the checkpoint by #529, but
     that PR explicitly made "No UI change"; UI clearing remains deferred.
   - Deliberate v1 limits not pulled into scope: plain-text v1 limits remain for
     journal/tasks (while note rich formatting/FTS/revision history and journal
-    delete are now pulled into scope), no task categories/history, per-project
+    delete are now pulled into scope; journal delete is implemented via #567,
+    note revision history via #566 and note rich formatting via #574; only FTS
+    search remains pending),
+    no task categories/history, per-project
     timeline only, no renderer backup/recovery UI; all manual state keyed by
     `project_file_id` until Phase 4.
-- **Next checkpoint:** Phase 5 checkpoint acceptance is held pending the notes
-  implementation landing (PR #539 merged the docs-only plan and PR #563
-  updated it, settling NQ-1 through NQ-13 by delegation); the notes
-  implementation has not started and the plan's delegated choices govern it,
-  with Phase 5 acceptance still under RM-10 hold.
+- **Next checkpoint:** Phase 5 checkpoint acceptance is held under RM-10
+  pending the owner's acceptance decision (all pulled-in notes implementation
+  has landed: PR #539 merged the docs-only plan, PR #563 updated it settling
+  NQ-1 through NQ-13 by delegation, PR #567 implemented journal
+  deletion/history, PR #566 implemented project-note revision history,
+  PR #574 implemented project-note rich formatting and PR #594 (`0c50de39`)
+  implemented notes FTS with migration 030, so all four pulled-in items are
+  merged; no checkpoint acceptance is recorded and #594 adds no
+  docs/review acceptance document). #571
+  keeps the six Phase 5 checkpoint/Releases-preparation blockers open/partial
+  at its audit boundary; the owner-classified expanded filter model in #573
+  has since merged without owner acceptance (album/release and genre storage/
+  data remain absent, and manual visual/accessibility review is pending), and
+  DS-10 installed-app evidence collection was ordered from Luna
+  (`mcp:8630f2a8`); partial evidence landed via #576, with gaps remaining; Phase 5 acceptance remains under the
+  RM-10 hold.
 
 ### Phase 6 - Project Workspace & Polish (`working-ahead`)
+
+- **Prior re-verification (2026-12-20 at 94ea4f99):** PR #601 is the
+  latest full DS-10 re-audit record and is pinned to 7750d332. Later PRs #611,
+  #614-#615, #617-#621 and #623-#624 make individual code/test changes to
+  live regions, error announcements, focus and history behavior; #616 is
+  PP-4 synthetic qualification and #622 is export-playback announcements.
+  No newer consolidated DS-10 matrix was found. PR #628 restores compact-shell
+  scroll on history navigation; #631 wraps the Project explanation and
+  includes desktop/compact captures; #636 applies the six-tab navigation
+  decision; #637 adds the installed FL Studio chooser under a 2026-12-19
+  feature decision recorded in its PR body, not as phase acceptance. These
+  changes do not provide the remaining complete current-head installed
+  accessibility/visual evidence, and no Phase 6 checkpoint or acceptance is
+  recorded. The two C12 source findings from the older note are superseded by
+  #628/#631/#636 in code, subject to the missing current-head aggregate
+  audit/evidence.
+- **Current re-verification (2026-12-20 at 6be1fee3):** PR #639 grants access
+  to the existing FL Studio version chooser; #640 updates the helper text for a
+  disabled playback setting and keeps saved-grant revocation available; #642
+  displays saved detail snapshots in Smoke builds even when background analysis
+  is disabled. These changes add no current-head installed DS-10 evidence and
+  close no findings. No newer consolidated DS-10 audit or Phase 6 checkpoint
+  acceptance is recorded; Phase 6 remains `working-ahead`.
+
+- **#576 installed evidence:** partial DS-10 rendered testing is recorded for
+  build `2076cef3`, before #573; NVDA, manual contrast and wider coverage
+  remain open. No findings or phase acceptance changed. See the linked report
+  at the top of this note.
+
+- **#590 Library pagination focus and persistent notice:** merged 2026-12-18
+  11:13 BRT (`758d6b2f`, final head `f2a458fd`, checks 15/15 green), application
+  code/tests only with no docs/migration/storage/privacy/security/visual
+  change. Consumes `pendingPageFocus` on any terminal
+  (`pageState.kind !== "loading"`) commit and attaches `listHeadingReference`
+  to empty, no-match and error headings as well as populated results while
+  respecting later user interaction; includes the page number in empty-page
+  announcements; keeps `paginationNotice` polite `role="status"`
+  `aria-atomic="true"` mounted before snapshot restarts; marks
+  `pageAnnouncement`, `scanNotice` and `scanAlert` with `aria-atomic="true"`
+  and separate classes; tests cover keyboard paging, empty/failed pages, later
+  refresh without focus theft, and persistent snapshot notice. The #561
+  re-audit/guide still show A11Y-19 OPEN and A11Y-03 OPEN (C25); rendered
+  keyboard, forced-colors and NVDA/installed-app evidence remain outstanding
+  and wider A11Y-03 surfaces remain; none of the seven gate blockers is
+  recorded closed; no DS-10 closure, owner acceptance or Phase 6 acceptance
+  follows.
+
+- **#587 Library scan feedback and disabled scan-control reasons:** merged
+  2026-12-18 09:56 BRT (`a35cfb4f`, final head `0a026056`, checks 15/15 green),
+  application code/tests only with no docs/migration/storage/privacy/security
+  change. Keeps separate atomic polite (`scanNotice`) and urgent (`scanAlert`)
+  scan transition regions mounted without announcing counter updates (clearing
+  on root change and announcing stopped runtime or scan-status errors once),
+  and associates disabled scan/retry/cancel controls in the selected-root scan
+  bar and scan status card with visible `disabledReason` explanations via
+  `aria-describedby` (`useId`); tests cover transitions, repeated actions,
+  root switching, counters, stopped workers, status errors and disabled reasons.
+  The #561 re-audit/guide still show A11Y-03 OPEN, A11Y-05 OPEN and A11Y-08
+  PARTIAL (C24); rendered axe, keyboard/focus traces, installed WebView2/NVDA
+  speech, forced-colors and reduced-motion evidence remain outstanding and
+  other A11Y-03/A11Y-08 surfaces remain; none of the seven gate blockers is
+  recorded closed; no DS-10 closure, owner acceptance or Phase 6 acceptance
+  follows.
+
+- **#586 accessibility contrast/reduced-motion regression tests:** merged
+  2026-12-18 08:29 BRT (`4be19fe8`, final head `6160c63c`, checks 15/15 green),
+  tests-only with no production/CSS/docs/migration/security/privacy change.
+  Adds alias-aware color-token resolution and contrast assertions for stage
+  colors on dark planes plus primary/secondary key fills, search and focus
+  colors bound to current desktop CSS declarations; adds reduced-motion CSS
+  assertions and Library scan queued/running/cancel tests with simulated
+  `matchMedia` preference changes. The #561 re-audit/guide still show A11Y-13
+  PARTIAL, A11Y-14 OPEN and A11Y-16 OPEN (C23); token and jsdom tests are not
+  rendered contrast or motion evidence and no finding is claimed closed;
+  focus-ring geometry, routed states, installed reduced-motion, rendered
+  contrast, axe with contrast/incomplete classification, forced colors,
+  keyboard traces and NVDA remain outstanding; none of the seven gate blockers
+  is recorded closed; no DS-10 closure, owner acceptance or Phase 6 acceptance
+  follows.
+
+- **#584 Export picker accessibility relationship:** merged 2026-12-18 07:45
+  BRT (`0b42c5d5`, final head `fc97a201`, checks 15/15 green), application
+  code/tests only with no docs/migration/security/privacy change. Omits
+  `aria-controls` on the manual export picker trigger while the picker is
+  absent; uses stable instance-specific IDs via `useId` for picker, candidate
+  select and manual section heading; tests cover closed/open/reopened states,
+  two simultaneous instances, keyboard focus, lazy candidate reads and
+  preserved selection/association behavior. The #561 re-audit/guide still show
+  A11Y-15 OPEN (C22); other A11Y-15 surfaces remain and unrelated whole-panel
+  IDs may still collide when multiple entire panels mount; rendered/installed
+  accessibility evidence remains outstanding; none of the seven gate blockers
+  is recorded closed; no DS-10 closure, owner acceptance or Phase 6 acceptance
+  follows.
+
+- **#581 preference/scan-root accessibility:** merged 2026-12-18 05:19 BRT
+  (`dcecda22`, final head `170e1431`, checks 15/15 green), application
+  code/tests only with no docs/migration/privacy/security change. Keeps
+  separate atomic polite status and urgent alert regions mounted for
+  preference and scan-root actions including working/success messages and
+  across load failure/retry/success; restores focus after preference saves and
+  root enabled/audio toggles unless later interaction cancels the request;
+  keeps both add-folder action names stable (local add folder and experimental
+  virtual drive) while announcing the working action in persistent status;
+  tests cover delayed and failed toggle outcomes, later-focus preservation,
+  stable names and load transitions. The #561 re-audit/guide still show
+  A11Y-01 PARTIAL, A11Y-03 OPEN and A11Y-18 OPEN (C21); rendered/installed
+  evidence pending and NVDA deferred by the owner per PR body; A11Y-01/A11Y-03
+  remain gate blockers and other areas remain; none of the seven gate blockers
+  is recorded closed; no DS-10 closure, owner acceptance or Phase 6 acceptance
+  follows.
+
+- **#582 Plugin Explorer disclosure/refresh accessibility:** merged
+  2026-12-18 04:53 BRT (`b9c38076`, final head `06fd787a`, checks 15/15
+  green), application code/tests only with no docs/migration/privacy/security
+  change. Keeps hidden Explorer body and plugin-match containers mounted while
+  mounting contents only when open; scopes disclosure and nested detail IDs
+  per React instance/group via `useId`; preserves and transfers the legacy
+  `plugin-explorer-title` navigation focus hook with unique labels; keeps one
+  persistent polite status region mounted announcing loading, updated,
+  limited, unavailable and read-failure outcomes without a duplicate alert;
+  tests cover simultaneous instances/aliases, stable unique targets,
+  collapse/reopen without eager detail reads, refresh transitions and
+  focus-hook transfer while preserving #577 installed inventory. The #561
+  re-audit/guide still show A11Y-03/A11Y-15 OPEN (C20); other A11Y-03/A11Y-15
+  surfaces remain (Project Details, Board panels, Export picker, Timeline);
+  rendered/installed evidence pending and NVDA deferred by owner per PR body;
+  none of the seven gate blockers is recorded closed; no DS-10 closure, owner
+  acceptance or Phase 6 acceptance follows.
+
+- **#580 Board accessibility feedback:** merged 2026-12-18 04:25 BRT
+  (`c738a019`, final head `2d8bc34d`, checks 15/15 green), application
+  code/tests only with no docs/migration/storage/security/privacy change.
+  Announces and focuses the stage-deletion warning with id/status/
+  `aria-describedby` and associates the only-stage reason; restores focus
+  after Board progress saves; adds a persistent polite filter-results status
+  separate from write feedback announcing settled results including repeated
+  identical counts, no matches, listed scope and clearing; keeps polite status
+  and urgent alert regions mounted for Board settings/note/journal/checklist
+  feedback and uses one current checklist action error. The #561 re-audit/guide
+  still show the earlier A11Y-01 PARTIAL/03 OPEN/08 PARTIAL/09 OPEN/17 OPEN
+  snapshot (C19); rendered/installed evidence remains pending and NVDA is
+  deferred by the owner per PR body; none of the seven gate blockers is
+  recorded closed (Board portions of A11Y-01/03/08/09/17 improved, other
+  A11Y-01/03/08 areas remain), and no DS-10 closure, owner acceptance or
+  Phase 6 acceptance follows.
+
+- **#579 project-detail accessibility navigation:** merged 2026-12-18 03:52
+  BRT (`de96d48e`, final head `3bddae63`, checks 15/15 green), application
+  code/tests only with no docs/migration/storage/privacy/FLP fixture change.
+  Removes repeated named section landmarks from expanded Project Detail
+  subsections while keeping visible headings and adding contextual note-record
+  headings; adds dedicated SavedNoteSequence labelInName coverage for the
+  first batch, short final batch and collapse; Detail header pending
+  open/stage actions stay focusable via `aria-disabled` with duplicate
+  activation suppressed, status/alert regions remain mounted, stage pending/
+  error state stays at project-page scope across location changes, late open
+  results are discarded after a location switch, and focus moves to the header
+  after a terminal stage advance when focus would otherwise be lost. The #561
+  re-audit/guide still show A11Y-10 OPEN, the A11Y-07 dedicated fixture
+  pending, and the old A11Y-01/A11Y-03 Detail snapshot (C18); rendered/
+  installed verification remains outstanding and NVDA is deferred by the owner
+  per PR body; A11Y-01 remains PARTIAL and A11Y-03 OPEN among the seven DS-10
+  gate blockers, all seven remain not closed, and no DS-10 closure, owner
+  acceptance or Phase 6 acceptance follows.
+
+- **#578 A11Y-11 startup/fatal heading focus:** merged 2026-12-18 00:33 BRT
+  (`7d3e0623`, final head `f6a00032`, checks 15/15 green), application
+  code/tests only with no docs/migration change. Focuses the startup error and
+  fatal error headings on entry (including repeated startup failure) without
+  stealing focus on unrelated rerenders; tests cover focus, safe alert text,
+  startup retry/Home Tab order, fatal action and no diagnostic leak. The #561
+  re-audit/guide docs still list A11Y-11 OPEN (C17); rendered keyboard/axe and
+  installed startup/fatal error evidence remain pending (the PR body records
+  NVDA proof as deferred by the owner), and no DS-10 closure, owner acceptance
+  or Phase 6 acceptance follows.
 
 - **Done:** PRs #467 `68a02410d5099216e030dd6422457f29531ae73f` (Open in FL
   Studio/open folder), #485 `bd5b0a7e8feca6c6438cfa7cf0f07fa60690a39c`
@@ -1367,7 +3403,102 @@ label after `->`; no phase status changed.
   source/test classification CLOSED 02/06/07/12, PARTIAL 01/08/13, OPEN
   03/04/05/09/10/11/14/15/16/17/18/19; all seven gate blockers remain not
   closed; rendered/installed checks not run; Dots regression gaps for
-  A11Y-07/12 recorded C13; no client code/tests or phase status change).
+  A11Y-07/12 recorded C13; no client code/tests or phase status change), and
+  #569 `763e5a38580780b47d61a0a5b9dfebfafa44e2a8` (`docs(design): specify
+  borderless surfaces and new action buttons`; docs-only specification after
+  Gui reviewed Luna's #565 prints at 13:01 BRT on 2026-12-17 and directed
+  removing the white lines and redesigning the buttons: six dark planes and
+  measured gaps replace decorative rules, hatching, joints and button edges,
+  one ivory primary next action and slate supporting keys with a single cut
+  corner, DS-8a colors/drawings, English copy and the dark-only theme
+  preserved, the independent 3px focus indicator with a dark 2px gap retained,
+  contrast calculations, selection/disabled cues and the required DS-10
+  rendered evidence documented, and a separate narrow Library scroll/wrapping
+  check recorded; updates only the visual-unification guide and the
+  design-system reference, closes #568, checks 15/15 green; Dots's audit on
+  `3487a0d` reported no new findings preventing review and recalculated the
+  tightest pairs (4.55:1 hover-blue text; 3.06:1 secondary-key outline on
+  plane 4) without running the app; no implementation, rendered evidence or
+  Gui visual acceptance of an implemented result; the merged specification
+  retains "proposed for Gui's review" wording, C16; no phase status change),
+  and #572 `d5e0c9c99f5957b0d009556acbc5eba83fd818f2` (`Introduce borderless
+  dark UI and revised action keys`; application code/tests only - adds
+  panel/card/tab/action/scrollbar roles, sets decorative outline/division/guide
+  border-width tokens to 0 while keeping the independent focus indicator,
+  imports `visual-treatment.css` and `navigation-treatment.css` in the desktop
+  entry, applies borderless cut-corner controls/planes/fields/navigation and
+  revised action-key faces, makes empty-Board manage folders primary with open
+  library supporting and keeps Library/startup actions prioritized (scan/retry
+  supporting), keeps empty progress cells visible and restores journal focus
+  outline; `navigation-treatment.css` wraps the disabled Project reason
+  pending rendered confirmation; `shellSession.ts` unchanged so `.app-shell`
+  scroll history remains open; Dots comment 7819148660 findings fixed in final
+  code with selector/action tests; final head `8406007d`, checks 15/15 green;
+  no screenshots/installed WebView2 desktop/narrow populated/long Library
+  names/keyboard focus/forced colors/text scaling/contrast verification and
+  remaining surface/control inventory review against #569 pending; no docs/
+  migration/parser/notes/storage change or phase status change), and #578
+  `7d3e06238e76a32a810cc46719e3cb1f0d4f64a4` (`fix(399): focus startup and
+  fatal error headings`; A11Y-11 startup/fatal error heading focus in
+  `AppErrorBoundary.tsx` and `StartupRouter.tsx` plus tests; code/tests only,
+  no docs/migration/styles/phase status change; final head `f6a00032`, checks
+  15/15 green; closes no issue, part of #399 still open), and #579
+  `de96d48ebcd4d871fe9754aac763a39462ba063c` (`fix(399): improve project
+  detail accessibility navigation`; removes repeated named detail-section
+  landmarks, adds dedicated SavedNoteSequence labelInName regression, and
+  improves Detail header pending/status/focus handling for A11Y-01/A11Y-03
+  portions; code/tests only, no docs/migration/storage/privacy change; final
+  head `3bddae63`, checks 15/15 green; closes no issue, related to #399 still
+  open), and #580
+  `c738a0199405393aebefafd111aea9f4c5011ffa` (`fix(399): improve Board
+  accessibility feedback`; Board portions of A11Y-01/03/08/09/17: stage-
+  deletion warning focus/announcement/describedby and only-stage reason,
+  progress focus restore, settled filter-results status, persistent status/
+  alert regions, single current checklist action error; code/tests only, no
+  docs/migration/storage/security/privacy change; final head `2d8bc34d`,
+  checks 15/15 green; closes no issue, related to #399 still open), and #582
+  `b9c38076a8348832669ad29b3dc69b4bc25ad7fd` (`fix: stabilize Plugin Explorer
+  disclosures and refresh announcements`; Plugin Explorer portion of
+  A11Y-03/A11Y-15: stable hidden/scoped disclosure and detail IDs, single
+  persistent polite read/refresh status, preserved/transferred navigation
+  focus hook, tests for instances/aliases/reopening; code/tests only, no
+  docs/migration/privacy/security change; final head `06fd787a`, checks 15/15
+  green; closes no issue, related to #399 still open), and #581
+  `dcecda22fdebda461a4f10aaeba875425107c9a8` (`fix: make preference and
+  scan-root actions accessible`; preference/scan-root portions of
+  A11Y-01/A11Y-03/A11Y-18: persistent atomic status/alert regions through load
+  transitions, focus restore after saves/toggles, stable add-folder action
+  names, delayed/failed toggle tests; code/tests only, no docs/migration/
+  privacy/security change; final head `170e1431`, checks 15/15 green; closes no
+  issue, related to #399 still open), and #584
+  `0b42c5d51ec4b8b84cdfcb3aedddf78b820a3db2` (`fix: make the export picker
+  accessibility relationship reliable`; partial A11Y-15 Export picker slice:
+  prevents `aria-controls` pointing to absent picker, adds stable
+  instance-specific picker/candidate-select/manual-heading IDs, tests
+  closed/open/reopened, two simultaneous instances, keyboard focus, lazy
+  candidate reads and preserved selection behavior; code/tests only, no docs/
+  migration/security/privacy change; final head `fc97a201`, checks 15/15
+  green; closes no issue, related to #399 still open), and #586
+  `4be19fe8e852589a3bb19313eddc2f0cb912d654` (`test: guard accessibility
+  contrast and reduced motion`; tests-only DS-10 A11Y-13/A11Y-14/A11Y-16
+  regression guards: alias-aware stage/control/focus token contrast
+  assertions bound to CSS declarations and reduced-motion CSS plus simulated-
+  matchMedia Library scan tests; no production/CSS/docs/migration/security/
+  privacy change; final head `6160c63c`, checks 15/15 green; closes no issue,
+  related to #399 still open), #587
+  `a35cfb4f378c59c16d8219c4c3e0697f08611ba6` (`fix: announce Library scan
+  feedback accessibly`; Library scan portions of A11Y-03/A11Y-05/A11Y-08:
+  persistent atomic scanNotice/scanAlert transition regions without counter
+  chatter and aria-describedby disabled reasons on scan/retry/cancel controls;
+  code/tests only, no docs/migration/storage/privacy/security change; final
+  head `0a026056`, checks 15/15 green; closes no issue, related to #399 still
+  open), and #590
+  `758d6b2f605a230d9005d76a570727868f9fd6ed` (`fix: restore focus after
+  Library pagination`; A11Y-19 and pagination-notice portion of A11Y-03:
+  terminal-page heading focus across ready/empty/no-match/error states,
+  empty-page number announcement, persistent paginationNotice region and
+  atomic scan regions; code/tests only, no docs/migration/storage/visual
+  change; final head `f2a458fd`, checks 15/15 green; closes no issue).
 - **Accepted:** none recorded; no Phase 6 checkpoint document was found.
 - **Owner decision LP-1 (2026-12-16) - DECIDED:** follow the document
   recommendation - the route addresses the stable logical project; the
@@ -1520,18 +3651,30 @@ label after `->`; no phase status changed.
   (Section 8 C10) and native/populated/Luna verification pending; no
   acceptance. PR #565 (compact-shell/desktop top-tab nav code) merged with
   Dots's DS-2 label-truncation and shell-scroll-history findings unresolved
-  (Section 8 C12) and post-merge Luna verification pending; no acceptance.
+  (Section 8 C12); the #565 Luna capture was made and reviewed by Gui
+  (leading to docs-only #569), while verification of any #569 implementation
+  remains pending; no acceptance.
   PR #561 (docs-only DS-10 re-audit: source/test closed 02/06/07/12, partial
   01/08/13, others open; all seven gate blockers not closed; rendered/
-  installed evidence absent) merged; Dots's missing-regression finding for
-  A11Y-07/12 is recorded in C13 and no Phase 6 acceptance follows. Refreshed
-  docs-only 2026-12-18 at `7750d332` after #578-#587, #590 and #595: CLOSED
-  (code/test) 01/02/04/05/06/07/11/12/13/14/17/18, PARTIAL 03/08/09/10/15/16/19,
-  OPEN none; gate blockers 01/17 closed at code/test level, 03/08/09/15/16
-  remain not closed; A11Y-07's missing fixture (C13) is closed by #579 while
-  A11Y-12's class assertion is still absent; rendered evidence on the current
-  head is absent (`2076cef3` bundle stale) and NVDA remains deferred per
-  owner direction; no Phase 6 acceptance follows.
+  installed evidence absent at that boundary) merged; partial evidence later
+  landed via #576 while #578 fixes A11Y-11 heading focus in code/tests without
+  updating those docs (C17), #579 fixes A11Y-10 named detail landmarks,
+  adds the dedicated A11Y-07 labelInName fixture and improves Detail header
+  portions of A11Y-01/A11Y-03 without updating those docs (C18), #580
+  improves/fixes Board portions of A11Y-01/03/08/09/17 without updating those
+  docs (C19), #582 improves/fixes the Plugin Explorer portion of A11Y-03/
+  A11Y-15 without updating those docs (C20), and #581 improves/fixes
+  preference/scan-root portions of A11Y-01/A11Y-03/A11Y-18 without updating
+  those docs (C21); rendered/installed evidence remains pending and all seven
+  gate blockers remain not closed.
+  Dots's missing-regression finding for A11Y-07/12 is recorded in C13
+  (the A11Y-07 fixture was later added by #579; A11Y-12 gap remains) and no
+  Phase 6 acceptance follows. PR #569
+  (docs-only borderless-surface specification, closes #568) merged afterwards;
+  implementation began via PR #572 (code/tests only, Dots comment 7819148660
+  findings addressed) but screenshots, installed WebView2/populated-state
+  checks, contrast/keyboard/forced-colors/text-scaling rendered verification
+  and DS-10 evidence remain pending with no acceptance.
 - **DS-12a - DECIDED (2026-12-16):** follow the recommendation - adopt the
   **state matrices** already specified by the Board, Library, Detail, and
   visual documents as **complete for current surfaces**; revisit only when new
@@ -1569,31 +3712,173 @@ label after `->`; no phase status changed.
     should start before its owner acceptance (`phase5-checkpoint-refresh-20261215.md:668-669`),
     yet Phase 6 work is already merged - working-ahead.
   - **DS-10 accessibility re-audit (merged #561, docs-only, 2026-12-17 13:55
-    BRT, baseline `1c004cef`):** source/test status is CLOSED for A11Y-02, 06,
-    07 and 12; PARTIAL for A11Y-01, 08 and 13; OPEN for A11Y-03, 04, 05, 09,
-    10, 11, 14, 15, 16, 17, 18 and 19. All seven gate blockers remain not
-    closed (01/08 partial; 03/09/15/16/17 open); rendered axe with contrast,
+    BRT, baseline `1c004cef`):** source/test status at that audit boundary is
+    CLOSED for A11Y-02, 06, 07 and 12; PARTIAL for A11Y-01, 08 and 13; OPEN
+    for A11Y-03, 04, 05, 09, 10, 11, 14, 15, 16, 17, 18 and 19 (A11Y-11 was
+    later fixed in code/tests by #578, C17; A11Y-10 named detail landmarks
+    fixed and A11Y-07 dedicated labelInName fixture added in code/tests by
+    #579, with Detail header portions of A11Y-01/A11Y-03 improved, C18; Board
+    portions of A11Y-01/03/08/09/17 improved/fixed by #580, C19; Plugin
+    Explorer portion of A11Y-03/A11Y-15 improved/fixed by #582, C20;
+    preference/scan-root portions of A11Y-01/A11Y-03/A11Y-18 improved/fixed by
+    #581, C21; Export picker A11Y-15 portion improved/fixed by #584, C22;
+    tests-only A11Y-13/A11Y-14/A11Y-16 regression guards added by #586, C23;
+    Library scan portions of A11Y-03/A11Y-05/A11Y-08 improved/fixed by #587,
+    C24; A11Y-19 and A11Y-03 pagination-notice slice improved/fixed by #590,
+    C25;
+    docs not updated). All seven gate blockers remain not closed
+    (01/08 partial; 03/09/15/16/17 open); rendered axe with contrast,
     keyboard/focus traces, NVDA, forced-colors, reduced-motion and installed
     Luna evidence were not executed and missing rendered evidence keeps the
-    DS-10 release bar open. Dots's audit comment on PR #561
-    (2026-12-17T09:15:48Z) found A11Y-07 and A11Y-12 lack the specific
-    regression tests while labeled CLOSED (code/test); merged audit keeps the
-    labels with gap notes (C13). No client code/tests or phase acceptance
-    changed. Board filter review in responsive/keyboard/a11y states;
-    one-click Board editing still behind `<details>`.
-  - **DS-10 re-audit refresh (docs-only, 2026-12-18, baseline `7750d332`):**
-    source/test status is CLOSED (code/test) for A11Y-01, 02, 04, 05, 06, 07,
-    11, 12, 13, 14, 17 and 18; PARTIAL for A11Y-03, 08, 09, 10, 15, 16 and 19;
-    OPEN for none. Five prior gate blockers remain not closed (03/08/09/15
-    partial; 16 token subpart closed, rendered subpart open). Still-open
-    specifics are recorded in the re-audit's still-open list, including
-    A11Y-10's constant-name history landmarks and A11Y-15's one dangling
-    Detail `aria-controls`. Rendered axe with contrast, keyboard/focus
-    traces, forced-colors, reduced-motion and installed Luna evidence do not
-    exist on `7750d332` (the `2076cef3` bundle is stale for Library, Board
-    and Project Detail), so the DS-10 release bar remains open; NVDA remains
-    deferred per owner direction. No client code/tests or phase acceptance
-    changed; a merge of the fixing PRs is not owner acceptance.
+    DS-10 release bar open. #571 docs-only audit on boundary `456306a6`
+    confirms no post-re-audit merge closes the seven gate blockers and records
+    Gui's 2026-12-17 17:17 BRT order for Luna (`mcp:8630f2a8`) to collect the
+    DS-10 installed-app evidence (build/install/run, rendered axe/contrast,
+    keyboard/focus, forced-colors, reduced-motion and NVDA if installed); the
+    owner path is collect evidence, not accept-or-defer; partial evidence later
+    landed on main via #576, with gaps remaining. PR #572 (merged after that audit) changes CSS/controls only and
+    adds no rendered/installed evidence, and PR #573 (also merged after the
+    audit) adds Board/Library filter controls (including disabled album/genre
+    selects and creation-date inputs) without screenshots or rendered/installed
+    checks, so the seven gate blockers and rendered DS-10 bar remain open.
+    Dots's audit comment on PR #561 (2026-12-17T09:15:48Z) found A11Y-07 and
+    A11Y-12 lack the specific regression tests while labeled CLOSED
+    (code/test); merged audit keeps the labels with gap notes (C13). A11Y-07's
+    dedicated fixture was later added by #579 (C18), while A11Y-12's
+    class-assertion gap remains. No client code/tests or phase acceptance
+    changed by those audits. Manual
+    visual/accessibility review of the #573 Board/Library filter controls in
+    responsive, keyboard, focus, contrast and forced-colors states remains
+    pending; #571 confirms one-click Board editing remains behind `<details>`,
+    and the owner-classified expanded Board/Library filter model has since
+    merged via #573 without owner acceptance (album/genre storage/data and
+    rendered evidence pending).
+  - **#590 Library pagination focus and persistent notice (merged 2026-12-18,
+    11:13 BRT; code/tests only):** consumes `pendingPageFocus` on any terminal
+    (`pageState.kind !== "loading"`) commit and attaches `listHeadingReference`
+    to empty, no-match and error headings as well as populated results while
+    respecting later user interaction; includes the page number in empty-page
+    announcements; keeps `paginationNotice` polite `role="status"`
+    `aria-atomic="true"` mounted before snapshot restarts; marks
+    `pageAnnouncement`, `scanNotice` and `scanAlert` with `aria-atomic="true"`
+    and separate classes. No docs updated: #561 re-audit/guide still show
+    A11Y-19 OPEN and A11Y-03 OPEN (C25); rendered keyboard, forced-colors and
+    NVDA/installed-app evidence remain necessary and wider A11Y-03 surfaces
+    remain; none of the seven gate blockers is recorded closed, and no DS-10
+    closure or Phase 6 acceptance is recorded.
+  - **#587 Library scan feedback and disabled scan-control reasons (merged
+    2026-12-18, 09:56 BRT; code/tests only):** keeps separate atomic polite
+    (`scanNotice`) and urgent (`scanAlert`) scan transition regions mounted
+    without announcing counter updates (clearing on root change and announcing
+    stopped runtime or scan-status errors once), and associates disabled
+    scan/retry/cancel controls in the selected-root scan bar and scan status
+    card with visible `disabledReason` explanations via `aria-describedby`
+    (`useId`). No docs updated: #561 re-audit/guide still show A11Y-03 OPEN,
+    A11Y-05 OPEN and A11Y-08 PARTIAL (C24); rendered axe, keyboard/focus
+    traces, installed WebView2/NVDA speech, forced-colors and reduced-motion
+    evidence remain outstanding and other A11Y-03/A11Y-08 surfaces remain; none
+    of the seven gate blockers is recorded closed, and no DS-10 closure or
+    Phase 6 acceptance is recorded.
+  - **#586 accessibility contrast/reduced-motion regression tests (merged
+    2026-12-18, 08:29 BRT; tests only):** adds alias-aware color-token
+    resolution and contrast assertions for stage colors on dark planes plus
+    primary/secondary key fills, search and focus colors bound to current
+    desktop CSS declarations; adds reduced-motion CSS assertions and Library
+    scan queued/running/cancel tests with simulated matchMedia preference
+    changes. No docs updated: #561 re-audit/guide still show A11Y-13 PARTIAL,
+    A11Y-14 OPEN and A11Y-16 OPEN (C23); token/jsdom tests are not rendered
+    contrast or motion evidence and no finding is claimed closed; focus-ring
+    geometry, routed states, installed reduced-motion, rendered contrast, axe
+    with contrast/incomplete classification, forced colors, keyboard traces
+    and NVDA remain outstanding; none of the seven gate blockers is recorded
+    closed, and no DS-10 closure or Phase 6 acceptance is recorded.
+  - **#584 Export picker accessibility relationship (merged 2026-12-18, 07:45
+    BRT; code/tests only):** omits `aria-controls` on manual export picker
+    trigger while picker absent, uses stable instance-specific IDs for picker/
+    candidate select/manual heading via `useId`, and tests closed/open/reopened
+    states, two simultaneous instances, keyboard focus, lazy candidate reads
+    and preserved selection/association behavior. No docs updated: #561
+    re-audit/guide still show A11Y-15 OPEN (C22); other A11Y-15 surfaces remain
+    and unrelated whole-panel IDs may still collide when multiple entire panels
+    mount. No rendered/installed accessibility evidence; none of the seven gate
+    blockers is recorded closed, and no DS-10 closure or Phase 6 acceptance is
+    recorded.
+  - **#581 preference/scan-root accessibility (merged 2026-12-18, 05:19 BRT;
+    code/tests only):** keeps separate atomic polite status and urgent alert
+    regions mounted for preference and scan-root actions including working/
+    success messages and across load failure/retry/success; restores focus
+    after preference saves and root enabled/audio toggles unless later
+    interaction cancels the request; keeps both add-folder action names stable
+    while announcing the working action in persistent status; tests cover
+    delayed/failed toggles, later-focus preservation, stable names and load
+    transitions. No docs updated: #561 re-audit/guide still show A11Y-01
+    PARTIAL, A11Y-03 OPEN and A11Y-18 OPEN (C21); A11Y-01/A11Y-03 remain gate
+    blockers and other areas remain, A11Y-18 is not a gate blocker. No
+    rendered/installed evidence (NVDA deferred by owner per PR body); none of
+    the seven gate blockers is recorded closed, and no DS-10 closure or Phase
+    6 acceptance is recorded.
+  - **#582 Plugin Explorer disclosure/refresh accessibility (merged
+    2026-12-18, 04:53 BRT; code/tests only):** keeps hidden Explorer body and
+    plugin-match containers mounted while contents mount only when open, scopes
+    disclosure and nested detail IDs per React instance/group via `useId`,
+    preserves and transfers the legacy `plugin-explorer-title` navigation focus
+    hook with unique labels, and keeps one persistent polite status region
+    announcing loading, updated, limited, unavailable and read-failure outcomes
+    without a duplicate alert; tests cover simultaneous instances/aliases,
+    unique stable targets, collapse/reopen without eager detail reads, refresh
+    transitions and focus-hook transfer while preserving #577 installed
+    inventory. No docs updated: #561 re-audit/guide still show A11Y-03 OPEN and
+    A11Y-15 OPEN (C20); other A11Y-03/A11Y-15 surfaces remain (Project
+    Details, Board panels, Export picker, Timeline). No rendered/installed
+    evidence (NVDA deferred by owner per PR body); none of the seven gate
+    blockers is recorded closed, and no DS-10 closure or Phase 6 acceptance is
+    recorded.
+  - **#580 Board accessibility feedback (merged 2026-12-18, 04:25 BRT;
+    code/tests only):** adds stage-deletion warning id/status/aria-describedby
+    focus handling and only-stage reason association, restores focus after
+    progress saves, adds persistent polite Board filter-results status
+    separate from write feedback (settled results including repeated identical
+    counts, no matches, listed scope and clearing), keeps polite status/urgent
+    alert regions mounted for Board settings/note/journal/checklist feedback
+    and uses one current checklist action error. No docs updated: #561
+    re-audit/guide still show A11Y-01 PARTIAL, A11Y-03 OPEN, A11Y-08 PARTIAL,
+    A11Y-09 OPEN and A11Y-17 OPEN (C19). No rendered/installed evidence (NVDA
+    deferred by owner per PR body); none of the seven gate blockers is
+    recorded closed (Board portions improved/fixed; other A11Y-01/03/08 areas
+    remain), and no DS-10 closure or Phase 6 acceptance is recorded.
+  - **#578 A11Y-11 startup/fatal error heading focus (merged 2026-12-18,
+    00:33 BRT; code/tests only):** fixes the A11Y-11 focus gap in
+    `AppErrorBoundary.tsx`/`StartupRouter.tsx` with component tests; no docs,
+    migration, styling or installed/rendered evidence changed. The #561
+    re-audit and visual guide still list A11Y-11 OPEN (C17); rendered
+    keyboard/axe and installed startup/fatal error evidence remain pending
+    (NVDA proof deferred by the owner per the PR body), all seven DS-10 gate
+    blockers remain not closed, and no DS-10 closure or Phase 6 acceptance is
+    recorded.
+  - **#579 project-detail accessibility navigation (merged 2026-12-18, 03:52
+    BRT; code/tests only):** removes repeated named detail-section landmarks
+    while keeping contextual headings (A11Y-10), adds dedicated
+    SavedNoteSequence labelInName regression for first/short-final/collapse
+    note batches (A11Y-07), and improves Detail header portions of A11Y-01 and
+    A11Y-03 (focusable `aria-disabled` pending actions, duplicate activation
+    suppression, persistent status/alert regions, project-wide stage pending/
+    error state across location changes, late open-result discard, terminal-
+    advance focus handling). No docs updated: the #561 re-audit/guide still
+    show A11Y-10 OPEN, the A11Y-07 fixture pending and the old A11Y-01/03
+    Detail snapshot (C18). No rendered/installed evidence (NVDA deferred by
+    owner per PR body); A11Y-01 remains PARTIAL and A11Y-03 OPEN among the
+    seven gate blockers, all seven remain not closed, and no DS-10 closure or
+    Phase 6 acceptance is recorded.
+  - **#577 device-local inventory view (merged 2026-12-18, 01:16 BRT;
+    client code/tests/styles only; no docs/migration):** adds the Plugins
+    inventory view alongside saved references with strict decoding/native
+    adapter/deterministic fake, source disclosure, refresh/cancel, fixed
+    filters, bounded artifact/class paging, folder management, inline clear
+    confirmation, inert untrusted text and component/accessibility tests;
+    inventory stays separate from saved references. Installed-device rendered
+    evidence at desktop/narrow/200% text, visual/keyboard/contrast/
+    forced-colors/reduced-motion/performance qualification and docs/ADR
+    updates are deferred to PP-4 slice 7; no DS-10 or Phase 6 acceptance.
   - **#562 hairline stroke/prism-depth follow-up (merged 2026-12-17, 08:53
     BRT):** the PR reports local headless-Chromium checks only; native Tauri
     launch, populated Library/Board/Project Detail/Export states, final
@@ -1601,20 +3886,77 @@ label after `->`; no phase status changed.
     on merged main remain pending. Dots's audit comment on PR #562
     (2026-12-17T09:33:26Z) flags the Library shortcuts' 1.93:1 wall-vs-surface
     contrast after the light bottom outline/drop shadow removal against
-    A11Y-13's 3:1 functional-border requirement (Section 8 C10); not yet
-    resolved or owner accepted. The 400x844 primary nav below the initial
-    viewport behavior at #562 is addressed by #565 (below).
+    A11Y-13's 3:1 functional-border requirement (Section 8 C10); PR #572 later
+    replaces shared button hairline edges with borderless filled keys in
+    source, but no token-guard/rendered contrast measurement or owner acceptance
+    exists, so A11Y-13 remains partial/C10 not rendered-closed. The 400x844
+    primary nav below the initial viewport behavior at #562 is addressed by
+    #565 (below).
   - **#565 compact-shell/desktop-nav follow-up (merged 2026-12-17, 11:24
     BRT):** code/tests only; local headless Chromium measurements only, no
-    screenshots or claimed visual evidence; post-merge Luna capture on merged
-    main remains pending. Dots's low-height collapse finding was fixed in
+    screenshots or claimed visual evidence in the PR; the post-merge Luna
+    capture was subsequently made (capture commit `795c15c4`) and Gui reviewed
+    its Library/Board prints at 13:01 BRT, directing the #569 borderless
+    specification (below); captures of that not-yet-implemented specification
+    remain pending. Dots's low-height collapse finding was fixed in
     `43b5bf8a` and confirmed resolved; two findings remain unresolved on
     final head `37470d96` (no author fix/reply): `.app-shell` scroll position
     is not captured/restored in `shellSession.ts` navigation snapshots (on a
     low-height shell, Back from Detail can restore the wrong external scroll;
-    Section 8 C12), and the desktop disabled Project reason is truncated to
+    Section 8 C12), and the desktop disabled Project reason was truncated to
     "choose a project..." with ellipsis although DS-2 says never truncate
-    labels (Section 8 C12). Not owner accepted.
+    labels (Section 8 C12); PR #572 later sets that reason to wrap in source
+    pending rendered confirmation, while the `.app-shell` scroll-history
+    finding remains unresolved in `shellSession.ts`. Not owner accepted.
+  - **#569 borderless-surface specification (merged 2026-12-17, 16:53 BRT,
+    docs-only, closes #568):** specification only, with no CSS, component,
+    asset or runtime change at merge; implementation began in PR #572 (below),
+    which adds the disabled Project-reason wrap in source pending rendered
+    confirmation while `.app-shell` scroll position remains missing from
+    navigation history. The specification preserves DS-2
+    readability (the complete disabled Project reason may wrap at both widths)
+    and records a separate narrow Library check: on Luna capture, scroll
+    within main to show the clipped paragraph continuation and tab to the
+    action, because removing lines cannot recover lost text. Dots's audit
+    reported no new findings preventing review and recalculated the tightest
+    contrast pairs without running the app; rendered contrast, keyboard/NVDA/
+    WebView2 evidence, new Luna captures and Gui's visual acceptance of the
+    implemented result remain pending. The merged guide/reference still label
+    the treatment "proposed" / "proposed for Gui's review" (C16); their
+    no-implementation substance remains true at the #569 merge. Not owner
+    accepted; no Phase 6 acceptance.
+  - **#572 borderless dark UI and revised action keys (merged 2026-12-17,
+    20:18 BRT; application code/tests only):** begins the #569 treatment with
+    new panel/card/tab/action/scrollbar roles, zero decorative border-width
+    tokens while preserving independent focus, `visual-treatment.css` and
+    `navigation-treatment.css` imported by the desktop entry, borderless
+    cut-corner controls/planes/fields/navigation, revised key faces and
+    explicit action priority (empty-Board manage folders primary, open library
+    supporting; Library/startup retain priority; scan/retry supporting); Dots
+    comment 7819148660 findings fixed in final code with selector/action tests;
+    final head `8406007d`, checks 15/15 green; no docs/migration/parser/notes/
+    storage change. Screenshots and installed Windows WebView2 desktop/narrow
+    populated states, long Library names, keyboard focus, forced colors, text
+    scaling and contrast verification remain pending; the remaining
+    surface/control inventory still needs review against #569; this is not
+    visual or DS-10 sign-off. The disabled Project reason wrap is added in
+    source (C12 rendered confirmation pending) and the old hairline key edges
+    are replaced by borderless filled keys, while A11Y-13 token guard/rendered
+    measurements remain pending (C10); no Phase 6 acceptance.
+  - **#573 Board/Library filter controls (merged 2026-12-17, 22:54 BRT;
+    application code/tests plus checkpoint-doc annotation; no migration):**
+    adds Board filter controls (rating, priority, disposition, query with
+    help text, all/any tag matching, disabled album/genre selects, filtered
+    count/no-match states, Clear filters and error recovery) and Library filter
+    controls (query, stage ID, favorites, rating, priority, disposition, tags
+    all/any, disabled album/genre inputs with a note that they will be
+    available when data is stored, creation-date from/to fields and
+    `createdNewest`/`createdOldest` sorts), plus saved project creation-date
+    range filtering in storage and Board filter preservation in shell session
+    state. No screenshots or installed Windows WebView2/rendered axe/keyboard/
+    focus/contrast/forced-colors/text-scaling/Luna captures were run; manual
+    visual/accessibility review remains pending. Not DS-10 or Phase 6 sign-off;
+    no phase label change.
   - Project artwork remains design-only (#490); **LP-7a decided 2026-12-16:
     project artwork is COPIED INTO the app (owned copy), not a local-file
     reference - matches the document recommendation**; LP-7b decided
@@ -1660,10 +4002,66 @@ label after `->`; no phase status changed.
     not owner decisions. LP-8 is fully decided. LP-9 is decided (50 timeline
     entries/page and 500-row journal read bound accepted as v1 limits); LP-7a
     is decided (owned-copy project artwork).
+- **#595 DS-10 partial fixes (merged `7b2ed0d8`, Gui go 2026-12-18 17:04 BRT):**
+  A11Y-01 Board fields/tags focus restore and load-more `aria-disabled`
+  retention close the C26 residual in code/tests; A11Y-03's three named
+  conditional alerts are now always-mounted (caveat: no dedicated transition
+  tests for Library refresh-error/tagError instances); A11Y-16 contrast
+  coverage extended with documented exemptions. Recount: CLOSED 17/19,
+  PARTIAL 13 (search-border declaration linkage still missing) and 16
+  (rendered-pass subpart open), OPEN none (C28). Rendered axe, NVDA,
+  forced-colors and installed traces remain outstanding per the PR body
+  (NVDA deferral unchanged; #399 intentionally stays open), so the DS-10
+  release bar stays open and no Phase 6 acceptance is recorded.
+- **#596 scan-root audio playback availability (merged `7750d332`,
+  2026-12-18 19:57 BRT; final head `3e3d511a`):** Preferences disables
+  the audio-permission switch with an `aria-describedby` explanation when
+  the current build lacks media playback (`mediaPlaybackAvailable` in the
+  health response; older hosts read as unknown, retryable without
+  changing the saved grant) and Windows Foundation CI now exercises the
+  health envelope with and without the `media-playback` feature. No DS-10
+  finding is claimed closed, so the C28 recount stands; no screenshots or
+  manual visual/accessibility verification (PR body), #399 stays open,
+  and no Phase 6 acceptance is recorded.
+- **#597 scan-console in default build (merged `6aebb3a3`, 2026-12-18
+  21:19 BRT; final head `e83162a9`):** `default = ["scan-console"]` ships
+  the scanner host/worker in standard builds, while `analysis-jobs`,
+  `plugin-inventory` and `media-playback` remain opt-in. Packaging-smoke
+  now requires the seeded custom workflow stage (`customStageId`) to
+  survive reinstall/relaunch instead of whole-database byte-identity on
+  default-mode relaunch (scanner sessions change operational rows; both
+  uninstalls and the `-AnalysisJobs` snapshot checks remain). No DS-10
+  finding is claimed closed (C28 stands) and no Phase 6 acceptance is
+  recorded; `ARCHITECTURE.md` hidden-runner wording is stale (C29).
+- **#599 unsupported Drive add action removed (merged `887b2c65`,
+  2026-12-18 22:04 BRT; final head `76a0b9d4`):** Preferences no longer
+  offers the "add Google Drive virtual drive (experimental)" button or
+  its help text, and the dead `ScanRootMode` threading is gone
+  (`addFolder()` takes no mode); add-folder flow is unchanged and an
+  already-stored `driveVirtual` root still shows its
+  "Google Drive virtual drive · experimental" badge. This implements
+  RM-8 (experimental add action not supported; Drive is a later-phase
+  exploration item). Code/tests only (2 files; no migration, native,
+  storage or docs change), checks 15/15 green, no closing references,
+  #399 stays open. No DS-10 finding is claimed closed (C28 stands) and
+  no Phase 6 acceptance is recorded; `owner-open-questions` RM-8 context
+  wording is stale (C30).
 - **Next checkpoint:** no Phase 6 checkpoint exists; gate sequence/checkpoint
   question is RM-1 (`[OWNER DECISION PENDING]`).
 
 ### Phase 7 - Audio Exports (`working-ahead`; renumbers to Phase 8 by decided renumbering)
+
+- **Prior re-verification (2026-12-20 at 94ea4f99):** PR #609 allows a
+  saved media-read grant to be revoked in builds without media playback; #622
+  removes duplicate announcements from export playback notices. Neither
+  changes the accepted entry gate, settles final A5 numeric limits, or records
+  Phase 7 exit acceptance. Issue #503 remains open; Phase 7 remains
+  working-ahead.
+- **Current re-verification (2026-12-20 at 6be1fee3):** PR #640 changes the
+  explanation for disabled playback in a build without the media-playback
+  feature and preserves revocation of an existing grant. It does not enable
+  playback, settle the final A5 limits, or record Phase 7 exit acceptance.
+  Issue #503 remains open; Phase 7 remains `working-ahead`.
 
 - **Done:**
   - Entry gate accepted: [phase7-media-threat-model/README.md](phase7-media-threat-model/README.md)
@@ -1780,10 +4178,11 @@ label after `->`; no phase status changed.
     2026-12-16: keep v1 selected local NTFS roots with explicit media-read
     grants; external export folders a separate reviewed expansion). Block 6
     (Backup, restore and data lifecycle) followed BR-1..BR-5.
-  - Default desktop build includes `scan-console` since #597
-    (`default = ["scan-console"]` in
-    `apps/desktop/src-tauri/Cargo.toml`); `analysis-jobs` and media
-    features remain opt-in and off by default. RM-5
+  - Default desktop build features are `default = ["scan-console"]` in
+    `apps/desktop/src-tauri/Cargo.toml` since PR #597 (`6aebb3a3`,
+    2026-12-18 21:19 BRT): scanning is compiled in by default, while the
+    media (`media-playback`), `analysis-jobs` and `plugin-inventory`
+    features remain opt-in. RM-5
     first-run guided setup (folders/paths/scanner, persisted across opens;
     app does not open ready to use) was decided 2026-12-16; implementation
     remains future work.
@@ -1793,17 +4192,36 @@ label after `->`; no phase status changed.
 
 ### Phase 8 - Releases (`blocked`; renumbers to Phase 9 by decided renumbering)
 
+- **Current re-verification (2026-12-20 at 94ea4f99):** PR #636 adds a
+  Releases route with an unavailable state while release data is absent. It
+  adds no release/album/genre/artwork data or tables and does not clear the G1
+  or B1-B8 prerequisites; no Phase 8 checkpoint or acceptance was found.
+  Phase 8 remains blocked.
+
 - **Done (design/decisions only):** prep #499
   `584c47b9cc8df8d03df95a3ed1a245854d47c51a`; owner decisions #512
   `e9138e3fed243288af4b5e85766062f6f9a91018`; Kanban filter/Board direction
   #513 `e769116f7660988c20ade9031e4a6258519c2df5`; streaming album-cover
   standards #518 `6c9e4186ee2579a97db9711620bfe95ab5a1d183`; link fix #524
-  `3fbf0668c460f2dc395833f2473eefa279af2004`. All are documentation-only.
+  `3fbf0668c460f2dc395833f2473eefa279af2004`; and #571
+  `dcb7364b668d6b39ef65f1ffc157fffd01bd3067` (docs-only adds
+  `docs/review/phase-8-gate-readiness-20261217.md`, a read-only audit of six
+  Phase 5 checkpoint items and Releases preparation (Phase 9, formerly Phase
+  8) gate-readiness blockers at audit boundary `456306a6`; explicitly not the
+  current Phase 8 Audio Exports gate; no code/migration/acceptance change).
+  All are documentation-only.
 - **Accepted:** P8-D1 through P8-D17 decisions recorded 2026-12-15; the phase
-  gate itself is not accepted. No release, album, genre, cover, or Board-filter
-  implementation exists on verified main: migrations 001-024 contain no
-  logical `project`, `release`, `release_track`, `artwork`, or genre tables;
-  Board filtering is client-side over at most 100 cards/lane.
+  gate itself is not accepted. Release, album, genre, cover and allocation
+  storage do not exist on verified main: migrations 001-028 contain no logical
+  `project`, `release`, `release_track`, `artwork` or genre tables. The
+  full-store Board/Library filter contract merged via PR #573 (`db9aece1`,
+  2026-12-17 22:54 BRT) without owner acceptance: rating, priority,
+  disposition, query expressions, all/any tags, full-store filtered counts and
+  Library creation-date ranges/sorts are implemented; album/release and genre
+  dimensions are accepted by the contract but their controls remain disabled
+  and selected values cannot match until storage/data exists (no parallel
+  model invented). Phase 8 Releases remains `blocked`; no release
+  implementation or phase acceptance is recorded.
 - **Additional owner decisions (2026-12-16):**
   - **BW-1a - DECIDED:** archived projects disappear from the default active
     Board lanes and go to a separate Archive view - they do not appear in the
@@ -1923,17 +4341,38 @@ label after `->`; no phase status changed.
   | --- | --- | --- |
   | B1 | Phase 7 checkpoint and implementation (prep `:781-789`) | Partly cleared: entry accepted #498; all six implementation slices #510-#531 merged. No Phase 7 exit acceptance; P8-D7 decouples readiness from audio only. Owner decision pending on whether Phase 7 exit is required before Phase 8 implementation. |
   | B2 | Logical project entity / G1 spine (prep `:790-795`; P8-D1/D2) | Open: decided manual-only minimal spine, not implemented; migrations have no logical project table. |
-  | B3 | Existing Board and Phase 5 state preservation (prep `:796-799`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending; checkpoint gaps #4 and #5 remain. |
+  | B3 | Existing Board and Phase 5 state preservation (prep `:796-799`; P8-D3/D4) | Open: rules decided; Phase 5 acceptance pending (RM-10; #571 audit still open at boundary 456306a6); checkpoint gap #4 implementation merged via #573 without owner acceptance (album/genre storage/data and visual/a11y review pending), gap #5 remains open. |
   | B4 | File-scoped export decisions (prep `:800-803`) | Open: associations exist (migrations 021-022, PRs #515/#522) but are keyed by `project_file_id`; regrouping behavior not implemented. |
   | B5 | Release cover ownership and artwork (prep `:804-814`; P8-D12) | Open: rules and streaming-cover numbers recorded (#518); no cover storage, validation, or UI. |
   | B6 | Migration and backup rules (prep `:815-818`) | Open: SQLite-only backups; no asset manifest/backup policy for copied covers; no renderer backup/recovery UI. |
-  | B7 | Board filter read contract (prep `:819-822`) | Open: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) but not implemented. |
+  | B7 | Board filter read contract (prep `:819-822`) | Partly cleared: specified (full-store filtered counts, AND across categories, user-selectable AND/OR within category, P8-D16/D17) and implemented via PR #573 (native filtering before lane/page limits, rating/priority/disposition/query, all/any tags, Library creation-date ranges/sorts) without owner acceptance; #571 records Gui 2026-12-17 17:12 BRT classification of completing the partial filter model as BLOCKING work, not deferred to Phase 9; album/release and genre storage/data still absent, so those contract dimensions cannot match and controls stay disabled. |
   | B8 | RM-1 formal gate status | **Cleared 2026-12-16:** RM-1 approved by owner - note, closed vocabulary, and maintenance rule accepted. Re-verification ACTIVE: the watch-job body wording update was applied on 2026-12-16 (~20:43 BRT, Gui-approved via cron.update), and live re-verification reads the Last verified stamp live from this note. |
 
+- **#571 gate-readiness audit (docs-only, merged 2026-12-17 19:42 BRT, audit
+  boundary 456306a6):** `docs/review/phase-8-gate-readiness-20261217.md`
+  evaluates six Phase 5 checkpoint items and Releases preparation (Phase 9,
+  formerly Phase 8) readiness blockers, not the current Phase 8 Audio Exports
+  gate; all six remain open/partially met at that boundary. Future
+  album/release and genre filters are not by themselves blockers of Audio
+  Exports. Dots scope findings 7818397094/7818618294 were resolved by report
+  title/summary and PR title/body corrections; final head `b57f523d`, checks
+  15/15 green; closes no issue. The report records the owner filter-model
+  blocking decision (expanded Board/Library implementation in PR #573 was
+  unmerged at that boundary and has since merged without owner acceptance;
+  album/release and genre storage/data and manual visual/a11y review remain
+  pending) and the DS-10 installed-app evidence collection order to Luna
+  (`mcp:8630f2a8`, since 17:17 BRT; evidence reported on main via #576, with gaps remaining); no phase label
+  changes and Releases remains `blocked`.
 - **Owner decisions pending:** decide whether the Phase 5/6/7 checkpoints/exit are prerequisites, waived, or
-  re-scoped for Phase 8 start; decide P8-D7 scope (per release vs global);
-  authorize or defer Phase 8 implementation and G1 spine
-  (`[OWNER DECISION PENDING]`).
+  re-scoped for Phase 8 (current 9) start; decide P8-D7 scope (per release vs
+  global); authorize or defer Phase 8/Releases preparation implementation and
+  G1 spine; confirm/revise the reconstructed B1-B8 blocker list. Two related
+  post-audit owner directions are recorded in #571 rather than left deferred:
+  completing the partial filter model is blocking work (implementation merged
+  via PR #573 without owner acceptance; album/release and genre storage/data
+  remain absent and manual visual/a11y review is pending), and DS-10
+  installed-app evidence was collected via Luna (`mcp:8630f2a8`; partial
+  evidence landed via #576, with gaps remaining) (`[OWNER DECISION PENDING]` for the remaining prerequisites).
 - **Next checkpoint:** Phase 8 checkpoint is not defined; prerequisite
   decisions must be made first.
 
@@ -1973,8 +4412,13 @@ and audio previews stay desktop-local in v1, PWA content scope is the
 Drive-synced subset refining SP-4. **RM-8 decided 2026-12-16:** using the
 Google Drive folder is a later-phase item to explore adding to the app; the
 experimental "Add Google Drive virtual drive" action in Preferences is
-**NOT** a current supported feature; Drive support moves to a later phase as
-an exploration item, with no phase number assigned yet pending placement.
+**NOT** a current supported feature; that add action was removed from
+Preferences by PR #599 (`887b2c65`, merged 2026-12-18 22:04 BRT;
+Phase 6 code/tests only), while already-stored `driveVirtual` roots
+retain their mode and badge - removing the unsupported action is not
+Drive-sync implementation, so this phase remains `not started`. Drive
+support moves to a later phase as an exploration item, with no phase
+number assigned yet pending placement.
 **Accepted:** none. **Missing/blocking:** protocol conformance/encryption ADR
 acceptance and all implementation; SP-1..SP-5 are decided (and annotated in
 `owner-open-questions-20261215.md` by PR #545 `6c877538`); exploration-item
@@ -2085,6 +4529,10 @@ proposal only; every candidate target and proposed home is
 
 <!-- markdownlint-enable MD060 -->
 
+- **Update 2026-12-17:** PR #573 merged native full-store Board/Library
+  filtering (Phase 5 checkpoint gap #4) without owner acceptance; the proposed
+  Board filter/search and Library list targets above remain unmeasured and
+  unaccepted.
 - **Split proposal (2026-12-16, `[OWNER DECISION PENDING]`):** parser/scanner
   numbers (parse time, worker time, memory during analysis) stay in Phase 3;
   UI-responsiveness numbers go to the phase owning the surface - Board items
@@ -2270,8 +4718,11 @@ Phase 2 acceptance stands as recorded. Disposition remains
 
 - Phase 7 threat model `README.md:860`: "**Phase 7 has not started.**
   Repository migrations end at 018 at the pinned source boundary..." - true at
-  pinned boundary `3f4c502`; migrations now run 001-024 and PRs #510-#531 are
-  merged. Historical baseline, not a live claim.
+  pinned boundary `3f4c502`; migrations now run 001-028 (025 via #567, 026
+  via #566, 027 via #570, 028 via #574) and PRs #510-#531 are merged.
+  Historical baseline,
+  not a live
+  claim.
 - Phase 8 prep `README.md:4,38-47` (now annotated by PR #545 `6c877538` as
   Phase 9): "Source baseline: `origin/main` at `e9138e3f` (PR #510 export
   enumeration and PR #512 owner decisions are merged...)" and "no code,
@@ -2447,12 +4898,16 @@ leave versions beyond the 500 most recent unreachable without pagination
 beyond the ceiling, and suggested stating that the ceiling is per read, not on
 accessible history. The merged plan still carries both sentences.
 
-Label: the plan-only wording is internally in tension; no code, migration, or
-Phase 5 acceptance is recorded, and implementation must make clear/enforce
-that the bound applies per read while every revision remains reachable (or
-reconcile the wording) before relying on R1.
+Label: **resolved by merged PR #566 implementation/docs wording** (retained
+above as the historical plan tension). The merged plan now states a per-read
+page ceiling of 500 rows that bounds one response only, never accessible
+history, with older pages reachable by cursor; migration 026 carries the same
+rule, `get_project_note_history` pages newest-first with exact totals, and a
+storage test pages through all revisions and restores revision 1 beyond the
+500 most recent (answering Dots's PR #563 comment 7801675028). No Phase 5
+acceptance follows from this resolution.
 
-### C10. PR #562 hairline refinement vs A11Y-13 functional border contrast (audit finding unresolved; no Phase 6 acceptance)
+### C10. PR #562 hairline refinement vs A11Y-13 functional border contrast (superseded in source by #572 borderless keys; token guard/rendered measurement still pending; no Phase 6 acceptance)
 
 PR #562 (`4a3a0e9b49b1ed7eb46c6f11feaddc15b951a1b1`, merged 2026-12-17
 08:53 BRT) removes the white prism `filter: drop-shadow(...)` declarations
@@ -2490,16 +4945,17 @@ Dots's audit comment on PR #562 (2026-12-17T09:33:26Z, reviewing commit
 - Static review only, no screen measurement; Dependency Review passed while
   the other workflows consulted were still running.
 
-The merged tree keeps the same 0.5px light side borders and removed light
+The merged #562 tree kept the same 0.5px light side borders and removed light
 bottom outline/drop shadow; there is no author reply or review resolution on
-the PR. Label: the A11Y-13 finding remains open against the merged hairline
-code; no Phase 6 acceptance or owner acceptance of #562 is recorded, and the
-planned Luna capture/populated Library verification must cover it.
-Superseded at source level 2026-12-18: #572's borderless treatment paints
-jump/search boundaries by fill with zero-width borders, and #586/#595 lock
-the fills and boundary tokens in `tests/workspace-policy.test.mjs`, so the
-re-audit classifies A11Y-13 CLOSED (code/test) with rendered measurement
-still pending; no Phase 6 acceptance follows.
+the PR. PR #572 (`d5e0c9c9`, merged 2026-12-17 20:18 BRT) later replaces
+shared action/key hairline edges with borderless filled prism keys in source
+(`visual-treatment.css` sets border 0 and `--key-secondary`/`--key-primary`
+faces; the #562 `#45454b` wall is no longer the Library-jump/key edge).
+The #562 finding is superseded in source, but A11Y-13 remains PARTIAL pending
+token-guard and rendered measurements (#561 audit; guide A11Y-13 row), #572
+has no screenshots/installed contrast evidence or visual sign-off, and no
+Phase 6 or owner acceptance is recorded; the planned Luna
+capture/populated Library verification must cover it.
 
 ### C11. PR #560 DEVELOPMENT.md sync says Phase 3 FLP Intelligence active vs Phase 3 accepted with backlog (stale phase-status wording)
 
@@ -2529,7 +4985,7 @@ Label: stale phase-status wording in `DEVELOPMENT.md` (and existing stale
 recorded, this note does not resolve the wording, and a docs merge is not
 owner acceptance.
 
-### C12. PR #565 nav changes vs DS-2 label readability and shell-scroll history (Dots audit findings unresolved; post-merge Luna capture pending)
+### C12. PR #565 nav changes vs DS-2 label readability and shell-scroll history (truncation wrap added in source by #572 pending rendered confirmation; `.app-shell` scroll history still unresolved in code; #572 captures pending)
 
 `docs/review/visual-unification-guide/README.md:91-94` (DS-2 guidance):
 
@@ -2566,11 +5022,31 @@ report:
   instruction that still names Library and Board. No author fix/reply is
   recorded on the final head.
 
-Label: both Dots findings remain unresolved against merged #565; no owner
-acceptance or Phase 6 acceptance is recorded, and the post-merge Luna capture
-(pending) plus the DS-2 accessibility/visual requirements must cover them.
+The post-merge Luna
+capture was subsequently made (capture commit `795c15c4`) and Gui reviewed
+its Library/Board prints at 13:01 BRT on 2026-12-17, directing the docs-only
+PR #569 borderless specification (merged `763e5a38`, closes #568); that
+specification preserves DS-2's wrap-the-complete-reason direction and records
+a separate narrow Library scroll/wrapping check, but changes no code itself.
+PR #572 (`d5e0c9c9`, merged 2026-12-17 20:18 BRT) later adds
+`apps/client/src/navigation-treatment.css`, imported after `styles.css` in
+`apps/client/src/entries/desktop.tsx`; `.index-tab--disabled .index-tab__reason`
+sets `overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
+white-space: normal`, so the disabled desktop Project reason wraps in source
+instead of the #565 ellipsis. The truncation finding is addressed in source
+pending rendered/installed confirmation (no #572 screenshots or Luna capture
+yet); `shellSession.ts` is unchanged by #572 (PR #573 later adds
+`BoardSessionState.filters` there for Board filter preservation, not
+`.app-shell` scroll capture), so the `.app-shell` scroll history finding
+remains unresolved in code.
 
-### C13. PR #561 re-audit marks A11Y-07 and A11Y-12 CLOSED (code/test) despite missing specific regression tests (Dots finding; no Phase 6 acceptance)
+Label: the truncation issue is addressed in source by #572 pending rendered
+confirmation, while the `.app-shell` scroll-history finding remains unresolved
+in code; no owner acceptance or Phase 6 acceptance is recorded. Captures and
+rendered checks for #572, plus the DS-2 accessibility/visual requirements, must
+still cover both findings.
+
+### C13. PR #561 re-audit marks A11Y-07 and A11Y-12 CLOSED (code/test) despite missing specific regression tests (Dots finding; A11Y-07 fixture later added by #579; A11Y-12 gap remains; no Phase 6 acceptance)
 
 `docs/review/a11y-ds10-reaudit-20261217.md:97,102` summary table:
 
@@ -2599,13 +5075,537 @@ both without expanding the doc PR or changing the DS-10 blockers. The merged
 re-audit keeps CLOSED (code/test) labels with the gap notes above; no author
 reply is recorded in the PR comments.
 
-Label: A11Y-07 and A11Y-12 source/test closure overstates regression
-coverage; all seven DS-10 gate blockers remain not closed, rendered/installed
-evidence remains absent, and no Phase 6 acceptance or owner acceptance is
-recorded. Update 2026-12-18: #579 added the dedicated `SavedNoteSequence`
-fixture to `labelInName.test.tsx`, closing the A11Y-07 half; A11Y-12 still
-has no explicit class assertion. Gate-blocker status at `7750d332` is in
-the DS-10 refresh lines above.
+Update 2026-12-18: merged PR #579 (`de96d48e`) adds the dedicated
+SavedNoteSequence `labelInName` regression covering first batch ("show next 64
+notes"), short final batch ("show next 2 notes") and collapse ("show fewer
+notes") under the axe `label-content-name-mismatch` rule, so the A11Y-07
+fixture gap is now closed in code/tests (C18); rendered/NVDA evidence remains
+pending and the merged #561 audit/guide still show the old gap note. A11Y-12's
+missing explicit class assertion remains unaddressed by #579.
+
+Label: the #561 audit/guide A11Y-07 gap note is overtaken by #579's dedicated
+fixture while A11Y-12's regression gap remains; all seven DS-10 gate blockers
+remain not closed, rendered/installed evidence remains absent, and no Phase 6
+acceptance or owner acceptance is recorded.
+
+### C14. PR #567 merged journal review README retains pre-merge status wording (stale docs wording; no acceptance change)
+
+`docs/review/journal/README.md:3-5` on verified main `456306a6` says:
+
+> Status: **Implemented v1 journal (merged) and Phase 5 notes slice 1 journal
+> deletion/history (current PR, awaiting delegated review and owner merge; storage
+> migration is CRITICAL)**
+
+PR #567 merged on 2026-12-17 (`456306a67b99306435a529762f89d0057b7ece3d`) with
+migration 025, storage, desktop commands, Board UI and tests on main, so
+"current PR, awaiting delegated review and owner merge; storage migration is
+CRITICAL" is stale pre-merge wording. The same doc still says "this PR"/"this
+branch" for migration 025 at lines 107-112 and instructs rebasing before
+merge. The implementation and migration are on main; this is stale
+documentation only and does not change phase status or imply owner acceptance.
+
+Label: stale docs wording left by merged #567; no code, migration or status
+rollback is implied. Phase 5 remains `working-ahead` with acceptance held
+under RM-10.
+
+### C15. PR #566/#574 merged project-note review README retains pre-merge status wording (stale docs wording; no acceptance change)
+
+`docs/review/project-note/README.md:3-5` on verified main `fa996644` says:
+
+> Status: **Implemented slice (v1 note, Phase 5 notes slice 2 revision history,
+> and slice 3 rich formatting); awaiting owner review and merge (ROADMAP Phase 5
+> item 5)**
+
+PR #566 merged on 2026-12-17 (`6b2ec12ae92bdea85fdbde8e159133d4e97474c1`) with
+migration 026, storage, desktop commands, Board/Project Detail UI and tests
+on main, so "awaiting owner review and merge" is stale pre-merge wording.
+PR #574 (`fa9966443ed521110585ec862601a62235c5f11e`, merged 2026-12-17 20:49
+BRT) then added slice 3 rich formatting and updated this README while
+retaining the same "awaiting owner review and merge" status line, so the stale
+wording persists on the verified main after both merges. The same doc also
+retains the preparation-time migration-numbering note ("Live `gh` verification
+on 2026-12-17 found `origin/main` migrations `001`-`024`... This PR therefore
+never touches 025 and stays additive after 024 (and stays after 025 if the
+sibling slice lands first and this branch is rebased onto `main`)"); that
+numbering history is accurate, but its present-tense PR/branch framing
+predates the merges and landed migration order.
+
+Label: stale docs wording retained through merged #566 and #574; no code,
+migration or status rollback is implied. Phase 5 remains `working-ahead` with
+acceptance held under RM-10 (rich formatting now landed via #574; only FTS
+inside notes remains pending).
+
+### C16. PR #569 merged specification retains pre-merge "proposed" status wording (stale proposal-status wording; #572 later began implementation, rendered evidence/acceptance still pending)
+
+On verified main `763e5a38` (unchanged at `6b2ec12a`),
+`docs/review/visual-unification-guide/README.md` describes Gui's 2026-12-17
+13:01 BRT verdict ("Buttons look ugly and let's remove all white lines") as
+"a proposed treatment for independent review and Gui's decision. It does not
+claim implementation, visual acceptance or audit closure.", and
+`docs/design/fruitboard-design-system-reference.md` labels Revision 004
+"proposed for Gui's review", adding "This is a design change only. The
+captured build still uses #562 hairlines."
+
+PR #569 merged on 2026-12-17 (16:53 BRT) after Dots's audit reported no new
+findings preventing review (recalculating the tightest pairs at 4.55:1 and
+3.06:1 without running the app) and the specification was recorded as
+conforming to Gui's verdict; the merge closes issue #568. The
+"proposed for Gui's review/decision" framing is therefore pre-merge
+proposal-status wording. The no-implementation disclaimer and "captured build
+still uses #562 hairlines" statement were accurate at the #569 merge, but
+PR #572 (`d5e0c9c9`, merged 2026-12-17 20:18 BRT) has since begun the
+borderless UI/action-key implementation in client tokens/CSS/classes, so they
+are now stale documentation against the partial implementation on main. No
+rendered DS-10 evidence, new Luna captures or Gui visual acceptance of an
+implemented result exists yet, and the remaining surface/control inventory
+still needs review against #569.
+
+Label: stale proposal/no-implementation wording left by merged #569, now
+partly overtaken by #572's code; no code or status rollback is implied. Phase
+6 remains `working-ahead` with no checkpoint or acceptance; C10/C12 rendered
+verification remains pending, the C12 truncation wrap is added in source
+pending rendered confirmation, and the C12 `.app-shell` scroll-history finding
+remains unresolved in code.
+
+### C17. PR #561 re-audit and guide still list A11Y-11 OPEN after merged PR #578 heading-focus fix (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:101` summary table:
+
+> | A11Y-11 | OPEN | - | Fatal and startup error headings are `tabIndex={-1}` but never focused on mount |
+
+and `:353-366` says "**Status: OPEN.**" while noting the fatal/startup headings
+have `tabIndex={-1}` without a focus call on mount and the listed tests do not
+assert `document.activeElement`. `docs/review/visual-unification-guide/README.md:697`
+also lists A11Y-11 as open with the requirement to focus the error heading
+with `tabIndex={-1}` on entry, hear one safe explanation, and let startup Tab
+reach retry then Home.
+
+PR #578 (`7d3e06238e76a32a810cc46719e3cb1f0d4f64a4`, merged 2026-12-18 00:33
+BRT, final head `f6a00032`) fixes that gap in
+application code/tests only: `SafeApplicationError` and `StartupRouter` attach
+refs to their error headings and focus them on entry (the startup view when
+`state.kind === "error"`, including repeated startup failure) without stealing
+focus on unrelated rerenders; tests assert heading `document.activeElement`
+focus, safe alert text, startup Tab order retry then Home, the fatal action,
+re-entry refocus and no private diagnostic leak. It changes no docs, so the
+merged audit/guide still show A11Y-11 OPEN; rendered keyboard/axe and installed
+startup/fatal error evidence remain pending, and the PR body records NVDA proof
+as deferred by the owner (it was not installed).
+
+Label: stale source/test status in merged #561 docs after #578; no docs or
+code rollback is implied. A11Y-11 was not one of the seven DS-10 gate blockers
+(01/08 partial; 03/09/15/16/17 open), all seven remain unresolved, and no
+DS-10 gate closure, Phase 6 acceptance or owner acceptance is recorded.
+
+### C18. PR #561 re-audit and guide still list A11Y-10 OPEN and the A11Y-07 dedicated labelInName fixture pending after merged PR #579 (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:97,100` summary table:
+
+> | A11Y-07 | CLOSED (code/test) | `SavedNoteSequence` accessible name begins with visible label text; batch/focus regression passes | Dedicated `labelInName` fixture and NVDA/rendered check pending |
+> | A11Y-10 | OPEN | - | Repeated named `<section>` landmarks remain across detail subsections |
+
+and `:274-280` says the dedicated SavedNoteSequence case in
+`labelInName.test.tsx` is still absent, while `:330-351` marks A11Y-10 OPEN
+with named `<section aria-label>` landmarks in `ProjectChannels`,
+`ProjectSamples`, `ProjectPlugins`, `SavedPatterns`, `SavedMixerInserts`,
+`SavedAutomationCounts` and `SavedNoteSequence`. The visual guide's A11Y-07
+row at line 693 and A11Y-10 row at line 696 retain the same pre-#579 status.
+
+PR #579 (`de96d48ebcd4d871fe9754aac763a39462ba063c`, merged 2026-12-18 03:52
+BRT, final head `3bddae63`) changes this in application code/tests only:
+removes the repeated named section landmarks from all seven detail subsections
+while keeping visible headings and adding contextual note-record headings;
+adds a two-expanded-record test asserting only the two outer named regions
+remain and heading navigation reaches both; adds the dedicated
+SavedNoteSequence labelInName regression for first, short final and collapse
+batches; and improves Detail header portions of A11Y-01/A11Y-03 (focusable
+`aria-disabled` pending actions, duplicate activation suppression, persistent
+polite status/alert regions, project-page-scoped stage pending/error across
+location changes, late open-result discard and terminal-advance focus
+handling). No docs were updated, so the merged audit/guide still show A11Y-10
+OPEN, the A11Y-07 fixture pending and the earlier A11Y-01/A11Y-03 Detail
+snapshot; rendered keyboard/axe and installed evidence for these states remain
+pending and the PR body records NVDA verification as deferred by the owner and
+not a blocker.
+
+Label: stale source/test status and gap notes in merged #561 docs after #579;
+no docs or code rollback is implied. A11Y-07 and A11Y-10 are not among the
+seven DS-10 gate blockers; A11Y-01 remains PARTIAL and A11Y-03 remains OPEN
+gate blockers (only Detail header portions improved), all seven remain
+unresolved, and no DS-10 gate closure, Phase 6 acceptance or owner acceptance
+is recorded.
+
+### C19. PR #561 re-audit and guide still show A11Y-01 PARTIAL, A11Y-03 OPEN, A11Y-08 PARTIAL, A11Y-09 OPEN and A11Y-17 OPEN after merged PR #580 Board feedback/focus work (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:91,93,98,99,107` summary table:
+
+> | A11Y-01 | PARTIAL | Board move/progress stable editor and `prepareFocus`; add/remove/rename focus restored | Analysis, refresh details, open actions, sample check, startup save/select and scan-root toggles still disable focused controls without restoration; Board progress success path does not restore focus |
+> | A11Y-03 | OPEN | Some persistent announcers exist on Board, Library page count and Detail | Confirmations, working/error messages and scan/task/note/journal/Explorer statuses are still conditionally mounted with their text |
+> | A11Y-08 | PARTIAL | Unavailable-root action and Detail-header open actions have `aria-describedby` reasons | Selected-root scan bar/cards, Library detail open actions, only-stage delete and sample check still lack associated reasons |
+> | A11Y-09 | OPEN | - | Board filter summary/no-match state have no live announcement; persistent status is not updated by filters |
+> | A11Y-17 | OPEN | - | Stage-delete warning has no id/live role/describedby; focus still jumps to the replacement select |
+
+The audit detail at `:180-214`, `:282-328` and `:473-488` retains those gaps
+(including only-stage delete at `:303-304`, filter summary/no-match at
+`:318-324`, and the stage-delete warning/focus at `:477-487`); the
+visual-guide rows at lines 687, 689, 694, 695 and 703 retain the same pre-#580
+statuses.
+
+PR #580 (`c738a0199405393aebefafd111aea9f4c5011ffa`, merged 2026-12-18 04:25
+BRT, final head `2d8bc34d`) changes these Board portions in application
+code/tests only: gives the stage-deletion warning an id, `role="status"`,
+`aria-live="polite"`, `aria-atomic="true"` and focus on open, links the
+replacement select and confirm action with `aria-describedby`, and links the
+only-stage reason to the disabled delete control; restores focus after Board
+progress saves (falling back to the heading); adds a persistent polite filter
+results status separate from write feedback that debounces settled
+announcements for matched/zero/listed/cleared results including repeated
+identical counts without moving focus; keeps Board settings, note, journal and
+checklist polite status and urgent alert regions mounted and uses a single
+current checklist action error so earlier edit failures cannot hide later
+add/complete/delete errors. No docs were updated, so #561 audit/guide retain
+the old statuses; rendered/installed verification remains outstanding and the
+PR body records NVDA as deferred by the owner and not a blocker.
+
+Label: stale source/test status in merged #561 docs after #580 Board
+feedback/focus work; no docs or code rollback is implied. All five are DS-10
+gate blockers and none is recorded closed (other A11Y-01/03/08 areas remain;
+rendered/installed evidence pending), all seven gate blockers remain
+unresolved, and no DS-10 gate closure, Phase 6 acceptance or owner acceptance
+is recorded.
+
+### C20. PR #561 re-audit and guide still show A11Y-03 OPEN and A11Y-15 OPEN after merged PR #582 Plugin Explorer disclosure/status work (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:93,105` summary table:
+
+> | A11Y-03 | OPEN | Some persistent announcers exist on Board, Library page count and Detail | Confirmations, working/error messages and scan/task/note/journal/Explorer statuses are still conditionally mounted with their text |
+> | A11Y-15 | OPEN | - | `aria-controls` still dangles for collapsed Project Details, Plugin Explorer, Board note/journal/history/tasks and Export picker; Timeline toggle is replaced on expand |
+
+The audit detail at `:180-214` lists the Explorer loading/error/limited/status
+paragraphs and remounting refresh as conditional status gaps, and `:420-446`
+lists Plugin Explorer `aria-controls` targets mounted only when open
+(`:423-429`); the visual-guide rows at lines 689 and 702 retain the same
+pre-#582 statuses.
+
+PR #582 (`b9c38076a8348832669ad29b3dc69b4bc25ad7fd`, merged 2026-12-18 04:53
+BRT, final head `06fd787a`) changes the Plugin Explorer portion in application
+code/tests only: keeps the hidden Explorer body and plugin-match containers
+mounted while mounting their contents only when open; scopes disclosure and
+nested detail IDs per React instance/plugin group via `useId`; preserves the
+legacy `plugin-explorer-title` navigation focus hook and transfers it when its
+owning instance unmounts while keeping labels instance-specific; keeps one
+persistent polite status region mounted for loading, updated, limited,
+unavailable and read-failure outcomes without a duplicate error live region;
+tests cover simultaneous instances and aliases, unique stable targets,
+collapse/reopen without eager detail reads, refresh transitions and focus-hook
+transfer, preserving #577 installed inventory. No docs were updated, so #561
+audit/guide retain the old statuses; rendered/installed verification remains
+outstanding and the PR body records NVDA as deferred by the owner and not a
+blocker.
+
+Label: stale source/test status in merged #561 docs after #582 Plugin Explorer
+work; no docs or code rollback is implied. A11Y-03 and A11Y-15 remain DS-10
+gate blockers and neither is recorded closed (other A11Y-03/A11Y-15 surfaces
+remain including Project Details, Board panels, Export picker and Timeline;
+rendered/installed evidence pending), all seven gate blockers remain
+unresolved, and no DS-10 gate closure, Phase 6 acceptance or owner acceptance
+is recorded.
+
+### C21. PR #561 re-audit and guide still show A11Y-01 PARTIAL, A11Y-03 OPEN and A11Y-18 OPEN after merged PR #581 preference/scan-root accessibility work (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:91,93,108` summary table:
+
+> | A11Y-01 | PARTIAL | Board move/progress stable editor and `prepareFocus`; add/remove/rename focus restored | Analysis, refresh details, open actions, sample check, startup save/select and scan-root toggles still disable focused controls without restoration; Board progress success path does not restore focus |
+> | A11Y-03 | OPEN | Some persistent announcers exist on Board, Library page count and Detail | Confirmations, working/error messages and scan/task/note/journal/Explorer statuses are still conditionally mounted with their text |
+> | A11Y-18 | OPEN | - | Local Add folder button still rewrites its name to the active action and busy text is not announced persistently |
+
+The audit detail at `:113-158` lists startup save/select and scan-root toggle
+focus gaps (`:140-145`), `:180-214` lists ScanRootsManager/StartupViewPreference
+conditional notice/error/working gaps (`:193-196`), and `:490-506` lists the
+ScanRootsManager add-button name replacement and missing persistent working
+region (`:494-499`); the visual-guide rows at lines 687, 689 and 704 retain the
+same pre-#581 statuses.
+
+PR #581 (`dcecda22fdebda461a4f10aaeba875425107c9a8`, merged 2026-12-18 05:19
+BRT, final head `170e1431`) changes the preference/scan-root portions in
+application code/tests only: keeps separate atomic polite status and urgent
+alert regions mounted for preference and scan-root actions including working
+and success messages and across load failure/retry/success; restores focus
+after preference saves and root enabled/audio toggles unless later interaction
+cancels the request; keeps both add-folder action names stable (local add
+folder and experimental virtual-drive action) while putting the working action
+in persistent status; tests cover focus restoration, delayed and failed toggle
+outcomes, preserved later focus, stable action names and load transitions. No
+docs were updated, so #561 audit/guide retain the old statuses; rendered/
+installed verification remains outstanding and the PR body records NVDA as
+deferred by the owner.
+
+Label: stale source/test status in merged #561 docs after #581 preference/
+scan-root work; no docs or code rollback is implied. A11Y-01 remains PARTIAL
+and A11Y-03 remains OPEN gate blockers (other areas remain), A11Y-18 is not a
+gate blocker, all seven gate blockers remain unresolved, and no DS-10 gate
+closure, Phase 6 acceptance or owner acceptance is recorded.
+
+### C22. PR #561 re-audit and guide still show A11Y-15 OPEN after merged PR #584 Export picker disclosure work (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:105` summary table:
+
+> | A11Y-15 | OPEN | - | `aria-controls` still dangles for collapsed Project Details, Plugin Explorer, Board note/journal/history/tasks and Export picker; Timeline toggle is replaced on expand |
+
+and `:433-434` flags `apps/client/src/exports/ExportAssociationsPanel.tsx:1519-1541`
+referencing `export-manual-picker` while the picker exists only when open;
+`:441-446` notes no test asserts every `aria-controls` IDREF resolves in the
+current DOM. The visual-guide row at line 702 retains the same pre-#584
+status.
+
+PR #584 (`0b42c5d51ec4b8b84cdfcb3aedddf78b820a3db2`, merged 2026-12-18 07:45
+BRT, final head `fc97a201`) changes the Export picker portion in application
+code/tests only: omits `aria-controls` while the picker is closed and gives
+picker, candidate select and manual section heading stable instance-specific
+IDs via `useId`; tests cover closed/open/reopened states, two simultaneous
+instances, keyboard focus, lazy candidate reads and preserved selection/
+association behavior. No docs were updated, so #561 audit/guide still show
+A11Y-15 OPEN; other A11Y-15 surfaces remain and unrelated whole-panel IDs may
+still collide when multiple entire panels mount; rendered/installed
+accessibility evidence remains outstanding.
+
+Label: stale source/test status in merged #561 docs after #584 Export picker
+work; no docs or code rollback is implied. A11Y-15 remains a DS-10 gate blocker
+and is not recorded closed (other A11Y-15 surfaces remain; rendered/installed
+evidence pending), all seven gate blockers remain unresolved, and no DS-10
+gate closure, Phase 6 acceptance or owner acceptance is recorded.
+
+### C23. PR #561 re-audit and guide still show A11Y-13 PARTIAL, A11Y-14 OPEN and A11Y-16 OPEN after merged PR #586 regression-test guards (stale test-coverage notes; rendered/installed evidence still pending; no finding closed; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:103-104,106` summary table:
+
+> | A11Y-13 | PARTIAL | Both jump buttons and Explorer search resolve to strong borders in current CSS; dark-token contrast is >=3:1 by calculation | Token contrast table does not lock these pairs; rendered state measurements pending |
+> | A11Y-14 | OPEN | Global CSS reduced-motion override exists | No matchMedia/reduced-motion component test, JS motion guard or rendered/installed evidence |
+> | A11Y-16 | OPEN | Axe runs cover many jsdom states; #558 expanded contrast pairs from 19 to 26 (20 text and 6 non-text) | color-contrast still disabled in jsdom; stage marks and jump/search boundaries absent from token contrast test; no rendered pass |
+
+The audit detail at `:399-403` says the token contrast table does not include
+the boundary pairs; `:409-417` says no test stubs `prefers-reduced-motion`
+matchMedia; `:464-471` says token tests omit stage-mark/jump/search boundaries
+and no rendered axe contrast pass exists. Visual-guide rows for A11Y-13 (line
+699), A11Y-14 (line 700) and A11Y-16 (line 702) retain the same pre-#586
+statuses.
+
+PR #586 (`4be19fe8e852589a3bb19313eddc2f0cb912d654`, merged 2026-12-18 08:29
+BRT, final head `6160c63c`) adds tests-only regression coverage in
+`tests/workspace-policy.test.mjs` and
+`apps/client/src/test/reducedMotion.test.tsx`: resolves color aliases and
+asserts stage colors on dark planes plus primary/secondary key fills, search
+and focus colors meet contrast calculations against current desktop CSS
+declarations; asserts reduced-motion CSS rules and runs Library scan queued/
+running/cancelled states while simulating matchMedia preference changes. No
+production/CSS/docs changed, so #561 audit/guide still show the earlier
+statuses; token calculations and jsdom are not rendered contrast or motion
+evidence, and focus-ring geometry, routed states, installed reduced-motion,
+rendered contrast/axe with contrast/incomplete classification, forced colors,
+keyboard traces and NVDA remain outstanding.
+
+Label: stale test-coverage notes in merged #561 docs after #586; no docs/code
+rollback or finding closure is implied. A11Y-13 remains PARTIAL, A11Y-14
+remains OPEN and A11Y-16 remains OPEN (gate blocker coverage; rendered/
+installed evidence pending), all seven gate blockers remain unresolved, and no
+DS-10 gate closure, Phase 6 acceptance or owner acceptance is recorded.
+
+### C24. PR #561 re-audit and guide still show A11Y-03 OPEN, A11Y-05 OPEN and A11Y-08 PARTIAL after merged PR #587 Library scan announcement and disabled-reason work (stale source/test status; rendered/installed evidence still pending; no finding closed; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:93,95,98` summary table:
+
+> | A11Y-03 | OPEN | Some persistent announcers exist on Board, Library page count and Detail | Confirmations, working/error messages and scan/task/note/journal/Explorer statuses are still conditionally mounted with their text |
+> | A11Y-05 | OPEN | - | Terminal scan outcomes are plain text; counters live region is removed; no persistent scan transition region |
+> | A11Y-08 | PARTIAL | Unavailable-root action and Detail-header open actions have `aria-describedby` reasons | Selected-root scan bar/cards, Library detail open actions, only-stage delete and sample check still lack associated reasons |
+
+The audit detail at `:180-214` lists Library scan working/error/status gaps
+(`:198-200`), `:240-264` lists plain terminal scan outcomes and conditionally
+mounted progress counters, and `:310-346` lists the selected-root scan bar
+and scan status card disabling scan/retry without `id` or `aria-describedby`
+(`:327-329`); the visual-guide rows at lines 689, 691 and 694 retain the same
+pre-#587 statuses.
+
+PR #587 (`a35cfb4f378c59c16d8219c4c3e0697f08611ba6`, merged 2026-12-18 09:56
+BRT, final head `0a026056`) changes the Library scan portion in application
+code/tests only (`apps/client/src/library/LibraryPage.tsx`,
+`LibraryPage.test.tsx`, `LibraryPage.accessibility.test.tsx`): keeps separate
+atomic polite (`scanNotice`) and urgent (`scanAlert`) scan transition regions
+mounted without announcing counter updates, clears them on root change,
+announces stopped runtime or scan-status errors once, and associates disabled
+scan/retry/cancel controls in the selected-root scan bar and scan status card
+with visible `disabledReason` explanations via `aria-describedby` (`useId`);
+tests cover transitions, repeated actions, root switching, counters, stopped
+workers, status errors and disabled reasons. No docs were updated, so #561
+audit/guide retain the old statuses; rendered axe, keyboard/focus traces,
+installed WebView2/NVDA speech, forced-colors and reduced-motion evidence
+remain outstanding, and other A11Y-03/A11Y-08 surfaces remain.
+
+Label: stale source/test status in merged #561 docs after #587 Library scan
+work; no docs or code rollback is implied. A11Y-03 and A11Y-08 remain DS-10
+gate blockers (A11Y-05 is not a gate blocker) and none is recorded closed
+(other A11Y-03/A11Y-08 areas remain; rendered/installed evidence pending), all
+seven gate blockers remain unresolved, and no DS-10 gate closure, Phase 6
+acceptance or owner acceptance is recorded.
+
+### C25. PR #561 re-audit and guide still show A11Y-19 OPEN and A11Y-03 OPEN after merged PR #590 Library pagination focus and persistent notice work (stale source/test status; rendered/installed evidence still pending; no Phase 6 acceptance)
+
+`docs/review/a11y-ds10-reaudit-20261217.md:93,109` summary table:
+
+> | A11Y-03 | OPEN | Some persistent announcers exist on Board, Library page count and Detail | Confirmations, working/error messages and scan/task/note/journal/Explorer statuses are still conditionally mounted with their text |
+> | A11Y-19 | OPEN | - | Pagination focus restores only to populated results heading; empty/no-match page leaves pending focus armed |
+
+The audit detail at `:198-199` lists conditional `paginationNotice` / refresh
+error paragraphs in `LibraryPage.tsx`, and `:508-525` states `pendingPageFocus`
+restores focus only when `listHeadingReference.current` is non-null on a
+populated page while empty/no-match panels render separate headings and lack
+empty-next-page, stale-intent and later-refresh tests; the visual-guide rows
+at lines 689 and 705 retain the same pre-#590 statuses.
+
+PR #590 (`758d6b2f605a230d9005d76a570727868f9fd6ed`, merged 2026-12-18 11:13
+BRT, final head `f2a458fd`) changes the Library pagination portion in
+application code/tests only (`apps/client/src/library/LibraryPage.tsx`,
+`LibraryPage.test.tsx`, `LibraryPage.accessibility.test.tsx`): consumes
+`pendingPageFocus` on any terminal (`pageState.kind !== "loading"`) page
+commit and attaches `listHeadingReference` to empty, no-match and error
+headings as well as populated results while respecting later user interaction;
+includes the page number in empty-page announcements; keeps `paginationNotice`
+polite `role="status"` `aria-atomic="true"` mounted (visually hidden when null)
+before snapshot restarts; and marks `pageAnnouncement`, `scanNotice` and
+`scanAlert` with `aria-atomic="true"` and separate classes. Tests cover keyboard
+paging, empty and failed pages, later refresh without stealing focus, and the
+persistent snapshot notice. No docs were updated, so #561 audit/guide retain
+the old statuses; rendered keyboard, forced-colors and NVDA/installed-app
+evidence remain outstanding and wider A11Y-03 surfaces remain.
+
+Label: stale source/test status in merged #561 docs after #590 Library
+pagination work; no docs or code rollback is implied. A11Y-03 remains a DS-10
+gate blocker (A11Y-19 is not a gate blocker) and is not recorded closed (wider
+A11Y-03 areas remain; rendered/installed evidence pending), all seven gate
+blockers remain unresolved, and no DS-10 gate closure, Phase 6 acceptance or
+owner acceptance is recorded.
+
+### C26. Consolidated DS-10 recount at `686ea7e0` supersedes the per-fix snapshots (15/19 source-closed, 4 partial, 0 open; A11Y-01 scoping swing vs the owner's 16/3 count; rendered/installed evidence still pending; no DS-10 gate closure; no Phase 6 acceptance)
+
+The #561 re-audit/guide snapshot (CLOSED 02/06/07/12, PARTIAL 01/08/13, OPEN
+the other twelve at `1c004cef`) and the per-fix C17-C25 entries above record
+each post-#561 fix separately. Consolidated at `686ea7e0`, the source/test
+classification is CLOSED 02/04/05/06/07/08/09/10/11/12/14/15/17/18/19 (15/19),
+PARTIAL 01/03/13/16 and OPEN none. Residuals keeping the four partials open:
+A11Y-01 Board card fields/tags have no focus preparation or restore while
+rating/priority/disposition/favorite/tag controls disable during field
+updates; A11Y-03 conditional alerts (Library refresh-error, checklist
+addError, Board tagError) are not mounted before updates; A11Y-13 Explorer
+search border is not ratio-locked to its CSS declarations; A11Y-16 has no
+rendered axe/contrast pass on the current head (jsdom suites still disable
+color-contrast). The owner's audit count of 16/19 source-closed with 3
+partial is reproduced only if A11Y-01 is scoped to its enumerated surfaces
+excluding the Board fields/tags residual; that scoping choice is left to
+the owner and is not settled here.
+
+Label: consolidated recount annotation only; no docs or code rollback is
+implied and the earlier per-fix entries stand as dated records. Gate
+blockers 01/03/16 remain partial and 08/09/15/17 are source-closed;
+rendered/installed evidence on the current head (axe contrast, keyboard
+traces, NVDA, forced-colors, reduced motion, Luna captures) remains pending
+for every finding - the #576 installed bundle is pinned to `2076cef3`
+(pre-#573, pre-#577-#591) - so the DS-10 release bar stays open and no
+DS-10 gate closure, Phase 6 acceptance or owner acceptance is recorded.
+
+### C27. PR #592 implementation-plan document still says preparatory after PR #594 delivered the FTS implementation (stale plan-status wording; no acceptance change)
+
+`docs/notes/phase-5/note-search-implementation-plan.md` at `0c50de39` still
+reads "Status: preparatory, 2026-12-18. No implementation or migration is
+delivered by this document." PR #594
+(`0c50de39a922b1690086463d2275e015f4d9fbc5`, merged 2026-12-18 16:23 BRT)
+has since delivered that implementation (migration 030 FTS5 index,
+Board/Library Search notes) without updating the plan document; the plan
+text is scoped to the document itself, so it is not false about itself,
+but its status line now understates main. The Phase 5 checkpoint refresh
+and notes improvement plan are likewise unchanged by #594 and still record
+acceptance on hold under RM-10.
+
+Label: stale plan-status wording after #594; no docs rollback is implied.
+All four pulled-in RM-10 notes items are merged and no Phase 5 acceptance
+is recorded, so Phase 5 remains `working-ahead` pending an explicit owner
+acceptance decision.
+
+### C28. PR #595 closes A11Y-01/A11Y-03 at source level (recount 17/19 closed, PARTIAL 13/16; A11Y-16 rendered subpart and NVDA deferral unchanged; no DS-10 gate closure; no Phase 6 acceptance)
+
+At `686ea7e0` the recount (C26) was 15/19 source-closed with PARTIAL
+01/03/13/16, and the owner's 16/3 count depended on scoping A11Y-01 to its
+enumerated surfaces. PR #595 (`7b2ed0d870d1cf9d7c6cbd25c27361340513bbc9`,
+merged 2026-12-18 17:04 BRT with Gui go, final head `ba2ff7e8`, checks
+15/15 green, no closing references, #399 stays open by design) resolves
+the swing in code: `updateFields`/`updateTags` now capture focus before
+the editors disable and restore in `finally`, and the three conditional
+alerts named in C26 are always-mounted. Caveat recorded for A11Y-03: no
+dedicated transition tests were added for the Library refresh-error and
+Board tagError instances, so closure rests on unconditional JSX plus
+pre-existing persistent-alert tests. A11Y-13 remains PARTIAL (#595 locks
+boundary tokens but does not link the Explorer search declaration to
+them) and A11Y-16 remains PARTIAL (contrast coverage extended; the
+rendered axe pass is still absent and jsdom suites still disable
+color-contrast). The PR body explicitly defers rendered axe, NVDA,
+forced-colors and installed traces and leaves #399 open for them; the
+NVDA deferral is therefore unchanged.
+
+Label: recount supersedes C26 as the live reading; C26 stands as the
+dated `686ea7e0` record. Among the seven former gate blockers only
+A11Y-16 remains, and only for rendered evidence; rendered/installed
+evidence on the current head remains pending for every finding, so the
+DS-10 release bar stays open and no DS-10 gate closure, Phase 6
+acceptance or owner acceptance is recorded.
+
+### C29. PR #597 enables scan-console by default, but `ARCHITECTURE.md` on main still describes the hidden feature-only runner
+
+PR #597 (`6aebb3a3b28875a0ec825aec88136d1620e02d0c`, merged 2026-12-18
+21:19 BRT, final head `e83162a9`, checks 15/15 green, no closing
+references) sets `default = ["scan-console"]` in
+`apps/desktop/src-tauri/Cargo.toml` and updates the manifest and
+`scan_console.rs` comments accordingly, so standard desktop builds now
+compile and run the scanner. `ARCHITECTURE.md` on main (the
+scan-execution/host paragraph) still says "The runner stays hidden: only
+the explicit `scan-console` cargo feature compiles the scanner crates,
+and production scanning still requires an owner activation." The same
+stale `default = []` premise remains in the RM-5 and default-build
+passages of main's own copy of this note; this branch note updates its
+corresponding passages. No other live main document was found stating
+the pre-#597 default: `DEVELOPMENT.md`'s feature-enabled scan-console
+test rows remain accurate as explicit test invocations, and its
+"default app ... inactive for parser analysis" sentence still holds
+because `analysis-jobs` remains opt-in.
+
+Label: stale architecture wording after #597; it needs a correcting docs
+change on main (not made by #597, which changed no docs). The activation
+changes no phase label: Phase 2 remains `accepted`, Phase 6 remains
+`working-ahead`, and Phase 3 remains `accepted` with backlog.
+
+### C30. PR #599 removes the Drive add action, but `owner-open-questions-20261215.md` RM-8 context still says Preferences still exposes it
+
+PR #599 (`887b2c65dd939e5e65b59872a04036a89ec447e4`, merged 2026-12-18
+22:04 BRT, final head `76a0b9d4`, checks 15/15 green, no closing
+references) removes the "add Google Drive virtual drive (experimental)"
+button, its `drive-virtual-help` text and the dead `ScanRootMode`
+threading from `ScanRootsManager`, implementing RM-8 (the experimental
+Preferences add action is not supported). The RM-8 context in
+`owner-open-questions-20261215.md` on main still says, verbatim: "The
+Preferences UI still exposes the experimental virtual-drive add action
+(`apps/client/src/app/ScanRootsManager.tsx`)." Main's own copy of this
+note likewise still refers to the action in the present tense in its
+RM-8 records; this branch note updates its corresponding passages. The
+dated audits (`a11y-audit-20261214.md` and the DS-10 re-audit against
+`1c004cef`) retain pre-#599 descriptions and test line references as
+historical snapshots; #599 claims no DS-10 finding closure, so the C28
+recount stands and no finding status changed. Already-stored
+`driveVirtual` roots are unaffected: the mode remains valid in the
+contracts/storage and the stored root still shows its badge (regression
+test at `887b2c65`).
+
+Label: stale RM-8 context wording after #599; it needs a correcting docs
+change on main (not made by #599, which changed no docs). The removal
+changes no phase label: Phase 6 remains `working-ahead`, Phase 11
+Google Drive Sync (current Phase 12) remains `not started`, and Phase 2
+remains `accepted`.
 
 ## 9. Owner decisions status and remaining pending list
 
@@ -2693,8 +5693,11 @@ repository docs):**
     the app to have in the future, but neither is promised now and neither is
     a current feature - both belong in later phases. The experimental "Add
     Google Drive virtual drive" action in Preferences is **NOT** a current
-    supported feature; Drive support moves to a later phase as an exploration
-    item. **No phase number is assigned to either item yet**; both are
+    supported feature, and that add action was removed from Preferences
+    by PR #599 (`887b2c65`, merged 2026-12-18 22:04 BRT; already-stored
+    `driveVirtual` roots keep their mode/badge); Drive support moves to
+    a later phase as an exploration item. **No phase number is assigned to
+    either item yet**; both are
     recorded as future-phase items pending placement (`[OWNER DECISION PENDING]`).
 17. RM-9 CI branch protection: **DECIDED - promote `flp-parser-portable` to a
     required branch-protection check** (approved Gabumon's recommendation);
@@ -2715,17 +5718,29 @@ repository docs):**
     improvement and the whole thing feels incomplete; acceptance is held until
     the notes work lands. Pulled into scope now: rich formatting in notes,
     full-text search inside notes, revision/version history for notes, and
-    journal entry delete (currently impossible). Tasks, timeline, quick fields,
-    and drag-and-drop were not objected to, but acceptance is held with the
-    notes work. The docs-only improvement plan (formatting options, FTS
-    approach, revision-history storage, journal-delete behavior) merged via PR
-    #539 `35ce6c058c1155187477f2a8d841b54c3cac2a99` as a draft plan with owner
+    journal entry delete (not possible at the 2026-12-16 decision). Tasks,
+    timeline, quick fields, and drag-and-drop were not objected to, but
+    acceptance is held with the notes work. The docs-only improvement plan
+    (formatting options, FTS approach, revision-history storage, journal-delete
+    behavior) merged via PR #539
+    `35ce6c058c1155187477f2a8d841b54c3cac2a99` as a draft plan with owner
     questions flagged; PR #563 `be2b6bab359291619253676006d556adb859018e`
     later updated that plan only, settling NQ-1 through NQ-13 by delegation on
     2026-12-17 (Gui delegated the follow-up decisions to Astra; see Phase 5
     detail); the plan implements no code, and its merge is not owner
-    acceptance - Phase 5 acceptance still waits on the notes implementation
-    landing.
+    acceptance. **Implementation progress:** PR #567 (`456306a6`) merged
+    2026-12-17 implements journal deletion/history (migration 025,
+    code/tests/CI/docs; final head `6736a3dd`; closes no issue), PR #566
+    (`6b2ec12a`) merged 2026-12-17 implements project-note revision history
+    (migration 026, code/tests/CI/docs; final pre-merge head `5ceee7f8`;
+    closes no issue; Dots draft-preservation and migration-order findings
+    addressed) and PR #574 (`fa996644`) merged 2026-12-17 implements
+    project-note rich formatting (migration 028; v2 subset/escape, Board
+    formatting toolbar/safe preview and shared rendering; code/tests/CI/docs;
+    final head `e656647f`; no installed WebView2/NVDA capture; closes no
+    issue), three of the four pulled-in items; only FTS inside notes remains
+    pending on main, and a merge alone is not owner acceptance - Phase 5
+    acceptance remains held under RM-10.
 19. BW-1a archived projects on the Board: **DECIDED.** Archived projects
     disappear from the default active Board lanes and go to a separate Archive
     view - they do not appear in the same place as active projects. Archived
@@ -2830,7 +5845,12 @@ repository docs):**
     affects only the active database with no undo, earlier backups remain and
     can restore removed text, separate prompts state that scope), consistent
     with this decision; the Dots Medium 7770898784 caveat remains a wording
-    clarification for the plan, not a change to this decision.
+    clarification for the plan, not a change to this decision. Implemented by
+    merged PR #567 (`456306a67b99306435a529762f89d0057b7ece3d`, 2026-12-17
+    16:10 BRT, Phase 5 notes slice 1 journal deletion/history, migration 025,
+    code/tests/CI/docs; final head `6736a3dd`; closes no issue); its merge
+    alone is not owner acceptance and Phase 5 acceptance remains held under
+    RM-10.
 30. LP-6 Library root scope: **DECIDED** (accepted the recommendation).
     Library keeps showing one scan root at a time as the default (isolation
     keeps reads bounded); an explicit multi-root view only if cross-root
@@ -3140,9 +6160,36 @@ repository docs):**
     traversal (Dots comment addressed); no migration; adapter inactive in
     desktop app/storage/commands/UI; binaries never opened/loaded/validated
     for content; no issue closed; alias merging/saved-reference linkage open.
-    Phase 3 remains accepted with backlog (slices 4-7 pending); Phase 4
-    remains `not started` (not the project-identity spine); a merge alone is
-    not owner acceptance.
+    **Slice 4 device-local inventory storage merged 2026-12-17 (18:57 BRT) via
+    PR #570** `b839827d8828b307eda3052b9573d420f1ee1dbc`: adds migration 027
+    (five strict additive device-local `plugin_inventory_*` tables and query
+    indexes), complete-only generation-fenced commits and fenced
+    non-authoritative outcome history, user-folder add/remove/clear/reset
+    semantics (add advances generation), bounded path-free query pages/cursors
+    and saved-reference query-plan audit; storage-only/inactive in apps (no
+    command, UI, scanner, parser, registry, binary open/load, sync or
+    saved-reference linkage); final head `65a417a8`, checks 15/15 green; Dots
+    comment 7813034704 addressed via landed 025/026 ledger order and
+    add-folder generation advance with regression test; closes no issue;
+    alias merging/saved-reference linkage open. **Slice 5 native commands and
+    worker merged 2026-12-17 (21:55 BRT) via PR #575**
+    `2076cef3e72d6f510fc553b6856ce2e11e3c6680`: adds six typed default-registered
+    Tauri commands returning fixed unavailable/plugin_inventory_disabled
+    envelopes without linking the adapter unless the explicit default-off
+    `plugin-inventory` feature is enabled, strict request decoding, one
+    bounded refresh worker (cooperative cancellation, 60-second deadline,
+    stale-generation fencing/state-lock publication, SQLite released during
+    I/O), native-only paths/Rust folder picker, opaque path-free projections,
+    six scoped permissions/exact capability entries, SafeDiagnostic redaction
+    and fixed diagnostics, feature-enabled CI tests/Clippy in existing
+    windows-foundation job; addresses #570 review M1-M3 and leaves L4-L7/N8/N9
+    follow-ups; no new migration, no Slice 6 UI at that baseline (Slice 6 later
+    merged in #577), no sync/alias/saved-reference linkage; final head
+    `79fab437`, checks 15/15 green; closes no issue. Phase 3
+    remains accepted with backlog (PP-4 slices 1-5 merged; Slice 6 later
+    merged in #577 leaving slice 7: synthetic installed-device qualification
+    and MVP closure); Phase 4 remains `not started` (not the project-identity
+    spine); a merge alone is not owner acceptance.
 62. PP-5 broader sample resolution/persistence: **DECIDED (2026-12-16).**
     Follow the doc recommendation (and Gabumon's opinion, same) - keep sample
     reports ephemeral and non-authoritative; require a separate explicit grant
@@ -3316,7 +6363,420 @@ repository docs):**
     (~20:43 BRT, Gui-approved via cron.update), and live re-verification
     reads the Last verified stamp live from this note.
 
-**Implementation status (not done in this note):** PR #561 is merged
+**Post-audit owner developments recorded in merged PR #571 report
+(2026-12-17; not yet copied into `owner-decisions-20261216.md`):**
+
+- **Filter-model classification (Gui main chat, 2026-12-17 17:12 BRT):**
+  completing the partial filter model is **BLOCKING work**, not deferred to
+  Phase 9. A Terra thread (`mcp:a7458011`) then implemented the expanded
+  Board/Library filter model in PR #573, which merged 2026-12-17 22:54 BRT
+  (`db9aece1`; final head `5d0776fe`) without owner acceptance: Board/Library
+  rating, priority, disposition, query expressions, all/any tags, full-store
+  filtering/counts, Board filter session preservation and Library
+  creation-date ranges/sorts are on main; album/release and genre storage/data
+  remain absent so those contract dimensions/controls stay disabled and
+  cannot match, and manual visual/a11y review is pending. Only the
+  classification question is closed; implementation is merged without owner
+  acceptance, so the owner-classified work is not recorded accepted/closed.
+- **DS-10 installed-app evidence collection (Gui main chat, 2026-12-17 17:17
+  BRT):** Gui ordered Luna (`mcp:8630f2a8`, running since 17:17 BRT) to build,
+  install and run the app, run axe/contrast on the real screen,
+  keyboard/focus, forced-colors, reduced-motion and NVDA if installed. The
+  owner path is **collect the evidence**, not accept-or-defer; partial
+  installed-app evidence landed on main via #576, with gaps remaining.
+
+**Implementation status (not done in this note):** PR #590 is merged
+(`758d6b2f605a230d9005d76a570727868f9fd6ed`, 2026-12-18 11:13 BRT; final head
+`f2a458fd`), Phase 6 DS-10 accessibility implementation for A11Y-19 and the
+pagination-notice portion of A11Y-03 with application code/tests only (three
+Library client files; no docs/migration/storage/privacy/security/visual
+change): consumes `pendingPageFocus` on any terminal
+(`pageState.kind !== "loading"`) commit and attaches `listHeadingReference` to
+empty, no-match and error headings as well as populated results while
+respecting later user interaction; includes the page number in empty-page
+announcements; keeps `paginationNotice` polite `role="status"`
+`aria-atomic="true"` mounted before snapshot restarts; marks
+`pageAnnouncement`, `scanNotice` and `scanAlert` with `aria-atomic="true"` and
+separate classes; tests cover keyboard paging, empty and failed pages, later
+refresh without focus theft, and persistent snapshot notice; checks 15/15
+green; closes no issue. Rendered keyboard, forced-colors and NVDA/installed-app
+evidence remains necessary and wider A11Y-03 surfaces remain; #561 audit/guide
+still show A11Y-19 OPEN and A11Y-03 OPEN (C25); none of the seven gate
+blockers is recorded closed; no DS-10 closure, owner acceptance or Phase 6
+acceptance; Phase 6 remains `working-ahead`, no phase label changed. PR #588 is
+merged (`1839a9295727c9ad045df1ba0110e2b0a4ae1b6e`, 2026-12-18 10:24 BRT;
+final head `31f857bf`), Phase 3 PP-4 Plugin Explorer Slice 7 docs-only closure
+(`ARCHITECTURE.md` and `docs/review/plugin-explorer-mvp/README.md`; no product
+code, migration, ADR status or ROADMAP gate change): documents the
+`fruitboard-plugin-inventory` crate, default-disabled `plugin-inventory` Tauri
+commands, migration 027 complete-refresh atomicity, path-free renderer
+projections and separation from saved plugin references, and records synthetic
+installed-device qualification from unchanged Slice 6 baseline `8634b140`
+(fresh `com.fruitboard.pp4review.slice7` profile at schema 28, synthetic
+VST3/VST2/CLAP placeholders, storage-helper complete refresh without invoking
+`Refresh inventory` on real folders/registry/`CLAP_PATH`); checks 15/15 green;
+closes no issue. Open limits in the closure record: missing
+`synthetic-ui-accessibility-tree.txt` capture leaves installed path-freeness
+PARTIAL, 200% scale has right-edge clipping PARTIAL, installed axe reports zero
+violations with 1 incomplete `color-contrast` result covering eight nodes
+PARTIAL, pre-feature binary downgrade NOT RUN, performance qualification item
+9 NOT RUN, alias merging/saved-reference identity undecided, and no ROADMAP
+phase gate is marked complete; no owner acceptance; Phase 3 remains `accepted`
+with backlog (PP-4 slices 1-7 merged with Slice 7 open limits), Phase 4 remains
+`not started`, no phase label changed. PR #587 is merged
+(`a35cfb4f378c59c16d8219c4c3e0697f08611ba6`, 2026-12-18 09:56 BRT; final head
+`0a026056`), Phase 6 DS-10 accessibility implementation for Library scan
+feedback and disabled scan-control reasons with application code/tests only
+(three Library client files; no docs/migration/storage/privacy/security
+change): keeps separate atomic polite (`scanNotice`) and urgent (`scanAlert`)
+scan transition regions mounted without announcing counter updates (clearing
+on root change and announcing stopped runtime or scan-status errors once), and
+associates disabled scan/retry/cancel controls in the selected-root scan bar
+and scan status card with visible `disabledReason` explanations via
+`aria-describedby` (`useId`); tests cover transitions, repeated actions, root
+switching, counters, stopped workers, status errors and disabled reasons;
+checks 15/15 green; closes no issue (related to #399, still open). Rendered
+axe, keyboard/focus traces, installed WebView2/NVDA speech, forced-colors and
+reduced-motion evidence remain outstanding and other A11Y-03/A11Y-08 surfaces
+remain; #561 audit/guide still show A11Y-03 OPEN, A11Y-05 OPEN and A11Y-08
+PARTIAL (C24); none of the seven gate blockers is recorded closed; no DS-10
+closure, owner acceptance or Phase 6 acceptance; Phase 6 remains
+`working-ahead`, no phase label changed. PR #586 is merged
+(`4be19fe8e852589a3bb19313eddc2f0cb912d654`, 2026-12-18 08:29 BRT; final head
+`6160c63c`), Phase 6 DS-10 tests-only regression coverage for A11Y-13/A11Y-14/
+A11Y-16 with no production/CSS/docs/migration/security/privacy change: adds
+alias-aware color-token resolution and contrast assertions for stage colors on
+dark planes plus primary/secondary key fills, search and focus colors bound to
+current desktop CSS declarations; adds reduced-motion CSS assertions and
+Library scan queued/running/cancel tests with simulated matchMedia preference
+changes; checks 15/15 green; closes no issue (related to #399, still open).
+Token calculations and jsdom are not rendered contrast or motion evidence and
+no finding is claimed closed; focus-ring geometry, routed states, installed
+reduced-motion, rendered contrast, axe with contrast/incomplete classification,
+forced colors, keyboard traces and NVDA remain outstanding; #561 audit/guide
+still show A11Y-13 PARTIAL, A11Y-14 OPEN and A11Y-16 OPEN (C23); none of the
+seven gate blockers is recorded closed; no DS-10 closure, owner acceptance or
+Phase 6 acceptance; Phase 6 remains `working-ahead`, no phase label changed.
+PR #584 is merged
+(`0b42c5d51ec4b8b84cdfcb3aedddf78b820a3db2`, 2026-12-18 07:45 BRT; final head
+`fc97a201`), Phase 6 DS-10 accessibility implementation for the partial
+A11Y-15 Export picker slice with application code/tests only (two export client
+files; no docs/migration/security/privacy change): omits `aria-controls` on
+manual export picker trigger while picker absent; gives picker, candidate
+select and manual section heading stable instance-specific IDs via `useId`;
+tests cover closed/open/reopened states, two simultaneous instances, keyboard
+focus, lazy candidate reads and preserved selection/association behavior;
+checks 15/15 green; closes no issue (related to #399, still open). No docs
+changed, so #561 re-audit/guide still show A11Y-15 OPEN (C22); other A11Y-15
+surfaces remain and unrelated whole-panel IDs may still collide when multiple
+entire panels mount; rendered/installed accessibility evidence remains
+outstanding; none of the seven gate blockers is recorded closed; no DS-10
+closure, owner acceptance or Phase 6 acceptance; Phase 6 remains
+`working-ahead`, no phase label changed. PR #581 is merged
+(`dcecda22fdebda461a4f10aaeba875425107c9a8`, 2026-12-18 05:19 BRT; final head
+`170e1431`), Phase 6 DS-10 accessibility implementation for preference and
+scan-root actions (DS-10 slice 2 per PR body; A11Y-01/A11Y-03/A11Y-18) with
+application code/tests only (four app client files; no docs/migration/privacy/
+security change): separate atomic polite status and urgent alert regions stay
+mounted for preference and scan-root actions including working/success
+messages and across load failure/retry/success; focus is restored after
+preference saves and root enabled/audio toggles unless later interaction
+cancels the request; both add-folder action names stay stable (local add
+folder and experimental virtual drive) while the working action is announced
+in persistent status; tests cover focus restoration, delayed/failed toggles,
+preserved later focus, stable names and load transitions; checks 15/15 green;
+closes no issue (related to #399, still open). No docs changed, so #561
+re-audit/guide still show A11Y-01 PARTIAL, A11Y-03 OPEN and A11Y-18 OPEN
+(C21); rendered/installed verification remains pending and NVDA is deferred by
+the owner per PR body; A11Y-01/A11Y-03 remain gate blockers and other areas
+remain; A11Y-18 is not a gate blocker; none of the seven gate blockers is
+recorded closed; no DS-10 closure, owner acceptance or Phase 6 acceptance;
+Phase 6 remains `working-ahead`, no phase label changed. PR #582 is merged
+(`b9c38076a8348832669ad29b3dc69b4bc25ad7fd`, 2026-12-18 04:53 BRT; final head
+`06fd787a`), Phase 6 DS-10 accessibility implementation for the Plugin
+Explorer portion of A11Y-03/A11Y-15 (DS-10 slice 7) with application code/
+tests only (two Library client files; no docs/migration/privacy/security
+change): hidden Explorer body and plugin-match containers remain mounted with
+contents only when open; disclosure and nested detail IDs are scoped per React
+instance/group via `useId`; the legacy `plugin-explorer-title` navigation focus
+hook is preserved and transferred when its owner unmounts while labels remain
+unique; one persistent polite status region announces loading, updated,
+limited, unavailable and read-failure outcomes without a duplicate error live
+region; tests cover simultaneous instances and aliases, stable unique targets,
+collapse/reopen without eager detail reads, refresh transitions and focus-hook
+transfer, preserving #577 installed inventory; checks 15/15 green; closes no
+issue (related to #399, still open). No docs changed, so #561 re-audit/guide
+still show A11Y-03/A11Y-15 OPEN (C20); rendered/installed verification remains
+pending and NVDA is deferred by the owner per PR body; other A11Y-03/A11Y-15
+surfaces remain; none of the seven gate blockers is recorded closed; no DS-10
+closure, owner acceptance or Phase 6 acceptance; Phase 6 remains
+`working-ahead`, no phase label changed. PR #580 is merged
+(`c738a0199405393aebefafd111aea9f4c5011ffa`, 2026-12-18 04:25 BRT; final head
+`2d8bc34d`), Phase 6 DS-10 accessibility implementation for Board feedback/
+focus with application code/tests only (five Board client files; no docs/
+migration/storage/security/privacy change): stage-deletion warning id/status/
+`aria-describedby` focus handling and only-stage reason association; progress
+focus restore; persistent polite Board filter-results status separate from
+write feedback announcing settled results including repeated identical counts,
+no matches, listed scope and clearing without moving focus; mounted polite
+status/urgent alert regions for Board settings/note/journal/checklist feedback
+with one current checklist action error; checks 15/15 green; closes no issue
+(related to #399, still open). No docs changed, so #561 re-audit/guide still
+show the earlier A11Y-01 PARTIAL/03 OPEN/08 PARTIAL/09 OPEN/17 OPEN snapshot
+(C19); rendered/installed verification remains pending and NVDA is deferred by
+the owner per PR body; none of the seven gate blockers is recorded closed
+(Board portions improved/fixed; other A11Y-01/03/08 areas remain); no DS-10
+closure, owner acceptance or Phase 6 acceptance; Phase 6 remains
+`working-ahead`, no phase label changed. PR #579 is merged
+(`de96d48ebcd4d871fe9754aac763a39462ba063c`, 2026-12-18 03:52 BRT; final head
+`3bddae63`), Phase 6 DS-10 accessibility implementation with application code
+and tests only (16 client files; no docs/migration/storage/privacy/FLP fixture
+change): removes repeated named detail-section landmarks while retaining
+visible headings and adding contextual note-record headings (A11Y-10); adds
+dedicated SavedNoteSequence `labelInName` regression for first, short final
+and collapse note batches (A11Y-07); and improves Detail header portions of
+A11Y-01/A11Y-03 with focusable `aria-disabled` pending actions, duplicate
+activation suppression, persistent polite status/alert regions, project-page-
+scoped stage pending/error across location changes, late open-result discard
+and terminal-advance focus handling; checks 15/15 green; closes no issue
+(related to #399, still open). No docs changed, so #561 re-audit/guide still
+show A11Y-10 OPEN, the A11Y-07 dedicated fixture pending and the earlier
+A11Y-01/A11Y-03 Detail snapshot (C18); rendered/installed verification remains
+outstanding and NVDA is deferred by the owner per PR body; A11Y-01 remains
+PARTIAL and A11Y-03 OPEN among the seven gate blockers, all seven remain not
+closed; no DS-10 closure, owner acceptance or Phase 6 acceptance; Phase 6
+remains `working-ahead`, no phase label changed. PR #577 is merged
+(`8634b1409bc5deea871b158a5e6dd85eac1e89de`, 2026-12-18 01:16 BRT; final head
+`03b4e39d`), Phase 3 PP-4 Slice 6 device-local inventory view implementation
+with client application code/tests/styles only (no migration/docs; docs/ADR
+deferred to slice 7): adds an explicitly refreshed device-local plugin
+inventory alongside saved plugin references in the existing Plugins view with
+strict inventory command decoding, native adapter methods/deterministic fake,
+source disclosure, refresh/cancel, fixed filters, bounded artifact/class
+paging, native-picker folder management, inline clear confirmation, inert
+untrusted display text and component/accessibility tests; inventory stays
+independent of saved references (no matching/aliasing); checks 15/15 green;
+closes no issue (related to #399, still open); merged PR body retains
+draft/pending-check wording; installed-device rendered evidence at desktop/
+narrow/200% text, visual/keyboard/contrast/forced-colors/reduced-motion/
+performance qualification and docs/ADR updates remain pending and owned by
+slice 7; no DS-10 closure, owner acceptance or phase label change; Phase 3
+remains `accepted` with backlog, PP-4 slices 1-6 merged and slice 7 pending
+at that baseline (Slice 7 docs closure later merged via #588),
+Phase 4 remains `not started`. PR #578 is merged
+(`7d3e06238e76a32a810cc46719e3cb1f0d4f64a4`, 2026-12-18 00:33 BRT; final head
+`f6a00032`), Phase 6 A11Y-11 startup/fatal error heading focus fix with
+application code/tests only and no docs/migration/styles change: adds heading
+refs and entry focus for `SafeApplicationError` and the `StartupRouter` error
+view (including repeated startup failure) without focus theft on unrelated
+rerenders; component tests cover heading focus, safe alert text, startup
+retry/Home Tab order, fatal action, re-entry refocus and no diagnostic leak;
+checks 15/15 green; closes no issue (part of #399, still open). #561
+re-audit/guide docs still list A11Y-11 OPEN (C17); rendered keyboard/axe and
+installed startup/fatal error evidence remain pending and NVDA proof is
+deferred by the owner per the PR body; all seven DS-10 gate blockers remain
+not closed; no DS-10 closure, owner acceptance or Phase 6 acceptance; Phase 6
+remains `working-ahead`, no phase label changed. PR #576 is merged
+(`f9bac01826c3db71d03ba9018dffd43ef040fc04`, 2026-12-17 23:59 BRT; head
+`30f892c2`), docs-only DS-10 installed-app/GUI evidence report adding
+`docs/review/ds10-installed-evidence-20261217.md` with rendered axe,
+keyboard/focus, forced-colors, reduced-motion and 16 screenshots for
+Library/Board/Project Detail at 1280x800 and 400x844 from build `2076cef3`
+(before #573; raw evidence on separate linked branch): axe zero violations in
+sampled states but incomplete contrast nodes, NVDA not installed, manual
+contrast/other states/widths/text scaling outstanding; fixes no findings,
+changes no #561 classifications and closes no DS-10 gate; no phase label
+changed. PR #573 is merged
+(`db9aece1cf3f4b721f69e6ab49517a8bb5ff05b7`, 2026-12-17 22:54 BRT; final head
+`5d0776fe`), Phase 5 checkpoint gap #4 implementation with application code,
+tests and one 3-line checkpoint-doc annotation (no migration): native
+full-store Board and Library filtering before lane/page limits adds rating,
+priority, disposition, query expressions, selectable all/any tag matching,
+Board `matchedProjects` and filtered per-stage counts before the 100-card lane
+cap, Board filter preservation across in-app navigation via
+`BoardSessionState.filters` (in-memory session state, resets on app
+close/restart), Library filters before paging plus saved FL Studio local
+project creation-date ranges and `createdNewest`/`createdOldest` sorts;
+Library stage filtering takes a stage ID while queries support `stage:name`;
+album/release and genre dimensions are accepted by the contract but controls
+stay disabled and selected values cannot match until storage/data exists (no
+parallel model invented); Dots comment 7820148721 findings were fixed in
+`cf134863` and final head sets registered `fb_lower` `stage:` matching with
+shared Unicode-aware matching, copy/label fixes, a Library UI filter test and
+0 added non-ASCII lines; checks 15/15 green; closes no issue. No screenshots or
+installed WebView2/NVDA/rendered checks; manual visual/accessibility review
+pending. The checkpoint annotation records Gui's 2026-12-17 17:12 BRT decision
+that remaining filter-model work blocks the checkpoint and is not deferred to
+Phase 9. Merge alone is not owner acceptance: gap #4 implementation merged
+without owner acceptance; Phase 5 remains `working-ahead` with acceptance held
+under RM-10 while FTS inside notes (slice 4) remains the only pending pulled-in
+notes item; Phase 8 Releases remains `blocked` (album/genre storage/data absent
+and other blockers open); no phase label changed. PR #575 is merged
+(`2076cef3e72d6f510fc553b6856ce2e11e3c6680`, 2026-12-17 21:55 BRT; final head
+`79fab437`), Phase 3 PP-4 Slice 5 implementation with code, tests,
+CI/workflow and permissions (no migration/docs/UI): six typed Tauri commands
+(`get_plugin_inventory`, `refresh_plugin_inventory`,
+`cancel_plugin_inventory_refresh`, `clear_plugin_inventory`,
+`add_plugin_search_folder`, `remove_plugin_search_folder`) default-registered
+to return fixed `unavailable`/`plugin_inventory_disabled` envelopes without
+linking the adapter unless the explicit default-off `plugin-inventory` Cargo
+feature is enabled; strict request decoders; one bounded refresh worker with
+cooperative cancellation, 60-second deadline, stale-generation fencing/state-
+lock publication, SQLite released during I/O, native-only paths and Rust
+folder picker on a blocking thread; opaque path-free projections; six scoped
+permissions/exact capability entries with no broad renderer capabilities,
+SafeDiagnostic redaction and fixed diagnostics; feature-enabled tests/Clippy
+inside the existing windows-foundation job; #570 review M1-M3 addressed
+(class-page 512 KiB item budget, user-folder canonicalization, deduplicated-
+root nested/identity contract) with L4-L7/N8/N9 remaining follow-ups; no new
+migration (latest stays 028), no Slice 6 UI at that baseline (Slice 6 later
+merged in #577), no sync/alias/saved-reference linkage; PR checks 15/15 green;
+closes no issue. Status-neutral: Phase 3 remains `accepted` with backlog,
+PP-4 slices 1-5 merged and slices 6-7 were pending at that baseline (Slice 6
+later merged in #577 leaving slice 7: synthetic installed-device qualification
+and MVP closure), Phase 4 remains `not started`, no owner acceptance and no
+phase label changed. PR #574 is merged
+(`fa9966443ed521110585ec862601a62235c5f11e`, 2026-12-17 20:49 BRT; final head
+`e656647f`), Phase 5 notes slice 3 rich formatting implementation with code,
+storage migration 028, desktop bound updates, client UI, tests, CI and docs:
+`project_note`/`project_note_revision` rebuilt for document_version 1/2 and
+v2 title 200/body 40,000/plain_text 40,202 bounds; populated v1 notes escaped
+literally to v2 preserving visible text/plain_text/updated_at and gaining one
+v2 upgrade revision while v1 snapshots stay untouched; cleared/never-saved
+notes get no upgrade revision; restoring v1 snapshots converts literally and
+unchanged restores no-op; native document-v2 subset/plain_text derivation and
+client mirror; safe React-only preview (no anchors/images/scripts/raw HTML);
+Board formatting toolbar, Ctrl/Cmd+B/I shortcuts, focus/selection restore,
+persistent polite status and preview toggle; no new desktop command/permission;
+migration 028 follows 027 at ledger position 28 after rebase; no FTS/search,
+sync or Phase 4 rekey; closes no issue. Installed WebView2/NVDA rendered
+capture was not run locally; automated component/keyboard/focus/live-region
+and axe tests were added; history comparison, extra formatting, FTS/search,
+sync and Phase 4 rekey remain deferred. README retains stale pre-merge
+"awaiting owner review and merge" wording (C15). Status-neutral: rich
+formatting is the third of four pulled-in RM-10 notes items, only FTS inside
+notes (slice 4) remains pending, Phase 5 remains `working-ahead` with
+acceptance held under RM-10 and no owner acceptance; no phase label changed.
+PR #572 is merged
+(`d5e0c9c99f5957b0d009556acbc5eba83fd818f2`, 2026-12-17 20:18 BRT; final head
+`8406007d`), Phase 6 borderless dark UI and revised action-key implementation
+with application code/tests only: adds panel/card/tab/action/scrollbar tokens,
+zeroes decorative border-width tokens while keeping independent focus, imports
+`visual-treatment.css` and `navigation-treatment.css` in the desktop entry,
+applies borderless cut-corner controls/planes/fields/navigation and action-key
+faces with explicit priority (empty-Board manage folders primary/open library
+supporting; Library/startup actions prioritized; scan/retry supporting), keeps
+empty progress cells and restores journal focus outline; Dots comment
+7819148660 findings fixed in final code with selector/action tests; checks
+15/15 green; closes no issue; no docs/migration/parser/notes/storage change.
+Screenshots and installed Windows WebView2 desktop/narrow populated states,
+long Library names, keyboard focus, forced colors, text scaling and contrast
+verification remain pending, and the remaining surface/control inventory
+needs review against #569; no visual or DS-10 sign-off. `navigation-treatment.css`
+wraps the disabled Project reason in source pending rendered confirmation
+(C12; `.app-shell` scroll history remains unresolved in `shellSession.ts`);
+borderless filled keys supersede the #562 hairline edges in source while C10
+A11Y-13 token guard/rendered measurements remain pending. Status-neutral:
+Phase 6 remains `working-ahead` with no checkpoint or acceptance and no phase
+label changed. PR #571 is merged
+(`dcb7364b668d6b39ef65f1ffc157fffd01bd3067`, 2026-12-17 19:42 BRT; final head
+`b57f523d`), docs-only: adds `docs/review/phase-8-gate-readiness-20261217.md`,
+a read-only audit at boundary `456306a6` of six Phase 5 checkpoint items and
+Releases preparation (Phase 9, formerly Phase 8) gate-readiness blockers,
+explicitly not the current Phase 8 Audio Exports gate; at that boundary Phase
+5 acceptance is open, the main RM-1 note copy is partially met (stale
+`5980d88c` stamp/pre-#567 Phase 5 text at `bc2b3869`), one-click Board editing
+is open behind `<details>`, the seven accessibility blockers remain
+open/partial, filter-model implementation remained open at that boundary with
+the 17:12 BRT blocking decision and PR #573 still unmerged (PR #573 later
+merged the implementation without owner acceptance; album/release and genre
+storage/data and manual visual/a11y review remain pending), and installed-app DS-10
+evidence remained open at that boundary; Luna collection (`mcp:8630f2a8`, 17:17 BRT) later produced partial evidence via #576; the report
+also records the stale "no session persistence" wording at the `bc2b3869` note
+copy (PR #517 already added session-scoped in-memory Board filter persistence;
+resets on app close/restart). Dots scope findings 7818397094/7818618294 were
+resolved by report title/summary and PR title/body corrections; checks 15/15
+green; closes no issue; no code/tests/migrations were changed and no phase
+label changed: Phase 5 remains `working-ahead`, Phase 8 Releases (current
+Phase 9) remains `blocked`, and current Phase 8 Audio Exports remains
+`working-ahead`. PR #570 is merged
+(`b839827d8828b307eda3052b9573d420f1ee1dbc`, 2026-12-17 18:57 BRT; final head
+`65a417a8`), Phase 3 PP-4 Slice 4 implementation with code, storage migration
+027, tests, CI and `DATA_MODEL.md` docs: additive strict device-local
+`plugin_inventory_state`/`root`/`refresh`/`artifact`/`class` tables and
+explicit query indexes; complete-only generation-fenced transactional commits;
+non-authoritative outcomes returning `NotCommitted` without writing and
+separately fenced outcome history; user-folder add/remove and clear/reset
+semantics (add advances generation in the same transaction); bounded
+path-free query pages with 100-item cap, limit+1 continuation, filters before
+paging, serialized page ceiling, generation/shape-bound cursors and indexed
+class-UID lookup; saved-reference `read_plugin_explorer` query-plan audit; no
+desktop command, UI, scanner wiring, parser, registry access, binary
+open/load, sync projection or saved-reference linkage; closes no issue. Dots
+comment 7813034704 addressed: migration 027 now follows landed 025/026 in the
+ledger and add-folder generation advance has a regression test preserving
+published inventory; PR checks 15/15 green. Status-neutral: Phase 3 remains
+`accepted` with backlog; PP-4 slices 1-4 were merged at that baseline, and
+Slice 5 later merged in #575 and Slice 6 in #577 leaving slice 7 (synthetic
+installed-device qualification and MVP closure); Phase 4 remains `not started`,
+and merge alone is not owner acceptance. PR #566 is merged
+(`6b2ec12ae92bdea85fdbde8e159133d4e97474c1`, 2026-12-17 18:04 BRT; final
+pre-merge head `5ceee7f8`), Phase 5 notes slice 2 implementation with code,
+storage migration 026, desktop commands, client UI, tests, CI and docs:
+append-only `project_note_revision` snapshots (populated notes backfilled as
+revision 1, no automatic pruning, cascade on file deletion), `base_revision`
+stale-save checks, never-saved versus cleared states, cursor-paged history
+(the 500-row ceiling bounds one read only; revision 1 is restorable beyond
+the 500 most recent), dated history/preview/restore-as-new-revision in Board
+and Project Detail, and stale-draft protection; Dots draft-preservation
+comment 7810004649 fixed in `55edbef5` and the 025-before-026
+migration-order/upgrade validation confirmed by Dots for `6fa72c8`; PR checks
+15/15 green; closes no issue; no installed WebView2/NVDA capture.
+Status-neutral: Phase 5 remains `working-ahead` and acceptance stays held
+under RM-10; at that baseline rich formatting and FTS inside notes remained
+pending (two of four pulled-in items landed), and rich formatting has since
+landed via PR #574 (above), leaving FTS inside notes pending; a merge alone is
+not owner acceptance; the merged project-note review README retains stale
+pre-merge wording (C15).
+PR #569 is merged (`763e5a38580780b47d61a0a5b9dfebfafa44e2a8`, 2026-12-17
+16:53 BRT), docs-only: specifies borderless surfaces and a new action
+hierarchy in the visual-unification guide and design-system reference (six
+dark planes and measured gaps, ivory primary/slate supporting keys with a
+single cut corner, retained independent 3px focus indicator, documented
+contrast pairs, separate narrow Library scroll/wrapping check) after Gui
+reviewed Luna's #565 prints at 13:01 BRT and directed removing the white
+lines; closes #568; checks 15/15 green; Dots audit reported no new findings
+preventing review. Status-neutral: Phase 6 remains `working-ahead` with no
+checkpoint or acceptance; implementation began via #572 (above), while
+screenshots, remaining surface/control inventory review, rendered DS-10
+evidence, new Luna captures and Gui visual acceptance of the implemented
+result remain pending; the merged specification retains "proposed for Gui's
+review" wording, now partly overtaken by #572 (C16).
+PR #567 is merged
+(`456306a67b99306435a529762f89d0057b7ece3d`, 2026-12-17 16:10 BRT; final head
+`6736a3dd`), Phase 5 notes slice 1
+implementation with code, storage migration 025, desktop commands, client UI,
+tests, CI and docs: journal deletion/history per plan NQ-10 J3, NQ-11 and
+NQ-12 (nullable `deleted_at_ms` + index, delete/restore/purge and
+older-revision removal, active/deleted sections bounded at 500 rows each with
+exact totals, Board history controls with exact prompts/two-step inline
+confirmation/focus return/persistent live region, timeline filtering, no
+journal activity events, `DATA_MODEL.md` and journal review README updates);
+final head addresses Dots concurrency comment 7809972100 with atomic latest
+JournalList state updates, stale `getJournal` request-sequence guarding,
+same-row pending-action gating and a controlled out-of-order regression test;
+PR checks 15/15 green on the final head; closes no issue. Status-neutral:
+Phase 5 remains `working-ahead` and acceptance stays held under RM-10 because
+at that baseline journal deletion was only one of four pulled-in notes items
+(rich formatting, FTS inside notes and note revision history remained pending
+on main; note revision history has since landed via PR #566 and rich
+formatting via PR #574) and a merge
+alone is not owner acceptance;
+the merged journal review README retains stale pre-merge wording (C14).
+PR #542 is merged (`bc2b38692a4db6efa177928bdf5247cdea406671`, 2026-12-17 15:45
+BRT; owner merge go 15:44 BRT), docs-only: adds this phase-gate-status note
+(RM-1) to main; the merge is not phase acceptance and no phase status changed.
+PR #561 is merged
 (`5980d88c`, 2026-12-17 13:55 BRT), docs-only: adds
 `docs/review/a11y-ds10-reaudit-20261217.md` and updates the DS-10 status
 table/re-audit notice in `docs/review/visual-unification-guide/README.md`;
@@ -3346,9 +6806,12 @@ tighter compact tab wrapping; desktop top-tab grid (2 columns below 64rem, 4
 equal columns at 64rem+) with disabled Project reason single-line ellipsis;
 computed-style tests in `shellStyles.test.ts`; #562 hairline tokens preserved;
 no docs/color palette/migration/phase status change; status-neutral (Phase 6
-remains `working-ahead`, no acceptance; post-merge Luna capture pending; Dots
-findings unresolved: `.app-shell` scroll history and desktop Project-reason
-truncation, C12). PR #560 is merged
+remains `working-ahead`, no acceptance; the post-merge Luna capture was later
+made and Gui-reviewed, leading to docs-only #569 whose implementation
+began via PR #572 with screenshots/installed/rendered verification pending;
+PR #572 wraps the
+disabled Project reason in source pending rendered confirmation, while the
+`.app-shell` scroll-history finding remains unresolved in code, C12). PR #560 is merged
 (`a0358131`, 2026-12-17 09:25 BRT), docs-only: syncs `DEVELOPMENT.md` with
 current main and #545 status notes across five docs (status lines 3 and
 232-234 now say Phase 3 FLP Intelligence active - stale wording recorded in
@@ -3367,8 +6830,9 @@ forced-colors rules, reduces prism depth/travel, removes white prism
 drop-shadow filters and white card/tempo box-shadows, and updates
 `shellStyles.test.ts`; no docs/color/icon/typography/phase change; status-
 neutral (Phase 6 remains `working-ahead`, no acceptance; native/populated
-visual verification, planned Luna capture, and Dots's A11Y-13 Library-
-shortcut contrast finding (C10) remain pending/open). PR #563 is merged
+visual verification and planned Luna capture remain pending; #572 later
+replaces hairline key edges in source with borderless filled keys, but
+A11Y-13 token-guard/rendered contrast (C10) remains pending/open). PR #563 is merged
 (`be2b6bab`, 2026-12-17 08:24 BRT), docs-only: updates
 `docs/review/phase-5-notes-improvement-plan.md` only, settling NQ-1 through
 NQ-13 by delegation on 2026-12-17 (Gui delegated to Astra; plan choices F1
@@ -3417,7 +6881,10 @@ changed and P0-C legal review remains pending. PR #553 (`1860d2b0`,
 `FLP_PARSER.md`/ADR-002 to the RM-6 decision (docs-only; P0-C legal review
 remains pending). PR #539 docs-only Phase 5
 notes/journal improvement plan is merged (`35ce6c05`); it is a plan only and
-implements no code (Phase 5 acceptance remains held pending implementation).
+implements no code (Phase 5 acceptance remains held pending remaining notes
+implementation; PR #567 later implements journal deletion, PR #566 later
+implements note revision history and PR #574 later implements rich formatting,
+leaving only FTS inside notes pending).
 LP-8 docs corrections/decisions were merged via PR #541 `43e1f840`. F3
 measurement PR #537 is merged (`b066849f`) and the F3 design PR #535 is
 approved and merged (`9740d7da`, 2026-12-16 13:22 BRT), closing F3; no code,
@@ -3429,6 +6896,12 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
 
 1. RM-1 next accepted milestone and gate status for Phases 4-8 (including
    whether Phase 6/7 checkpoints are prerequisites, waived, or re-scoped).
+   #571 docs-only audit at boundary `456306a6` keeps the six Phase 5
+   checkpoint/Releases-preparation blockers open/partial and records the
+   filter-model blocking decision (PR #573 later merged the implementation
+   without owner acceptance; album/release and genre storage/data and manual
+   visual/a11y review remain pending) and DS-10 installed-evidence collection
+   order (Luna `mcp:8630f2a8`; reported on main via #576, with gaps remaining); no phase label changed.
 2. Phase 2 P2-08 remaining gaps/owner full-criterion disposition and drift of
    #40/epic #33 (RM-4); #107 is recorded closed by owner decision 2026-09-15
    and RM-4 is annotated via #536; #47/#48 are CLOSED as NOT_PLANNED out of
@@ -3505,9 +6978,39 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    injected ports; tests/policy checks, target-gated `windows-sys`, CI +
    DEVELOPMENT row 570, Slice 3 registry allowlist record + ADR-010/decisions
    references; no migration; adapter inactive in app/storage/commands/UI;
-   slices 4-7 pending; alias merging and saved-reference linkage still
-   undecided; Phase 3 remains accepted with backlog; Phase 4 remains `not
-   started`); PP-5 decided
+   slices 4-7 remained pending at #564; alias merging and saved-reference
+   linkage still undecided; Phase 3 remains accepted with backlog; Phase 4
+   remains `not started`); its Slice 4 device-local inventory storage merged
+   via PR #570 `b839827d` (migration 027 with five strict additive
+   device-local `plugin_inventory_*` tables and query indexes, complete-only
+   generation-fenced commits, fenced non-authoritative outcome history,
+   user-folder add/remove/clear/reset semantics, bounded path-free query
+   pages/cursors and saved-reference query-plan audit; storage-only/inactive
+   in apps; final head `65a417a8`, checks 15/15 green; slices 5-7 remained
+   pending at #570; alias merging and saved-reference linkage still undecided;
+   Phase 3 remains accepted with backlog; Phase 4 remains `not started`); its
+   Slice 5 native commands/worker merged via PR #575 `2076cef3` (six typed
+   Tauri commands default-registered returning fixed
+   unavailable/plugin_inventory_disabled envelopes without linking adapter
+   unless explicit default-off `plugin-inventory` feature is enabled; strict
+   decoding, one bounded worker with cooperative cancellation/60s
+   deadline/stale-generation fencing/state-lock publication, SQLite released
+   during I/O, native-only paths/Rust folder picker, opaque path-free
+   projections; six scoped permissions/exact capability entries, SafeDiagnostic
+   redaction/fixed diagnostics; feature-enabled CI tests/Clippy in existing
+   windows-foundation job; #570 review M1-M3 addressed and L4-L7/N8/N9
+   follow-ups; no new migration/UI/sync/alias/saved-reference linkage; final
+   head `79fab437`, checks 15/15 green; closes no issue; PP-4 slices 1-5 merged
+   at that baseline; Slice 6 later merged via PR #577 `8634b140` (client
+   device-local inventory view; no migration/docs); Slice 7 docs-only
+   synthetic installed-device qualification and `ARCHITECTURE.md` boundary
+   note later merged via PR #588 `1839a929` (missing installed a11y-tree path
+   capture, 200% right-edge clipping, incomplete axe contrast on 8 nodes,
+   pre-feature binary downgrade not run, no real-folder installed refresh,
+   performance qualification item 9 not run and no owner acceptance of closure;
+   alias merging/saved-reference identity undecided); Phase 3 remains accepted
+   with backlog;
+   Phase 4 remains `not started`); PP-5 decided
    sample reports stay ephemeral/non-authoritative, separate explicit grant +
    design review per expansion, no FL Studio resolver semantics claim; PP-6
    decided one shared status/provenance/confidence contract shown wherever a
@@ -3532,35 +7035,107 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    equivalence for FL20/FL21 OPEN; D4 collection check zero pending
    representatives and acquisition/install NOT authorized); PP-4 slices 1-2
    (ADR-010/decisions record and pure `fruitboard-plugin-inventory` policy
-   crate) merged via PR #559 `c2e6307c` and Slice 3 Windows read-only source
-   adapter merged via PR #564 `b7a0ebc3` (slices 4-7 pending; no migration;
-   adapter inactive in app/storage/commands/UI; alias merging and
-   saved-reference linkage undecided; Phase 4 remains not started); sample
+   crate) merged via PR #559 `c2e6307c`, Slice 3 Windows read-only source
+   adapter merged via PR #564 `b7a0ebc3` (slices 4-7 remained pending at
+   #564; no migration; adapter inactive in app/storage/commands/UI; alias
+   merging and saved-reference linkage undecided; Phase 4 remains not
+   started), Slice 4 device-local inventory storage merged via PR #570
+   `b839827d` (migration 027; complete-only generation-fenced commits,
+   fenced non-authoritative history, user-folder/clear/reset semantics,
+   bounded path-free query pages/cursors and saved-reference query-plan
+   audit; storage-only/inactive in apps; final head `65a417a8`, checks 15/15
+   green; slices 5-7 remained pending at #570; alias merging and
+   saved-reference linkage undecided; Phase 4 remains not started), and
+   Slice 5 native commands/worker merged via PR #575 `2076cef3` (six typed
+   default-registered Tauri commands returning fixed unavailable/disabled
+   envelopes without adapter link unless explicit default-off
+   `plugin-inventory` feature; strict decoding, one bounded worker with
+   cooperative cancellation/60s deadline/stale-generation fencing/state-lock
+   publication, SQLite released during I/O, native-only paths/Rust folder
+   picker, opaque path-free projections; six scoped permissions/exact
+   capabilities, SafeDiagnostic redaction/fixed diagnostics; feature-enabled
+   CI tests/Clippy in existing windows-foundation job; #570 review M1-M3
+   addressed, L4-L7/N8/N9 follow-ups; no new migration/UI/sync/alias/
+   saved-reference linkage; final head `79fab437`, checks 15/15 green; closes
+   no issue; Slice 6 device-local inventory view later merged via PR #577
+   `8634b140` (client code/tests/styles only, no migration/docs); Slice 7
+   docs-only synthetic installed-device qualification and `ARCHITECTURE.md`
+   boundary note later merged via PR #588 `1839a929` (missing installed
+   a11y-tree path capture, 200% right-edge clipping, incomplete axe contrast on
+   8 nodes, pre-feature binary downgrade not run, no real-folder installed
+   refresh, performance qualification item 9 not run and no owner acceptance of
+   closure); Phase 4 remains not
+   started); sample
    resolution
    deferred; older-FL inventory recorded 2026-12-16: 2,938 owner .flp files,
    FL21 853; Phase 5 improvement plan updated via PR #563 `be2b6bab` settling
-   NQ-1..NQ-13 by delegation - plan only, Phase 5 acceptance still held under
-   RM-10); RM-3 additional budget items and proposed split/homes.
+   NQ-1..NQ-13 by delegation - plan only; PR #567 implements journal
+   deletion/history (`456306a6`, migration 025), PR #566 implements
+   project-note revision history (`6b2ec12a`, migration 026) and PR #574
+   implements rich formatting (`fa996644`, migration 028), leaving only FTS
+   inside notes pending and Phase 5 acceptance still held under RM-10); RM-3
+   additional budget items and proposed split/homes.
 4. Phase 5 acceptance held pending the notes improvements pulled into scope by
    RM-10 (rich formatting, FTS inside notes, note revision history, journal
    delete); PR #539 docs-only improvement plan merged 2026-12-16
    (`35ce6c05`) and PR #563 (`be2b6bab`) updated it only, settling NQ-1
    through NQ-13 by delegation on 2026-12-17 (F1/S2/R1/J3 and order recorded;
-   plan only: no implementation code yet, and a merge alone is not owner
-   acceptance, so acceptance still waits on the notes implementation landing);
-   the delegated choices govern implementation and which remaining checkpoint
-   gaps #3-#7 are accepted deferrals vs
-   blocking follow-ups; Phase 6 checkpoint/acceptance and pending Gui visual
+   plan only); PR #567 merged 2026-12-17 (`456306a6`) implements notes slice 1
+   journal deletion/history with storage migration 025 (code/tests/CI/docs;
+   final head 6736a3dd, closes no issue), PR #566 merged 2026-12-17
+   (`6b2ec12a`) implements notes slice 2 project-note revision history with
+   storage migration 026 (code/tests/CI/docs; final pre-merge head `5ceee7f8`,
+   closes no issue; Dots draft-preservation and migration-order findings
+   addressed) and PR #574 merged 2026-12-17 (`fa996644`) implements notes slice
+   3 project-note rich formatting with storage migration 028
+   (code/tests/CI/docs; final head `e656647f`, checks 15/15 green, closes no
+   issue; no installed WebView2/NVDA capture; README retains stale pre-merge
+   wording, C15), three of four items, and a merge alone is not owner
+   acceptance - FTS inside notes (slice 4) remains the only pending pulled-in
+   notes item on main, so acceptance still waits on the remaining notes
+   work; the delegated choices govern the remaining notes implementation.
+   #571 docs-only audit at boundary 456306a6 keeps Phase 5 acceptance and
+   six Phase 5 checkpoint/Releases-preparation blockers open/partial:
+   installed-app/GUI evidence ordered collected via Luna (`mcp:8630f2a8`,
+   17:17 BRT; reported on main via #576, with gaps remaining), filter-model completion classified BLOCKING
+   work by Gui 2026-12-17 17:12 BRT (expanded Board/Library implementation
+   merged via PR #573 without owner acceptance; album/release and genre
+   storage/data absent so those contract dimensions/controls remain disabled
+   and unmatchable; Board filters have in-memory session persistence across
+   in-app navigation that resets on app close/restart; manual visual/a11y
+   review pending), one-click edit remains behind `<details>`, and the seven
+   accessibility blockers remain open/partial. Phase 6 checkpoint/acceptance and pending Gui visual
    sign-off for the DS-8b app icon and revised DS-8c wordmark applied by #558
    (with installed captures pending), plus #562 hairline/prism-depth visual
-   verification (native/populated states and planned Luna capture pending;
-   Dots's A11Y-13 Library-shortcut border contrast finding unresolved, C10),
-   plus #565 compact-shell/desktop-top-tab visual verification (post-merge
-   Luna capture pending; Dots findings unresolved: desktop Project-reason
-   truncation vs DS-2 and `.app-shell` scroll position missing from
-   navigation history, C12), plus #561 DS-10 re-audit (source/test CLOSED
+   verification (native/populated states pending; the later Luna capture of
+   merged main after #565 supplied #569 Before evidence only, not this
+   populated/native verification; Dots's A11Y-13 Library-shortcut border
+   contrast finding unresolved, C10; PR #572 replaces hairline key edges with
+   borderless filled keys in source but token-guard/rendered contrast remains
+   pending),
+   plus #565 compact-shell/desktop-top-tab visual verification and #569
+   borderless-surface implementation start via #572 (the #565 Luna capture was
+   made and Gui-reviewed at 13:01 BRT, leading to docs-only #569; #572 is
+   code/tests only, Dots comment 7819148660 findings resolved, but screenshots,
+   installed WebView2 desktop/narrow populated states, long Library names,
+   keyboard focus, forced colors, text scaling, contrast verification,
+   remaining surface/control inventory review and captures remain pending; C12
+   truncation wrap is added in source by `navigation-treatment.css` pending
+   rendered confirmation, while `.app-shell` scroll position remains missing
+   from `shellSession.ts` navigation history, C12/C16), plus #561 DS-10
+   re-audit (source/test CLOSED
    02/06/07/12, PARTIAL 01/08/13, seven gate blockers not closed;
-   rendered/installed evidence pending; Dots A11Y-07/12 regression gaps C13);
+   A11Y-11 code/tests fix #578, A11Y-10/A11Y-07 fixture plus Detail header
+   A11Y-01/03 portions via #579, Board A11Y-01/03/08/09/17 portions via #580,
+   Plugin Explorer A11Y-03/A11Y-15 portions via #582, preference/scan-root
+   A11Y-01/A11Y-03/A11Y-18 portions via #581, Export picker A11Y-15 portion
+   via #584, tests-only A11Y-13/A11Y-14/A11Y-16 guards via #586, Library scan
+   A11Y-03/A11Y-05/A11Y-08 portions via #587, and Library pagination A11Y-19/
+   A11Y-03 portions via #590 leave #561
+   docs stale, C17/C18/C19/C20/C21/C22/C23/C24/C25; rendered/installed evidence partly
+   recorded via #576; remaining coverage pending;
+   Dots A11Y-07/12 regression gaps C13: A11Y-07 fixture later added by #579,
+   A11Y-12 gap remains);
    Phase 7 exit acceptance
    and A5 numeric/codec limits (AU-2 decided format-only allowlist WAV
    PCM/MP3/FLAC, no new numeric limits, 4 GiB exclusion stays; AU-3 decided
@@ -3594,9 +7169,17 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    measurements justify a policy, any pruning is a separate reviewed
    maintenance op never rewriting/deleting current good snapshot; block 6
    complete; next block 7, PP-1).
-5. Phase 8 gate prerequisites and P8-D7 scope (per release vs global);
-   authorization to start G1 spine/Phase 8 implementation; confirm/revise the
-   reconstructed B1-B8 blocker list.
+5. Phase 8/Releases preparation (now Phase 9; current Phase 8 is Audio
+   Exports) gate prerequisites and P8-D7 scope (per release vs global);
+   authorization to start G1 spine/Releases preparation implementation;
+   confirm/revise the reconstructed B1-B8 blocker list. #571 docs-only audit
+   (boundary 456306a6) keeps the six Phase 5 checkpoint/Releases-preparation
+   blockers open/partial and clarifies they are not current Phase 8 Audio
+   Exports blockers; filter-model blocking decision (implementation merged via
+   PR #573 without owner acceptance; album/release and genre storage/data
+   remain absent) and Luna DS-10 installed-app evidence collection
+   (mcp:8630f2a8, 17:17 BRT; reported on main via #576, with gaps remaining) are recorded owner directions,
+   while P8-D7, G1 spine authorization and B1-B8 confirmation remain pending.
 6. New performance phase detailed scope, entry gate, per-item budget targets,
    and home assignment (section 7); PR #545 applied ROADMAP/docs renumbering,
    while scope/entry gate/budget targets remain pending.
@@ -3611,7 +7194,9 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    time; no fix-time promise made); auto-updates decided not promised
    (future-phase exploration item). RM-8 decided Drive support is a
    later-phase exploration item pending placement; the experimental
-   Preferences virtual-drive action is not a current supported feature. RM-9
+   Preferences virtual-drive action is not a current supported feature
+   (the add action was removed by PR #599 `887b2c65`; stored
+   `driveVirtual` roots keep their badge). RM-9
    implemented and verified: `flp-parser-portable` is a required
    branch-protection check (11 contexts, strict true); `windows-packaging-smoke`
    kept as-is. Board/workflow items BW-1a, BW-1b, BW-2, BW-3, and BW-5 are
@@ -3629,12 +7214,49 @@ any public binary or installer is distributed (`[OWNER DECISION PENDING]`).
    78; DS-8b/DS-8c visual sign-off and installed captures pending); DS-8b app
    icon question deferred (item 80); DS-9 dark-only decided and applied in
    app tokens via PR #558 `1c004cef`, then hairline strokes/prism depth
-   applied in app CSS via PR #562 `4a3a0e9b` and compact-shell/top-tab nav
-   fixes via PR #565 `8bdfbd12` (Luna capture and Dots findings C10/C12
-   pending; no phase acceptance), DS-10 a11y program (re-audited docs-only
+   applied in app CSS via PR #562 `4a3a0e9b`, compact-shell/top-tab nav
+   fixes via PR #565 `8bdfbd12`, and borderless UI/action-key implementation
+   start via PR #572 `d5e0c9c9` (its Luna capture was made and Gui-reviewed,
+   leading to docs-only borderless-surface specification PR #569 `763e5a38`
+   closing #568; #572 is code/tests only, Dots comment 7819148660 findings
+   addressed, screenshots/installed WebView2/populated/long Library names/
+   keyboard focus/forced colors/text scaling/contrast verification and
+   remaining surface/control inventory review pending; C10 hairline edges
+   superseded in source with token-guard/rendered measurement pending, C12
+   truncation wrap added in source pending rendered confirmation while
+   `.app-shell` scroll history remains unresolved in code, and merged #569
+   specification retains pre-merge "proposed" wording, C16; no phase
+   acceptance), DS-10
+   a11y program (re-audited docs-only
    via PR #561 `5980d88c`: source/test CLOSED 02/06/07/12, PARTIAL 01/08/13,
-   seven gate blockers open/partial, rendered/installed evidence pending;
-   Dots A11Y-07/12 regression gaps C13; no phase acceptance), DS-12a
+   seven gate blockers open/partial; A11Y-11 heading focus fixed in code/tests
+   by #578 without docs update (C17; rendered/installed evidence pending);
+   A11Y-10 named detail landmarks and A11Y-07 dedicated labelInName fixture
+   fixed/added in code/tests and Detail header portions of A11Y-01/A11Y-03
+   improved by #579 without docs update (C18; rendered/installed evidence
+   pending; A11Y-01/03 gate blockers remain open/partial); Board portions of
+   A11Y-01/03/08/09/17 improved/fixed by #580 without docs update (C19;
+   rendered/installed evidence pending; none of seven gate blockers recorded
+   closed); Plugin Explorer A11Y-03/A11Y-15 portions improved/fixed by #582
+   without docs update (C20; rendered/installed evidence pending; other
+   surfaces remain; none of seven gate blockers recorded closed); preference/
+   scan-root A11Y-01/A11Y-03/A11Y-18 portions improved/fixed by #581 without
+   docs update (C21; rendered/installed evidence pending; other areas remain;
+   none of seven gate blockers recorded closed); Export picker A11Y-15
+   portion improved/fixed by #584 without docs update (C22; rendered/installed
+   evidence pending; other surfaces remain; none of seven gate blockers
+   recorded closed); tests-only A11Y-13/A11Y-14/A11Y-16 regression guards added
+   by #586 without docs update (C23; rendered/installed evidence pending; no
+   finding claimed closed); Library scan A11Y-03/A11Y-05/A11Y-08 portions
+   improved/fixed by #587 without docs update (C24; rendered/installed
+   evidence pending; other surfaces remain; none of seven gate blockers
+   recorded closed); Library pagination A11Y-19 and A11Y-03 pagination-notice
+   slice improved/fixed by #590 without docs update (C25; rendered/installed
+   evidence pending; wider A11Y-03 surfaces remain; none of seven gate blockers
+   recorded closed); rendered/installed evidence partly recorded via
+   #576; remaining coverage pending; Dots
+   A11Y-07/12 regression gaps C13 (A11Y-07 fixture later added by #579;
+   A11Y-12 gap remains); no phase acceptance), DS-12a
    state matrices, DS-12b invalid/empty ID states decided (items 82-85);
    PD-1 decided telemetry/crash reporting absent, only explicit local
    previewed redacted-log export if requested later, no automatic upload
