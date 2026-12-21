@@ -189,6 +189,9 @@ fn extract_classes(
                     let Json5Value::String(text) = value else {
                         return Err(ModuleInfoError::InvalidShape);
                     };
+                    if text.contains('\0') {
+                        return Err(ModuleInfoError::InvalidShape);
+                    }
                     raw.push(text.as_str());
                 }
                 raw
@@ -230,11 +233,18 @@ fn optional_display_text(
 ) -> Result<Option<crate::normalize::BoundedText>, ModuleInfoError> {
     match object.get(key) {
         None => Ok(None),
-        Some(Json5Value::String(value)) => Ok(Some(normalize_display_text_limited(
-            value,
-            budgets.max_display_text_bytes,
-            budgets.max_display_text_utf16,
-        ))),
+        Some(Json5Value::String(value)) => {
+            // Display text is stored device-locally and projected as bounded
+            // text; escaped NUL is not admissible in either boundary.
+            if value.contains('\0') {
+                return Err(ModuleInfoError::InvalidShape);
+            }
+            Ok(Some(normalize_display_text_limited(
+                value,
+                budgets.max_display_text_bytes,
+                budgets.max_display_text_utf16,
+            )))
+        }
         Some(_) => Err(ModuleInfoError::InvalidShape),
     }
 }

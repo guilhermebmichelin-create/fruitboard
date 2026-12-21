@@ -70,7 +70,10 @@ personal folders or registry values. The concrete Windows ports are:
   Invalid or unresolved values become fixed `SourceGap` codes, not roots or
   diagnostic text. The exact allowlist and verification record follow below.
 - `CLAP_PATH` is parsed with the same bounded semicolon-separated local-path
-  validator; malformed entries reject the list without partial roots.
+  validator; malformed entries reject the list without partial roots. Source
+  resolution coalesces exact duplicate `(source kind, path)` pairs so repeated
+  hint values do not consume the active-root budget; distinct duplicate
+  spellings remain subject to opened-directory identity deduplication.
 - `WindowsInventoryPort` opens validated roots read-only, traverses with
   handle-relative `NtCreateFile`/directory-handle metadata, and reports opened
   file identity from `GetFileInformationByHandleEx`. Traversal refuses reparse,
@@ -193,8 +196,9 @@ whitespace, line continuations, `\xHH`, `\uHHHH` (with surrogate pairs), and
 points, and exponents. Unknown fields are parsed within bounds and discarded.
 Rejected: all `NaN`/`Infinity` spellings, non-finite numeric exponents or
 overlong numbers, duplicate object keys, duplicate declared class UIDs,
-unterminated constructs, invalid escapes/surrogates, non-object roots, wrong
-allowlisted field shapes, and every bound breach.
+escaped NUL in extracted display text, unterminated constructs, invalid
+escapes/surrogates, non-object roots, wrong allowlisted field shapes, and
+every bound breach.
 
 Hard parser bounds: depth 32, tokens 65,536, decoded string 8,192 UTF-8 bytes,
 numeric literal 64 source characters, decimal exponent magnitude 308, declared

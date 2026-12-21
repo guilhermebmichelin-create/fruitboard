@@ -899,11 +899,15 @@ fn candidate_label(name: &str, budgets: &InventoryBudgets) -> Result<BoundedText
     if stem.is_empty() {
         return Err(stop(RefreshOutcome::Partial, ReasonCode::InvalidEntryName));
     }
-    Ok(normalize_display_text_limited(
+    let label = normalize_display_text_limited(
         stem,
         budgets.max_display_text_bytes,
         budgets.max_display_text_utf16,
-    ))
+    );
+    if label.is_empty() {
+        return Err(stop(RefreshOutcome::Partial, ReasonCode::InvalidEntryName));
+    }
+    Ok(label)
 }
 
 fn relative_path_string(relative_components: &[String], name: &str) -> String {
