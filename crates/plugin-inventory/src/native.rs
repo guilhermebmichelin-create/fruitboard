@@ -195,6 +195,13 @@ impl RootCollector {
     }
 
     fn push_root(&mut self, source_kind: RootSourceKind, path: RootPath) {
+        if self
+            .roots
+            .iter()
+            .any(|root| root.source_kind() == source_kind && root.path() == &path)
+        {
+            return;
+        }
         if self.roots.len() >= self.max_roots {
             self.push_gap(source_kind, ReasonCode::RootLimit);
             return;
@@ -707,8 +714,10 @@ where
 ///
 /// Missing optional Known Folder bases, registry keys, and `CLAP_PATH` are
 /// normal absence. Invalid hints and failed reads become fixed [`SourceGap`]
-/// records. Duplicate root spellings are retained; opened-directory identity
-/// deduplication happens during traversal.
+/// records. Exact duplicate resolved `(source kind, path)` pairs are
+/// coalesced so repeated hint values neither consume the active-root budget
+/// nor emit duplicate root observations; distinct duplicate spellings are
+/// still deduplicated by opened-directory identity during traversal.
 pub fn resolve_sources<K, R, E>(
     known_folders: &mut K,
     registry: &mut R,

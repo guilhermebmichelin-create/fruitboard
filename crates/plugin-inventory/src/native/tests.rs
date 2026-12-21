@@ -653,6 +653,84 @@ fn clap_path_parsing_validation_errors_and_bounds_are_fixed() {
 }
 
 #[test]
+fn exact_duplicate_resolved_hints_are_coalesced_without_consuming_root_budget() {
+    let mut environment = FakeEnvironment::default();
+    environment.set_clap_path(Some(
+        "C:\\Synthetic\\A;C:\\Synthetic\\A;C:\\Synthetic\\B;C:\\Synthetic\\A\\",
+    ));
+    let resolved = resolve(
+        &mut FakeKnownFolders::default(),
+        &mut FakeRegistry::default(),
+        &mut environment,
+    );
+    assert!(!resolved.has_gaps());
+    assert_eq!(
+        root_pairs(&resolved),
+        vec![
+            (RootSourceKind::ClapPathEnv, r"C:\Synthetic\A"),
+            (RootSourceKind::ClapPathEnv, r"C:\Synthetic\B"),
+        ]
+    );
+
+    // Duplicate FL Studio hint values across views coalesce, while the same
+    // path from a different source kind remains a distinct source root.
+    let mut registry = FakeRegistry::default();
+    registry.set_vst2(
+        RegistryHive::CurrentUser,
+        RegistryView::Default,
+        Some(RegistryValue::new(r"C:\Synthetic\Shared", false)),
+    );
+    registry.set_fl_paths(
+        RegistryHive::CurrentUser,
+        RegistryView::Default,
+        vec![
+            RegistryValue::new(r"C:\Synthetic\Shared", false),
+            RegistryValue::new(r"C:\Synthetic\FlOnly", false),
+        ],
+    );
+    registry.set_fl_paths(
+        RegistryHive::LocalMachine,
+        RegistryView::Registry64,
+        vec![RegistryValue::new(r"C:\Synthetic\FlOnly", false)],
+    );
+    let resolved = resolve(
+        &mut FakeKnownFolders::default(),
+        &mut registry,
+        &mut FakeEnvironment::default(),
+    );
+    assert_eq!(
+        root_pairs(&resolved),
+        vec![
+            (RootSourceKind::Vst2Registry, r"C:\Synthetic\Shared"),
+            (RootSourceKind::FlStudioRegistry, r"C:\Synthetic\Shared"),
+            (RootSourceKind::FlStudioRegistry, r"C:\Synthetic\FlOnly"),
+        ]
+    );
+
+    // Repeating the single allowed root does not raise a false RootLimit gap.
+    let budgets = InventoryBudgets {
+        max_active_roots: 1,
+        ..InventoryBudgets::default()
+    };
+    let mut environment = FakeEnvironment::default();
+    environment.set_clap_path(Some(
+        "C:\\Synthetic\\Only;C:\\Synthetic\\Only\\;C:\\Synthetic\\Only",
+    ));
+    let resolved = resolve_sources(
+        &mut FakeKnownFolders::default(),
+        &mut FakeRegistry::default(),
+        &mut environment,
+        &budgets,
+    )
+    .expect("valid lowered budget");
+    assert_eq!(
+        root_pairs(&resolved),
+        vec![(RootSourceKind::ClapPathEnv, r"C:\Synthetic\Only")]
+    );
+    assert!(!resolved.has_gaps());
+}
+
+#[test]
 fn root_budget_and_invalid_budget_are_enforced() {
     let mut environment = FakeEnvironment::default();
     environment.set_clap_path(Some(r"C:\Synthetic\A;C:\Synthetic\B;C:\Synthetic\C"));

@@ -647,6 +647,28 @@ fn metadata_only_traversal_never_opens_candidate_binaries() {
 }
 
 #[test]
+fn held_sidecar_is_artifact_level_unreadable_metadata_without_partial_classes() {
+    let tree = TempTree::new("held-sidecar");
+    let sidecar = tree.file(
+        r"VST3\Locked.vst3\Contents\Resources\moduleinfo.json",
+        PREFERRED_MODULEINFO.as_bytes(),
+    );
+    let _held = ExclusiveFile::hold(&sidecar);
+    let mut known = MapKnownFolders::single(KnownFolder::ProgramFilesCommon, tree.root());
+    let resolved = resolve_with_known_folders(&mut known);
+    let report = discover_roots(resolved.roots());
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    let artifact = artifact_by_path(&report, "Locked.vst3");
+    assert_eq!(artifact.format(), PluginFormat::Vst3);
+    assert_eq!(artifact.artifact_kind(), ArtifactKind::Bundle);
+    assert_eq!(artifact.metadata_status(), MetadataStatus::Unreadable);
+    assert_eq!(artifact.verification(), Verification::FilenameOnly);
+    assert!(artifact.module_info().is_none());
+    assert!(artifact.declared_classes().is_empty());
+    assert_eq!(report.counts().declared_classes, 0);
+}
+
+#[test]
 fn reparse_junctions_and_cycles_are_refused_without_following_or_hydrating() {
     let tree = TempTree::new("reparse");
     let target = tree.directory("Outside");

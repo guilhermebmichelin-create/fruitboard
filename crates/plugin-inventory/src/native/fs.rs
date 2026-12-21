@@ -837,6 +837,186 @@ mod windows_impl {
     mod tests {
         use super::*;
 
+        const EPOCH_100NS: i64 = 116_444_736_000_000_000;
+
+        fn write_u16(buffer: &mut [u8], offset: usize, value: u16) {
+            buffer[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+        }
+
+        fn write_u32(buffer: &mut [u8], offset: usize, value: u32) {
+            buffer[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+
+        fn write_i64(buffer: &mut [u8], offset: usize, value: i64) {
+            buffer[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
+        }
+
+        fn wide_name(name: &str) -> Vec<u16> {
+            name.encode_utf16().collect()
+        }
+
+        fn entry_bytes(
+            name: &[u16],
+            file_id: i64,
+            attributes: u32,
+            end_of_file: i64,
+            last_write_time: i64,
+            next_offset: u32,
+        ) -> Vec<u8> {
+            let name_bytes = name.len() * 2;
+            let mut buffer = vec![0u8; DIRECTORY_HEADER_BYTES + name_bytes];
+            write_u32(&mut buffer, 0, next_offset);
+            write_i64(&mut buffer, 24, last_write_time);
+            write_i64(&mut buffer, 40, end_of_file);
+            write_u32(&mut buffer, 56, attributes);
+            write_u32(&mut buffer, 60, name_bytes as u32);
+            write_i64(&mut buffer, 96, file_id);
+            for (index, unit) in name.iter().enumerate() {
+                write_u16(&mut buffer, DIRECTORY_HEADER_BYTES + index * 2, *unit);
+            }
+            buffer
+        }
+
+        fn simple_entry(name: &str) -> Vec<u8> {
+            entry_bytes(
+                &wide_name(name),
+                42,
+                FILE_ATTRIBUTE_DIRECTORY,
+                0,
+                EPOCH_100NS + 5,
+                0,
+            )
+        }
+
+        #[test]
+        fn directory_batch_parses_identity_flags_and_ordered_entries() {
+            let first_name = wide_name("First");
+            let second_name = wide_name("Second");
+            let first_len = DIRECTORY_HEADER_BYTES + first_name.len() * 2;
+            let next_offset = (first_len + 3) & !3;
+            let mut first = entry_bytes(
+                &first_name,
+                7,
+                FILE_ATTRIBUTE_DIRECTORY
+                    | FILE_ATTRIBUTE_REPARSE_POINT
+                    | FILE_ATTRIBUTE_OFFLINE
+                    | FILE_ATTRIBUTE_RECALL_ON_OPEN,
+                0,
+                EPOCH_100NS + 12_345,
+                next_offset as u32,
+            );
+            first.resize(next_offset, 0);
+            let second = entry_bytes(&second_name, 8, 0, 42, EPOCH_100NS + 1, 0);
+            first.extend_from_slice(&second);
+            let (raw, entries) = parse_directory_batch(&first, 0x1234).expect("valid batch");
+            assert_eq!(raw, 2);
+            assert_eq!(entries.len(), 2);
+            assert_eq!(entries[0].name, "First");
+            assert_eq!(entries[0].kind, EntryKind::Directory);
+            assert_eq!(entries[0].identity, FileIdentity::new(0x1234, 7));
+            assert!(entries[0].reparse_point);
+            assert!(entries[0].offline);
+            assert!(entries[0].recall);
+            assert_eq!(entries[0].modified_at_ns, 1_234_500);
+            assert_eq!(entries[1].name, "Second");
+            assert_eq!(entries[1].kind, EntryKind::File);
+            assert_eq!(entries[1].identity, FileIdentity::new(0x1234, 8));
+            assert_eq!(entries[1].byte_size, 42);
+            assert_eq!(entries[1].modified_at_ns, 100);
+            assert!(!entries[1].reparse_point);
+            assert!(!entries[1].offline);
+            assert!(!entries[1].recall);
+        }
+
+        #[test]
+        fn directory_batch_skips_dot_entries_without_dropping_later_entries() {
+            let dot_name = wide_name(".");
+            let dot_len = (DIRECTORY_HEADER_BYTES + dot_name.len() * 2 + 3) & !3;
+            let mut buffer = entry_bytes(
+                &dot_name,
+                1,
+                FILE_ATTRIBUTE_DIRECTORY,
+                -1,
+                i64::MIN,
+                dot_len as u32,
+            );
+            buffer.resize(dot_len, 0);
+            buffer.extend_from_slice(&simple_entry("Entry"));
+            let (raw, entries) = parse_directory_batch(&buffer, 9).expect("dot entries skipped");
+            assert_eq!(raw, 2);
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].name, "Entry");
+            assert_eq!(entries[0].identity, FileIdentity::new(9, 42));
+        }
+
+        #[test]
+        fn directory_batch_rejects_malformed_headers_names_and_offsets() {
+            assert_eq!(parse_directory_batch(&[], 1), Err(PortError::Unreadable));
+            assert_eq!(
+                parse_directory_batch(&[0u8; DIRECTORY_HEADER_BYTES - 1], 1),
+                Err(PortError::Unreadable)
+            );
+
+            let base = simple_entry("Entry");
+            for (offset, value) in [(60usize, 0u32), (60, 3), (60, 512), (60, 1024)] {
+                let mut malformed = base.clone();
+                write_u32(&mut malformed, offset, value);
+                assert_eq!(
+                    parse_directory_batch(&malformed, 1),
+                    Err(PortError::Unreadable),
+                    "name length {value}"
+                );
+            }
+
+            let mut truncated_name = base.clone();
+            write_u32(
+                &mut truncated_name,
+                60,
+                (base.len() - DIRECTORY_HEADER_BYTES + 2) as u32,
+            );
+            assert_eq!(
+                parse_directory_batch(&truncated_name, 1),
+                Err(PortError::Unreadable)
+            );
+
+            let surrogate = entry_bytes(&[0xd800], 4, 0, 0, EPOCH_100NS, 0);
+            assert_eq!(
+                parse_directory_batch(&surrogate, 1),
+                Err(PortError::Unreadable)
+            );
+
+            let negative_size = entry_bytes(&wide_name("Entry"), 4, 0, -1, EPOCH_100NS, 0);
+            assert_eq!(
+                parse_directory_batch(&negative_size, 1),
+                Err(PortError::Unreadable)
+            );
+
+            let extreme_timestamp = entry_bytes(&wide_name("Entry"), 4, 0, 0, i64::MIN, 0);
+            assert_eq!(
+                parse_directory_batch(&extreme_timestamp, 1),
+                Err(PortError::Unreadable)
+            );
+
+            for next_offset in [2u32, 3, 106, 4096] {
+                let mut bad_next = base.clone();
+                write_u32(&mut bad_next, 0, next_offset);
+                assert_eq!(
+                    parse_directory_batch(&bad_next, 1),
+                    Err(PortError::Unreadable),
+                    "next offset {next_offset}"
+                );
+            }
+
+            let mut trailing_header = base.clone();
+            let aligned_len = (base.len() + 3) & !3;
+            trailing_header.resize(aligned_len, 0);
+            write_u32(&mut trailing_header, 0, aligned_len as u32);
+            assert_eq!(
+                parse_directory_batch(&trailing_header, 1),
+                Err(PortError::Unreadable)
+            );
+        }
+
         #[test]
         fn nt_status_mapping_separates_reparse_points_from_cloud_offline_statuses() {
             assert_eq!(map_nt_status(0), Failure::Unreadable);

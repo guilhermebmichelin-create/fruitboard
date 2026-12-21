@@ -151,6 +151,7 @@ struct FakeHandle {
 struct FakePort {
     roots: BTreeMap<String, usize>,
     root_errors: BTreeMap<String, PortError>,
+    next_entry_errors: BTreeMap<(usize, usize), PortError>,
     dirs: BTreeMap<usize, FakeDir>,
     handles: BTreeMap<u64, FakeHandle>,
     next_handle: u64,
@@ -182,6 +183,10 @@ impl FakePort {
 
     fn add_root_error(&mut self, path: &str, error: PortError) {
         self.root_errors.insert(path.to_owned(), error);
+    }
+
+    fn set_next_entry_error(&mut self, dir_id: usize, cursor: usize, error: PortError) {
+        self.next_entry_errors.insert((dir_id, cursor), error);
     }
 
     fn add_entry(&mut self, dir_id: usize, entry: DirectoryEntry) {
@@ -283,6 +288,14 @@ impl InventoryPort for FakePort {
             self.note("next_entry<invalid>".to_owned());
             return Err(PortError::Unreadable);
         };
+        let (dir_id, cursor) = {
+            let handle = self.handles.get(&handle_key).unwrap();
+            (handle.dir_id, handle.cursor)
+        };
+        if let Some(error) = self.next_entry_errors.get(&(dir_id, cursor)).copied() {
+            self.note("next_entry".to_owned());
+            return Err(error);
+        }
         let (dir_id, result) = {
             let handle = self.handles.get_mut(&handle_key).unwrap();
             let dir_id = handle.dir_id;
@@ -1368,6 +1381,246 @@ fn invalid_entry_names_and_extension_only_candidates_are_coverage_gaps() {
 }
 
 #[test]
+fn candidate_names_that_normalize_to_an_empty_label_are_coverage_gaps() {
+    for name in ["   .dll", "\u{00a0}.clap", "\u{3000}.vst3"] {
+        let mut h = Harness::new();
+        h.port.create_dir(1, FileIdentity::new(1, 10));
+        h.port.add_root(SYNTHETIC_ROOT, 1);
+        h.port.add_entry(1, file_entry(name, 2));
+        let report = h.run(&[root(RootSourceKind::Vst2Standard, SYNTHETIC_ROOT)]);
+        assert_eq!(report.outcome(), RefreshOutcome::Partial, "{name:?}");
+        assert_eq!(
+            report.reason(),
+            Some(ReasonCode::InvalidEntryName),
+            "{name:?}"
+        );
+        assert!(report.artifacts().is_empty(), "{name:?}");
+        assert_eq!(report.counts().candidate_artifacts, 0, "{name:?}");
+        h.assert_handles_closed();
+    }
+
+    // A tightened display-byte budget can truncate the first scalar away too.
+    let mut h = Harness::new();
+    h.budgets.max_display_text_bytes = 1;
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, file_entry("\u{1F600}.dll", 2));
+    let report = h.run(&[root(RootSourceKind::Vst2Standard, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Partial);
+    assert_eq!(report.reason(), Some(ReasonCode::InvalidEntryName));
+    assert!(report.artifacts().is_empty());
+    assert_eq!(report.counts().candidate_artifacts, 0);
+    h.assert_handles_closed();
+
+    // Surrounding whitespace is trimmed, so a non-empty stem still records.
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, file_entry("  Alpha  .dll", 2));
+    let report = h.run(&[root(RootSourceKind::Vst2Standard, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    assert_eq!(report.artifacts().len(), 1);
+    assert_eq!(report.artifacts()[0].display_label().as_str(), "Alpha");
+    h.assert_handles_closed();
+}
+
+#[test]
+fn unreadable_entry_enumeration_errors_discard_results_and_close_nested_handles() {
+    for (error, outcome, reason) in [
+        (
+            PortError::AccessDenied,
+            RefreshOutcome::Partial,
+            ReasonCode::AccessDenied,
+        ),
+        (
+            PortError::Offline,
+            RefreshOutcome::Partial,
+            ReasonCode::OfflineOrRecall,
+        ),
+        (
+            PortError::Recall,
+            RefreshOutcome::Partial,
+            ReasonCode::OfflineOrRecall,
+        ),
+        (
+            PortError::ReparsePoint,
+            RefreshOutcome::Partial,
+            ReasonCode::ReparsePoint,
+        ),
+        (
+            PortError::Unreadable,
+            RefreshOutcome::Partial,
+            ReasonCode::Unreadable,
+        ),
+        (
+            PortError::Replaced,
+            RefreshOutcome::Failed,
+            ReasonCode::Replaced,
+        ),
+    ] {
+        let mut h = Harness::new();
+        h.port.create_dir(1, FileIdentity::new(1, 10));
+        h.port.add_root(SYNTHETIC_ROOT, 1);
+        h.port.add_entry(1, file_entry("Kept.dll", 2));
+        h.port.set_next_entry_error(1, 1, error);
+        let report = h.run(&[root(RootSourceKind::Vst3Standard, SYNTHETIC_ROOT)]);
+        assert_eq!(report.outcome(), outcome, "{error:?}");
+        assert_eq!(report.reason(), Some(reason), "{error:?}");
+        assert!(report.artifacts().is_empty(), "{error:?}");
+        assert!(report.roots().is_empty(), "{error:?}");
+        assert_eq!(report.counts().candidate_artifacts, 1, "{error:?}");
+        assert_eq!(report.counts().visited_entries, 1, "{error:?}");
+        h.assert_handles_closed();
+    }
+
+    // Immediate enumeration failure with no observations still closes the root.
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.set_next_entry_error(1, 0, PortError::Unreadable);
+    let report = h.run(&[root(RootSourceKind::UserFolder, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Partial);
+    assert_eq!(report.reason(), Some(ReasonCode::Unreadable));
+    assert!(report.artifacts().is_empty());
+    assert!(report.roots().is_empty());
+    assert_eq!(report.counts().candidate_artifacts, 0);
+    assert_eq!(report.counts().visited_entries, 0);
+    h.assert_handles_closed();
+
+    // Failure inside a nested directory closes both child and root handles.
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.create_dir(2, FileIdentity::new(1, 20));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, dir_entry("Nested", 20));
+    h.port.add_child(1, "Nested", 2);
+    h.port.add_entry(2, file_entry("Inner.clap", 3));
+    h.port.set_next_entry_error(2, 1, PortError::Unreadable);
+    let report = h.run(&[root(RootSourceKind::UserFolder, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Partial);
+    assert_eq!(report.reason(), Some(ReasonCode::Unreadable));
+    assert!(report.artifacts().is_empty());
+    assert!(report.roots().is_empty());
+    assert_eq!(report.counts().candidate_artifacts, 1);
+    assert_eq!(report.counts().visited_entries, 2);
+    h.assert_handles_closed();
+}
+
+#[test]
+fn invalid_nested_entry_names_discard_partial_artifacts_and_close_handles() {
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.create_dir(2, FileIdentity::new(1, 20));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, file_entry("Root.dll", 2));
+    h.port.add_entry(1, dir_entry("Nested", 20));
+    h.port.add_child(1, "Nested", 2);
+    h.port.add_entry(2, file_entry("Inner.clap", 3));
+    h.port.add_entry(2, file_entry("bad/name.dll", 4));
+    let report = h.run(&[root(RootSourceKind::UserFolder, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Partial);
+    assert_eq!(report.reason(), Some(ReasonCode::InvalidEntryName));
+    assert!(report.artifacts().is_empty());
+    assert!(report.roots().is_empty());
+    assert_eq!(report.counts().candidate_artifacts, 2);
+    assert_eq!(report.counts().visited_entries, 4);
+    h.assert_handles_closed();
+}
+
+#[test]
+fn one_bad_sidecar_does_not_suppress_sibling_artifact_metadata() {
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.create_dir(2, FileIdentity::new(1, 20));
+    h.port.create_dir(3, FileIdentity::new(1, 30));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, dir_entry("Broken.vst3", 20));
+    h.port.add_entry(1, dir_entry("Healthy.vst3", 30));
+    h.port.set_sidecar(
+        2,
+        ModuleInfoLocation::Resources,
+        SidecarFixture::Error(PortError::Unreadable),
+    );
+    h.port
+        .set_sidecar(3, ModuleInfoLocation::Resources, read(VALID_MODULEINFO));
+    let report = h.run(&[root(RootSourceKind::Vst3Standard, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    assert_eq!(report.artifacts().len(), 2);
+    let broken = report
+        .artifacts()
+        .iter()
+        .find(|artifact| artifact.display_label().as_str() == "Broken")
+        .unwrap();
+    assert_eq!(broken.metadata_status(), MetadataStatus::Unreadable);
+    assert_eq!(broken.verification(), Verification::FilenameOnly);
+    assert!(broken.module_info().is_none());
+    let healthy = report
+        .artifacts()
+        .iter()
+        .find(|artifact| artifact.display_label().as_str() == "Healthy")
+        .unwrap();
+    assert_eq!(healthy.metadata_status(), MetadataStatus::Valid);
+    assert_eq!(healthy.verification(), Verification::MetadataBacked);
+    assert_eq!(healthy.declared_classes().len(), 1);
+    assert_eq!(report.counts().declared_classes, 1);
+    h.assert_handles_closed();
+}
+
+#[test]
+fn report_ordering_is_deterministic_by_roots_then_depth_first_entries() {
+    let run = || {
+        let mut h = Harness::new();
+        h.port.create_dir(1, FileIdentity::new(1, 10));
+        h.port.create_dir(2, FileIdentity::new(1, 20));
+        h.port.add_root(SYNTHETIC_ROOT, 1);
+        h.port.add_root(SYNTHETIC_ROOT_B, 1);
+        h.port.add_entry(1, file_entry("First.dll", 31));
+        h.port.add_entry(1, dir_entry("Nested", 20));
+        h.port.add_child(1, "Nested", 2);
+        h.port.add_entry(2, file_entry("Inner.clap", 32));
+        h.port.add_entry(2, file_entry("Deeper.txt", 34));
+        h.port.add_entry(1, file_entry("Last.dll", 33));
+        let report = h.run(&[
+            root(RootSourceKind::UserFolder, SYNTHETIC_ROOT),
+            root(RootSourceKind::UserFolder, SYNTHETIC_ROOT_B),
+            root(RootSourceKind::Vst3Standard, r"C:\Synthetic\Missing"),
+        ]);
+        h.assert_handles_closed();
+        report
+    };
+    let first = run();
+    let second = run();
+    assert_eq!(first, second);
+    assert_eq!(first.outcome(), RefreshOutcome::Complete);
+    assert_eq!(
+        first
+            .artifacts()
+            .iter()
+            .map(|artifact| artifact.relative_path())
+            .collect::<Vec<_>>(),
+        vec!["First.dll", r"Nested\Inner.clap", "Last.dll"]
+    );
+    assert!(
+        first
+            .artifacts()
+            .iter()
+            .all(|artifact| artifact.root_index() == 0)
+    );
+    assert_eq!(first.roots().len(), 3);
+    assert_eq!(first.roots()[0].status, RootStatus::Scanned);
+    assert_eq!(
+        first.roots()[1].status,
+        RootStatus::Deduplicated { first_index: 0 }
+    );
+    assert_eq!(first.roots()[2].status, RootStatus::Missing);
+    assert_eq!(first.counts().roots_scanned, 1);
+    assert_eq!(first.counts().roots_deduplicated, 1);
+    assert_eq!(first.counts().roots_missing, 1);
+    assert_eq!(first.counts().candidate_artifacts, 3);
+    assert_eq!(first.counts().visited_entries, 5);
+}
+
+#[test]
 fn count_depth_artifact_path_and_root_budgets_are_enforced_without_partial_results() {
     // Root limit: no port I/O occurs.
     let mut h = Harness::new();
@@ -2054,6 +2307,161 @@ fn malformed_metadata_never_yields_partial_classes_or_module_fields() {
     assert_eq!(info.name.as_ref().unwrap().as_str(), "Known");
     assert!(info.classes.is_empty());
     assert!(info.factory_vendor.is_none());
+}
+
+#[test]
+fn escaped_nul_in_extracted_metadata_is_malformed_without_partial_claims() {
+    let budgets = InventoryBudgets::default();
+    let malformed = [
+        r#"{"Name":"Alpha\u0000Beta"}"#,
+        r#"{"Version":"1\0.2"}"#,
+        r#"{"Factory Info":{"Vendor":"\x00Vendor"}}"#,
+        r#"{"Factory Info":{"Vendor":"Vendor\u{0}"}}"#,
+        r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class","Name":"Bad\u0000Name"}]}"#,
+        r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class","Vendor":"Bad\0Vendor"}]}"#,
+        r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class","Version":"1\u{0}"}]}"#,
+        r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class","Sub Categories":["Fx","Bad\u0000Sub"]}]}"#,
+    ];
+    for document in malformed {
+        let result = parse_moduleinfo(document.as_bytes(), ModuleInfoLocation::Resources, &budgets);
+        assert_eq!(
+            result,
+            Err(ModuleInfoError::InvalidShape),
+            "document {document:?}"
+        );
+        assert_eq!(result.unwrap_err().status(), MetadataStatus::Malformed);
+    }
+    // Discarded unknown fields may contain escaped NUL without blocking valid
+    // allowlisted metadata.
+    let unknown = parse_moduleinfo(
+        br#"{"Name":"Known","URL":"https://example.invalid/\u0000"}"#,
+        ModuleInfoLocation::Resources,
+        &budgets,
+    )
+    .expect("unknown NUL field is discarded");
+    assert_eq!(unknown.name.as_ref().unwrap().as_str(), "Known");
+
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.create_dir(2, FileIdentity::new(1, 20));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, dir_entry("Escaped.vst3", 20));
+    h.port.set_sidecar(
+        2,
+        ModuleInfoLocation::Resources,
+        read(r#"{"Name":"Bad\u0000Name"}"#),
+    );
+    let report = h.run(&[root(RootSourceKind::Vst3Standard, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    let artifact = &report.artifacts()[0];
+    assert_eq!(artifact.metadata_status(), MetadataStatus::Malformed);
+    assert_eq!(artifact.verification(), Verification::FilenameOnly);
+    assert!(artifact.module_info().is_none());
+    assert!(artifact.declared_classes().is_empty());
+    h.assert_handles_closed();
+}
+
+#[test]
+fn declared_class_duplicate_detection_uses_canonical_uids_and_ignores_non_audio_classes() {
+    let budgets = InventoryBudgets::default();
+    let controller_and_declared = r#"{
+      "Classes": [
+        {"CID":"bd58b550-f9e5-634e-9d2e-ff39ea0927b1","Category":"Controller Class","Name":"Ignored"},
+        {"CID":"{BD58B550-F9E5-634E-9D2E-FF39EA0927B1}","Category":"Audio Module Class","Name":"Declared","Sub Categories":["Instrument"]}
+      ]
+    }"#;
+    let info = parse_moduleinfo(
+        controller_and_declared.as_bytes(),
+        ModuleInfoLocation::Resources,
+        &budgets,
+    )
+    .expect("non-audio class sharing a CID is ignored");
+    assert_eq!(info.classes.len(), 1);
+    assert_eq!(
+        info.classes[0].cid.as_str(),
+        "vst3:BD58B550F9E5634E9D2EFF39EA0927B1"
+    );
+    assert_eq!(info.classes[0].name.as_ref().unwrap().as_str(), "Declared");
+    assert_eq!(info.classes[0].kind, PluginKind::Instrument);
+
+    let duplicate_declared = r#"{
+      "Classes": [
+        {"CID":"bd58b550-f9e5-634e-9d2e-ff39ea0927b1","Category":"Audio Module Class"},
+        {"CID":"{BD58B550-F9E5-634E-9D2E-FF39EA0927B1}","Category":"Audio Module Class"}
+      ]
+    }"#;
+    assert_eq!(
+        parse_moduleinfo(
+            duplicate_declared.as_bytes(),
+            ModuleInfoLocation::Resources,
+            &budgets,
+        ),
+        Err(ModuleInfoError::DuplicateClassUid)
+    );
+    assert_eq!(
+        ModuleInfoError::DuplicateClassUid.status(),
+        MetadataStatus::Malformed
+    );
+
+    let duplicate_ignored = r#"{
+      "Classes": [
+        {"CID":"11111111111111111111111111111111","Category":"Controller Class"},
+        {"CID":"11111111111111111111111111111111","Category":"Component Controller Class"}
+      ]
+    }"#;
+    let info = parse_moduleinfo(
+        duplicate_ignored.as_bytes(),
+        ModuleInfoLocation::Resources,
+        &budgets,
+    )
+    .expect("ignored classes do not claim declared identities");
+    assert!(info.classes.is_empty());
+}
+
+#[test]
+fn moduleinfo_exact_class_and_subcategory_limits_are_inclusive() {
+    let one_class = r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class","Sub Categories":["Fx"]}]}"#;
+    let exact_classes = InventoryBudgets {
+        max_declared_classes_per_module: 1,
+        ..InventoryBudgets::default()
+    };
+    let info = parse_moduleinfo(
+        one_class.as_bytes(),
+        ModuleInfoLocation::Resources,
+        &exact_classes,
+    )
+    .expect("exact class limit is accepted");
+    assert_eq!(info.classes.len(), 1);
+    let two_classes = r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class"},{"CID":"22222222222222222222222222222222","Category":"Audio Module Class"}]}"#;
+    assert_eq!(
+        parse_moduleinfo(
+            two_classes.as_bytes(),
+            ModuleInfoLocation::Resources,
+            &exact_classes,
+        ),
+        Err(ModuleInfoError::ClassLimit)
+    );
+
+    let exact_subcategories = InventoryBudgets {
+        max_sub_categories_per_class: 1,
+        ..InventoryBudgets::default()
+    };
+    let info = parse_moduleinfo(
+        one_class.as_bytes(),
+        ModuleInfoLocation::Resources,
+        &exact_subcategories,
+    )
+    .expect("exact sub-category limit is accepted");
+    assert_eq!(info.classes[0].sub_categories.len(), 1);
+    let two_subcategories = r#"{"Classes":[{"CID":"11111111111111111111111111111111","Category":"Audio Module Class","Sub Categories":["Fx","Synth"]}]}"#;
+    assert_eq!(
+        parse_moduleinfo(
+            two_subcategories.as_bytes(),
+            ModuleInfoLocation::Resources,
+            &exact_subcategories,
+        ),
+        Err(ModuleInfoError::SubCategoryLimit)
+    );
 }
 
 #[test]
