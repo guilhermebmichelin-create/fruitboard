@@ -98,6 +98,9 @@ fn validate_component(component: &str) -> Result<(), LocatorError> {
     if component.is_empty() {
         return Err(LocatorError::Empty);
     }
+    if component.contains(['/', '\\']) {
+        return Err(LocatorError::AbsoluteOrSeparator);
+    }
     if component == "." || component == ".." {
         return Err(LocatorError::ParentOrCurrent);
     }
@@ -139,8 +142,8 @@ fn validate_component(component: &str) -> Result<(), LocatorError> {
 ///
 /// Display filenames are approved UI labels, bounded as UTF-16 and UTF-8 text;
 /// they never become a filesystem path or HTML. Unicode letters and symbols
-/// stay literal; controls and bidi format characters are rejected so a label
-/// cannot reorder surrounding UI when rendered.
+/// stay literal; control/bidi characters and path separators are rejected so a
+/// label cannot reorder surrounding UI or smuggle a multi-component path.
 pub fn validate_display_filename(value: &str) -> Result<(), LocatorError> {
     if value.is_empty() {
         return Err(LocatorError::Empty);
@@ -158,7 +161,7 @@ pub fn validate_display_filename(value: &str) -> Result<(), LocatorError> {
     Ok(())
 }
 
-fn unsafe_control(character: char) -> bool {
+pub(crate) fn unsafe_control(character: char) -> bool {
     character.is_control()
         || matches!(
             character,
