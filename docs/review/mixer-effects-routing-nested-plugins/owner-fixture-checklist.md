@@ -39,7 +39,7 @@ sanitation sizes in section 3 are 26.1-measured and must be re-measured for
       or other unregistered content.
 
 No other 26.x build, PPQ, format or era is covered by this checklist. The
-historical `26.1.0.5530` corpus (including F18–F21) remains historical
+historical `26.1.0.5530` corpus (including F18-F21) remains historical
 context and is not a substitute for `26.2.2.5885`.
 
 ## 1. Register before saving (private note per slot)
@@ -141,7 +141,7 @@ outside Git and outside compiler caches.
 - Other builds/eras (`25.2.4.5242`, `26.1.1.5547`, FL20, FL21–23,
   FL2024–2025, any second 26.x) need their own owner inventory,
   preregistration and fixture gate. Era framing alone grants no field
-  support, and the historical `26.1.0.5530` corpus (F18–F21, F11, F13,
+  support, and the historical `26.1.0.5530` corpus (F18-F21, F11, F13,
   `FB5530-*`; see the [fixture plan](fixture-plan.md)) supplies framing and
   refusal behavior only, never a positive slice-3 assertion or a
   target-build control pair.
