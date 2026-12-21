@@ -730,6 +730,14 @@ mod provenance_tests {
             project_reason(ProjectReason::PlaylistPositionOverflow),
             "PLAYLIST_POSITION_OVERFLOW"
         );
+        // encode() projects the three arrangement fields through this exact
+        // helper, so the stored shape must carry the same code.
+        assert_eq!(
+            project(&ProjectField::<u32>::Unsupported(
+                ProjectReason::PlaylistPositionOverflow,
+            )),
+            json!({"status":"unsupported","reason":"PLAYLIST_POSITION_OVERFLOW"})
+        );
     }
 
     #[test]
