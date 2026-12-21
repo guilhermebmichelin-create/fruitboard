@@ -23,9 +23,9 @@ Parent evidence: [field reliability](../flp-intelligence-readiness/field-reliabi
 [corpus manifest](../../../fixtures/parser-corpus/manifest.md).
 
 The companion [controlled fixture preregistration](arrangement-duration-fixture-preregistration.md)
-turns the first-profile multi-arrangement, audio, tempo and meter cases into
-four Gui-owned exact-approval slots. It does not approve fixture bytes or
-authorize implementation.
+turns the first-profile single-arrangement baseline, multi-arrangement,
+audio, tempo and meter cases into five Gui-owned exact-approval slots. It does
+not approve fixture bytes or authorize implementation.
 
 This PR adds the design and the fixture preregistration only. Parser
 extraction, native validation, immutable storage and Library display are a
@@ -194,13 +194,17 @@ re-search is authorized by this PR.
    unique saved IDs, and a layout demonstrated by an approved fixture. The
    historical `26.1.0.5530` corpus, including F13, qualifies only the
    single-arrangement ordering for that historical build; it does not
-   establish the `26.2.2.5885` layout. For `26.2.2.5885`, an approved
-   target-build fixture must first demonstrate the single-arrangement layout,
-   and the two-pattern-arrangement layout is recognized only after its
-   separate positive fixture in `fixture-plan.md` passes that gate. Any
-   unqualified or deviating layout yields `unsupported` with a fixed reason;
-   basic metadata stays readable. Other builds and eras yield
-   `ARRANGEMENT_DETAILS_UNVERIFIED_BUILD` without guessing.
+   establish the `26.2.2.5885` layout. For `26.2.2.5885`, the preregistered
+   `ARR-SINGLE-CONTROL` target-build fixture must first demonstrate the
+   single-arrangement layout and qualify its raw pattern endpoint; the
+   two-pattern-arrangement layout is recognized only after its separate
+   `ARR-MULTI-PATTERN` positive fixture in `fixture-plan.md` passes that
+   gate. `ARR-TEMPO-REFUSAL` and `ARR-METER-REFUSAL` may rely only on the raw
+   pattern endpoint qualified by `ARR-SINGLE-CONTROL` in the target build,
+   never on historical F13. Any unqualified or deviating layout yields
+   `unsupported` with a fixed reason; basic metadata stays readable. Other
+   builds and eras yield `ARRANGEMENT_DETAILS_UNVERIFIED_BUILD` without
+   guessing.
 2. Summaries report per-arrangement raw endpoints and explicitly estimated
    bars and nominal seconds only. Clip interiors (audio bytes, automation
    curves, note content, marker text) stay opaque and are never allocated
@@ -340,13 +344,15 @@ is not a persistent cross-save identity.
 - A purpose-built synthetic project saved through the matching installed
   FL Studio GUI from an approved baseline copy, at a preregistered tempo
   and PPQ, with only empty built-in Samplers plus the studied arrangement
-  variation. A fixture isolates one registered variation: a positive
-  multi-arrangement fixture uses two pattern-only arrangements with distinct
-  endpoints and no audio clip, tempo change or meter change; audio-clip,
-  tempo-change and alternate-meter cases each use their own separate control
-  where the build GUI can demonstrate them. No personal project, imported
-  audio or sample, external plugin, recording, playback, artwork, comment or
-  Playlist content beyond the registered arrangement facts.
+  variation. A fixture isolates one registered variation: the
+  single-arrangement control is an untouched F13 copy re-saved unchanged in
+  the target build; a positive multi-arrangement fixture uses two pattern-only
+  arrangements with distinct endpoints and no audio clip, tempo change or
+  meter change; audio-clip, tempo-change and alternate-meter cases each use
+  their own separate control where the build GUI can demonstrate them. No
+  personal project, imported audio or sample, external plugin, recording,
+  playback, artwork, comment or Playlist content beyond the registered
+  arrangement facts.
 - Preregistered before creation: intended GUI construction, expected
   arrangement count and current arrangement, expected per-arrangement
   pattern placements with bar and beat readouts, the exact audio or tempo
@@ -403,15 +409,19 @@ meter change; no second arrangement payload; no current-arrangement byte;
 no alternate meter; no extracted-zero semantics. They supply framing,
 distinction and refusal controls, not the slice-4 grammar.
 
-The separate positive multi-arrangement fixture is required before any
-multi-arrangement extraction: in the initial qualified profile
-(`26.2.2.5885`, FL2026, format 0, 96 PPQ, 4/4, one constant base tempo) it
-uses two pattern-only arrangements with distinct endpoints and a
-GUI-recorded current arrangement, with no audio clip, tempo change or meter
-change. Its preregistered recipe is in the [fixture gate](fixture-plan.md);
-no file is generated, hashed or approved by this PR. Audio-clip placement,
-tempo-change and alternate-meter cases are separate refusal controls, never
-bundled into the positive multi-arrangement save.
+The preregistered `ARR-SINGLE-CONTROL` untouched F13 re-save in `26.2.2.5885`
+must qualify the target-build single-arrangement layout and raw pattern
+endpoint before the two-arrangement gate or the tempo/meter refusal controls
+rely on it. The separate `ARR-MULTI-PATTERN` positive multi-arrangement
+fixture is required before any multi-arrangement extraction: in the initial
+qualified profile (`26.2.2.5885`, FL2026, format 0, 96 PPQ, 4/4, one
+constant base tempo) it uses two pattern-only arrangements with distinct
+endpoints and a GUI-recorded current arrangement, with no audio clip, tempo
+change or meter change. Its preregistered recipe is in the
+[fixture gate](fixture-plan.md); no file is generated, hashed or approved by
+this PR. Audio-clip placement, tempo-change and alternate-meter cases are
+separate refusal controls, never bundled into the positive multi-arrangement
+save.
 
 Still needed for later era expansion (pending the separate FL20 through FL23
 owner-inventory thread; do not re-search the PC for `.flp` files): per era

@@ -47,7 +47,7 @@ saved layout only:
 | Baseline | An independent copy of approved F18 `FIX-FL2026-MIXER-DEFAULT.flp`, 46,571 bytes, SHA-256 `d66225e0b36a39ed27e2473d7ad51b410e1f2f6b5ec21009ebf8a011b86126c3`. Never overwrite F18. |
 | FL Studio build | `26.2.2.5885`. The prior exact-profile verification recorded the FL Studio `26.1.0.5530` executable SHA-256 `a3ef478a54d660d763113b04dae0a8b985e8610eca213eb3bf0222eed5df4b67`; that hash is historical and does not identify the approved `26.2.2.5885` executable. Gui records the actual executable hash used for every candidate and stops if the installed build/hash does not match the registered profile. |
 | Project profile | 130 BPM, FLP format 0, PPQ 96, one built-in Sampler with File `(none)`, and the same complete eighteen-record mixer section as F18. Preserve F18's baseline channel, Playlist, and other project facts; no notes/steps, media, external plugins, automation or other unregistered content. |
-| Mixer identity frame | The already qualified complete section has ordinary saved positions 1–16, with Master/Current at positions 0/17. This is per-save positional identity only, not stable identity across edits. No effect, routing, send, or nested-plugin meaning is inherited from that frame. |
+| Mixer identity frame | The historically qualified complete section has ordinary saved positions 1–16, with Master/Current at positions 0/17. This is per-save positional identity only, not stable identity across edits. No effect, routing, send, or nested-plugin meaning is inherited from that frame. |
 
 The F18-F21 records support the F18 project profile and the historical
 `26.1.0.5530` layout; they do not establish build `26.2.2.5885`. Format 0 and
