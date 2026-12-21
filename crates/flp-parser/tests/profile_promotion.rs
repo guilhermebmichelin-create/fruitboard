@@ -304,6 +304,57 @@ fn exact_fl21_profile_drops_constructed_project_info_and_plugin_records() {
 }
 
 #[test]
+fn promoted_profile_accepts_field_poison_that_retains_every_stored_item() {
+    let mut events = vec![64, 0, 0, 21, 0];
+    events.extend(event(203, &utf16("Original")));
+    events.extend(event(196, &utf16("first.wav")));
+    events.extend(event(203, &utf16("Duplicate")));
+    events.extend(event(196, &utf16("second.wav")));
+    let mut body = vec![199, (FL21_V1.builds()[0].len() + 1) as u8];
+    body.extend_from_slice(FL21_V1.builds()[0].as_bytes());
+    body.push(0);
+    body.extend_from_slice(&events);
+    let mut bytes = b"FLhd".to_vec();
+    bytes.extend_from_slice(&6_u32.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    bytes.extend_from_slice(&1_u16.to_le_bytes());
+    bytes.extend_from_slice(&96_u16.to_le_bytes());
+    bytes.extend_from_slice(b"FLdt");
+    bytes.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&body);
+
+    let raw = reply(&bytes);
+    assert_eq!(raw["outcome"], "partial");
+    assert_eq!(raw["channelNames"]["status"], "unavailable");
+    assert_eq!(raw["channelNames"]["reason"], "MULTIPLE_CHANNEL_NAMES");
+    assert_eq!(raw["channelNames"]["items"][0]["status"], "extracted");
+    assert_eq!(
+        raw["sampleReferences"]["reason"],
+        "MULTIPLE_SAMPLE_REFERENCES"
+    );
+    assert_eq!(raw["sampleReferences"]["items"][0]["status"], "extracted");
+
+    let result = metadata(raw, &bytes, UnverifiedBuildPolicy::Discard);
+    assert_eq!(
+        result.provenance(),
+        SnapshotProvenance::PromotedProfile(FL21_V1.canonical())
+    );
+    assert_eq!(result.initial().outcome(), MetadataOutcome::Partial);
+    assert_eq!(
+        result.initial().channel_names().status(),
+        ListStatus::Unavailable(MissingReason::ChannelNameNotStored)
+    );
+    assert_eq!(
+        result.initial().channel_names().entries()[0].value(),
+        Some("Original")
+    );
+    assert_eq!(
+        result.initial().sample_references().entries()[0].value(),
+        Some("first.wav")
+    );
+}
+
+#[test]
 fn promoted_profile_accepts_fail_soft_field_poison_without_inventing_values() {
     let bytes = std::fs::read(fixture()).unwrap();
     let mut value = reply(&bytes);

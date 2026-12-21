@@ -8,7 +8,7 @@
 use crate::era::Era;
 use crate::promotion::{self, PromotedProfile};
 use crate::supervisor::ProtocolReply;
-use crate::{ExpectedFingerprint, MAX_FILE_BYTES};
+use crate::{ExpectedFingerprint, MAX_DIAGNOSTICS, MAX_FILE_BYTES};
 use serde_json::Value;
 use std::collections::BTreeSet;
 mod automation_counts;
@@ -38,7 +38,6 @@ const INITIAL_FIELDS: [&str; 5] = [
     "channelNames",
     "sampleReferences",
 ];
-const MAX_DIAGNOSTICS: usize = 1024;
 // The parser accepts 8192 UTF-16 bytes including the terminating NUL. UTF-8
 // output can occupy three bytes per remaining code unit.
 const MAX_TEXT_BYTES: usize = 4095 * 3;
@@ -497,12 +496,7 @@ fn text(value: &Value, sample: bool) -> Result<String, ValidationError> {
 
 fn version(value: &Value) -> Result<String, ValidationError> {
     let value = value.as_str().ok_or(ValidationError::InvalidReply)?;
-    if value.len() > 32
-        || value.split('.').count() != 4
-        || value
-            .split('.')
-            .any(|part| part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()))
-    {
+    if !crate::valid_saved_version(value) {
         return Err(ValidationError::InvalidReply);
     }
     Ok(value.to_owned())
@@ -909,14 +903,14 @@ pub fn validate_reply_with_policy(
         match (crate::supported_saved_version(&saved_version), policy) {
             (true, _) => None,
             (false, UnverifiedBuildPolicy::Discard) => {
-                generic_unverified(&value, capabilities)?;
+                generic_unverified(&value, capabilities, &saved_version)?;
                 return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
             }
             (false, UnverifiedBuildPolicy::PromotePartial) => {
                 match PromotedEra::from_version(&saved_version) {
                     Some(era) => Some(era),
                     None => {
-                        generic_unverified(&value, capabilities)?;
+                        generic_unverified(&value, capabilities, &saved_version)?;
                         return Ok(ValidatedReply::UnsupportedSavedVersion(saved_version));
                     }
                 }
@@ -924,6 +918,16 @@ pub fn validate_reply_with_policy(
         }
     };
     let promoted = profile.is_some() || experimental.is_some();
+    if !promoted
+        && (value
+            .get("buildVerified")
+            .is_some_and(|flag| flag.as_bool() != Some(true))
+            || value
+                .get("savedEra")
+                .is_some_and(|era| era.as_str() != Some(Era::from_version(&saved_version).name())))
+    {
+        return Err(ValidationError::InvalidReply);
+    }
     if let Some(profile) = profile {
         require_profile_envelope(&value, profile)?;
     } else if let Some(era) = experimental {
@@ -1101,6 +1105,7 @@ pub fn validate_reply_with_policy(
 /// locally from the version string (never trusted from the reply alone).
 fn require_promotion_envelope(value: &Value, era: PromotedEra) -> Result<(), ValidationError> {
     if value.get("code").is_some()
+        || value["outcome"] != "partial"
         || value["buildVerified"] != false
         || value["savedEra"] != era.name()
     {
@@ -1177,12 +1182,13 @@ fn text_list_promoted(
     if status != "unavailable" {
         return Err(ValidationError::InvalidReply);
     }
-    if value["reason"]
+    let top_reason = value["reason"]
         .as_str()
-        .is_none_or(|reason| reason != stored_reason && !poison_reasons.contains(&reason))
-    {
+        .ok_or(ValidationError::InvalidReply)?;
+    if top_reason != stored_reason && !poison_reasons.contains(&top_reason) {
         return Err(ValidationError::InvalidReply);
     }
+    let field_poisoned = top_reason != stored_reason;
     let items = value["items"]
         .as_array()
         .ok_or(ValidationError::InvalidReply)?;
@@ -1213,7 +1219,7 @@ fn text_list_promoted(
             _ => return Err(ValidationError::InvalidReply),
         }
     }
-    if missing_count == 0 {
+    if missing_count == 0 && !field_poisoned {
         return Err(ValidationError::InvalidReply);
     }
     Ok(TextList {
@@ -1251,16 +1257,14 @@ const GENERIC_DIAGNOSTIC_CODES: &[&str] = &[
 fn generic_unverified(
     value: &Value,
     capabilities: &ParserCapabilities,
+    saved_version: &str,
 ) -> Result<(), ValidationError> {
-    if value.get("code").is_some() || value["buildVerified"] != false {
+    if value.get("code").is_some()
+        || value["outcome"] != "partial"
+        || value["buildVerified"] != false
+        || value["savedEra"].as_str() != Some(Era::from_version(saved_version).name())
+    {
         return Err(ValidationError::InvalidReply);
-    }
-    match value["savedEra"].as_str() {
-        Some(
-            "FL1_TO_5" | "FL6_TO_8" | "FL9_TO_11_EARLY" | "FL11_5_TO_19" | "FL20" | "FL21_TO_23"
-            | "FL2024_TO_2025" | "FL2026" | "UNKNOWN",
-        ) => {}
-        _ => return Err(ValidationError::InvalidReply),
     }
     let event_count = value["eventCount"]
         .as_u64()

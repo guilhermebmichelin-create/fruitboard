@@ -526,11 +526,73 @@ fn generic_unverified_partial_reply_is_discarded_as_unsupported_version() {
         validate(unwarned),
         Err(ValidationError::InvalidReply)
     ));
-    let mut lying = generic;
+    let mut lying = generic.clone();
     lying["buildVerified"] = json!(true);
     assert!(matches!(
         validate(lying),
         Err(ValidationError::InvalidReply)
+    ));
+    let mut complete = generic.clone();
+    complete["outcome"] = json!("complete");
+    assert!(matches!(
+        validate(complete),
+        Err(ValidationError::InvalidReply)
+    ));
+    let mut mismatched_era = generic;
+    mismatched_era["savedEra"] = json!("FL2026");
+    assert!(matches!(
+        validate(mismatched_era),
+        Err(ValidationError::InvalidReply)
+    ));
+}
+
+#[test]
+fn verified_replies_reject_contradictory_build_and_era_claims() {
+    let mut with_consistent_additive_fields = reply();
+    with_consistent_additive_fields["buildVerified"] = json!(true);
+    with_consistent_additive_fields["savedEra"] = json!("FL2026");
+    assert!(metadata(with_consistent_additive_fields).saved_version() == "26.1.0.5530");
+    for (field, value) in [
+        ("buildVerified", json!(false)),
+        ("buildVerified", json!("true")),
+        ("savedEra", json!("UNKNOWN")),
+        ("savedEra", json!("FL2024_TO_2025")),
+        ("savedEra", json!(1)),
+    ] {
+        let mut value_reply = reply();
+        value_reply[field] = value;
+        assert!(
+            matches!(validate(value_reply), Err(ValidationError::InvalidReply)),
+            "{field}"
+        );
+    }
+}
+
+#[test]
+fn unicode_bidi_text_is_preserved_and_utf16_units_are_bounded() {
+    let mut bidi = reply();
+    bidi["channelNames"]["value"][0] = json!("A\u{202E}B\n音");
+    assert_eq!(
+        metadata(bidi).channel_names().entries()[0].value(),
+        Some("A\u{202E}B\n音")
+    );
+
+    let mut astral = reply();
+    astral["channelNames"]["value"][0] = json!("😀".repeat(2047));
+    assert_eq!(
+        metadata(astral).channel_names().entries()[0]
+            .value()
+            .unwrap()
+            .chars()
+            .count(),
+        2047
+    );
+
+    let mut oversized = reply();
+    oversized["channelNames"]["value"][0] = json!("😀".repeat(2048));
+    assert!(matches!(
+        validate(oversized),
+        Err(ValidationError::LimitExceeded)
     ));
 }
 
