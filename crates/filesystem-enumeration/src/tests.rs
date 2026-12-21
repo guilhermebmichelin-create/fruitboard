@@ -121,11 +121,16 @@ impl DirectoryCursor for FakeCursor {
             replace_with_junction(&mut state, &key);
             return Err(PortError::ReparsePoint);
         }
-        let metadata = state
+        let inspected = state
             .metadata
             .get(&key)
             .cloned()
             .unwrap_or(Err(PortError::NotFound))?;
+        let metadata = state
+            .opened_metadata
+            .get(&key)
+            .cloned()
+            .unwrap_or(inspected);
         if metadata.reparse_point || state.reparse.contains(&key) {
             return Err(PortError::ReparsePoint);
         }
@@ -190,6 +195,7 @@ struct FakeState {
     generations: BTreeMap<String, u64>,
     reparse: BTreeSet<String>,
     open_errors: BTreeMap<String, PortError>,
+    opened_metadata: BTreeMap<String, FileMetadata>,
     replace_before_open: BTreeSet<String>,
     replace_before_next_entry: BTreeSet<String>,
     replace_root_before_open: bool,
@@ -214,6 +220,7 @@ impl FakePort {
                 generations: BTreeMap::new(),
                 reparse: BTreeSet::new(),
                 open_errors: BTreeMap::new(),
+                opened_metadata: BTreeMap::new(),
                 replace_before_open: BTreeSet::new(),
                 replace_before_next_entry: BTreeSet::new(),
                 replace_root_before_open: false,
@@ -281,6 +288,13 @@ impl FakePort {
             .borrow_mut()
             .open_errors
             .insert(relative.to_owned(), error);
+    }
+
+    fn set_opened_metadata(&mut self, relative: &str, metadata: FileMetadata) {
+        self.state
+            .borrow_mut()
+            .opened_metadata
+            .insert(relative.to_owned(), metadata);
     }
 
     fn replace_before_open(&mut self, relative: &str) {
@@ -2719,10 +2733,13 @@ fn invalid_limits_and_root_paths_are_rejected_before_port_use() {
     );
     assert!(sink.discarded);
 
+    let mut nul_root = root.clone().into_os_string();
+    nul_root.push("\0suffix");
     for bad_root in [
         PathBuf::from("relative-root"),
         root.join(".."),
         non_unicode_root_path(),
+        PathBuf::from(nul_root),
     ] {
         let mut port = FakePort::new(&bad_root);
         let mut sink = RecordingSink::default();
@@ -2803,6 +2820,40 @@ fn unreadable_and_missing_child_directories_are_isolated_from_siblings() {
             .map(DisplayRelativePath::as_str)
             == Some("vanished")
             && failure.kind == CoverageFailureKind::DirectoryNotFound
+    }));
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+}
+
+#[test]
+fn opened_child_recall_state_is_checked_fail_closed() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("cloud")]);
+    port.add_file("cloud", Ok(directory_metadata(2)));
+    port.add_directory("cloud", Vec::new());
+    let mut recalled = directory_metadata(2);
+    recalled.recall_or_offline = true;
+    port.set_opened_metadata("cloud", recalled);
+    let mut sink = RecordingSink::default();
+    let report = enumerate_with_policy(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        EnumerationPolicy::AUDIO_EXPORT,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Partial);
+    assert!(!report.authoritative);
+    assert!(report.coverage_failures.iter().any(|failure| {
+        failure
+            .display_path
+            .as_ref()
+            .map(DisplayRelativePath::as_str)
+            == Some("cloud")
+            && failure.kind == CoverageFailureKind::OfflineOrRecall
     }));
     assert!(sink.batches.is_empty());
     assert!(sink.discarded);
