@@ -96,6 +96,10 @@ Preregistered recipe for the initial qualified profile: saved build
 `26.2.2.5885`, FL2026 era, header format 0, 96 PPQ, 4/4 meter, one constant
 base tempo. All fixtures use only empty built-in Samplers and an approved
 baseline copy, and follow the genuine-fixture and approval sequence below.
+Each candidate must be re-saved in `26.2.2.5885` with target-build
+provenance; historical F13 alone does not establish the `26.2.2.5885`
+single-arrangement layout, which must be demonstrated by an approved
+target-build fixture before extraction accepts it.
 
 - **P1 positive multi-arrangement span fixture (required; unnamed pending
   approval packet):** two pattern-only arrangements with distinct endpoints

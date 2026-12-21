@@ -192,11 +192,14 @@ re-search is authorized by this PR.
    exact build `26.2.2.5885`, FL2026 era, header format 0, header PPQ 96,
    single complete channel section with header channel-count agreement,
    unique saved IDs, and a layout demonstrated by an approved fixture. The
-   existing corpus qualifies only the single-arrangement ordering; the
-   two-pattern-arrangement layout is recognized only after its separate
-   positive fixture in `fixture-plan.md` passes that gate. Any unqualified
-   or deviating layout yields `unsupported` with a fixed reason; basic
-   metadata stays readable. Other builds and eras yield
+   historical `26.1.0.5530` corpus, including F13, qualifies only the
+   single-arrangement ordering for that historical build; it does not
+   establish the `26.2.2.5885` layout. For `26.2.2.5885`, an approved
+   target-build fixture must first demonstrate the single-arrangement layout,
+   and the two-pattern-arrangement layout is recognized only after its
+   separate positive fixture in `fixture-plan.md` passes that gate. Any
+   unqualified or deviating layout yields `unsupported` with a fixed reason;
+   basic metadata stays readable. Other builds and eras yield
    `ARRANGEMENT_DETAILS_UNVERIFIED_BUILD` without guessing.
 2. Summaries report per-arrangement raw endpoints and explicitly estimated
    bars and nominal seconds only. Clip interiors (audio bytes, automation

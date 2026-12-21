@@ -60,14 +60,19 @@ design:
 
 - First, in the target build `26.2.2.5885`, register the first
   empty-vs-populated slot-selector differential: one mixer-varied genuine
-  save with a loaded stock built-in effect at a known GUI slot position plus
-  its paired untouched-mixer control. That pair qualifies any populated
-  slot-selector variant for the occupancy field only; the common qualified
-  section frame does not require empty-state selectors, so the populated
-  record reaches the occupancy gate instead of being refused early, and no
-  other build or era is needed to establish that first differential. Until
-  its own gate passes, a populated selector value stays `unsupported` for
-  `slots` only and never becomes an extracted count or extracted zero.
+  save (`MIXER-SLOT-POSITIVE`) with a loaded stock built-in effect at a
+  known GUI slot position plus its paired untouched-mixer control
+  (`MIXER-UNTOUCHED-CONTROL`), an independent F18 copy re-saved unchanged in
+  `26.2.2.5885`. Both saves must record target-build provenance and pass
+  their gates, including confirming the common eighteen-record section
+  frame; do not pair a `26.2.2.5885` candidate with historical `26.1.0.5530`
+  F18. That pair qualifies any populated slot-selector variant for the
+  occupancy field only; the common qualified section frame does not require
+  empty-state selectors, so the populated record reaches the occupancy gate
+  instead of being refused early, and no other build or era is needed to
+  establish that first differential. Until its own gate passes, a populated
+  selector value stays `unsupported` for `slots` only and never becomes an
+  extracted count or extracted zero.
 - Per other era that supports mixer inserts (at minimum FL20, FL21-23 and
   FL2024-2025 representatives, plus any second 26.x representative the
   inventory surfaces): one mixer-varied genuine save (named insert, one

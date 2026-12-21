@@ -466,10 +466,14 @@ They supply framing/distinction/refusal controls, not the slice-3 grammar.
 
 Still needed (pending the separate FL20-23 owner-inventory thread; do not
 re-search the PC for `.flp` files): first, in target build `26.2.2.5885`,
-the first empty-vs-populated slot-selector differential (one loaded stock
-built-in effect at a known GUI slot position plus its paired
-untouched-mixer control) to qualify a populated slot variant for occupancy
-only; then, per other era that supports mixer inserts (at minimum FL20,
+the first empty-vs-populated slot-selector differential: one
+`MIXER-SLOT-POSITIVE` target-build save with one loaded stock built-in effect
+at a known GUI slot position plus its paired `MIXER-UNTOUCHED-CONTROL`, an
+independent F18 copy re-saved in `26.2.2.5885` with no project change, to
+qualify a populated slot variant for occupancy only. Both saves must confirm
+the common eighteen-record section frame and target-build provenance; never
+compare a `26.2.2.5885` candidate against historical `26.1.0.5530` F18. Then,
+per other era that supports mixer inserts (at minimum FL20,
 FL21-23 and FL2024-2025 representatives, plus any second 26.x
 representative the inventory surfaces), one mixer-varied genuine save
 (named insert, one loaded stock built-in effect, one routing/send
