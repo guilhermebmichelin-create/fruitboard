@@ -3164,3 +3164,146 @@ fn tampered_read_rows_fail_closed() {
         Err(StorageError::InvalidSchema)
     ));
 }
+
+#[test]
+fn aliased_root_path_spellings_are_rejected() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    for second in ["c:\\plugins\\", "C:\\Plugins\\"] {
+        let roots = vec![
+            missing_root(PluginInventoryRootSourceKind::Vst3Standard, "C:\\Plugins"),
+            missing_root(PluginInventoryRootSourceKind::Vst3Standard, second),
+        ];
+        assert!(
+            matches!(
+                database.commit_plugin_inventory_refresh(&commit_input(0, roots, vec![])),
+                Err(StorageError::Conflict)
+            ),
+            "aliased root spelling {second:?} must be rejected"
+        );
+    }
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 0);
+    assert!(database.list_plugin_inventory_roots().unwrap().is_empty());
+}
+
+#[test]
+fn over_cap_stored_roots_fail_closed_on_commit() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    for index in 0..(MAX_PLUGIN_INVENTORY_ROOTS + 1) {
+        database
+            .connection
+            .execute(
+                "INSERT INTO plugin_inventory_root
+                 (id, source_kind, path, display_label,
+                  directory_volume_serial, directory_file_id, active, last_outcome)
+                 VALUES (?1, 'vst3-standard', ?2, 'label', NULL, NULL, 1, NULL)",
+                params![
+                    format!("root{index}"),
+                    format!("C:\\Synthetic\\Root{index}")
+                ],
+            )
+            .unwrap();
+    }
+    assert!(matches!(
+        database.commit_plugin_inventory_refresh(&commit_input(0, vec![], vec![])),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert_eq!(database.plugin_inventory_generation().unwrap(), 0);
+    let stored: i64 = database
+        .connection
+        .query_row("SELECT COUNT(*) FROM plugin_inventory_root", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(stored, (MAX_PLUGIN_INVENTORY_ROOTS + 1) as i64);
+}
+
+#[test]
+fn oversized_stored_sub_categories_bytes_fail_closed() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = scanned_root(
+        PluginInventoryRootSourceKind::Vst3Standard,
+        "C:\\Synthetic\\VST3",
+        1,
+        10,
+    );
+    let artifact = vst3_artifact(
+        0,
+        "Synth",
+        "Synth.vst3",
+        1,
+        100,
+        vec![declared_class(CLASS_KEY_A, PluginInventoryKind::Instrument)],
+    );
+    commit_complete(&mut database, 0, vec![root], vec![artifact]);
+    let query = PluginInventoryQuery {
+        format: None,
+        presence: None,
+        page_size: 100,
+    };
+    let page = database.list_plugin_inventory(&query, None).unwrap();
+    let artifact_id = page.items[0].id.clone();
+    // 64 entries at the exact display bound (256 bytes / 128 UTF-16 units
+    // each), encoded with 4-byte characters and space padding so the stored
+    // byte length exceeds the bound while the character count still
+    // satisfies the SQL length CHECK.
+    let entry = "\u{1F600}".repeat(64);
+    let quoted = format!("\"{entry}\"");
+    let mut json = format!("[{}]", vec![quoted; 64].join(","));
+    while json.len() <= MAX_PLUGIN_INVENTORY_SUB_CATEGORIES_JSON_BYTES {
+        json.push(' ');
+    }
+    assert!(json.len() > MAX_PLUGIN_INVENTORY_SUB_CATEGORIES_JSON_BYTES);
+    assert!(json.chars().count() <= 131_072);
+    database
+        .connection
+        .execute(
+            "UPDATE plugin_inventory_class SET sub_categories_json = ?1 WHERE artifact_id = ?2",
+            params![json, artifact_id],
+        )
+        .unwrap();
+    assert!(matches!(
+        database.plugin_inventory_class(&artifact_id, CLASS_KEY_A),
+        Err(StorageError::InvalidSchema)
+    ));
+}
+
+#[test]
+fn filename_only_artifact_with_class_rows_fails_closed() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = scanned_root(
+        PluginInventoryRootSourceKind::Vst3Standard,
+        "C:\\Synthetic\\VST3",
+        1,
+        10,
+    );
+    let artifact = vst3_artifact(0, "Synth", "Synth.vst3", 1, 100, vec![]);
+    commit_complete(&mut database, 0, vec![root], vec![artifact]);
+    let query = PluginInventoryQuery {
+        format: None,
+        presence: None,
+        page_size: 100,
+    };
+    let page = database.list_plugin_inventory(&query, None).unwrap();
+    let artifact_id = page.items[0].id.clone();
+    assert_eq!(page.items[0].class_count, 0);
+    database
+        .connection
+        .execute(
+            "INSERT INTO plugin_inventory_class
+             (id, artifact_id, format, class_key, display_name, vendor,
+              version, category, sub_categories_json, kind, metadata_source,
+              inventory_version, normalization_version)
+             VALUES ('tampered-class', ?1, 'vst3', ?2, NULL, NULL, NULL,
+                     'Audio Module Class', '[]', 'unknown', 'resources', 1, 1)",
+            params![artifact_id, CLASS_KEY_B],
+        )
+        .unwrap();
+    assert!(matches!(
+        database.list_plugin_inventory(&query, None),
+        Err(StorageError::InvalidSchema)
+    ));
+}

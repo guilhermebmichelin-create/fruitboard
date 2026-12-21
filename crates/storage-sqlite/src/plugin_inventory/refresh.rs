@@ -182,12 +182,13 @@ fn validate_timestamps(started_at_ms: i64, completed_at_ms: i64) -> Result<()> {
     Ok(())
 }
 
+fn normalized_root_path_key(path: &str) -> String {
+    path.trim_end_matches('\\').to_lowercase()
+}
+
 fn windows_path_covers(parent: &str, child: &str) -> bool {
-    fn normalize(path: &str) -> String {
-        path.trim_end_matches('\\').to_lowercase()
-    }
-    let parent = normalize(parent);
-    let child = normalize(child);
+    let parent = normalized_root_path_key(parent);
+    let child = normalized_root_path_key(child);
     if parent.is_empty() {
         return false;
     }
@@ -206,7 +207,10 @@ fn validate_root_observations(roots: &[PluginInventoryRootObservation]) -> Resul
     let mut scanned_paths: Vec<&str> = Vec::new();
     for root in roots {
         validate_device_local_root_path(&root.path)?;
-        if !seen_paths.insert((root.source_kind.as_str(), root.path.as_str())) {
+        if !seen_paths.insert((
+            root.source_kind.as_str(),
+            normalized_root_path_key(&root.path),
+        )) {
             return Err(StorageError::Conflict);
         }
         if root.source_kind.is_user_folder() && root.status == PluginInventoryRootStatus::Missing {
@@ -350,10 +354,11 @@ fn load_stored_roots(connection: &Connection) -> Result<Vec<StoredRoot>> {
     let mut statement = connection.prepare(
         "SELECT id, source_kind, path, directory_volume_serial, directory_file_id
          FROM plugin_inventory_root
-         ORDER BY rowid",
+         ORDER BY rowid
+         LIMIT ?1",
     )?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map([(MAX_PLUGIN_INVENTORY_ROOTS + 1) as i64], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
@@ -363,6 +368,9 @@ fn load_stored_roots(connection: &Connection) -> Result<Vec<StoredRoot>> {
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if rows.len() > MAX_PLUGIN_INVENTORY_ROOTS {
+        return Err(StorageError::InvalidSchema);
+    }
     let mut roots = Vec::with_capacity(rows.len());
     for (id, source_kind, path, volume, file_id) in rows {
         let source_kind = PluginInventoryRootSourceKind::parse(&source_kind)?;
