@@ -1,12 +1,21 @@
 # PP-3 slice 2 fixture gate: MIDI summaries
 
-Status: **Preregistered controls from the existing corpus; no new fixture
-generated or approved.** Parent [design](README.md). This PR adds no FLP
-bytes and approves no fixture. A separate fixture PR is required for any new
-file. All hashes, bytes, provenance, license and GUI expectations below are
-owned by the [manifest](../../../fixtures/parser-corpus/manifest.md) and the
-frozen expectation files; this plan only records their candidacy for slice 2.
-No expectation is rewritten here.
+Status: **RETIRED as preregistered on 2026-12-20 (owner decision, 22:25
+BRT).** No raw-MIDI fixture was created, sanitized or approved. The six
+requested slots below are retired and not reused; the existing corpus files
+remain unchanged controls only. Historical text is retained for traceability
+and authorizes no fixture work or implementation. Replacement scope:
+[PP-3 event-automation and plugin-configuration fixture gate](../event-automation-plugin-summaries/fixture-plan.md)
+and its [controlled fixture preregistration](../event-automation-plugin-summaries/controlled-fixture-preregistration.md).
+
+Historical status before retirement: **Preregistered controls from the
+existing corpus; no new fixture generated or approved.** Parent
+[design](README.md). This PR adds no FLP bytes and approves no fixture. A
+separate fixture PR is required for any new file. All hashes, bytes,
+provenance, license and GUI expectations below are owned by the
+[manifest](../../../fixtures/parser-corpus/manifest.md) and the frozen
+expectation files; this plan only records their candidacy for slice 2. No
+expectation is rewritten here.
 
 For the owner-created first-profile cases, see the [controlled fixture
 preregistration](controller-fixture-preregistration.md). Its six requested

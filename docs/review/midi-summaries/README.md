@@ -1,7 +1,21 @@
 # PP-3 slice 2 design: MIDI summaries
 
-Status: **Spec for review; no parser implementation and no new fixture
-approval.** This is PP-3 slice 2 of the owner-ordered list set by the
+Status: **RETIRED as preregistered on 2026-12-20 (owner decision, 22:25
+BRT).** No raw-MIDI fixture was created or approved, and no raw-MIDI parser or
+application field was implemented. The 2026-12-20 matching-build attempt and
+route research found 0 of 6 preregistered slots qualifying in FL Studio
+`26.2.2.5885`: FL Studio stores controller movements as Event Automation and
+MIDI Out settings as opaque plugin configuration, not as raw saved MIDI
+channel messages; SysEx had no native project-storage route, and the one raw
+`MIDI-EMPTY` candidate was blocked with an unresolved four-C5-note discrepancy.
+The historical spec below is retained for traceability only and authorizes no
+implementation, fixture or field. Its six slots are retired and not reused.
+Replacement scope:
+[PP-3 event-automation and plugin-configuration summaries](../event-automation-plugin-summaries/README.md).
+
+Historical status before retirement: **Spec for review; no parser
+implementation and no new fixture approval.** This is PP-3 slice 2 of the
+owner-ordered list set by the
 2026-12-16 11:47 BRT voice call, recorded in the pending owner-decision
 update of PR #545 (unmerged; `docs/review/owner-decisions-20261216.md`
 PP-3). That decision is not yet in
