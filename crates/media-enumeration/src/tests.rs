@@ -1,8 +1,8 @@
 use super::*;
 use fs_enum::{
-    CancellationToken, DirectoryCursor, DirectoryEntry, EntryKind, FileMetadata, FilesystemPort,
-    FilesystemQualification, IdentityQualification, NoProgress, PortError, QualifiedIdentity,
-    RootMetadata,
+    CancellationToken, DirectoryCaseSensitivity, DirectoryCursor, DirectoryEntry, EntryKind,
+    FileMetadata, FilesystemPort, FilesystemQualification, IdentityQualification, NoProgress,
+    PortError, QualifiedIdentity, RootMetadata,
 };
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -32,6 +32,8 @@ struct FakeState {
     root_results: VecDeque<Result<RootMetadata, PortError>>,
     directories: BTreeMap<String, Vec<Result<DirectoryEntry, PortError>>>,
     metadata: BTreeMap<String, Result<FileMetadata, PortError>>,
+    open_directory_errors: BTreeMap<String, PortError>,
+    case_sensitivity: BTreeMap<String, DirectoryCaseSensitivity>,
     next_directory_id: u128,
     cancel_on_metadata: Option<(String, CancellationToken)>,
 }
@@ -97,6 +99,8 @@ impl FakePort {
                 root_results: VecDeque::new(),
                 directories,
                 metadata,
+                open_directory_errors: BTreeMap::new(),
+                case_sensitivity: BTreeMap::new(),
                 next_directory_id: 10,
                 cancel_on_metadata: None,
             })),
@@ -156,6 +160,20 @@ impl FakePort {
         self.state.borrow_mut().cancel_on_metadata = Some((path.to_owned(), token));
     }
 
+    fn set_case_sensitivity(&self, path: &str, sensitivity: DirectoryCaseSensitivity) {
+        self.state
+            .borrow_mut()
+            .case_sensitivity
+            .insert(path.to_owned(), sensitivity);
+    }
+
+    fn fail_open_directory(&self, path: &str, error: PortError) {
+        self.state
+            .borrow_mut()
+            .open_directory_errors
+            .insert(path.to_owned(), error);
+    }
+
     fn queue_root_result(&self, result: Result<RootMetadata, PortError>) {
         self.state.borrow_mut().root_results.push_back(result);
     }
@@ -205,6 +223,9 @@ impl DirectoryCursor for FakeCursor {
         let name = entry.name.to_string_lossy().into_owned();
         let key = join(&self.current, &name);
         let state = self.port.state.borrow();
+        if let Some(error) = state.open_directory_errors.get(&key).copied() {
+            return Err(error);
+        }
         let metadata = state
             .metadata
             .get(&key)
@@ -218,11 +239,16 @@ impl DirectoryCursor for FakeCursor {
             .get(&key)
             .cloned()
             .ok_or(PortError::NotFound)?;
+        let case_sensitivity = state
+            .case_sensitivity
+            .get(&key)
+            .copied()
+            .unwrap_or_default();
         drop(state);
         self.port.counters.borrow_mut().open_directory += 1;
         Ok(fs_enum::OpenedDirectory {
             metadata,
-            case_sensitivity: fs_enum::DirectoryCaseSensitivity::Insensitive,
+            case_sensitivity,
             cursor: Box::new(FakeCursor {
                 port: self.port.clone(),
                 current: key,
@@ -258,10 +284,11 @@ impl FilesystemPort for FakePort {
             .get(".")
             .cloned()
             .ok_or(PortError::NotFound)?;
+        let case_sensitivity = state.case_sensitivity.get(".").copied().unwrap_or_default();
         drop(state);
         Ok(fs_enum::OpenedDirectory {
             metadata: root_metadata,
-            case_sensitivity: fs_enum::DirectoryCaseSensitivity::Insensitive,
+            case_sensitivity,
             cursor: Box::new(FakeCursor {
                 port: self.clone(),
                 current: ".".to_owned(),
@@ -885,6 +912,34 @@ fn filename_bounds_and_adr_007_forbidden_forms_fail_closed() {
         validate_display_filename("a\n.wav"),
         Err(LocatorError::ControlOrBidi)
     );
+    for (value, expected) in [
+        ("", LocatorError::Empty),
+        ("sub\\bounce.wav", LocatorError::AbsoluteOrSeparator),
+        ("sub/bounce.wav", LocatorError::AbsoluteOrSeparator),
+        (r"\bounce.wav", LocatorError::AbsoluteOrSeparator),
+        ("/bounce.wav", LocatorError::AbsoluteOrSeparator),
+        (
+            r"\\server\share\bounce.wav",
+            LocatorError::AbsoluteOrSeparator,
+        ),
+        ("CON.wav", LocatorError::ReservedName),
+        ("X~1.wav", LocatorError::ShortNameAlias),
+        ("x.ogg", LocatorError::UnsupportedExtension),
+        ("x.wav:stream", LocatorError::DriveOrAlternateStream),
+    ] {
+        assert_eq!(
+            validate_display_filename(value),
+            Err(expected),
+            "unexpected display result for {value:?}"
+        );
+    }
+    let max_units_name = format!("{}.wav", "a".repeat(MAX_DISPLAY_FILENAME_UTF16 - 4));
+    assert!(validate_display_filename(&max_units_name).is_ok());
+    let too_many_units = format!("{}.wav", "a".repeat(MAX_DISPLAY_FILENAME_UTF16 - 3));
+    assert_eq!(
+        validate_display_filename(&too_many_units),
+        Err(LocatorError::TooLong)
+    );
     let long_name = format!("{}.wav", "a".repeat(MAX_DISPLAY_FILENAME_BYTES));
     assert_eq!(
         validate_display_filename(&long_name),
@@ -894,17 +949,20 @@ fn filename_bounds_and_adr_007_forbidden_forms_fail_closed() {
 
 #[test]
 fn overlong_filenames_are_excluded_with_a_bounded_label() {
+    let max_name = format!("{}.wav", "a".repeat(MAX_DISPLAY_FILENAME_UTF16 - 4));
     let long_name = format!("{}.wav", "a".repeat(MAX_DISPLAY_FILENAME_BYTES + 100));
     let mut port = FakePort::new();
-    port.add_directory(".", vec![entry(&long_name)]);
-    port.add_file_in(".", &long_name, Ok(file_metadata(1, 10)));
+    port.add_directory(".", vec![entry(&max_name), entry(&long_name)]);
+    port.add_file_in(".", &max_name, Ok(file_metadata(1, 10)));
+    port.add_file_in(".", &long_name, Ok(file_metadata(2, 10)));
     let result = enumerate(
         &mut port,
         &ExportEnumerationLimits::default(),
         &NeverCancelled,
     );
     assert!(result.is_authoritative());
-    assert!(result.candidates().is_empty());
+    assert_eq!(result.candidates().len(), 1);
+    assert_eq!(result.candidates()[0].display_filename(), max_name);
     assert_eq!(result.exclusions().len(), 1);
     assert_eq!(
         result.exclusions()[0].reason(),
@@ -912,4 +970,566 @@ fn overlong_filenames_are_excluded_with_a_bounded_label() {
     );
     assert!(result.exclusions()[0].label().len() <= MAX_DISPLAY_FILENAME_BYTES);
     assert!(result.exclusions()[0].label().encode_utf16().count() <= MAX_DISPLAY_FILENAME_UTF16);
+}
+
+#[test]
+fn unsupported_audio_extensions_are_excluded_and_unrelated_files_ignored() {
+    let unsupported = [
+        "wave", "aac", "ogg", "oga", "opus", "m4a", "mp4", "wma", "aif", "aiff",
+    ];
+    let unsupported_names: Vec<String> = unsupported
+        .iter()
+        .enumerate()
+        .map(|(index, extension)| {
+            if index % 2 == 0 {
+                format!("u{index:02}.{}", extension.to_uppercase())
+            } else {
+                format!("u{index:02}.{extension}")
+            }
+        })
+        .collect();
+    let supported_names = ["mix.WAV", "song.Mp3", "master.FLAC", "take.1.WAV"];
+    let ignored_names = [
+        "notes.txt",
+        "project.flp",
+        "archive.wav.bak",
+        "take.mp3.tmp",
+        "noext",
+        ".wav",
+        "cover.m4b",
+    ];
+    let mut port = FakePort::new();
+    let mut root_entries: Vec<Result<DirectoryEntry, PortError>> = Vec::new();
+    for name in unsupported_names
+        .iter()
+        .map(String::as_str)
+        .chain(supported_names.iter().copied())
+        .chain(ignored_names.iter().copied())
+    {
+        root_entries.push(entry(name));
+    }
+    port.add_directory(".", root_entries);
+    for (index, name) in unsupported_names.iter().enumerate() {
+        port.add_file_in(".", name, Ok(file_metadata(index as u128 + 1, 10)));
+    }
+    for (index, name) in supported_names.iter().enumerate() {
+        port.add_file_in(".", name, Ok(file_metadata(index as u128 + 100, 20)));
+    }
+    for (index, name) in ignored_names.iter().enumerate() {
+        port.add_file_in(".", name, Ok(file_metadata(index as u128 + 200, 30)));
+    }
+
+    let counters = port.counters();
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| (candidate.display_filename(), candidate.format()))
+        .collect();
+    assert_eq!(
+        candidates,
+        vec![
+            ("mix.WAV", AudioExportFormat::Wav),
+            ("song.Mp3", AudioExportFormat::Mp3),
+            ("master.FLAC", AudioExportFormat::Flac),
+            ("take.1.WAV", AudioExportFormat::Wav),
+        ]
+    );
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(exclusions.len(), unsupported_names.len());
+    for (exclusion, expected_label) in exclusions.iter().zip(&unsupported_names) {
+        assert_eq!(exclusion.0, expected_label);
+        assert_eq!(exclusion.1, ExportExclusionReason::UnsupportedFormat);
+    }
+    for ignored in ignored_names {
+        assert!(
+            !exclusions.iter().any(|(label, _)| *label == ignored),
+            "unrelated file {ignored} must not be recorded as an exclusion"
+        );
+    }
+    assert_eq!(counters.borrow().content_reads, 0);
+}
+
+#[test]
+fn locator_forbidden_filenames_are_excluded_without_blocking_readable_siblings() {
+    let forbidden = [
+        ("CON.wav", LocatorError::ReservedName),
+        ("X~1.wav", LocatorError::ShortNameAlias),
+        ("a\u{202e}.wav", LocatorError::ControlOrBidi),
+        ("%FLStudioData%.wav", LocatorError::Placeholder),
+        ("$HOME.wav", LocatorError::Placeholder),
+        ("COM1.MP3", LocatorError::ReservedName),
+    ];
+    for (name, expected) in forbidden {
+        assert_eq!(validate_relative_locator(name), Err(expected));
+    }
+    let mut port = FakePort::new();
+    port.add_directory(
+        ".",
+        vec![
+            entry("CON.wav"),
+            entry("good.wav"),
+            entry("X~1.wav"),
+            entry("a\u{202e}.wav"),
+            entry("%FLStudioData%.wav"),
+            entry("$HOME.wav"),
+            entry("COM1.MP3"),
+            entry("clean.FLAC"),
+        ],
+    );
+    for (index, (name, _)) in forbidden.iter().enumerate() {
+        port.add_file_in(".", name, Ok(file_metadata(index as u128 + 1, 10)));
+    }
+    port.add_file_in(".", "good.wav", Ok(file_metadata(100, 10)));
+    port.add_file_in(".", "clean.FLAC", Ok(file_metadata(101, 10)));
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.display_filename())
+        .collect();
+    assert_eq!(candidates, vec!["good.wav", "clean.FLAC"]);
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("CON.wav", ExportExclusionReason::InvalidLocator),
+            ("X~1.wav", ExportExclusionReason::InvalidLocator),
+            ("a\u{fffd}.wav", ExportExclusionReason::InvalidLocator),
+            ("%FLStudioData%.wav", ExportExclusionReason::InvalidLocator),
+            ("$HOME.wav", ExportExclusionReason::InvalidLocator),
+            ("COM1.MP3", ExportExclusionReason::InvalidLocator),
+        ]
+    );
+}
+
+#[test]
+fn exclusion_labels_replace_bidi_format_characters_with_safe_text() {
+    let unsupported_bidi = "song\u{202e}.OGG";
+    let supported_bidi = "loop\u{200d}.wav";
+    let mut port = FakePort::new();
+    port.add_directory(
+        ".",
+        vec![
+            entry(unsupported_bidi),
+            entry(supported_bidi),
+            entry("clean.wav"),
+        ],
+    );
+    port.add_file_in(".", unsupported_bidi, Ok(file_metadata(1, 10)));
+    port.add_file_in(".", supported_bidi, Ok(file_metadata(2, 10)));
+    port.add_file_in(".", "clean.wav", Ok(file_metadata(3, 10)));
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.display_filename())
+        .collect();
+    assert_eq!(candidates, vec!["clean.wav"]);
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("song\u{fffd}.OGG", ExportExclusionReason::UnsupportedFormat),
+            ("loop\u{fffd}.wav", ExportExclusionReason::InvalidLocator),
+        ]
+    );
+}
+
+#[test]
+fn zero_link_count_is_reported_as_unreported_ambiguous_metadata() {
+    let mut port = FakePort::new();
+    port.add_directory(".", vec![entry("zero.wav")]);
+    let mut metadata = file_metadata(1, 10);
+    metadata.hardlink_count = Some(0);
+    port.add_file_in(".", "zero.wav", Ok(metadata));
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    assert_eq!(result.candidates().len(), 1);
+    let candidate = &result.candidates()[0];
+    assert_eq!(candidate.hardlink_count(), None);
+    assert_eq!(candidate.hardlink_state(), HardlinkState::Ambiguous);
+    assert!(
+        !candidate
+            .hardlink_state()
+            .content_reads_allowed_by_hardlink_policy()
+    );
+    assert!(!candidate.content_read_eligible());
+}
+
+#[test]
+fn duplicate_locator_keys_fail_closed_for_exact_case_and_unicode_aliases() {
+    for (label, names) in [
+        ("exact duplicate", vec!["dup.wav", "dup.wav"]),
+        ("case-insensitive alias", vec!["Same.wav", "same.WAV"]),
+        (
+            "unicode canonical alias",
+            vec!["caf\u{e9}.wav", "cafe\u{301}.wav"],
+        ),
+        ("unsupported duplicate", vec!["dup.ogg", "dup.ogg"]),
+    ] {
+        let mut port = FakePort::new();
+        port.add_directory(".", names.iter().map(|name| entry(name)).collect());
+        for (index, name) in names.iter().enumerate() {
+            port.add_file_in(".", name, Ok(file_metadata(index as u128 + 1, 10)));
+        }
+        let result = enumerate(
+            &mut port,
+            &ExportEnumerationLimits::default(),
+            &NeverCancelled,
+        );
+        assert_eq!(
+            result.outcome(),
+            ExportEnumerationOutcome::Invalid,
+            "{label}"
+        );
+        assert!(!result.is_authoritative(), "{label}");
+        assert!(result.candidates().is_empty(), "{label}");
+        assert!(result.exclusions().is_empty(), "{label}");
+    }
+}
+
+#[test]
+fn case_sensitive_directories_and_separate_folders_are_not_duplicates() {
+    let mut port = FakePort::new();
+    port.set_case_sensitivity(".", DirectoryCaseSensitivity::Sensitive);
+    port.add_directory(
+        ".",
+        vec![entry("Foo.wav"), entry("foo.wav"), entry("a"), entry("b")],
+    );
+    port.add_file_in(".", "Foo.wav", Ok(file_metadata(1, 10)));
+    port.add_file_in(".", "foo.wav", Ok(file_metadata(2, 10)));
+    port.add_directory("a", vec![entry("song.wav")]);
+    port.add_file_in("a", "song.wav", Ok(file_metadata(3, 10)));
+    port.add_directory("b", vec![entry("song.wav")]);
+    port.add_file_in("b", "song.wav", Ok(file_metadata(4, 10)));
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let mut labels: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.display_filename())
+        .collect();
+    labels.sort();
+    assert_eq!(labels, vec!["Foo.wav", "foo.wav", "song.wav", "song.wav"]);
+    let mut locators: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.locator().as_str())
+        .collect();
+    locators.sort();
+    assert_eq!(
+        locators,
+        vec!["Foo.wav", "a\\song.wav", "b\\song.wav", "foo.wav"]
+    );
+    let mut keys: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.locator_key_v1())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    assert_eq!(keys.len(), 4);
+    assert!(keys.contains(&"v1:s:Foo.wav"));
+    assert!(keys.contains(&"v1:s:foo.wav"));
+}
+
+#[test]
+fn results_preserve_deterministic_traversal_order_across_files_and_directories() {
+    let mut port = FakePort::new();
+    port.add_directory(
+        ".",
+        vec![
+            entry("z.wav"),
+            entry("skip.ogg"),
+            entry("a.mp3"),
+            entry("sub"),
+            entry("m.flac"),
+        ],
+    );
+    port.add_file_in(".", "z.wav", Ok(file_metadata(1, 10)));
+    port.add_file_in(".", "skip.ogg", Ok(file_metadata(2, 10)));
+    port.add_file_in(".", "a.mp3", Ok(file_metadata(3, 10)));
+    port.add_file_in(".", "m.flac", Ok(file_metadata(4, 10)));
+    port.add_directory("sub", vec![entry("inner.wav"), entry("inner.ogg")]);
+    port.add_file_in("sub", "inner.wav", Ok(file_metadata(5, 10)));
+    port.add_file_in("sub", "inner.ogg", Ok(file_metadata(6, 10)));
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    assert_eq!(result.directories_visited(), 2);
+    assert_eq!(result.entries_examined(), 7);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| {
+            (
+                candidate.display_filename(),
+                candidate.locator().as_str(),
+                candidate.format(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        candidates,
+        vec![
+            ("z.wav", "z.wav", AudioExportFormat::Wav),
+            ("a.mp3", "a.mp3", AudioExportFormat::Mp3),
+            ("m.flac", "m.flac", AudioExportFormat::Flac),
+            ("inner.wav", "sub\\inner.wav", AudioExportFormat::Wav),
+        ]
+    );
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("skip.ogg", ExportExclusionReason::UnsupportedFormat),
+            ("inner.ogg", ExportExclusionReason::UnsupportedFormat),
+        ]
+    );
+}
+
+#[test]
+fn unreadable_entries_are_isolated_and_discarded_without_hiding_sibling_work() {
+    // A denied metadata read in the root still lets later siblings and nested
+    // directories be examined, then discards everything because the run is not
+    // authoritative.
+    {
+        let mut port = FakePort::new();
+        port.add_directory(
+            ".",
+            vec![
+                entry("a.wav"),
+                entry("locked.wav"),
+                entry("b.wav"),
+                entry("sub"),
+            ],
+        );
+        port.add_file_in(".", "a.wav", Ok(file_metadata(1, 10)));
+        port.add_file_in(".", "locked.wav", Err(PortError::AccessDenied));
+        port.add_file_in(".", "b.wav", Ok(file_metadata(2, 10)));
+        port.add_directory("sub", vec![entry("inner.wav")]);
+        port.add_file_in("sub", "inner.wav", Ok(file_metadata(3, 10)));
+        let counters = port.counters();
+        let result = enumerate(
+            &mut port,
+            &ExportEnumerationLimits::default(),
+            &NeverCancelled,
+        );
+        assert_eq!(result.outcome(), ExportEnumerationOutcome::Denied);
+        assert!(!result.is_authoritative());
+        assert!(result.candidates().is_empty());
+        assert!(result.exclusions().is_empty());
+        assert_eq!(result.directories_visited(), 0);
+        assert_eq!(result.entries_examined(), 0);
+        let counters = counters.borrow();
+        assert_eq!(counters.content_reads, 0);
+        assert_eq!(counters.inspect_root, 2, "initial and final root check");
+        assert_eq!(counters.open_root, 1);
+        assert_eq!(counters.open_directory, 1);
+        assert_eq!(counters.read_metadata, 5);
+    }
+    // Every unreadable metadata variant maps to the fixed outcome while the
+    // following sibling is still read.
+    for (error, expected) in [
+        (PortError::AccessDenied, ExportEnumerationOutcome::Denied),
+        (PortError::NotFound, ExportEnumerationOutcome::Partial),
+        (PortError::Other, ExportEnumerationOutcome::Partial),
+        (PortError::Unsupported, ExportEnumerationOutcome::Partial),
+        (PortError::Changed, ExportEnumerationOutcome::Partial),
+    ] {
+        let mut port = FakePort::new();
+        port.add_directory(".", vec![entry("broken.wav"), entry("ok.wav")]);
+        port.add_file_in(".", "broken.wav", Err(error));
+        port.add_file_in(".", "ok.wav", Ok(file_metadata(1, 10)));
+        let counters = port.counters();
+        let result = enumerate(
+            &mut port,
+            &ExportEnumerationLimits::default(),
+            &NeverCancelled,
+        );
+        assert_eq!(result.outcome(), expected, "{error:?}");
+        assert!(!result.is_authoritative(), "{error:?}");
+        assert!(result.candidates().is_empty(), "{error:?}");
+        assert!(result.exclusions().is_empty(), "{error:?}");
+        assert_eq!(counters.borrow().read_metadata, 2, "{error:?}");
+    }
+    // A directory that fails to open is isolated from readable siblings and
+    // never traverses its hidden subtree.
+    for (error, expected) in [
+        (PortError::AccessDenied, ExportEnumerationOutcome::Denied),
+        (PortError::NotFound, ExportEnumerationOutcome::Partial),
+        (PortError::Other, ExportEnumerationOutcome::Partial),
+        (PortError::ReparsePoint, ExportEnumerationOutcome::Partial),
+    ] {
+        let mut port = FakePort::new();
+        port.add_directory(
+            ".",
+            vec![entry("blocked"), entry("okdir"), entry("root.wav")],
+        );
+        port.add_directory("blocked", vec![entry("hidden.wav")]);
+        port.add_file_in("blocked", "hidden.wav", Ok(file_metadata(1, 10)));
+        port.fail_open_directory("blocked", error);
+        port.add_directory("okdir", vec![entry("ok.wav")]);
+        port.add_file_in("okdir", "ok.wav", Ok(file_metadata(2, 10)));
+        port.add_file_in(".", "root.wav", Ok(file_metadata(3, 10)));
+        let counters = port.counters();
+        let result = enumerate(
+            &mut port,
+            &ExportEnumerationLimits::default(),
+            &NeverCancelled,
+        );
+        assert_eq!(result.outcome(), expected, "{error:?}");
+        assert!(!result.is_authoritative(), "{error:?}");
+        assert!(result.candidates().is_empty(), "{error:?}");
+        assert!(result.exclusions().is_empty(), "{error:?}");
+        let counters = counters.borrow();
+        assert_eq!(counters.content_reads, 0, "{error:?}");
+        assert_eq!(counters.open_directory, 1, "{error:?}");
+        assert_eq!(counters.read_metadata, 4, "{error:?}");
+    }
+    // A cursor failure stops the current listing after already queued sibling
+    // directories, which are still traversed before the run fails closed.
+    {
+        let mut port = FakePort::new();
+        port.add_directory(
+            ".",
+            vec![
+                entry("before.wav"),
+                entry("sub"),
+                Err(PortError::AccessDenied),
+                entry("after.wav"),
+            ],
+        );
+        port.add_file_in(".", "before.wav", Ok(file_metadata(1, 10)));
+        port.add_directory("sub", vec![entry("inner.wav")]);
+        port.add_file_in("sub", "inner.wav", Ok(file_metadata(2, 10)));
+        let counters = port.counters();
+        let result = enumerate(
+            &mut port,
+            &ExportEnumerationLimits::default(),
+            &NeverCancelled,
+        );
+        assert_eq!(result.outcome(), ExportEnumerationOutcome::Denied);
+        assert!(!result.is_authoritative());
+        assert!(result.candidates().is_empty());
+        assert!(result.exclusions().is_empty());
+        let counters = counters.borrow();
+        assert_eq!(counters.content_reads, 0);
+        assert_eq!(counters.open_directory, 1);
+        assert_eq!(counters.read_metadata, 3);
+    }
+}
+
+#[test]
+fn candidate_limit_counts_excluded_audio_family_observations_at_the_boundary() {
+    fn fixture() -> FakePort {
+        let port = FakePort::new();
+        port.add_directory(
+            ".",
+            vec![entry("edge.wav"), entry("big.wav"), entry("blocked.ogg")],
+        );
+        port.add_file_in(".", "edge.wav", Ok(file_metadata(1, 50)));
+        port.add_file_in(".", "big.wav", Ok(file_metadata(2, 51)));
+        port.add_file_in(".", "blocked.ogg", Ok(file_metadata(3, 10)));
+        port
+    }
+    let mut exact = fixture();
+    let result = enumerate(
+        &mut exact,
+        &ExportEnumerationLimits {
+            max_candidates: 3,
+            max_candidate_bytes: 50,
+            ..ExportEnumerationLimits::default()
+        },
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.display_filename())
+        .collect();
+    assert_eq!(candidates, vec!["edge.wav"]);
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("big.wav", ExportExclusionReason::Oversized),
+            ("blocked.ogg", ExportExclusionReason::UnsupportedFormat),
+        ]
+    );
+
+    let mut over = fixture();
+    let result = enumerate(
+        &mut over,
+        &ExportEnumerationLimits {
+            max_candidates: 2,
+            max_candidate_bytes: 50,
+            ..ExportEnumerationLimits::default()
+        },
+        &NeverCancelled,
+    );
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::ResourceLimit);
+    assert!(!result.is_authoritative());
+    assert!(result.candidates().is_empty());
+    assert!(result.exclusions().is_empty());
 }

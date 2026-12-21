@@ -477,6 +477,9 @@ fn classify_observation(
         });
         return;
     };
+    // The Windows port already maps zero links to an unreported count; a
+    // custom port's zero is normalized the same way so an authoritative
+    // candidate never carries a link count storage rejects as invalid.
     candidates.push(ExportCandidate {
         display_filename: locator.filename().to_owned(),
         locator,
@@ -488,7 +491,7 @@ fn classify_observation(
             volume_serial: identity.volume_serial.to_string(),
             file_id: identity.file_id.to_string(),
         },
-        hardlink_count: observation.hardlink_count,
+        hardlink_count: observation.hardlink_count.filter(|count| *count > 0),
     });
 }
 
@@ -505,6 +508,13 @@ pub fn validate_locator_key_v1(value: &str) -> bool {
 fn bounded_label(value: &str) -> String {
     let mut out = String::new();
     for character in value.chars() {
+        // Exclusion labels are UI text too: replace control/bidi format
+        // characters instead of shipping them to a later display surface.
+        let character = if path::unsafe_control(character) {
+            '\u{fffd}'
+        } else {
+            character
+        };
         if out.len() + character.len_utf8() > MAX_DISPLAY_FILENAME_BYTES {
             break;
         }
