@@ -8,7 +8,7 @@ pub(crate) struct AuthorizedInput {
     _directories: Vec<File>,
 }
 
-fn normal_absolute(path: &Path) -> bool {
+pub(crate) fn normal_absolute(path: &Path) -> bool {
     path.is_absolute()
         && path.components().all(|component| match component {
             Component::ParentDir => false,

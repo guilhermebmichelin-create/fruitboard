@@ -5,9 +5,11 @@
 //! and current file/root revisions before using or persisting them.
 
 use crate::ExpectedFingerprint;
+use crate::authorized_input::normal_absolute;
+use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -113,7 +115,7 @@ impl ParserSupervisor {
     }
 
     pub fn new(executable: PathBuf, limits: SupervisorLimits) -> Result<Self, SupervisorError> {
-        if !absolute_without_parent(&executable)
+        if !normal_absolute(&executable)
             || limits.request_timeout.is_zero()
             || limits.request_timeout > Duration::from_secs(60)
             || limits.max_requests_per_process == 0
@@ -270,20 +272,29 @@ impl ParserSupervisor {
 
     /// Terminate and reap the owned process and release its pipe worker.
     /// Failure retains the non-reusable handle, so no replacement is started
-    /// while the prior process cannot be confirmed stopped.
+    /// while the prior process cannot be confirmed stopped. A process that
+    /// already exited on its own is confirmed with `try_wait` before reaping,
+    /// because platforms that reject `kill` after reaping must still retire it.
     pub fn shutdown(&mut self) -> Result<(), SupervisorError> {
         let Some(running) = &mut self.running else {
             return Ok(());
         };
         running.reusable = false;
-        running
-            .child
-            .kill()
-            .map_err(|_| SupervisorError::ShutdownFailed)?;
-        running
-            .child
-            .wait()
-            .map_err(|_| SupervisorError::ShutdownFailed)?;
+        let already_exited = matches!(running.child.try_wait(), Ok(Some(_)));
+        if !already_exited {
+            if running.child.kill().is_err() {
+                // The child may have exited between try_wait and kill. Only
+                // treat it as stopped when try_wait confirms that state.
+                if !matches!(running.child.try_wait(), Ok(Some(_))) {
+                    return Err(SupervisorError::ShutdownFailed);
+                }
+            } else {
+                running
+                    .child
+                    .wait()
+                    .map_err(|_| SupervisorError::ShutdownFailed)?;
+            }
+        }
         let RunningProcess {
             requests,
             replies,
@@ -302,10 +313,6 @@ impl Drop for ParserSupervisor {
     }
 }
 
-fn absolute_without_parent(path: &Path) -> bool {
-    path.is_absolute() && !path.components().any(|part| part == Component::ParentDir)
-}
-
 fn encode_request(request: ParserRequest, id: &str) -> Result<Vec<u8>, SupervisorError> {
     let mut value = json!({"protocolVersion":crate::PROTOCOL_VERSION,"schemaVersion":crate::SCHEMA_VERSION,"id":id});
     match request {
@@ -315,11 +322,11 @@ fn encode_request(request: ParserRequest, id: &str) -> Result<Vec<u8>, Superviso
             if request.allowed_roots.len() > MAX_ALLOWED_ROOTS {
                 return Err(SupervisorError::RequestLimit);
             }
-            if !absolute_without_parent(&request.path)
+            if !normal_absolute(&request.path)
                 || request
                     .allowed_roots
                     .iter()
-                    .any(|root| !absolute_without_parent(root))
+                    .any(|root| !normal_absolute(root))
             {
                 return Err(SupervisorError::InvalidRequest);
             }
@@ -376,11 +383,17 @@ fn read_response(reader: &mut impl BufRead) -> Result<Vec<u8>, SupervisorError> 
             response.pop();
             return Ok(response);
         }
+        // A line still waiting for its newline cannot use the newline slot.
+        // Once the payload bound is exceeded, fail immediately instead of
+        // blocking for more bytes or misreporting the timeout.
+        if response.len() > MAX_RESPONSE_BYTES {
+            return Err(SupervisorError::ResponseLimit);
+        }
     }
 }
 
 fn decode_reply(bytes: &[u8], id: &str) -> Result<ProtocolReply, SupervisorError> {
-    let value: Value =
+    let UniqueValue(value) =
         serde_json::from_slice(bytes).map_err(|_| SupervisorError::InvalidProtocol)?;
     let object = value.as_object().ok_or(SupervisorError::InvalidProtocol)?;
     if value["protocolVersion"].as_u64() != Some(crate::PROTOCOL_VERSION)
@@ -410,6 +423,69 @@ fn decode_reply(bytes: &[u8], id: &str) -> Result<ProtocolReply, SupervisorError
         Ok(ProtocolReply::Rejected {
             code: code.to_owned(),
         })
+    }
+}
+
+/// Reject duplicate JSON keys instead of letting serde_json's ordinary Value
+/// decoder silently keep the last one and hide an ambiguous protocol envelope.
+struct UniqueValue(Value);
+
+impl<'de> Deserialize<'de> for UniqueValue {
+    fn deserialize<D: Deserializer<'de>>(decoder: D) -> std::result::Result<Self, D::Error> {
+        decoder.deserialize_any(UniqueVisitor).map(Self)
+    }
+}
+
+struct UniqueVisitor;
+
+impl<'de> Visitor<'de> for UniqueVisitor {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("protocol JSON with unique object keys")
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> std::result::Result<Value, M::Error> {
+        let mut object = serde_json::Map::new();
+        while let Some(key) = map.next_key::<String>()? {
+            if object.contains_key(&key) {
+                return Err(Error::custom("duplicate protocol key"));
+            }
+            object.insert(key, map.next_value::<UniqueValue>()?.0);
+        }
+        Ok(Value::Object(object))
+    }
+
+    fn visit_seq<S: SeqAccess<'de>>(self, mut seq: S) -> std::result::Result<Value, S::Error> {
+        let mut items = Vec::new();
+        while let Some(UniqueValue(item)) = seq.next_element()? {
+            items.push(item);
+        }
+        Ok(Value::Array(items))
+    }
+
+    fn visit_unit<E>(self) -> std::result::Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_bool<E>(self, value: bool) -> std::result::Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_str<E>(self, value: &str) -> std::result::Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_i64<E>(self, value: i64) -> std::result::Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_u64<E>(self, value: u64) -> std::result::Result<Value, E> {
+        Ok(value.into())
+    }
+
+    fn visit_f64<E>(self, value: f64) -> std::result::Result<Value, E> {
+        Ok(value.into())
     }
 }
 
