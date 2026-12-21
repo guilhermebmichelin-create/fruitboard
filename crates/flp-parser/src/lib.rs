@@ -1049,7 +1049,14 @@ fn parse_inner(
                     return failed("INVALID_SAMPLE_REFERENCE");
                 }
             }
-            255 if diagnostics.len() < MAX_DIAGNOSTICS => {
+            // One diagnostic per code, like `warn`: a record repeated to
+            // the event cap must not crowd real fields out of the bounded
+            // transport response.
+            255 if diagnostics.len() < MAX_DIAGNOSTICS
+                && !diagnostics
+                    .iter()
+                    .any(|entry| entry["code"] == "UNSUPPORTED_EVENT") =>
+            {
                 diagnostics.push(json!({"code":"UNSUPPORTED_EVENT","eventId":255}));
             }
             // Generic walker: every other event id is skipped by its checked
@@ -1134,6 +1141,15 @@ fn parse_inner(
         &channels,
     ) {
         Ok(value) => value,
+        // Fail-soft like every other field: a data-level playlist defect
+        // (currently only position overflow) refuses just this field on
+        // unverified builds instead of discarding the whole file. Framing
+        // errors above still fail typed, and verified builds keep the
+        // whole-file failure.
+        Err(code) if soft => {
+            warn(&mut diagnostics, code);
+            (field("unsupported", Value::Null, Some(code)), None)
+        }
         Err(code) => return failed(code),
     };
     let samples = channels
