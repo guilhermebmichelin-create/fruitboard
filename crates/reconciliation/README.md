@@ -44,13 +44,15 @@ Run `cargo test -p fruitboard-reconciliation --locked` and
 `cargo clippy -p fruitboard-reconciliation --all-targets --locked -- -D warnings`.
 The portable CI job runs both, and workspace Windows tests include the crate.
 
-Seventeen deterministic tests cover unchanged-tree idempotence and order,
-add/modify, rename/replacement, identity availability transitions, all
-incomplete outcomes including cancellation and offline roots, missing/restored
-paths, restoration with replacement, hardlink alias survival, ambiguous alias
-churn, identity fallback, historical ID reuse, invalid/duplicate paths, and
-record/path-byte boundaries. Fixtures are in-memory metadata; no FLP files or
-private folders are used. This is core evidence only, not installed-app, actual
-filesystem enumeration, crash recovery or benchmark evidence. #36 and #41
-were closed on Phase 2 acceptance (2026-09-14); remaining acceptance gaps are
-tracked in the Phase 2 integration index.
+Twenty-six deterministic tests cover unchanged-tree idempotence and order,
+add/modify, multiple renames, cross-volume identity, and rename guards,
+identity availability transitions, all incomplete outcomes including
+cancellation and offline roots and error precedence, missing/restored cycles
+with combined facts, restoration with replacement, hardlink alias survival,
+ambiguous alias churn, identity fallback, historical ID reuse, invalid and
+conflicting duplicate paths on both input sides, overlapping inputs, and exact
+record/path/aggregate-byte boundaries. Fixtures are in-memory metadata; no FLP
+files or private folders are used. This is core evidence only, not
+installed-app, actual filesystem enumeration, crash recovery or benchmark
+evidence. #36 and #41 were closed on Phase 2 acceptance (2026-09-14); remaining
+acceptance gaps are tracked in the Phase 2 integration index.
