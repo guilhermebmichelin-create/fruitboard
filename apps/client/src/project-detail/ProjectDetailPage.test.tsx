@@ -725,6 +725,7 @@ describe("ProjectDetailPage", () => {
       "status",
     )[0]!;
     await user.click(button);
+    expect(button).toHaveProperty("disabled", false);
     expect(document.activeElement).toBe(button);
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(status.textContent).toBe("opening...");
