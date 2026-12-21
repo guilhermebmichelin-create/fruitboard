@@ -839,7 +839,7 @@ describe("ProjectDetailPage", () => {
           },
           undefined,
           "111",
-        ) as ProjectDetails,
+        ),
       ),
     );
     expect(await screen.findByText(/111 BPM/)).toBeTruthy();
@@ -875,7 +875,7 @@ describe("ProjectDetailPage", () => {
           },
           undefined,
           "222",
-        ) as ProjectDetails,
+        ),
       ),
     );
     expect(await screen.findByText(/222 BPM/)).toBeTruthy();
