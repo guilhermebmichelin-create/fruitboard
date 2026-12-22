@@ -1,11 +1,13 @@
 //! Per-clip automation details for the qualified 26.1.0.5530 layout.
 //!
 //! The target is the stored event-203 clip label, exposed verbatim as inert
-//! text. It is never split or parsed into a channel/parameter reference, and
-//! no saved bytes currently qualify a parameter binding. The curve point
-//! count reuses the verified curve rule from `automation_counts`; point
-//! interiors stay opaque. Playlist placements stay unsupported in this
-//! slice: no placement count is computed, exposed or claimed for any file.
+//! text when safe. A label containing display-spoofing characters withholds
+//! only that target as unsupported while sibling clips survive. It is never
+//! split or parsed into a channel/parameter reference, and no saved bytes
+//! currently qualify a parameter binding. The curve point count reuses the
+//! verified curve rule from `automation_counts`; point interiors stay opaque.
+//! Playlist placements stay unsupported in this slice: no placement count is
+//! computed, exposed or claimed for any file.
 use crate::{Channel, ChannelType, GeneratorEvent};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -15,6 +17,7 @@ pub(crate) const COVERAGE: &str = "stored-native-automation-clips";
 pub(crate) const UNVERIFIED_BUILD: &str = "AUTOMATION_DETAILS_UNVERIFIED_BUILD";
 pub(crate) const UNVERIFIED_LAYOUT: &str = "AUTOMATION_DETAILS_UNVERIFIED_LAYOUT";
 pub(crate) const TARGET_NOT_STORED: &str = "AUTOMATION_TARGET_NOT_STORED";
+pub(crate) const TARGET_LABEL_UNSAFE: &str = "AUTOMATION_TARGET_LABEL_UNSAFE";
 pub(crate) const TARGET_BINDING_UNVERIFIED: &str = "AUTOMATION_TARGET_BINDING_UNVERIFIED";
 pub(crate) const PLACEMENT_GRAMMAR_UNVERIFIED: &str = "AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED";
 
@@ -47,14 +50,10 @@ pub(super) fn summary(
                 crate::automation_counts::Curve::Verified(count),
                 GeneratorEvent::Name(name),
             ) if name.is_empty() => {
-                if channel
-                    .name
-                    .as_deref()
-                    .is_some_and(|label| label.chars().any(unsafe_display_character))
-                {
-                    return unavailable(UNVERIFIED_LAYOUT);
-                }
                 let target = match &channel.name {
+                    Some(name) if name.chars().any(unsafe_display_character) => {
+                        crate::field("unsupported", Value::Null, Some(TARGET_LABEL_UNSAFE))
+                    }
                     Some(name) => crate::field("extracted", json!(name), None),
                     None => crate::field("unavailable", Value::Null, Some(TARGET_NOT_STORED)),
                 };
@@ -100,7 +99,8 @@ pub(super) fn summary(
 }
 
 // Reject C0/C1 controls, Unicode Cf format characters, and line/paragraph
-// separators so a saved clip label cannot spoof UI or log text.
+// separators so a saved clip label cannot spoof UI or log text. Only the
+// affected target is withheld; the rest of the clip's verified details stay.
 fn unsafe_display_character(character: char) -> bool {
     character.is_control()
         || matches!(
@@ -133,9 +133,9 @@ fn unsafe_display_character(character: char) -> bool {
 mod tests {
     use super::*;
 
-    fn automation_channel(name: Option<&str>) -> Channel {
+    fn automation_channel(id: u16, name: Option<&str>) -> Channel {
         Channel {
-            id: 1,
+            id,
             channel_type: ChannelType::AutomationClip,
             name: name.map(str::to_owned),
             generator_event: GeneratorEvent::Name(String::new()),
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn unsafe_clip_target_labels_fail_closed() {
+    fn unsafe_clip_target_label_only_withholds_its_own_target() {
         for value in [
             "Line\nBreak",
             "R\u{202e}eplace",
@@ -153,20 +153,71 @@ mod tests {
             "Soft\u{00ad}Hyphen",
             "Tag\u{e0041}Label",
         ] {
-            let result = summary(true, &[automation_channel(Some(value))], true, false);
+            let result = summary(
+                true,
+                &[
+                    automation_channel(1, Some("Mélodie")),
+                    automation_channel(2, Some(value)),
+                    automation_channel(3, Some("Sampler - Channel volume")),
+                ],
+                true,
+                false,
+            );
             assert_eq!(
-                result["status"], "unavailable",
+                result["status"], "extracted",
+                "unsafe target label blanked the whole section: {value:?}"
+            );
+            let items = result["value"].as_array().expect("extracted items");
+            assert_eq!(items.len(), 3, "{value:?}");
+            assert_eq!(
+                items[0]["target"],
+                json!({"status": "extracted", "value": "Mélodie"}),
+                "{value:?}"
+            );
+            assert_eq!(items[1]["clipIndex"], 1, "{value:?}");
+            assert_eq!(
+                items[1]["target"],
+                json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"}),
                 "unsafe target label was accepted: {value:?}"
             );
-            assert_eq!(result["reason"], UNVERIFIED_LAYOUT);
-            assert!(result.get("value").is_none());
+            assert!(items[1]["target"].get("value").is_none(), "{value:?}");
+            assert_eq!(
+                items[1]["curve"],
+                json!({"status": "extracted", "value": {"pointCount": 1}}),
+                "{value:?}"
+            );
+            assert_eq!(
+                items[2]["target"],
+                json!({"status": "extracted", "value": "Sampler - Channel volume"}),
+                "{value:?}"
+            );
         }
     }
 
     #[test]
     fn ordinary_clip_target_labels_remain_extracted() {
-        let result = summary(true, &[automation_channel(Some("Mélodie"))], true, false);
+        let result = summary(
+            true,
+            &[
+                automation_channel(1, Some("Mélodie")),
+                automation_channel(2, Some("Sampler - Channel volume #2")),
+                automation_channel(3, None),
+            ],
+            true,
+            false,
+        );
         assert_eq!(result["status"], "extracted");
-        assert_eq!(result["value"][0]["target"]["value"], "Mélodie");
+        assert_eq!(
+            result["value"][0]["target"],
+            json!({"status": "extracted", "value": "Mélodie"})
+        );
+        assert_eq!(
+            result["value"][1]["target"],
+            json!({"status": "extracted", "value": "Sampler - Channel volume #2"})
+        );
+        assert_eq!(
+            result["value"][2]["target"],
+            json!({"status": "unavailable", "reason": "AUTOMATION_TARGET_NOT_STORED"})
+        );
     }
 }

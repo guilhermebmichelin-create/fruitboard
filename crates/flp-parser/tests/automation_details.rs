@@ -112,6 +112,49 @@ fn approved_corpus_details_match_frozen_gui_expectations() {
 }
 
 #[test]
+fn unsafe_clip_target_label_only_withholds_its_target_and_keeps_good_siblings() {
+    let mut bytes = fs::read(fixture("FIX-FL2026-AUTO-TWO-OBJECTS.flp")).unwrap();
+    let needle: Vec<u8> = PLAIN.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let offset = bytes
+        .windows(needle.len())
+        .position(|window| window == needle.as_slice())
+        .expect("saved first clip label");
+    // Replace the first UTF-16 code unit with U+202E RIGHT-TO-LEFT OVERRIDE.
+    bytes[offset..offset + 2].copy_from_slice(&0x202e_u16.to_le_bytes());
+
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["savedVersion"]["value"], "26.1.0.5530");
+    assert_eq!(parsed["outcome"], "complete");
+    assert_eq!(
+        parsed["automationCounts"],
+        json!({"status": "extracted", "value": {"objectCount": 2, "pointCount": 6}})
+    );
+    let details = &parsed["automationDetails"];
+    assert_eq!(details["status"], "extracted");
+    assert_eq!(details["coverage"], "stored-native-automation-clips");
+    let items = details["value"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(
+        items[0]["target"],
+        json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"})
+    );
+    assert!(items[0]["target"].get("value").is_none());
+    assert_eq!(
+        items[0]["curve"],
+        json!({"status": "extracted", "value": {"pointCount": 2}})
+    );
+    assert_eq!(
+        items[1]["target"],
+        json!({"status": "extracted", "value": SECOND})
+    );
+    assert_eq!(
+        items[1]["curve"],
+        json!({"status": "extracted", "value": {"pointCount": 4}})
+    );
+    assert!(!details.to_string().contains('\u{202e}'));
+}
+
+#[test]
 fn unqualified_layouts_and_builds_never_emit_partial_details() {
     for name in [
         "FIX-FL2026-SAMPLE.flp",
@@ -231,6 +274,10 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
             "reordered-index" => value["value"][0]["clipIndex"] = json!(1),
             "zero-points" => value["value"][0]["curve"]["value"]["pointCount"] = json!(0),
             "extra-target-key" => value["value"][0]["target"]["channel"] = json!("Sampler"),
+            "unsupported-target-reason" => {
+                value["value"][0]["target"] =
+                    json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_NOT_STORED"});
+            }
             "binding-claim" => {
                 value["value"][0]["targetBinding"] =
                     json!({"status": "extracted", "value": "Sampler"});
@@ -252,6 +299,7 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
         "reordered-index",
         "zero-points",
         "extra-target-key",
+        "unsupported-target-reason",
         "binding-claim",
         "missing-coverage",
     ] {
@@ -267,6 +315,21 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
         panic!("expected extracted details");
     };
     assert_eq!(items[0].target(), &SavedAutomationTarget::Unavailable);
+
+    // An unsafe stored label is withheld per item, not by rejecting siblings.
+    let mut unsupported_label = good.clone();
+    unsupported_label["value"][0]["target"] =
+        json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"});
+    let validated = stored(unsupported_label).unwrap();
+    let SavedAutomationDetails::Extracted(items) = &validated else {
+        panic!("expected extracted details");
+    };
+    assert_eq!(items[0].target(), &SavedAutomationTarget::Unsupported);
+    assert_eq!(
+        items[1].target(),
+        &SavedAutomationTarget::Extracted(SECOND.to_owned())
+    );
+    assert_eq!(items[0].point_count(), 3);
 
     // Empty extracted list requires the one-channel empty-set shape.
     assert!(matches!(

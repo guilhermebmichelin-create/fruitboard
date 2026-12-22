@@ -259,6 +259,9 @@ fn automation_details(value: &SavedAutomationDetails) -> Option<Value> {
                             SavedAutomationTarget::Unavailable => {
                                 json!({"status":"unavailable","reason":"AUTOMATION_TARGET_NOT_STORED"})
                             }
+                            SavedAutomationTarget::Unsupported => {
+                                json!({"status":"unsupported","reason":"AUTOMATION_TARGET_LABEL_UNSAFE"})
+                            }
                         },
                         "targetBinding": {"status":"unsupported","reason":"AUTOMATION_TARGET_BINDING_UNVERIFIED"},
                         "curve": {"status":"extracted","value":{"pointCount":item.point_count()}},

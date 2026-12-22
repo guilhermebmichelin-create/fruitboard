@@ -1,8 +1,8 @@
 use super::{MAX_TEXT_BYTES, ValidationError};
 use crate::automation_counts::MAX_POINTS_PER_OBJECT;
 use crate::automation_details::{
-    BUILD, COVERAGE, PLACEMENT_GRAMMAR_UNVERIFIED, TARGET_BINDING_UNVERIFIED, TARGET_NOT_STORED,
-    UNVERIFIED_BUILD, UNVERIFIED_LAYOUT,
+    BUILD, COVERAGE, PLACEMENT_GRAMMAR_UNVERIFIED, TARGET_BINDING_UNVERIFIED, TARGET_LABEL_UNSAFE,
+    TARGET_NOT_STORED, UNVERIFIED_BUILD, UNVERIFIED_LAYOUT,
 };
 use serde_json::Value;
 
@@ -12,6 +12,8 @@ use serde_json::Value;
 pub enum SavedAutomationTarget {
     Extracted(String),
     Unavailable,
+    /// Stored label contains display-spoofing characters and is withheld.
+    Unsupported,
 }
 
 /// One qualified saved Automation Clip declaration, in saved order.
@@ -133,6 +135,13 @@ pub(super) fn validate(
                     return Err(invalid);
                 }
                 SavedAutomationTarget::Unavailable
+            }
+            Some("unsupported") => {
+                shape(target, &["status", "reason"])?;
+                if target["reason"] != TARGET_LABEL_UNSAFE {
+                    return Err(invalid);
+                }
+                SavedAutomationTarget::Unsupported
             }
             _ => return Err(invalid),
         };
