@@ -138,7 +138,39 @@ fn validate_component(value: &str) -> Result<(), PathError> {
     if value.chars().any(char::is_control) {
         return Err(PathError::InvalidComponent);
     }
+    // Win32 silently rewrites a trailing period or space (`a.flp.` and
+    // `a.flp ` reopen `a.flp`) and treats `.`/`..` as navigation, so any of
+    // these spellings would alias a different object than the one named.
+    if matches!(value, "." | "..") || value.ends_with('.') || value.ends_with(' ') {
+        return Err(PathError::InvalidComponent);
+    }
+    if is_reserved_device_component(value) {
+        return Err(PathError::InvalidComponent);
+    }
     Ok(())
+}
+
+/// Windows reserved device names, matched ASCII-case-insensitively on the
+/// stem before the first period (Win32 also strips trailing spaces per
+/// component), so `aux.flp` and `CON .wav` are reserved while `console`
+/// and `COM10` are ordinary names.
+fn is_reserved_device_component(value: &str) -> bool {
+    let stem = value
+        .split('.')
+        .next()
+        .unwrap_or(value)
+        .trim_end_matches(' ');
+    if ["CON", "PRN", "AUX", "NUL"]
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
+    {
+        return true;
+    }
+    matches!(
+        stem.as_bytes(),
+        [b'C' | b'c', b'O' | b'o', b'M' | b'm', b'1'..=b'9']
+            | [b'L' | b'l', b'P' | b'p', b'T' | b't', b'1'..=b'9']
+    )
 }
 
 /// Case behavior reported by an opened directory handle.
@@ -195,6 +227,7 @@ pub enum LocatorKeyError {
     NonAscii,
     InvalidUnicode,
     InvalidComponent,
+    TooLong,
 }
 
 /// One decoded `LocatorKeyV1` segment: the stored spelling (already
@@ -257,6 +290,12 @@ impl LocatorKeyV1 {
         if value.is_empty() {
             return Err(LocatorKeyError::Empty);
         }
+        // Reject over-length keys before any shape work so an untrusted
+        // string cannot force a second full-size allocation; the exact
+        // staging maximum remains accepted.
+        if value.len() > MAX_OBSERVATION_KEY_BYTES {
+            return Err(LocatorKeyError::TooLong);
+        }
         if !value.is_ascii() {
             return Err(LocatorKeyError::NonAscii);
         }
@@ -304,6 +343,9 @@ impl LocatorKeyV1 {
     /// callers must handle the failure shape explicitly rather than receive a
     /// silently truncated component list.
     pub fn components(&self) -> Result<Vec<LocatorKeyComponent>, LocatorKeyError> {
+        if self.0.len() > MAX_OBSERVATION_KEY_BYTES {
+            return Err(LocatorKeyError::TooLong);
+        }
         let Some(rest) = self.0.strip_prefix(Self::VERSION_PREFIX) else {
             return Err(LocatorKeyError::MissingVersion);
         };
@@ -920,7 +962,7 @@ pub fn validate_scan_observation(observation: &ScanObservation) -> Result<(), Sc
         || observation
             .relative_path
             .split(['/', '\\'])
-            .any(|part| matches!(part, "" | "." | ".."))
+            .any(|part| validate_component(part).is_err())
     {
         return Err(ScanConversionError::RelativePath);
     }
@@ -1731,6 +1773,13 @@ where
             .any(|component| matches!(component, Component::ParentDir | Component::CurDir))
         {
             return Err(PathError::ParentTraversal);
+        }
+        for component in self.root.components() {
+            let Component::Normal(value) = component else {
+                continue;
+            };
+            let value = value.to_str().ok_or(PathError::InvalidUnicode)?;
+            validate_component(value)?;
         }
         if root_text.len() > self.limits.max_path_bytes {
             return Err(PathError::InvalidComponent);
