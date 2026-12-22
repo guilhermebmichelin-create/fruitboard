@@ -1,7 +1,12 @@
 use crate::{Result, StorageError};
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 pub(crate) const APPLICATION_ID: i64 = 0x46524244;
+const LEDGER_TABLE_SQL: &str = "CREATE TABLE schema_migration (
+                version INTEGER PRIMARY KEY CHECK (version > 0),
+                name TEXT NOT NULL UNIQUE,
+                sql TEXT NOT NULL
+            ) STRICT;";
 pub(crate) const MIGRATIONS: &[Migration] = &[
     Migration {
         name: "001_local_settings",
@@ -204,28 +209,68 @@ pub(crate) fn version(connection: &Connection, migrations: &[Migration]) -> Resu
     if version < 0 || application != APPLICATION_ID {
         return Err(StorageError::InvalidSchema);
     }
-    let mut statement = connection
-        .prepare("SELECT version, name, sql FROM schema_migration ORDER BY version")
+    let expected_count = usize::try_from(version).map_err(|_| StorageError::InvalidSchema)?;
+    let read_limit = i64::try_from(
+        expected_count
+            .checked_add(1)
+            .ok_or(StorageError::InvalidSchema)?,
+    )
+    .map_err(|_| StorageError::InvalidSchema)?;
+    validate_ledger_object(connection)?;
+    let stored_count: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM (SELECT 1 FROM main.schema_migration LIMIT ?1)",
+            [read_limit],
+            |row| row.get(0),
+        )
         .map_err(|_| StorageError::InvalidSchema)?;
-    let records = statement
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    if records.len() != version as usize {
+    if stored_count != version {
         return Err(StorageError::InvalidSchema);
     }
-    for (index, (record_version, name, sql)) in records.iter().enumerate() {
-        let expected = &migrations[index];
-        if *record_version != (index + 1) as i64 || name != expected.name || sql != expected.sql {
+    for (index, expected) in migrations.iter().take(expected_count).enumerate() {
+        let matched: i64 = connection
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM main.schema_migration
+                    WHERE version = ?1
+                      AND typeof(version) = 'integer'
+                      AND typeof(name) = 'text'
+                      AND typeof(sql) = 'text'
+                      AND name = ?2 COLLATE BINARY
+                      AND sql = ?3 COLLATE BINARY
+                )",
+                rusqlite::params![(index + 1) as i64, expected.name, expected.sql],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::InvalidSchema)?;
+        if matched != 1 {
             return Err(StorageError::InvalidSchema);
         }
     }
-    Ok(version as usize)
+    Ok(expected_count)
+}
+
+fn validate_ledger_object(connection: &Connection) -> Result<()> {
+    let ledger: Option<(String, Option<String>)> = connection
+        .query_row(
+            "SELECT type, sql FROM main.sqlite_schema WHERE name = 'schema_migration'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| StorageError::InvalidSchema)?;
+    let Some((object_type, Some(sql))) = ledger else {
+        return Err(StorageError::InvalidSchema);
+    };
+    let prefix = b"CREATE TABLE";
+    let trimmed = sql.trim_start();
+    if object_type != "table"
+        || trimmed.len() < prefix.len()
+        || !trimmed.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix)
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_integrity(connection: &Connection) -> Result<()> {
@@ -278,13 +323,7 @@ fn apply_in_transaction(
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let current = version(&transaction, migrations)?;
     if current == 0 {
-        transaction.execute_batch(
-            "CREATE TABLE schema_migration (
-                version INTEGER PRIMARY KEY CHECK (version > 0),
-                name TEXT NOT NULL UNIQUE,
-                sql TEXT NOT NULL
-            ) STRICT;",
-        )?;
+        transaction.execute_batch(LEDGER_TABLE_SQL)?;
         transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
     }
     for (index, migration) in migrations.iter().enumerate().skip(current) {
@@ -300,4 +339,94 @@ fn apply_in_transaction(
     before_commit();
     transaction.commit()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LEDGER_SQL: &str = "CREATE TABLE placeholder (id INTEGER);";
+
+    fn migration() -> [Migration; 1] {
+        [Migration {
+            name: "001_initial",
+            sql: LEDGER_SQL,
+        }]
+    }
+
+    #[test]
+    fn version_rejects_a_view_spoofing_the_ledger() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "application_id", APPLICATION_ID)
+            .unwrap();
+        connection
+            .pragma_update(None, "user_version", 1_i64)
+            .unwrap();
+        connection
+            .execute_batch(
+                "CREATE VIEW schema_migration (version, name, sql) AS
+                 SELECT 1, '001_initial', 'CREATE TABLE placeholder (id INTEGER);';",
+            )
+            .unwrap();
+
+        assert_eq!(
+            version(&connection, &migration()),
+            Err(StorageError::InvalidSchema)
+        );
+    }
+
+    #[test]
+    fn version_rejects_malformed_ledger_row_types_as_invalid_schema() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "application_id", APPLICATION_ID)
+            .unwrap();
+        connection
+            .pragma_update(None, "user_version", 1_i64)
+            .unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE schema_migration (version TEXT, name TEXT, sql TEXT);
+                 INSERT INTO schema_migration
+                 VALUES ('1', '001_initial', 'CREATE TABLE placeholder (id INTEGER);');",
+            )
+            .unwrap();
+
+        assert_eq!(
+            version(&connection, &migration()),
+            Err(StorageError::InvalidSchema)
+        );
+    }
+
+    #[test]
+    fn version_accepts_a_valid_ledger_and_rejects_extra_rows() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "application_id", APPLICATION_ID)
+            .unwrap();
+        connection
+            .pragma_update(None, "user_version", 1_i64)
+            .unwrap();
+        connection.execute_batch(LEDGER_TABLE_SQL).unwrap();
+        connection
+            .execute(
+                "INSERT INTO schema_migration (version, name, sql) VALUES (1, ?1, ?2)",
+                rusqlite::params!["001_initial", LEDGER_SQL],
+            )
+            .unwrap();
+
+        assert_eq!(version(&connection, &migration()), Ok(1));
+
+        connection
+            .execute(
+                "INSERT INTO schema_migration (version, name, sql) VALUES (2, '002_extra', ?1)",
+                [LEDGER_SQL],
+            )
+            .unwrap();
+        assert_eq!(
+            version(&connection, &migration()),
+            Err(StorageError::InvalidSchema)
+        );
+    }
 }
