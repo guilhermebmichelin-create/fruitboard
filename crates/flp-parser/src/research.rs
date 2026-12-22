@@ -61,9 +61,9 @@ fn header_saved_version(bytes: &[u8]) -> Option<&str> {
     if &bytes[0..4] != b"FLhd" || super::le_u32(&bytes[4..8]) != 6 {
         return None;
     }
-    if u16::from_le_bytes([bytes[8], bytes[9]]) != 0 {
-        return None;
-    }
+    // Header-format policy belongs to the shared walker. Keeping this precheck
+    // independent of bytes 8..10 ensures a nonzero format word cannot bypass
+    // exact-profile saved-version admission.
     let header_channels = u16::from_le_bytes([bytes[10], bytes[11]]);
     if header_channels > super::MAX_CHANNELS {
         return None;

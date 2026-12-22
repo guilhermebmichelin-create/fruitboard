@@ -102,6 +102,24 @@ fn exact_profile_does_not_admit_a_different_or_even_previously_supported_build()
 }
 
 #[test]
+fn exact_profile_admission_is_independent_of_the_header_format_word() {
+    let profile = Profile::new("25.2.4.4960", Event172Width::Three).unwrap();
+    let mut bytes = project("25.2.4.4961", 3);
+    bytes[8..10].copy_from_slice(&1_u16.to_le_bytes());
+    let result = inspect(&bytes, &profile);
+    assert_eq!(result["decoderOutcome"], "unsupported");
+    assert_eq!(result["decoderCode"], "UNSUPPORTED_SAVED_VERSION");
+    assert_eq!(
+        result["fieldObservations"]["savedVersion"]["value"],
+        "25.2.4.4961"
+    );
+    assert_eq!(
+        result["fieldObservations"]["baseTempoBpm"]["status"],
+        "unsupported"
+    );
+}
+
+#[test]
 fn profile_requires_a_canonical_exact_build_not_a_family_or_range() {
     assert!(Profile::new(&".".repeat(1024 * 1024), Event172Width::Three).is_err());
     for build in [
