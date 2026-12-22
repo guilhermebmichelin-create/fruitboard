@@ -5,12 +5,13 @@ use super::refresh::{PluginInventoryRefreshCounts, read_state_generation};
 use super::{
     MAX_PLUGIN_INVENTORY_CLASSES_PER_MODULE, MAX_PLUGIN_INVENTORY_ROOTS,
     MAX_PLUGIN_INVENTORY_SERIALIZED_PAGE_BYTES, MAX_PLUGIN_INVENTORY_SUB_CATEGORIES,
-    PLUGIN_INVENTORY_NORMALIZATION_VERSION, PLUGIN_INVENTORY_VERSION, PluginInventoryArtifactKind,
-    PluginInventoryFormat, PluginInventoryKind, PluginInventoryMetadataStatus,
-    PluginInventoryModuleInfoSource, PluginInventoryOutcome, PluginInventoryPresence,
-    PluginInventoryReasonCode, PluginInventoryRootSourceKind, PluginInventoryRootStatus,
-    PluginInventoryVerification, query_shape_tag, valid_cursor_size, valid_opaque_id,
-    validate_class_key, validate_display_text, validate_optional_display_text,
+    MAX_PLUGIN_INVENTORY_SUB_CATEGORIES_JSON_BYTES, PLUGIN_INVENTORY_NORMALIZATION_VERSION,
+    PLUGIN_INVENTORY_VERSION, PluginInventoryArtifactKind, PluginInventoryFormat,
+    PluginInventoryKind, PluginInventoryMetadataStatus, PluginInventoryModuleInfoSource,
+    PluginInventoryOutcome, PluginInventoryPresence, PluginInventoryReasonCode,
+    PluginInventoryRootSourceKind, PluginInventoryRootStatus, PluginInventoryVerification,
+    query_shape_tag, valid_cursor_size, valid_opaque_id, validate_class_key, validate_display_text,
+    validate_optional_display_text,
 };
 use crate::{Database, Result, StorageError};
 use rusqlite::types::Value;
@@ -536,6 +537,9 @@ fn validate_artifact_summary(
     if metadata.class_count > MAX_PLUGIN_INVENTORY_CLASSES_PER_MODULE as u64 {
         return Err(StorageError::InvalidSchema);
     }
+    if verification != PluginInventoryVerification::MetadataBacked && metadata.class_count > 0 {
+        return Err(StorageError::InvalidSchema);
+    }
     Ok(PluginInventoryArtifactSummary {
         id: raw.id,
         format,
@@ -604,6 +608,9 @@ fn validate_class_view(artifact_id: &str, raw: RawClassRow) -> Result<PluginInve
     validate_optional_display_text(raw.version.as_deref())
         .map_err(|_| StorageError::InvalidSchema)?;
     validate_display_text(&raw.category, false).map_err(|_| StorageError::InvalidSchema)?;
+    if raw.sub_categories_json.len() > MAX_PLUGIN_INVENTORY_SUB_CATEGORIES_JSON_BYTES {
+        return Err(StorageError::InvalidSchema);
+    }
     let sub_categories: Vec<String> =
         serde_json::from_str(&raw.sub_categories_json).map_err(|_| StorageError::InvalidSchema)?;
     if sub_categories.len() > MAX_PLUGIN_INVENTORY_SUB_CATEGORIES {
