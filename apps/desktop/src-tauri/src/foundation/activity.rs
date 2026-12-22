@@ -8,9 +8,13 @@
 
 use super::{AppError, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
-use fruitboard_storage::{ActivityCursor, Database, MAX_ACTIVITY_PAGE_SIZE};
+use fruitboard_storage::{ActivityCursor, ActivityEvent, Database, MAX_ACTIVITY_PAGE_SIZE};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
+
+const MAX_REQUEST_BYTES: usize = 4096;
+const MAX_OPAQUE_ID_BYTES: usize = 128;
+const ACTIVITY_PAYLOAD_VERSION: i64 = 1;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -79,12 +83,12 @@ impl TimelineService {
         project_file_id: String,
         cursor: Option<TimelineCursorRequest>,
     ) -> Result<TimelineResponse, AppError> {
-        if project_file_id.is_empty() || project_file_id.contains('\0') {
+        if !valid_opaque_id(&project_file_id) {
             return Err(invalid_request());
         }
         let cursor = cursor
             .map(|request| {
-                if request.id.is_empty() || request.id.contains('\0') {
+                if !valid_opaque_id(&request.id) {
                     return Err(invalid_request());
                 }
                 let occurred_at_ms = parse_cursor_ms(&request.occurred_at_ms)?;
@@ -106,6 +110,7 @@ impl TimelineService {
             })?;
         let mut events = Vec::with_capacity(page.events.len());
         for event in &page.events {
+            validate_event_row(&project_file_id, event)?;
             events.push(TimelineEventResponse {
                 id: event.id.clone(),
                 project_file_id: event.project_file_id.clone(),
@@ -124,10 +129,44 @@ impl TimelineService {
     }
 }
 
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_OPAQUE_ID_BYTES
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+fn bounded_json(value: Option<serde_json::Value>) -> Result<serde_json::Value, AppError> {
+    let Some(value) = value else {
+        return Err(invalid_request());
+    };
+    let bytes = serde_json::to_vec(&value).map_err(|_| invalid_request())?;
+    if bytes.len() > MAX_REQUEST_BYTES {
+        return Err(invalid_request());
+    }
+    Ok(value)
+}
+
+fn validate_event_row(project_file_id: &str, event: &ActivityEvent) -> Result<(), AppError> {
+    if !valid_opaque_id(&event.id)
+        || event.project_file_id != project_file_id
+        || event.occurred_at_ms <= 0
+        || event
+            .source_entity_id
+            .as_deref()
+            .is_some_and(|id| !valid_opaque_id(id))
+    {
+        return Err(storage_failed());
+    }
+    Ok(())
+}
+
 /// Canonical unsigned decimal milliseconds: the cursor round-trips the exact
 /// committed stamp without floating-point or calendar parsing.
 fn parse_cursor_ms(value: &str) -> Result<i64, AppError> {
     if value.is_empty()
+        || value.len() > 19
         || (value.len() > 1 && value.starts_with('0'))
         || !value.bytes().all(|byte| byte.is_ascii_digit())
     {
@@ -140,6 +179,16 @@ fn parse_cursor_ms(value: &str) -> Result<i64, AppError> {
     Ok(parsed)
 }
 
+fn require_exact_keys(
+    object: &serde_json::Map<String, serde_json::Value>,
+    keys: &[&str],
+) -> Result<(), AppError> {
+    if object.len() != keys.len() || keys.iter().any(|key| !object.contains_key(*key)) {
+        return Err(storage_failed());
+    }
+    Ok(())
+}
+
 /// A tampered payload fails the whole read closed: timeline entries are
 /// committed history and must not be guessed or partially rendered.
 fn timeline_detail(
@@ -150,8 +199,12 @@ fn timeline_detail(
     let payload: serde_json::Value =
         serde_json::from_str(payload_json).map_err(|_| storage_failed())?;
     let object = payload.as_object().ok_or_else(storage_failed)?;
+    if object.get("v").and_then(serde_json::Value::as_i64) != Some(ACTIVITY_PAYLOAD_VERSION) {
+        return Err(storage_failed());
+    }
     match event_type {
         Kind::StageChanged => {
+            require_exact_keys(object, &["v", "from", "to"])?;
             let from = stage_id_field(object, "from")?;
             let to = stage_id_field(object, "to")?;
             Ok(TimelineDetail::StageChanged {
@@ -160,6 +213,7 @@ fn timeline_detail(
             })
         }
         Kind::ProgressChanged => {
+            require_exact_keys(object, &["v", "from", "to"])?;
             let from = progress_field(object, "from")?;
             let to = progress_field(object, "to")?;
             Ok(TimelineDetail::ProgressChanged {
@@ -168,6 +222,7 @@ fn timeline_detail(
             })
         }
         Kind::Discovered | Kind::ScanMissing | Kind::ScanRestored => {
+            require_exact_keys(object, &["v"])?;
             Ok(TimelineDetail::ScanEvent {})
         }
     }
@@ -211,7 +266,7 @@ pub(crate) fn handle_get_project_timeline(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<TimelineResponse> {
     commands.execute("get_project_timeline", move || {
-        let request: GetProjectTimelineRequest = decode_request(request)?;
+        let request: GetProjectTimelineRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -460,5 +515,170 @@ mod tests {
         assert_eq!(next["status"], "ok");
         assert_eq!(next["data"]["events"].as_array().unwrap().len(), 1);
         assert_eq!(next["data"]["events"][0]["eventType"], "discovered");
+    }
+
+    #[test]
+    fn timeline_rejects_non_opaque_and_oversize_request_identities() {
+        let directory = TestDirectory::new();
+        let timeline = test_service(&directory);
+        let project_file_id = seed_file(&timeline);
+
+        let oversized_id = "x".repeat(129);
+        for request in [
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": "../other",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": "C:\\Projects\\song.flp",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": "project\u{202e}flp",
+            }),
+            json!({
+                "schemaVersion": 1,
+                "projectFileId": oversized_id,
+            }),
+        ] {
+            let (commands, _) = runtime();
+            let response = serde_json::to_value(handle_get_project_timeline(
+                &commands,
+                &timeline,
+                Some(request),
+            ))
+            .unwrap();
+            assert_eq!(response["error"]["code"], "invalid_request");
+        }
+
+        for cursor_id in [
+            json!("../event"),
+            json!("event/path"),
+            json!("event\u{202e}id"),
+            json!(oversized_id),
+        ] {
+            let (commands, _) = runtime();
+            let response = serde_json::to_value(handle_get_project_timeline(
+                &commands,
+                &timeline,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "cursor": {
+                        "occurredAtMs": "200",
+                        "id": cursor_id,
+                    },
+                })),
+            ))
+            .unwrap();
+            assert_eq!(response["error"]["code"], "invalid_request");
+        }
+
+        // The maximum accepted opaque ID length remains valid and reaches the
+        // storage lookup instead of being rejected at the command boundary.
+        let (commands, _) = runtime();
+        let max_length = "a".repeat(128);
+        let unknown = serde_json::to_value(handle_get_project_timeline(
+            &commands,
+            &timeline,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": max_length,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(unknown["error"]["code"], "not_found");
+    }
+
+    #[test]
+    fn timeline_rejects_tampered_or_unsupported_payload_shapes() {
+        use fruitboard_storage::ActivityEventType as Kind;
+
+        for (kind, payload) in [
+            (Kind::StageChanged, r#"{"from":"ws_a","to":"ws_b"}"#),
+            (Kind::StageChanged, r#"{"v":2,"from":"ws_a","to":"ws_b"}"#),
+            (
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws_a","to":"ws_b","extra":"private"}"#,
+            ),
+            (Kind::StageChanged, r#"{"v":1,"from":"ws_a"}"#),
+            (
+                Kind::ProgressChanged,
+                r#"{"v":1,"from":1,"to":2,"extra":true}"#,
+            ),
+            (Kind::ProgressChanged, r#"{"from":1,"to":2}"#),
+            (Kind::ProgressChanged, r#"{"v":1,"from":-1,"to":2}"#),
+            (Kind::Discovered, r#"{"v":1,"extra":true}"#),
+            (Kind::ScanMissing, r#"{"v":0}"#),
+            (
+                Kind::ScanRestored,
+                r#"{"v":1,"path":"C:\\Private\\song.flp"}"#,
+            ),
+            (Kind::Discovered, r#"[1,2,3]"#),
+        ] {
+            assert!(
+                timeline_detail(kind, payload).is_err(),
+                "payload {payload} for {kind:?} must fail closed"
+            );
+        }
+
+        assert_eq!(
+            timeline_detail(
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws_idea","to":"ws_mix"}"#,
+            )
+            .unwrap(),
+            TimelineDetail::StageChanged {
+                from_stage_id: "ws_idea".to_owned(),
+                to_stage_id: "ws_mix".to_owned(),
+            }
+        );
+        assert_eq!(
+            timeline_detail(Kind::ProgressChanged, r#"{"v":1,"from":null,"to":40}"#).unwrap(),
+            TimelineDetail::ProgressChanged {
+                from_progress: None,
+                to_progress: Some(40),
+            }
+        );
+        assert_eq!(
+            timeline_detail(Kind::Discovered, r#"{"v":1}"#).unwrap(),
+            TimelineDetail::ScanEvent {}
+        );
+
+        let valid_event = ActivityEvent {
+            id: "event-1".to_owned(),
+            project_file_id: "project-a".to_owned(),
+            event_type: Kind::Discovered,
+            occurred_at_ms: 200,
+            actor: ActivityActor::Scanner,
+            payload_json: r#"{"v":1}"#.to_owned(),
+            source_entity_id: Some("run-1".to_owned()),
+        };
+        assert!(validate_event_row("project-a", &valid_event).is_ok());
+        for tampered in [
+            ActivityEvent {
+                id: "../event".to_owned(),
+                ..valid_event.clone()
+            },
+            ActivityEvent {
+                id: "x".repeat(129),
+                ..valid_event.clone()
+            },
+            ActivityEvent {
+                project_file_id: "other-project".to_owned(),
+                ..valid_event.clone()
+            },
+            ActivityEvent {
+                occurred_at_ms: 0,
+                ..valid_event.clone()
+            },
+            ActivityEvent {
+                source_entity_id: Some("C:\\Private\\run".to_owned()),
+                ..valid_event.clone()
+            },
+        ] {
+            assert!(validate_event_row("project-a", &tampered).is_err());
+        }
     }
 }
