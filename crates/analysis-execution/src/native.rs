@@ -10,6 +10,18 @@ pub struct WindowsSource {
     #[cfg(windows)]
     identity: (u64, u128),
 }
+
+#[cfg(any(windows, test))]
+fn qualified_identity(volume: u64, file_id: [u8; 16]) -> Result<(u64, u128), AnalysisFailure> {
+    let file = u128::from_le_bytes(file_id);
+    // A zero 128-bit ID is not usable identity evidence; it must not match a
+    // persisted zero sentinel and authorize parsing.
+    if file == 0 {
+        return Err(AnalysisFailure::SourceUnavailable);
+    }
+    Ok((volume, file))
+}
+
 impl SourceAuthority for WindowsAuthority {
     type Guard = WindowsSource;
     fn open(
@@ -89,7 +101,7 @@ impl SourceAuthority for WindowsAuthority {
                     return Err(AnalysisFailure::SourceUnavailable);
                 }
             }
-            let identity = (id.volume, u128::from_le_bytes(id.id));
+            let identity = qualified_identity(id.volume, id.id)?;
             // Legacy/unqualified identity is deliberately ineligible for this
             // first content-reading slice; a new authoritative scan supplies it.
             if source.identity() != Some(identity) {
@@ -179,5 +191,25 @@ impl OpenSource for WindowsSource {
             let _ = cancellation;
             Err(AnalysisFailure::SourceUnavailable)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_zero_file_identity_as_unqualified() {
+        assert_eq!(
+            qualified_identity(7, [0; 16]),
+            Err(AnalysisFailure::SourceUnavailable)
+        );
+    }
+
+    #[test]
+    fn preserves_nonzero_file_identity() {
+        let mut file_id = [0; 16];
+        file_id[0] = 1;
+        assert_eq!(qualified_identity(7, file_id), Ok((7, 1)));
     }
 }
