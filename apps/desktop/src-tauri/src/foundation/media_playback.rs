@@ -1334,6 +1334,7 @@ fn decode_grant_request(value: Option<Value>) -> Result<ScanRootGrantRequest, Ap
     Ok(request)
 }
 
+#[cfg(any(feature = "media-playback", test))]
 fn has_usable_media_read_grant(granted_at_ms: Option<i64>) -> bool {
     granted_at_ms.is_some_and(|timestamp| timestamp > 0)
 }
