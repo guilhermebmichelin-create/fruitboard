@@ -7,7 +7,7 @@
 #![cfg_attr(windows, allow(unsafe_code))]
 
 #[cfg(any(windows, test))]
-use crate::budgets::MAX_ACTIVE_ROOTS;
+use crate::budgets::{MAX_ACTIVE_ROOTS, MAX_ROOT_PATH_UTF16};
 use std::fmt;
 
 /// Registry hive for an allowlisted hint query.
@@ -107,6 +107,54 @@ pub trait RegistryPort {
 const MAX_ENUM_SCANNED: u32 = (MAX_ACTIVE_ROOTS as u32) * 4;
 #[cfg(any(windows, test))]
 const MAX_ENUM_VALUES: usize = MAX_ACTIVE_ROOTS;
+#[cfg(any(windows, test))]
+const MAX_VALUE_UNITS: usize = MAX_ROOT_PATH_UTF16 + 1;
+#[cfg(any(windows, test))]
+const MAX_VALUE_BYTES: usize = MAX_VALUE_UNITS * 2;
+// Win32 REG_SZ and REG_EXPAND_SZ registry value types.
+#[cfg(any(windows, test))]
+const REG_SZ_VALUE_TYPE: u32 = 1;
+#[cfg(any(windows, test))]
+const REG_EXPAND_SZ_VALUE_TYPE: u32 = 2;
+
+#[cfg(any(windows, test))]
+enum ParsedValue {
+    Value(RegistryValue),
+    UnsupportedType,
+}
+
+/// Parse one bounded string registry value. Unsupported types are skipped by
+/// the caller; supported string data must contain one NUL-terminated string
+/// with no non-zero data hidden after the terminator.
+#[cfg(any(windows, test))]
+fn parse_value_data(value_type: u32, data: &[u8]) -> Result<ParsedValue, RegistryError> {
+    let expand = match value_type {
+        REG_SZ_VALUE_TYPE => false,
+        REG_EXPAND_SZ_VALUE_TYPE => true,
+        // Unsupported value types are skipped, never expanded or parsed.
+        _ => return Ok(ParsedValue::UnsupportedType),
+    };
+    if data.len() > MAX_VALUE_BYTES {
+        return Err(RegistryError::TooLong);
+    }
+    if !data.len().is_multiple_of(2) {
+        return Err(RegistryError::InvalidValue);
+    }
+    let units: Vec<u16> = data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|chunk| u16::from_le_bytes(*chunk))
+        .collect();
+    let Some(end) = units.iter().position(|unit| *unit == 0) else {
+        return Err(RegistryError::InvalidValue);
+    };
+    if units[end + 1..].iter().any(|unit| *unit != 0) {
+        return Err(RegistryError::InvalidValue);
+    }
+    let text = String::from_utf16(&units[..end]).map_err(|_| RegistryError::InvalidValue)?;
+    Ok(ParsedValue::Value(RegistryValue::new(text, expand)))
+}
 
 #[cfg(any(windows, test))]
 #[derive(Clone, Eq, PartialEq)]
@@ -190,12 +238,67 @@ mod tests {
         assert_eq!(endless_skips, Err(RegistryError::TooLong));
         assert_eq!(scanned, MAX_ENUM_SCANNED);
     }
+
+    #[test]
+    fn string_values_reject_embedded_or_hidden_data_after_the_terminator() {
+        let encode = |text: &str| {
+            text.encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .collect::<Vec<u8>>()
+        };
+        let mut good = encode(r"C:\Synthetic\Plugins");
+        good.extend_from_slice(&[0, 0]);
+        let ParsedValue::Value(value) =
+            parse_value_data(REG_SZ_VALUE_TYPE, &good).expect("valid string value")
+        else {
+            panic!("string value expected");
+        };
+        assert_eq!(value.text(), r"C:\Synthetic\Plugins");
+        assert!(!value.is_expand_sz());
+
+        let mut padded = good.clone();
+        padded.extend_from_slice(&[0, 0]);
+        let ParsedValue::Value(value) = parse_value_data(REG_EXPAND_SZ_VALUE_TYPE, &padded)
+            .expect("trailing NUL padding remains valid")
+        else {
+            panic!("string value expected");
+        };
+        assert_eq!(value.text(), r"C:\Synthetic\Plugins");
+        assert!(value.is_expand_sz());
+
+        let mut hidden = good.clone();
+        hidden.extend(encode(r"C:\Synthetic\Hidden"));
+        hidden.extend_from_slice(&[0, 0]);
+        assert_eq!(
+            parse_value_data(REG_SZ_VALUE_TYPE, &hidden).err(),
+            Some(RegistryError::InvalidValue)
+        );
+        assert_eq!(
+            parse_value_data(REG_SZ_VALUE_TYPE, &encode(r"C:\Synthetic")).err(),
+            Some(RegistryError::InvalidValue)
+        );
+        assert_eq!(
+            parse_value_data(REG_SZ_VALUE_TYPE, &[0]).err(),
+            Some(RegistryError::InvalidValue)
+        );
+        assert_eq!(
+            parse_value_data(REG_SZ_VALUE_TYPE, &[0x00, 0xD8, 0, 0]).err(),
+            Some(RegistryError::InvalidValue)
+        );
+        assert_eq!(
+            parse_value_data(REG_SZ_VALUE_TYPE, &vec![0u8; MAX_VALUE_BYTES + 2]).err(),
+            Some(RegistryError::TooLong)
+        );
+        assert!(matches!(
+            parse_value_data(4, b"\xff").expect("unsupported type skipped"),
+            ParsedValue::UnsupportedType
+        ));
+    }
 }
 
 #[cfg(windows)]
 mod windows_impl {
     use super::*;
-    use crate::budgets::MAX_ROOT_PATH_UTF16;
     use std::ptr::null_mut;
     use windows_sys::Win32::Foundation::{
         ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_PARAMETER, ERROR_LOCK_VIOLATION,
@@ -214,8 +317,6 @@ mod windows_impl {
     const FL_SEARCH_LIST_SUBKEY: &str = "List";
     const FL_PATHS_KEY: &str = "Software\\Image-Line\\Shared\\Paths";
     const FL_INSTALL_VALUE: &str = "Install path";
-    const MAX_VALUE_UNITS: usize = MAX_ROOT_PATH_UTF16 + 1;
-    const MAX_VALUE_BYTES: usize = MAX_VALUE_UNITS * 2;
     const MAX_VALUE_NAME_UNITS: usize = 16_384;
     const MAX_ENUM_ENTRIES: u32 = MAX_ACTIVE_ROOTS as u32;
 
@@ -291,40 +392,6 @@ mod windows_impl {
             | ERROR_NOT_SUPPORTED => Ok(None),
             other => Err(map_registry_error(other)),
         }
-    }
-
-    enum ParsedValue {
-        Value(RegistryValue),
-        UnsupportedType,
-    }
-
-    fn parse_value_data(
-        value_type: REG_VALUE_TYPE,
-        data: &[u8],
-    ) -> Result<ParsedValue, RegistryError> {
-        let expand = match value_type {
-            REG_SZ => false,
-            REG_EXPAND_SZ => true,
-            // Unsupported value types are skipped, never expanded or parsed.
-            _ => return Ok(ParsedValue::UnsupportedType),
-        };
-        if data.len() > MAX_VALUE_BYTES {
-            return Err(RegistryError::TooLong);
-        }
-        if !data.len().is_multiple_of(2) {
-            return Err(RegistryError::InvalidValue);
-        }
-        let units: Vec<u16> = data
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|chunk| u16::from_le_bytes(*chunk))
-            .collect();
-        let Some(end) = units.iter().position(|unit| *unit == 0) else {
-            return Err(RegistryError::InvalidValue);
-        };
-        let text = String::from_utf16(&units[..end]).map_err(|_| RegistryError::InvalidValue)?;
-        Ok(ParsedValue::Value(RegistryValue::new(text, expand)))
     }
 
     fn read_value(
