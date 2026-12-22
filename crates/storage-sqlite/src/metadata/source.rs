@@ -114,19 +114,34 @@ pub(crate) fn validate_stored_source_paths(root: &str, relative: &str) -> Result
 
 fn absolute_windows_root(root: &str) -> bool {
     let bytes = root.as_bytes();
-    let drive = bytes.len() >= 3
+    if bytes.len() >= 3
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
-        && matches!(bytes[2], b'\\' | b'/');
-    let unc = root.strip_prefix(r"\\").is_some_and(|rest| {
-        !rest.starts_with('\\')
-            && rest
-                .split(['\\', '/'])
-                .filter(|component| !component.is_empty())
-                .count()
-                >= 2
-    });
-    drive || unc
+        && matches!(bytes[2], b'\\' | b'/')
+    {
+        return valid_root_components(&root[3..]);
+    }
+    let Some(rest) = root.strip_prefix(r"\\") else {
+        return false;
+    };
+    if rest.starts_with('\\') {
+        return false;
+    }
+    let mut components = rest.trim_end_matches(['\\', '/']).split(['\\', '/']);
+    let Some(server) = components.next() else {
+        return false;
+    };
+    let Some(share) = components.next() else {
+        return false;
+    };
+    valid_stored_component(server)
+        && valid_stored_component(share)
+        && components.all(valid_stored_component)
+}
+
+fn valid_root_components(remainder: &str) -> bool {
+    let remainder = remainder.trim_end_matches(['\\', '/']);
+    remainder.is_empty() || remainder.split(['\\', '/']).all(valid_stored_component)
 }
 
 fn valid_stored_component(component: &str) -> bool {
@@ -310,6 +325,94 @@ mod tests {
                 ),
                 "{root:?}"
             );
+        }
+    }
+
+    #[test]
+    fn malformed_stored_root_components_never_become_native_input() {
+        let overlong = format!("C:\\Synthetic\\{}", "r".repeat(256));
+        let overlong_unicode = format!("C:\\Synthetic\\{}", "Ǹ".repeat(256));
+        for root in [
+            "C:\\Synthetic\\Projects.",
+            "C:\\Synthetic\\Projects ",
+            "C:\\Synthetic\\..\\Other",
+            "C:\\Synthetic\\.\\Other",
+            "C:\\Synthetic\\\\Projects",
+            "C:\\Synthetic\\NUL",
+            "C:\\Synthetic\\con.flp",
+            "C:\\Synthetic\\COM1",
+            "C:\\Synthetic\\bad?name",
+            "C:\\Synthetic\\bad*name",
+            "C:\\Synthetic\\bad|name",
+            "C:\\Synthetic\\bad<name>",
+            "C:\\Synthetic\\bad\"name",
+            "C:\\Synthetic\\bad:name",
+            "C:\\Synthetic\\tab\tname",
+            "C:\\Synthetic\\del\u{7f}",
+            "\\\\?\\C:\\Synthetic\\Projects",
+            "\\\\.\\C:\\Synthetic\\Projects",
+            "\\\\?\\UNC\\server\\share\\Projects",
+            "\\\\server\\NUL\\share",
+            "\\\\server\\share\\folder.",
+            "\\\\server\\share\\bad?name",
+            overlong.as_str(),
+            overlong_unicode.as_str(),
+        ] {
+            let dir = TestDirectory::new();
+            let (db, input) = setup(&dir, MIGRATIONS.len());
+            db.connection
+                .execute("UPDATE scan_root SET canonical_path=?1", [root])
+                .unwrap();
+            let input = db
+                .capture_metadata_input(&input.root_id, input.location_id())
+                .unwrap();
+            assert!(
+                matches!(
+                    db.capture_metadata_source(&input),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "{root:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn ordinary_stored_roots_with_trailing_separator_and_unc_still_become_native_input() {
+        for (root, expected) in [
+            (
+                "C:\\Synthetic\\Projects",
+                "C:\\Synthetic\\Projects\\fixture.flp",
+            ),
+            (
+                "C:\\Synthetic\\Projects\\",
+                "C:\\Synthetic\\Projects\\fixture.flp",
+            ),
+            ("C:\\", "C:\\fixture.flp"),
+            (
+                "\\\\server\\share\\Projects",
+                "\\\\server\\share\\Projects\\fixture.flp",
+            ),
+            (
+                "\\\\server\\share\\Projects\\",
+                "\\\\server\\share\\Projects\\fixture.flp",
+            ),
+        ] {
+            let dir = TestDirectory::new();
+            let (db, input) = setup(&dir, MIGRATIONS.len());
+            db.connection
+                .execute("UPDATE scan_root SET canonical_path=?1", [root])
+                .unwrap();
+            db.connection
+                .execute(
+                    "UPDATE file_location SET identity_volume_serial='7',identity_file_id='3'",
+                    [],
+                )
+                .unwrap();
+            let input = db
+                .capture_metadata_input(&input.root_id, input.location_id())
+                .unwrap();
+            let source = db.capture_metadata_source(&input).unwrap();
+            assert_eq!(source.path(), expected, "{root:?}");
         }
     }
 
