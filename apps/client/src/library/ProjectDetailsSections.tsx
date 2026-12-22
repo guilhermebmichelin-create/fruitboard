@@ -96,7 +96,10 @@ export function ProjectDetailsSections({
           icon={ChannelsFrameIcon}
           value={String(details.channels.length)}
         >
-          <ProjectChannels channels={details.channels} />
+          <ProjectChannels
+            key={details.snapshotId}
+            channels={details.channels}
+          />
         </DetailGroup>
         <DetailGroup
           label="patterns and notes"

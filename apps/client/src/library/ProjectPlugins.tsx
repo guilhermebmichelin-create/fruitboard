@@ -1,3 +1,4 @@
+import { ReadingGuide } from "../app/ReadingGuide";
 import { useState } from "react";
 import { channelLabel } from "./projectDetails";
 import {
@@ -30,10 +31,12 @@ export function PluginField({
           </p>
         )}
         {detail.status === "inferred" && (
-          <p>
-            high confidence. default Sampler name for this verified saved build;
-            no class name was stored.
-          </p>
+          <ReadingGuide title="Why inferred?">
+            <p>
+              high confidence. default Sampler name for this verified saved
+              build; no class name was stored.
+            </p>
+          </ReadingGuide>
         )}
       </dd>
     </div>
@@ -49,12 +52,25 @@ export function ProjectPlugins({
   return (
     <section className="project-plugins">
       <h5>plugin references</h5>
-      <p className="project-plugins__note">
-        these are top-level references saved in the project, in reference order.
-        Fruitboard has not checked plugin installation or availability. this
-        list may omit nested plugins and does not establish complete plugin
-        coverage.
-      </p>
+      <ReadingGuide title="Saved references · installation unchecked">
+        <p>
+          these are top-level references saved in the project, in reference
+          order. Fruitboard has not checked plugin installation or availability.
+          this list may omit nested plugins and does not establish complete
+          plugin coverage.
+        </p>
+        <p>
+          control characters in saved text are shown as escape codes. reference
+          positions are not channel numbers or stable plugin IDs.
+        </p>
+        {plugins && plugins.items.length > 0 && (
+          <p>
+            {plugins.items.length} saved plugin{" "}
+            {plugins.items.length === 1 ? "reference" : "references"}.
+            duplicates are kept; this is not a count of unique plugins.
+          </p>
+        )}
+      </ReadingGuide>
       {plugins === undefined ? (
         <p>
           this version of the app did not report plugin references for this
@@ -67,11 +83,6 @@ export function ProjectPlugins({
         </p>
       ) : (
         <>
-          <p>
-            {plugins.items.length} saved plugin{" "}
-            {plugins.items.length === 1 ? "reference" : "references"}.
-            duplicates are kept; this is not a count of unique plugins.
-          </p>
           <p role="status">
             showing {shown} of {plugins.items.length} plugin references.
           </p>
@@ -102,10 +113,6 @@ export function ProjectPlugins({
           )}
         </>
       )}
-      <p className="project-plugins__note">
-        control characters in saved text are shown as escape codes. reference
-        positions are not channel numbers or stable plugin IDs.
-      </p>
     </section>
   );
 }

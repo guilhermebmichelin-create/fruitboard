@@ -29,6 +29,16 @@ describe("saved note sequence view", () => {
     }).parentElement!;
     expect(within(first).getByText("NoteOne")).toBeTruthy();
     expect(within(second).getByText("NoteTwo")).toBeTruthy();
+    expect(
+      within(first).getByRole("img").querySelectorAll("rect"),
+    ).toHaveLength(2);
+    expect(
+      within(second).getByRole("img").querySelectorAll("rect"),
+    ).toHaveLength(1);
+    const values = within(first).getByText("Record values (2)");
+    expect(values.closest("details")!.open).toBe(false);
+    await user.click(values);
+    expect(values.closest("details")!.open).toBe(true);
     expect(within(first).getAllByRole("listitem")).toHaveLength(2);
     expect(within(first).getByText("saved record 3")).toBeTruthy();
     expect(within(second).getByText("saved record 2")).toBeTruthy();
@@ -56,6 +66,9 @@ describe("saved note sequence view", () => {
       />,
     );
     await user.click(screen.getByText("saved note sequence for pattern 1"));
+    for (const toggle of screen.getAllByText(/^Record values/)) {
+      await user.click(toggle);
+    }
     expect(screen.getAllByRole("listitem")).toHaveLength(64);
     const control = screen.getByRole("button", {
       name: "show next 64 notes for pattern 1",

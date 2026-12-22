@@ -1,3 +1,4 @@
+import { ReadingGuide } from "../app/ReadingGuide";
 import { useEffect, useRef, useState } from "react";
 import type { LibraryScanAdapter } from "./contracts";
 import type {
@@ -255,14 +256,16 @@ export function InstalledPluginsPanel({
       aria-labelledby="installed-plugins-title"
     >
       <h2 id="installed-plugins-title">On this device</h2>
-      <p>
-        Fruitboard lists files and folders. It never loads or tests plugins.
-      </p>
-      <p>
-        Installation is not verified. Refresh checks standard plugin locations,
-        VST2 and FL Studio registry hints, CLAP_PATH, and your added search
-        folders. Values and paths stay on this device.
-      </p>
+      <ReadingGuide title="File inventory · installation unverified">
+        <p>
+          Fruitboard lists files and folders. It never loads or tests plugins.
+        </p>
+        <p>
+          Installation is not verified. Refresh checks standard plugin
+          locations, VST2 and FL Studio registry hints, CLAP_PATH, and your
+          added search folders. Values and paths stay on this device.
+        </p>
+      </ReadingGuide>
       <div className="installed-plugins__actions">
         <button
           className="library-button library-button--primary"

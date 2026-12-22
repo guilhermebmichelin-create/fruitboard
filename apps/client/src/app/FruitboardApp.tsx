@@ -2,6 +2,7 @@ import { SectionFigure } from "./BlueprintFigures";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -240,6 +241,36 @@ export function FruitboardApp({
   const fallbackNavigationRef = useRef(false);
   const previousCompactRef = useRef(compact);
   const lastFocusedTabRef = useRef<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const previousRoute = useRef(route.id);
+
+  // Library and Plugins share a page. Animate the shell without remounting
+  // the outlet or interfering with focus and scroll restoration.
+  useLayoutEffect(() => {
+    const from = previousRoute.current;
+    previousRoute.current = route.id;
+    const main = mainRef.current;
+    if (
+      from === route.id ||
+      !main?.animate ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const start = navigationItems.findIndex((item) => item.id === from);
+    const end = navigationItems.findIndex((item) => item.id === route.id);
+    const offset =
+      start < 0 || end < 0
+        ? "translateY(10px)"
+        : `translateX(${end > start ? 14 : -14}px)`;
+    const motion = main.animate(
+      [
+        { opacity: 0.4, transform: offset },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.18, 0.8, 0.25, 1)" },
+    );
+    return () => motion.cancel();
+  }, [route.id]);
 
   useEffect(() => {
     let active = true;
@@ -467,6 +498,7 @@ export function FruitboardApp({
             <div key="shell-column" className="shell-column">
               <div className="screen">
                 <main
+                  ref={mainRef}
                   aria-labelledby="page-title"
                   className="main-content"
                   id="main-content"

@@ -1,3 +1,4 @@
+import { ReadingGuide } from "../app/ReadingGuide";
 import { useState } from "react";
 import { channelLabel } from "./projectDetails";
 import type { ProjectChannel } from "./projectDetails";
@@ -37,14 +38,21 @@ export function ProjectPatterns({
   const shown = Math.min(visible, patterns.count);
   return (
     <section className="project-channels">
-      <h5>saved patterns</h5>
-      <p className="project-channels__note">
-        counts describe distinct stored patterns, not Playlist placements. saved
-        pattern IDs can have gaps. saved note records include slide notes and
-        steps, even entries that may not sound. reusing a pattern in the
-        Playlist does not increase its saved note-record count.
-      </p>
-      <p role="status">
+      <h5 className="library-visually-hidden">saved patterns</h5>
+      <ReadingGuide title="How patterns are counted">
+        <p>
+          counts describe distinct stored patterns, not Playlist placements.
+          saved pattern IDs can have gaps. saved note records include slide
+          notes and steps, even entries that may not sound. reusing a pattern in
+          the Playlist does not increase its saved note-record count.
+        </p>
+      </ReadingGuide>
+      <p
+        role="status"
+        className={
+          shown === patterns.count ? "library-visually-hidden" : undefined
+        }
+      >
         showing {shown} of {patterns.count} saved patterns.
       </p>
       <ol className="project-channels__list">

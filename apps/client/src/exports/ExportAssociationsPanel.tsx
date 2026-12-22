@@ -1,3 +1,4 @@
+import { ReadingGuide } from "../app/ReadingGuide";
 import {
   useCallback,
   useEffect,
@@ -1227,14 +1228,17 @@ export function ExportAssociationsPanel({
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {announcement}
       </p>
-      <p className="export-associations__intro">
-        Association records are saved locally for{" "}
-        <bdi>{channelLabel(projectDisplayFilename)}</bdi>. Fruitboard never
-        modifies, moves, renames, copies, or deletes audio files. Confirmed
-        exports can be played here only when you press Play; nothing plays
-        automatically. Suggestions are likely matches only; every decision
-        requires your explicit action.
-      </p>
+      <ReadingGuide title="Local links · original audio unchanged">
+        <p>
+          Association records are saved locally for{" "}
+          <bdi>{channelLabel(projectDisplayFilename)}</bdi>. Fruitboard never
+          modifies, moves, renames, copies, or deletes audio files.
+        </p>
+        <p>
+          You confirm each suggestion. Confirmed exports play only when you
+          press Play.
+        </p>
+      </ReadingGuide>
       <p aria-atomic="true" aria-live="polite" role="status">
         {state.kind === "loading"
           ? "Loading export associations..."

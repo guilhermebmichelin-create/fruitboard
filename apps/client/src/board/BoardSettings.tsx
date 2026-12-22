@@ -252,6 +252,10 @@ function ConnectedBoardSettings({
   }
   const busy = actionState.kind === "working";
   const onlyStage = stages.length <= 1;
+  const totalProjects = stages.reduce(
+    (sum, stage) => sum + (projectCounts.get(stage.id) ?? 0),
+    0,
+  );
   // Duplicate stage names stay allowed; disambiguate controls by position.
   // Writes and keys keep raw ids; only labels use the display name.
   const stageLabel = (stage: BoardStage): string =>
@@ -450,9 +454,7 @@ function ConnectedBoardSettings({
           <h2 id="board-stages-title">board stages</h2>
         </div>
         <p>
-          rename, reorder, add, or delete the columns shown on the production
-          board. deleting a stage with projects moves those projects to the
-          replacement stage you choose.
+          Deleting a stage moves its projects to the replacement you choose.
         </p>
       </div>
 
@@ -521,6 +523,13 @@ function ConnectedBoardSettings({
                     <strong>
                       <bdi>{stageLabel(stage)}</bdi>
                     </strong>
+                    {totalProjects > 0 && (
+                      <span className="stage-share" aria-hidden="true">
+                        <span
+                          style={{ width: `${(100 * count) / totalProjects}%` }}
+                        />
+                      </span>
+                    )}
                     <div className="board-stage-meta">
                       <span className="scan-roots-item__status">
                         {count === 1
@@ -744,8 +753,7 @@ function ConnectedBoardSettings({
         </button>
       </form>
       <p className="preference-hint">
-        new stages start at the end of the board. use move up to place a stage
-        earlier.
+        New stages start at the end of the board.
       </p>
 
       <p

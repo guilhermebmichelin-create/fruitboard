@@ -1,4 +1,6 @@
 import { Cover } from "../app/Cover";
+import { ReadingGuide } from "../app/ReadingGuide";
+import { PluginsPlugIcon, SamplesFrameIcon } from "../icons";
 import {
   useCallback,
   useEffect,
@@ -1638,7 +1640,10 @@ function MetadataSection({
             label="Channels and instruments"
             value={String(availableDetails.channels.length)}
           >
-            <ProjectChannels channels={availableDetails.channels} />
+            <ProjectChannels
+              key={availableDetails.snapshotId}
+              channels={availableDetails.channels}
+            />
           </DetailGroup>
           <DetailGroup
             icon={PatternsFrameIcon}
@@ -1893,68 +1898,89 @@ function DependenciesSection({
             <p>no saved dependencies</p>
           ) : (
             <>
-              <h3>plugins</h3>
-              <p>
-                Fruitboard has not checked plugin installation or availability.
-              </p>
-              {details.pluginReferences === undefined ? (
-                <p>
-                  this version of the app did not report plugin references for
-                  this result.
-                </p>
-              ) : plugins.length === 0 ? (
-                <p>
-                  no saved plugin references were reported for this snapshot.
-                </p>
-              ) : (
-                <ul>
-                  {plugins.map((group, index) => (
-                    <li key={`${group.label}-${index}`}>
-                      <bdi>{group.label}</bdi> (
-                      {referenceCountLabel(group.references)})
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <h3>samples</h3>
-              <p>
-                a saved reference does not prove a file is present or missing.
-              </p>
-              {details.sampleReferences === undefined ? (
-                <p>
-                  this version of the app did not report sample references for
-                  this result.
-                </p>
-              ) : sampleGroups.length === 0 ? (
-                <p>
-                  no saved sample references were reported for this snapshot.
-                </p>
-              ) : (
-                <ul>
-                  {sampleGroups.map((group) => {
-                    const checkLabel = checkLabelFor(group.positions);
-                    return (
-                      <li key={`${group.label}-${group.form}`}>
-                        <bdi>{group.label}</bdi> ({sampleFormLabel(group.form)},{" "}
-                        {referenceCountLabel(group.references)})
-                        {group.provenance.map((provenance) => (
-                          <span
-                            className={`project-details__badge project-details__badge--provenance-${provenance}`}
-                            key={provenance}
-                          >
-                            {provenance === "partial"
-                              ? "partial"
-                              : "unverified"}
-                          </span>
-                        ))}
-                        {checkLabel !== null && (
-                          <p role="status">{checkLabel}</p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              <div className="dependency-groups">
+                <section>
+                  <h3>
+                    <PluginsPlugIcon />
+                    plugins
+                  </h3>
+                  <ReadingGuide title="Installation unchecked">
+                    <p>
+                      Fruitboard has not checked plugin installation or
+                      availability.
+                    </p>
+                  </ReadingGuide>
+                  {details.pluginReferences === undefined ? (
+                    <p>
+                      this version of the app did not report plugin references
+                      for this result.
+                    </p>
+                  ) : plugins.length === 0 ? (
+                    <p>
+                      no saved plugin references were reported for this
+                      snapshot.
+                    </p>
+                  ) : (
+                    <ul>
+                      {plugins.map((group, index) => (
+                        <li key={`${group.label}-${index}`}>
+                          <bdi>{group.label}</bdi> (
+                          {referenceCountLabel(group.references)})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section>
+                  <h3>
+                    <SamplesFrameIcon />
+                    samples
+                  </h3>
+                  <ReadingGuide title="Saved file references">
+                    <p>
+                      a saved reference does not prove a file is present or
+                      missing.
+                    </p>
+                  </ReadingGuide>
+                  {details.sampleReferences === undefined ? (
+                    <p>
+                      this version of the app did not report sample references
+                      for this result.
+                    </p>
+                  ) : sampleGroups.length === 0 ? (
+                    <p>
+                      no saved sample references were reported for this
+                      snapshot.
+                    </p>
+                  ) : (
+                    <ul>
+                      {sampleGroups.map((group) => {
+                        const checkLabel = checkLabelFor(group.positions);
+                        return (
+                          <li key={`${group.label}-${group.form}`}>
+                            <bdi>{group.label}</bdi> (
+                            {sampleFormLabel(group.form)},{" "}
+                            {referenceCountLabel(group.references)})
+                            {group.provenance.map((provenance) => (
+                              <span
+                                className={`project-details__badge project-details__badge--provenance-${provenance}`}
+                                key={provenance}
+                              >
+                                {provenance === "partial"
+                                  ? "partial"
+                                  : "unverified"}
+                              </span>
+                            ))}
+                            {checkLabel !== null && (
+                              <p role="status">{checkLabel}</p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
               {details.sampleReferences !== undefined &&
                 sampleCheckView !== undefined && (
                   <SamplePresenceControls
