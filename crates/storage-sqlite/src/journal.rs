@@ -135,6 +135,37 @@ fn validate_journal_timestamps(occurred_at_ms: i64, now_ms: i64) -> Result<()> {
     Ok(())
 }
 
+fn validate_stored_journal_entry(entry: &JournalEntry) -> Result<()> {
+    if entry.id.is_empty()
+        || entry.id.contains('\0')
+        || entry.project_file_id.is_empty()
+        || entry.project_file_id.contains('\0')
+        || validate_journal_body(&entry.body).is_err()
+        || entry.occurred_at_ms < 0
+        || entry.created_at_ms < 0
+        || entry.updated_at_ms < 0
+        || entry.deleted_at_ms.is_some_and(|deleted| deleted < 0)
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
+}
+
+fn validate_stored_journal_revision(revision: &JournalRevision) -> Result<()> {
+    if revision.id.is_empty()
+        || revision.id.contains('\0')
+        || revision.journal_entry_id.is_empty()
+        || revision.journal_entry_id.contains('\0')
+        || revision.revision_number < 1
+        || validate_journal_body(&revision.body).is_err()
+        || revision.occurred_at_ms < 0
+        || revision.created_at_ms < 0
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
+}
+
 impl Database {
     fn require_journal_entry(
         connection: &rusqlite::Connection,
@@ -143,7 +174,7 @@ impl Database {
         if entry_id.is_empty() || entry_id.contains('\0') {
             return Err(StorageError::NotFound);
         }
-        connection
+        let entry = connection
             .query_row(
                 "SELECT id, project_file_id, occurred_at_ms, body, created_at_ms, updated_at_ms,
                         deleted_at_ms
@@ -154,7 +185,9 @@ impl Database {
             .map_err(|error| match error {
                 rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
                 other => other.into(),
-            })
+            })?;
+        validate_stored_journal_entry(&entry)?;
+        Ok(entry)
     }
 
     /// Create one journal entry for a project file, recording revision 1.
@@ -238,6 +271,9 @@ impl Database {
                 entry_from_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        for entry in &entries {
+            validate_stored_journal_entry(entry)?;
+        }
         let deleted_total_entries: i64 = self.connection.query_row(
             "SELECT count(*) FROM journal_entry
              WHERE project_file_id = ?1 AND deleted_at_ms IS NOT NULL",
@@ -258,6 +294,9 @@ impl Database {
                 entry_from_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        for entry in &deleted_entries {
+            validate_stored_journal_entry(entry)?;
+        }
         Ok(JournalList {
             truncated: total_entries > entries.len() as i64,
             total_entries,
@@ -425,17 +464,21 @@ impl Database {
             if revision_id.is_empty() || revision_id.contains('\0') {
                 return Err(StorageError::NotFound);
             }
-            let revision_number = transaction
+            let revision = transaction
                 .query_row(
-                    "SELECT revision_number FROM journal_entry_revision
+                    "SELECT id, journal_entry_id, revision_number, body, occurred_at_ms,
+                            created_at_ms
+                     FROM journal_entry_revision
                      WHERE id = ?1 AND journal_entry_id = ?2",
                     rusqlite::params![revision_id, entry_id],
-                    |row| row.get::<_, i64>(0),
+                    revision_from_row,
                 )
                 .map_err(|error| match error {
                     rusqlite::Error::QueryReturnedNoRows => StorageError::NotFound,
                     other => other.into(),
                 })?;
+            validate_stored_journal_revision(&revision)?;
+            let revision_number = revision.revision_number;
             let latest_number: i64 = transaction.query_row(
                 "SELECT max(revision_number) FROM journal_entry_revision
                  WHERE journal_entry_id = ?1",
@@ -476,6 +519,9 @@ impl Database {
                 revision_from_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        for revision in &revisions {
+            validate_stored_journal_revision(revision)?;
+        }
         revisions.reverse();
         Ok(JournalHistory {
             entry,
@@ -805,6 +851,158 @@ mod tests {
                 .total_entries,
             2
         );
+    }
+
+    #[test]
+    fn malformed_stored_journal_bodies_fail_closed_on_read() {
+        for body in ["has\0nul", "   \n "] {
+            let directory = JournalTestDirectory::new();
+            let mut database = Database::open(directory.path()).unwrap();
+            let (_, project_file_id) = seeded_project_file(&mut database);
+            let entry = database
+                .create_journal_entry(&project_file_id, 100, "Valid body.", 10)
+                .unwrap();
+            database
+                .connection
+                .execute(
+                    "UPDATE journal_entry SET body = ?1 WHERE id = ?2",
+                    rusqlite::params![body, entry.id],
+                )
+                .unwrap();
+            assert!(matches!(
+                database.get_journal_entry(&entry.id),
+                Err(StorageError::InvalidSchema)
+            ));
+            assert!(matches!(
+                database.list_journal_entries(&project_file_id),
+                Err(StorageError::InvalidSchema)
+            ));
+            assert!(matches!(
+                database.journal_history(&entry.id),
+                Err(StorageError::InvalidSchema)
+            ));
+            assert!(matches!(
+                database.update_journal_entry(&entry.id, 100, "Replacement.", 20),
+                Err(StorageError::InvalidSchema)
+            ));
+            assert!(matches!(
+                database.delete_journal_entry(&entry.id, 20),
+                Err(StorageError::InvalidSchema)
+            ));
+
+            // Deleted entries are validated on the history-section read too.
+            let deleted = database
+                .create_journal_entry(&project_file_id, 200, "Deleted body.", 40)
+                .unwrap();
+            database.delete_journal_entry(&deleted.id, 30).unwrap();
+            database
+                .connection
+                .execute(
+                    "UPDATE journal_entry SET body = ?1 WHERE id = ?2",
+                    rusqlite::params![body, deleted.id],
+                )
+                .unwrap();
+            assert!(matches!(
+                database.list_journal_entries(&project_file_id),
+                Err(StorageError::InvalidSchema)
+            ));
+            assert!(matches!(
+                database.restore_journal_entry(&deleted.id),
+                Err(StorageError::InvalidSchema)
+            ));
+
+            // Every returned revision body is validated before it is exposed.
+            let revision_entry = database
+                .create_journal_entry(&project_file_id, 300, "Revision body.", 50)
+                .unwrap();
+            let history = database.journal_history(&revision_entry.id).unwrap();
+            database
+                .connection
+                .execute(
+                    "UPDATE journal_entry_revision SET body = ?1 WHERE id = ?2",
+                    rusqlite::params![body, history.revisions[0].id],
+                )
+                .unwrap();
+            assert!(matches!(
+                database.journal_history(&revision_entry.id),
+                Err(StorageError::InvalidSchema)
+            ));
+        }
+    }
+
+    #[test]
+    fn invalid_stored_journal_fields_fail_closed_on_read() {
+        let directory = JournalTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        let entry = database
+            .create_journal_entry(&project_file_id, 100, "Valid body.", 10)
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = ON;")
+            .unwrap();
+
+        for sql in [
+            "UPDATE journal_entry SET occurred_at_ms = -1 WHERE id = ?1",
+            "UPDATE journal_entry SET created_at_ms = -1 WHERE id = ?1",
+            "UPDATE journal_entry SET updated_at_ms = -1 WHERE id = ?1",
+            "UPDATE journal_entry SET deleted_at_ms = -1 WHERE id = ?1",
+            "UPDATE journal_entry SET body = printf('%020001d', 0) WHERE id = ?1",
+        ] {
+            database.connection.execute(sql, [&entry.id]).unwrap();
+            assert!(
+                matches!(
+                    database.get_journal_entry(&entry.id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "sql={sql}"
+            );
+            assert!(
+                matches!(
+                    database.list_journal_entries(&project_file_id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "sql={sql}"
+            );
+            database
+                .connection
+                .execute(
+                    "UPDATE journal_entry
+                     SET occurred_at_ms = 100, created_at_ms = 10, updated_at_ms = 10,
+                         deleted_at_ms = NULL, body = 'Valid body.'
+                     WHERE id = ?1",
+                    [&entry.id],
+                )
+                .unwrap();
+        }
+
+        for sql in [
+            "UPDATE journal_entry_revision SET revision_number = 0 WHERE journal_entry_id = ?1",
+            "UPDATE journal_entry_revision SET occurred_at_ms = -1 WHERE journal_entry_id = ?1",
+            "UPDATE journal_entry_revision SET created_at_ms = -1 WHERE journal_entry_id = ?1",
+            "UPDATE journal_entry_revision SET body = printf('%020001d', 0)
+             WHERE journal_entry_id = ?1",
+        ] {
+            database.connection.execute(sql, [&entry.id]).unwrap();
+            assert!(
+                matches!(
+                    database.journal_history(&entry.id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "sql={sql}"
+            );
+            database
+                .connection
+                .execute(
+                    "UPDATE journal_entry_revision
+                     SET revision_number = 1, occurred_at_ms = 100, created_at_ms = 10,
+                         body = 'Valid body.'
+                     WHERE journal_entry_id = ?1",
+                    [&entry.id],
+                )
+                .unwrap();
+        }
     }
 
     #[test]
