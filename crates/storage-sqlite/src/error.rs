@@ -76,10 +76,15 @@ impl fmt::Display for StorageError {
 impl std::error::Error for StorageError {}
 
 impl From<std::io::Error> for StorageError {
-    /// Preserve the OS error kind behind the redacted `Database` variant; the
-    /// message, path, and raw error value are discarded.
+    /// Nonblocking contention is the retryable `Busy` classification, matching
+    /// the owner-lock contention path. Every other OS error kind is preserved
+    /// behind the redacted `Database` variant; the message, path, and raw error
+    /// value are discarded.
     fn from(error: std::io::Error) -> Self {
-        Self::Database(DatabaseDetail::Io(error.kind()))
+        match error.kind() {
+            std::io::ErrorKind::WouldBlock => Self::Busy,
+            kind => Self::Database(DatabaseDetail::Io(kind)),
+        }
     }
 }
 
@@ -95,3 +100,20 @@ impl From<rusqlite::Error> for StorageError {
 }
 
 pub type Result<T> = std::result::Result<T, StorageError>;
+
+#[cfg(test)]
+mod tests {
+    use super::StorageError;
+    use std::io;
+
+    #[test]
+    fn would_block_io_maps_to_retryable_busy_classification() {
+        let safe = StorageError::from(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            r"C:\Users\example\private\fruitboard.db",
+        ));
+        assert_eq!(safe, StorageError::Busy);
+        assert_eq!(safe.to_string(), "storage_busy");
+        assert!(!format!("{safe:?}").contains("example"));
+    }
+}
