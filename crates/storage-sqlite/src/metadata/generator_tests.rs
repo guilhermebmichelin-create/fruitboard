@@ -1,7 +1,8 @@
-use super::tests::{capabilities, reply, setup};
+use super::tests::{capabilities, promotion_capabilities, reply, setup, setup_sized};
 use super::*;
 use crate::MIGRATIONS;
 use crate::tests::TestDirectory;
+use fruitboard_flp_parser::{parse_bytes, sha256_hex};
 use rusqlite::params;
 use serde_json::{Value, json};
 
@@ -75,6 +76,19 @@ fn stored_channel_generator_projection_rejects_malformed_payloads() {
     bad_reason["channelGeneratorNames"] = json!({"status":"unsupported","reason":"PRIVATE_REASON"});
     invalid.push(("unknown unsupported reason", bad_reason));
 
+    let mut arbitrary_name = original.clone();
+    arbitrary_name["channelGeneratorNames"] =
+        json!({"items":[{"status":"extracted","value":"Private Plugin"}]});
+    invalid.push(("unadvertised extracted name", arbitrary_name));
+
+    let mut verified_unverified_sentinel = original.clone();
+    verified_unverified_sentinel["channelGeneratorNames"] =
+        json!({"items":[{"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}]});
+    invalid.push((
+        "verified item unverified-build sentinel",
+        verified_unverified_sentinel,
+    ));
+
     let mut wrong_zero_channels = original.clone();
     wrong_zero_channels["channelGeneratorNames"] =
         json!({"status":"unsupported","reason":"ZERO_CHANNEL_PROJECT_UNVERIFIED"});
@@ -143,5 +157,159 @@ fn stored_channel_generator_projection_rejects_malformed_payloads() {
             .unwrap();
         assert!(db.metadata_snapshot(&header.id).unwrap().is_some());
         assert!(db.current_metadata_snapshot("project").unwrap().is_some());
+    }
+}
+
+#[test]
+fn stored_extracted_generator_names_require_plugin_metadata_or_3x_osc() {
+    let directory = TestDirectory::new();
+    let (mut db, input) = setup(&directory, MIGRATIONS.len());
+    let header = db
+        .publish_metadata_snapshot(&input, &capabilities(), reply(), 100)
+        .unwrap();
+    let mut payload = stored_payload(&db, &header.id);
+    payload["pluginReferences"] = json!({
+        "coverage":"top-level-saved-references",
+        "items":[{
+            "className":{"status":"extracted","value":"Fixture Synth"},
+            "name":{"status":"extracted","value":"Fixture Synth"},
+            "vendor":{"status":"unavailable","reason":"PLUGIN_VENDOR_NOT_STORED"}
+        }]
+    });
+    db.connection
+        .execute_batch("DROP TRIGGER metadata_snapshot_no_update;")
+        .unwrap();
+
+    for (name, generators, accepted) in [
+        (
+            "stored plugin name",
+            json!({"items":[{"status":"extracted","value":"Fixture Synth"}]}),
+            true,
+        ),
+        (
+            "built-in 3x Osc",
+            json!({"items":[{"status":"extracted","value":"3x Osc"}]}),
+            true,
+        ),
+        (
+            "unadvertised arbitrary name",
+            json!({"items":[{"status":"extracted","value":"Private Plugin"}]}),
+            false,
+        ),
+    ] {
+        let mut candidate = payload.clone();
+        candidate["channelGeneratorNames"] = generators;
+        db.connection
+            .execute(
+                "UPDATE metadata_snapshot SET payload_json=?1 WHERE id=?2",
+                params![candidate.to_string(), header.id],
+            )
+            .unwrap();
+        if accepted {
+            assert!(
+                db.metadata_snapshot(&header.id).unwrap().is_some(),
+                "{name}"
+            );
+            assert!(
+                db.current_metadata_snapshot("project").unwrap().is_some(),
+                "{name}"
+            );
+        } else {
+            assert!(
+                matches!(
+                    db.metadata_snapshot(&header.id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "{name}"
+            );
+            assert!(
+                matches!(
+                    db.current_metadata_snapshot("project"),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn promoted_fl21_rejects_tampered_generator_projection() {
+    let bytes = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/parser-corpus/FIX-FL21-3914.flp"),
+    )
+    .unwrap();
+    let directory = TestDirectory::new();
+    let (mut db, input) = setup_sized(&directory, MIGRATIONS.len(), bytes.len());
+    let mut reply = parse_bytes(&bytes);
+    reply["inputFingerprint"] = json!({"size":bytes.len(),"modifiedAtMs":42,
+        "hash":{"algorithm":"sha256","value":sha256_hex(&bytes)}});
+    reply["filesystemCreatedAtMs"] = json!({"status":"extracted","value":1000});
+    let header = db
+        .publish_metadata_snapshot(
+            &input,
+            &promotion_capabilities(),
+            ProtocolReply::Result(reply),
+            100,
+        )
+        .unwrap();
+    let original = stored_payload(&db, &header.id);
+    assert_eq!(
+        original["channelGeneratorNames"],
+        json!({"status":"unsupported","reason":"GENERATOR_NAMES_NOT_ADVERTISED"})
+    );
+    assert!(db.current_metadata_snapshot("project").unwrap().is_some());
+
+    db.connection
+        .execute_batch(
+            "DROP TRIGGER metadata_snapshot_no_update; PRAGMA ignore_check_constraints = ON;",
+        )
+        .unwrap();
+    for (name, generators) in [
+        (
+            "unverified-build sentinel",
+            json!({"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}),
+        ),
+        (
+            "zero-channel sentinel",
+            json!({"status":"unsupported","reason":"ZERO_CHANNEL_PROJECT_UNVERIFIED"}),
+        ),
+        (
+            "inferred item",
+            json!({"items":[{
+                "status":"inferred",
+                "value":"Sampler",
+                "method":"sampler-generator-default-for-known-build",
+                "confidence":"high"
+            }]}),
+        ),
+        (
+            "extracted item",
+            json!({"items":[{"status":"extracted","value":"3x Osc"}]}),
+        ),
+    ] {
+        let mut tampered = original.clone();
+        tampered["channelGeneratorNames"] = generators;
+        db.connection
+            .execute(
+                "UPDATE metadata_snapshot SET payload_json=?1 WHERE id=?2",
+                params![tampered.to_string(), header.id],
+            )
+            .unwrap();
+        assert!(
+            matches!(
+                db.metadata_snapshot(&header.id),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{name}"
+        );
+        assert!(
+            matches!(
+                db.current_metadata_snapshot("project"),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{name}"
+        );
     }
 }

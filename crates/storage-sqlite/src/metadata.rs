@@ -2,8 +2,9 @@
 use crate::{Database, Result, StorageError};
 use fruitboard_flp_parser::supervisor::ProtocolReply;
 use fruitboard_flp_parser::validation::{
-    ParseContext, ParserCapabilities, UnverifiedBuildPolicy, ValidatedProjectReply,
-    ValidationError, validate_project_reply_with_policy, validate_stored_channel_generators,
+    ParseContext, ParserCapabilities, StoredGeneratorProvenance, UnverifiedBuildPolicy,
+    ValidatedProjectReply, ValidationError, validate_project_reply_with_policy,
+    validate_stored_channel_generators_with_context,
 };
 use fruitboard_flp_parser::{
     ADAPTER_ID, ADAPTER_VERSION, ExpectedFingerprint, PROTOCOL_VERSION, SCHEMA_VERSION,
@@ -274,18 +275,45 @@ fn validate_generator_projection(value: &Value) -> Result<()> {
     let Some(generators) = value.get("channelGeneratorNames") else {
         return Ok(());
     };
-    let build = match payload::promotion_profile(value)? {
-        Some(build) => build,
-        None => value["savedVersion"]
-            .as_str()
-            .ok_or(StorageError::InvalidSchema)?,
+    let (build, provenance) = match payload::promotion_profile(value)? {
+        Some(build) => {
+            let provenance = match value["provenance"]["state"].as_str() {
+                Some("unverified-partial") => StoredGeneratorProvenance::UnverifiedPartial,
+                Some("promoted-profile") => StoredGeneratorProvenance::PromotedProfile,
+                _ => return Err(StorageError::InvalidSchema),
+            };
+            (build, provenance)
+        }
+        None => (
+            value["savedVersion"]
+                .as_str()
+                .ok_or(StorageError::InvalidSchema)?,
+            StoredGeneratorProvenance::Verified,
+        ),
     };
     let count = value["channelCount"]
         .as_u64()
         .and_then(|count| usize::try_from(count).ok())
         .ok_or(StorageError::InvalidSchema)?;
-    validate_stored_channel_generators(generators, build, count)
-        .map_err(|_| StorageError::InvalidSchema)
+    // Mirror the display projection's allowlist: extracted generator names
+    // must be backed by a stored extracted plugin name, or the built-in
+    // 3x Osc generator label.
+    let plugin_names: std::collections::BTreeSet<&str> = value["pluginReferences"]["items"]
+        .as_array()
+        .filter(|items| items.len() <= 1024)
+        .into_iter()
+        .flatten()
+        .filter(|plugin| plugin["name"]["status"] == "extracted")
+        .filter_map(|plugin| plugin["name"]["value"].as_str())
+        .collect();
+    validate_stored_channel_generators_with_context(
+        generators,
+        build,
+        count,
+        provenance,
+        &plugin_names,
+    )
+    .map_err(|_| StorageError::InvalidSchema)
 }
 
 impl MetadataSnapshot {
