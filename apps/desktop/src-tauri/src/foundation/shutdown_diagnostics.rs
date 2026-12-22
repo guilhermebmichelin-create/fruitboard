@@ -2,19 +2,105 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub(crate) struct ShutdownDiagnostics {
-    progress_output: PathBuf,
+    progress_output: Option<PathBuf>,
 }
 
 impl ShutdownDiagnostics {
     pub(crate) fn new(output: &Path) -> Self {
         Self {
-            progress_output: super::packaging_smoke::shutdown_progress_path(output),
+            progress_output: validated_progress_path(output),
         }
     }
 
     fn record(&self, started: &Instant, marker: Marker) {
-        super::packaging_smoke::record_stage_at(&self.progress_output, started, marker.as_str());
+        if let Some(progress_output) = &self.progress_output {
+            super::packaging_smoke::record_stage_at(progress_output, started, marker.as_str());
+        }
     }
+}
+
+fn validated_progress_path(output: &Path) -> Option<PathBuf> {
+    if !output.is_absolute()
+        || output.extension().and_then(|extension| extension.to_str()) != Some("json")
+    {
+        return None;
+    }
+    let text = output.to_str()?;
+    if text.chars().any(unsafe_path_character) {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        let bytes = text.as_bytes();
+        if bytes.len() < 3
+            || !bytes[0].is_ascii_alphabetic()
+            || bytes[1] != b':'
+            || bytes[2] != b'\\'
+        {
+            return None;
+        }
+        let tail = &text[3..];
+        if tail.is_empty()
+            || tail
+                .split('\\')
+                .any(|component| !valid_path_component(component))
+        {
+            return None;
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let tail = text.strip_prefix('/')?;
+        if tail.is_empty()
+            || tail
+                .split('/')
+                .any(|component| !valid_path_component(component))
+        {
+            return None;
+        }
+    }
+    Some(super::packaging_smoke::shutdown_progress_path(output))
+}
+
+fn valid_path_component(component: &str) -> bool {
+    !component.is_empty()
+        && component != "."
+        && component != ".."
+        && !component.ends_with(['.', ' '])
+        && !component.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        && !is_reserved_device_name(component)
+}
+
+fn is_reserved_device_name(component: &str) -> bool {
+    let stem = component
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        upper.strip_prefix(prefix).is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+    })
+}
+
+fn unsafe_path_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
 }
 
 #[derive(Clone, Copy)]
@@ -249,6 +335,33 @@ mod tests {
         let operations = run_recorded_shutdown(None);
         assert_eq!(operations, expected_operations());
         assert!(!output.with_extension("shutdown-stages.jsonl").exists());
+    }
+
+    #[test]
+    fn aliased_output_paths_do_not_arm_the_shutdown_trace() {
+        let directory = TestDirectory::new();
+        let output = directory.path().join("selected-smoke.json");
+        let trace = output.with_extension("shutdown-stages.jsonl");
+        let nested = directory.path().join("nested");
+        fs::create_dir(&nested).expect("nested test directory");
+
+        for alias in [
+            directory.path().join(".").join("selected-smoke.json"),
+            nested.join("..").join("selected-smoke.json"),
+        ] {
+            let diagnostics = ShutdownDiagnostics::new(&alias);
+            let operations = run_recorded_shutdown(Some(&diagnostics));
+            assert_eq!(operations, expected_operations());
+            assert!(
+                !trace.exists(),
+                "aliased output {alias:?} must not arm the shutdown trace"
+            );
+        }
+
+        let diagnostics = ShutdownDiagnostics::new(&output);
+        let operations = run_recorded_shutdown(Some(&diagnostics));
+        assert_eq!(operations, expected_operations());
+        assert_stages(&trace, &expected_markers());
     }
 
     #[test]
