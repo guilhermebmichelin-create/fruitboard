@@ -3067,6 +3067,49 @@ fn unmapped_watch_seed_cannot_authorize_a_later_replayed_hint() {
     assert!(harness.root_jobs().is_empty());
 }
 
+// An unmapped newer hint must not advance the fence after a mapped watch has
+// already been seeded; when the mapping returns, the seeded generation is
+// still current and must be accepted.
+#[test]
+fn unmapped_newer_hint_does_not_advance_generation_fence() {
+    let mut harness = Harness::new("followup-unmapped-newer-hint");
+    let watch_root = RootId(92);
+    let mapping = MutableFakeMapping::default();
+    mapping
+        .0
+        .borrow_mut()
+        .insert(watch_root.0, harness.root_id.clone());
+    let mut follow_ups = WatcherFollowUpAdapter::new(mapping.clone());
+    let hint = |generation| WatchHint {
+        root: watch_root,
+        generation,
+        kind: HintKind::ReconciliationRequested,
+    };
+
+    follow_ups.watch_started(watch_root, 5);
+    mapping.0.borrow_mut().remove(&watch_root.0);
+
+    let unmapped = follow_ups
+        .process_hints(&mut harness.db, &[hint(6)], &harness.clock)
+        .expect("adapter");
+    assert_eq!(unmapped.unknown_root_dropped, 1);
+    assert!(unmapped.requests.is_empty());
+    assert_eq!(follow_ups.stale_generation_dropped(), 0);
+    assert!(harness.root_jobs().is_empty());
+
+    mapping
+        .0
+        .borrow_mut()
+        .insert(watch_root.0, harness.root_id.clone());
+    let seeded_generation = follow_ups
+        .process_hints(&mut harness.db, &[hint(5)], &harness.clock)
+        .expect("adapter");
+    assert_eq!(seeded_generation.stale_generation_dropped, 0);
+    assert_eq!(seeded_generation.requests.len(), 1);
+    assert_eq!(follow_ups.stale_generation_dropped(), 0);
+    assert_eq!(harness.root_jobs().len(), 1);
+}
+
 // Counter honesty: when `process_hints` fails mid-batch, the cumulative
 // counters reflect every hint already processed before the failure — the
 // same accounting the successful path reports — and the durable follow-up
