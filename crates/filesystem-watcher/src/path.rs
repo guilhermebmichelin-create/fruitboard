@@ -52,7 +52,9 @@ impl RelativePath {
     /// Win32 spelling policy shared with plugin-inventory and
     /// sample-presence: components ending in a dot or space (which Win32
     /// strips, collapsing `.. ` onto the parent component), Win32-illegal
-    /// characters and controls, and reserved device names are rejected.
+    /// characters, ASCII/Unicode controls, bidi format characters, line and
+    /// paragraph separators, and reserved device names (including `COM0` and
+    /// `LPT0`) are rejected.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, RelativePathRejected> {
         if bytes.is_empty() {
             return Err(RelativePathRejected::Empty);
@@ -67,10 +69,7 @@ impl RelativePath {
             return Err(RelativePathRejected::ColonOrNul);
         }
         let text = std::str::from_utf8(&bytes).map_err(|_| RelativePathRejected::NotUtf8)?;
-        if bytes.iter().any(|&byte| {
-            matches!(byte, b'<' | b'>' | b'"' | b'|' | b'?' | b'*' | b'~' | 0x7F)
-                || (0x01..0x20).contains(&byte)
-        }) {
+        if text.chars().any(unsafe_path_character) {
             return Err(RelativePathRejected::IllegalCharacter);
         }
         for component in text.split(['/', '\\']) {
@@ -245,9 +244,25 @@ fn parse_record(action: u32, name_bytes: &[u8]) -> Option<RawEvent> {
     }
 }
 
+/// Win32-illegal ASCII characters plus C0/C1 controls, bidi/format controls,
+/// and Unicode line/paragraph separators. Mirrors the workspace path policy.
+fn unsafe_path_character(character: char) -> bool {
+    character.is_control()
+        || matches!(character, '<' | '>' | '"' | '|' | '?' | '*' | '~')
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
+}
+
 /// Win32 reserved device names, compared on the pre-extension stem
-/// (case-insensitive, trailing spaces ignored). Mirrors the `reserved`
-/// policy in sample-presence path parsing, superscript digits included.
+/// (case-insensitive, trailing spaces ignored). Mirrors the reserved-device
+/// policy in sample-presence and plugin-inventory: COM0/LPT0 and the
+/// superscript digit aliases are included.
 fn is_reserved_name(component: &str) -> bool {
     let stem = component
         .split('.')
@@ -262,7 +277,7 @@ fn is_reserved_name(component: &str) -> bool {
         upper.strip_prefix(prefix).is_some_and(|suffix| {
             matches!(
                 suffix,
-                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
             )
         })
     })
@@ -334,6 +349,63 @@ mod tests {
             RelativePath::from_bytes(b"NUL ".to_vec()),
             Err(RelativePathRejected::DotComponent)
         );
+    }
+
+    #[test]
+    fn reserved_device_zero_and_trailing_space_alias_names_are_rejected() {
+        for bad in [
+            "COM0",
+            "LPT0",
+            "dir\\com0.flp",
+            "LPT0 .flp",
+            "COM0.vst3",
+            "lpt0.dat",
+        ] {
+            assert_eq!(
+                RelativePath::from_bytes(bad.as_bytes().to_vec()),
+                Err(RelativePathRejected::ReservedName),
+                "{bad}"
+            );
+        }
+        for good in ["COM10.flp", "LPT00.flp", "com0a.flp", "lpt0x.flp"] {
+            assert!(
+                RelativePath::from_bytes(good.as_bytes().to_vec()).is_ok(),
+                "{good}"
+            );
+        }
+    }
+
+    #[test]
+    fn unicode_controls_bidi_and_separators_are_rejected() {
+        for bad in [
+            '\u{0085}', '\u{061c}', '\u{200b}', '\u{200e}', '\u{200f}', '\u{2028}', '\u{2029}',
+            '\u{202a}', '\u{202e}', '\u{2060}', '\u{2066}', '\u{206f}', '\u{feff}',
+        ] {
+            let path = format!("dir\\a{bad}b.flp");
+            assert_eq!(
+                RelativePath::from_bytes(path.into_bytes()),
+                Err(RelativePathRejected::IllegalCharacter),
+                "U+{:04X}",
+                bad as u32
+            );
+        }
+        for good in ["Mélodie.flp", "曲\\song.flp", "emoji 🎵.flp"] {
+            assert!(
+                RelativePath::from_bytes(good.as_bytes().to_vec()).is_ok(),
+                "{good}"
+            );
+        }
+    }
+
+    #[test]
+    fn reserved_zero_and_format_control_names_are_obscured_not_surfaced() {
+        for name in ["COM0.flp", "LPT0.flp", "dir\\song\u{202e}.flp"] {
+            let buffer = record(FILE_ACTION_ADDED, &units(name), 0);
+            let batch = parse_notify_buffer(&buffer);
+            assert_eq!(batch.events, [RawEvent::Obscured], "{name}");
+            assert_eq!(batch.obscured, 1);
+            assert!(!batch.truncated);
+        }
     }
 
     #[test]
