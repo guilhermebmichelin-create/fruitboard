@@ -280,7 +280,7 @@ fn all_named(value: &str) -> Vec<Event> {
     events
 }
 #[test]
-fn maximum_unicode_and_escaped_selected_output_remain_bounded() {
+fn maximum_unicode_stays_extracted_and_unsafe_controls_fail_closed() {
     // Constructed text bounds, not additional compatibility qualification.
     let events = all_named(&"\u{0800}".repeat(4095));
     let raw = parse_bytes(&stream(&events));
@@ -299,7 +299,7 @@ fn maximum_unicode_and_escaped_selected_output_remain_bounded() {
     assert_pair(
         &all_named(&"\u{0001}".repeat(4095)),
         "unsupported",
-        "MIXER_INSERT_LIMIT_EXCEEDED",
+        "MIXER_INSERT_LAYOUT_UNVERIFIED",
     );
     let mut bad = events.clone();
     let body = bad.iter().position(|(id, _)| *id == 236).unwrap();

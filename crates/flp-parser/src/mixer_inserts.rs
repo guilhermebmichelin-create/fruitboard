@@ -140,6 +140,10 @@ impl MixerInserts {
                 self.reject("MIXER_INSERT_LAYOUT_UNVERIFIED");
                 return;
             }
+            if name.chars().any(unsafe_display_character) {
+                self.reject("MIXER_INSERT_LAYOUT_UNVERIFIED");
+                return;
+            }
             if !special {
                 self.names[position - 1] = Some(name);
             }
@@ -242,6 +246,18 @@ fn pair(status: &str, reason: &str) -> (Value, Value) {
     let value = json!({"status":status,"reason":reason,"coverage":COVERAGE});
     (value.clone(), value)
 }
+
+fn unsafe_display_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
+}
 struct OutputBudget(usize);
 pub(crate) fn selected_fits(count: &Value, names: &Value) -> bool {
     serde_json::to_writer(&mut OutputBudget(0), &(count, names)).is_ok()
@@ -263,6 +279,15 @@ impl Write for OutputBudget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn utf16z(value: &str) -> Vec<u8> {
+        value
+            .encode_utf16()
+            .chain(std::iter::once(0_u16))
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+
     #[test]
     fn output_counter_checks_overflow_and_the_exact_ceiling_without_allocation() {
         let mut budget = OutputBudget(SELECTED_BYTES - 1);
@@ -270,5 +295,27 @@ mod tests {
         assert!(budget.write(&[0]).is_err());
         let mut overflow = OutputBudget(usize::MAX);
         assert!(overflow.write(&[0]).is_err());
+    }
+
+    #[test]
+    fn unsafe_insert_display_text_makes_the_verified_section_unsupported() {
+        for value in ["Line\nBreak", "R\u{202e}eplace", "Left\u{2066}Right"] {
+            let mut mixer = MixerInserts {
+                phase: Phase::Record {
+                    position: 1,
+                    step: 1,
+                },
+                names: vec![None],
+                ..MixerInserts::default()
+            };
+            mixer.record(1, 1, 204, &utf16z(value));
+
+            assert_eq!(
+                mixer.reason,
+                Some("MIXER_INSERT_LAYOUT_UNVERIFIED"),
+                "unsafe insert name was retained: {value:?}"
+            );
+            assert!(matches!(mixer.phase, Phase::Invalid));
+        }
     }
 }
