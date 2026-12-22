@@ -51,7 +51,7 @@ export function ProjectOpenActions({
         }}
       >
         <OpenProjectIcon className="library-button__icon" />
-        open in FL Studio
+        Open in FL Studio
       </button>
       <button
         className="library-button library-button--secondary"
@@ -65,7 +65,7 @@ export function ProjectOpenActions({
         }}
       >
         <OpenFolderIcon className="library-button__icon" />
-        open folder
+        Open folder
       </button>
       {reason !== null && (
         <p

@@ -322,10 +322,9 @@ export function ProjectTaskChecklist({
         <>
           {tasks.length === 0 ? (
             variant === "detail" ? (
-              <>
-                <p>no tasks yet</p>
-                <p>add the first task</p>
-              </>
+              <p className="task-empty">
+                <span>no tasks yet</span>. <span>add the first task</span>.
+              </p>
             ) : (
               <p className="board-card__tasks-summary">no tasks yet.</p>
             )
@@ -462,6 +461,18 @@ export function ProjectTaskChecklist({
                         </label>
                         <label
                           className="board-card__field"
+                          htmlFor={editDueId(task.id)}
+                        >
+                          <span>due date</span>
+                          <input
+                            id={editDueId(task.id)}
+                            type="date"
+                            value={editDue}
+                            onChange={(event) => setEditDue(event.target.value)}
+                          />
+                        </label>
+                        <label
+                          className="board-card__field"
                           htmlFor={editNotesId(task.id)}
                         >
                           <span>task notes</span>
@@ -473,18 +484,6 @@ export function ProjectTaskChecklist({
                             onChange={(event) =>
                               setEditNotes(event.target.value)
                             }
-                          />
-                        </label>
-                        <label
-                          className="board-card__field"
-                          htmlFor={editDueId(task.id)}
-                        >
-                          <span>due date</span>
-                          <input
-                            id={editDueId(task.id)}
-                            type="date"
-                            value={editDue}
-                            onChange={(event) => setEditDue(event.target.value)}
                           />
                         </label>
                         <div className="board-card__task-buttons">
@@ -533,6 +532,16 @@ export function ProjectTaskChecklist({
             onChange={(event) => setAddingTitle(event.target.value)}
           />
         </label>
+        <label className="board-card__field" htmlFor={addDueId}>
+          <span>due date (optional)</span>
+          <input
+            id={addDueId}
+            disabled={addDisabled}
+            type="date"
+            value={addingDue}
+            onChange={(event) => setAddingDue(event.target.value)}
+          />
+        </label>
         <label className="board-card__field" htmlFor={addNotesId}>
           <span>notes (optional)</span>
           <textarea
@@ -543,16 +552,6 @@ export function ProjectTaskChecklist({
             rows={2}
             value={addingNotes}
             onChange={(event) => setAddingNotes(event.target.value)}
-          />
-        </label>
-        <label className="board-card__field" htmlFor={addDueId}>
-          <span>due date (optional)</span>
-          <input
-            id={addDueId}
-            disabled={addDisabled}
-            type="date"
-            value={addingDue}
-            onChange={(event) => setAddingDue(event.target.value)}
           />
         </label>
         <button

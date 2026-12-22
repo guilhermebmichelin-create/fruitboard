@@ -1615,7 +1615,17 @@ describe("ProjectDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "channels 3" }));
     expect(channelsGroup).toHaveProperty("open", true);
     expect(document.activeElement?.tagName).toBe("SUMMARY");
-    expect(screen.getByRole("button", { name: /mixer inserts/ })).toBeTruthy();
+    for (const [name, id] of [
+      ["patterns no verified count", "project-detail-patterns"],
+      ["mixer inserts no verified count", "project-detail-mixer-inserts"],
+    ] as const) {
+      const shortcut = screen.getByRole("button", { name });
+      expect(shortcut.getAttribute("aria-controls")).toBe(id);
+      await user.click(shortcut);
+      const group = document.getElementById(id);
+      expect(group).toHaveProperty("open", true);
+      expect(document.activeElement).toBe(group?.querySelector("summary"));
+    }
   });
 
   it("omits duration calculations for an unverified build", async () => {

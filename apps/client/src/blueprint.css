@@ -4,6 +4,7 @@
 @import "./workspace.css";
 @import "./panels.css";
 @import "./filters.css";
+@import "./project-panels.css";
 @font-face {
   font-family: "Inter Tight";
   font-weight: 100 900;
@@ -79,7 +80,6 @@ select {
     .library-jumps__link,
     .board-shortcuts button,
     button.library-status-chip,
-    .project-group > summary,
     .studio-link,
     .desk-note button,
     .desk-empty button,
@@ -115,8 +115,7 @@ select {
     .library-jumps button,
     .library-jumps__link,
     .board-shortcuts button,
-    button.library-status-chip,
-    .project-group > summary
+    button.library-status-chip
   )::before,
   :is(
     .library-button,
@@ -126,8 +125,7 @@ select {
     .library-jumps button,
     .library-jumps__link,
     .board-shortcuts button,
-    button.library-status-chip,
-    .project-group > summary
+    button.library-status-chip
   )::after {
     content: none;
   }
@@ -140,7 +138,6 @@ select {
     .library-jumps__link,
     .board-shortcuts button,
     button.library-status-chip,
-    .project-group > summary,
     .studio-link,
     .desk-note button,
     .desk-empty button,

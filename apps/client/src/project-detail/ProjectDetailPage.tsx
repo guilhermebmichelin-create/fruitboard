@@ -1248,6 +1248,37 @@ function jumpToGroup(id: string): void {
   group?.querySelector<HTMLElement>("summary")?.focus();
 }
 
+function CountJump({
+  id,
+  label,
+  count,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly count: number | undefined;
+}) {
+  const description = count ?? "no verified count";
+  return (
+    <button
+      className="shallow-key"
+      type="button"
+      aria-controls={id}
+      title={`${label} · ${description}`}
+      onClick={() => jumpToGroup(id)}
+    >
+      <span>{label}</span>{" "}
+      {count === undefined ? (
+        <>
+          <strong aria-hidden="true">—</strong>
+          <span className="library-visually-hidden">no verified count</span>
+        </>
+      ) : (
+        <strong>{count}</strong>
+      )}
+    </button>
+  );
+}
+
 function MetadataSection({
   boardAdapter,
   currentEntry,
@@ -1445,6 +1476,37 @@ function MetadataSection({
           </figure>
         </>
       )}
+      {availableDetails !== null && (
+        <div
+          className="project-detail-count-jumps"
+          role="group"
+          aria-label="Jump to project details"
+        >
+          <CountJump
+            id="project-detail-channels"
+            label="channels"
+            count={availableDetails.channels.length}
+          />
+          <CountJump
+            id="project-detail-patterns"
+            label="patterns"
+            count={
+              availableDetails.patterns?.state === "available"
+                ? availableDetails.patterns.count
+                : undefined
+            }
+          />
+          <CountJump
+            id="project-detail-mixer-inserts"
+            label="mixer inserts"
+            count={
+              availableDetails.mixerInserts?.state === "available"
+                ? availableDetails.mixerInserts.count
+                : undefined
+            }
+          />
+        </div>
+      )}
       <dl className="project-detail-facts">
         <ManualFact label="display name" value={data.project.fileName} />
         {details !== null &&
@@ -1565,65 +1627,34 @@ function MetadataSection({
         <ManualFact label="current file" value={currentEntry.fileName} />
       </dl>
       {availableDetails !== null && (
-        <>
-          <div className="project-detail-count-jumps">
-            <button
-              className="shallow-key"
-              onClick={() => jumpToGroup("project-detail-channels")}
-              type="button"
-            >
-              channels {availableDetails.channels.length}
-            </button>
-            <button
-              className="shallow-key"
-              onClick={() => jumpToGroup("project-detail-patterns")}
-              type="button"
-            >
-              patterns{" "}
-              {availableDetails.patterns?.state === "available"
-                ? availableDetails.patterns.count
-                : "no verified count"}
-            </button>
-            <button
-              className="shallow-key"
-              onClick={() => jumpToGroup("project-detail-mixer-inserts")}
-              type="button"
-            >
-              mixer inserts{" "}
-              {availableDetails.mixerInserts?.state === "available"
-                ? availableDetails.mixerInserts.count
-                : "no verified count"}
-            </button>
-          </div>
-          <div className="project-sections">
-            <DetailGroup
-              icon={ChannelsFrameIcon}
-              id="project-detail-channels"
-              label="02b · channels and instruments"
-              value={String(availableDetails.channels.length)}
-            >
-              <ProjectChannels channels={availableDetails.channels} />
-            </DetailGroup>
-            <DetailGroup
-              icon={PatternsFrameIcon}
-              id="project-detail-patterns"
-              label="02c · patterns and notes"
-              value={
-                availableDetails.patterns?.state === "available"
-                  ? String(availableDetails.patterns.count)
-                  : "no verified count"
-              }
-            >
-              <ProjectPatterns
-                key={`patterns:${availableDetails.snapshotId}`}
-                patterns={availableDetails.patterns}
-                notes={availableDetails.patternNoteCounts}
-                sequences={availableDetails.patternNoteSequences}
-                channels={availableDetails.channels}
-              />
-            </DetailGroup>
-          </div>
-        </>
+        <div className="project-sections">
+          <DetailGroup
+            icon={ChannelsFrameIcon}
+            id="project-detail-channels"
+            label="Channels and instruments"
+            value={String(availableDetails.channels.length)}
+          >
+            <ProjectChannels channels={availableDetails.channels} />
+          </DetailGroup>
+          <DetailGroup
+            icon={PatternsFrameIcon}
+            id="project-detail-patterns"
+            label="Patterns and notes"
+            value={
+              availableDetails.patterns?.state === "available"
+                ? String(availableDetails.patterns.count)
+                : "no verified count"
+            }
+          >
+            <ProjectPatterns
+              key={`patterns:${availableDetails.snapshotId}`}
+              patterns={availableDetails.patterns}
+              notes={availableDetails.patternNoteCounts}
+              sequences={availableDetails.patternNoteSequences}
+              channels={availableDetails.channels}
+            />
+          </DetailGroup>
+        </div>
       )}
       {details !== null &&
         details.state === "available" &&
@@ -1939,7 +1970,7 @@ function DependenciesSection({
             <DetailGroup
               icon={MixerFrameIcon}
               id="project-detail-mixer-inserts"
-              label="02e · mixer inserts"
+              label="Mixer inserts"
               tone="mixer"
               value={
                 details.mixerInserts?.state === "available"

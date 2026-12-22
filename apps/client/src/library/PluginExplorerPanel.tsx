@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import type { LibraryScanAdapter } from "./contracts";
 import { channelLabel } from "./projectDetails";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
+import { DisclosureIcon } from "./icons";
 import { PluginField } from "./ProjectPlugins";
 import {
   EXPLORER_GAP_COPY,
@@ -361,12 +362,15 @@ function PluginGroup({
           </span>
         </div>
       )}
-      <p>
-        {group.matches.length} matching{" "}
-        {group.matches.length === 1 ? "entry" : "entries"} ·{" "}
+      <p className="plugin-group__references">
+        {current === 0 && (
+          <>
+            {group.matches.length} matching{" "}
+            {group.matches.length === 1 ? "entry" : "entries"} ·{" "}
+          </>
+        )}
         {group.referenceCount} saved{" "}
         {group.referenceCount === 1 ? "reference" : "references"}
-        {current > 0 && <> · of {current} current entries</>}
       </p>
       <dl className="project-details__facts">
         <PluginField label="name" detail={group.plugin.name} />
@@ -377,18 +381,19 @@ function PluginGroup({
         type="button"
         className="library-button library-button--secondary"
         aria-expanded={open}
+        aria-label={`${open ? "hide" : "show"} matching entries for ${pluginName}`}
         aria-controls={matchesId}
         onClick={() => setOpen(!open)}
       >
-        {open ? "hide" : "show"} matching entries for{" "}
-        <bdi>{channelLabel(group.plugin.name.value ?? "")}</bdi>
+        {open ? "Hide" : "Show"} matching entries
+        <DisclosureIcon className="library-button__icon" />
       </button>
       <div id={matchesId} hidden={!open}>
         {open && (
           <>
             <ul
               className="plugin-explorer__matches"
-              aria-label={`matching entries for ${channelLabel(group.plugin.name.value ?? "")}`}
+              aria-label={`matching entries for ${pluginName}`}
             >
               {group.matches.slice(0, visible).map((match) => {
                 const entry = entries.get(match.locationId);

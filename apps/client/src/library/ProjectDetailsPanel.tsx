@@ -173,32 +173,35 @@ export function ProjectDetailsPanel({
       >
         {open && (
           <>
-            <div className="project-details__heading">
-              <h4>saved project details</h4>
-              <button
-                className="library-button library-button--secondary"
-                type="button"
-                aria-label={`refresh details ${record.fileName}`}
-                aria-disabled={state.kind === "loading"}
-                aria-describedby={
-                  state.kind === "loading" ? `${id}-status` : undefined
-                }
-                onClick={() => {
-                  if (state.kind === "loading") return;
-                  setState({ kind: "loading" });
-                  setRefresh((count) => count + 1);
-                  setManualRefresh((count) => count + 1);
-                }}
-              >
-                <RefreshFrameIcon className="library-button__icon" />
-                refresh details
-              </button>
+            <div className="project-details__toolbar">
+              <div className="project-details__heading">
+                <h4>saved project details</h4>
+                <button
+                  className="library-button library-button--secondary"
+                  type="button"
+                  title="Refresh details"
+                  aria-label={`refresh details ${record.fileName}`}
+                  aria-disabled={state.kind === "loading"}
+                  aria-describedby={
+                    state.kind === "loading" ? `${id}-status` : undefined
+                  }
+                  onClick={() => {
+                    if (state.kind === "loading") return;
+                    setState({ kind: "loading" });
+                    setRefresh((count) => count + 1);
+                    setManualRefresh((count) => count + 1);
+                  }}
+                >
+                  <RefreshFrameIcon className="library-button__icon" />
+                  <span>Refresh details</span>
+                </button>
+              </div>
+              <ProjectOpenActions
+                actions={openActions}
+                disabledUntilReady={state.kind === "loading"}
+                record={record}
+              />
             </div>
-            <ProjectOpenActions
-              actions={openActions}
-              disabledUntilReady={state.kind === "loading"}
-              record={record}
-            />
             {state.kind === "ready" &&
               (state.details.state === "disabled" ? (
                 <p className="project-details__status">

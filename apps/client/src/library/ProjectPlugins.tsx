@@ -17,7 +17,11 @@ export function PluginField({
     <div>
       <dt>{label}</dt>
       <dd>
-        <span className="project-details__badge">{detail.status}</span>
+        <span
+          className={`project-details__badge project-details__badge--${detail.status}`}
+        >
+          {detail.status}
+        </span>
         {detail.value === null ? (
           <p>{PLUGIN_REASON_COPY[detail.reason]}</p>
         ) : (
