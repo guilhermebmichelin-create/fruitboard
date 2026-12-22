@@ -357,6 +357,11 @@ fn promotion(value: &Value, version: &str) -> Result<Option<StoredPromotion>, ()
             if expected_era != pair.0 {
                 return Err(());
             }
+            // Exact qualified builds are always verified; a stored signal can
+            // never downgrade them to experimental partial provenance.
+            if matches!(version, "24.1.0.4225" | "25.1.3.4922" | "26.1.0.5530") {
+                return Err(());
+            }
             Ok(Some(StoredPromotion::UnverifiedPartial {
                 saved_era: pair.0,
                 profile_build: pair.1,
@@ -1442,6 +1447,39 @@ mod tests {
         raw["provenance"] = json!({"state":"unverified-partial","savedEra":"FL2024_TO_2025",
             "warning":"UNVERIFIED_SAVED_BUILD","profileBuild":"26.1.0.5530"});
         assert!(project(&raw.to_string()).is_err());
+    }
+
+    #[test]
+    #[cfg(feature = "saved-project-details")]
+    fn unverified_partial_provenance_cannot_downgrade_qualified_builds() {
+        for (version, saved_era, profile_build) in [
+            ("24.1.0.4225", "FL2024_TO_2025", "25.1.3.4922"),
+            ("25.1.3.4922", "FL2024_TO_2025", "25.1.3.4922"),
+            ("26.1.0.5530", "FL2026", "26.1.0.5530"),
+        ] {
+            let mut raw = payload();
+            raw["savedVersion"] = json!(version);
+            raw["provenance"] = json!({
+                "state":"unverified-partial",
+                "savedEra":saved_era,
+                "warning":"UNVERIFIED_SAVED_BUILD",
+                "profileBuild":profile_build
+            });
+            assert!(
+                project(&raw.to_string()).is_err(),
+                "qualified build accepted as unverified partial: {version}"
+            );
+        }
+
+        let mut unverified = payload();
+        unverified["savedVersion"] = json!("26.1.1.5547");
+        unverified["provenance"] = json!({
+            "state":"unverified-partial",
+            "savedEra":"FL2026",
+            "warning":"UNVERIFIED_SAVED_BUILD",
+            "profileBuild":"26.1.0.5530"
+        });
+        assert!(project(&unverified.to_string()).is_ok());
     }
 
     #[test]
