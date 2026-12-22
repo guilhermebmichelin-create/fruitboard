@@ -157,6 +157,41 @@ fn versioned_protocol_handles_multiple_requests_without_stderr() {
 }
 
 #[test]
+fn protocol_rejects_unknown_fields_in_requests() {
+    let describe_with_extra = json!({
+        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"describe","private":"ignored"
+    });
+    let (responses, stderr) = exchange(&[serde_json::to_vec(&describe_with_extra).unwrap()]);
+    assert!(stderr.is_empty());
+    assert_eq!(responses[0]["error"]["code"], "INVALID_REQUEST");
+
+    let parse_with_extra = json!({
+        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"parse",
+        "params":{
+            "path":"synthetic.flp",
+            "expected":{"size":1,"modifiedAtMs":1},
+            "private":"ignored"
+        }
+    });
+    let (responses, stderr) = exchange(&[serde_json::to_vec(&parse_with_extra).unwrap()]);
+    assert!(stderr.is_empty());
+    assert_eq!(responses[0]["error"]["code"], "INVALID_REQUEST");
+}
+
+#[test]
+fn protocol_accepts_a_maximum_size_request_line() {
+    let describe = json!({
+        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"describe"
+    });
+    let mut line = serde_json::to_vec(&describe).unwrap();
+    line.resize(64 * 1024, b' ');
+    let (responses, stderr) = exchange(&[line]);
+    assert!(stderr.is_empty());
+    assert_eq!(responses.len(), 1);
+    assert_eq!(responses[0]["result"]["adapter"], "rust-flp-parser");
+}
+
+#[test]
 fn protocol_rejects_invalid_versions_and_overlong_requests() {
     let wrong_version = json!({
         "protocolVersion":2,"schemaVersion":2,"id":ID,"method":"describe"
