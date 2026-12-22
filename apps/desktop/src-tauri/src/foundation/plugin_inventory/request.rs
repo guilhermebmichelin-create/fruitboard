@@ -84,12 +84,56 @@ pub(crate) fn valid_opaque_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
-fn valid_cursor(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_CURSOR_BYTES
-        && value
+fn valid_cursor(value: &str, class_cursor: bool) -> bool {
+    if value.is_empty()
+        || value.len() > MAX_CURSOR_BYTES
+        || !value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b':' | b'|'))
+    {
+        return false;
+    }
+    let segments: Vec<&str> = value.split('|').collect();
+    if class_cursor {
+        segments.len() == 4
+            && segments[0] == "pic1"
+            && valid_generation(segments[1])
+            && valid_query_tag(segments[2])
+            && valid_class_key(segments[3])
+    } else {
+        segments.len() == 6
+            && segments[0] == "pi1"
+            && valid_generation(segments[1])
+            && valid_query_tag(segments[2])
+            && matches!(segments[3], "present" | "missing")
+            && matches!(segments[4], "vst2" | "vst3" | "clap")
+            && valid_opaque_id(segments[5])
+    }
+}
+
+fn valid_generation(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 19
+        && (value == "0" || !value.starts_with('0'))
+        && value.bytes().all(|byte| byte.is_ascii_digit())
+        && value.parse::<i64>().is_ok()
+}
+
+fn valid_query_tag(value: &str) -> bool {
+    value.len() == 16
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn valid_class_key(value: &str) -> bool {
+    let Some(hex) = value.strip_prefix("vst3:") else {
+        return false;
+    };
+    hex.len() == 32
+        && hex
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(&byte))
 }
 
 fn valid_page_size(page_size: Option<usize>) -> bool {
@@ -100,12 +144,13 @@ pub(crate) fn decode_get_request(
     request: Option<Value>,
 ) -> Result<GetPluginInventoryRequest, AppError> {
     let request: GetPluginInventoryRequest = decode_request(Some(bounded_json(request)?))?;
+    let class_cursor = request.artifact_id.is_some();
     if request.schema_version != super::super::COMMAND_SCHEMA_VERSION
         || !valid_page_size(request.page_size)
         || request
             .cursor
             .as_deref()
-            .is_some_and(|cursor| !valid_cursor(cursor))
+            .is_some_and(|cursor| !valid_cursor(cursor, class_cursor))
         || request
             .artifact_id
             .as_deref()
@@ -165,4 +210,64 @@ pub(crate) fn decode_remove_request(
         return Err(invalid_request());
     }
     Ok(request)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn decode_get_request_rejects_malformed_or_mismatched_cursors() {
+        let valid_artifact = "pi1|0|abcdef0123456789|present|vst3|artifact-1";
+        assert!(
+            decode_get_request(Some(json!({
+                "schemaVersion": 1,
+                "cursor": valid_artifact,
+            })))
+            .is_ok()
+        );
+        let valid_class = "pic1|0|abcdef0123456789|vst3:0123456789ABCDEF0123456789ABCDEF";
+        assert!(
+            decode_get_request(Some(json!({
+                "schemaVersion": 1,
+                "artifactId": "artifact-1",
+                "cursor": valid_class,
+            })))
+            .is_ok()
+        );
+
+        for (cursor, artifact_id) in [
+            ("not-a-cursor", None),
+            ("pi1|0|abcdef0123456789|present|vst3", None),
+            ("pi1|00|abcdef0123456789|present|vst3|artifact-1", None),
+            ("pi1|0|ABCDEF0123456789|present|vst3|artifact-1", None),
+            ("pi1|0|abcdef0123456789|offline|vst3|artifact-1", None),
+            ("pi1|0|abcdef0123456789|present|vst4|artifact-1", None),
+            ("pi1|0|abcdef0123456789|present|vst3|bad.id", None),
+            ("pi1|0|abcdef0123456789|present|vst3|artifact-1|extra", None),
+            (valid_artifact, Some("artifact-1")),
+            (valid_class, None),
+            (
+                "pic1|0|abcdef0123456789|vst3:0123456789abcdef0123456789abcdef",
+                Some("artifact-1"),
+            ),
+        ] {
+            let mut request = json!({"schemaVersion": 1, "cursor": cursor});
+            if let Some(artifact_id) = artifact_id {
+                request["artifactId"] = json!(artifact_id);
+            }
+            let error = decode_get_request(Some(request))
+                .err()
+                .unwrap_or_else(|| panic!("{cursor:?} artifact_id={artifact_id:?} must reject"));
+            assert_eq!(
+                error.user().code,
+                crate::foundation::ErrorCode::InvalidRequest
+            );
+            assert_eq!(
+                error.diagnostic().diagnostic_code,
+                crate::foundation::DiagnosticCode::RequestSchemaValidationFailed
+            );
+        }
+    }
 }
