@@ -23,6 +23,7 @@ fn current_and_historical_reads_apply_identical_payload_validation() {
         r#"UPDATE metadata_snapshot SET payload_json = '{"extra":[{"profileId":"FL21","profile\u0049d":"FL2026"}],' || substr(payload_json, 2)"#,
         "UPDATE metadata_snapshot SET payload_json = '{'",
         "UPDATE metadata_snapshot SET payload_json = json_set(payload_json, '$.projectionVersion', 2)",
+        "UPDATE metadata_snapshot SET payload_json = json_set(payload_json, '$.unreviewedExtension', json('true'))",
         "UPDATE metadata_snapshot SET payload_json = json_set(payload_json, '$.contentSha256', 'wrong')",
         "UPDATE metadata_snapshot SET payload_json = NULL",
         "UPDATE metadata_snapshot SET projection_version = 2",
