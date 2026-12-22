@@ -72,11 +72,16 @@ fn policy(
     if input.byte_size > MAX_FILE_BYTES {
         return Ok(Some(AnalysisRequestBlock::TooLarge));
     }
-    let (volume, file): (Option<String>, Option<String>) = connection.query_row(
-        "SELECT identity_volume_serial,identity_file_id FROM file_location WHERE id=?1",
-        [&input.location_id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
+    let (volume, file, root, relative): (Option<String>, Option<String>, String, String) =
+        connection.query_row(
+            "SELECT l.identity_volume_serial,l.identity_file_id,r.canonical_path,l.relative_path
+             FROM file_location l JOIN scan_root r ON r.id=l.scan_root_id WHERE l.id=?1",
+            [&input.location_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
+    if metadata::validate_stored_source_paths(&root, &relative).is_err() {
+        return Ok(Some(AnalysisRequestBlock::UnqualifiedSource));
+    }
     match (volume, file) {
         (Some(volume), Some(file)) => {
             volume

@@ -633,3 +633,51 @@ fn analysis_killed_completion_recovers_without_partial_publication() {
     assert_eq!(done.attempt, 2);
     assert_eq!(done.snapshot_id.as_deref(), Some(snapshot.id.as_str()));
 }
+
+#[test]
+fn malformed_stored_source_paths_fail_claim_softly_without_a_lease() {
+    for (root, relative) in [
+        ("C:\\Synthetic\\Projects", "folder//fixture.flp"),
+        ("C:\\Synthetic\\Projects", "folder/./fixture.flp"),
+        ("C:\\Synthetic\\Projects", "fixture.flp."),
+        ("C:\\Synthetic\\Projects", "NUL"),
+        ("C:\\Synthetic\\Projects", "con.flp"),
+        ("C:\\Synthetic\\Projects", "line\nbreak.flp"),
+        ("C:\\Synthetic\\Projects", "bad?.flp"),
+        (" ", "fixture.flp"),
+        ("relative\\root", "fixture.flp"),
+        ("C:\\Synthetic\nProjects", "fixture.flp"),
+    ] {
+        let (_dir, mut db, input) = fixture();
+        db.connection
+            .execute(
+                "UPDATE scan_root SET canonical_path=?1 WHERE id=?2",
+                params![root, input.root_id],
+            )
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE file_location SET relative_path=?1 WHERE id='location'",
+                [relative],
+            )
+            .unwrap();
+        let session = db.start_analysis_session(1).unwrap();
+        discover(&mut db, 2);
+        assert!(
+            db.claim_analysis_job(&session, 3).unwrap().is_none(),
+            "root={root:?} relative={relative:?}"
+        );
+        let status = db.analysis_status("location").unwrap().unwrap();
+        assert_eq!(
+            status.state,
+            AnalysisState::Failed,
+            "root={root:?} relative={relative:?}"
+        );
+        assert_eq!(
+            status.error_code.as_deref(),
+            Some("SOURCE_UNAVAILABLE"),
+            "root={root:?} relative={relative:?}"
+        );
+        assert_eq!(status.attempt, 0, "root={root:?} relative={relative:?}");
+    }
+}

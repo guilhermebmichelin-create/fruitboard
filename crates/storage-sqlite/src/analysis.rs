@@ -318,6 +318,9 @@ impl Database {
                 if cell.attempt>=MAX_ATTEMPTS {clear(tx,&cell.job_id,"failed",Some("INTERRUPTED"),now)?;continue;}
                 let (root,relative,volume,file_id):(String,String,Option<String>,Option<String>)=tx.query_row("SELECT r.canonical_path,l.relative_path,l.identity_volume_serial,l.identity_file_id
                     FROM file_location l JOIN scan_root r ON r.id=l.scan_root_id WHERE l.id=?1",[&location],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
+                if metadata::validate_stored_source_paths(&root, &relative).is_err() {
+                    clear(tx,&cell.job_id,"failed",Some("SOURCE_UNAVAILABLE"),now)?;continue;
+                }
                 let relative=PathBuf::from(relative.replace('\\',std::path::MAIN_SEPARATOR_STR));
                 if relative.is_absolute() || relative.components().any(|p|!matches!(p,std::path::Component::Normal(_))) {
                     clear(tx,&cell.job_id,"failed",Some("SOURCE_UNAVAILABLE"),now)?;continue;

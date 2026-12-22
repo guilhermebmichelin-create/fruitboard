@@ -354,3 +354,42 @@ fn only_a_new_source_generation_or_parser_can_replace_an_exhausted_budget() {
         assert_eq!(db.analysis_status("location").unwrap().unwrap().attempt, 1);
     }
 }
+
+#[test]
+fn malformed_stored_source_paths_are_blocked_before_requesting_work() {
+    for (root, relative) in [
+        ("C:\\Synthetic\\Projects", "folder//fixture.flp"),
+        ("C:\\Synthetic\\Projects", "folder/./fixture.flp"),
+        ("C:\\Synthetic\\Projects", "fixture.flp."),
+        ("C:\\Synthetic\\Projects", "NUL"),
+        ("C:\\Synthetic\\Projects", "line\nbreak.flp"),
+        (" ", "fixture.flp"),
+        ("relative\\root", "fixture.flp"),
+    ] {
+        let (_dir, db, input) = fixture();
+        db.connection
+            .execute(
+                "UPDATE scan_root SET canonical_path=?1 WHERE id=?2",
+                params![root, input.root_id],
+            )
+            .unwrap();
+        db.connection
+            .execute(
+                "UPDATE file_location SET relative_path=?1 WHERE id='location'",
+                [relative],
+            )
+            .unwrap();
+        let input = fresh(&db, &input);
+        assert!(
+            matches!(
+                db.analysis_request(&input).unwrap(),
+                AnalysisRequest::Blocked(AnalysisRequestBlock::UnqualifiedSource)
+            ),
+            "root={root:?} relative={relative:?}"
+        );
+        assert!(
+            db.analysis_status("location").unwrap().is_none(),
+            "root={root:?} relative={relative:?}"
+        );
+    }
+}

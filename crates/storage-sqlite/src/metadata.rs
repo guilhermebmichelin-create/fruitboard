@@ -15,6 +15,8 @@ pub use json::decode_metadata_payload;
 mod payload;
 mod source;
 pub use source::MetadataSource;
+#[cfg(feature = "analysis-jobs")]
+pub(crate) use source::validate_stored_source_paths;
 #[cfg(test)]
 mod automation_details_tests;
 #[cfg(test)]
