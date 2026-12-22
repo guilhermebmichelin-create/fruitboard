@@ -1,10 +1,13 @@
 //! Exact saved-reference groups for one committed Library root. No file I/O.
-use super::{CommandEnvelope, CommandRuntime};
+use super::{AppError, CommandEnvelope, CommandRuntime};
 use crate::{decode_request, invalid_request};
 use fruitboard_storage::Database;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
+
+const MAX_REQUEST_BYTES: usize = 4096;
+const MAX_OPAQUE_ID_BYTES: usize = 128;
 
 #[cfg(feature = "analysis-jobs")]
 use {
@@ -78,20 +81,41 @@ struct Match {
     reference_count: usize,
 }
 
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_OPAQUE_ID_BYTES
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+fn bounded_json(value: Option<Value>) -> Result<Value, AppError> {
+    if value
+        .as_ref()
+        .and_then(|inner| serde_json::to_vec(inner).ok())
+        .is_none_or(|bytes| bytes.len() > MAX_REQUEST_BYTES)
+    {
+        return Err(invalid_request());
+    }
+    Ok(value.expect("bounded_json rejects None"))
+}
+
+fn decode_explorer_request(value: Option<Value>) -> Result<Request, AppError> {
+    let request: Request = decode_request(Some(bounded_json(value)?))?;
+    if request.schema_version != super::COMMAND_SCHEMA_VERSION || !valid_opaque_id(&request.root_id)
+    {
+        return Err(invalid_request());
+    }
+    Ok(request)
+}
+
 pub(crate) fn handle_get_plugin_explorer(
     commands: &CommandRuntime,
     database: &Arc<Mutex<Database>>,
     request: Option<Value>,
 ) -> CommandEnvelope<Response> {
     commands.execute("get_plugin_explorer", || {
-        let request: Request = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION
-            || request.root_id.is_empty()
-            || request.root_id.len() > 128
-            || request.root_id.contains('\0')
-        {
-            return Err(invalid_request());
-        }
+        let request = decode_explorer_request(request)?;
         #[cfg(not(feature = "analysis-jobs"))]
         let content = {
             let _ = database;
