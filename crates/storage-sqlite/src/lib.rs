@@ -463,6 +463,15 @@ impl Database {
             Ok(root)
         })
     }
+    pub(crate) fn validate_media_read_grant_timestamp(
+        granted_at_ms: Option<i64>,
+    ) -> Result<Option<i64>> {
+        if granted_at_ms.is_some_and(|timestamp| timestamp <= 0) {
+            return Err(StorageError::InvalidSchema);
+        }
+        Ok(granted_at_ms)
+    }
+
     fn scan_root_from_tuple(
         row: (
             String,
@@ -485,6 +494,8 @@ impl Database {
             mode,
             media_read_granted_at_ms,
         ) = row;
+        let media_read_granted_at_ms =
+            Self::validate_media_read_grant_timestamp(media_read_granted_at_ms)?;
         Ok(ScanRoot {
             id,
             display_name,

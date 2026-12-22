@@ -2154,6 +2154,16 @@ impl Database {
             identity_file_id,
             media_read_granted_at_ms,
         ) = active.unwrap_or_default();
+        let media_read_granted_at_ms =
+            Self::validate_media_read_grant_timestamp(media_read_granted_at_ms)?;
+        if media_read_granted_at_ms.is_some()
+            && (scan_root_id.is_none()
+                || root_canonical_path
+                    .as_deref()
+                    .is_none_or(|path| path.is_empty()))
+        {
+            return Err(StorageError::InvalidSchema);
+        }
         let location_id = if location_id_text.is_empty() {
             None
         } else {
@@ -4306,6 +4316,94 @@ mod tests {
         ));
         assert!(matches!(
             database.load_export_playback_subject(""),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+
+    #[test]
+    fn playback_subject_refuses_non_positive_stored_media_grants() {
+        let (_directory, mut database, root) = setup();
+        database
+            .apply_export_enumeration(
+                &root.id,
+                &[observation(r"Albums\Song.wav", "61", 2_000_000)],
+                1_000,
+            )
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let item = database
+            .list_project_export_associations("project-a", 10, None)
+            .unwrap()
+            .items
+            .remove(0);
+        database
+            .grant_scan_root_media_read(&root.id, 4_000)
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = ON")
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE scan_root_media_grant SET granted_at_ms = 0 WHERE scan_root_id = ?1",
+                [&root.id],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = OFF")
+            .unwrap();
+
+        assert!(matches!(
+            database.load_export_playback_subject(&item.id),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+
+    #[test]
+    fn playback_subject_refuses_orphan_stored_media_grants() {
+        let (_directory, mut database, root) = setup();
+        database
+            .apply_export_enumeration(
+                &root.id,
+                &[observation(r"Albums\Song.wav", "61", 2_000_000)],
+                1_000,
+            )
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let item = database
+            .list_project_export_associations("project-a", 10, None)
+            .unwrap()
+            .items
+            .remove(0);
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = OFF")
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE export_location SET scan_root_id = 'orphan-root'
+                 WHERE exported_audio_id = ?1 AND retired_at_ms IS NULL",
+                [&item.exported_audio_id],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "INSERT INTO scan_root_media_grant (scan_root_id, granted_at_ms)
+                 VALUES ('orphan-root', 4_000)",
+                [],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = ON")
+            .unwrap();
+
+        assert!(matches!(
+            database.load_export_playback_subject(&item.id),
             Err(StorageError::InvalidSchema)
         ));
     }
