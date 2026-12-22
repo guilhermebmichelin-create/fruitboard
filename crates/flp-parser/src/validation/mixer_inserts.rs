@@ -174,7 +174,10 @@ pub(super) fn validate(
             Some("extracted") => {
                 shape(name, &["status", "value"])?;
                 let value = super::text(&name["value"], false)?;
-                if value.is_empty() {
+                // Stored projections revalidate the same display-text boundary
+                // the parser applies, so tampered or pre-fix rows cannot smuggle
+                // control or invisible formatting characters to the renderer.
+                if value.is_empty() || value.chars().any(unsafe_display_character) {
                     return Err(invalid);
                 }
                 MixerInsertName::Extracted(value)
@@ -198,4 +201,34 @@ pub(super) fn validate(
         return Err(invalid);
     }
     Ok(SavedMixerInserts::Entries(selected))
+}
+
+// Reject C0/C1 controls, the complete Unicode Cf (format) category, and the
+// line/paragraph separators so stored insert labels cannot spoof UI text.
+fn unsafe_display_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{00ad}'
+                | '\u{0600}'..='\u{0605}'
+                | '\u{061c}'
+                | '\u{06dd}'
+                | '\u{070f}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08e2}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{2029}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{110bd}'
+                | '\u{110cd}'
+                | '\u{13430}'..='\u{1343f}'
+                | '\u{1bca0}'..='\u{1bca3}'
+                | '\u{1d173}'..='\u{1d17a}'
+                | '\u{e0001}'
+                | '\u{e0020}'..='\u{e007f}'
+        )
 }

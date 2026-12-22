@@ -292,6 +292,41 @@ fn extracted_and_incomplete_aggregates_require_matching_entry_states_and_caps() 
 }
 
 #[test]
+fn stored_mixer_insert_names_reject_unsafe_display_control_text() {
+    let bytes = fixture("FIX-FL2026-MIXER-NAMES.flp");
+    let raw = reply(&bytes);
+    for value in [
+        "Line\nBreak",
+        "R\u{202e}eplace",
+        "Left\u{2066}Right",
+        "Soft\u{00ad}Hyphen",
+        "Tag\u{e0041}Label",
+        "Control\u{0001}Label",
+    ] {
+        let mut bad = raw.clone();
+        bad["mixerInsertNames"]["items"][1]["name"]["value"] = json!(value);
+        assert!(
+            validate(bad.clone(), descriptor(), &bytes).is_err(),
+            "unsafe insert name passed raw reply validation: {value:?}"
+        );
+        let stored = json!({
+            "count": bad["mixerInsertCount"].clone(),
+            "names": bad["mixerInsertNames"].clone(),
+        });
+        assert!(
+            matches!(
+                validate_stored_mixer_inserts(&stored, "26.1.0.5530"),
+                Err(ValidationError::InvalidReply)
+            ),
+            "unsafe insert name passed stored validation: {value:?}"
+        );
+    }
+    let mut valid = raw;
+    valid["mixerInsertNames"]["items"][1]["name"]["value"] = json!("Lead Synth ✓");
+    assert!(validate(valid, descriptor(), &bytes).is_ok());
+}
+
+#[test]
 fn global_states_agree_and_other_build_is_unverified() {
     let bytes = fixture("FIX-FL2026-MIXER-DEFAULT.flp");
     for (status, reason) in [
