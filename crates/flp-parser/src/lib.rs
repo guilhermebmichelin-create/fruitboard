@@ -622,6 +622,12 @@ fn parse_inner(
     if bytes.len() < 22 || &bytes[0..4] != b"FLhd" || le_u32(&bytes[4..8]) != 6 {
         return failed("INVALID_HEADER");
     }
+    // The FLhd format word is fixed at zero for the supported FLP save
+    // envelope. Any other value leaves event framing/layout unverified, so
+    // fail closed instead of extracting fields under a guessed layout.
+    if u16::from_le_bytes([bytes[8], bytes[9]]) != 0 {
+        return failed("INVALID_HEADER");
+    }
     let header_channels = u16::from_le_bytes([bytes[10], bytes[11]]);
     let header_ppq = u16::from_le_bytes([bytes[12], bytes[13]]);
     if header_channels > MAX_CHANNELS {
