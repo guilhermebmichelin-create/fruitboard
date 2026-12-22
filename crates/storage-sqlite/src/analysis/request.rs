@@ -84,11 +84,17 @@ fn policy(
     }
     match (volume, file) {
         (Some(volume), Some(file)) => {
-            volume
+            let parsed_volume = volume
                 .parse::<u64>()
                 .map_err(|_| StorageError::InvalidSchema)?;
-            file.parse::<u128>()
+            let parsed_file = file
+                .parse::<u128>()
                 .map_err(|_| StorageError::InvalidSchema)?;
+            // Match the canonical decimal identity enforced by native source
+            // capture: reject leading zeros, signs, and other lossy spellings.
+            if parsed_volume.to_string() != volume || parsed_file.to_string() != file {
+                return Err(StorageError::InvalidSchema);
+            }
         }
         (None, None) => return Ok(Some(AnalysisRequestBlock::UnqualifiedSource)),
         _ => return Err(StorageError::InvalidSchema),
