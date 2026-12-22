@@ -1008,6 +1008,7 @@ impl ScanWorker {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = next_cursor;
         let mut requeued = 0;
+        let mut first_error: Option<StorageError> = None;
         for job in jobs {
             if Self::retry_eligible_at(&job) > now {
                 continue;
@@ -1018,10 +1019,22 @@ impl ScanWorker {
                 // A removed root leaves its terminal chain in place; there is
                 // no configuration left to retry against.
                 Err(StorageError::NotFound) => {}
-                Err(error) => return Err(error),
+                // Isolate the failure to this job: the rest of the page is
+                // still serviced this sweep, and the first error is surfaced
+                // once the page completes. Returning on the first failure
+                // would starve every later due job in the page behind one
+                // persistently failing chain.
+                Err(error) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                }
             }
         }
-        Ok(requeued)
+        match first_error {
+            Some(error) => Err(error),
+            None => Ok(requeued),
+        }
     }
 
     /// Deterministic retry-eligibility instant for a failed job: storage's

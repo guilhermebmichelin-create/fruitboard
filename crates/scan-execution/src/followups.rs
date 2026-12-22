@@ -176,7 +176,9 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
     /// follow-up per root. A `NotFound` (root removed since mapping) and a
     /// `Conflict` (root disabled) are counted and dropped, never surfaced as
     /// errors: suppression is storage's contract, asserted in tests rather
-    /// than reimplemented here.
+    /// than reimplemented here. Cumulative counters are updated per hint, so
+    /// a mid-batch storage failure keeps the accounting for every hint
+    /// already processed instead of losing it with the returned outcome.
     pub fn process_hints(
         &mut self,
         db: &mut Database,
@@ -187,10 +189,12 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
         for &hint in hints {
             if !self.fence(hint.root, hint.generation) {
                 outcome.stale_generation_dropped += 1;
+                self.stale_dropped += 1;
                 continue;
             }
             let Some(storage_root_id) = self.mapping.storage_root_id(hint.root) else {
                 outcome.unknown_root_dropped += 1;
+                self.unknown_dropped += 1;
                 continue;
             };
             match db.enqueue_scan(&storage_root_id, ScanKind::Periodic, clock.now_ms()) {
@@ -213,14 +217,17 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
                         cause,
                     });
                 }
-                Err(StorageError::NotFound) => outcome.unknown_root_dropped += 1,
-                Err(StorageError::Conflict) => outcome.suppressed += 1,
+                Err(StorageError::NotFound) => {
+                    outcome.unknown_root_dropped += 1;
+                    self.unknown_dropped += 1;
+                }
+                Err(StorageError::Conflict) => {
+                    outcome.suppressed += 1;
+                    self.suppressed += 1;
+                }
                 Err(error) => return Err(error),
             }
         }
-        self.stale_dropped += outcome.stale_generation_dropped;
-        self.unknown_dropped += outcome.unknown_root_dropped;
-        self.suppressed += outcome.suppressed;
         Ok(outcome)
     }
 
@@ -230,10 +237,24 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
     /// from a dead generation are dropped at bootstrap instead of being
     /// adopted as the current one. Seeding the same generation again is
     /// idempotent; a strictly newer generation promotes the fence like any
-    /// fresh watch.
+    /// fresh watch. A stale seed — an older generation, or the ended
+    /// generation re-seeded after `watch_ended` — is ignored and never
+    /// regresses the fence.
     pub fn watch_started(&mut self, root: RootId, generation: u64) {
-        self.generations
-            .insert(root, RootWatchState::Active(generation));
+        // Seeding is monotonic: a stale seed (an older generation, or the
+        // ended generation re-seeded after `watch_ended`) never regresses
+        // the fence, so a replayed hint from a dead watch stays dropped.
+        // Re-seeding the current active generation is idempotent, and a
+        // strictly newer generation starts the fresh watch.
+        let accept = match self.generations.get(&root).copied() {
+            None => true,
+            Some(RootWatchState::Active(current)) => generation >= current,
+            Some(RootWatchState::Ended(current)) => generation > current,
+        };
+        if accept {
+            self.generations
+                .insert(root, RootWatchState::Active(generation));
+        }
     }
 
     /// Tell the adapter that the watch for `root` has ended (host stopped it
