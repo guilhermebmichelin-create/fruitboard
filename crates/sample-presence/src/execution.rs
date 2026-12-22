@@ -402,7 +402,9 @@ pub fn check<P: MetadataPort>(
         };
         outcomes.push(outcome);
     }
-    operations.limit = MAX_OPERATIONS;
+    // The final authority window is capped at the reserved operation count;
+    // unused probe budget must not enlarge it.
+    operations.limit = operations.used.saturating_add(FINAL_OPERATIONS);
     operations.control.checkpoint()?;
     port.revalidate(input, &qualified.authority, &mut operations)
         .map_err(request_error)?;
@@ -412,4 +414,122 @@ pub fn check<P: MetadataPort>(
     report.to_json()?;
     lease.publish()?;
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        AuthorityFence, CapturedInput, Context, MonotonicClock, ObjectIdentity, SourceFingerprint,
+        WorkerGate,
+    };
+    use std::sync::Arc;
+
+    struct FixedClock;
+
+    impl MonotonicClock for FixedClock {
+        fn now_ms(&self) -> u64 {
+            0
+        }
+    }
+
+    struct RevalidateBudgetPort {
+        final_operations: usize,
+    }
+
+    impl MetadataPort for RevalidateBudgetPort {
+        type Authority = ();
+        type Directory = ();
+
+        fn qualify(
+            &mut self,
+            _input: &CapturedInput,
+            operations: &mut Operations,
+        ) -> Result<Qualified<(), ()>, PortError> {
+            operations.perform(|| Ok(()))?;
+            Ok(Qualified {
+                authority: (),
+                root_directory: (),
+            })
+        }
+
+        fn root_component_matches(
+            &mut self,
+            _authority: &(),
+            _index: usize,
+            _saved_component: &str,
+            _operations: &mut Operations,
+        ) -> Result<bool, PortError> {
+            Ok(true)
+        }
+
+        fn child(
+            &mut self,
+            _authority: &(),
+            _parent: &(),
+            _name: &str,
+            _operations: &mut Operations,
+        ) -> Result<Child<()>, PortError> {
+            unreachable!("test input has no references")
+        }
+
+        fn revalidate(
+            &mut self,
+            _input: &CapturedInput,
+            _authority: &(),
+            operations: &mut Operations,
+        ) -> Result<(), PortError> {
+            for _ in 0..self.final_operations {
+                operations.perform(|| Ok(()))?;
+            }
+            Ok(())
+        }
+    }
+
+    fn input() -> CapturedInput {
+        let context = Context::new(
+            "request-1",
+            "root-1",
+            "location-1",
+            "snapshot-1",
+            "session-1",
+        )
+        .expect("valid context");
+        let fence = AuthorityFence {
+            root_revision: 1,
+            location_revision: 1,
+            root_identity: Some(ObjectIdentity { volume: 1, file: 2 }),
+            source: SourceFingerprint {
+                identity: ObjectIdentity { volume: 1, file: 3 },
+                byte_size: 0,
+                modified_at_ns: 0,
+            },
+        };
+        CapturedInput::new(
+            context,
+            r"C:\Projects",
+            r"C:\Projects\song.flp",
+            fence,
+            Some(Vec::new()),
+        )
+        .expect("valid captured input")
+    }
+
+    fn run(final_operations: usize) -> Result<Report, RequestFailure> {
+        let gate = WorkerGate::default();
+        let mut lease = gate
+            .try_start(Arc::new(FixedClock))
+            .expect("worker admission");
+        let mut port = RevalidateBudgetPort { final_operations };
+        check(&input(), &mut lease, &mut port, 1)
+    }
+
+    #[test]
+    fn final_revalidation_cannot_spend_more_than_the_reserved_operation_window() {
+        assert!(run(FINAL_OPERATIONS).is_ok());
+        assert!(matches!(
+            run(FINAL_OPERATIONS + 1),
+            Err(RequestFailure::Unavailable(UncheckedReason::LimitReached))
+        ));
+    }
 }
