@@ -14,7 +14,7 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024;
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Request {
     protocol_version: u64,
     schema_version: u64,
@@ -24,7 +24,7 @@ struct Request {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ParseParams {
     path: String,
     expected: ExpectedFingerprint,
@@ -50,6 +50,8 @@ fn read_line_bounded(reader: &mut impl BufRead) -> io::Result<LineRead> {
         if available.is_empty() {
             return if line.is_empty() {
                 Ok(LineRead::End)
+            } else if line.len() > MAX_REQUEST_BYTES {
+                Ok(LineRead::TooLong)
             } else {
                 Ok(LineRead::Line(line))
             };
@@ -58,7 +60,9 @@ fn read_line_bounded(reader: &mut impl BufRead) -> io::Result<LineRead> {
             .iter()
             .position(|byte| *byte == b'\n')
             .map_or(available.len(), |index| index + 1);
-        if line.len().saturating_add(used) > MAX_REQUEST_BYTES {
+        // At most the request payload plus a pending CR and LF are buffered
+        // before the terminator is stripped and the exact payload is checked.
+        if line.len().saturating_add(used) > MAX_REQUEST_BYTES.saturating_add(2) {
             return Ok(LineRead::TooLong);
         }
         let has_newline = available[used - 1] == b'\n';
@@ -68,6 +72,9 @@ fn read_line_bounded(reader: &mut impl BufRead) -> io::Result<LineRead> {
             line.pop();
             if line.last() == Some(&b'\r') {
                 line.pop();
+            }
+            if line.len() > MAX_REQUEST_BYTES {
+                return Ok(LineRead::TooLong);
             }
             return Ok(LineRead::Line(line));
         }
@@ -217,5 +224,90 @@ mod tests {
         let result: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(result["error"]["code"], "RESPONSE_LIMIT");
         assert!(result.get("result").is_none());
+    }
+
+    struct Chunked<'a> {
+        data: &'a [u8],
+        position: usize,
+        chunk: usize,
+    }
+
+    impl std::io::Read for Chunked<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            let available = self.fill_buf()?;
+            let count = available.len().min(buffer.len());
+            buffer[..count].copy_from_slice(&available[..count]);
+            self.consume(count);
+            Ok(count)
+        }
+    }
+
+    impl io::BufRead for Chunked<'_> {
+        fn fill_buf(&mut self) -> io::Result<&[u8]> {
+            let remaining = &self.data[self.position..];
+            Ok(&remaining[..remaining.len().min(self.chunk)])
+        }
+
+        fn consume(&mut self, amount: usize) {
+            self.position += amount;
+        }
+    }
+
+    #[test]
+    fn request_limit_counts_payload_bytes_not_the_line_terminator() {
+        let mut exact_lf = vec![b'a'; MAX_REQUEST_BYTES];
+        exact_lf.push(b'\n');
+        let mut reader = io::Cursor::new(exact_lf);
+        match read_line_bounded(&mut reader).unwrap() {
+            LineRead::Line(line) => assert_eq!(line.len(), MAX_REQUEST_BYTES),
+            _ => panic!("maximum-size payload with LF must be accepted"),
+        }
+
+        let mut exact_crlf = vec![b'a'; MAX_REQUEST_BYTES];
+        exact_crlf.extend_from_slice(b"\r\n");
+        let mut reader = Chunked {
+            data: &exact_crlf,
+            position: 0,
+            chunk: MAX_REQUEST_BYTES + 1,
+        };
+        match read_line_bounded(&mut reader).unwrap() {
+            LineRead::Line(line) => assert_eq!(line.len(), MAX_REQUEST_BYTES),
+            _ => panic!("maximum-size payload with split CRLF must be accepted"),
+        }
+
+        let mut oversized = vec![b'a'; MAX_REQUEST_BYTES + 1];
+        oversized.push(b'\n');
+        let mut reader = io::Cursor::new(oversized);
+        assert!(matches!(
+            read_line_bounded(&mut reader).unwrap(),
+            LineRead::TooLong
+        ));
+    }
+
+    #[test]
+    fn protocol_rejects_unknown_request_and_parse_params_fields() {
+        let top_level = serde_json::to_vec(&json!({
+            "protocolVersion": PROTOCOL_VERSION,
+            "schemaVersion": SCHEMA_VERSION,
+            "id": "01234567-89ab-cdef-0123-456789abcdef",
+            "method": "describe",
+            "extra": true
+        }))
+        .unwrap();
+        assert_eq!(respond(&top_level)["error"]["code"], "INVALID_REQUEST");
+
+        let params = serde_json::to_vec(&json!({
+            "protocolVersion": PROTOCOL_VERSION,
+            "schemaVersion": SCHEMA_VERSION,
+            "id": "01234567-89ab-cdef-0123-456789abcdef",
+            "method": "parse",
+            "params": {
+                "path": "synthetic.flp",
+                "expected": {"size": 1, "modifiedAtMs": 1},
+                "extra": true
+            }
+        }))
+        .unwrap();
+        assert_eq!(respond(&params)["error"]["code"], "INVALID_REQUEST");
     }
 }
