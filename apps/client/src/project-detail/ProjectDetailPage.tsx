@@ -55,7 +55,10 @@ import {
   type ProjectDetails,
 } from "../library/projectDetails";
 import { ExportAssociationsPanel } from "../exports/ExportAssociationsPanel";
-import { DetailGroup } from "../library/ProjectDetailsSections";
+import {
+  DetailGroup,
+  TimelineContent,
+} from "../library/ProjectDetailsSections";
 import { ProjectChannels } from "../library/ProjectChannels";
 import { ProjectPatterns } from "../library/SavedPatterns";
 import { SavedMixerInserts } from "../library/SavedMixerInserts";
@@ -994,10 +997,10 @@ function ProjectDetailHeader({
             {stagePending ? (
               "moving…"
             ) : (
-              <>
+              <span>
                 advance to{" "}
                 <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
-              </>
+              </span>
             )}
           </button>
         )}
@@ -1228,6 +1231,7 @@ function ProjectDetailSections({
         <TasksSection boardAdapter={boardAdapter} project={data.project} />
         <ProjectTimelineSection
           boardAdapter={boardAdapter}
+          details={details}
           project={data.project}
           stages={data.stages}
         />
@@ -1511,7 +1515,7 @@ function MetadataSection({
         <ManualFact label="display name" value={data.project.fileName} />
         {details !== null &&
           details.state === "available" &&
-          details.facts.map((fact) => (
+          details.facts.slice(0, 3).map((fact) => (
             <div key={fact.key}>
               <dt>{FACT_LABELS[fact.key]}</dt>
               <dd>
@@ -2035,10 +2039,12 @@ type JournalState =
 
 function ProjectTimelineSection({
   boardAdapter,
+  details,
   project,
   stages,
 }: {
   readonly boardAdapter: BoardAdapter;
+  readonly details: ProjectDetails | null;
   readonly project: BoardProject;
   readonly stages: ProjectDetailData["stages"];
 }) {
@@ -2125,8 +2131,15 @@ function ProjectTimelineSection({
       ? mergeTimelineFeed(journalReady.entries, timelineState.events)
       : [];
 
+  const saved =
+    details?.state === "available" && details.facts.length > 3 ? details : null;
   return (
     <SectionFrame glyph="timeline" id="timeline" title="timeline">
+      {saved && (
+        <div className="project-timeline" key={saved.snapshotId}>
+          <TimelineContent facts={saved.facts.slice(3)} />
+        </div>
+      )}
       <p aria-atomic="true" aria-live="polite" role="status">
         {loading
           ? "loading timeline…"
@@ -2155,19 +2168,16 @@ function ProjectTimelineSection({
       {!loading && !error && ready && timelineState.kind === "ready" && (
         <>
           {feed.length === 0 ? (
-            <>
-              <p>nothing recorded yet</p>
-              <p>
-                journal entries and project history will appear here as they
-                happen.
-              </p>
-            </>
+            <p className="timeline-empty">
+              <strong>Activity</strong>
+              <span>nothing recorded yet</span>
+            </p>
           ) : (
             <ol className="board-timeline__list">
               {feed.map((entry) =>
                 entry.kind === "journal" ? (
                   <li
-                    className="board-timeline__item"
+                    className="board-timeline__item board-timeline__item--journal"
                     key={`journal-${entry.id}`}
                   >
                     <p className="board-timeline__sentence">

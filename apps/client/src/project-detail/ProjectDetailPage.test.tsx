@@ -338,6 +338,11 @@ describe("ProjectDetailPage", () => {
     ).toBeTruthy();
     expect(await screen.findByText("no tasks yet")).toBeTruthy();
     expect(await screen.findByText("nothing recorded yet")).toBeTruthy();
+    expect(
+      within(sectionFor("timeline")).getByRole("slider", {
+        name: "Pattern position in ticks",
+      }),
+    ).toBeTruthy();
     expect(screen.getByText("Bridge lift")).toBeTruthy();
     expect(screen.getByText("Try minor lift")).toBeTruthy();
     // Progress meter vocabulary matches the Board.
@@ -430,7 +435,10 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     const { boardAdapter } = renderDetail();
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    await user.click(screen.getByRole("button", { name: /advance to Mix/ }));
+    const advance = screen.getByRole("button", { name: "advance to Mix" });
+    // One inline label keeps the button's icon gap out of the sentence.
+    expect(advance.firstElementChild?.textContent).toBe("advance to Mix");
+    await user.click(advance);
     const detail = await boardAdapter.getProjectDetail!("song-1");
     expect(detail.project.stageId).toBe("ws_mix");
     expect(screen.getAllByText("Mix").length).toBeGreaterThan(0);

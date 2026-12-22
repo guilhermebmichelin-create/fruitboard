@@ -5,6 +5,7 @@
 @import "./panels.css";
 @import "./filters.css";
 @import "./project-panels.css";
+@import "./timeline.css";
 @font-face {
   font-family: "Inter Tight";
   font-weight: 100 900;
