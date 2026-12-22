@@ -25,6 +25,11 @@ export interface BoardStage {
   readonly isTerminal: boolean;
 }
 
+/** BW-3 follows the built-in identity through renames and reordering. */
+export function isProtectedBoardStage(stage: BoardStage): boolean {
+  return stage.builtInKey === "finished";
+}
+
 /**
  * One stage display table keyed by the stable `builtInKey`. Stored seeded
  * names may still be the legacy Portuguese labels (`ideia`, `esboço`,

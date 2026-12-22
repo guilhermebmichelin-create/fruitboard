@@ -9,6 +9,7 @@ import {
   PROJECT_TASK_NOTES_MAX_LENGTH,
   PROJECT_TASK_TITLE_MAX_LENGTH,
   applyBoardFilters,
+  isProtectedBoardStage,
   normalizeBoardTag,
   validateBoardTags,
   type BoardData,
@@ -772,8 +773,12 @@ export function createFakeBoardAdapter(
     async deleteStage(stageId: string, replacementStageId: string | null) {
       await Promise.resolve();
       deleteStageCalls += 1;
-      if (!stages.some((stage) => stage.id === stageId)) {
+      const target = stages.find((stage) => stage.id === stageId);
+      if (!target) {
         return fakeAdapterError("not_found");
+      }
+      if (isProtectedBoardStage(target)) {
+        return fakeAdapterError("conflict");
       }
       if (
         replacementStageId !== null &&

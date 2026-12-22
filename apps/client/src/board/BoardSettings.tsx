@@ -12,6 +12,7 @@ import { LibraryAdapterError } from "../library/contracts";
 import {
   BOARD_STAGE_NAME_MAX_LENGTH,
   displayBoardStageLabel,
+  isProtectedBoardStage,
   type BoardAdapter,
   type BoardProject,
   type BoardStage,
@@ -390,6 +391,7 @@ function ConnectedBoardSettings({
   };
 
   const confirmDelete = async (stage: BoardStage) => {
+    if (isProtectedBoardStage(stage)) return;
     const replacement = replacementId === "" ? null : replacementId;
     const restoreFocus = prepareFocus();
     setActionState({ kind: "working", action: "deleting the stage…" });
@@ -463,7 +465,9 @@ function ConnectedBoardSettings({
           const count = projectCounts.get(stage.id) ?? 0;
           const isRenaming =
             renameState.kind === "editing" && renameState.id === stage.id;
-          const isConfirmingDelete = confirmingDeleteId === stage.id;
+          const protectedStage = isProtectedBoardStage(stage);
+          const isConfirmingDelete =
+            !protectedStage && confirmingDeleteId === stage.id;
           return (
             <li className="scan-roots-item" key={stage.id}>
               <div className="scan-roots-item__copy">
@@ -694,9 +698,14 @@ function ConnectedBoardSettings({
                           aria-describedby={
                             onlyStage ? "board-only-stage-reason" : undefined
                           }
+                          aria-description={
+                            protectedStage
+                              ? "The built-in Finalized stage can be renamed but cannot be deleted."
+                              : undefined
+                          }
                           aria-label={`delete ${stageLabel(stage)}`}
                           className="preference-button preference-button--secondary"
-                          disabled={busy || onlyStage}
+                          disabled={busy || onlyStage || protectedStage}
                           onClick={() => openDelete(stage)}
                           ref={(element) => {
                             if (element) {
