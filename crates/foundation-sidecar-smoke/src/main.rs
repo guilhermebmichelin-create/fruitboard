@@ -55,8 +55,11 @@ fn respond_from<R: Read>(mut reader: R) -> Result<(), ()> {
     io::BufReader::new(reader.by_ref().take(MAX_RESPOND_INPUT_BYTES + 1))
         .read_line(&mut input)
         .map_err(|_| ())?;
-    if u64::try_from(input.len()).unwrap_or(u64::MAX) > MAX_RESPOND_INPUT_BYTES
-        || input.trim_end() != "ping"
+    // Only ASCII spacing/crlf may trail the fixed ping token. Unicode
+    // whitespace and line separators (for example U+0085, U+00A0, U+2028,
+    // U+2029, or U+3000) are malformed protocol input and must fail closed.
+    let trimmed = input.trim_end_matches([' ', '\t', '\r', '\n']);
+    if u64::try_from(input.len()).unwrap_or(u64::MAX) > MAX_RESPOND_INPUT_BYTES || trimmed != "ping"
     {
         return Err(());
     }
@@ -204,6 +207,26 @@ mod tests {
                 respond_from(Cursor::new(input)),
                 Err(()),
                 "accepted {input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_non_ascii_and_control_line_trailing_whitespace() {
+        for input in [
+            "ping\u{000b}",
+            "ping\u{000c}",
+            "ping\u{0085}",
+            "ping\u{00a0}",
+            "ping\u{2028}",
+            "ping\u{2029}",
+            "ping\u{3000}",
+            "ping\u{2028}\n",
+        ] {
+            assert_eq!(
+                respond_from(Cursor::new(input.as_bytes())),
+                Err(()),
+                "accepted non-ASCII/control trailing whitespace {input:?}"
             );
         }
     }
