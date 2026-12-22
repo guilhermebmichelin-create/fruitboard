@@ -26,9 +26,9 @@ use fruitboard_storage::{
     PluginInventoryFileIdentity, PluginInventoryFormat, PluginInventoryKind,
     PluginInventoryMetadataStatus, PluginInventoryModuleInfoSource, PluginInventoryOutcome,
     PluginInventoryOutcomeInput, PluginInventoryQuery, PluginInventoryReasonCode,
-    PluginInventoryRefreshCommit, PluginInventoryRefreshCounts, PluginInventoryRootObservation,
-    PluginInventoryRootSourceKind, PluginInventoryRootStatus, PluginInventoryUserFolder,
-    PluginInventoryVerification, StorageError,
+    PluginInventoryRefreshCommit, PluginInventoryRefreshCommitResult, PluginInventoryRefreshCounts,
+    PluginInventoryRootObservation, PluginInventoryRootSourceKind, PluginInventoryRootStatus,
+    PluginInventoryUserFolder, PluginInventoryVerification, StorageError,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -615,26 +615,41 @@ fn publish_complete(
     // flag under this state lock, and clear/folder changes advance the
     // committed generation inside SQLite. A refresh therefore either observes
     // cancellation before commit or commits before cancellation wins.
-    let cancelled = {
+    enum Publication {
+        Stopped,
+        Cancelled,
+        Committed,
+        Failed,
+    }
+    let publication = {
         let _state = shared.state.lock().unwrap_or_else(PoisonError::into_inner);
         if shared.stopping.load(Ordering::Acquire) {
-            return;
-        }
-        if cancel.load(Ordering::Acquire) {
-            true
+            Publication::Stopped
+        } else if cancel.load(Ordering::Acquire) {
+            Publication::Cancelled
         } else if let Ok(mut database) = shared.database.lock() {
-            if shared.stopping.load(Ordering::Acquire) || cancel.load(Ordering::Acquire) {
-                true
+            if shared.stopping.load(Ordering::Acquire) {
+                Publication::Stopped
+            } else if cancel.load(Ordering::Acquire) {
+                Publication::Cancelled
+            } else if matches!(
+                database.commit_plugin_inventory_refresh(&commit),
+                Ok(PluginInventoryRefreshCommitResult::Committed(_))
+            ) {
+                Publication::Committed
             } else {
-                let _ = database.commit_plugin_inventory_refresh(&commit);
-                false
+                Publication::Failed
             }
         } else {
-            false
+            Publication::Failed
         }
     };
-    if cancelled && !shared.stopping.load(Ordering::Acquire) {
-        publish_outcome(
+    if shared.stopping.load(Ordering::Acquire) {
+        return;
+    }
+    match publication {
+        Publication::Stopped | Publication::Committed => {}
+        Publication::Cancelled => publish_outcome(
             shared,
             expected_generation,
             started_at_ms,
@@ -642,7 +657,16 @@ fn publish_complete(
             PluginInventoryOutcome::Cancelled,
             PluginInventoryReasonCode::Cancelled,
             report.counts(),
-        );
+        ),
+        Publication::Failed => publish_outcome(
+            shared,
+            expected_generation,
+            started_at_ms,
+            completed_at_ms,
+            PluginInventoryOutcome::Failed,
+            PluginInventoryReasonCode::Unreadable,
+            report.counts(),
+        ),
     }
 }
 

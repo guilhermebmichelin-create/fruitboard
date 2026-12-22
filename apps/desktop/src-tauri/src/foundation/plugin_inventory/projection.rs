@@ -182,6 +182,13 @@ fn validate_refresh(summary: &PluginInventoryRefreshSummary) -> Result<(), AppEr
     Ok(())
 }
 
+fn validate_active_refresh(active: &ActiveRefreshResponse) -> Result<(), AppError> {
+    if !valid_opaque_id(&active.request_id) || active.generation < 0 || active.started_at_ms < 0 {
+        return Err(projection_failed());
+    }
+    Ok(())
+}
+
 fn validate_response<T: Serialize>(response: &T) -> Result<(), AppError> {
     let encoded = serde_json::to_vec(response).map_err(|_| projection_failed())?;
     if encoded.len() > MAX_PROJECTED_RESPONSE_BYTES {
@@ -200,6 +207,9 @@ pub(crate) fn project_get_response(
 ) -> Result<GetPluginInventoryResponse, AppError> {
     if generation < 0 || artifacts.is_some() == classes.is_some() {
         return Err(projection_failed());
+    }
+    if let Some(active) = &active_refresh {
+        validate_active_refresh(active)?;
     }
     if let Some(refresh) = &latest_refresh {
         validate_refresh(refresh)?;

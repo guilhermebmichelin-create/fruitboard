@@ -683,6 +683,18 @@ mod enabled {
             self.with_fixture(|fixture| fixture.port.add_user_tree(path));
         }
 
+        fn set_legacy_byte_size(&self, byte_size: u64) {
+            self.with_fixture(|fixture| {
+                let root = fixture.port.dirs.get_mut(&1).expect("standard root");
+                let entry = root
+                    .entries
+                    .iter_mut()
+                    .find(|entry| entry.name == "Legacy.dll")
+                    .expect("legacy artifact");
+                entry.byte_size = byte_size;
+            });
+        }
+
         fn discover_calls(&self) -> usize {
             self.discover_calls.load(Ordering::SeqCst)
         }
@@ -1574,6 +1586,86 @@ mod enabled {
             );
         }
         assert!(!log_text.contains("unknown-root"));
+    }
+
+    #[test]
+    fn projection_rejects_malformed_active_refresh_state() {
+        use super::projection::{ActiveRefreshResponse, project_get_response};
+        let valid = ActiveRefreshResponse {
+            request_id: "request-1".to_owned(),
+            generation: 0,
+            started_at_ms: 1_000,
+            cancellation_requested: false,
+        };
+        let page = fruitboard_storage::PluginInventoryPage {
+            items: Vec::new(),
+            next_cursor: None,
+            has_more: false,
+        };
+        let project = |active: Option<ActiveRefreshResponse>| {
+            project_get_response(0, active, None, Vec::new(), Some(page.clone()), None)
+        };
+        assert!(project(Some(valid.clone())).is_ok());
+        for active in [
+            ActiveRefreshResponse {
+                request_id: "C:\\Synthetic\\Private\\Plugins".to_owned(),
+                ..valid.clone()
+            },
+            ActiveRefreshResponse {
+                request_id: String::new(),
+                ..valid.clone()
+            },
+            ActiveRefreshResponse {
+                request_id: "x".repeat(200),
+                ..valid.clone()
+            },
+            ActiveRefreshResponse {
+                generation: -1,
+                ..valid.clone()
+            },
+            ActiveRefreshResponse {
+                started_at_ms: -1,
+                ..valid.clone()
+            },
+        ] {
+            assert!(
+                project(Some(active)).is_err(),
+                "malformed active refresh state must fail closed"
+            );
+        }
+    }
+
+    #[test]
+    fn rejected_commit_records_failed_outcome_instead_of_silent_loss() {
+        let (_directory, _database, source, _clock, service) = setup();
+        let (commands, logs) = runtime();
+        source.set_legacy_byte_size(u64::MAX);
+        start_refresh(&commands, &service);
+        assert!(service.wait_for_idle(Duration::from_secs(5)));
+        let data = get_data(
+            &commands,
+            &service,
+            json!({"schemaVersion": 1, "pageSize": 100}),
+        )
+        .expect("inventory read");
+        let latest = data
+            .latest_refresh
+            .as_ref()
+            .expect("rejected commit must leave a failed refresh outcome");
+        assert_eq!(
+            latest.outcome,
+            fruitboard_storage::PluginInventoryOutcome::Failed
+        );
+        assert_eq!(
+            latest.reason_code,
+            Some(fruitboard_storage::PluginInventoryReasonCode::Unreadable)
+        );
+        assert_eq!(data.generation, 0);
+        assert!(data.roots.is_empty());
+        assert!(data.artifacts.as_ref().unwrap().items.is_empty());
+        let text = serde_json::to_value(&data).unwrap().to_string();
+        assert_no_private_values(&text, &[]);
+        assert_logs_are_fixed_only(&logs);
     }
 
     #[test]
