@@ -7,7 +7,7 @@
 
 use super::{Database, Result, StorageError};
 use fruitboard_media_enumeration::{
-    validate_display_filename, validate_locator_key_v1, validate_relative_locator,
+    ExportLocator, validate_display_filename, validate_locator_key_v1, validate_relative_locator,
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize, Serializer};
@@ -302,6 +302,57 @@ fn validate_observation(observation: &ExportObservation) -> Result<()> {
     Ok(())
 }
 
+struct StoredExportRow<'a> {
+    location_id: &'a str,
+    exported_audio_id: &'a str,
+    locator: &'a str,
+    display_filename: &'a str,
+    format: &'a str,
+    location_byte_size: i64,
+    audio_byte_size: i64,
+    location_modified_at_ns: i64,
+    audio_modified_at_ns: i64,
+    identity_volume_serial: &'a str,
+    identity_file_id: &'a str,
+    hardlink_count: Option<i64>,
+    ambiguous_hardlink: i64,
+    presence: &'a str,
+    last_seen_at_ms: Option<i64>,
+}
+
+fn validate_stored_export_row(row: &StoredExportRow<'_>) -> Result<()> {
+    if !valid_identifier(row.location_id)
+        || !valid_identifier(row.exported_audio_id)
+        || row.location_byte_size < 0
+        || row.location_byte_size != row.audio_byte_size
+        || row.location_modified_at_ns != row.audio_modified_at_ns
+        || !canonical_u64(row.identity_volume_serial)
+        || !canonical_u128(row.identity_file_id)
+        || row.last_seen_at_ms.is_some_and(|value| value <= 0)
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    let locator = ExportLocator::parse(row.locator).map_err(|_| StorageError::InvalidSchema)?;
+    validate_display_filename(row.display_filename).map_err(|_| StorageError::InvalidSchema)?;
+    if locator.filename() != row.display_filename || locator.format().as_str() != row.format {
+        return Err(StorageError::InvalidSchema);
+    }
+    ExportFormat::parse(row.format)?;
+    ExportPresence::parse(row.presence)?;
+    if row.ambiguous_hardlink != 0 && row.ambiguous_hardlink != 1 {
+        return Err(StorageError::InvalidSchema);
+    }
+    let hardlink_count = match row.hardlink_count {
+        None => None,
+        Some(0) => return Err(StorageError::InvalidSchema),
+        Some(count) => Some(count),
+    };
+    if (row.ambiguous_hardlink == 1) != (hardlink_count != Some(1)) {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(())
+}
+
 fn insert_exported_audio(
     transaction: &Transaction<'_>,
     audio_id: &str,
@@ -425,6 +476,24 @@ fn decode_cursor(root_id: &str, cursor: &str) -> Result<usize> {
     Ok(offset)
 }
 
+fn encode_next_cursor(
+    root_id: &str,
+    offset: usize,
+    page_len: usize,
+    has_more: bool,
+) -> Result<Option<String>> {
+    if !has_more {
+        return Ok(None);
+    }
+    let next_offset = offset
+        .checked_add(page_len)
+        .ok_or(StorageError::InvalidCursor)?;
+    if next_offset > MAX_CURSOR_OFFSET {
+        return Err(StorageError::InvalidCursor);
+    }
+    Ok(Some(format!("v1:{root_id}:{next_offset}")))
+}
+
 pub(crate) fn detach_export_locations_for_root_tx(
     transaction: &Transaction<'_>,
     root_id: &str,
@@ -488,9 +557,12 @@ impl Database {
             return Err(StorageError::Conflict);
         }
         let mut seen_keys = BTreeSet::new();
+        let mut seen_locators = BTreeSet::new();
         for observation in observations {
             validate_observation(observation)?;
-            if !seen_keys.insert(observation.locator_key.as_str()) {
+            if !seen_keys.insert(observation.locator_key.as_str())
+                || !seen_locators.insert(observation.locator.as_str())
+            {
                 return Err(StorageError::Conflict);
             }
         }
@@ -554,6 +626,15 @@ impl Database {
                         old_file_id,
                         old_presence,
                     )) => {
+                        if !valid_identifier(&location_id)
+                            || !valid_identifier(&exported_audio_id)
+                            || old_size < 0
+                            || !canonical_u64(&old_volume)
+                            || !canonical_u128(&old_file_id)
+                        {
+                            return Err(StorageError::InvalidSchema);
+                        }
+                        let old_presence = ExportPresence::parse(&old_presence)?;
                         let same_fingerprint = old_size == observation.byte_size_i64()?
                             && old_modified == observation.modified_at_ns
                             && old_volume == observation.identity_volume_serial
@@ -599,7 +680,7 @@ impl Database {
                                 ],
                             )?;
                             summary.updated += 1;
-                            if ExportPresence::parse(&old_presence)? != ExportPresence::Present {
+                            if old_presence != ExportPresence::Present {
                                 summary.restored += 1;
                             }
                         } else {
@@ -775,7 +856,8 @@ impl Database {
         let mut statement = self.connection.prepare(
             "SELECT el.id, el.exported_audio_id, ea.display_filename, ea.format,
                     ea.byte_size, ea.modified_at_ns, el.presence, el.ambiguous_hardlink,
-                    el.last_seen_at_ms
+                    el.last_seen_at_ms, el.locator, el.byte_size, el.modified_at_ns,
+                    el.identity_volume_serial, el.identity_file_id, el.hardlink_count
              FROM export_location AS el
              JOIN exported_audio AS ea ON ea.id = el.exported_audio_id
              WHERE el.scan_root_id = ?1 AND el.retired_at_ms IS NULL
@@ -795,6 +877,12 @@ impl Database {
                     row.get::<_, String>(6)?,
                     row.get::<_, i64>(7)?,
                     row.get::<_, Option<i64>>(8)?,
+                    row.get::<_, String>(9)?,
+                    row.get::<_, i64>(10)?,
+                    row.get::<_, i64>(11)?,
+                    row.get::<_, String>(12)?,
+                    row.get::<_, String>(13)?,
+                    row.get::<_, Option<i64>>(14)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -805,43 +893,54 @@ impl Database {
                 location_id,
                 exported_audio_id,
                 display_filename,
-                format,
-                byte_size,
-                modified_at_ns,
-                presence,
+                format_text,
+                audio_byte_size,
+                audio_modified_at_ns,
+                presence_text,
                 ambiguous,
                 last_seen_at_ms,
+                locator,
+                location_byte_size,
+                location_modified_at_ns,
+                identity_volume_serial,
+                identity_file_id,
+                hardlink_count,
             ) = row;
-            validate_display_filename(&display_filename)
-                .map_err(|_| StorageError::InvalidSchema)?;
-            let format = ExportFormat::parse(&format)?;
-            let presence = ExportPresence::parse(&presence)?;
-            if ambiguous != 0 && ambiguous != 1 {
-                return Err(StorageError::InvalidSchema);
-            }
+            validate_stored_export_row(&StoredExportRow {
+                location_id: &location_id,
+                exported_audio_id: &exported_audio_id,
+                locator: &locator,
+                display_filename: &display_filename,
+                format: &format_text,
+                location_byte_size,
+                audio_byte_size,
+                location_modified_at_ns,
+                audio_modified_at_ns,
+                identity_volume_serial: &identity_volume_serial,
+                identity_file_id: &identity_file_id,
+                hardlink_count,
+                ambiguous_hardlink: ambiguous,
+                presence: &presence_text,
+                last_seen_at_ms,
+            })?;
+            let format = ExportFormat::parse(&format_text)?;
+            let presence = ExportPresence::parse(&presence_text)?;
             let ambiguous_hardlink = ambiguous == 1;
-            let byte_size = u64::try_from(byte_size).map_err(|_| StorageError::InvalidSchema)?;
-            let fingerprint = {
-                let (volume, file_id): (String, String) = self.connection.query_row(
-                    "SELECT identity_volume_serial, identity_file_id
-                     FROM export_location WHERE id = ?1",
-                    [&location_id],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )?;
-                source_fingerprint(
-                    &volume,
-                    &file_id,
-                    i64::try_from(byte_size).map_err(|_| StorageError::InvalidSchema)?,
-                    modified_at_ns,
-                )
-            };
+            let byte_size =
+                u64::try_from(audio_byte_size).map_err(|_| StorageError::InvalidSchema)?;
+            let fingerprint = source_fingerprint(
+                &identity_volume_serial,
+                &identity_file_id,
+                audio_byte_size,
+                audio_modified_at_ns,
+            );
             items.push(ExportCandidateSummary {
                 location_id,
                 exported_audio_id,
                 display_filename,
                 format,
                 byte_size,
-                modified_at_ns,
+                modified_at_ns: audio_modified_at_ns,
                 presence,
                 ambiguous_hardlink,
                 content_read_policy: ExportContentReadPolicy::for_location(
@@ -852,7 +951,7 @@ impl Database {
                 fingerprint,
             });
         }
-        let next_cursor = has_more.then(|| format!("v1:{root_id}:{}", offset + items.len()));
+        let next_cursor = encode_next_cursor(root_id, offset, items.len(), has_more)?;
         Ok(ExportCandidatePage {
             items,
             next_cursor,
@@ -1903,5 +2002,210 @@ mod tests {
             presence_rows(&recovered, &root.id),
             [("missing".to_owned(), 2_000)]
         );
+    }
+
+    #[test]
+    fn cursor_encoding_rejects_offsets_above_the_supported_ceiling() {
+        assert_eq!(
+            encode_next_cursor("root", MAX_CURSOR_OFFSET - 1, 1, true),
+            Ok(Some(format!("v1:root:{MAX_CURSOR_OFFSET}")))
+        );
+        assert_eq!(
+            encode_next_cursor("root", MAX_CURSOR_OFFSET, 1, true),
+            Err(StorageError::InvalidCursor)
+        );
+        assert_eq!(
+            encode_next_cursor("root", usize::MAX, 1, true),
+            Err(StorageError::InvalidCursor)
+        );
+        assert_eq!(
+            encode_next_cursor("root", MAX_CURSOR_OFFSET, 100, false),
+            Ok(None)
+        );
+    }
+
+    #[test]
+    fn list_export_candidates_rejects_malformed_stored_rows() {
+        let (_directory, mut database, root) = test_database();
+        let good = observation("a.wav", 10, 100, "1");
+        database
+            .apply_export_enumeration(&root.id, &[good], 1_000)
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = ON")
+            .unwrap();
+        let cases = [
+            (
+                "non-canonical volume serial",
+                "UPDATE export_location SET identity_volume_serial = '07'",
+            ),
+            (
+                "non-numeric file identity",
+                "UPDATE export_location SET identity_file_id = 'abc'",
+            ),
+            (
+                "non-positive last seen timestamp",
+                "UPDATE export_location SET last_seen_at_ms = 0",
+            ),
+            (
+                "malformed location id",
+                "UPDATE export_location SET id = 'bad/id'",
+            ),
+            (
+                "format does not match filename",
+                "UPDATE exported_audio SET format = 'mp3'",
+            ),
+            (
+                "locator does not match display filename",
+                "UPDATE export_location SET locator = 'other.wav'",
+            ),
+            (
+                "location/audio byte size mismatch",
+                "UPDATE export_location SET byte_size = 999",
+            ),
+            (
+                "location/audio modified time mismatch",
+                "UPDATE export_location SET modified_at_ns = 999",
+            ),
+            (
+                "inconsistent ambiguous hardlink state",
+                "UPDATE export_location SET ambiguous_hardlink = 1, hardlink_count = 1",
+            ),
+        ];
+        for (label, sql) in cases {
+            database.connection.execute_batch("BEGIN").unwrap();
+            database.connection.execute_batch(sql).unwrap();
+            let result = database.list_export_candidates(&root.id, 10, None);
+            database.connection.execute_batch("ROLLBACK").unwrap();
+            assert_eq!(result, Err(StorageError::InvalidSchema), "{label}");
+        }
+
+        database.connection.execute_batch("BEGIN").unwrap();
+        database
+            .connection
+            .execute_batch(
+                "INSERT INTO exported_audio
+                 (id, display_filename, format, byte_size, modified_at_ns,
+                  created_at_ms, updated_at_ms)
+                 VALUES ('bad/id', 'a.wav', 'wav', 10, 100, 1000, 1000);
+                 UPDATE export_location SET exported_audio_id = 'bad/id';",
+            )
+            .unwrap();
+        let result = database.list_export_candidates(&root.id, 10, None);
+        database.connection.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(
+            result,
+            Err(StorageError::InvalidSchema),
+            "malformed audio id"
+        );
+        assert_eq!(
+            database
+                .list_export_candidates(&root.id, 10, None)
+                .unwrap()
+                .items
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn apply_export_enumeration_rejects_corrupt_existing_location_rows() {
+        let cases = [
+            (
+                "non-canonical volume serial",
+                "UPDATE export_location SET identity_volume_serial = '07'",
+                "a.wav",
+                11,
+                200,
+                "2",
+            ),
+            (
+                "corrupt stored presence on replacement",
+                "UPDATE export_location SET presence = 'bogus'",
+                "a.wav",
+                11,
+                200,
+                "2",
+            ),
+            (
+                "negative stored byte size",
+                "UPDATE export_location SET byte_size = -1",
+                "a.wav",
+                11,
+                200,
+                "2",
+            ),
+            (
+                "malformed stored location id",
+                "UPDATE export_location SET id = 'bad/id'",
+                "a.wav",
+                10,
+                100,
+                "1",
+            ),
+        ];
+        for (label, tamper, locator, size, modified, file_id) in cases {
+            let (_directory, mut database, root) = test_database();
+            let original = observation("a.wav", 10, 100, "1");
+            database
+                .apply_export_enumeration(&root.id, &[original], 1_000)
+                .unwrap();
+            database
+                .connection
+                .execute_batch("PRAGMA ignore_check_constraints = ON")
+                .unwrap();
+            database.connection.execute_batch(tamper).unwrap();
+            let snapshot = |database: &Database| {
+                let mut statement = database
+                    .connection
+                    .prepare(
+                        "SELECT id, retired_at_ms, byte_size, modified_at_ns,
+                                presence, identity_volume_serial
+                         FROM export_location
+                         ORDER BY created_at_ms, id",
+                    )
+                    .unwrap();
+                statement
+                    .query_map([], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, Option<i64>>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, i64>(3)?,
+                            row.get::<_, String>(4)?,
+                            row.get::<_, String>(5)?,
+                        ))
+                    })
+                    .unwrap()
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .unwrap()
+            };
+            let before = snapshot(&database);
+            let result = database.apply_export_enumeration(
+                &root.id,
+                &[observation(locator, size, modified, file_id)],
+                2_000,
+            );
+            assert_eq!(result, Err(StorageError::InvalidSchema), "{label}");
+            assert_eq!(snapshot(&database), before, "{label}");
+        }
+    }
+
+    #[test]
+    fn apply_export_enumeration_rejects_duplicate_locators_with_distinct_keys() {
+        let (_directory, mut database, root) = test_database();
+        let first = observation("dup.wav", 10, 100, "1");
+        let mut second = observation("dup.wav", 11, 200, "2");
+        second.locator_key = v1_key("other.wav");
+        assert_eq!(
+            database.apply_export_enumeration(&root.id, &[first, second], 1_000),
+            Err(StorageError::Conflict)
+        );
+        let count: i64 = database
+            .connection
+            .query_row("SELECT count(*) FROM export_location", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
     }
 }
