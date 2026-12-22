@@ -290,7 +290,10 @@ fn canonical_scan_root(path: &str) -> Option<String> {
 /// children in both insertion orders.
 fn roots_overlap(first: &str, second: &str) -> bool {
     fn normalize(path: &str) -> String {
-        let trimmed = path.trim_end_matches(['/', '\\']);
+        let trimmed = path.trim_end_matches(|character: char| {
+            character == std::path::MAIN_SEPARATOR
+                || (cfg!(windows) && (character == '/' || character == '\\'))
+        });
         if trimmed.is_empty() {
             return std::path::MAIN_SEPARATOR.to_string();
         }
@@ -301,10 +304,18 @@ fn roots_overlap(first: &str, second: &str) -> bool {
     }
 
     fn covers(parent: &str, child: &str) -> bool {
-        child == parent
-            || child
-                .strip_prefix(parent)
-                .is_some_and(|rest| rest.starts_with('/') || rest.starts_with('\\'))
+        if child == parent {
+            return true;
+        }
+        let separator = std::path::MAIN_SEPARATOR;
+        if parent == separator.to_string() {
+            return child.starts_with(separator);
+        }
+        child.strip_prefix(parent).is_some_and(|rest| {
+            rest.chars().next().is_some_and(|character| {
+                character == separator || (cfg!(windows) && (character == '/' || character == '\\'))
+            })
+        })
     }
     let (first, second) = (normalize(first), normalize(second));
     covers(&first, &second) || covers(&second, &first)
@@ -2281,9 +2292,19 @@ mod tests {
         assert!(!roots_overlap("/media/music", "/media/other"));
         assert!(roots_overlap("/media/music/", "/media/music/flp"));
         assert!(roots_overlap("/media/music", "/media/music/"));
-        assert!(roots_overlap(r"\\server\share", r"\\server\share\projects"));
-        assert!(roots_overlap(r"\\server\share\projects", r"\\server\share"));
-        assert!(!roots_overlap(r"\\server\share", r"\\server\other"));
+        #[cfg(windows)]
+        {
+            assert!(roots_overlap(r"\\server\share", r"\\server\share\projects"));
+            assert!(roots_overlap(r"\\server\share\projects", r"\\server\share"));
+            assert!(!roots_overlap(r"\\server\share", r"\\server\other"));
+        }
+        let separator = std::path::MAIN_SEPARATOR;
+        let root = separator.to_string();
+        let child = format!("{separator}media");
+        assert!(roots_overlap(&root, &child));
+        assert!(roots_overlap(&child, &root));
+        #[cfg(unix)]
+        assert!(!roots_overlap(r"/tmp/a", r"/tmp/a\b"));
         #[cfg(windows)]
         {
             assert!(roots_overlap("C:\\Music", "c:\\music\\flp"));

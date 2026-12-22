@@ -496,6 +496,10 @@ impl Service {
 
         let is_head = request.method == "HEAD";
         let body = if is_head {
+            if validate_media_source(&expected.root, &expected.locator, &expected).is_err() {
+                self.revoke_current();
+                return fixed_error(404);
+            }
             Vec::new()
         } else {
             match read_media_range(
@@ -819,9 +823,14 @@ fn sniff_wav(prefix: &[u8]) -> bool {
             prefix[position + 7],
         ]) as usize;
         if chunk_id == b"fmt " {
-            // Oversized declared fmt chunks refuse (T-02): legitimate PCM
-            // and extensible fmt chunks are far below this bound.
-            if !(16..=4096).contains(&chunk_size) || position + 24 > prefix.len() {
+            // Oversized or truncated declared fmt chunks refuse (T-02): the
+            // whole chunk must fit the fixed prefix, and legitimate PCM and
+            // extensible fmt chunks are far below this bound.
+            let chunk_end = position
+                .checked_add(8)
+                .and_then(|value| value.checked_add(chunk_size));
+            if !(16..=4096).contains(&chunk_size) || chunk_end.is_none_or(|end| end > prefix.len())
+            {
                 return false;
             }
             let fmt = &prefix[position + 8..];
@@ -928,11 +937,30 @@ fn parse_media_range(header: &str, size: u64) -> Result<(u64, u64), ()> {
 
 #[cfg_attr(not(feature = "media-playback"), allow(dead_code))]
 fn sniff_flac(prefix: &[u8]) -> bool {
-    // "fLaC" + first metadata block must be STREAMINFO (type 0, 34 bytes).
-    prefix.len() >= 8
+    // "fLaC" + first metadata block must be a complete STREAMINFO
+    // (type 0, 34-byte body): 4 + 4 + 34 = 42 bytes.
+    prefix.len() >= 42
         && &prefix[0..4] == b"fLaC"
         && prefix[4] & 0x7F == 0
         && u32::from_be_bytes([0, prefix[5], prefix[6], prefix[7]]) == 34
+}
+
+/// Validate the source through the read-sharing authority without reading
+/// content, so header-only requests are fenced exactly like ranged reads.
+fn validate_media_source(
+    root: &str,
+    locator: &str,
+    expected: &ExpectedMediaSource,
+) -> Result<(), AuthorityFailure> {
+    #[cfg(all(windows, feature = "media-playback"))]
+    {
+        windows_authority::open_validated(root, locator, expected).map(|_| ())
+    }
+    #[cfg(not(all(windows, feature = "media-playback")))]
+    {
+        let _ = (root, locator, expected);
+        Err(AuthorityFailure::Refused)
+    }
 }
 
 /// Read one bounded range through the read-sharing authority. Handles are
@@ -1444,6 +1472,22 @@ mod tests {
     }
 
     #[test]
+    fn sniffing_refuses_truncated_flac_streaminfo_header() {
+        let mut header_only = b"fLaC".to_vec();
+        header_only.extend_from_slice(&[0x00, 0x00, 0x00, 0x22]);
+        assert!(
+            sniff_media_format(&header_only, ExportFormat::Flac).is_err(),
+            "declared STREAMINFO without its 34-byte body must refuse"
+        );
+        let mut one_byte_short = header_only;
+        one_byte_short.extend_from_slice(&[0u8; 33]);
+        assert!(
+            sniff_media_format(&one_byte_short, ExportFormat::Flac).is_err(),
+            "a partial STREAMINFO body must refuse"
+        );
+    }
+
+    #[test]
     fn sniffing_refuses_non_pcm_wav_and_bad_fmt_bounds() {
         let mut float_wav = wav_prefix();
         float_wav[20] = 3; // IEEE float format tag
@@ -1462,6 +1506,10 @@ mod tests {
         let mut huge_chunk = wav_prefix();
         huge_chunk[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(sniff_media_format(&huge_chunk, ExportFormat::Wav).is_err());
+
+        let mut overrunning_fmt = wav_prefix();
+        overrunning_fmt[16..20].copy_from_slice(&1000u32.to_le_bytes());
+        assert!(sniff_media_format(&overrunning_fmt, ExportFormat::Wav).is_err());
     }
 
     #[test]
@@ -2063,6 +2111,28 @@ mod tests {
             let after = serve_token(&fixture, &token, None, NOW_MS + 2);
             assert_eq!(after.status, 404);
             assert_eq!(after.body, ERROR_BODY);
+        }
+
+        #[test]
+        fn head_request_is_fenced_by_source_authority_and_revokes_on_change() {
+            let fixture = seed_wav(32);
+            grant(&fixture);
+            let session = create(&fixture);
+            let token = token_from(&session.media_src);
+            let mut head_request = protocol_request(Some(format!("token={token}")));
+            head_request.method = "HEAD".into();
+            let before = fixture.service.serve(&head_request, NOW_MS + 1);
+            assert_eq!(before.status, 200);
+            assert!(before.body.is_empty());
+
+            let mut changed = fixture.wav_bytes.clone();
+            changed.extend_from_slice(&[7u8; 16]);
+            fs::write(&fixture.file_path, &changed).expect("external write succeeds");
+
+            let after = fixture.service.serve(&head_request, NOW_MS + 2);
+            assert_eq!(after.status, 404);
+            assert_eq!(after.body, ERROR_BODY);
+            assert_eq!(serve_token(&fixture, &token, None, NOW_MS + 3).status, 404);
         }
 
         #[test]

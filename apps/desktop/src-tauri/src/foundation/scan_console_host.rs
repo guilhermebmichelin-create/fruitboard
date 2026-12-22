@@ -424,6 +424,20 @@ impl ScanConsoleHost {
         self.live_counters_for(root_id).unwrap_or_default()
     }
 
+    /// Clear per-root in-memory outcome state when a queued job terminates
+    /// without executing, so it cannot inherit an earlier attempt's counters
+    /// or error code.
+    pub(super) fn clear_terminal_state(&self, root_id: &str) {
+        self.last_counters
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(root_id);
+        self.last_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(root_id);
+    }
+
     fn live_counters_for(&self, root_id: &str) -> Option<ScanProgressCounters> {
         self.live_progress
             .lock()
