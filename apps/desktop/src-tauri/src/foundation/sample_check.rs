@@ -20,6 +20,69 @@ struct Request {
     expected_byte_size: String,
     expected_modified_at: String,
 }
+fn two_digits(bytes: &[u8], start: usize) -> Option<u32> {
+    let high = *bytes.get(start)?;
+    let low = *bytes.get(start + 1)?;
+    if !high.is_ascii_digit() || !low.is_ascii_digit() {
+        return None;
+    }
+    Some(u32::from(high - b'0') * 10 + u32::from(low - b'0'))
+}
+
+/// Strict canonical UTC RFC 3339 timestamp shape matching the server's
+/// `unix_ns_to_rfc3339` output: `YYYY-MM-DDTHH:MM:SS[.fraction]Z`.
+fn valid_rfc3339_utc(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() < 20 || bytes.last() != Some(&b'Z') {
+        return false;
+    }
+    let body = &bytes[..bytes.len() - 1];
+    if body.len() < 19
+        || body[4] != b'-'
+        || body[7] != b'-'
+        || body[10] != b'T'
+        || body[13] != b':'
+        || body[16] != b':'
+        || !body[..4].iter().all(u8::is_ascii_digit)
+    {
+        return false;
+    }
+    let year = body[..4]
+        .iter()
+        .fold(0u32, |year, digit| year * 10 + u32::from(digit - b'0'));
+    let (Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
+        two_digits(body, 5),
+        two_digits(body, 8),
+        two_digits(body, 11),
+        two_digits(body, 14),
+        two_digits(body, 17),
+    ) else {
+        return false;
+    };
+    if !(1..=12).contains(&month) || hour > 23 || minute > 59 || second > 59 {
+        return false;
+    }
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap_year => 29,
+        _ => 28,
+    };
+    if day == 0 || day > max_day {
+        return false;
+    }
+    let fraction = &body[19..];
+    if fraction.is_empty() {
+        return true;
+    }
+    fraction.len() >= 2
+        && fraction.len() <= 10
+        && fraction[0] == b'.'
+        && fraction[1..].iter().all(u8::is_ascii_digit)
+        && fraction.last() != Some(&b'0')
+}
+
 fn decode(value: Option<Value>) -> Result<Request, AppError> {
     if value
         .as_ref()
@@ -50,8 +113,7 @@ fn decode(value: Option<Value>) -> Result<Request, AppError> {
             .parse::<u64>()
             .ok()
             .is_none_or(|v| v.to_string() != request.expected_byte_size)
-        || request.expected_modified_at.is_empty()
-        || request.expected_modified_at.len() > 40
+        || !valid_rfc3339_utc(&request.expected_modified_at)
     {
         return Err(invalid_request());
     }
@@ -154,5 +216,28 @@ mod request_tests {
             request[key] = value;
             assert!(decode(Some(request)).is_err());
         }
+        for timestamp in [
+            "not-a-timestamp",
+            "2026-13-02T00:00:00Z",
+            "2025-02-29T00:00:00Z",
+            "2026-01-02T00:00:00+00:00",
+            "2026-01-02T00:00:00Z\n",
+            "2026-01-02T00:00:00Z\0",
+            "2026-01-02T24:00:00Z",
+            "2026-01-02T00:00:60Z",
+            "2026-01-02T00:00:00.Z",
+            "2026-01-02T00:00:00.100Z",
+            "2026-01-02T00:00:00.1234567890Z",
+        ] {
+            let mut request = valid.clone();
+            request["expectedModifiedAt"] = json!(timestamp);
+            assert!(
+                decode(Some(request)).is_err(),
+                "expectedModifiedAt {timestamp:?} must reject"
+            );
+        }
+        let mut fractional = valid;
+        fractional["expectedModifiedAt"] = json!("2024-02-29T23:59:59.123456789Z");
+        assert!(decode(Some(fractional)).is_ok());
     }
 }
