@@ -359,11 +359,92 @@ fn valid_canonical_u64_digits(value: &str) -> bool {
         && value.parse::<u64>().is_ok()
 }
 
-pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
+fn unsafe_path_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
+}
+
+fn is_reserved_name(component: &str) -> bool {
+    let stem = component
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        upper.strip_prefix(prefix).is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2"
+                    | "3"
+                    | "4"
+                    | "5"
+                    | "6"
+                    | "7"
+                    | "8"
+                    | "9"
+                    | "\u{00b9}"
+                    | "\u{00b2}"
+                    | "\u{00b3}"
+            )
+        })
+    })
+}
+
+fn valid_path_component(component: &str, allow_short_name_alias: bool) -> bool {
+    !component.is_empty()
+        && component != "."
+        && component != ".."
+        && component.encode_utf16().count() <= 255
+        && !component.ends_with(['.', ' '])
+        && !component.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        && (allow_short_name_alias || !component.contains('~'))
+        && !component.chars().any(unsafe_path_character)
+        && !is_reserved_name(component)
+}
+
+fn has_percent_placeholder(component: &str) -> bool {
+    let characters: Vec<char> = component.chars().collect();
+    let mut index = 0usize;
+    while index < characters.len() {
+        if characters[index] == '%' {
+            let start = index + 1;
+            if let Some(&first) = characters.get(start)
+                && first.is_ascii_alphabetic()
+            {
+                let mut cursor = start + 1;
+                while let Some(&character) = characters.get(cursor) {
+                    if character == '%' {
+                        return true;
+                    }
+                    if character.is_ascii_alphanumeric() || matches!(character, '_' | '(' | ')') {
+                        cursor += 1;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        index += 1;
+    }
+    false
+}
+
+fn validate_root_path_shape(path: &str, allow_short_name_alias: bool) -> Result<()> {
     if path.is_empty()
-        || path.contains('\0')
-        || path.chars().any(char::is_control)
+        || path.chars().any(unsafe_path_character)
         || path.encode_utf16().count() > MAX_PLUGIN_INVENTORY_ROOT_PATH_UTF16
+        || path.contains('/')
     {
         return Err(StorageError::Conflict);
     }
@@ -382,7 +463,8 @@ pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
         return Ok(());
     }
     for component in remainder.split('\\') {
-        if component.is_empty() || component == "." || component == ".." || component.contains(':')
+        if !valid_path_component(component, allow_short_name_alias)
+            || has_percent_placeholder(component)
         {
             return Err(StorageError::Conflict);
         }
@@ -390,10 +472,21 @@ pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
+    validate_root_path_shape(path, false)
+}
+
+/// Pre-canonicalization guard for a selected local folder. It keeps the
+/// structural local-drive/control checks but allows 8.3 short-name `~`
+/// components that Windows canonicalization expands before stored-path
+/// validation.
+pub(super) fn validate_user_folder_input_path(path: &str) -> Result<()> {
+    validate_root_path_shape(path, true)
+}
+
 pub(super) fn validate_relative_path(path: &str) -> Result<()> {
     if path.is_empty()
-        || path.contains('\0')
-        || path.chars().any(char::is_control)
+        || path.chars().any(unsafe_path_character)
         || path.encode_utf16().count() > MAX_PLUGIN_INVENTORY_RELATIVE_PATH_UTF16
         || path.starts_with('\\')
         || path.ends_with('\\')
@@ -402,8 +495,7 @@ pub(super) fn validate_relative_path(path: &str) -> Result<()> {
         return Err(StorageError::Conflict);
     }
     for component in path.split('\\') {
-        if component.is_empty() || component == "." || component == ".." || component.contains(':')
-        {
+        if !valid_path_component(component, false) {
             return Err(StorageError::Conflict);
         }
     }
@@ -503,5 +595,7 @@ pub(super) fn query_shape_tag(parts: &[&str]) -> String {
     tag
 }
 
+#[cfg(test)]
+mod path_validation_tests;
 #[cfg(test)]
 mod tests;
