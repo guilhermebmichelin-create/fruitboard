@@ -451,6 +451,23 @@ fn authoritative_identity_revision_enablement_and_fingerprint_changes_discard_re
 }
 
 #[test]
+fn losing_captured_hash_evidence_discards_results_as_stale() {
+    let captured = context();
+    let mut current = captured.clone();
+    current.content_sha256 = None;
+
+    assert!(matches!(
+        validate_reply(
+            ProtocolReply::Result(reply()),
+            &validate_descriptor(&descriptor()).unwrap(),
+            &captured,
+            &current
+        ),
+        Err(ValidationError::StaleInput)
+    ));
+}
+
+#[test]
 fn failed_unsupported_and_rejected_outcomes_preserve_safe_categories() {
     assert!(
         matches!(validate(failed("INVALID_HEADER")), Ok(ValidatedReply::Failed(code)) if code.as_str() == "INVALID_HEADER")
