@@ -1,5 +1,6 @@
 use super::*;
 use std::fs;
+use std::path::Path;
 use std::sync::OnceLock;
 
 fn fake_binary() -> &'static PathBuf {
@@ -75,6 +76,7 @@ fn protocol_faults_retire_process_and_later_work_recovers_without_replay() {
         ("crash", SupervisorError::ProcessStopped),
         ("truncated", SupervisorError::ProcessStopped),
         ("oversized", SupervisorError::ResponseLimit),
+        ("duplicate-envelope", SupervisorError::InvalidProtocol),
         ("malformed", SupervisorError::InvalidProtocol),
         ("wrong-id", SupervisorError::InvalidProtocol),
         ("wrong-version", SupervisorError::InvalidProtocol),
@@ -300,4 +302,131 @@ fn request_limits_invalid_paths_and_spawn_failures_are_fixed_errors() {
         health(&mut missing),
         Err(SupervisorError::StartFailed)
     ));
+}
+
+#[test]
+fn response_limit_rejects_an_unterminated_over_limit_line() {
+    let mut bytes = vec![b'x'; MAX_RESPONSE_BYTES + 1];
+    assert!(matches!(
+        read_response(&mut std::io::Cursor::new(bytes.clone())),
+        Err(SupervisorError::ResponseLimit)
+    ));
+    bytes.truncate(MAX_RESPONSE_BYTES);
+    bytes.push(b'\n');
+    assert_eq!(
+        read_response(&mut std::io::Cursor::new(bytes))
+            .unwrap()
+            .len(),
+        MAX_RESPONSE_BYTES
+    );
+}
+
+#[test]
+fn stalled_over_limit_reply_fails_fast_without_waiting_for_timeout() {
+    let mut supervisor = supervisor("oversized-stalled");
+    supervisor.limits.request_timeout = Duration::from_secs(2);
+    let started = Instant::now();
+    assert!(matches!(
+        health(&mut supervisor),
+        Err(SupervisorError::ResponseLimit)
+    ));
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert!(supervisor.running.is_none());
+}
+
+#[test]
+fn duplicate_json_keys_in_replies_are_rejected_as_invalid_protocol() {
+    let id = "00000000-0000-0000-0000-000000000001";
+    for reply in [
+        format!(
+            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{}},"result":{{}}}}"#
+        ),
+        format!(
+            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{"status":"ok","status":"failed"}}}}"#
+        ),
+        format!(
+            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","error":{{"code":"INPUT_CHANGED","code":"PRIVATE"}}}}"#
+        ),
+    ] {
+        assert!(
+            matches!(
+                decode_reply(reply.as_bytes(), id),
+                Err(SupervisorError::InvalidProtocol)
+            ),
+            "accepted {reply}"
+        );
+    }
+}
+
+#[test]
+fn natural_exit_between_requests_is_reaped_and_replaced() {
+    let mut supervisor = supervisor("exit-after-reply");
+    let first = result(health(&mut supervisor).unwrap());
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        if supervisor
+            .running
+            .as_mut()
+            .expect("running")
+            .child
+            .try_wait()
+            .unwrap()
+            .is_some()
+        {
+            break;
+        }
+        assert!(Instant::now() < deadline, "child did not exit");
+        thread::sleep(Duration::from_millis(5));
+    }
+    supervisor.arguments = vec!["healthy".into()];
+    let next = result(health(&mut supervisor).unwrap());
+    assert_ne!(first["pid"], next["pid"]);
+    supervisor.shutdown().unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_aliased_paths_and_roots_are_rejected_before_starting_a_process() {
+    let root = fake_binary().parent().unwrap().to_path_buf();
+    let valid = root.join("synthetic.flp");
+    let mut supervisor = supervisor("healthy");
+    for (path, roots) in [
+        (root.join("synthetic.flp."), vec![root.clone()]),
+        (root.join("synthetic.flp "), vec![root.clone()]),
+        (root.join("synthetic.flp:stream"), vec![root.clone()]),
+        (
+            PathBuf::from(format!(r"\\.\{}", valid.display())),
+            vec![root.clone()],
+        ),
+        (valid.clone(), vec![root.join("root.")]),
+        (
+            valid.clone(),
+            vec![PathBuf::from(format!(r"\\.\{}", root.display()))],
+        ),
+    ] {
+        let request = ParserRequest::Parse(ParseRequest {
+            path,
+            expected: ExpectedFingerprint {
+                size: 1,
+                modified_at_ms: 1,
+            },
+            allowed_roots: roots,
+        });
+        assert!(matches!(
+            supervisor.request(request, &CancellationToken::default()),
+            Err(SupervisorError::InvalidRequest)
+        ));
+        assert!(supervisor.running.is_none());
+    }
+    for executable in [
+        root.join("child.exe."),
+        root.join("child.exe "),
+        root.join("child.exe:stream"),
+        PathBuf::from(format!(r"\\.\{}", valid.display())),
+    ] {
+        assert!(matches!(
+            ParserSupervisor::new(executable, SupervisorLimits::default()),
+            Err(SupervisorError::InvalidConfiguration)
+        ));
+    }
 }

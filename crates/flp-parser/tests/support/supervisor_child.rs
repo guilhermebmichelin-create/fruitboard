@@ -38,6 +38,17 @@ fn main() {
             "wrong-version" => writeln!(stdout, "{{\"protocolVersion\":2,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{}}}}").unwrap(),
             "wrong-schema" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{}}}}").unwrap(),
             "ambiguous" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{}},\"error\":{{\"code\":\"INPUT_CHANGED\"}}}}").unwrap(),
+            "duplicate-envelope" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"status\":\"ok\"}},\"result\":{{\"status\":\"ok\"}}}}").unwrap(),
+            "exit-after-reply" => {
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
+                stdout.flush().unwrap();
+                return;
+            }
+            "oversized-stalled" => {
+                stdout.write_all(&vec![b'x'; 256 * 1024 + 1]).unwrap();
+                stdout.flush().unwrap();
+                std::thread::sleep(Duration::from_secs(120));
+            }
             "missing-result" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\"}}").unwrap(),
             "null-result" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":null}}").unwrap(),
             "private-error" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"error\":{{\"code\":\"C:\\\\private\\\\project.flp\"}}}}").unwrap(),
