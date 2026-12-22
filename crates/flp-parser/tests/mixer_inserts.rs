@@ -301,6 +301,24 @@ fn maximum_unicode_stays_extracted_and_unsafe_controls_fail_closed() {
         "unsupported",
         "MIXER_INSERT_LAYOUT_UNVERIFIED",
     );
+    for value in ["\u{00ad}", "\u{e0041}"] {
+        assert_pair(
+            &all_named(value),
+            "unsupported",
+            "MIXER_INSERT_LAYOUT_UNVERIFIED",
+        );
+    }
+    let normal = parse_bytes(&stream(&all_named("Lead Synth")));
+    assert_eq!(normal["mixerInsertNames"]["status"], "extracted");
+    assert_eq!(
+        normal["mixerInsertNames"]["value"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["name"]["value"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["Lead Synth"; 16]
+    );
     let mut bad = events.clone();
     let body = bad.iter().position(|(id, _)| *id == 236).unwrap();
     bad[body].1 = vec![0; 2 * 1024 * 1024 + 1];
