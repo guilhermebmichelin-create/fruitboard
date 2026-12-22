@@ -74,6 +74,14 @@ fn reason(value: &Value) -> Result<ProjectReason, ValidationError> {
     })
 }
 
+fn exact_shape(value: &Value, fields: &[&str]) -> Result<(), ValidationError> {
+    let object = value.as_object().ok_or(ValidationError::InvalidReply)?;
+    if object.len() != fields.len() || fields.iter().any(|field| !object.contains_key(*field)) {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectInference {
     SamplerDefault,
@@ -351,6 +359,7 @@ fn plugins(
     values
         .iter()
         .map(|value| {
+            exact_shape(value, &["className", "name", "vendor"])?;
             let class_name = plugin_text(&value["className"], false, build)?;
             if matches!(class_name, ProjectField::Inferred { .. }) {
                 return Err(ValidationError::InvalidReply);
@@ -449,6 +458,10 @@ fn arrangement_end(value: &Value, maximum: usize) -> Result<ProjectField<u32>, V
     }
     let mut end = None;
     for clip in clips {
+        exact_shape(
+            clip,
+            &["patternId", "startTick", "lengthTick", "trackToken"],
+        )?;
         let integer = |name| {
             clip[name]
                 .as_u64()
