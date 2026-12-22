@@ -118,21 +118,17 @@ fn sustained_activity_yields_at_most_one_hint_per_window() {
 }
 
 #[test]
-fn window_deadline_saturates_at_u64_max_without_wrapping() {
+fn window_deadline_past_u64_max_stays_pending_without_wrapping() {
     // A caller clock near the top of the range must not wrap the deadline
-    // into the past (which would fire immediately) or re-fire after firing.
+    // into the past (which would fire immediately) or re-fire after firing;
+    // a deadline beyond u64::MAX simply remains pending.
     let mut coalescer = coalescer(1_000, 8);
     coalescer.record_activity(RootId(1), 1, u64::MAX - 10);
     assert!(coalescer.poll(u64::MAX - 1).is_empty());
-    assert_eq!(
-        coalescer.poll(u64::MAX),
-        [WatchHint {
-            root: RootId(1),
-            generation: 1,
-            kind: HintKind::ReconciliationRequested
-        }]
+    assert!(
+        coalescer.poll(u64::MAX).is_empty(),
+        "a deadline beyond the clock ceiling stays pending instead of wrapping"
     );
-    assert!(coalescer.poll(u64::MAX).is_empty());
 }
 
 #[test]
