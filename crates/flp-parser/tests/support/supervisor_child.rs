@@ -44,6 +44,10 @@ fn main() {
                 stdout.flush().unwrap();
                 return;
             }
+            "extra-reply" => {
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"00000000-0000-0000-0000-000000000002\",\"result\":{{\"pid\":{},\"status\":\"forged\"}}}}", std::process::id()).unwrap();
+            }
             "oversized-stalled" => {
                 stdout.write_all(&vec![b'x'; 256 * 1024 + 1]).unwrap();
                 stdout.flush().unwrap();

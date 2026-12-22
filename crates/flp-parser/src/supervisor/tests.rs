@@ -384,6 +384,53 @@ fn natural_exit_between_requests_is_reaped_and_replaced() {
     supervisor.shutdown().unwrap();
 }
 
+#[test]
+fn unknown_top_level_envelope_fields_are_rejected_while_result_fields_stay_untrusted() {
+    let id = "00000000-0000-0000-0000-000000000001";
+    for reply in [
+        format!(
+            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{}},"private":"C:\\secret"}}"#
+        ),
+        format!(
+            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","error":{{"code":"INPUT_CHANGED"}},"extra":true}}"#
+        ),
+    ] {
+        assert!(
+            matches!(
+                decode_reply(reply.as_bytes(), id),
+                Err(SupervisorError::InvalidProtocol)
+            ),
+            "accepted {reply}"
+        );
+    }
+    let with_result_field = format!(
+        r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{"status":"ok","futureField":true}}}}"#
+    );
+    assert!(matches!(
+        decode_reply(with_result_field.as_bytes(), id),
+        Ok(ProtocolReply::Result(value)) if value["futureField"] == true
+    ));
+    let rejected = format!(
+        r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","error":{{"code":"INPUT_CHANGED"}}}}"#
+    );
+    assert!(matches!(
+        decode_reply(rejected.as_bytes(), id),
+        Ok(ProtocolReply::Rejected { code }) if code == "INPUT_CHANGED"
+    ));
+}
+
+#[test]
+fn unsolicited_next_reply_cannot_satisfy_a_later_request() {
+    let mut supervisor = supervisor("extra-reply");
+    let first = result(health(&mut supervisor).unwrap());
+    assert_eq!(first["status"], "ok");
+    assert!(matches!(
+        health(&mut supervisor),
+        Err(SupervisorError::InvalidProtocol)
+    ));
+    assert!(supervisor.running.is_none());
+}
+
 #[cfg(windows)]
 #[test]
 fn windows_aliased_paths_and_roots_are_rejected_before_starting_a_process() {

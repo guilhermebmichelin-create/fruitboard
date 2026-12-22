@@ -8,6 +8,8 @@ use crate::ExpectedFingerprint;
 use crate::authorized_input::normal_absolute;
 use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use serde_json::{Value, json};
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -102,6 +104,7 @@ pub struct ParserSupervisor {
     limits: SupervisorLimits,
     running: Option<RunningProcess>,
     sequence: u64,
+    id_hasher: RandomState,
     #[cfg(test)]
     arguments: Vec<std::ffi::OsString>,
 }
@@ -128,6 +131,7 @@ impl ParserSupervisor {
             limits,
             running: None,
             sequence: 0,
+            id_hasher: RandomState::new(),
             #[cfg(test)]
             arguments: Vec::new(),
         })
@@ -145,12 +149,11 @@ impl ParserSupervisor {
             .sequence
             .checked_add(1)
             .ok_or(SupervisorError::InvalidRequest)?;
-        // Unique for this supervisor lifetime, including across restarts.
-        let id = format!(
-            "00000000-0000-0000-{:04x}-{:012x}",
-            self.sequence >> 48,
-            self.sequence & 0xffff_ffff_ffff
-        );
+        // A per-supervisor secret hash keeps request IDs unique across
+        // restarts without making the next ID predictable to a faulty or
+        // hostile child. A buffered or delayed extra reply can therefore
+        // never match a later request's correlation ID.
+        let id = self.request_id();
         let bytes = encode_request(request, &id)?;
         self.ensure_running()?;
         let running = self.running.as_mut().expect("started");
@@ -196,6 +199,26 @@ impl ParserSupervisor {
             running.completed_requests += 1;
         }
         reply
+    }
+
+    fn request_id(&self) -> String {
+        let mut first = self.id_hasher.build_hasher();
+        first.write_u64(self.sequence);
+        first.write_u8(0);
+        let high = first.finish();
+        let mut second = self.id_hasher.build_hasher();
+        second.write_u64(self.sequence);
+        second.write_u8(1);
+        let low = second.finish();
+        let value = (u128::from(high) << 64) | u128::from(low);
+        format!(
+            "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+            (value >> 96) as u32,
+            (value >> 80) as u16,
+            (value >> 64) as u16,
+            (value >> 48) as u16,
+            value & 0xffff_ffff_ffff
+        )
     }
 
     fn ensure_running(&mut self) -> Result<(), SupervisorError> {
@@ -396,6 +419,14 @@ fn decode_reply(bytes: &[u8], id: &str) -> Result<ProtocolReply, SupervisorError
     let UniqueValue(value) =
         serde_json::from_slice(bytes).map_err(|_| SupervisorError::InvalidProtocol)?;
     let object = value.as_object().ok_or(SupervisorError::InvalidProtocol)?;
+    if object.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "protocolVersion" | "schemaVersion" | "id" | "result" | "error"
+        )
+    }) {
+        return Err(SupervisorError::InvalidProtocol);
+    }
     if value["protocolVersion"].as_u64() != Some(crate::PROTOCOL_VERSION)
         || value["schemaVersion"].as_u64() != Some(crate::SCHEMA_VERSION)
         || value["id"].as_str() != Some(id)
