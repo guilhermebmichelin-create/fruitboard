@@ -1041,7 +1041,7 @@ mod tests {
         let reversed = ids.iter().rev().cloned().collect::<Vec<_>>();
         assert!(matches!(
             database.reorder_project_tasks(&project_file_id, &reversed, 50),
-            Err(StorageError::InvalidSchema)
+            Err(StorageError::Conflict)
         ));
         let (rank, updated_at): (i64, i64) = database
             .connection
