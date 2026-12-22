@@ -197,3 +197,45 @@ fn older_snapshots_and_absence_are_distinct_from_corrupted_present_patterns() {
         assert!(project(&raw.to_string()).is_err());
     }
 }
+
+#[test]
+fn stored_pattern_names_reject_unsafe_display_controls() {
+    let mut raw = super::tests::payload();
+    let set_name = |raw: &mut Value, value: &str| {
+        raw["patterns"] = json!({
+            "status": "extracted",
+            "count": 1,
+            "items": [{
+                "patternId": 1,
+                "name": {"status": "extracted", "value": value}
+            }]
+        });
+    };
+    for value in [
+        "Line\nBreak",
+        "R\u{202e}eplace",
+        "Left\u{2066}Right",
+        "Soft\u{00ad}Hyphen",
+        "Tag\u{e0041}Label",
+        "Control\u{0001}Label",
+        "Paragraph\u{2029}Break",
+    ] {
+        set_name(&mut raw, value);
+        assert!(
+            project(&raw.to_string()).is_err(),
+            "unsafe stored pattern name was accepted: {value:?}"
+        );
+    }
+    set_name(&mut raw, "Mélodie 音 ✓");
+    assert_eq!(
+        serde_json::to_value(project(&raw.to_string()).unwrap().5).unwrap(),
+        json!({
+            "state": "available",
+            "count": 1,
+            "items": [{
+                "patternId": 1,
+                "name": {"status": "extracted", "value": "Mélodie 音 ✓"}
+            }]
+        })
+    );
+}
