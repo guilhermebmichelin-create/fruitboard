@@ -3,12 +3,13 @@ use crate::{Database, Result, StorageError};
 use fruitboard_flp_parser::supervisor::ProtocolReply;
 use fruitboard_flp_parser::validation::{
     ParseContext, ParserCapabilities, UnverifiedBuildPolicy, ValidatedProjectReply,
-    ValidationError, validate_project_reply_with_policy,
+    ValidationError, validate_project_reply_with_policy, validate_stored_channel_generators,
 };
 use fruitboard_flp_parser::{
     ADAPTER_ID, ADAPTER_VERSION, ExpectedFingerprint, PROTOCOL_VERSION, SCHEMA_VERSION,
 };
 use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::Value;
 
 mod json;
 pub use json::decode_metadata_payload;
@@ -21,6 +22,8 @@ pub(crate) use source::validate_stored_source_paths;
 mod automation_details_tests;
 #[cfg(test)]
 mod current_read_tests;
+#[cfg(test)]
+mod generator_tests;
 #[cfg(test)]
 mod note_sequence_tests;
 #[cfg(test)]
@@ -267,6 +270,24 @@ pub(crate) fn read_snapshot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Metadat
     })
 }
 
+fn validate_generator_projection(value: &Value) -> Result<()> {
+    let Some(generators) = value.get("channelGeneratorNames") else {
+        return Ok(());
+    };
+    let build = match payload::promotion_profile(value)? {
+        Some(build) => build,
+        None => value["savedVersion"]
+            .as_str()
+            .ok_or(StorageError::InvalidSchema)?,
+    };
+    let count = value["channelCount"]
+        .as_u64()
+        .and_then(|count| usize::try_from(count).ok())
+        .ok_or(StorageError::InvalidSchema)?;
+    validate_stored_channel_generators(generators, build, count)
+        .map_err(|_| StorageError::InvalidSchema)
+}
+
 impl MetadataSnapshot {
     pub(crate) fn validate_payload(&self) -> Result<()> {
         if self.header.projection_version != 1 {
@@ -288,6 +309,7 @@ impl MetadataSnapshot {
             }
             payload::validate_provenance(&value)?;
             payload::validate_promoted_profile_scope(&value)?;
+            validate_generator_projection(&value)?;
             payload::validate_sequences(&value)?;
             payload::validate_automation_counts(&value)?;
             payload::validate_automation_details(&value)?;

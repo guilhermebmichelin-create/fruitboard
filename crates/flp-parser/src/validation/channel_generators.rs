@@ -42,6 +42,81 @@ fn unsupported(value: &Value, reason: GeneratorReason) -> Result<(), ValidationE
     Ok(())
 }
 
+/// Validate a persisted `channelGeneratorNames` projection on read. Raw
+/// parser replies carry indexed items and are validated before encoding;
+/// storage writes the ordered status container below, so a corrupted row
+/// must not pass `validate_payload` merely because this field was skipped.
+pub fn validate_stored_channel_generators(
+    value: &Value,
+    build: &str,
+    count: usize,
+) -> Result<(), ValidationError> {
+    let invalid = ValidationError::InvalidReply;
+    if count > crate::MAX_CHANNELS as usize {
+        return Err(ValidationError::LimitExceeded);
+    }
+    let exact_shape = |value: &Value, keys: &[&str]| {
+        let object = value.as_object().ok_or(invalid)?;
+        if object.len() != keys.len() || keys.iter().any(|key| !object.contains_key(*key)) {
+            return Err(invalid);
+        }
+        Ok(())
+    };
+    if value.get("status").is_some() {
+        exact_shape(value, &["status", "reason"])?;
+        if value["status"] != "unsupported" {
+            return Err(invalid);
+        }
+        let reason = value["reason"].as_str().ok_or(invalid)?;
+        let valid = match reason {
+            "GENERATOR_NAMES_NOT_ADVERTISED" => true,
+            "GENERATOR_NAMES_UNVERIFIED_BUILD" => build != "26.1.0.5530",
+            "ZERO_CHANNEL_PROJECT_UNVERIFIED" => build == "26.1.0.5530" && count == 0,
+            _ => false,
+        };
+        return if valid { Ok(()) } else { Err(invalid) };
+    }
+    exact_shape(value, &["items"])?;
+    if build != "26.1.0.5530" || count == 0 {
+        return Err(invalid);
+    }
+    let items = value["items"].as_array().ok_or(invalid)?;
+    if items.len() != count {
+        return Err(invalid);
+    }
+    for item in items {
+        match item["status"].as_str().ok_or(invalid)? {
+            "extracted" => {
+                exact_shape(item, &["status", "value"])?;
+                super::text(&item["value"], true)?;
+            }
+            "inferred" => {
+                exact_shape(item, &["status", "value", "method", "confidence"])?;
+                if item["value"] != "Sampler"
+                    || item["method"] != "sampler-generator-default-for-known-build"
+                    || item["confidence"] != "high"
+                {
+                    return Err(invalid);
+                }
+            }
+            "unsupported" => {
+                exact_shape(item, &["status", "reason"])?;
+                if !matches!(
+                    item["reason"].as_str().ok_or(invalid)?,
+                    "GENERATOR_NAMES_UNVERIFIED_BUILD"
+                        | "GENERATOR_CLASS_UNVERIFIED"
+                        | "GENERATOR_NAME_ENCODING_UNVERIFIED"
+                        | "MULTIPLE_GENERATOR_EVENTS_UNVERIFIED"
+                ) {
+                    return Err(invalid);
+                }
+            }
+            _ => return Err(invalid),
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate(
     value: &Value,
     advertised: bool,
@@ -289,5 +364,52 @@ mod tests {
         ));
         raw["items"][1]["name"] = json!({"status":"extracted","value":"3x Osc"});
         assert!(validate(&raw, true, "26.1.0.5530", 2).is_err());
+    }
+    #[test]
+    fn stored_projection_requires_exact_shapes_consistent_with_build_and_count() {
+        let valid = json!({"items":[{
+            "status":"inferred",
+            "value":"Sampler",
+            "method":"sampler-generator-default-for-known-build",
+            "confidence":"high"
+        }]});
+        assert!(validate_stored_channel_generators(&valid, "26.1.0.5530", 1).is_ok());
+        assert!(validate_stored_channel_generators(&valid, "25.1.3.4922", 1).is_err());
+        assert!(validate_stored_channel_generators(&valid, "26.1.0.5530", 2).is_err());
+        let mut extra = valid.clone();
+        extra["items"][0]["private"] = json!("must reject");
+        assert!(validate_stored_channel_generators(&extra, "26.1.0.5530", 1).is_err());
+        assert!(
+            validate_stored_channel_generators(
+                &json!({"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}),
+                "25.1.3.4922",
+                0
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_stored_channel_generators(
+                &json!({"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}),
+                "26.1.0.5530",
+                1
+            )
+            .is_err()
+        );
+        assert!(
+            validate_stored_channel_generators(
+                &json!({"status":"unsupported","reason":"ZERO_CHANNEL_PROJECT_UNVERIFIED"}),
+                "26.1.0.5530",
+                0
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_stored_channel_generators(
+                &json!({"status":"unsupported","reason":"GENERATOR_NAMES_NOT_ADVERTISED"}),
+                "21.2.2.3914",
+                1
+            )
+            .is_ok()
+        );
     }
 }
