@@ -1,4 +1,6 @@
-use super::{validate_device_local_root_path, validate_relative_path};
+use super::{
+    validate_device_local_root_path, validate_relative_path, validate_user_folder_input_path,
+};
 use crate::{
     Database, PLUGIN_INVENTORY_NORMALIZATION_VERSION, PLUGIN_INVENTORY_VERSION,
     PluginInventoryArtifactKind, PluginInventoryArtifactObservation, PluginInventoryFileIdentity,
@@ -153,6 +155,79 @@ fn refresh_commit_rejects_reserved_artifact_relative_path() {
         Err(StorageError::Conflict)
     ));
     assert_eq!(database.plugin_inventory_generation().unwrap(), 0);
+}
+
+#[test]
+fn user_folder_input_guard_allows_short_name_while_stored_root_stays_strict() {
+    let short = "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp";
+    assert!(validate_user_folder_input_path(short).is_ok());
+    assert!(validate_device_local_root_path(short).is_err());
+    assert!(validate_user_folder_input_path("\\\\server\\share\\plugins").is_err());
+    assert!(validate_user_folder_input_path("\\\\?\\C:\\Synthetic\\Plugins").is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn user_folder_add_accepts_8_3_short_name_and_stores_canonical_long_path() {
+    let directory = TestDirectory::new();
+    let long = directory.path().to_path_buf();
+    let short = windows_short_path(&long);
+    let long_text = long.to_string_lossy().into_owned();
+    if short == long_text || !short.contains('~') {
+        return;
+    }
+
+    let mut database = Database::open(directory.path()).expect("database opens");
+    let root = database
+        .add_plugin_inventory_user_folder(&short)
+        .expect("short-name user folder should canonicalize");
+    let folders = database
+        .plugin_inventory_user_folders()
+        .expect("user folders read");
+    assert_eq!(folders.len(), 1);
+    let stored = folders
+        .iter()
+        .find(|folder| folder.id() == root.id)
+        .expect("added folder is stored");
+    let expected = long
+        .canonicalize()
+        .expect("long temp path canonicalizes")
+        .to_string_lossy()
+        .into_owned();
+    let expected = expected
+        .strip_prefix(r"\\?\")
+        .unwrap_or(&expected)
+        .trim_end_matches('\\');
+    assert!(
+        stored.path().eq_ignore_ascii_case(expected),
+        "stored={} expected={}",
+        stored.path(),
+        expected
+    );
+    database
+        .remove_plugin_inventory_user_folder(&root.id)
+        .expect("added folder removes");
+}
+
+#[cfg(windows)]
+fn windows_short_path(path: &Path) -> String {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buffer = vec![0u16; 32_768];
+    let length = unsafe {
+        GetShortPathNameW(
+            wide.as_ptr(),
+            buffer.as_mut_ptr(),
+            buffer.len().try_into().expect("buffer length fits u32"),
+        )
+    };
+    assert!(length > 0 && (length as usize) < buffer.len());
+    OsString::from_wide(&buffer[..length as usize])
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn complete_commit(

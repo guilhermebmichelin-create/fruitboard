@@ -401,13 +401,14 @@ fn is_reserved_name(component: &str) -> bool {
     })
 }
 
-fn valid_path_component(component: &str) -> bool {
+fn valid_path_component(component: &str, allow_short_name_alias: bool) -> bool {
     !component.is_empty()
         && component != "."
         && component != ".."
         && component.encode_utf16().count() <= 255
         && !component.ends_with(['.', ' '])
-        && !component.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*', '~'])
+        && !component.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        && (allow_short_name_alias || !component.contains('~'))
         && !component.chars().any(unsafe_path_character)
         && !is_reserved_name(component)
 }
@@ -439,7 +440,7 @@ fn has_percent_placeholder(component: &str) -> bool {
     false
 }
 
-pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
+fn validate_root_path_shape(path: &str, allow_short_name_alias: bool) -> Result<()> {
     if path.is_empty()
         || path.chars().any(unsafe_path_character)
         || path.encode_utf16().count() > MAX_PLUGIN_INVENTORY_ROOT_PATH_UTF16
@@ -462,11 +463,25 @@ pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
         return Ok(());
     }
     for component in remainder.split('\\') {
-        if !valid_path_component(component) || has_percent_placeholder(component) {
+        if !valid_path_component(component, allow_short_name_alias)
+            || has_percent_placeholder(component)
+        {
             return Err(StorageError::Conflict);
         }
     }
     Ok(())
+}
+
+pub(super) fn validate_device_local_root_path(path: &str) -> Result<()> {
+    validate_root_path_shape(path, false)
+}
+
+/// Pre-canonicalization guard for a selected local folder. It keeps the
+/// structural local-drive/control checks but allows 8.3 short-name `~`
+/// components that Windows canonicalization expands before stored-path
+/// validation.
+pub(super) fn validate_user_folder_input_path(path: &str) -> Result<()> {
+    validate_root_path_shape(path, true)
 }
 
 pub(super) fn validate_relative_path(path: &str) -> Result<()> {
@@ -480,7 +495,7 @@ pub(super) fn validate_relative_path(path: &str) -> Result<()> {
         return Err(StorageError::Conflict);
     }
     for component in path.split('\\') {
-        if !valid_path_component(component) {
+        if !valid_path_component(component, false) {
             return Err(StorageError::Conflict);
         }
     }

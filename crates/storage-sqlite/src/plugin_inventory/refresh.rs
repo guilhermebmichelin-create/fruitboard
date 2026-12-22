@@ -10,7 +10,8 @@ use super::{
     PluginInventoryRootSourceKind, PluginInventoryRootStatus, PluginInventoryVerification,
     bounded_label_from_path, valid_opaque_id, validate_class_key, validate_counts,
     validate_device_local_root_path, validate_display_text, validate_identity_part,
-    validate_optional_display_text, validate_relative_path, validate_versions,
+    validate_optional_display_text, validate_relative_path, validate_user_folder_input_path,
+    validate_versions,
 };
 use crate::{Database, Result, StorageError};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -831,7 +832,7 @@ pub(super) fn read_state_generation(connection: &Connection) -> Result<i64> {
 }
 
 fn canonicalize_user_folder_path(path: &str) -> Result<String> {
-    validate_device_local_root_path(path)?;
+    validate_user_folder_input_path(path)?;
     #[cfg(windows)]
     {
         let canonical = std::fs::canonicalize(path).map_err(|_| StorageError::Conflict)?;
