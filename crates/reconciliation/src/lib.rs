@@ -115,20 +115,38 @@ fn validate_path(path: &str, bytes: &mut usize) -> Result<(), Rejected> {
 
 /// Windows reserved device names, matched ASCII-case-insensitively on the
 /// stem before the first period, so `aux.flp` is reserved but `console` and
-/// `com10` are ordinary names.
+/// `com10` are ordinary names. The alias forms Win32 also maps to devices
+/// count as reserved: the `CONIN$`/`CONOUT$` console devices, `COM0`/`LPT0`,
+/// the superscript digit forms (such as `COM¹`), and a stem carrying
+/// trailing spaces before the extension dot (`NUL .flp`), which Windows
+/// strips before the device check.
 fn is_reserved_device_component(part: &str) -> bool {
-    let stem = part.split('.').next().unwrap_or(part);
-    if ["CON", "PRN", "AUX", "NUL"]
+    let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
+    if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
         .iter()
         .any(|reserved| stem.eq_ignore_ascii_case(reserved))
     {
         return true;
     }
-    matches!(
-        stem.as_bytes(),
-        [b'C' | b'c', b'O' | b'o', b'M' | b'm', b'1'..=b'9']
-            | [b'L' | b'l', b'P' | b'p', b'T' | b't', b'1'..=b'9']
-    )
+    // COM0–COM9 / LPT0–LPT9: the digit must end the stem, so `com10` and
+    // `com1a` stay ordinary names.
+    let mut chars = stem.chars();
+    let (first, second, third, fourth, fifth) = (
+        chars.next(),
+        chars.next(),
+        chars.next(),
+        chars.next(),
+        chars.next(),
+    );
+    let is_com = first.is_some_and(|c| c.eq_ignore_ascii_case(&'c'))
+        && second.is_some_and(|c| c.eq_ignore_ascii_case(&'o'))
+        && third.is_some_and(|c| c.eq_ignore_ascii_case(&'m'));
+    let is_lpt = first.is_some_and(|c| c.eq_ignore_ascii_case(&'l'))
+        && second.is_some_and(|c| c.eq_ignore_ascii_case(&'p'))
+        && third.is_some_and(|c| c.eq_ignore_ascii_case(&'t'));
+    fifth.is_none()
+        && (is_com || is_lpt)
+        && matches!(fourth, Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'))
 }
 
 /// Produces an all-or-nothing proposal. No file bytes are read or modified.
