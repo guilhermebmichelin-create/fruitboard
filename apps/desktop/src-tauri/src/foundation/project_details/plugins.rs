@@ -181,10 +181,13 @@ pub(super) fn project(value: Option<&Value>, build: &str) -> Result<Option<Plugi
     let Some(value) = value else {
         return Ok(None);
     };
+    // Plugin references are saved records, never an inference profile; a
+    // present assumptions member on the container or an item is contradictory.
     if value["coverage"] != "top-level-saved-references"
         || ["value", "status", "reason", "method", "confidence"]
             .iter()
             .any(|key| value.get(key).is_some())
+        || value.get("assumptions").is_some()
     {
         return Err(());
     }
@@ -194,6 +197,9 @@ pub(super) fn project(value: Option<&Value>, build: &str) -> Result<Option<Plugi
         .ok_or(())?;
     let mut result = Vec::with_capacity(items.len());
     for (index, item) in items.iter().enumerate() {
+        if item.get("assumptions").is_some() {
+            return Err(());
+        }
         let class_name = field(&item["className"], Role::Class, build)?;
         let name = field(&item["name"], Role::Name, build)?;
         let vendor = field(&item["vendor"], Role::Vendor, build)?;
@@ -314,5 +320,40 @@ mod tests {
         assert!(output(&saved(vec![builtin(); 1024])).is_ok());
         assert!(output(&saved(vec![builtin(); 1025])).is_err());
         assert!(output(&saved(vec![item; 40])).is_err());
+    }
+
+    #[test]
+    fn rejects_contradictory_assumptions_on_plugins_and_items() {
+        for item in [
+            builtin(),
+            inferred(),
+            wrapper(),
+            json!({
+                "className": {"status":"unsupported","reason":"PLUGIN_NAME_ENCODING_UNSUPPORTED"},
+                "name": {"status":"unsupported","reason":"PLUGIN_NAME_ENCODING_UNSUPPORTED"},
+                "vendor": {"status":"unavailable","reason":"PLUGIN_VENDOR_NOT_STORED"}
+            }),
+        ] {
+            let raw = saved(vec![item]);
+            assert!(project(Some(&raw), "26.1.0.5530").is_ok());
+            let mut top_level = raw.clone();
+            top_level["assumptions"] = json!(["plugin references are never inferred"]);
+            assert!(
+                project(Some(&top_level), "26.1.0.5530").is_err(),
+                "/assumptions"
+            );
+            for pointer in [
+                "/items/0/assumptions",
+                "/items/0/className/assumptions",
+                "/items/0/name/assumptions",
+                "/items/0/vendor/assumptions",
+            ] {
+                let mut raw = raw.clone();
+                let (parent, key) = pointer.rsplit_once('/').unwrap();
+                raw.pointer_mut(parent).unwrap()[key] =
+                    json!(["plugin references are never inferred"]);
+                assert!(project(Some(&raw), "26.1.0.5530").is_err(), "{pointer}");
+            }
+        }
     }
 }
