@@ -1264,6 +1264,9 @@ fn utf16_len(value: &str) -> usize {
 }
 
 fn valid_library_tag(tag: &str) -> bool {
+    if utf16_len(tag) > MAX_LIBRARY_TAG_UTF16 || tag.chars().any(unsafe_filter_character) {
+        return false;
+    }
     let Some(normalized) = normalize_tag_name(tag) else {
         return false;
     };
@@ -1323,8 +1326,8 @@ fn validate_library_filters(filters: &BoardFilters) -> Result<(), AppError> {
     for values in [&filters.albums, &filters.genres] {
         if values.len() > MAX_LIBRARY_FILTER_VALUES
             || values.iter().any(|value| {
-                let trimmed = value.trim();
-                trimmed.is_empty() || !valid_filter_text(trimmed, MAX_LIBRARY_FILTER_SEARCH_CHARS)
+                !valid_filter_text(value, MAX_LIBRARY_FILTER_SEARCH_CHARS)
+                    || value.trim().is_empty()
             })
         {
             return Err(invalid_request());
