@@ -216,3 +216,86 @@ fn stored_projection_rejects_present_corruption_and_build_contradictions() {
         assert!(validate_stored_patterns(&value, "26.1.0.5530").is_err());
     }
 }
+
+#[test]
+fn raw_pattern_reply_extra_fields_are_tolerated_and_stripped() {
+    let bytes = fixture();
+    let raw = reply(&bytes);
+    for (pointer, key) in [
+        ("/patternCount", "rawPrivate"),
+        ("/patternNames", "rawPrivate"),
+        ("/patternNames/value/0", "rawPrivate"),
+        ("/patternNames/value/0/name", "rawPrivate"),
+    ] {
+        let mut extra = raw.clone();
+        extra.pointer_mut(pointer).unwrap()[key] = json!("discard");
+        let validated = validate(extra, descriptor(), &bytes).unwrap();
+        let SavedPatterns::Entries(patterns) = validated.patterns() else {
+            panic!("pattern entries required");
+        };
+        assert_eq!(patterns.len(), 3, "{pointer}/{key}");
+        assert_eq!(
+            patterns.iter().map(|p| p.id()).collect::<Vec<_>>(),
+            [1, 2, 3],
+            "{pointer}/{key}"
+        );
+    }
+
+    let mut unavailable = raw;
+    unavailable["patternNames"] = json!({
+        "status":"unavailable",
+        "reason":"PATTERN_NAME_NOT_STORED",
+        "rawPrivate":"discard",
+        "items":[
+            {"patternId":1,"rawPrivate":"discard","name":{"status":"extracted","value":"Fixture Pattern A","rawPrivate":"discard"}},
+            {"patternId":2,"name":{"status":"unavailable","reason":"PATTERN_NAME_NOT_STORED","rawPrivate":"discard"}},
+            {"patternId":3,"name":{"status":"extracted","value":"Fixture Pattern C"}},
+        ],
+    });
+    let validated = validate(unavailable, descriptor(), &bytes).unwrap();
+    let SavedPatterns::Entries(patterns) = validated.patterns() else {
+        panic!("pattern entries required");
+    };
+    assert_eq!(
+        patterns
+            .iter()
+            .map(|pattern| (pattern.id(), pattern.name()))
+            .collect::<Vec<_>>(),
+        [
+            (1, Some("Fixture Pattern A")),
+            (2, None),
+            (3, Some("Fixture Pattern C")),
+        ]
+    );
+}
+
+#[test]
+fn stored_pattern_projection_rejects_extra_fields() {
+    let stored = json!({
+        "status":"extracted",
+        "count":1,
+        "items":[{"patternId":1,"name":{"status":"extracted","value":"Fixture Pattern"}}],
+    });
+    assert!(validate_stored_patterns(&stored, "26.1.0.5530").is_ok());
+    for (pointer, key) in [
+        ("", "private"),
+        ("/items/0", "private"),
+        ("/items/0/name", "private"),
+    ] {
+        let mut extra = stored.clone();
+        if pointer.is_empty() {
+            extra[key] = json!("private extension");
+        } else {
+            extra.pointer_mut(pointer).unwrap()[key] = json!("private extension");
+        }
+        assert!(
+            validate_stored_patterns(&extra, "26.1.0.5530").is_err(),
+            "{pointer}/{key}"
+        );
+    }
+    let unavailable_stored = json!({"status":"unavailable","reason":"PATTERN_DATA_NOT_STORED"});
+    assert!(validate_stored_patterns(&unavailable_stored, "26.1.0.5530").is_ok());
+    let mut extra = unavailable_stored;
+    extra["private"] = json!("private extension");
+    assert!(validate_stored_patterns(&extra, "26.1.0.5530").is_err());
+}
