@@ -34,20 +34,52 @@ pub enum SavedPatterns {
     Entries(Vec<SavedPattern>),
 }
 
-fn absent(value: &Value, status: &str, reason: &str) -> Result<(), ValidationError> {
+/// Shape policy for pattern values. Raw parser replies may carry extra
+/// private fields that storage strips before persistence. Persisted
+/// projections must be exact and reject unknown fields.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShapePolicy {
+    RawStripUnknown,
+    StoredStrict,
+}
+
+fn stored_shape(value: &Value, keys: &[&str]) -> Result<(), ValidationError> {
+    let object = value.as_object().ok_or(ValidationError::InvalidReply)?;
+    if object.len() != keys.len() || keys.iter().any(|key| !object.contains_key(*key)) {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(())
+}
+
+fn absent(
+    value: &Value,
+    status: &str,
+    reason: &str,
+    policy: ShapePolicy,
+) -> Result<(), ValidationError> {
+    if policy == ShapePolicy::StoredStrict {
+        stored_shape(value, &["status", "reason"])?;
+    }
     field_shape(value, status)?;
     if value["reason"] != reason || value.get("items").is_some() {
         return Err(ValidationError::InvalidReply);
     }
     Ok(())
 }
-fn entries(items: &[Value], count: usize) -> Result<Vec<SavedPattern>, ValidationError> {
+fn entries(
+    items: &[Value],
+    count: usize,
+    policy: ShapePolicy,
+) -> Result<Vec<SavedPattern>, ValidationError> {
     if items.len() != count {
         return Err(ValidationError::InvalidReply);
     }
     let mut previous = 0;
     let mut result = Vec::with_capacity(count);
     for item in items {
+        if policy == ShapePolicy::StoredStrict {
+            stored_shape(item, &["patternId", "name"])?;
+        }
         let id = item["patternId"]
             .as_u64()
             .filter(|id| *id > previous && *id <= u64::from(u16::MAX))
@@ -55,9 +87,14 @@ fn entries(items: &[Value], count: usize) -> Result<Vec<SavedPattern>, Validatio
         previous = id;
         let name = &item["name"];
         let name = match name["status"].as_str() {
-            Some("extracted") => Some(text(scalar(name)?, false)?),
+            Some("extracted") => {
+                if policy == ShapePolicy::StoredStrict {
+                    stored_shape(name, &["status", "value"])?;
+                }
+                Some(text(scalar(name)?, false)?)
+            }
             Some("unavailable") => {
-                absent(name, "unavailable", "PATTERN_NAME_NOT_STORED")?;
+                absent(name, "unavailable", "PATTERN_NAME_NOT_STORED", policy)?;
                 None
             }
             _ => return Err(ValidationError::InvalidReply),
@@ -81,13 +118,33 @@ pub(super) fn validate(
         return Ok(SavedPatterns::Unsupported(PatternSupport::NotAdvertised));
     }
     if build != "26.1.0.5530" {
-        absent(count, "unsupported", "PATTERN_COUNT_UNVERIFIED_BUILD")?;
-        absent(names, "unsupported", "PATTERN_NAMES_UNVERIFIED_BUILD")?;
+        absent(
+            count,
+            "unsupported",
+            "PATTERN_COUNT_UNVERIFIED_BUILD",
+            ShapePolicy::RawStripUnknown,
+        )?;
+        absent(
+            names,
+            "unsupported",
+            "PATTERN_NAMES_UNVERIFIED_BUILD",
+            ShapePolicy::RawStripUnknown,
+        )?;
         return Ok(SavedPatterns::Unsupported(PatternSupport::UnverifiedBuild));
     }
     if count["status"] == "unavailable" {
-        absent(count, "unavailable", "PATTERN_DATA_NOT_STORED")?;
-        absent(names, "unavailable", "PATTERN_DATA_NOT_STORED")?;
+        absent(
+            count,
+            "unavailable",
+            "PATTERN_DATA_NOT_STORED",
+            ShapePolicy::RawStripUnknown,
+        )?;
+        absent(
+            names,
+            "unavailable",
+            "PATTERN_DATA_NOT_STORED",
+            ShapePolicy::RawStripUnknown,
+        )?;
         return Ok(SavedPatterns::Unavailable);
     }
     let count = scalar(count)?
@@ -106,6 +163,7 @@ pub(super) fn validate(
     let result = entries(
         items.as_array().ok_or(ValidationError::InvalidReply)?,
         count,
+        ShapePolicy::RawStripUnknown,
     )?;
     let has_missing = result.iter().any(|pattern| pattern.name.is_none());
     if has_missing != (status == "unavailable") {
@@ -130,29 +188,40 @@ pub fn validate_stored_patterns(
         }
         match (status, value["reason"].as_str()) {
             ("unsupported", Some("PATTERN_DETAILS_NOT_ADVERTISED")) => {
-                absent(value, status, PatternSupport::NotAdvertised.as_str())?;
+                absent(
+                    value,
+                    status,
+                    PatternSupport::NotAdvertised.as_str(),
+                    ShapePolicy::StoredStrict,
+                )?;
                 return Ok(SavedPatterns::Unsupported(PatternSupport::NotAdvertised));
             }
             ("unsupported", Some("PATTERN_DETAILS_UNVERIFIED_BUILD")) if build != "26.1.0.5530" => {
-                absent(value, status, PatternSupport::UnverifiedBuild.as_str())?;
+                absent(
+                    value,
+                    status,
+                    PatternSupport::UnverifiedBuild.as_str(),
+                    ShapePolicy::StoredStrict,
+                )?;
                 return Ok(SavedPatterns::Unsupported(PatternSupport::UnverifiedBuild));
             }
             ("unavailable", Some("PATTERN_DATA_NOT_STORED")) if build == "26.1.0.5530" => {
-                absent(value, status, "PATTERN_DATA_NOT_STORED")?;
+                absent(
+                    value,
+                    status,
+                    "PATTERN_DATA_NOT_STORED",
+                    ShapePolicy::StoredStrict,
+                )?;
                 return Ok(SavedPatterns::Unavailable);
             }
             _ => return Err(ValidationError::InvalidReply),
         }
     }
     // Stored containers carry count/items instead of a raw parser value array.
-    if build != "26.1.0.5530"
-        || value.get("value").is_some()
-        || value.get("reason").is_some()
-        || value.get("method").is_some()
-        || value.get("confidence").is_some()
-    {
+    if build != "26.1.0.5530" {
         return Err(ValidationError::InvalidReply);
     }
+    stored_shape(value, &["status", "count", "items"])?;
     let count = value["count"]
         .as_u64()
         .filter(|count| (1..=crate::MAX_PATTERNS as u64).contains(count))
@@ -162,5 +231,6 @@ pub fn validate_stored_patterns(
             .as_array()
             .ok_or(ValidationError::InvalidReply)?,
         count,
+        ShapePolicy::StoredStrict,
     )?))
 }
