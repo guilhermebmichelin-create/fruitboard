@@ -300,6 +300,103 @@ fn virtual_drive_publication_updates_observed_files_without_marking_unseen_missi
 }
 
 #[test]
+fn same_timestamp_publications_emit_scan_missing_only_for_rows_that_flip() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = database
+        .add_scan_root("Projects", "C:\\Music\\Projects")
+        .unwrap();
+    database.begin_scan_session("session-1", 1).unwrap();
+
+    database
+        .enqueue_scan(&root.id, ScanKind::Manual, 2)
+        .unwrap();
+    let first = database
+        .lease_next_scan("session-1", 3, 100)
+        .unwrap()
+        .unwrap();
+    publish_observations(
+        &mut database,
+        &first,
+        4,
+        &[
+            staged_observation("a.flp", 10, 10, None),
+            staged_observation("b.flp", 11, 11, None),
+        ],
+    );
+    let b = database
+        .connection
+        .query_row(
+            "SELECT project_file_id FROM file_location WHERE relative_path = 'b.flp'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .unwrap();
+
+    // b.flp flips present -> missing during this publication.
+    const MISSING_AT_MS: i64 = 100;
+    database
+        .enqueue_scan(&root.id, ScanKind::Manual, 10)
+        .unwrap();
+    let second = database
+        .lease_next_scan("session-1", 11, 100)
+        .unwrap()
+        .unwrap();
+    database
+        .stage_scan_observations(
+            &second.run.id,
+            &second.run.session_id,
+            &second.run.lease_token,
+            12,
+            &[staged_observation("a.flp", 10, 10, None)],
+        )
+        .unwrap();
+    database
+        .publish_scan_run(
+            &second.run.id,
+            &second.run.session_id,
+            &second.run.lease_token,
+            MISSING_AT_MS,
+        )
+        .unwrap();
+
+    // The next publication completes within the same wall-clock millisecond.
+    // b.flp was already missing and did not transition again, so the timeline
+    // must not record a second scanner-missing event.
+    database
+        .enqueue_scan(&root.id, ScanKind::Manual, 20)
+        .unwrap();
+    let third = database
+        .lease_next_scan("session-1", 21, 100)
+        .unwrap()
+        .unwrap();
+    database
+        .stage_scan_observations(
+            &third.run.id,
+            &third.run.session_id,
+            &third.run.lease_token,
+            22,
+            &[staged_observation("a.flp", 10, 10, None)],
+        )
+        .unwrap();
+    database
+        .publish_scan_run(
+            &third.run.id,
+            &third.run.session_id,
+            &third.run.lease_token,
+            MISSING_AT_MS,
+        )
+        .unwrap();
+
+    let page = database
+        .list_activity_events(&b, None, MAX_ACTIVITY_PAGE_SIZE)
+        .unwrap();
+    assert_eq!(page.total_count, 2);
+    assert_eq!(page.events[0].event_type, ActivityEventType::ScanMissing);
+    assert_eq!(page.events[1].event_type, ActivityEventType::Discovered);
+}
+
+#[test]
 fn publication_reads_observed_paths_and_live_identity_summaries_from_indexes() {
     const MISSING_HISTORY: usize = 12_000;
     const LIVE_ALIASES: usize = 1_025;
