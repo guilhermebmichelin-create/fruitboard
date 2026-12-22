@@ -141,6 +141,7 @@ pub fn profile(id: &str, version: u64, build: &str) -> Option<PromotedProfile> {
 /// registry exactly, so spoofed ids, versions, builds, eras or field scopes
 /// fail closed at the native boundary.
 pub(super) fn parse_descriptor_capability(descriptor: &Value) -> Result<Vec<PromotedProfile>, ()> {
+    let descriptor = descriptor.as_object().ok_or(())?;
     let contract = descriptor.get("promotionContract");
     let listed = descriptor.get("promotedProfiles");
     if contract.is_none() && listed.is_none() {
@@ -275,6 +276,31 @@ mod tests {
         ] {
             assert!(parse_descriptor_capability(&bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn descriptor_capability_rejects_non_object_descriptors_but_accepts_plain_objects() {
+        for bad in [
+            json!(null),
+            json!([]),
+            json!("promotion"),
+            json!(1),
+            json!(true),
+        ] {
+            assert!(
+                parse_descriptor_capability(&bad).is_err(),
+                "non-object descriptor must fail closed: {bad}"
+            );
+        }
+        assert_eq!(
+            parse_descriptor_capability(&json!({
+                "adapter": "rust-parser",
+                "protocolVersion": 1
+            }))
+            .unwrap(),
+            Vec::<PromotedProfile>::new(),
+            "a legitimate older descriptor object remains promotion-unaware"
+        );
     }
 
     #[test]
