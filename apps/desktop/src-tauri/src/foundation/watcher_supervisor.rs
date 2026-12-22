@@ -128,7 +128,7 @@ pub(crate) struct WatcherSupervisor<F: WatchFactory> {
     mapping: RootMapping,
     adapter: WatcherFollowUpAdapter<RootMapping>,
     roots: BTreeMap<String, ManagedRoot>,
-    next_watcher_root: u64,
+    next_watcher_root: Option<u64>,
     free_watcher_roots: BTreeSet<RootId>,
     retired_generations: BTreeMap<RootId, u64>,
 }
@@ -143,7 +143,7 @@ impl<F: WatchFactory> WatcherSupervisor<F> {
             adapter: WatcherFollowUpAdapter::new(mapping.clone()),
             mapping,
             roots: BTreeMap::new(),
-            next_watcher_root: 1,
+            next_watcher_root: Some(1),
             free_watcher_roots: BTreeSet::new(),
             retired_generations: BTreeMap::new(),
         }
@@ -170,7 +170,12 @@ impl<F: WatchFactory> WatcherSupervisor<F> {
         for config in configured {
             let root = &config.root;
             if !self.roots.contains_key(&root.id) {
-                let watcher_root = self.allocate_watcher_root();
+                let Some(watcher_root) = self.allocate_watcher_root() else {
+                    // The opaque watcher identity space is exhausted and no
+                    // retired identity is free. Fail closed: do not insert a
+                    // second root under an already-active watcher root id.
+                    continue;
+                };
                 self.mapping_insert(watcher_root, root.id.clone());
                 let generation = self
                     .retired_generations
@@ -336,13 +341,13 @@ impl<F: WatchFactory> WatcherSupervisor<F> {
             .is_some_and(|root| root.watcher.is_some())
     }
 
-    fn allocate_watcher_root(&mut self) -> RootId {
+    fn allocate_watcher_root(&mut self) -> Option<RootId> {
         if let Some(root) = self.free_watcher_roots.pop_first() {
-            return root;
+            return Some(root);
         }
-        let root = RootId(self.next_watcher_root);
-        self.next_watcher_root = self.next_watcher_root.saturating_add(1).max(1);
-        root
+        let value = self.next_watcher_root?;
+        self.next_watcher_root = value.checked_add(1);
+        Some(RootId(value))
     }
 
     fn mapping_insert(&self, watcher_root: RootId, storage_root_id: String) {
@@ -842,6 +847,53 @@ mod tests {
     fn retry_delay_is_bounded() {
         assert_eq!(retry_delay(1), RETRY_BASE_NS);
         assert_eq!(retry_delay(100), RETRY_MAX_NS);
+    }
+
+    #[test]
+    fn watcher_root_exhaustion_fails_closed_and_reuses_retired_identity() {
+        let factory = FakeFactory::default();
+        let mut supervisor = WatcherSupervisor::new(factory.clone());
+        supervisor.next_watcher_root = Some(u64::MAX);
+        let first = configured_root("root-first", true);
+        let second = configured_root("root-second", true);
+
+        supervisor.sync_roots(&[watch_config(&first, 1), watch_config(&second, 1)], 0);
+
+        assert_eq!(
+            supervisor.watcher_root_for(&first.id),
+            Some(RootId(u64::MAX))
+        );
+        assert!(supervisor.is_watching(&first.id));
+        // No live identity remains to assign. The second root must stay
+        // untracked rather than sharing the first root's watcher id/mapping.
+        assert_eq!(supervisor.watcher_root_for(&second.id), None);
+        assert!(!supervisor.is_watching(&second.id));
+        assert_eq!(
+            supervisor.mapping.storage_root_id(RootId(u64::MAX)),
+            Some(first.id.clone())
+        );
+        assert_eq!(
+            factory.starts.lock().unwrap().as_slice(),
+            &[(RootId(u64::MAX), 1)]
+        );
+
+        // Removing the first root retires and frees the only identity. The
+        // second root can now reuse it with a strictly newer generation.
+        supervisor.sync_roots(&[watch_config(&second, 1)], 1);
+        assert_eq!(
+            supervisor.watcher_root_for(&second.id),
+            Some(RootId(u64::MAX))
+        );
+        assert_eq!(
+            supervisor.mapping.storage_root_id(RootId(u64::MAX)),
+            Some(second.id.clone())
+        );
+        assert!(supervisor.is_watching(&second.id));
+        assert_eq!(supervisor.generation_for(&second.id), Some(2));
+        assert_eq!(
+            factory.starts.lock().unwrap().as_slice(),
+            &[(RootId(u64::MAX), 1), (RootId(u64::MAX), 2)]
+        );
     }
 
     #[test]
