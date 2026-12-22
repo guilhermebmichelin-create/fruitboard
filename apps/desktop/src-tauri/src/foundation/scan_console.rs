@@ -58,6 +58,10 @@ use std::sync::{Arc, Mutex};
 /// cost; the storage boundary enforces the real key/location bounds.
 #[cfg_attr(not(feature = "scan-console"), allow(dead_code))]
 const MAX_OPAQUE_TOKEN_BYTES: usize = 64 * 1024;
+const MAX_OPAQUE_ID_BYTES: usize = 128;
+const MAX_REQUEST_BYTES: usize = 4096;
+/// Library page requests can carry both bounded opaque tokens plus the view.
+const MAX_LIBRARY_PAGE_REQUEST_BYTES: usize = MAX_OPAQUE_TOKEN_BYTES * 2 + 4096;
 
 /// The worker poll loop sleeps this long between idle ticks; action events
 /// wake it immediately through a channel, so there is no busy spin.
@@ -528,6 +532,9 @@ impl ScanConsoleService {
     }
 
     pub(crate) fn scan_now(&self, root_id: String) -> Result<ScanStartResult, AppError> {
+        if !valid_opaque_id(&root_id) {
+            return Err(invalid_request());
+        }
         self.enqueue_scan(&root_id, ScanKind::Manual)
     }
 
@@ -601,6 +608,9 @@ impl ScanConsoleService {
     }
 
     fn cancel_scan(&self, job_id: String) -> Result<CancelScanResult, AppError> {
+        if !valid_opaque_id(&job_id) {
+            return Err(invalid_request());
+        }
         let host = self.host()?;
         // The in-memory cancellation mirror is accepted under the short
         // process-local intent mutex and never needs the database, so the
@@ -683,6 +693,9 @@ impl ScanConsoleService {
     }
 
     fn retry_scan(&self, job_id: String) -> Result<ScanStartResult, AppError> {
+        if !valid_opaque_id(&job_id) {
+            return Err(invalid_request());
+        }
         let host = self.operational_host()?;
         let mut intent_order = host.intent_order();
         if !host.is_operational() {
@@ -830,7 +843,7 @@ impl ScanConsoleService {
         snapshot_id: Option<String>,
         view: LibraryView,
     ) -> Result<LibraryPageResponse, AppError> {
-        if root_id.is_empty() {
+        if !valid_opaque_id(&root_id) {
             return Err(invalid_request());
         }
         let page_size = usize::try_from(limit.clamp(1, MAX_LIBRARY_PAGE_SIZE as u64))
@@ -1380,14 +1393,39 @@ fn decode_request<Request: DeserializeOwned>(request: Option<Value>) -> Result<R
         .ok_or_else(invalid_request)
 }
 
+/// Opaque identifiers are bounded ASCII tokens; paths, controls, separators,
+/// and oversized values fail closed before any host or storage work.
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_OPAQUE_ID_BYTES
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+/// Bound the decoded request value before serde allocation.
+fn bounded_json(value: Option<Value>, max_bytes: usize) -> Result<Value, AppError> {
+    let Some(value) = value else {
+        return Err(invalid_request());
+    };
+    let bytes = serde_json::to_vec(&value).map_err(|_| invalid_request())?;
+    if bytes.len() > max_bytes {
+        return Err(invalid_request());
+    }
+    Ok(value)
+}
+
 pub(crate) fn handle_scan_now(
     commands: &CommandRuntime,
     scan: &ScanConsoleService,
     request: Option<Value>,
 ) -> super::CommandEnvelope<ScanStartResult> {
     commands.execute("scan_now", move || {
-        let request: ScanNowRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION || request.root_id.is_empty() {
+        let request: ScanNowRequest =
+            decode_request(Some(bounded_json(request, MAX_REQUEST_BYTES)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION
+            || !valid_opaque_id(&request.root_id)
+        {
             return Err(invalid_request());
         }
         scan.scan_now(request.root_id)
@@ -1400,8 +1438,11 @@ pub(crate) fn handle_cancel_scan(
     request: Option<Value>,
 ) -> super::CommandEnvelope<CancelScanResult> {
     commands.execute("cancel_scan", move || {
-        let request: CancelScanRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION || request.job_id.is_empty() {
+        let request: CancelScanRequest =
+            decode_request(Some(bounded_json(request, MAX_REQUEST_BYTES)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION
+            || !valid_opaque_id(&request.job_id)
+        {
             return Err(invalid_request());
         }
         scan.cancel_scan(request.job_id)
@@ -1414,8 +1455,11 @@ pub(crate) fn handle_retry_scan(
     request: Option<Value>,
 ) -> super::CommandEnvelope<ScanStartResult> {
     commands.execute("retry_scan", move || {
-        let request: RetryScanRequest = decode_request(request)?;
-        if request.schema_version != super::COMMAND_SCHEMA_VERSION || request.job_id.is_empty() {
+        let request: RetryScanRequest =
+            decode_request(Some(bounded_json(request, MAX_REQUEST_BYTES)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION
+            || !valid_opaque_id(&request.job_id)
+        {
             return Err(invalid_request());
         }
         scan.retry_scan(request.job_id)
@@ -1428,7 +1472,8 @@ pub(crate) fn handle_list_scan_statuses(
     request: Option<Value>,
 ) -> super::CommandEnvelope<Vec<ScanStatus>> {
     commands.execute("list_scan_statuses", move || {
-        let request: ListScanStatusesRequest = decode_request(request)?;
+        let request: ListScanStatusesRequest =
+            decode_request(Some(bounded_json(request, MAX_REQUEST_BYTES)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -1442,8 +1487,10 @@ pub(crate) fn handle_get_library_page(
     request: Option<Value>,
 ) -> super::CommandEnvelope<LibraryPageResponse> {
     commands.execute("get_library_page", move || {
-        let request: GetLibraryPageRequest = decode_request(request)?;
-        let malformed_view = request.view.search.chars().count() > 160
+        let request: GetLibraryPageRequest =
+            decode_request(Some(bounded_json(request, MAX_LIBRARY_PAGE_REQUEST_BYTES)?))?;
+        let malformed_view = !valid_opaque_id(&request.root_id)
+            || request.view.search.chars().count() > 160
             || request.view.search.chars().any(char::is_control)
             || request
                 .view
@@ -1478,7 +1525,8 @@ pub(crate) fn handle_get_scan_console_state(
     request: Option<Value>,
 ) -> super::CommandEnvelope<ScanConsoleState> {
     commands.execute("get_scan_console_state", move || {
-        let request: GetScanConsoleStateRequest = decode_request(request)?;
+        let request: GetScanConsoleStateRequest =
+            decode_request(Some(bounded_json(request, MAX_REQUEST_BYTES)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
