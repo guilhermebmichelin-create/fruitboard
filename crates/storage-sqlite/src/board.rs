@@ -1004,7 +1004,16 @@ impl Database {
                     |row| row.get::<_, String>(0),
                 )
                 .optional()?;
-            let previous = current.as_deref().unwrap_or(BOARD_STAGE_IDEA);
+            let previous: String = match current {
+                Some(stage) => stage,
+                None => transaction.query_row(
+                    "SELECT COALESCE(
+                         (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                         (SELECT id FROM workflow_stage ORDER BY rank_key, id LIMIT 1))",
+                    [],
+                    |row| row.get(0),
+                )?,
+            };
             transaction.execute(
                 "INSERT INTO project_board_state (project_file_id, workflow_stage_id)
                  VALUES (?1, ?2)
@@ -1013,7 +1022,7 @@ impl Database {
                 rusqlite::params![project_file_id, stage_id],
             )?;
             if previous != stage_id {
-                let payload = stage_changed_payload(previous, stage_id)?;
+                let payload = stage_changed_payload(&previous, stage_id)?;
                 insert_activity_event_tx(
                     transaction,
                     &NewActivityEvent {
@@ -1151,8 +1160,12 @@ impl Database {
     ) -> Result<()> {
         transaction.execute(
             "INSERT INTO project_board_state (project_file_id, workflow_stage_id)
-             VALUES (?1, COALESCE((SELECT workflow_stage_id FROM project_board_state
-                                   WHERE project_file_id = ?1), 'ws_idea'))
+             VALUES (?1, COALESCE(
+                 (SELECT workflow_stage_id FROM project_board_state
+                  WHERE project_file_id = ?1),
+                 (SELECT id FROM workflow_stage WHERE id = 'ws_idea'),
+                 (SELECT id FROM workflow_stage
+                  ORDER BY rank_key, id LIMIT 1)))
              ON CONFLICT (project_file_id) DO NOTHING",
             rusqlite::params![project_file_id],
         )?;
@@ -1524,6 +1537,9 @@ impl Database {
         archived: bool,
         now_ms: i64,
     ) -> Result<()> {
+        if now_ms < 0 {
+            return Err(StorageError::Conflict);
+        }
         self.transaction(|transaction| {
             Self::require_project_file(transaction, project_file_id)?;
             let changed = if archived {
@@ -3436,6 +3452,114 @@ mod tests {
             database.get_project_board_state(&project_file_id).unwrap(),
             ("ws_sketch".to_owned(), Some(10))
         );
+    }
+
+    #[test]
+    fn quick_fields_use_first_fallback_stage_after_idea_is_deleted() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        database
+            .delete_workflow_stage("ws_idea", Some("ws_sketch"), 50, ActivityActor::LocalUser)
+            .unwrap();
+
+        database
+            .set_project_rating(&project_file_id, Some(4))
+            .unwrap();
+        let entry = database.get_board_entry(&project_file_id).unwrap();
+        assert_eq!(entry.stage_id, "ws_sketch");
+        assert_eq!(entry.rating, Some(4));
+    }
+
+    #[test]
+    fn stage_changes_default_to_first_fallback_stage_after_idea_is_deleted() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(
+            &mut database,
+            &root.id,
+            &[("a.flp", 10, 10), ("b.flp", 11, 11)],
+        );
+        let entries = database.read_board().unwrap().entries;
+        let a = entries
+            .iter()
+            .find(|entry| entry.file_name == "a.flp")
+            .unwrap()
+            .project_file_id
+            .clone();
+        let b = entries
+            .iter()
+            .find(|entry| entry.file_name == "b.flp")
+            .unwrap()
+            .project_file_id
+            .clone();
+        database
+            .delete_workflow_stage("ws_idea", Some("ws_sketch"), 50, ActivityActor::LocalUser)
+            .unwrap();
+
+        // The visible fallback stage is now ws_sketch, so setting a.flp to it
+        // repeats the current stage and must not emit a synthetic transition.
+        database
+            .set_project_stage(&a, "ws_sketch", 60, ActivityActor::LocalUser)
+            .unwrap();
+        let a_events = database
+            .list_activity_events(&a, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+            .unwrap();
+        assert_eq!(a_events.total_count, 1);
+        assert_eq!(a_events.events[0].event_type, ActivityEventType::Discovered);
+
+        // A real move records the visible fallback as the previous stage.
+        database
+            .set_project_stage(&b, "ws_mix", 61, ActivityActor::LocalUser)
+            .unwrap();
+        let b_events = database
+            .list_activity_events(&b, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+            .unwrap();
+        assert_eq!(b_events.total_count, 2);
+        assert_eq!(
+            b_events.events[0].event_type,
+            ActivityEventType::StageChanged
+        );
+        assert_eq!(
+            b_events.events[0].payload_json,
+            "{\"v\":1,\"from\":\"ws_sketch\",\"to\":\"ws_mix\"}"
+        );
+    }
+
+    #[test]
+    fn project_archive_rejects_negative_timestamps_without_writing() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
+        let project_file_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+
+        assert!(matches!(
+            database.set_project_archived(&project_file_id, true, -1),
+            Err(StorageError::Conflict)
+        ));
+        assert!(matches!(
+            database.set_project_archived(&project_file_id, false, -1),
+            Err(StorageError::Conflict)
+        ));
+        assert_eq!(database.read_board().unwrap().entries.len(), 1);
+        assert!(matches!(
+            database.get_project_board_state(&project_file_id),
+            Err(StorageError::NotFound)
+        ));
     }
 
     #[test]
