@@ -1958,7 +1958,10 @@ impl Database {
             if current.title == next_title && current.body == next_body {
                 return Ok(current);
             }
-            let next_number = current.revision_number + 1;
+            let next_number = current
+                .revision_number
+                .checked_add(1)
+                .ok_or(StorageError::InvalidSchema)?;
             Self::append_project_note_revision(
                 transaction,
                 project_file_id,
@@ -2057,7 +2060,10 @@ impl Database {
             if unchanged {
                 return Ok(current);
             }
-            let next_number = current.revision_number + 1;
+            let next_number = current
+                .revision_number
+                .checked_add(1)
+                .ok_or(StorageError::InvalidSchema)?;
             Self::append_project_note_revision(
                 transaction,
                 project_file_id,
@@ -3780,6 +3786,51 @@ mod tests {
                 .unwrap()
                 .total_revisions,
             3
+        );
+    }
+
+    #[test]
+    fn project_note_revision_overflow_fails_closed_without_panicking() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let (_, project_file_id) = seeded_project_file(&mut database);
+        database
+            .set_project_note(&project_file_id, "First", "old body", 0, 1000)
+            .unwrap();
+        database
+            .set_project_note(&project_file_id, "Current", "body", 1, 2000)
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE project_note_revision SET revision_number = ?1
+                 WHERE project_file_id = ?2 AND revision_number = 2",
+                rusqlite::params![i64::MAX, &project_file_id],
+            )
+            .unwrap();
+
+        assert!(matches!(
+            database.set_project_note(&project_file_id, "Next", "new body", i64::MAX, 3000),
+            Err(StorageError::InvalidSchema)
+        ));
+        assert!(matches!(
+            database.restore_project_note_revision(&project_file_id, 1, i64::MAX, 4000),
+            Err(StorageError::InvalidSchema)
+        ));
+        let history = database
+            .get_project_note_history(&project_file_id, None)
+            .unwrap();
+        assert_eq!(history.total_revisions, 2);
+        assert_eq!(history.note.title, "Current");
+        assert_eq!(history.note.body, "body");
+        assert_eq!(history.note.revision_number, i64::MAX);
+        assert_eq!(
+            history
+                .revisions
+                .iter()
+                .map(|revision| revision.revision_number)
+                .collect::<Vec<_>>(),
+            vec![i64::MAX, 1]
         );
     }
 
