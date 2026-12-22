@@ -631,10 +631,12 @@ fn parse_stops_on_malformed_chain_offsets_and_reports_truncation() {
 #[test]
 fn parse_obscures_zero_length_names_and_zero_action_codes_without_truncation() {
     // Visited-but-unusable records are obscured activity, not truncation:
-    // the chain itself was well-formed, so coverage stays certain.
+    // the chain itself was well-formed, so coverage stays certain. The
+    // final record's name bytes end on the DWORD boundary (12 + 12 = 24)
+    // so no unaligned trailing bytes are mistaken for an unconsumed tail.
     let buffer = chain(vec![
         record(FILE_ACTION_ADDED, &[]),
-        record(0, &utf16("a.flp")),
+        record(0, &utf16("ab.flp")),
     ]);
     let batch = parse_notify_buffer(&buffer);
     assert_eq!(batch.events, [RawEvent::Obscured, RawEvent::Obscured]);
@@ -643,7 +645,7 @@ fn parse_obscures_zero_length_names_and_zero_action_codes_without_truncation() {
 }
 
 #[test]
-fn parse_lossy_converts_unpaired_surrogates_instead_of_panicking() {
+fn parse_obscures_unpaired_surrogates_instead_of_panicking() {
     let name: Vec<u8> = [0xD800u16, 0x0061]
         .iter()
         .flat_map(|unit| unit.to_le_bytes())
@@ -651,18 +653,8 @@ fn parse_lossy_converts_unpaired_surrogates_instead_of_panicking() {
     let buffer = chain(vec![record(FILE_ACTION_ADDED, &name)]);
     let batch = parse_notify_buffer(&buffer);
     assert!(!batch.truncated);
-    match &batch.events[..] {
-        [
-            RawEvent::Change {
-                action: NotifyAction::Added,
-                relative_path,
-            },
-        ] => {
-            // Lossy conversion replaces the unpaired surrogate with U+FFFD.
-            assert_eq!(relative_path.as_bytes(), [0xEF, 0xBF, 0xBD, b'a']);
-        }
-        other => panic!("expected one lossy change event, got {other:?}"),
-    }
+    assert_eq!(batch.events, [RawEvent::Obscured]);
+    assert_eq!(batch.obscured, 1);
 }
 
 #[test]

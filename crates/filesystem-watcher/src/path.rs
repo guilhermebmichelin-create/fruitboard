@@ -29,6 +29,8 @@ pub enum RelativePathRejected {
     RootedOrAbsolute,
     ColonOrNul,
     DotComponent,
+    IllegalCharacter,
+    ReservedName,
 }
 
 /// A validated, root-relative notification path.
@@ -46,7 +48,11 @@ pub struct RelativePath {
 
 impl RelativePath {
     /// Validates and wraps root-relative path bytes. Mirrors the
-    /// reconciliation core's defensive rejection rules.
+    /// reconciliation core's defensive rejection rules, plus the workspace
+    /// Win32 spelling policy shared with plugin-inventory and
+    /// sample-presence: components ending in a dot or space (which Win32
+    /// strips, collapsing `.. ` onto the parent component), Win32-illegal
+    /// characters and controls, and reserved device names are rejected.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, RelativePathRejected> {
         if bytes.is_empty() {
             return Err(RelativePathRejected::Empty);
@@ -60,14 +66,24 @@ impl RelativePath {
         if bytes.contains(&b':') || bytes.contains(&0) {
             return Err(RelativePathRejected::ColonOrNul);
         }
-        if std::str::from_utf8(&bytes).is_err() {
-            return Err(RelativePathRejected::NotUtf8);
+        let text = std::str::from_utf8(&bytes).map_err(|_| RelativePathRejected::NotUtf8)?;
+        if bytes.iter().any(|&byte| {
+            matches!(byte, b'<' | b'>' | b'"' | b'|' | b'?' | b'*' | b'~' | 0x7F)
+                || (0x01..0x20).contains(&byte)
+        }) {
+            return Err(RelativePathRejected::IllegalCharacter);
         }
-        if bytes
-            .split(|&byte| byte == b'/' || byte == b'\\')
-            .any(|part| matches!(part, b"" | b"." | b".."))
-        {
-            return Err(RelativePathRejected::DotComponent);
+        for component in text.split(['/', '\\']) {
+            if component.is_empty()
+                || component == "."
+                || component == ".."
+                || component.ends_with(['.', ' '])
+            {
+                return Err(RelativePathRejected::DotComponent);
+            }
+            if is_reserved_name(component) {
+                return Err(RelativePathRejected::ReservedName);
+            }
         }
         Ok(Self { bytes })
     }
@@ -172,6 +188,20 @@ pub(crate) fn parse_notify_buffer(buffer: &[u8]) -> ParsedBatch {
             truncated = true;
             break;
         }
+        // Validate the chain link before trusting this record: a name span
+        // reaching past the next record's header means the bytes would be
+        // read twice under two interpretations.
+        let step = next_entry_offset as usize;
+        if next_entry_offset != 0
+            && (step < 12
+                || !step.is_multiple_of(4)
+                || offset
+                    .checked_add(step)
+                    .is_none_or(|end| end > buffer.len() || name_end > end))
+        {
+            truncated = true;
+            break;
+        }
         match parse_record(action, &buffer[name_start..name_end]) {
             Some(event) => events.push(event),
             None => {
@@ -181,16 +211,9 @@ pub(crate) fn parse_notify_buffer(buffer: &[u8]) -> ParsedBatch {
         }
 
         if next_entry_offset == 0 {
-            break;
-        }
-        let step = next_entry_offset as usize;
-        if step < 12
-            || !step.is_multiple_of(4)
-            || offset
-                .checked_add(step)
-                .is_none_or(|end| end > buffer.len())
-        {
-            truncated = true;
+            if name_end < buffer.len() {
+                truncated = true;
+            }
             break;
         }
         offset += step;
@@ -208,19 +231,180 @@ fn parse_record(action: u32, name_bytes: &[u8]) -> Option<RawEvent> {
         return None;
     }
     let action = NotifyAction::from_code(action)?;
-    // Lossy conversion keeps the pipeline panic-free; unpaired surrogates
-    // become U+FFFD. These bytes are hints, never state.
-    let text = String::from_utf16_lossy(
-        &pairs
-            .iter()
-            .map(|pair| u16::from_le_bytes(*pair))
-            .collect::<Vec<u16>>(),
-    );
+    // Strict decoding: unpaired surrogates obscure the record instead of
+    // collapsing onto a genuine U+FFFD name. These bytes are hints, never
+    // state; obscured activity still raises a reconciliation hint.
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+    let text = String::from_utf16(&units).ok()?;
     match RelativePath::from_bytes(text.into_bytes()) {
         Ok(relative_path) => Some(RawEvent::Change {
             action,
             relative_path,
         }),
         Err(_) => None,
+    }
+}
+
+/// Win32 reserved device names, compared on the pre-extension stem
+/// (case-insensitive, trailing spaces ignored). Mirrors the `reserved`
+/// policy in sample-presence path parsing, superscript digits included.
+fn is_reserved_name(component: &str) -> bool {
+    let stem = component
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        upper.strip_prefix(prefix).is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // --- Regression tests: Win32 trailing dot/space aliasing ---
+    // Win32 path formation strips trailing dots/spaces from components, so
+    // ".. " collapses to the parent component. Mirrors the rejection policy
+    // in plugin-inventory traversal and sample-presence path parsing.
+
+    #[test]
+    fn trailing_dot_or_space_components_are_rejected() {
+        for bad in [
+            ".. /evil.flp",
+            "a/.. /b",
+            "a/.../b",
+            "a/. /b",
+            "a/ /b",
+            "dir./file.flp",
+        ] {
+            assert_eq!(
+                RelativePath::from_bytes(bad.as_bytes().to_vec()),
+                Err(RelativePathRejected::DotComponent),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn win32_illegal_characters_are_rejected() {
+        for bad in [
+            "a<b>.flp", "a|b.flp", "a?b.flp", "a\"b.flp", "a*b.flp", "a~b.flp",
+        ] {
+            assert_eq!(
+                RelativePath::from_bytes(bad.as_bytes().to_vec()),
+                Err(RelativePathRejected::IllegalCharacter),
+                "{bad}"
+            );
+        }
+        for control in [0x07u8, 0x1F, 0x7F] {
+            assert_eq!(
+                RelativePath::from_bytes(vec![b'a', control, b'b']),
+                Err(RelativePathRejected::IllegalCharacter),
+                "{control:#04x}"
+            );
+        }
+    }
+
+    #[test]
+    fn reserved_device_names_are_rejected() {
+        for bad in ["con.txt", "dir\\AUX", "com1", "LPT9.dat"] {
+            assert_eq!(
+                RelativePath::from_bytes(bad.as_bytes().to_vec()),
+                Err(RelativePathRejected::ReservedName),
+                "{bad}"
+            );
+        }
+        // Bare stems and trailing-space stems are reserved spellings too;
+        // the trailing-space form is caught by the dot/space rule first.
+        assert_eq!(
+            RelativePath::from_bytes(b"CON".to_vec()),
+            Err(RelativePathRejected::ReservedName)
+        );
+        assert_eq!(
+            RelativePath::from_bytes(b"NUL ".to_vec()),
+            Err(RelativePathRejected::DotComponent)
+        );
+    }
+
+    #[test]
+    fn ordinary_names_with_interior_spaces_stay_accepted() {
+        for good in ["my song.flp", "dir with spaces\\a b.flp", "song (live).flp"] {
+            assert!(
+                RelativePath::from_bytes(good.as_bytes().to_vec()).is_ok(),
+                "{good}"
+            );
+        }
+    }
+
+    fn record(action: u32, name_units: &[u16], next_entry_offset: u32) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&next_entry_offset.to_le_bytes());
+        bytes.extend_from_slice(&action.to_le_bytes());
+        bytes.extend_from_slice(&((name_units.len() * 2) as u32).to_le_bytes());
+        for unit in name_units {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        // Non-final records are DWORD-aligned in a real chain; the final
+        // record ends exactly at its transferred name end.
+        if next_entry_offset != 0 {
+            while !bytes.len().is_multiple_of(4) {
+                bytes.push(0);
+            }
+        }
+        bytes
+    }
+
+    fn units(text: &str) -> Vec<u16> {
+        text.encode_utf16().collect()
+    }
+
+    #[test]
+    fn unpaired_surrogate_name_is_obscured_not_lossy_accepted() {
+        let batch = parse_notify_buffer(&record(FILE_ACTION_ADDED, &[0xD800], 0));
+        assert_eq!(batch.events, [RawEvent::Obscured]);
+        assert_eq!(batch.obscured, 1);
+    }
+
+    #[test]
+    fn overlapping_name_span_truncates_batch_without_double_reading() {
+        // Record 0 declares next=12 but a 24-byte name, spanning record 1's
+        // header. The malformed chain must truncate fail-closed.
+        let mut buffer = record(FILE_ACTION_ADDED, &[0x61; 12], 12);
+        buffer.extend_from_slice(&record(FILE_ACTION_ADDED, &units("b.flp"), 0));
+        let batch = parse_notify_buffer(&buffer);
+        assert!(batch.truncated);
+        assert!(batch.events.is_empty());
+    }
+
+    #[test]
+    fn unconsumed_tail_after_final_record_truncates_batch() {
+        let mut buffer = record(FILE_ACTION_ADDED, &units("a.flp"), 0);
+        buffer.extend_from_slice(&[0xEE; 4]);
+        let batch = parse_notify_buffer(&buffer);
+        assert!(batch.truncated);
+        assert_eq!(batch.events.len(), 1);
+    }
+
+    #[test]
+    fn well_formed_chain_still_parses_all_records() {
+        // Placeholder nonzero offset pads the record; patch in the real one.
+        let mut buffer = record(FILE_ACTION_ADDED, &units("a.flp"), 16);
+        let first_len = buffer.len() as u32;
+        buffer[0..4].copy_from_slice(&first_len.to_le_bytes());
+        buffer.extend_from_slice(&record(FILE_ACTION_REMOVED, &units("dir/b.flp"), 0));
+        let batch = parse_notify_buffer(&buffer);
+        assert!(!batch.truncated);
+        assert_eq!(batch.events.len(), 2);
+        assert_eq!(batch.obscured, 0);
     }
 }
