@@ -230,9 +230,8 @@ impl<P: ParserPort, A: SourceAuthority> AnalysisWorker<P, A> {
         let source = lease.source();
         if before.byte_size != source.byte_size()
             || before.modified_at_ns != source.modified_at_ns()
-            || source
-                .identity()
-                .is_some_and(|id| before.identity != Some(id))
+            || source.identity().is_none()
+            || before.identity != source.identity()
         {
             return Err(AnalysisFailure::SourceChanged);
         }
