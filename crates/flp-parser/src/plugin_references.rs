@@ -148,7 +148,10 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
                 return Err(invalid);
             }
             let value = std::str::from_utf8(&data[cursor..end]).map_err(|_| invalid)?;
-            if value.contains('\0') || value.encode_utf16().count() > 4095 {
+            if value.contains('\0')
+                || value.encode_utf16().count() > 4095
+                || value.chars().any(unsafe_display_character)
+            {
                 return Err(invalid);
             }
             *slot = Some(value.to_owned());
@@ -156,4 +159,66 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
         cursor = end;
     }
     Ok((name, vendor))
+}
+
+fn unsafe_display_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PluginReferences;
+
+    fn utf16z(value: &str) -> Vec<u8> {
+        value
+            .encode_utf16()
+            .chain(std::iter::once(0_u16))
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+
+    fn wrapper_text_record(id: u32, value: &str) -> Vec<u8> {
+        let mut data = 8_u32.to_le_bytes().to_vec();
+        data.extend_from_slice(&id.to_le_bytes());
+        data.extend_from_slice(&(value.len() as u64).to_le_bytes());
+        data.extend_from_slice(value.as_bytes());
+        data
+    }
+
+    #[test]
+    fn wrapper_metadata_rejects_display_controls_and_bidi_format_characters() {
+        for value in [
+            "Plugin\nName",
+            "Plugin\u{202e}Name",
+            "Plugin\u{2066}Name",
+            "Plugin\u{2028}Name",
+        ] {
+            for (id, field) in [(54, "name"), (56, "vendor")] {
+                let mut references = PluginReferences::default();
+                references
+                    .name(&utf16z("Fruity Wrapper"), None)
+                    .expect("valid wrapper class");
+                references.data(&wrapper_text_record(id, value));
+                let projection = references
+                    .into_field(|_| true)
+                    .expect("single plugin reference");
+                assert_eq!(
+                    projection["value"][0][field]["status"], "unsupported",
+                    "unsafe {field} value was accepted: {value:?}"
+                );
+                assert_eq!(
+                    projection["value"][0][field]["reason"],
+                    "VST_METADATA_UNSUPPORTED"
+                );
+            }
+        }
+    }
 }
