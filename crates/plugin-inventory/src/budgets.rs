@@ -43,8 +43,10 @@ pub const RENDERER_PAGE_SIZE: usize = 100;
 /// Cooperative monotonic discovery deadline for one refresh, in milliseconds.
 pub const DISCOVERY_DEADLINE_MS: u64 = 60_000;
 
-/// Maximum semicolon-separated `CLAP_PATH` hint text in UTF-16 code units.
-pub const MAX_CLAP_PATH_HINT_UTF16: usize = MAX_ACTIVE_ROOTS * (MAX_ROOT_PATH_UTF16 + 1);
+/// Maximum semicolon-separated `CLAP_PATH` hint text in UTF-16 code units:
+/// 64 maximum-length paths plus the 63 separators between them.
+pub const MAX_CLAP_PATH_HINT_UTF16: usize =
+    MAX_ACTIVE_ROOTS * MAX_ROOT_PATH_UTF16 + (MAX_ACTIVE_ROOTS - 1);
 
 /// Hard JSON5 parser nesting bound (containers).
 pub const JSON5_MAX_DEPTH: usize = 32;
@@ -154,5 +156,41 @@ impl InventoryBudgets {
             && self.json5_max_exponent <= JSON5_MAX_EXPONENT
             && self.max_sub_categories_per_class > 0
             && self.max_sub_categories_per_class <= MAX_SUB_CATEGORIES_PER_CLASS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::traversal::{PathListError, parse_clap_path_hint};
+
+    #[test]
+    fn clap_path_hint_bound_is_exactly_the_maximum_valid_list() {
+        let mut path = String::from("C:\\");
+        for index in 0..16 {
+            if index > 0 {
+                path.push('\\');
+            }
+            let length = if index == 15 { 253 } else { 255 };
+            path.push_str(&"a".repeat(length));
+        }
+        assert_eq!(path.encode_utf16().count(), MAX_ROOT_PATH_UTF16);
+        assert!(crate::traversal::RootPath::parse(&path).is_ok());
+        let max_list = vec![path.as_str(); MAX_ACTIVE_ROOTS].join(";");
+        assert_eq!(max_list.encode_utf16().count(), MAX_CLAP_PATH_HINT_UTF16);
+        assert_eq!(
+            parse_clap_path_hint(&max_list).unwrap().len(),
+            MAX_ACTIVE_ROOTS
+        );
+
+        let over_list = format!("a{max_list}");
+        assert_eq!(
+            over_list.encode_utf16().count(),
+            MAX_CLAP_PATH_HINT_UTF16 + 1
+        );
+        assert_eq!(
+            parse_clap_path_hint(&over_list),
+            Err(PathListError::TooLong)
+        );
     }
 }

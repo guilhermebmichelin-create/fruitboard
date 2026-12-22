@@ -172,7 +172,7 @@ absolute local path.
 | Displayed/stored metadata string | 256 UTF-8 bytes and 128 UTF-16 units |
 | Renderer page (later slice) | 100 items |
 | Cooperative discovery deadline | 60,000 ms (monotonic, checked between I/O and before publication) |
-| `CLAP_PATH` hint list | 64 paths, 262,208 UTF-16 units |
+| `CLAP_PATH` hint list | 64 paths, 262,207 UTF-16 units |
 
 `InventoryBudgets` allows a caller to lower any limit, never raise it above
 the fixed acceptance constants. An invalid budget returns `failed` /
