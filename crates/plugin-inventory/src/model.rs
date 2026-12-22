@@ -436,6 +436,18 @@ impl RefreshReport {
         artifacts: Vec<ArtifactObservation>,
         roots: Vec<RootOutcome>,
     ) -> Self {
+        // A zero file ID means the filesystem did not provide usable identity
+        // evidence. Such IDs cannot safely deduplicate roots/directories or
+        // back stored candidate identity, so this refresh is not authoritative.
+        if artifacts
+            .iter()
+            .any(|artifact| artifact.file_identity().file() == 0)
+            || roots
+                .iter()
+                .any(|root| root.directory_identity().is_some_and(|id| id.file() == 0))
+        {
+            return Self::non_authoritative(RefreshOutcome::Failed, ReasonCode::Unreadable, counts);
+        }
         Self {
             outcome: RefreshOutcome::Complete,
             reason: None,
@@ -493,5 +505,56 @@ impl RefreshReport {
 
     pub fn roots(&self) -> &[RootOutcome] {
         &self.roots
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::FileIdentity;
+    use crate::traversal::RootPath;
+
+    #[test]
+    fn complete_report_rejects_root_with_zero_file_identity() {
+        let root = RootOutcome::new(
+            0,
+            RootSourceKind::Vst3Standard,
+            RootStatus::Scanned,
+            RootPath::parse(r"C:\Plugins").unwrap(),
+            Some(FileIdentity::new(7, 0)),
+        );
+
+        let report = RefreshReport::complete(RefreshCounts::default(), Vec::new(), vec![root]);
+
+        assert_eq!(report.outcome(), RefreshOutcome::Failed);
+        assert_eq!(report.reason(), Some(ReasonCode::Unreadable));
+        assert!(report.artifacts().is_empty());
+        assert!(report.roots().is_empty());
+    }
+
+    #[test]
+    fn complete_report_rejects_artifact_with_zero_file_identity() {
+        let artifact = ArtifactObservation {
+            root_index: 0,
+            source_kind: RootSourceKind::Vst2Standard,
+            format: PluginFormat::Vst2,
+            artifact_kind: ArtifactKind::File,
+            display_label: crate::normalize::normalize_display_text("plugin.dll"),
+            relative_path: "plugin.dll".to_owned(),
+            file_identity: FileIdentity::new(7, 0),
+            byte_size: 0,
+            modified_at_ns: 0,
+            presence: Presence::Present,
+            verification: Verification::FilenameOnly,
+            metadata_status: MetadataStatus::NotApplicable,
+            module_info: None,
+        };
+
+        let report = RefreshReport::complete(RefreshCounts::default(), vec![artifact], Vec::new());
+
+        assert_eq!(report.outcome(), RefreshOutcome::Failed);
+        assert_eq!(report.reason(), Some(ReasonCode::Unreadable));
+        assert!(report.artifacts().is_empty());
+        assert!(report.roots().is_empty());
     }
 }
