@@ -140,11 +140,10 @@ impl MixerInserts {
                 self.reject("MIXER_INSERT_LAYOUT_UNVERIFIED");
                 return;
             }
-            if name.chars().any(unsafe_display_character) {
-                self.reject("MIXER_INSERT_LAYOUT_UNVERIFIED");
-                return;
-            }
-            if !special {
+            // Unsafe display text only leaves its own ordinary slot unavailable;
+            // never retain the raw label or reject the verified section. Special
+            // track names are never exposed.
+            if !special && !name.chars().any(unsafe_display_character) {
                 self.names[position - 1] = Some(name);
             }
             self.phase = Phase::Record { position, step: 2 };
@@ -316,30 +315,56 @@ mod tests {
     }
 
     #[test]
-    fn unsafe_insert_display_text_makes_the_verified_section_unsupported() {
+    fn unsafe_insert_display_text_only_leaves_that_item_unavailable() {
         for value in [
             "Line\nBreak",
             "R\u{202e}eplace",
             "Left\u{2066}Right",
             "Soft\u{00ad}Hyphen",
+            "Zero\u{200d}Width",
             "Tag\u{e0041}Label",
         ] {
             let mut mixer = MixerInserts {
                 phase: Phase::Record {
-                    position: 1,
+                    position: 2,
                     step: 1,
                 },
-                names: vec![None],
+                names: vec![Some("Lead Synth".to_string()), None],
                 ..MixerInserts::default()
             };
-            mixer.record(1, 1, 204, &utf16z(value));
+            mixer.record(2, 1, 204, &utf16z(value));
 
             assert_eq!(
-                mixer.reason,
-                Some("MIXER_INSERT_LAYOUT_UNVERIFIED"),
-                "unsafe insert name was retained: {value:?}"
+                mixer.reason, None,
+                "one unsafe insert name rejected the section: {value:?}"
             );
-            assert!(matches!(mixer.phase, Phase::Invalid));
+            assert_eq!(
+                mixer.names,
+                vec![Some("Lead Synth".to_string()), None],
+                "unsafe insert name was retained or hid a good one: {value:?}"
+            );
+            assert!(matches!(
+                mixer.phase,
+                Phase::Record {
+                    position: 2,
+                    step: 2
+                }
+            ));
+        }
+    }
+
+    #[test]
+    fn unsafe_special_track_display_text_is_discarded_without_rejection() {
+        for position in [0, SECTION_RECORDS - 1] {
+            let mut mixer = MixerInserts {
+                phase: Phase::Record { position, step: 1 },
+                ..MixerInserts::default()
+            };
+            mixer.record(position, 1, 204, &utf16z("Master\u{202e}Label"));
+
+            assert_eq!(mixer.reason, None);
+            assert!(mixer.names.is_empty());
+            assert!(matches!(mixer.phase, Phase::Record { step: 2, .. }));
         }
     }
 

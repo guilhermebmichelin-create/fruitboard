@@ -280,7 +280,80 @@ fn all_named(value: &str) -> Vec<Event> {
     events
 }
 #[test]
-fn maximum_unicode_stays_extracted_and_unsafe_controls_fail_closed() {
+fn one_unsafe_insert_label_only_hides_that_item() {
+    let offending_index = 5;
+    for value in [
+        "Line\nBreak",
+        "R\u{202e}eplace",
+        "Left\u{2066}Right",
+        "Soft\u{00ad}Hyphen",
+        "Zero\u{200d}Width",
+        "Tag\u{e0041}Label",
+    ] {
+        let mut bad = all_named("Lead Synth");
+        let mut labels = bad.iter_mut().filter(|(id, _)| *id == 204);
+        let label = labels.nth(offending_index).unwrap();
+        label.1 = text(value);
+
+        let parsed = parse_bytes(&stream(&bad));
+        assert_eq!(parsed["outcome"], "complete", "{parsed}");
+        assert_eq!(
+            parsed["mixerInsertCount"],
+            json!({"status":"extracted","value":16,"coverage":COVERAGE})
+        );
+        assert_eq!(parsed["mixerInsertNames"]["status"], "unavailable");
+        assert_eq!(
+            parsed["mixerInsertNames"]["reason"],
+            "MIXER_INSERT_NAMES_INCOMPLETE"
+        );
+        assert_eq!(parsed["mixerInsertNames"]["coverage"], COVERAGE);
+        let items = parsed["mixerInsertNames"]["items"].as_array().unwrap();
+        assert_eq!(items.len(), 16);
+        for (index, item) in items.iter().enumerate() {
+            assert_eq!(item["savedInsertId"], index + 1);
+            if index == offending_index {
+                assert_eq!(
+                    item["name"],
+                    json!({"status":"unavailable","reason":"MIXER_INSERT_NAME_NOT_STORED"}),
+                    "{value:?}"
+                );
+            } else {
+                assert_eq!(
+                    item["name"],
+                    json!({"status":"extracted","value":"Lead Synth"}),
+                    "{value:?}"
+                );
+            }
+        }
+        assert!(
+            !parsed.to_string().contains(value),
+            "unsafe insert label reached output: {value:?}"
+        );
+    }
+}
+
+#[test]
+fn unsafe_special_track_label_does_not_hide_ordinary_insert_names() {
+    let mut events = all_named("Lead Synth");
+    let entry = entry(&events);
+    events.insert(entry + 2, (204, text("Master\u{202e}Label")));
+
+    let parsed = parse_bytes(&stream(&events));
+    assert_eq!(parsed["outcome"], "complete", "{parsed}");
+    assert_eq!(parsed["mixerInsertNames"]["status"], "extracted");
+    assert_eq!(
+        parsed["mixerInsertNames"]["value"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["name"]["value"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["Lead Synth"; 16]
+    );
+}
+
+#[test]
+fn maximum_unicode_stays_extracted_and_unsafe_labels_stay_item_local() {
     // Constructed text bounds, not additional compatibility qualification.
     let events = all_named(&"\u{0800}".repeat(4095));
     let raw = parse_bytes(&stream(&events));
@@ -296,17 +369,27 @@ fn maximum_unicode_stays_extracted_and_unsafe_controls_fail_closed() {
         raw["mixerInsertNames"]["value"].as_array().unwrap().len(),
         16
     );
-    assert_pair(
-        &all_named(&"\u{0001}".repeat(4095)),
-        "unsupported",
-        "MIXER_INSERT_LAYOUT_UNVERIFIED",
-    );
-    for value in ["\u{00ad}", "\u{e0041}"] {
-        assert_pair(
-            &all_named(value),
-            "unsupported",
-            "MIXER_INSERT_LAYOUT_UNVERIFIED",
+    for value in ["\u{0001}", "\u{00ad}", "\u{e0041}"] {
+        let parsed = parse_bytes(&stream(&all_named(value)));
+        assert_eq!(parsed["outcome"], "complete", "{parsed}");
+        assert_eq!(
+            parsed["mixerInsertCount"],
+            json!({"status":"extracted","value":16,"coverage":COVERAGE})
         );
+        assert_eq!(parsed["mixerInsertNames"]["status"], "unavailable");
+        assert_eq!(
+            parsed["mixerInsertNames"]["reason"],
+            "MIXER_INSERT_NAMES_INCOMPLETE"
+        );
+        let items = parsed["mixerInsertNames"]["items"].as_array().unwrap();
+        assert_eq!(items.len(), 16);
+        for item in items {
+            assert_eq!(
+                item["name"],
+                json!({"status":"unavailable","reason":"MIXER_INSERT_NAME_NOT_STORED"})
+            );
+        }
+        assert!(!parsed.to_string().contains(value));
     }
     let normal = parse_bytes(&stream(&all_named("Lead Synth")));
     assert_eq!(normal["mixerInsertNames"]["status"], "extracted");
