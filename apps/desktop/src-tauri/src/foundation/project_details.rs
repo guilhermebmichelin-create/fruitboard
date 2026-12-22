@@ -770,6 +770,11 @@ fn reason_copy(key: &str, status: &str, reason: &str) -> Option<&'static str> {
         (
             "playlistPatternEndTick" | "playlistPatternSpanBars" | "playlistPatternNominalSeconds",
             "unsupported",
+            "PLAYLIST_POSITION_OVERFLOW",
+        ) => Some("A playlist pattern position exceeds the supported range."),
+        (
+            "playlistPatternEndTick" | "playlistPatternSpanBars" | "playlistPatternNominalSeconds",
+            "unsupported",
             "PLAYLIST_CLIPS_UNVERIFIED_BUILD"
             | "MULTIPLE_ARRANGEMENTS_UNVERIFIED"
             | "PLAYLIST_CLIP_LAYOUT_UNVERIFIED"
@@ -922,6 +927,34 @@ mod tests {
         assert_eq!(facts[3]["status"], "unavailable");
         assert!(facts[3]["value"].is_null());
         assert_eq!(facts[7]["status"], "unsupported");
+    }
+
+    #[test]
+    #[cfg(feature = "saved-project-details")]
+    fn playlist_position_overflow_projects_as_unsupported_with_explanation() {
+        // A damaged unverified build can now store a partial snapshot whose
+        // arrangement fields are unsupported for this reason; the display
+        // projection must accept it instead of failing the whole details call.
+        let mut raw = payload();
+        for key in [
+            "playlistPatternEndTick",
+            "playlistPatternSpanBars",
+            "playlistPatternNominalSeconds",
+        ] {
+            raw[key] = json!({"status":"unsupported","reason":"PLAYLIST_POSITION_OVERFLOW"});
+        }
+        let facts = serde_json::to_value(project(&raw.to_string()).unwrap().0).unwrap();
+        for index in [6, 7, 8] {
+            assert_eq!(facts[index]["status"], "unsupported", "{index}");
+            assert!(facts[index]["value"].is_null(), "{index}");
+            assert!(
+                facts[index]["explanation"]
+                    .as_str()
+                    .unwrap()
+                    .contains("exceeds the supported range"),
+                "{index}"
+            );
+        }
     }
 
     #[test]

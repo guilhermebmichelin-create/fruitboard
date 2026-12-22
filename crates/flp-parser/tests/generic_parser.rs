@@ -56,6 +56,24 @@ fn stream(version: &str, channels: u16, events: &[u8]) -> Vec<u8> {
     bytes
 }
 
+#[test]
+fn repeated_unknown_events_report_one_diagnostic_not_one_per_event() {
+    // A crafted file can carry 100k empty event-255 records; one identical
+    // diagnostic per record would crowd every real field out of the bounded
+    // transport response. The code is still reported once, outcome partial.
+    let events = [255, 0].repeat(50);
+    let parsed = parse_bytes(&stream("26.1.0.5530", 0, &events));
+    assert_eq!(parsed["outcome"], "partial");
+    let matching: Vec<_> = parsed["diagnostics"]
+        .as_array()
+        .expect("diagnostics array")
+        .iter()
+        .filter(|entry| entry["code"] == "UNSUPPORTED_EVENT")
+        .collect();
+    assert_eq!(matching.len(), 1);
+    assert_eq!(matching[0]["eventId"], 255);
+}
+
 fn tempo_event(millibpm: u32) -> Vec<u8> {
     let mut event = vec![156];
     event.extend_from_slice(&millibpm.to_le_bytes());

@@ -195,6 +195,25 @@ fn zero_length_and_overflow_are_bounded() {
     assert_eq!(failed["playlistPatternEndTick"]["status"], "failed");
     assert_eq!(failed["playlistPatternNominalSeconds"]["status"], "failed");
 
+    // The same overflow on an unverified FL2026 build stays fail-soft: the
+    // playlist field alone is refused and the rest of the file still parses.
+    let mut soft_overflow = stream("26.2.0.1234", &[1]);
+    append_payload(&mut soft_overflow, &clip(u32::MAX, 1, 2, 499));
+    let partial = parse_bytes(&soft_overflow);
+    assert_eq!(partial["outcome"], "partial");
+    assert_eq!(partial["savedVersion"]["value"], "26.2.0.1234");
+    assert_eq!(partial["channelCount"]["value"], 1);
+    assert_eq!(partial["playlistPatternClips"]["status"], "unsupported");
+    assert_eq!(
+        partial["playlistPatternClips"]["reason"],
+        "PLAYLIST_POSITION_OVERFLOW"
+    );
+    assert!(partial["diagnostics"].as_array().is_some_and(|entries| {
+        entries
+            .iter()
+            .any(|entry| entry["code"] == "PLAYLIST_POSITION_OVERFLOW")
+    }));
+
     let mut excessive = stream("26.1.0.5530", &[1]);
     append_payload(
         &mut excessive,
