@@ -701,9 +701,11 @@ describe("shell return state and navigation mapping", () => {
       name: "plugin explorer",
     });
     await waitFor(() => expect(document.activeElement).toBe(restoredHeading));
-    expect(
-      document.querySelector<HTMLElement>(".main-content")?.scrollTop,
-    ).toBe(140);
+    await waitFor(() =>
+      expect(
+        document.querySelector<HTMLElement>(".main-content")?.scrollTop,
+      ).toBe(140),
+    );
   });
 
   it("focuses the Library error heading when the return read fails", async () => {
