@@ -126,20 +126,29 @@ pub(crate) fn handle_open_containing_folder(
     })
 }
 
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+fn valid_modified_at(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 40 && value.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
 fn decode(request: Option<Value>) -> Result<Request, AppError> {
     let request: Request = decode_request(request)?;
     if request.schema_version != super::COMMAND_SCHEMA_VERSION
-        || request.root_id.is_empty()
-        || request.root_id.len() > 128
-        || request.location_id.is_empty()
-        || request.location_id.len() > 128
+        || !valid_opaque_id(&request.root_id)
+        || !valid_opaque_id(&request.location_id)
         || request
             .expected_byte_size
             .parse::<u64>()
             .ok()
             .is_none_or(|v| v.to_string() != request.expected_byte_size)
-        || request.expected_modified_at.is_empty()
-        || request.expected_modified_at.len() > 40
+        || !valid_modified_at(&request.expected_modified_at)
         || request
             .version_id
             .as_deref()
@@ -316,17 +325,36 @@ fn spawn_fixed_raw(program: &Path, arg: &std::ffi::OsStr) -> Result<(), AppError
         .map_err(|_| AppError::new(ErrorCode::Unavailable, DiagnosticCode::OsOpenFailed))
 }
 
-/// Parse the default (`REG_SZ`) value out of `reg.exe query /ve` output. The
-/// type token is not localized; only a non-empty value on that line is read.
+/// Parse the default (`REG_SZ` or `REG_EXPAND_SZ`) value out of `reg.exe query
+/// /ve` output. The type token is not localized; only a non-empty value on that
+/// line is read, and `REG_EXPAND_SZ` values are expanded once.
 #[cfg(windows)]
 fn reg_default_value(output: &str) -> Option<String> {
     for line in output.lines() {
-        if let Some(index) = line.find("REG_SZ") {
-            let value = line[index + "REG_SZ".len()..].trim();
-            if !value.is_empty() {
-                return Some(value.to_owned());
-            }
+        let type_token = ["REG_EXPAND_SZ", "REG_SZ"]
+            .into_iter()
+            .filter_map(|token| {
+                line.match_indices(token).find_map(|(index, _)| {
+                    let before = line[..index].chars().next_back();
+                    let after = line[index + token.len()..].chars().next();
+                    (before.is_some_and(|character| character.is_whitespace())
+                        && after.is_none_or(|character| character.is_whitespace()))
+                    .then_some((index, token))
+                })
+            })
+            .min_by_key(|(index, _)| *index);
+        let Some((index, token)) = type_token else {
+            continue;
+        };
+        let value = line[index + token.len()..].trim();
+        if value.is_empty() {
+            continue;
         }
+        return Some(if token == "REG_EXPAND_SZ" {
+            expand_registry_environment(value)
+        } else {
+            value.to_owned()
+        });
     }
     None
 }
@@ -1207,10 +1235,18 @@ mod tests {
             ("path", json!("C:\\Private\\project.flp")),
             ("schemaVersion", json!(2)),
             ("rootId", json!("")),
+            ("rootId", json!("C:\\Private\\root")),
+            ("rootId", json!("root\tid")),
+            ("rootId", json!("root\0id")),
+            ("rootId", json!("root id")),
             ("locationId", json!("")),
+            ("locationId", json!("location\nid")),
+            ("locationId", json!("a".repeat(129))),
             ("expectedByteSize", json!("01")),
             ("expectedByteSize", json!(1024)),
             ("expectedModifiedAt", json!("")),
+            ("expectedModifiedAt", json!("2026-01-02T00:00:00Z\0")),
+            ("expectedModifiedAt", json!("2026-01-02T00:00:00Z ")),
             ("program", json!("evil.exe")),
             ("versionId", json!("C:\\Program Files\\FL64.exe")),
         ] {
@@ -1528,6 +1564,34 @@ mod tests {
         ] {
             assert_eq!(parse_open_command(invalid), None, "{invalid:?}");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn registry_default_value_reads_and_expands_expand_sz_and_ignores_embedded_type_text() {
+        let system_root = std::env::var("SystemRoot").expect("SystemRoot on Windows");
+        let expected = format!(r"{system_root}\System32\FL64.exe");
+        let expand_sz_output = "HKEY_CLASSES_ROOT\\.flp\r\n    (Default)    REG_EXPAND_SZ    %SystemRoot%\\System32\\FL64.exe\r\n";
+        assert_eq!(
+            reg_default_value(expand_sz_output).as_deref(),
+            Some(expected.as_str())
+        );
+        assert_eq!(
+            reg_default_value(r"    (Default)    REG_EXPAND_SZ    C:\Tools\REG_SZ\FL64.exe")
+                .as_deref(),
+            Some(r"C:\Tools\REG_SZ\FL64.exe")
+        );
+        assert_eq!(
+            reg_default_value(r"    (Default)    REG_SZ    C:\Tools\REG_SZ\FL64.exe").as_deref(),
+            Some(r"C:\Tools\REG_SZ\FL64.exe")
+        );
+        assert_eq!(
+            reg_default_value(
+                r"    (Default)    REG_EXPAND_SZ    %FRUITBOARD_MISSING_ENV_TEST%\FL64.exe"
+            )
+            .as_deref(),
+            Some(r"%FRUITBOARD_MISSING_ENV_TEST%\FL64.exe")
+        );
     }
 
     #[cfg(windows)]
