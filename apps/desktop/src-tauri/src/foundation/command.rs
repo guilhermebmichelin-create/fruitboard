@@ -65,7 +65,29 @@ impl CommandRuntime {
     where
         Operation: FnOnce() -> Result<T, AppError>,
     {
-        let correlation_id = self.ids.next_id(IdKind::Correlation);
+        let correlation_id =
+            match catch_unwind(AssertUnwindSafe(|| self.ids.next_id(IdKind::Correlation))) {
+                Ok(correlation_id) => correlation_id,
+                Err(_) => {
+                    let correlation_id = OpaqueId::recovery(IdKind::Correlation);
+                    let error = AppError::command_panicked();
+                    self.write_log(CommandLog {
+                        level: LogLevel::Error,
+                        kind: LogEventKind::Panicked,
+                        operation: operation_name,
+                        correlation_id: correlation_id.clone(),
+                        error_code: Some(ErrorCode::Internal),
+                        diagnostic: Some(SafeDiagnostic::new(
+                            error.diagnostic().diagnostic_code.as_str(),
+                        )),
+                    });
+                    return CommandEnvelope::Error {
+                        schema_version: COMMAND_SCHEMA_VERSION,
+                        correlation_id,
+                        error: error.into_user(),
+                    };
+                }
+            };
         // Commands may capture interior-mutable services. A panic is contained;
         // poisoned service locks subsequently fail closed through their adapter.
         let outcome = catch_unwind(AssertUnwindSafe(operation));
@@ -166,6 +188,15 @@ mod tests {
     impl LogSink for FailingLogSink {
         fn write(&self, _event: &OperationalLogEvent) -> io::Result<()> {
             Err(io::Error::other("synthetic log failure"))
+        }
+    }
+
+    #[derive(Debug)]
+    struct PanickingIdGenerator;
+
+    impl IdGenerator for PanickingIdGenerator {
+        fn next_id(&self, _kind: IdKind) -> OpaqueId {
+            panic!("synthetic id generator panic")
         }
     }
 
@@ -284,6 +315,48 @@ mod tests {
         assert_eq!(
             serde_json::to_value(response).expect("command response should serialize")["status"],
             "ok"
+        );
+    }
+
+    #[test]
+    fn id_generator_panic_is_contained_as_an_internal_error() {
+        crate::install_safe_panic_hook();
+        let logs = Arc::new(RecordingLogSink::default());
+        let runtime = CommandRuntime::new(
+            Arc::new(FakeClock::new(1_234)),
+            Arc::new(PanickingIdGenerator),
+            logs.clone(),
+        );
+        let ran = std::cell::Cell::new(false);
+        let response = catch_unwind(AssertUnwindSafe(|| {
+            runtime.execute("test_command", || {
+                ran.set(true);
+                Ok(json!({ "value": 7 }))
+            })
+        }))
+        .expect("id generator panic must not escape the command boundary");
+        assert!(
+            !ran.get(),
+            "operation must not run without a correlation id"
+        );
+        let serialized = serde_json::to_value(response).expect("command error should serialize");
+
+        assert_eq!(serialized["status"], "error");
+        assert_eq!(serialized["error"]["code"], "internal");
+        assert_eq!(
+            serialized["error"]["message"],
+            "Fruitboard could not complete the request."
+        );
+        assert_eq!(
+            serialized["correlationId"],
+            "correlation_00000000000000000000000000000000"
+        );
+        let events = logs.events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, LogEventKind::Panicked);
+        assert_eq!(
+            events[0].diagnostic.as_ref().map(SafeDiagnostic::as_str),
+            Some("command_panicked")
         );
     }
 }

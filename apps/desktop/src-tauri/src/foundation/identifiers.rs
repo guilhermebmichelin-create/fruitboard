@@ -18,6 +18,13 @@ impl OpaqueId {
     pub(crate) fn deterministic(kind: IdKind, value: u64) -> Self {
         Self::new(kind, format_args!("{value:032x}"))
     }
+
+    /// Fixed opaque identifier used only when an injected generator panics.
+    /// The zero value is not a valid v7 UUID and keeps the response/log
+    /// correlation format stable without running a second failing generator.
+    pub(crate) fn recovery(kind: IdKind) -> Self {
+        Self::new(kind, "00000000000000000000000000000000")
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
