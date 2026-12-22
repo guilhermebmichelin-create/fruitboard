@@ -20,6 +20,25 @@ fn exact_object(value: &Value, keys: &[&str]) -> bool {
     })
 }
 
+fn terminal_reason_allowed(status: &str, reason: &str) -> bool {
+    matches!(
+        (status, reason),
+        ("unavailable", "PATTERN_DATA_NOT_STORED")
+            | ("unsupported", "PATTERN_NOTE_BINDING_UNVERIFIED")
+    )
+}
+
+fn count_reason_allowed(status: &str, reason: &str) -> bool {
+    matches!(
+        (status, reason),
+        ("unavailable", "PATTERN_NOTES_NOT_STORED")
+            | (
+                "unsupported",
+                "MULTIPLE_PATTERN_NOTE_PAYLOADS" | "PATTERN_NOTE_LAYOUT_UNVERIFIED"
+            )
+    )
+}
+
 /// Until further genuine-save qualification, accept only the observed raw
 /// values. This deliberately does not infer a general key/velocity conversion
 /// or support arbitrary timing, articulation or channel layouts.
@@ -89,11 +108,8 @@ pub(super) fn summary(
         && counts["coverage"] == COVERAGE
     {
         match (counts["status"].as_str(), counts["reason"].as_str()) {
-            (Some("unsupported"), Some(reason)) if !reason.is_empty() => {
-                return absent("unsupported", reason);
-            }
-            (Some("unavailable"), Some(reason)) if !reason.is_empty() => {
-                return absent("unavailable", reason);
+            (Some(status), Some(reason)) if terminal_reason_allowed(status, reason) => {
+                return absent(status, reason);
             }
             _ => return absent("unsupported", DETAIL_LIMIT),
         }
@@ -128,6 +144,7 @@ pub(super) fn summary(
         let Some(id) = item["patternId"]
             .as_u64()
             .and_then(|value| u16::try_from(value).ok())
+            .filter(|id| (1..=u16::MAX).contains(id))
         else {
             return absent("unsupported", DETAIL_LIMIT);
         };
@@ -197,6 +214,9 @@ pub(super) fn summary(
                 let Some(reason) = count["reason"].as_str() else {
                     return absent("unsupported", DETAIL_LIMIT);
                 };
+                if !count_reason_allowed(status, reason) {
+                    return absent("unsupported", DETAIL_LIMIT);
+                }
                 patterns.push(json!({
                     "patternId": id,
                     "status": status,
@@ -268,6 +288,17 @@ mod tests {
         let truncated = extracted_counts(vec![item(json!(65_536), extracted_count(1))]);
         assert_eq!(
             summary(true, 96, &truncated, &payloads, &channels, false),
+            absent("unsupported", DETAIL_LIMIT)
+        );
+    }
+
+    #[test]
+    fn zero_pattern_id_is_rejected_with_payload_zero() {
+        let channels = [sampler(0)];
+        let payloads = BTreeMap::from([(0u16, RECORD.as_slice())]);
+        let zero = extracted_counts(vec![item(json!(0), extracted_count(1))]);
+        assert_eq!(
+            summary(true, 96, &zero, &payloads, &channels, false),
             absent("unsupported", DETAIL_LIMIT)
         );
     }
@@ -409,6 +440,49 @@ mod tests {
             summary(true, 96, &counts, &extra_payloads, &channels, false),
             absent("unsupported", DETAIL_LIMIT)
         );
+    }
+
+    #[test]
+    fn empty_unknown_and_mismatched_reasons_fail_closed() {
+        let channels = [sampler(0)];
+        let no_payloads = BTreeMap::new();
+        for note_count in [
+            json!({"status": "unavailable", "reason": ""}),
+            json!({"status": "unavailable", "reason": "UNKNOWN_REASON"}),
+            json!({"status": "unavailable", "reason": "PATTERN_NOTE_LAYOUT_UNVERIFIED"}),
+            json!({"status": "unsupported", "reason": ""}),
+            json!({"status": "unsupported", "reason": "UNKNOWN_REASON"}),
+            json!({"status": "unsupported", "reason": "PATTERN_NOTES_NOT_STORED"}),
+        ] {
+            let counts = extracted_counts(vec![item(json!(1), note_count.clone())]);
+            assert_eq!(
+                summary(true, 96, &counts, &no_payloads, &channels, false),
+                absent("unsupported", DETAIL_LIMIT),
+                "{note_count}"
+            );
+        }
+        for terminal in [
+            json!({"status": "unavailable", "reason": "", "coverage": COVERAGE}),
+            json!({"status": "unavailable", "reason": "UNKNOWN_REASON", "coverage": COVERAGE}),
+            json!({
+                "status": "unavailable",
+                "reason": "PATTERN_NOTE_BINDING_UNVERIFIED",
+                "coverage": COVERAGE,
+            }),
+            json!({"status": "unsupported", "reason": "", "coverage": COVERAGE}),
+            json!({"status": "unsupported", "reason": "UNKNOWN_REASON", "coverage": COVERAGE}),
+            json!({
+                "status": "unsupported",
+                "reason": "PATTERN_DATA_NOT_STORED",
+                "coverage": COVERAGE,
+            }),
+        ] {
+            assert_eq!(
+                summary(true, 96, &terminal, &no_payloads, &channels, false),
+                absent("unsupported", DETAIL_LIMIT),
+                "{terminal}"
+            );
+        }
     }
 
     #[test]
