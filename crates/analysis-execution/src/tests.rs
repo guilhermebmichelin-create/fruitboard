@@ -348,6 +348,18 @@ fn worker_denied_open_mismatched_metadata_and_changed_bytes_never_publish() {
 }
 
 #[test]
+fn parser_timestamp_conversion_rejects_pre_epoch_values_without_wrapping() {
+    for modified_at_ns in [-1, -1_000_000_000, i64::MIN] {
+        assert_eq!(
+            parser_modified_at_ms(modified_at_ns),
+            Err(AnalysisFailure::SourceUnavailable)
+        );
+    }
+    assert_eq!(parser_modified_at_ms(0), Ok(0));
+    assert_eq!(parser_modified_at_ms(1_000_999_999), Ok(1_000));
+}
+
+#[test]
 fn worker_rechecks_durable_authority_after_parse_without_holding_the_database_mutex() {
     for cancel in [false, true] {
         let directory = Directory::new();

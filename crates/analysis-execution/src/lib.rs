@@ -89,6 +89,11 @@ fn outcome(state: AnalysisState) -> ExecutionOutcome {
         _ => ExecutionOutcome::Failed,
     }
 }
+fn parser_modified_at_ms(modified_at_ns: i64) -> Result<u64, AnalysisFailure> {
+    u64::try_from(modified_at_ns)
+        .map(|nanoseconds| nanoseconds / 1_000_000)
+        .map_err(|_| AnalysisFailure::SourceUnavailable)
+}
 fn failure(
     database: &Mutex<Database>,
     lease: &AnalysisLease,
@@ -235,6 +240,7 @@ impl<P: ParserPort, A: SourceAuthority> AnalysisWorker<P, A> {
         {
             return Err(AnalysisFailure::SourceChanged);
         }
+        let modified_at_ms = parser_modified_at_ms(before.modified_at_ns)?;
         let transport = |error: SupervisorError| {
             if error == SupervisorError::Cancelled {
                 AnalysisFailure::Interrupted
@@ -268,7 +274,7 @@ impl<P: ParserPort, A: SourceAuthority> AnalysisWorker<P, A> {
             allowed_roots: vec![source.root().to_owned()],
             expected: ExpectedFingerprint {
                 size: before.byte_size,
-                modified_at_ms: (before.modified_at_ns / 1_000_000) as u64,
+                modified_at_ms,
             },
         };
         let reply = self
