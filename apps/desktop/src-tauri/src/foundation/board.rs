@@ -329,12 +329,16 @@ impl BoardService {
         Self { database, clock }
     }
 
+    fn now_ms(&self) -> Result<i64, AppError> {
+        bounded_now_ms(self.clock.now_millis())
+    }
+
     fn get_board(&self, filters: &BoardFilters) -> Result<BoardResponse, AppError> {
         let database = self.database.lock().map_err(|_| storage_failed())?;
         // The database mutex owns the read window, so a publication cannot
         // interleave with this snapshot. `generatedAt` is the snapshot instant,
         // not a claim that the filesystem still matches it.
-        let generated_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
+        let generated_at_ms = self.now_ms()?;
         let stages = database.list_workflow_stages().map_err(map_storage_error)?;
         let board = database
             .read_board_filtered(filters)
@@ -377,7 +381,7 @@ impl BoardService {
         database
             .get_board_entry(&project_file_id)
             .map_err(map_board_project_error)?;
-        let occurred_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
+        let occurred_at_ms = self.now_ms()?;
         database
             .set_project_stage(
                 &project_file_id,
@@ -405,7 +409,7 @@ impl BoardService {
         database
             .get_board_entry(&project_file_id)
             .map_err(map_board_project_error)?;
-        let occurred_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
+        let occurred_at_ms = self.now_ms()?;
         database
             .set_project_progress(
                 &project_file_id,
@@ -469,7 +473,7 @@ impl BoardService {
             validate_stage_id(replacement)?;
         }
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
-        let occurred_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
+        let occurred_at_ms = self.now_ms()?;
         database
             .delete_workflow_stage(
                 &stage_id,
@@ -488,7 +492,7 @@ impl BoardService {
     ) -> Result<ProjectDetailResponse, AppError> {
         validate_board_id(&project_file_id)?;
         let database = self.database.lock().map_err(|_| storage_failed())?;
-        let generated_at_ms = i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX);
+        let generated_at_ms = self.now_ms()?;
         // Board detail deliberately requires a live scan-root location; an
         // unknown project and a known detached project both report not_found.
         let current = database
@@ -702,7 +706,11 @@ fn utf16_len(value: &str) -> usize {
 }
 
 fn safe_now_ms(commands: &CommandRuntime) -> Result<i64, AppError> {
-    let now = i64::try_from(commands.now_millis()).map_err(|_| storage_failed())?;
+    bounded_now_ms(commands.now_millis())
+}
+
+fn bounded_now_ms(now_millis: u64) -> Result<i64, AppError> {
+    let now = i64::try_from(now_millis).map_err(|_| storage_failed())?;
     if now > MAX_SAFE_JSON_INTEGER {
         return Err(storage_failed());
     }
@@ -1020,11 +1028,15 @@ pub(crate) fn handle_set_project_archived(
         {
             return Err(invalid_request());
         }
-        let now_ms = i64::try_from(commands.now_millis()).map_err(|_| storage_failed())?;
-        board
-            .database
-            .lock()
-            .map_err(|_| storage_failed())?
+        let now_ms = safe_now_ms(commands)?;
+        let mut database = board.database.lock().map_err(|_| storage_failed())?;
+        // Detached files (all locations belong to a removed root) are not
+        // Board-visible; archive/unarchive must not mutate hidden state or
+        // bump the shared archive revision.
+        database
+            .get_board_entry(&request.project_file_id)
+            .map_err(map_project_detail_error)?;
+        database
             .set_project_archived(&request.project_file_id, request.archived, now_ms)
             .map_err(map_project_detail_error)?;
         Ok(ProjectArchiveResponse {
@@ -2560,6 +2572,21 @@ mod tests {
                 .unwrap(),
             before_fields
         );
+
+        let (commands, _) = runtime();
+        for archived in [true, false] {
+            let archive = serde_json::to_value(handle_set_project_archived(
+                &commands,
+                &board,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "archived": archived,
+                })),
+            ))
+            .unwrap();
+            assert_eq!(archive["error"]["code"], "not_found", "archived {archived}");
+        }
     }
 
     #[test]
@@ -2826,5 +2853,169 @@ mod tests {
             .unwrap();
         assert_eq!(saved.revision_number, 0);
         assert_eq!(saved.updated_at_ms, None);
+    }
+
+    #[test]
+    fn board_clocks_accept_the_exact_safe_integer_boundary_and_fail_closed_above_it() {
+        let directory = TestDirectory::new();
+        let clock = Arc::new(FakeClock::new(MAX_SAFE_JSON_INTEGER as u64));
+        let board = BoardService::new(
+            Arc::new(Mutex::new(
+                Database::open(directory.path()).expect("board test db"),
+            )),
+            clock.clone(),
+        );
+        let commands = CommandRuntime::new(
+            clock.clone(),
+            Arc::new(FakeIdGenerator::new(1)),
+            Arc::new(RecordingLogSink::default()),
+        );
+        let project_file_id = seed_scan(&board);
+
+        // Exact boundary is a legitimate timestamp for every board command.
+        let archive = serde_json::to_value(handle_set_project_archived(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "archived": true,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(archive["status"], "ok");
+        assert_eq!(archive["data"]["archived"], true);
+
+        let staged = serde_json::to_value(handle_set_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "stageId": "ws_sketch",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(staged["status"], "ok");
+        assert_eq!(staged["data"]["stageId"], "ws_sketch");
+
+        let progressed = serde_json::to_value(handle_set_board_progress(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "progressPercent": 40,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(progressed["status"], "ok");
+        assert_eq!(progressed["data"]["progressPercent"], 40);
+
+        let deleted = serde_json::to_value(handle_delete_board_stage(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "stageId": "ws_finished",
+                "replacementStageId": null,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(deleted["status"], "ok");
+        assert_eq!(deleted["data"]["stages"].as_array().unwrap().len(), 4);
+
+        // One past the JS-safe integer boundary and a saturated u64 clock must
+        // fail closed before writing, never pass i64::MAX or truncate.
+        for overflow in [9_007_199_254_740_992_u64, u64::MAX] {
+            clock.set(overflow);
+            let cases = [
+                serde_json::to_value(handle_set_project_archived(
+                    &commands,
+                    &board,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "projectFileId": project_file_id,
+                        "archived": false,
+                    })),
+                ))
+                .unwrap(),
+                serde_json::to_value(handle_set_board_stage(
+                    &commands,
+                    &board,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "projectFileId": project_file_id,
+                        "stageId": "ws_idea",
+                    })),
+                ))
+                .unwrap(),
+                serde_json::to_value(handle_set_board_progress(
+                    &commands,
+                    &board,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "projectFileId": project_file_id,
+                        "progressPercent": 80,
+                    })),
+                ))
+                .unwrap(),
+                serde_json::to_value(handle_delete_board_stage(
+                    &commands,
+                    &board,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "stageId": "ws_mix",
+                        "replacementStageId": null,
+                    })),
+                ))
+                .unwrap(),
+                serde_json::to_value(handle_get_board(
+                    &commands,
+                    &board,
+                    Some(json!({"schemaVersion": 1})),
+                ))
+                .unwrap(),
+                serde_json::to_value(handle_get_project_detail(
+                    &commands,
+                    &board,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "projectFileId": project_file_id,
+                    })),
+                ))
+                .unwrap(),
+            ];
+            for envelope in cases {
+                assert_eq!(envelope["status"], "error", "{overflow} {envelope}");
+                assert_eq!(envelope["error"]["code"], "internal", "{overflow}");
+            }
+        }
+
+        // Rejected commands left the boundary-stamped state untouched.
+        clock.set(1_234);
+        let detail = serde_json::to_value(handle_get_project_detail(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(detail["status"], "ok");
+        assert_eq!(detail["data"]["project"]["stageId"], "ws_sketch");
+        assert_eq!(detail["data"]["project"]["progressPercent"], 40);
+        assert_eq!(detail["data"]["stages"].as_array().unwrap().len(), 4);
+        let archived = serde_json::to_value(handle_get_board(
+            &commands,
+            &board,
+            Some(json!({
+                "schemaVersion": 1,
+                "filters": {"archiveScope": "archived"},
+            })),
+        ))
+        .unwrap();
+        assert_eq!(archived["data"]["totalProjects"], 1);
     }
 }
