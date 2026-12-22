@@ -167,8 +167,9 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
         }
     }
 
-    /// Process one batch of coalesced hints: fence each hint's generation,
-    /// resolve the durable root, and enqueue the deduplicated follow-up.
+    /// Process one batch of coalesced hints: resolve the currently mapped
+    /// durable root, fence each hint's generation, and enqueue the deduplicated
+    /// follow-up. An unmapped hint cannot advance the generation fence.
     ///
     /// Storage is the dedup authority: repeated triggers for the same root
     /// coalesce onto the one queued follow-up or the running attempt's
@@ -187,16 +188,16 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
     ) -> Result<FollowUpOutcome, StorageError> {
         let mut outcome = FollowUpOutcome::default();
         for &hint in hints {
-            if !self.fence(hint.root, hint.generation) {
-                outcome.stale_generation_dropped += 1;
-                self.stale_dropped += 1;
-                continue;
-            }
             let Some(storage_root_id) = self.mapping.storage_root_id(hint.root) else {
                 outcome.unknown_root_dropped += 1;
                 self.unknown_dropped += 1;
                 continue;
             };
+            if !self.fence(hint.root, hint.generation) {
+                outcome.stale_generation_dropped += 1;
+                self.stale_dropped += 1;
+                continue;
+            }
             match db.enqueue_scan(&storage_root_id, ScanKind::Periodic, clock.now_ms()) {
                 Ok(result) => {
                     let cause = match hint.kind {
@@ -233,14 +234,18 @@ impl<M: RootIdMapping> WatcherFollowUpAdapter<M> {
 
     /// Tell the adapter that the host started (or restarted) a live watch
     /// for `root` at `generation`. The host must call this when it installs
-    /// each watch — before processing any hint from it — so replayed hints
-    /// from a dead generation are dropped at bootstrap instead of being
-    /// adopted as the current one. Seeding the same generation again is
-    /// idempotent; a strictly newer generation promotes the fence like any
-    /// fresh watch. A stale seed — an older generation, or the ended
-    /// generation re-seeded after `watch_ended` — is ignored and never
-    /// regresses the fence.
+    /// each mapped root when it installs the watch — before processing any
+    /// hint from it — so replayed hints from a dead generation are dropped at
+    /// bootstrap instead of being adopted as the current one. An unmapped root
+    /// is ignored and cannot be pre-seeded before it later becomes configured.
+    /// Seeding the same generation again is idempotent; a strictly newer
+    /// generation promotes the fence like any fresh watch. A stale seed — an
+    /// older generation, or the ended generation re-seeded after
+    /// `watch_ended` — is ignored and never regresses the fence.
     pub fn watch_started(&mut self, root: RootId, generation: u64) {
+        if self.mapping.storage_root_id(root).is_none() {
+            return;
+        }
         // Seeding is monotonic: a stale seed (an older generation, or the
         // ended generation re-seeded after `watch_ended`) never regresses
         // the fence, so a replayed hint from a dead watch stays dropped.

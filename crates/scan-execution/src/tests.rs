@@ -2211,6 +2211,15 @@ impl RootIdMapping for FakeMapping {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+struct MutableFakeMapping(Rc<RefCell<BTreeMap<u64, String>>>);
+
+impl RootIdMapping for MutableFakeMapping {
+    fn storage_root_id(&self, root: RootId) -> Option<String> {
+        self.0.borrow().get(&root.0).cloned()
+    }
+}
+
 /// The host installs each watch with a seeded generation before processing
 /// hints, so the shared helper seeds the initial generation exactly like the
 /// host lifecycle.
@@ -3024,6 +3033,38 @@ fn stale_watch_started_seed_never_regresses_the_generation_fence() {
         .process_hints(&mut harness.db, &[hint(11)], &harness.clock)
         .expect("adapter");
     assert_eq!(revived.requests.len(), 1);
+}
+
+// A generation seed for an unmapped watcher root must not bless a delayed hint
+// if the same opaque watcher id is later mapped to a durable storage root.
+#[test]
+fn unmapped_watch_seed_cannot_authorize_a_later_replayed_hint() {
+    let mut harness = Harness::new("followup-unmapped-seed");
+    let watch_root = RootId(91);
+    let mapping = MutableFakeMapping::default();
+    let mut follow_ups = WatcherFollowUpAdapter::new(mapping.clone());
+
+    follow_ups.watch_started(watch_root, 5);
+    mapping
+        .0
+        .borrow_mut()
+        .insert(watch_root.0, harness.root_id.clone());
+
+    let outcome = follow_ups
+        .process_hints(
+            &mut harness.db,
+            &[WatchHint {
+                root: watch_root,
+                generation: 5,
+                kind: HintKind::ReconciliationRequested,
+            }],
+            &harness.clock,
+        )
+        .expect("adapter");
+
+    assert!(outcome.requests.is_empty());
+    assert_eq!(outcome.stale_generation_dropped, 1);
+    assert!(harness.root_jobs().is_empty());
 }
 
 // Counter honesty: when `process_hints` fails mid-batch, the cumulative
