@@ -1,5 +1,7 @@
 //! Safe operational explanation only; no job/lease IDs or raw parser text in IPC.
-use fruitboard_storage::{AnalysisState, Database, MetadataInput};
+use fruitboard_storage::{
+    AnalysisState, Database, MetadataInput, MetadataOutcome, MetadataSnapshotHeader,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -34,12 +36,26 @@ pub(super) fn read(db: &Database, input: &MetadataInput) -> Result<Summary, ()> 
         .as_deref()
         .map(|id| db.metadata_snapshot(id).map_err(|_| ())?.ok_or(()))
         .transpose()?;
-    let code = status.error_code.as_deref().or_else(|| {
-        snapshot
-            .as_ref()
-            .and_then(|s| s.header().parser_code.as_deref())
-    });
-    let state = match status.state {
+    summarize(
+        status.state,
+        status.attempt,
+        status.error_code.as_deref(),
+        snapshot.as_ref().map(|snapshot| snapshot.header()),
+    )
+}
+
+/// `current_analysis_status` fences the snapshot to the live source, but it
+/// cannot know every state/code relationship the renderer consumes. Reject
+/// contradictory stored state here instead of presenting success with an
+/// error reason, inventing an unsupported version, or exposing an impossible
+/// failure source.
+fn summarize(
+    state: AnalysisState,
+    attempt: i64,
+    error_code: Option<&str>,
+    snapshot: Option<&MetadataSnapshotHeader>,
+) -> Result<Summary, ()> {
+    let state_name = match state {
         AnalysisState::Queued => "queued",
         AnalysisState::Running => "running",
         AnalysisState::Complete => "complete",
@@ -48,32 +64,91 @@ pub(super) fn read(db: &Database, input: &MetadataInput) -> Result<Summary, ()> 
         AnalysisState::Cancelled => "cancelled",
         AnalysisState::Stale => "stale",
     };
-    let reason = code
-        .map(reason)
-        .or(if status.state == AnalysisState::Unsupported {
+    let attempts = Some(u8::try_from(attempt).map_err(|_| ())?);
+    let mut saved_version = None;
+    let reason = match state {
+        AnalysisState::Complete => {
+            let header = snapshot.ok_or(())?;
+            if !matches!(
+                header.outcome,
+                MetadataOutcome::Complete | MetadataOutcome::Partial
+            ) || error_code.is_some()
+                || header.parser_code.is_some()
+                || header.unsupported_saved_version.is_some()
+            {
+                return Err(());
+            }
+            None
+        }
+        AnalysisState::Unsupported => {
+            let header = snapshot.ok_or(())?;
+            if header.outcome != MetadataOutcome::Unsupported
+                || error_code.is_some()
+                || header.parser_code.is_some()
+            {
+                return Err(());
+            }
+            // Expose only the stored unsupported-version scalar, never raw
+            // parser payloads, and require it to exist for this terminal state.
+            let version = header.unsupported_saved_version.as_deref().ok_or(())?;
+            saved_version = Some(validated_saved_version(version)?);
             Some("unsupported_version")
-        } else {
+        }
+        AnalysisState::Failed => match snapshot {
+            Some(header) => {
+                if error_code.is_some()
+                    || !matches!(
+                        header.outcome,
+                        MetadataOutcome::Failed | MetadataOutcome::Rejected
+                    )
+                    || header.unsupported_saved_version.is_some()
+                {
+                    return Err(());
+                }
+                Some(reason(header.parser_code.as_deref().ok_or(())?))
+            }
+            None => {
+                let code = error_code.ok_or(())?;
+                if !matches!(
+                    code,
+                    "INTERRUPTED" | "SOURCE_UNAVAILABLE" | "PARSER_TRANSPORT" | "INVALID_REPLY"
+                ) {
+                    return Err(());
+                }
+                Some(reason(code))
+            }
+        },
+        AnalysisState::Running => {
+            if snapshot.is_some() || error_code.is_some() {
+                return Err(());
+            }
             None
-        });
-    // current_analysis_status already fences this snapshot to the current
-    // location/root revisions, fingerprint, adapter and terminal state. Expose
-    // only the stored unsupported-version scalar, never raw parser payloads.
-    let saved_version =
-        if status.state == AnalysisState::Unsupported && reason == Some("unsupported_version") {
-            snapshot
-                .as_ref()
-                .filter(|snapshot| {
-                    snapshot.header().outcome == fruitboard_storage::MetadataOutcome::Unsupported
-                })
-                .and_then(|snapshot| snapshot.header().unsupported_saved_version.as_deref())
-                .map(validated_saved_version)
-                .transpose()?
-        } else {
-            None
-        };
+        }
+        AnalysisState::Queued => {
+            if snapshot.is_some()
+                || error_code
+                    .is_some_and(|code| !matches!(code, "INTERRUPTED" | "PARSER_TRANSPORT"))
+            {
+                return Err(());
+            }
+            error_code.map(reason)
+        }
+        AnalysisState::Cancelled => {
+            if snapshot.is_some() || error_code != Some("CANCELLED") {
+                return Err(());
+            }
+            Some("cancelled")
+        }
+        AnalysisState::Stale => {
+            if snapshot.is_some() || !matches!(error_code, Some("INTERRUPTED" | "SOURCE_CHANGED")) {
+                return Err(());
+            }
+            error_code.map(reason)
+        }
+    };
     Ok(Summary {
-        state,
-        attempts: Some(u8::try_from(status.attempt).map_err(|_| ())?),
+        state: state_name,
+        attempts,
         reason,
         saved_version,
     })
@@ -147,6 +222,259 @@ fn reason(code: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn snapshot(
+        outcome: MetadataOutcome,
+        parser_code: Option<&str>,
+        unsupported: Option<&str>,
+    ) -> MetadataSnapshotHeader {
+        MetadataSnapshotHeader {
+            id: "snapshot".into(),
+            project_file_id: "file".into(),
+            input_root_id: "root".into(),
+            input_location_id: "location".into(),
+            input_root_revision: 1,
+            input_file_revision: 1,
+            input_location_revision: 1,
+            input_byte_size: 1,
+            input_modified_at_ns: 1,
+            input_content_sha256: None,
+            adapter_id: fruitboard_flp_parser::ADAPTER_ID.into(),
+            adapter_version: fruitboard_flp_parser::ADAPTER_VERSION.into(),
+            protocol_version: 1,
+            parser_schema_version: 1,
+            projection_version: 1,
+            outcome,
+            parser_code: parser_code.map(str::to_owned),
+            unsupported_saved_version: unsupported.map(str::to_owned),
+            parsed_at_ms: 1,
+        }
+    }
+
+    fn output(summary: Summary) -> serde_json::Value {
+        serde_json::to_value(summary).unwrap()
+    }
+
+    fn check(
+        state: AnalysisState,
+        attempt: i64,
+        error_code: Option<&str>,
+        snapshot: Option<&MetadataSnapshotHeader>,
+    ) -> Result<Summary, ()> {
+        summarize(state, attempt, error_code, snapshot)
+    }
+
+    #[test]
+    fn stored_operational_and_terminal_states_keep_their_summaries() {
+        assert_eq!(
+            output(check(AnalysisState::Queued, 0, None, None).unwrap()),
+            json!({"state":"queued","attempts":0,"reason":null})
+        );
+        assert_eq!(
+            output(check(AnalysisState::Queued, 1, Some("INTERRUPTED"), None).unwrap()),
+            json!({"state":"queued","attempts":1,"reason":"interrupted"})
+        );
+        assert_eq!(
+            output(check(AnalysisState::Queued, 1, Some("PARSER_TRANSPORT"), None).unwrap()),
+            json!({"state":"queued","attempts":1,"reason":"parser_unavailable"})
+        );
+        assert_eq!(
+            output(check(AnalysisState::Running, 1, None, None).unwrap()),
+            json!({"state":"running","attempts":1,"reason":null})
+        );
+        for outcome in [MetadataOutcome::Complete, MetadataOutcome::Partial] {
+            let header = snapshot(outcome, None, None);
+            assert_eq!(
+                output(check(AnalysisState::Complete, 1, None, Some(&header)).unwrap()),
+                json!({"state":"complete","attempts":1,"reason":null})
+            );
+        }
+        let unsupported = snapshot(MetadataOutcome::Unsupported, None, Some("99.1.0.5530"));
+        assert_eq!(
+            output(check(AnalysisState::Unsupported, 1, None, Some(&unsupported)).unwrap()),
+            json!({"state":"unsupported","attempts":1,"reason":"unsupported_version","savedVersion":"99.1.0.5530"})
+        );
+        for (code, expected) in [
+            ("INTERRUPTED", "interrupted"),
+            ("SOURCE_UNAVAILABLE", "source_unavailable"),
+            ("PARSER_TRANSPORT", "parser_unavailable"),
+            ("INVALID_REPLY", "invalid_result"),
+        ] {
+            assert_eq!(
+                output(check(AnalysisState::Failed, 1, Some(code), None).unwrap()),
+                json!({"state":"failed","attempts":1,"reason":expected}),
+                "{code}"
+            );
+        }
+        for (outcome, code, expected) in [
+            (MetadataOutcome::Failed, "INVALID_HEADER", "invalid_file"),
+            (
+                MetadataOutcome::Rejected,
+                "INVALID_PATH",
+                "source_unavailable",
+            ),
+        ] {
+            let header = snapshot(outcome, Some(code), None);
+            assert_eq!(
+                output(check(AnalysisState::Failed, 1, None, Some(&header)).unwrap()),
+                json!({"state":"failed","attempts":1,"reason":expected}),
+                "{code}"
+            );
+        }
+        assert_eq!(
+            output(check(AnalysisState::Cancelled, 1, Some("CANCELLED"), None).unwrap()),
+            json!({"state":"cancelled","attempts":1,"reason":"cancelled"})
+        );
+        for (code, expected) in [
+            ("INTERRUPTED", "interrupted"),
+            ("SOURCE_CHANGED", "source_changed"),
+        ] {
+            assert_eq!(
+                output(check(AnalysisState::Stale, 1, Some(code), None).unwrap()),
+                json!({"state":"stale","attempts":1,"reason":expected}),
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn contradictory_success_unsupported_and_active_states_fail_closed() {
+        let complete = snapshot(MetadataOutcome::Complete, None, None);
+        assert!(check(AnalysisState::Complete, 1, None, None).is_err());
+        for (outcome, parser_code, unsupported) in [
+            (MetadataOutcome::Unsupported, None, Some("99.1.0.5530")),
+            (MetadataOutcome::Failed, Some("INVALID_HEADER"), None),
+            (MetadataOutcome::Rejected, Some("INVALID_PATH"), None),
+        ] {
+            let header = snapshot(outcome, parser_code, unsupported);
+            assert!(
+                check(AnalysisState::Complete, 1, None, Some(&header)).is_err(),
+                "{outcome:?}"
+            );
+        }
+        assert!(
+            check(
+                AnalysisState::Complete,
+                1,
+                Some("PARSER_TRANSPORT"),
+                Some(&complete)
+            )
+            .is_err()
+        );
+        for header in [
+            snapshot(MetadataOutcome::Complete, Some("INVALID_HEADER"), None),
+            snapshot(MetadataOutcome::Partial, None, Some("99.1.0.5530")),
+        ] {
+            assert!(check(AnalysisState::Complete, 1, None, Some(&header)).is_err());
+        }
+
+        let unsupported = snapshot(MetadataOutcome::Unsupported, None, Some("99.1.0.5530"));
+        assert!(check(AnalysisState::Unsupported, 1, None, None).is_err());
+        assert!(
+            check(
+                AnalysisState::Unsupported,
+                1,
+                Some("UNSUPPORTED_SAVED_VERSION"),
+                Some(&unsupported)
+            )
+            .is_err()
+        );
+        for header in [
+            snapshot(MetadataOutcome::Complete, None, Some("99.1.0.5530")),
+            snapshot(
+                MetadataOutcome::Unsupported,
+                Some("INVALID_HEADER"),
+                Some("99.1.0.5530"),
+            ),
+            snapshot(MetadataOutcome::Unsupported, None, None),
+            snapshot(MetadataOutcome::Unsupported, None, Some("26.1.0")),
+            snapshot(
+                MetadataOutcome::Unsupported,
+                None,
+                Some("C:\\Private\\project.flp"),
+            ),
+        ] {
+            assert!(
+                check(AnalysisState::Unsupported, 1, None, Some(&header)).is_err(),
+                "{:?}",
+                header.unsupported_saved_version
+            );
+        }
+
+        for code in [Some("INTERRUPTED"), Some("CANCELLED")] {
+            assert!(check(AnalysisState::Running, 1, code, None).is_err());
+        }
+        for header in [&complete, &unsupported] {
+            assert!(check(AnalysisState::Running, 1, None, Some(header)).is_err());
+            assert!(check(AnalysisState::Queued, 1, None, Some(header)).is_err());
+            assert!(check(AnalysisState::Cancelled, 1, Some("CANCELLED"), Some(header)).is_err());
+            assert!(
+                check(
+                    AnalysisState::Stale,
+                    1,
+                    Some("SOURCE_CHANGED"),
+                    Some(header)
+                )
+                .is_err()
+            );
+        }
+        for code in [
+            Some("SOURCE_UNAVAILABLE"),
+            Some("CANCELLED"),
+            Some("UNKNOWN"),
+        ] {
+            assert!(check(AnalysisState::Queued, 1, code, None).is_err());
+        }
+        for code in [None, Some("PARSER_TRANSPORT"), Some("INTERRUPTED")] {
+            assert!(check(AnalysisState::Cancelled, 1, code, None).is_err());
+        }
+        for code in [None, Some("CANCELLED"), Some("PARSER_TRANSPORT")] {
+            assert!(check(AnalysisState::Stale, 1, code, None).is_err());
+        }
+    }
+
+    #[test]
+    fn contradictory_failure_sources_and_codes_fail_closed() {
+        let failed = snapshot(MetadataOutcome::Failed, Some("INVALID_HEADER"), None);
+        assert!(
+            check(
+                AnalysisState::Failed,
+                1,
+                Some("PARSER_TRANSPORT"),
+                Some(&failed)
+            )
+            .is_err()
+        );
+        for header in [
+            snapshot(MetadataOutcome::Failed, None, None),
+            snapshot(MetadataOutcome::Complete, None, None),
+            snapshot(MetadataOutcome::Unsupported, None, Some("99.1.0.5530")),
+            snapshot(
+                MetadataOutcome::Failed,
+                Some("INVALID_HEADER"),
+                Some("99.1.0.5530"),
+            ),
+        ] {
+            assert!(check(AnalysisState::Failed, 1, None, Some(&header)).is_err());
+        }
+        assert!(check(AnalysisState::Failed, 1, None, None).is_err());
+        for code in [
+            "CANCELLED",
+            "SOURCE_CHANGED",
+            "UNSUPPORTED_SAVED_VERSION",
+            "C:\\Private\\project.flp",
+            "",
+        ] {
+            assert!(
+                check(AnalysisState::Failed, 1, Some(code), None).is_err(),
+                "{code:?}"
+            );
+        }
+        assert!(check(AnalysisState::Failed, -1, Some("INVALID_REPLY"), None).is_err());
+        assert!(check(AnalysisState::Failed, 256, Some("INVALID_REPLY"), None).is_err());
+    }
+
     #[test]
     fn saved_versions_are_bounded_numeric_display_values_only() {
         assert_eq!(
