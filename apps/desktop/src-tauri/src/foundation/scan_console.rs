@@ -40,9 +40,9 @@
 use super::command::CommandRuntime;
 use super::errors::{AppError, DiagnosticCode, ErrorCode};
 use fruitboard_storage::{
-    Database, FilePresence, LibraryCursor, LibrarySnapshot, LibraryView, PublishedLocation,
-    SavedCompactFacts, ScanRoot, StorageError, note_search_fingerprint, parse_board_query,
-    valid_note_search,
+    BoardFilters, Database, FilePresence, LibraryCursor, LibrarySnapshot, LibraryView,
+    PublishedLocation, SavedCompactFacts, ScanRoot, StorageError, normalize_tag_name,
+    note_search_fingerprint, parse_board_query, valid_note_search,
 };
 #[cfg(feature = "scan-console")]
 use fruitboard_storage::{
@@ -1233,6 +1233,106 @@ fn parse_canonical_i64(value: &str) -> Result<i64, ()> {
     value.parse::<i64>().map_err(|_| ())
 }
 
+const MAX_LIBRARY_FILTER_QUERY_CHARS: usize = 512;
+const MAX_LIBRARY_FILTER_TERMS: usize = 32;
+const MAX_LIBRARY_FILTER_VALUES: usize = 64;
+const MAX_LIBRARY_FILTER_SEARCH_CHARS: usize = 160;
+const MAX_LIBRARY_TAG_UTF16: usize = 40;
+
+fn unsafe_filter_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
+}
+
+fn valid_filter_text(value: &str, max_chars: usize) -> bool {
+    value.chars().count() <= max_chars && !value.chars().any(unsafe_filter_character)
+}
+
+fn valid_filter_mode(mode: &str) -> bool {
+    matches!(mode, "" | "and" | "or")
+}
+
+fn utf16_len(value: &str) -> usize {
+    value.encode_utf16().count()
+}
+
+fn valid_library_tag(tag: &str) -> bool {
+    let Some(normalized) = normalize_tag_name(tag) else {
+        return false;
+    };
+    utf16_len(tag.trim()) <= MAX_LIBRARY_TAG_UTF16
+        && utf16_len(&normalized) <= MAX_LIBRARY_TAG_UTF16
+}
+
+fn validate_library_filters(filters: &BoardFilters) -> Result<(), AppError> {
+    if !valid_filter_text(&filters.search, MAX_LIBRARY_FILTER_SEARCH_CHARS)
+        || !valid_note_search(&filters.note_search)
+        || filters.note_search.chars().any(unsafe_filter_character)
+    {
+        return Err(invalid_request());
+    }
+    if !valid_filter_text(&filters.query, MAX_LIBRARY_FILTER_QUERY_CHARS) {
+        return Err(invalid_request());
+    }
+    let Some(terms) = parse_board_query(&filters.query) else {
+        return Err(invalid_request());
+    };
+    if terms.len() > MAX_LIBRARY_FILTER_TERMS {
+        return Err(invalid_request());
+    }
+    if filters
+        .presence
+        .as_deref()
+        .is_some_and(|value| !matches!(value, "present" | "missing"))
+        || filters
+            .stage_id
+            .as_deref()
+            .is_some_and(|id| !valid_opaque_id(id))
+        || filters
+            .rating
+            .is_some_and(|value| !(1..=5).contains(&value))
+        || filters
+            .priority
+            .as_deref()
+            .is_some_and(|value| !matches!(value, "none" | "low" | "medium" | "high"))
+        || filters
+            .disposition
+            .as_deref()
+            .is_some_and(|value| !matches!(value, "normal" | "abandoned" | "deprecated"))
+    {
+        return Err(invalid_request());
+    }
+    if !valid_filter_mode(&filters.tag_mode)
+        || !valid_filter_mode(&filters.album_mode)
+        || !valid_filter_mode(&filters.genre_mode)
+    {
+        return Err(invalid_request());
+    }
+    if filters.tags.len() > MAX_LIBRARY_FILTER_VALUES
+        || filters.tags.iter().any(|tag| !valid_library_tag(tag))
+    {
+        return Err(invalid_request());
+    }
+    for values in [&filters.albums, &filters.genres] {
+        if values.len() > MAX_LIBRARY_FILTER_VALUES
+            || values.iter().any(|value| {
+                let trimmed = value.trim();
+                trimmed.is_empty() || !valid_filter_text(trimmed, MAX_LIBRARY_FILTER_SEARCH_CHARS)
+            })
+        {
+            return Err(invalid_request());
+        }
+    }
+    Ok(())
+}
+
 /// Canonical `YYYY-MM-DD` shape accepted by the storage Library date filters.
 fn valid_library_date(value: &str) -> bool {
     value.len() == 10
@@ -1490,8 +1590,7 @@ pub(crate) fn handle_get_library_page(
         let request: GetLibraryPageRequest =
             decode_request(Some(bounded_json(request, MAX_LIBRARY_PAGE_REQUEST_BYTES)?))?;
         let malformed_view = !valid_opaque_id(&request.root_id)
-            || request.view.search.chars().count() > 160
-            || request.view.search.chars().any(char::is_control)
+            || !valid_filter_text(&request.view.search, MAX_LIBRARY_FILTER_SEARCH_CHARS)
             || request
                 .view
                 .created_from
@@ -1502,10 +1601,11 @@ pub(crate) fn handle_get_library_page(
                 .created_to
                 .as_deref()
                 .is_some_and(|date| !valid_library_date(date))
-            || request.view.filters.as_ref().is_some_and(|filters| {
-                !valid_note_search(&filters.note_search)
-                    || parse_board_query(&filters.query).is_none()
-            });
+            || request
+                .view
+                .filters
+                .as_ref()
+                .is_some_and(|filters| validate_library_filters(filters).is_err());
         if request.schema_version != super::COMMAND_SCHEMA_VERSION || malformed_view {
             return Err(invalid_request());
         }

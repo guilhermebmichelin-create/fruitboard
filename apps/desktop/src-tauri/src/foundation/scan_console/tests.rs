@@ -2767,6 +2767,117 @@ fn library_page_malformed_view_is_invalid_request_before_storage() {
 }
 
 #[test]
+fn library_page_rejects_invalid_or_unbounded_filters_before_storage() {
+    let harness = Harness::new("library-filter-boundaries");
+    let (runtime, logs) = test_runtime();
+    let request = |root_id: &str, view: Value| {
+        Some(json!({
+            "schemaVersion": 1,
+            "rootId": root_id,
+            "limit": 10,
+            "cursor": null,
+            "snapshotId": null,
+            "view": view,
+        }))
+    };
+    let valid = ok_data(handle_get_library_page(
+        &runtime,
+        &harness.service,
+        request(
+            &harness.root_id,
+            json!({
+                "search": "song",
+                "sort": "path",
+                "filters": {
+                    "search": "song",
+                    "noteSearch": "mix",
+                    "query": "priority:none",
+                    "presence": "present",
+                    "stageId": "ws_idea",
+                    "rating": 5,
+                    "priority": "high",
+                    "disposition": "normal",
+                    "tagMode": "or",
+                    "albumMode": "and",
+                    "genreMode": "and",
+                    "tags": ["Demo"],
+                    "albums": [],
+                    "genres": []
+                }
+            }),
+        ),
+    ));
+    assert!(valid["records"].as_array().expect("records").is_empty());
+
+    let invalid_filters = [
+        json!({"priority": "urgent"}),
+        json!({"presence": "maybe"}),
+        json!({"rating": 99}),
+        json!({"disposition": "done"}),
+        json!({"tagMode": "xor", "tags": ["Demo"]}),
+        json!({"albumMode": "xor"}),
+        json!({"genreMode": "xor"}),
+        json!({"tags": [""]}),
+        json!({"tags": ["😀".repeat(21)]}),
+        json!({"tags": (0..65).map(|index| format!("tag-{index}")).collect::<Vec<_>>()}),
+        json!({"albums": [""]}),
+        json!({"albums": (0..65).map(|index| format!("album-{index}")).collect::<Vec<_>>()}),
+        json!({"genres": (0..65).map(|index| format!("genre-{index}")).collect::<Vec<_>>()}),
+        json!({"stageId": "ws\nidea"}),
+        json!({"search": "x".repeat(161)}),
+        json!({"search": "private-filter-marker\n"}),
+        json!({"search": "private-filter-marker\u{2028}"}),
+        json!({"noteSearch": "private-filter-marker\u{2028}"}),
+        json!({"query": "x".repeat(513)}),
+        json!({"query": "name:a ".repeat(33)}),
+        json!({"query": "name:private-filter-marker\u{2028}"}),
+    ];
+    for filters in invalid_filters {
+        let view = json!({"search": "", "sort": "path", "filters": filters});
+        let response = serde_json::to_value(handle_get_library_page(
+            &runtime,
+            &harness.service,
+            request(&harness.root_id, view.clone()),
+        ))
+        .unwrap();
+        assert_eq!(response["status"], "error", "{view}");
+        assert_eq!(
+            response["error"]["code"], "invalid_request",
+            "malformed filters must fail as invalid_request: {view}"
+        );
+    }
+    for view in [
+        json!({"search": "private-filter-marker\u{2028}", "sort": "path"}),
+        json!({"search": "", "sort": "path", "filters": {"priority": "urgent"}}),
+    ] {
+        let response = handle_get_library_page(
+            &runtime,
+            &harness.service,
+            request("missing-root", view.clone()),
+        );
+        assert_eq!(
+            error_code(response),
+            "invalid_request",
+            "malformed view must not become unknown_root: {view}"
+        );
+    }
+    for root_id in ["missing root".to_owned(), "r".repeat(129)] {
+        let response = handle_get_library_page(
+            &runtime,
+            &harness.service,
+            request(&root_id, json!({"search": "", "sort": "path"})),
+        );
+        assert_eq!(
+            error_code(response),
+            "invalid_request",
+            "malformed root id must not reach root lookup"
+        );
+    }
+    let events = format!("{:?}", logs.events());
+    assert!(!events.contains("private-filter-marker"));
+}
+
+#[test]
 fn malformed_and_wrong_root_cursors_return_typed_invalid_cursor() {
     let harness = Harness::new("invalid-cursors");
     let (runtime, _) = test_runtime();
