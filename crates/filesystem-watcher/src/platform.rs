@@ -206,8 +206,12 @@ unsafe impl Send for StopBorrow {}
 struct WorkerParams {
     shared: Arc<Shared>,
     /// Private UTF-16 copy of the configured root path (with trailing NUL),
-    /// used only for presence re-checks. Never surfaced or logged.
+    /// used only for validity re-checks. Never surfaced or logged.
     root_path: Arc<[u16]>,
+    /// Identity of the directory named by the opened watch handle. Every
+    /// validity re-check compares the configured path's current identity to
+    /// this value so a renamed-and-replaced root cannot be followed silently.
+    root_identity: RootIdentity,
     buffer_bytes: usize,
     validity_poll: Duration,
     watch: WorkerHandle,
@@ -226,6 +230,7 @@ fn worker(params: WorkerParams) {
     let WorkerParams {
         shared,
         root_path,
+        root_identity,
         buffer_bytes,
         validity_poll,
         watch,
@@ -248,11 +253,23 @@ fn worker(params: WorkerParams) {
         reason: EndReason::Stopped,
     };
     let handles = [io_event.get(), stop_event];
+    let mut validity_deadline = Instant::now() + validity_poll;
 
     loop {
         if shared.stopping.load(Ordering::Acquire) {
             outcome.reason = EndReason::Stopped;
             break;
+        }
+        // A separate deadline keeps the root validity check bounded even
+        // while continuous notifications keep completing the pending read.
+        let now = Instant::now();
+        if now >= validity_deadline {
+            if let Err(code) = root_validity_code(&root_path, root_identity) {
+                shared.exit_os_code.store(code, Ordering::Release);
+                outcome.reason = EndReason::RootLost;
+                break;
+            }
+            validity_deadline = Instant::now() + validity_poll;
         }
         if !armed {
             // SAFETY: `watch` is a live directory handle opened with
@@ -294,9 +311,11 @@ fn worker(params: WorkerParams) {
         // SAFETY: both handles stay live for the whole worker lifetime. The
         // I/O event is worker-owned; the stop event is starter-owned and
         // outlives the join, so waiting on it here is always valid.
-        let wait = unsafe {
-            WaitForMultipleObjects(2, handles.as_ptr(), 0, validity_poll.as_millis() as u32)
-        };
+        let remaining = validity_deadline.saturating_duration_since(Instant::now());
+        let wait_ms = u32::try_from(remaining.as_millis())
+            .unwrap_or(u32::MAX)
+            .max(1);
+        let wait = unsafe { WaitForMultipleObjects(2, handles.as_ptr(), 0, wait_ms) };
         match wait {
             WAIT_OBJECT_0 => {
                 armed = false;
@@ -351,11 +370,8 @@ fn worker(params: WorkerParams) {
                 break;
             }
             WAIT_TIMEOUT => {
-                if let Err(code) = root_present_code(&root_path) {
-                    shared.exit_os_code.store(code, Ordering::Release);
-                    outcome.reason = EndReason::RootLost;
-                    break;
-                }
+                // The validity deadline is enforced at the top of the loop;
+                // iterating there also checks it after continuous activity.
             }
             _ => {
                 // SAFETY: immediate failure reporting; no parameters.
@@ -422,19 +438,60 @@ pub(crate) fn classify_start_failure(reason: Option<EndReason>, exit_os_code: u3
     }
 }
 
-fn root_present_code(root_path: &[u16]) -> Result<(), u32> {
-    // Any failure to observe the configured path (not found, access denied,
-    // network drop, pending delete) means the root is not verifiably present.
-    // That is the safe direction: the consumer reconciles instead of trusting
-    // a watch that cannot be validated. The OS code is returned so the
-    // worker can preserve it for start-failure classification.
-    // SAFETY: `root_path` is NUL-terminated and stays alive for the call.
-    if unsafe { GetFileAttributesW(root_path.as_ptr()) } != INVALID_FILE_ATTRIBUTES {
-        Ok(())
-    } else {
-        // SAFETY: immediate failure reporting; no parameters.
-        Err(unsafe { GetLastError() })
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct RootIdentity {
+    volume_serial: u32,
+    file_index_high: u32,
+    file_index_low: u32,
+}
+
+impl RootIdentity {
+    fn from_information(information: &BY_HANDLE_FILE_INFORMATION) -> Self {
+        Self {
+            volume_serial: information.dwVolumeSerialNumber,
+            file_index_high: information.nFileIndexHigh,
+            file_index_low: information.nFileIndexLow,
+        }
     }
+}
+
+/// Re-open the configured path without following a final reparse point and
+/// compare its current directory identity to the watched handle. Merely
+/// checking path existence would accept a renamed root replaced by a different
+/// directory at the same path while the old handle keeps following the move.
+fn root_validity_code(root_path: &[u16], expected: RootIdentity) -> Result<(), u32> {
+    // SAFETY: `root_path` is NUL-terminated and stays alive for the call; the
+    // handle is read-only and closed by `WorkerHandle` on every return path.
+    let probe = WorkerHandle(unsafe {
+        CreateFileW(
+            root_path.as_ptr(),
+            FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            std::ptr::null_mut(),
+        )
+    });
+    if probe.get().is_null() || probe.get() == INVALID_HANDLE_VALUE {
+        // SAFETY: immediate failure reporting; no parameters.
+        return Err(unsafe { GetLastError() });
+    }
+    // SAFETY: BY_HANDLE_FILE_INFORMATION is a POD output structure.
+    let mut information: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(probe.get(), &mut information) } == 0 {
+        // SAFETY: immediate failure reporting; no parameters.
+        return Err(unsafe { GetLastError() });
+    }
+    if information.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || information.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0
+    {
+        return Err(ERROR_DIRECTORY);
+    }
+    if RootIdentity::from_information(&information) != expected {
+        return Err(ERROR_FILE_NOT_FOUND);
+    }
+    Ok(())
 }
 
 fn check_root_attributes(attributes: u32) -> Result<(), StartError> {
@@ -447,7 +504,7 @@ fn check_root_attributes(attributes: u32) -> Result<(), StartError> {
     }
 }
 
-fn check_opened_root(watch: &WorkerHandle) -> Result<(), StartError> {
+fn check_opened_root(watch: &WorkerHandle) -> Result<RootIdentity, StartError> {
     // SAFETY: BY_HANDLE_FILE_INFORMATION is a POD output structure. The
     // live handle has FILE_READ_ATTRIBUTES access and stays owned throughout
     // this query; a failure is reported before any worker starts.
@@ -458,7 +515,8 @@ fn check_opened_root(watch: &WorkerHandle) -> Result<(), StartError> {
             os_code: unsafe { GetLastError() },
         });
     }
-    check_root_attributes(information.dwFileAttributes)
+    check_root_attributes(information.dwFileAttributes)?;
+    Ok(RootIdentity::from_information(&information))
 }
 
 /// One live handle-bound watch. Not `Sync`: drive it from one thread.
@@ -564,7 +622,7 @@ impl HandleBoundWatcher {
         // A root swapped to a reparse point after the path check is opened
         // as the reparse object itself and rejected here. `watch` closes via
         // RAII on every failure, before stop/I/O events or a worker exist.
-        check_opened_root(&watch)?;
+        let root_identity = check_opened_root(&watch)?;
         // SAFETY: unnamed manual-reset event; attributes unused.
         let stop = WorkerHandle(unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) });
         if stop.get().is_null() || stop.get() == INVALID_HANDLE_VALUE {
@@ -603,6 +661,7 @@ impl HandleBoundWatcher {
         let params = WorkerParams {
             shared: Arc::clone(&shared),
             root_path: Arc::from(wide.into_boxed_slice()),
+            root_identity,
             buffer_bytes,
             validity_poll,
             watch,
