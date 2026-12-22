@@ -159,7 +159,7 @@ fn refresh_commit_rejects_reserved_artifact_relative_path() {
 
 #[test]
 fn user_folder_input_guard_allows_short_name_while_stored_root_stays_strict() {
-    let short = "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp";
+    let short = "C:\\Synthetic\\RUNNER~1\\AppData\\Local\\Temp";
     assert!(validate_user_folder_input_path(short).is_ok());
     assert!(validate_device_local_root_path(short).is_err());
     assert!(validate_user_folder_input_path("\\\\server\\share\\plugins").is_err());
@@ -173,9 +173,10 @@ fn user_folder_add_accepts_8_3_short_name_and_stores_canonical_long_path() {
     let long = directory.path().to_path_buf();
     let short = windows_short_path(&long);
     let long_text = long.to_string_lossy().into_owned();
-    if short == long_text || !short.contains('~') {
-        return;
-    }
+    assert!(
+        short != long_text && short.contains('~'),
+        "Windows 8.3 short-name alias unavailable for {long_text}; got {short}"
+    );
 
     let mut database = Database::open(directory.path()).expect("database opens");
     let root = database
