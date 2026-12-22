@@ -439,7 +439,9 @@
   margin: 0;
   gap: 0.375rem;
 }
-:is(.board-card__task-add, .board-card__task-edit) .board-card__field > span {
+:is(.board-card__task-add, .board-card__task-edit)
+  .board-card__field
+  > span:first-child {
   color: var(--muted);
   font: var(--field-label);
   text-transform: uppercase;
@@ -457,18 +459,6 @@
 :is(.board-card__task-add, .board-card__task-edit) textarea {
   min-height: 4.5rem;
   resize: vertical;
-}
-input[type="date"] {
-  box-sizing: border-box;
-  min-inline-size: 0;
-  min-block-size: 0;
-  width: 100%;
-  height: var(--control-height);
-  text-align: left;
-}
-input[type="date"]::-webkit-date-and-time-value {
-  min-width: 0;
-  text-align: left;
 }
 .task-empty {
   margin: 0.875rem 0;

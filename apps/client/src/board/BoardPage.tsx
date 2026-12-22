@@ -1,5 +1,6 @@
 import { FavoriteField, FilterGroup, FilterTray } from "../app/FilterTray";
 import { Cover } from "../app/Cover";
+import { DateInput } from "../app/DateInput";
 import { useProjectArchive } from "./useProjectArchive";
 import {
   useEffect,
@@ -3780,9 +3781,8 @@ function JournalAddForm({
     >
       <label className="index-field" htmlFor={dateId}>
         <span>entry date</span>
-        <input
+        <DateInput
           id={dateId}
-          type="date"
           value={date}
           onChange={(event) => setDate(event.target.value)}
         />
@@ -3919,9 +3919,8 @@ function JournalEntryItem({
         >
           <label className="index-field" htmlFor={editDateId}>
             <span>entry date</span>
-            <input
+            <DateInput
               id={editDateId}
-              type="date"
               value={editDate}
               onChange={(event) => setEditDate(event.target.value)}
             />

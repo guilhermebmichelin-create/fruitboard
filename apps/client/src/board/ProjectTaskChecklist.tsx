@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DateInput } from "../app/DateInput";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import {
   PROJECT_TASK_NOTES_MAX_LENGTH,
@@ -464,9 +465,8 @@ export function ProjectTaskChecklist({
                           htmlFor={editDueId(task.id)}
                         >
                           <span>due date</span>
-                          <input
+                          <DateInput
                             id={editDueId(task.id)}
-                            type="date"
                             value={editDue}
                             onChange={(event) => setEditDue(event.target.value)}
                           />
@@ -534,10 +534,9 @@ export function ProjectTaskChecklist({
         </label>
         <label className="board-card__field" htmlFor={addDueId}>
           <span>due date (optional)</span>
-          <input
+          <DateInput
             id={addDueId}
             disabled={addDisabled}
-            type="date"
             value={addingDue}
             onChange={(event) => setAddingDue(event.target.value)}
           />

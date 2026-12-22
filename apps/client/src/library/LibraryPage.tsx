@@ -1,5 +1,6 @@
 import { FavoriteField, FilterGroup, FilterTray } from "../app/FilterTray";
 import { Cover } from "../app/Cover";
+import { DateInput } from "../app/DateInput";
 import {
   useCallback,
   useEffect,
@@ -1955,8 +1956,7 @@ function ConnectedLibraryPage({
                   )}
                   <label className="index-field">
                     <span>created from</span>
-                    <input
-                      type="date"
+                    <DateInput
                       value={view.createdFrom ?? ""}
                       onChange={(event) =>
                         changeView({
@@ -1968,8 +1968,7 @@ function ConnectedLibraryPage({
                   </label>
                   <label className="index-field">
                     <span>created to</span>
-                    <input
-                      type="date"
+                    <DateInput
                       value={view.createdTo ?? ""}
                       onChange={(event) =>
                         changeView({
