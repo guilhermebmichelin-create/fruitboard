@@ -32,6 +32,7 @@ where
 
 pub const MAX_EXPORT_ASSOCIATION_PAGE_SIZE: usize = 100;
 pub const MAX_EXPORT_ASSOCIATION_DECISIONS: usize = 100;
+pub const MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS: usize = 10_000;
 pub const MANUAL_ASSOCIATION_ALGORITHM_VERSION: &str = "manual-association-v1";
 pub const REPLACEMENT_RECONFIRMATION_ALGORITHM_VERSION: &str = "replacement-reconfirmation-v1";
 const MAX_CURSOR_BYTES: usize = 32;
@@ -915,12 +916,19 @@ fn append_decision_history(
     decided_at_ms: i64,
     provenance_json: &str,
 ) -> Result<()> {
-    let revision: i64 = transaction.query_row(
-        "SELECT COALESCE(MAX(revision), 0) + 1
+    let current_revision: i64 = transaction.query_row(
+        "SELECT COALESCE(MAX(revision), 0)
          FROM export_association_decision WHERE association_id = ?1",
         [association_id],
         |row| row.get(0),
     )?;
+    // A stored revision at the i64 ceiling must fail closed with Conflict in
+    // Rust: SQL `MAX(revision) + 1` at the ceiling surfaces only as a generic
+    // database error. The surrounding transaction rolls back either way, so
+    // the association row and its history stay unchanged.
+    let revision = current_revision
+        .checked_add(1)
+        .ok_or(StorageError::Conflict)?;
     if revision <= 0 || revision > i64::from(MAX_EXPORT_ASSOCIATION_DECISIONS as u32) {
         return Err(StorageError::Conflict);
     }
@@ -2225,7 +2233,7 @@ impl Database {
             .query_map(
                 params![
                     association_id,
-                    i64::try_from(MAX_EXPORT_ASSOCIATION_DECISIONS)
+                    i64::try_from(MAX_EXPORT_ASSOCIATION_DECISIONS + 1)
                         .map_err(|_| StorageError::InvalidSchema)?
                 ],
                 |row| {
@@ -2244,6 +2252,9 @@ impl Database {
                 },
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        if rows.len() > MAX_EXPORT_ASSOCIATION_DECISIONS {
+            return Err(StorageError::InvalidSchema);
+        }
         let mut records = Vec::with_capacity(rows.len());
         for (
             association_id,
@@ -2284,9 +2295,13 @@ impl Database {
                 .map(ExportAssociationOrigin::parse)
                 .transpose()?;
             let previous_score = previous_score
-                .map(|value| u8::try_from(value).map_err(|_| StorageError::InvalidSchema))
-                .transpose()?
-                .filter(|value| *value <= 100);
+                .map(|value| {
+                    u8::try_from(value)
+                        .ok()
+                        .filter(|score| *score <= 100)
+                        .ok_or(StorageError::InvalidSchema)
+                })
+                .transpose()?;
             if previous_algorithm_version
                 .as_deref()
                 .is_some_and(|value| !valid_algorithm_version(value))
@@ -2322,17 +2337,27 @@ impl Database {
             "SELECT id, state, manual_override_at_ms
              FROM export_association
              WHERE state IN ('confirmed', 'rejected')
-             ORDER BY id COLLATE BINARY",
+             ORDER BY id COLLATE BINARY
+             LIMIT ?1",
         )?;
         let rows = statement
-            .query_map([], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<i64>>(2)?,
-                ))
-            })?
+            .query_map(
+                [
+                    i64::try_from(MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS + 1)
+                        .map_err(|_| StorageError::InvalidSchema)?,
+                ],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<i64>>(2)?,
+                    ))
+                },
+            )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        if rows.len() > MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS {
+            return Err(StorageError::InvalidSchema);
+        }
         let mut projection = Vec::with_capacity(rows.len());
         for (decision_id, state, decided_at_ms) in rows {
             let state = ExportAssociationState::parse(&state)?;
@@ -2343,6 +2368,9 @@ impl Database {
                 return Err(StorageError::InvalidSchema);
             }
             let decided_at_ms = decided_at_ms.ok_or(StorageError::InvalidSchema)?;
+            if !valid_opaque_id(&decision_id) || decided_at_ms <= 0 {
+                return Err(StorageError::InvalidSchema);
+            }
             projection.push(ExportAssociationDecisionProjection {
                 decision_id,
                 state,
@@ -4352,5 +4380,204 @@ mod tests {
             ExportAssociationPlaybackGate::ConfirmedCurrent
         );
         assert_eq!(restored.manual_override_at_ms, Some(3_000));
+    }
+
+    fn seed_confirmed_suggestion() -> (TestDirectory, Database, ExportAssociationSummary) {
+        let (directory, mut database, root) = setup();
+        database
+            .apply_export_enumeration(
+                &root.id,
+                &[observation(r"Albums\Exports\Song.wav", "71", 2_000_000)],
+                1_000,
+            )
+            .unwrap();
+        database.recompute_export_associations(2_000).unwrap();
+        let item = database
+            .list_export_associations(10, None)
+            .unwrap()
+            .items
+            .remove(0);
+        (directory, database, item)
+    }
+
+    fn seed_projection_row(database: &Database, id: &str, decided_at_ms: i64) {
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON")
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "INSERT INTO export_association (id, project_file_id, exported_audio_id, state, score, algorithm_version, evidence_json, manual_override_at_ms, created_at_ms, updated_at_ms, origin) VALUES (?1, ?2, ?3, 'confirmed', 0, 'manual-association-v1', '{}', ?4, 1, 1, 'manual_association')",
+                params![id, format!("project-{id}"), format!("audio-{id}"), decided_at_ms],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = OFF; PRAGMA foreign_keys = ON")
+            .unwrap();
+    }
+
+    #[test]
+    fn decision_history_over_cap_fails_closed() {
+        let (_directory, mut database, item) = seed_confirmed_suggestion();
+        // Exactly at the per-association cap, history remains readable.
+        for step in 0..MAX_EXPORT_ASSOCIATION_DECISIONS {
+            let now_ms = 3_000 + i64::try_from(step).unwrap() * 1_000;
+            if step % 2 == 0 {
+                database
+                    .confirm_export_association(&item.id, &item.fingerprint, now_ms)
+                    .unwrap();
+            } else {
+                database
+                    .reject_export_association(&item.id, &item.fingerprint, now_ms)
+                    .unwrap();
+            }
+        }
+        assert_eq!(
+            database
+                .list_export_association_decisions(&item.id)
+                .unwrap()
+                .len(),
+            MAX_EXPORT_ASSOCIATION_DECISIONS
+        );
+        // One stored row beyond the cap must fail closed, not truncate silently.
+        database
+            .connection
+            .execute(
+                "INSERT INTO export_association_decision (association_id, revision, action, decided_at_ms, provenance_json) VALUES (?1, ?2, 'confirm', 999000, '{}')",
+                params![
+                    &item.id,
+                    i64::try_from(MAX_EXPORT_ASSOCIATION_DECISIONS + 1).unwrap()
+                ],
+            )
+            .unwrap();
+        assert!(matches!(
+            database.list_export_association_decisions(&item.id),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+
+    #[test]
+    fn decision_history_out_of_range_score_fails_closed() {
+        let (_directory, mut database, item) = seed_confirmed_suggestion();
+        database
+            .confirm_export_association(&item.id, &item.fingerprint, 3_000)
+            .unwrap();
+        assert!(
+            database
+                .list_export_association_decisions(&item.id)
+                .unwrap()[0]
+                .previous_score
+                .is_some()
+        );
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = ON")
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE export_association_decision SET previous_score = 101 WHERE association_id = ?1",
+                [&item.id],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute_batch("PRAGMA ignore_check_constraints = OFF")
+            .unwrap();
+        assert!(matches!(
+            database.list_export_association_decisions(&item.id),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+
+    #[test]
+    fn decision_revision_at_ceiling_fails_closed() {
+        let (_directory, mut database, item) = seed_confirmed_suggestion();
+        database
+            .connection
+            .execute(
+                "INSERT INTO export_association_decision (association_id, revision, action, previous_state, previous_origin, previous_score, previous_algorithm_version, previous_evidence_sha256, decided_at_ms, provenance_json) VALUES (?1, ?2, 'confirm', 'suggested', 'suggestion', 50, 'export-match-v1', ?3, 1000, '{}')",
+                params![&item.id, i64::MAX, "a".repeat(64)],
+            )
+            .unwrap();
+        let result = database.confirm_export_association(&item.id, &item.fingerprint, 3_000);
+        assert!(matches!(result, Err(StorageError::Conflict)), "{result:?}");
+        let page = database.list_export_associations(10, None).unwrap();
+        assert_eq!(page.items[0].state, ExportAssociationState::Suggested);
+        assert!(page.items[0].manual_provenance.is_none());
+    }
+
+    #[test]
+    fn decision_projection_over_cap_fails_closed() {
+        let (_directory, mut database, _root) = setup();
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = OFF")
+            .unwrap();
+        {
+            let transaction = database.connection.transaction().unwrap();
+            {
+                let mut insert = transaction
+                    .prepare(
+                        "INSERT INTO export_association (id, project_file_id, exported_audio_id, state, score, algorithm_version, evidence_json, manual_override_at_ms, created_at_ms, updated_at_ms, origin) VALUES (?1, ?2, ?3, 'confirmed', 0, 'manual-association-v1', '{}', 1000, 1, 1, 'manual_association')",
+                    )
+                    .unwrap();
+                for index in 0..=MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS {
+                    insert
+                        .execute(params![
+                            format!("decision-{index}"),
+                            format!("project-{index}"),
+                            format!("audio-{index}")
+                        ])
+                        .unwrap();
+                }
+            }
+            transaction.commit().unwrap();
+        }
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = ON")
+            .unwrap();
+        assert!(matches!(
+            database.list_export_association_decision_projection(),
+            Err(StorageError::InvalidSchema)
+        ));
+        database
+            .connection
+            .execute(
+                "DELETE FROM export_association WHERE id = ?1",
+                [format!(
+                    "decision-{MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS}"
+                )],
+            )
+            .unwrap();
+        assert_eq!(
+            database
+                .list_export_association_decision_projection()
+                .unwrap()
+                .len(),
+            MAX_EXPORT_ASSOCIATION_DECISION_PROJECTION_ROWS
+        );
+    }
+
+    #[test]
+    fn decision_projection_row_validation_fails_closed() {
+        let (_directory, database, _root) = setup();
+        seed_projection_row(&database, "bad id!", 1_000);
+        assert!(matches!(
+            database.list_export_association_decision_projection(),
+            Err(StorageError::InvalidSchema)
+        ));
+        database
+            .connection
+            .execute("DELETE FROM export_association WHERE id = 'bad id!'", [])
+            .unwrap();
+        seed_projection_row(&database, "decision-ok", 0);
+        assert!(matches!(
+            database.list_export_association_decision_projection(),
+            Err(StorageError::InvalidSchema)
+        ));
     }
 }
