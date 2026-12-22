@@ -286,11 +286,48 @@ fn validate_project_file(
     Ok(())
 }
 
+/// Accept only a local drive-absolute path with plain backslash components.
+/// UNC, device/verbatim prefixes, relative paths, alternate separators,
+/// parent/traversal components, and stream-like colons fail closed before any
+/// metadata or launch I/O.
+#[cfg(windows)]
+fn is_local_drive_path(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+
+    let text = path.to_string_lossy();
+    if text.contains('/') || text.contains('\0') {
+        return false;
+    }
+    let mut components = path.components();
+    if !matches!(
+        components.next(),
+        Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_))
+    ) {
+        return false;
+    }
+    if !matches!(components.next(), Some(Component::RootDir)) {
+        return false;
+    }
+    let mut has_normal = false;
+    for component in components {
+        let Component::Normal(part) = component else {
+            return false;
+        };
+        let part = part.to_string_lossy();
+        if part.is_empty() || part.contains(':') || part.ends_with(['.', ' ']) {
+            return false;
+        }
+        has_normal = true;
+    }
+    has_normal
+}
+
 #[cfg(windows)]
 fn windows_root() -> PathBuf {
     std::env::var_os("SystemRoot")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+        .filter(|path| is_local_drive_path(path))
         .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
 }
 
@@ -408,7 +445,7 @@ fn parse_open_command(template: &str) -> Option<PathBuf> {
         return None;
     }
     let path = Path::new(exe);
-    path.is_absolute().then(|| path.to_path_buf())
+    is_local_drive_path(path).then(|| path.to_path_buf())
 }
 
 /// Discover the FL Studio executable from the registered `.flp` association:
@@ -612,7 +649,7 @@ fn is_resident_fl_studio_executable(path: &Path) -> bool {
         name.to_string_lossy().eq_ignore_ascii_case("FL64.exe")
             || name.to_string_lossy().eq_ignore_ascii_case("FL.exe")
     });
-    if !path.is_absolute() || !is_expected_name {
+    if !is_local_drive_path(path) || !is_expected_name {
         return false;
     }
     for component in path.ancestors() {
@@ -689,7 +726,7 @@ fn registry_icon_path(value: &str) -> Option<PathBuf> {
     };
     let path = expand_registry_environment(path);
     let path = PathBuf::from(path);
-    path.is_absolute().then_some(path)
+    is_local_drive_path(&path).then_some(path)
 }
 
 #[cfg(windows)]
@@ -697,13 +734,21 @@ fn image_line_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     for name in ["ProgramFiles", "ProgramFiles(x86)", "ProgramData"] {
         if let Some(path) = std::env::var_os(name).filter(|path| !path.is_empty()) {
-            roots.push(PathBuf::from(path));
+            let path = PathBuf::from(path);
+            if is_local_drive_path(&path) {
+                roots.push(path);
+            }
         }
     }
     if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|path| !path.is_empty()) {
         let local = PathBuf::from(local);
-        roots.push(local.join("Programs"));
-        roots.push(local);
+        if is_local_drive_path(&local) {
+            let programs = local.join("Programs");
+            if is_local_drive_path(&programs) {
+                roots.push(programs);
+            }
+            roots.push(local);
+        }
     }
     roots.sort();
     roots.dedup();
@@ -1540,6 +1585,14 @@ mod tests {
                 r"C:\Program Files\Image-Line\FL Studio 2026\Data\System\icon.ico"
             ))
         );
+        for non_local in [
+            r"\\server\share\icon.ico,0",
+            r#""\\?\C:\Tools\icon.ico",0"#,
+            r#""C:\Tools\..\icon.ico",0"#,
+            r#""C:/Tools/icon.ico",0"#,
+        ] {
+            assert_eq!(registry_icon_path(non_local), None, "{non_local:?}");
+        }
 
         let quoted = parse_open_command(
             r#""C:\Program Files (x86)\Image-Line\FL Studio 2026\FL64.exe" "%1""#,
@@ -1561,6 +1614,12 @@ mod tests {
             r#"FL64.exe "%1""#,
             r#""C:\Tools\FL64.txt" "%1""#,
             r#""C:\Tools\FL64.exe" /dde"#,
+            r#""\\server\share\FL64.exe" "%1""#,
+            r#"\\server\share\FL64.exe %1"#,
+            r#""\\?\C:\Tools\FL64.exe" "%1""#,
+            r#""\\.\C:\Tools\FL64.exe" "%1""#,
+            r#""C:\Tools\..\FL64.exe" "%1""#,
+            r#""C:/Tools/FL64.exe" "%1""#,
         ] {
             assert_eq!(parse_open_command(invalid), None, "{invalid:?}");
         }
