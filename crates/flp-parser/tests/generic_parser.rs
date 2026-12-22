@@ -484,6 +484,126 @@ fn text_switches_to_utf16_at_11_5_on_constructed_bytes() {
 }
 
 #[test]
+fn empty_data_chunk_fails_for_missing_saved_version() {
+    let mut bytes = b"FLhd".to_vec();
+    bytes.extend_from_slice(&6_u32.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    bytes.extend_from_slice(&96_u16.to_le_bytes());
+    bytes.extend_from_slice(b"FLdt");
+    bytes.extend_from_slice(&0_u32.to_le_bytes());
+    assert_eq!(bytes.len(), 22);
+    let parsed = parse_bytes(&bytes);
+    assert_eq!(parsed["outcome"], "failed", "{parsed}");
+    assert_eq!(parsed["code"], "MISSING_SAVED_VERSION", "{parsed}");
+}
+
+#[test]
+fn malformed_saved_version_shapes_fail_typed() {
+    for version in [
+        "",
+        "11.5",
+        "26.1.0",
+        "26.1.0.5530.1",
+        "26..1",
+        "26.1.0.553x",
+    ] {
+        let parsed = parse_bytes(&stream(version, 0, &[]));
+        assert_eq!(parsed["outcome"], "failed", "{version}: {parsed}");
+        assert_eq!(
+            parsed["code"], "INVALID_SAVED_VERSION",
+            "{version}: {parsed}"
+        );
+    }
+    // Four numeric components remain syntactically valid even when a component
+    // overflows the era parser; the unknown era is warned, not guessed.
+    let future = parse_bytes(&stream("26.1.0.4294967296", 0, &[]));
+    assert_eq!(future["outcome"], "partial", "{future}");
+    assert_eq!(future["savedEra"], "UNKNOWN", "{future}");
+    assert!(has_code(&future, "UNKNOWN_SAVED_ERA"), "{future}");
+}
+
+#[test]
+fn unsupported_event_255_diagnostics_are_bounded() {
+    let mut events = Vec::new();
+    for _ in 0..1100 {
+        events.extend_from_slice(&[255, 0]);
+    }
+    let parsed = parse_bytes(&stream("26.1.0.5530", 0, &events));
+    assert_eq!(parsed["outcome"], "partial", "{parsed}");
+    let diagnostics = parsed["diagnostics"].as_array().unwrap();
+    assert!(!diagnostics.is_empty());
+    assert!(diagnostics.len() <= 1024);
+    assert!(
+        diagnostics
+            .iter()
+            .all(|entry| entry["code"] == "UNSUPPORTED_EVENT" && entry["eventId"] == 255)
+    );
+    assert_eq!(parsed["eventCount"], 1101);
+}
+
+#[test]
+fn poisoned_pattern_marker_and_section_boundaries_clear_stale_channel_context() {
+    let name = utf16("Original");
+    let mut baseline = vec![64, 0, 0, 21, 0, 203];
+    baseline.extend_from_slice(&varlen(name.len()));
+    baseline.extend_from_slice(&name);
+
+    let stale = utf16("Stale");
+    let mut stale_event = vec![203];
+    stale_event.extend_from_slice(&varlen(stale.len()));
+    stale_event.extend_from_slice(&stale);
+
+    for boundary in [
+        vec![65, 0, 0],  // invalid pattern ID on a soft unverified build
+        vec![98, 0, 0],  // channel section end
+        vec![99, 0, 0],  // arrangement section
+        vec![100, 0, 0], // section boundary
+        vec![233, 0],    // playlist payload
+        vec![236, 0],    // section boundary
+    ] {
+        let mut events = baseline.clone();
+        events.extend_from_slice(&boundary);
+        events.extend_from_slice(&stale_event);
+        let parsed = parse_bytes(&stream("26.1.1.5547", 1, &events));
+        assert_eq!(
+            parsed["channelNames"]["status"], "extracted",
+            "{boundary:?}: {parsed}"
+        );
+        assert_eq!(
+            parsed["channelNames"]["value"],
+            json!(["Original"]),
+            "{boundary:?}: {parsed}"
+        );
+    }
+}
+
+#[test]
+fn unicode_bidi_text_is_preserved_and_utf16_units_are_bounded() {
+    let bidi = "A\u{202E}🦀\nB";
+    let events = channel_events(0, 0, Some(bidi), Some("音.wav"));
+    let parsed = parse_bytes(&stream("26.1.0.5530", 1, &events));
+    assert_eq!(parsed["outcome"], "complete", "{parsed}");
+    assert_eq!(parsed["channelNames"]["value"], json!([bidi]));
+    assert_eq!(parsed["sampleReferences"]["value"], json!(["音.wav"]));
+
+    // 2047 astral characters are 4094 UTF-16 units; the terminating code unit
+    // leaves room for one BMP character under the 4095-unit ceiling.
+    let maximal = format!("{}x", "😀".repeat(2047));
+    let events = channel_events(0, 0, Some(&maximal), None);
+    let parsed = parse_bytes(&stream("26.1.0.5530", 1, &events));
+    assert_eq!(parsed["outcome"], "complete", "{parsed}");
+    assert_eq!(parsed["channelNames"]["value"], json!([maximal]));
+
+    // 2048 astral characters are 4096 UTF-16 units and exceed the text bound.
+    let oversized = "😀".repeat(2048);
+    let events = channel_events(0, 0, Some(&oversized), None);
+    let parsed = parse_bytes(&stream("26.1.0.5530", 1, &events));
+    assert_eq!(parsed["outcome"], "failed", "{parsed}");
+    assert_eq!(parsed["code"], "INVALID_CHANNEL_NAME", "{parsed}");
+}
+
+#[test]
 fn genuine_era_representatives_keep_verified_outputs() {
     // Event counts: the FL2024/FL2025 files contain no 172 and are
     // unchanged. FIX-FL2026-MIN drops from the former 1421 to 1419

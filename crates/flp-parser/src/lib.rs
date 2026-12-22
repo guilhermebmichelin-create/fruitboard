@@ -66,11 +66,21 @@ pub const MAX_DETAILED_NOTES_TOTAL: usize = 1024;
 pub const MAX_NOTE_SEQUENCE_BYTES: usize = 128 * 1024;
 pub const MAX_MIXER_INSERTS: usize = 512;
 pub const MAX_MIXER_INSERT_CANDIDATES: usize = 512;
+pub(crate) const MAX_DIAGNOSTICS: usize = 1024;
+
+fn valid_saved_version(version: &str) -> bool {
+    version.len() <= 32
+        && version.split('.').count() == 4
+        && version
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+}
 
 /// Record a fail-soft warning once per code. Warnings keep the outcome
 /// `partial`; they never carry file content beyond the fixed code.
 fn warn(diagnostics: &mut Vec<Value>, code: &'static str) {
-    if !diagnostics.iter().any(|entry| entry["code"] == code) {
+    if diagnostics.len() < MAX_DIAGNOSTICS && !diagnostics.iter().any(|entry| entry["code"] == code)
+    {
         diagnostics.push(json!({"code": code}));
     }
 }
@@ -400,6 +410,7 @@ fn unsupported_version(version: &str) -> Value {
         "channelCount":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "patternCount":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "patternNames":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
+        "patternNoteCounts":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "patternNoteSequences":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "automationCounts":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "automationDetails":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
@@ -623,6 +634,9 @@ fn parse_inner(
     if declared_len.checked_add(22) != Some(bytes.len()) {
         return failed("TRUNCATED_DATA_CHUNK");
     }
+    if declared_len == 0 {
+        return failed("MISSING_SAVED_VERSION");
+    }
 
     let mut cursor = 22usize;
     let mut version: Option<String> = None;
@@ -746,8 +760,11 @@ fn parse_inner(
         }
         if id == 64 {
             plugin_channel_scope = true;
+            current_pattern = None;
         } else if matches!(id, 65 | 98 | 99 | 100 | 233 | 236) {
             plugin_channel_scope = false;
+            current_channel = None;
+            current_pattern = None;
         }
         if id == 201 && profile_allows_field(promoted_profile, "pluginReferences") {
             if soft && !text_utf16 {
@@ -799,7 +816,6 @@ fn parse_inner(
             }
             64 => {
                 automation_rack_unverified |= playlist_payload.is_some();
-                current_pattern = None;
                 if channels.len() >= MAX_CHANNELS as usize {
                     return failed("CHANNEL_COUNT_LIMIT");
                 }
@@ -833,7 +849,6 @@ fn parse_inner(
                     if soft {
                         warn(&mut diagnostics, "INVALID_PATTERN_ID");
                         pattern_poison = Some(pattern_poison.unwrap_or("INVALID_PATTERN_ID"));
-                        current_pattern = None;
                     } else {
                         return failed("INVALID_PATTERN_ID");
                     }
@@ -841,19 +856,13 @@ fn parse_inner(
                     if soft {
                         warn(&mut diagnostics, "PATTERN_COUNT_LIMIT");
                         pattern_poison = Some(pattern_poison.unwrap_or("PATTERN_COUNT_LIMIT"));
-                        current_pattern = None;
                     } else {
                         return failed("PATTERN_COUNT_LIMIT");
                     }
                 } else {
                     pattern_ids.insert(id);
                     current_pattern = Some(id);
-                    current_channel = None;
                 }
-            }
-            98 => {
-                current_channel = None;
-                current_pattern = None;
             }
             // Approved F13 stores UTF-16 names after repeated event-65 IDs.
             // A channel/arrangement boundary ends that pattern context.
@@ -895,8 +904,6 @@ fn parse_inner(
                 } else {
                     playlist_payload = Some(data.to_vec());
                 }
-                current_pattern = None;
-                current_channel = None;
             }
             199 => {
                 if version.is_some() || data.len() < 2 || data.last() != Some(&0) {
@@ -905,10 +912,7 @@ fn parse_inner(
                 let Ok(s) = std::str::from_utf8(&data[..data.len() - 1]) else {
                     return failed("INVALID_SAVED_VERSION");
                 };
-                if s.len() > 32
-                    || s.is_empty()
-                    || !s.bytes().all(|c| c.is_ascii_digit() || c == b'.')
-                {
+                if !valid_saved_version(s) {
                     return failed("INVALID_SAVED_VERSION");
                 }
                 era = era::Era::from_version(s);
@@ -922,7 +926,7 @@ fn parse_inner(
                     };
                     soft = !build_verified;
                     pattern_layout = era == era::Era::Fl2026;
-                    if soft && promoted.is_none() {
+                    if soft && promoted.is_none() && diagnostics.len() < MAX_DIAGNOSTICS {
                         diagnostics.push(json!({
                             "code": if era.is_known() {
                                 "UNVERIFIED_SAVED_BUILD"
@@ -1045,7 +1049,9 @@ fn parse_inner(
                     return failed("INVALID_SAMPLE_REFERENCE");
                 }
             }
-            255 => diagnostics.push(json!({"code":"UNSUPPORTED_EVENT","eventId":255})),
+            255 if diagnostics.len() < MAX_DIAGNOSTICS => {
+                diagnostics.push(json!({"code":"UNSUPPORTED_EVENT","eventId":255}));
+            }
             // Generic walker: every other event id is skipped by its checked
             // length. Unknown/future events never abort the walk; observers
             // above may still learn from layout events they recognize.
@@ -1479,6 +1485,32 @@ fn test_directory(label: &str) -> std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::{ChannelType, channel_names_json};
+
+    #[test]
+    fn strict_unsupported_version_keeps_every_failed_field_and_marks_note_counts() {
+        let unsupported = super::unsupported_version("99.0.0.0");
+        let failed = super::failed("INVALID_HEADER");
+        let mut unsupported_keys = unsupported
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut failed_keys = failed
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        unsupported_keys.sort();
+        failed_keys.sort();
+        assert_eq!(unsupported_keys, failed_keys);
+        assert_eq!(unsupported["patternNoteCounts"]["status"], "unsupported");
+        assert_eq!(
+            unsupported["patternNoteCounts"]["reason"],
+            "UNSUPPORTED_SAVED_VERSION"
+        );
+    }
 
     #[test]
     fn same_size_same_mtime_change_during_parse_is_detected() {

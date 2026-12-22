@@ -58,11 +58,20 @@ impl Era {
     /// Map a saved-version string such as `26.1.1.5547` to its era.
     /// Non-numeric or empty components yield `Era::Unknown`.
     pub fn from_version(version: &str) -> Self {
-        let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
-        let Some(Some(major)) = parts.next() else {
+        let mut parts = version.split('.');
+        let Some(major) = parts.next().and_then(|part| part.parse::<u32>().ok()) else {
             return Self::Unknown;
         };
-        let minor = parts.next().flatten().unwrap_or(0);
+        let minor = match parts.next() {
+            Some(part) => match part.parse::<u32>() {
+                Ok(minor) => minor,
+                Err(_) => return Self::Unknown,
+            },
+            None => 0,
+        };
+        if parts.any(|part| part.parse::<u32>().is_err()) {
+            return Self::Unknown;
+        }
         match major {
             1..=5 => Self::Fl1To5,
             6..=8 => Self::Fl6To8,
@@ -212,6 +221,22 @@ mod tests {
             ("x.y.z", Era::Unknown),
         ] {
             assert_eq!(Era::from_version(version), era, "{version}");
+        }
+    }
+
+    #[test]
+    fn malformed_or_overflowing_components_do_not_inherit_a_known_era() {
+        for version in [
+            "26.",
+            "26..1",
+            "26.1.",
+            "26.x",
+            "11.x.0.0",
+            "11.4294967296.0.0",
+            "26.1.0.4294967296",
+            ".26.0.0.0",
+        ] {
+            assert_eq!(Era::from_version(version), Era::Unknown, "{version}");
         }
     }
 
