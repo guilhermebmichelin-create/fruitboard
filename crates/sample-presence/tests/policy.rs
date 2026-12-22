@@ -293,6 +293,25 @@ fn forbidden_syntax_never_reaches_a_candidate_operation() {
 }
 
 #[test]
+fn line_and_paragraph_separators_never_reach_a_candidate_operation() {
+    let rejected = [
+        "C:\\Projects\\x\u{2028}.wav",
+        "C:\\Projects\\x\u{2029}.wav",
+        "bad\u{2028}name\\Kick.wav",
+        "bad\u{2029}name\\..\\Kick.wav",
+    ];
+    for value in rejected {
+        let mut port = Port::default();
+        let report = run(&input(&[Some(value)]), &mut port).unwrap();
+        assert_eq!(
+            outcomes(&report),
+            vec![unchecked(UncheckedReason::UnsupportedPathSyntax)]
+        );
+        assert_eq!(candidate_calls(&port), 0);
+    }
+}
+
+#[test]
 fn relative_child_sibling_and_parent_candidates_use_the_project_parent() {
     let values = input_for(
         r"C:\Projects",
