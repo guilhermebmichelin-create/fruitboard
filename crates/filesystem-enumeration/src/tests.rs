@@ -3421,3 +3421,69 @@ fn enumeration_rejects_root_with_reserved_component() {
     assert!(!report.authoritative);
     assert!(sink.batches.is_empty());
 }
+
+#[test]
+fn windows_alias_entry_names_are_excluded_without_blocking_siblings() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(
+        ".",
+        vec![
+            file_entry("CON.flp"),
+            file_entry("good.flp"),
+            file_entry("COM1.flp"),
+            file_entry("trailing.flp."),
+            file_entry("clean.flp"),
+        ],
+    );
+    for (index, name) in [
+        "CON.flp",
+        "good.flp",
+        "COM1.flp",
+        "trailing.flp.",
+        "clean.flp",
+    ]
+    .iter()
+    .enumerate()
+    {
+        port.add_file(name, Ok(file_metadata(index as u128 + 1, 10)));
+    }
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Complete);
+    assert!(report.authoritative);
+    assert_eq!(report.observations_discovered, 2);
+    assert!(report.coverage_failures.is_empty());
+    assert!(!sink.discarded);
+    let names: Vec<_> = observations_of(&sink)
+        .iter()
+        .map(|observation| observation.display_path.as_str().to_owned())
+        .collect();
+    assert_eq!(names, vec!["good.flp", "clean.flp"]);
+    let exclusions: Vec<_> = report
+        .exclusions
+        .iter()
+        .map(|exclusion| {
+            (
+                exclusion.display_path.as_str(),
+                exclusion.reason,
+                exclusion.preceding_observations,
+            )
+        })
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("CON.flp", ExclusionReason::WindowsAlias, 0),
+            ("COM1.flp", ExclusionReason::WindowsAlias, 1),
+            ("trailing.flp.", ExclusionReason::WindowsAlias, 1),
+        ]
+    );
+}

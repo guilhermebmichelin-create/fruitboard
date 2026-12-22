@@ -213,8 +213,10 @@ update.
 
 ### Exclusions, coverage, and authority
 
-Reparse-point files (leaf entries) and unsupported non-file entries are
-`PolicyExclusion`s. They are not coverage failures and are never traversed.
+Reparse-point files (leaf entries), unsupported non-file entries, and entries
+whose names would alias a different Win32 object (reserved device stems,
+trailing dots/spaces, or dot segments) are `PolicyExclusion`s. They are not
+coverage failures and are never traversed or staged under an alias.
 A directory junction discovered at metadata time is deliberately NOT a policy
 exclusion; see "Replacement and reparse safety" — it is a `DirectoryChanged`
 coverage failure with a non-authoritative outcome. Non-FLP regular files are a
