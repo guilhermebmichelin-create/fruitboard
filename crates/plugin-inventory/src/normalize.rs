@@ -138,7 +138,9 @@ pub struct CanonicalClassUid(String);
 impl CanonicalClassUid {
     /// Parse a 32-hex-digit VST3 class UID, accepting optional surrounding
     /// braces and hyphens. No whitespace, case folding beyond canonical hex
-    /// digits, or prefix is accepted.
+    /// digits, or prefix is accepted. At most 32 digits are materialized while
+    /// scanning, so oversized malformed input cannot allocate in proportion to
+    /// its full length before failing the length check.
     pub fn parse(value: &str) -> Result<Self, ClassUidError> {
         if value.is_empty() {
             return Err(ClassUidError::Empty);
@@ -152,6 +154,7 @@ impl CanonicalClassUid {
             value
         };
         let mut hex = String::with_capacity(32);
+        let mut hex_digits = 0usize;
         for character in inner.chars() {
             if character == '-' {
                 continue;
@@ -159,9 +162,12 @@ impl CanonicalClassUid {
             if !character.is_ascii_hexdigit() {
                 return Err(ClassUidError::InvalidCharacter);
             }
-            hex.push(character.to_ascii_uppercase());
+            hex_digits += 1;
+            if hex_digits <= 32 {
+                hex.push(character.to_ascii_uppercase());
+            }
         }
-        if hex.len() != 32 {
+        if hex_digits != 32 {
             return Err(ClassUidError::WrongLength);
         }
         Ok(Self(format!("vst3:{hex}")))
