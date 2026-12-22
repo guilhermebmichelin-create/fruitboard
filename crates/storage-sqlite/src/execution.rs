@@ -70,6 +70,23 @@ pub(crate) const MAX_RETRY_CANDIDATE_PAGE_SIZE: usize = 64;
 pub(crate) const MAX_SCAN_HISTORY_ROWS: usize = 10_000;
 const MAX_OPAQUE_ID_BYTES: usize = 128;
 const MAX_ERROR_CODE_BYTES: usize = 64;
+const STORED_SCAN_ERROR_CODES: &[&str] = &[
+    "access_denied",
+    "cancellation_requested",
+    "cancelled",
+    "follow_up_requested",
+    "lease_expired",
+    "recovery",
+    "resource_limit",
+    "restart",
+    "retry_exhausted",
+    "root_invalidated",
+    "staging_rejected",
+    "unavailable",
+    "unsupported",
+    "worker_failed",
+    "worker_interrupted",
+];
 
 fn valid_stored_opaque(value: &str) -> bool {
     !value.is_empty() && value.len() <= MAX_OPAQUE_ID_BYTES && !value.contains('\0')
@@ -77,7 +94,10 @@ fn valid_stored_opaque(value: &str) -> bool {
 
 fn validate_optional_error_code(value: Option<&str>) -> Result<()> {
     if let Some(code) = value
-        && (code.is_empty() || code.len() > MAX_ERROR_CODE_BYTES || code.contains('\0'))
+        && (code.is_empty()
+            || code.len() > MAX_ERROR_CODE_BYTES
+            || code.contains('\0')
+            || !STORED_SCAN_ERROR_CODES.contains(&code))
     {
         return Err(StorageError::InvalidSchema);
     }

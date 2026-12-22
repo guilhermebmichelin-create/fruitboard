@@ -270,6 +270,63 @@ fn stored_job_and_run_rows_fail_closed_on_malformed_contracts() {
 }
 
 #[test]
+fn unrecognized_stored_error_codes_fail_closed_for_jobs_and_runs() {
+    let (_directory, database, root_id) = setup();
+    let unknown_code = "made_up_error_code";
+    database
+        .connection
+        .execute(
+            "INSERT INTO scan_job
+             (id, scan_root_id, kind, state, retry_chain_id, attempt, max_attempts,
+              not_before_ms, priority, follow_up_requested, cancellation_requested,
+              created_at_ms, updated_at_ms, last_error_code)
+             VALUES ('job-unknown-error', ?1, 'manual', 'failed', 'chain-unknown',
+                     1, 4, 0, 0, 0, 0, 1, 1, ?2)",
+            params![&root_id, unknown_code],
+        )
+        .expect("job with an unknown error code inserts under schema");
+    database
+        .connection
+        .execute(
+            "INSERT INTO scan_run
+             (id, scan_job_id, scan_root_id, generation, configuration_revision,
+              retry_chain_id, attempt, session_id, lease_token, state,
+              cancellation_requested, started_at_ms, finished_at_ms,
+              lease_expires_at_ms, outcome, error_code)
+             VALUES ('run-unknown-error', 'job-unknown-error', ?1, 0, 0,
+                     'chain-unknown', 1, 'session-unknown', 'token-unknown',
+                     'failed', 0, 1, 2, 100, 'failed', ?2)",
+            params![&root_id, unknown_code],
+        )
+        .expect("run with an unknown error code inserts under schema");
+
+    assert!(matches!(
+        database.scan_job("job-unknown-error"),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert!(matches!(
+        database.list_scan_jobs(),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert!(matches!(
+        database.scan_root_status(&root_id),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert!(matches!(
+        database.scan_run("run-unknown-error"),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert!(matches!(
+        database.latest_scan_run_for_job("job-unknown-error"),
+        Err(StorageError::InvalidSchema)
+    ));
+    assert!(matches!(
+        database.list_scan_runs(),
+        Err(StorageError::InvalidSchema)
+    ));
+}
+
+#[test]
 fn retry_candidate_page_rejects_unbounded_limits_and_malformed_cursors() {
     let (_directory, database, _root_id) = setup();
     for limit in [MAX_RETRY_CANDIDATE_PAGE_SIZE + 1, 1_000_000] {
