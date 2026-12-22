@@ -17,6 +17,12 @@ use fruitboard_storage::{Database, JournalEntry, JournalRevision, MAX_JOURNAL_BO
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 
+const MAX_OPAQUE_ID_BYTES: usize = 128;
+const MAX_SAFE_JSON_INTEGER: i64 = 9_007_199_254_740_991;
+/// Covers the largest valid request: a 20,000-character body conservatively
+/// JSON-escaped up to six bytes per character plus schema and identifiers.
+const MAX_REQUEST_BYTES: usize = MAX_JOURNAL_BODY_CHARS * 6 + 4096;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct GetJournalRequest {
@@ -144,30 +150,35 @@ impl JournalService {
     }
 
     fn now_ms(&self) -> i64 {
-        i64::try_from(self.clock.now_millis()).unwrap_or(i64::MAX)
+        i64::try_from(self.clock.now_millis())
+            .unwrap_or(MAX_SAFE_JSON_INTEGER)
+            .min(MAX_SAFE_JSON_INTEGER)
     }
 
     fn get_journal(&self, project_file_id: String) -> Result<JournalListResponse, AppError> {
-        if project_file_id.is_empty() || project_file_id.contains('\0') {
+        if !valid_opaque_id(&project_file_id) {
             return Err(invalid_request());
         }
         let database = self.database.lock().map_err(|_| storage_failed())?;
-        database
+        let list = database
             .list_journal_entries(&project_file_id)
-            .map(|list| JournalListResponse {
-                entries: list.entries.iter().map(to_journal_entry).collect(),
-                total_entries: list.total_entries,
-                truncated: list.truncated,
-                deleted_entries: list.deleted_entries.iter().map(to_journal_entry).collect(),
-                deleted_total_entries: list.deleted_total_entries,
-                deleted_truncated: list.deleted_truncated,
-            })
-            .map_err(|error| match error {
-                fruitboard_storage::StorageError::NotFound => {
-                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
-                }
-                other => map_storage_error(other),
-            })
+            .map_err(map_project_journal_error)?;
+        Ok(JournalListResponse {
+            entries: list
+                .entries
+                .iter()
+                .map(to_journal_entry)
+                .collect::<Result<Vec<_>, _>>()?,
+            total_entries: list.total_entries,
+            truncated: list.truncated,
+            deleted_entries: list
+                .deleted_entries
+                .iter()
+                .map(to_journal_entry)
+                .collect::<Result<Vec<_>, _>>()?,
+            deleted_total_entries: list.deleted_total_entries,
+            deleted_truncated: list.deleted_truncated,
+        })
     }
 
     fn create_entry(
@@ -176,24 +187,18 @@ impl JournalService {
         occurred_at_ms: i64,
         body: String,
     ) -> Result<JournalEntryResponse, AppError> {
-        if project_file_id.is_empty()
-            || project_file_id.contains('\0')
-            || occurred_at_ms < 0
+        if !valid_opaque_id(&project_file_id)
+            || !(0..=MAX_SAFE_JSON_INTEGER).contains(&occurred_at_ms)
             || !is_journal_body_valid(&body)
         {
             return Err(invalid_request());
         }
         let now_ms = self.now_ms();
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
-        database
+        let entry = database
             .create_journal_entry(&project_file_id, occurred_at_ms, &body, now_ms)
-            .map(|entry| to_journal_entry(&entry))
-            .map_err(|error| match error {
-                fruitboard_storage::StorageError::NotFound => {
-                    AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
-                }
-                other => map_storage_error(other),
-            })
+            .map_err(map_project_journal_error)?;
+        to_journal_entry(&entry)
     }
 
     fn update_entry(
@@ -202,54 +207,69 @@ impl JournalService {
         occurred_at_ms: i64,
         body: String,
     ) -> Result<JournalEntryResponse, AppError> {
-        if entry_id.is_empty()
-            || entry_id.contains('\0')
-            || occurred_at_ms < 0
+        if !valid_opaque_id(&entry_id)
+            || !(0..=MAX_SAFE_JSON_INTEGER).contains(&occurred_at_ms)
             || !is_journal_body_valid(&body)
         {
             return Err(invalid_request());
         }
         let now_ms = self.now_ms();
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
-        database
+        let current = database
+            .get_journal_entry(&entry_id)
+            .map_err(map_journal_error)?;
+        validate_journal_entry(&current)?;
+        let entry = database
             .update_journal_entry(&entry_id, occurred_at_ms, &body, now_ms)
-            .map(|entry| to_journal_entry(&entry))
-            .map_err(map_journal_error)
+            .map_err(map_journal_error)?;
+        to_journal_entry(&entry)
     }
 
     fn get_history(&self, entry_id: String) -> Result<JournalHistoryResponse, AppError> {
-        if entry_id.is_empty() || entry_id.contains('\0') {
+        if !valid_opaque_id(&entry_id) {
             return Err(invalid_request());
         }
         let database = self.database.lock().map_err(|_| storage_failed())?;
-        database
+        let history = database
             .journal_history(&entry_id)
-            .map(|history| JournalHistoryResponse {
-                entry: to_journal_entry(&history.entry),
-                revisions: history.revisions.iter().map(to_journal_revision).collect(),
-                total_revisions: history.total_revisions,
-                truncated: history.truncated,
-            })
-            .map_err(map_journal_error)
+            .map_err(map_journal_error)?;
+        Ok(JournalHistoryResponse {
+            entry: to_journal_entry(&history.entry)?,
+            revisions: history
+                .revisions
+                .iter()
+                .map(to_journal_revision)
+                .collect::<Result<Vec<_>, _>>()?,
+            total_revisions: history.total_revisions,
+            truncated: history.truncated,
+        })
     }
 
     fn delete_entry(&self, entry_id: String) -> Result<JournalEntryResponse, AppError> {
         reject_journal_id(&entry_id)?;
         let now_ms = self.now_ms();
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
-        database
+        let current = database
+            .get_journal_entry(&entry_id)
+            .map_err(map_journal_error)?;
+        validate_journal_entry(&current)?;
+        let entry = database
             .delete_journal_entry(&entry_id, now_ms)
-            .map(|entry| to_journal_entry(&entry))
-            .map_err(map_journal_error)
+            .map_err(map_journal_error)?;
+        to_journal_entry(&entry)
     }
 
     fn restore_entry(&self, entry_id: String) -> Result<JournalEntryResponse, AppError> {
         reject_journal_id(&entry_id)?;
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
-        database
+        let current = database
+            .get_journal_entry(&entry_id)
+            .map_err(map_journal_error)?;
+        validate_journal_entry(&current)?;
+        let entry = database
             .restore_journal_entry(&entry_id)
-            .map(|entry| to_journal_entry(&entry))
-            .map_err(map_journal_error)
+            .map_err(map_journal_error)?;
+        to_journal_entry(&entry)
     }
 
     fn purge_entry(&self, entry_id: String) -> Result<PurgeJournalEntryResponse, AppError> {
@@ -276,11 +296,50 @@ impl JournalService {
     }
 }
 
+/// Malformed IDs fail closed before any storage read or response echo: an
+/// empty, NUL-bearing, oversized, path-shaped, or control-bearing value can
+/// never name a journal entry, revision, or project file.
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_OPAQUE_ID_BYTES
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
 fn reject_journal_id(id: &str) -> Result<(), AppError> {
-    if id.is_empty() || id.contains('\0') {
+    if !valid_opaque_id(id) {
         return Err(invalid_request());
     }
     Ok(())
+}
+
+fn valid_safe_stamp(value: i64) -> bool {
+    (0..=MAX_SAFE_JSON_INTEGER).contains(&value)
+}
+
+/// Bound the decoded request before serde allocation. The ceiling covers the
+/// largest valid journal request (see `MAX_REQUEST_BYTES`).
+fn bounded_json(value: Option<serde_json::Value>) -> Result<serde_json::Value, AppError> {
+    let Some(value) = value else {
+        return Err(invalid_request());
+    };
+    let bytes = serde_json::to_vec(&value).map_err(|_| invalid_request())?;
+    if bytes.len() > MAX_REQUEST_BYTES {
+        return Err(invalid_request());
+    }
+    Ok(value)
+}
+
+/// Unknown project files keep `unknown_board_project`; every other journal
+/// storage failure uses the fixed journal diagnostics.
+fn map_project_journal_error(error: fruitboard_storage::StorageError) -> AppError {
+    match error {
+        fruitboard_storage::StorageError::NotFound => {
+            AppError::new(ErrorCode::NotFound, DiagnosticCode::UnknownBoardProject)
+        }
+        other => map_journal_error(other),
+    }
 }
 
 /// Fixed journal diagnostics: unknown entries stay `unknown_journal_entry`;
@@ -311,8 +370,28 @@ fn is_journal_body_valid(body: &str) -> bool {
         && !body.trim().is_empty()
 }
 
-fn to_journal_entry(entry: &JournalEntry) -> JournalEntryResponse {
-    JournalEntryResponse {
+/// Stored rows are re-validated on read so a tampered database or an older
+/// row outside the contract fails closed instead of being projected as a
+/// trustworthy journal response.
+fn validate_journal_entry(entry: &JournalEntry) -> Result<(), AppError> {
+    if !valid_opaque_id(&entry.id)
+        || !valid_opaque_id(&entry.project_file_id)
+        || !is_journal_body_valid(&entry.body)
+        || !valid_safe_stamp(entry.occurred_at_ms)
+        || !valid_safe_stamp(entry.created_at_ms)
+        || !valid_safe_stamp(entry.updated_at_ms)
+        || entry
+            .deleted_at_ms
+            .is_some_and(|stamp| !valid_safe_stamp(stamp))
+    {
+        return Err(storage_failed());
+    }
+    Ok(())
+}
+
+fn to_journal_entry(entry: &JournalEntry) -> Result<JournalEntryResponse, AppError> {
+    validate_journal_entry(entry)?;
+    Ok(JournalEntryResponse {
         id: entry.id.clone(),
         project_file_id: entry.project_file_id.clone(),
         occurred_at_ms: entry.occurred_at_ms,
@@ -320,18 +399,27 @@ fn to_journal_entry(entry: &JournalEntry) -> JournalEntryResponse {
         created_at_ms: entry.created_at_ms,
         updated_at_ms: entry.updated_at_ms,
         deleted_at_ms: entry.deleted_at_ms,
-    }
+    })
 }
 
-fn to_journal_revision(revision: &JournalRevision) -> JournalRevisionResponse {
-    JournalRevisionResponse {
+fn to_journal_revision(revision: &JournalRevision) -> Result<JournalRevisionResponse, AppError> {
+    if !valid_opaque_id(&revision.id)
+        || !valid_opaque_id(&revision.journal_entry_id)
+        || !(1..=MAX_SAFE_JSON_INTEGER).contains(&revision.revision_number)
+        || !is_journal_body_valid(&revision.body)
+        || !valid_safe_stamp(revision.occurred_at_ms)
+        || !valid_safe_stamp(revision.created_at_ms)
+    {
+        return Err(storage_failed());
+    }
+    Ok(JournalRevisionResponse {
         id: revision.id.clone(),
         journal_entry_id: revision.journal_entry_id.clone(),
         revision_number: revision.revision_number,
         body: revision.body.clone(),
         occurred_at_ms: revision.occurred_at_ms,
         created_at_ms: revision.created_at_ms,
-    }
+    })
 }
 
 pub(crate) fn handle_get_journal(
@@ -340,7 +428,7 @@ pub(crate) fn handle_get_journal(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<JournalListResponse> {
     commands.execute("get_journal", move || {
-        let request: GetJournalRequest = decode_request(request)?;
+        let request: GetJournalRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -354,7 +442,7 @@ pub(crate) fn handle_create_journal_entry(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<JournalEntryResponse> {
     commands.execute("create_journal_entry", move || {
-        let request: CreateJournalEntryRequest = decode_request(request)?;
+        let request: CreateJournalEntryRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -372,7 +460,7 @@ pub(crate) fn handle_update_journal_entry(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<JournalEntryResponse> {
     commands.execute("update_journal_entry", move || {
-        let request: UpdateJournalEntryRequest = decode_request(request)?;
+        let request: UpdateJournalEntryRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -386,7 +474,7 @@ pub(crate) fn handle_get_journal_history(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<JournalHistoryResponse> {
     commands.execute("get_journal_history", move || {
-        let request: GetJournalHistoryRequest = decode_request(request)?;
+        let request: GetJournalHistoryRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -400,7 +488,7 @@ pub(crate) fn handle_delete_journal_entry(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<JournalEntryResponse> {
     commands.execute("delete_journal_entry", move || {
-        let request: DeleteJournalEntryRequest = decode_request(request)?;
+        let request: DeleteJournalEntryRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -414,7 +502,7 @@ pub(crate) fn handle_restore_journal_entry(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<JournalEntryResponse> {
     commands.execute("restore_journal_entry", move || {
-        let request: RestoreJournalEntryRequest = decode_request(request)?;
+        let request: RestoreJournalEntryRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -428,7 +516,7 @@ pub(crate) fn handle_purge_journal_entry(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<PurgeJournalEntryResponse> {
     commands.execute("purge_journal_entry", move || {
-        let request: PurgeJournalEntryRequest = decode_request(request)?;
+        let request: PurgeJournalEntryRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -442,7 +530,7 @@ pub(crate) fn handle_remove_journal_revision(
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<RemoveJournalRevisionResponse> {
     commands.execute("remove_journal_revision", move || {
-        let request: RemoveJournalRevisionRequest = decode_request(request)?;
+        let request: RemoveJournalRevisionRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
@@ -1190,5 +1278,549 @@ mod tests {
                 .map(|diagnostic| diagnostic.as_str()),
             Some("request_schema_validation_failed")
         );
+    }
+
+    fn assert_error_code<T: serde::Serialize>(
+        envelope: CommandEnvelope<T>,
+        expected: &str,
+        context: &str,
+    ) {
+        let response = serde_json::to_value(envelope).unwrap();
+        assert_eq!(response["error"]["code"], expected, "{context}: {response}");
+    }
+
+    #[test]
+    fn journal_commands_reject_non_opaque_and_oversize_ids() {
+        let directory = TestDirectory::new();
+        let journal = test_service(&directory, 1_700_000_100_000);
+        let project_file_id = seed_scan(&journal);
+        let (commands, _) = runtime();
+        let created = serde_json::to_value(handle_create_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "occurredAtMs": 100,
+                "body": "Valid entry.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(created["status"], "ok");
+        let entry_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        let malformed_ids = [
+            "../escape".to_owned(),
+            "C:\\Private\\song.flp".to_owned(),
+            "bad\nid".to_owned(),
+            "bad\u{202e}id".to_owned(),
+            "x".repeat(129),
+        ];
+        for id in &malformed_ids {
+            let context = format!("malformed id {id:?}");
+            assert_error_code(
+                handle_get_journal(
+                    &commands,
+                    &journal,
+                    Some(json!({ "schemaVersion": 1, "projectFileId": id })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_create_journal_entry(
+                    &commands,
+                    &journal,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "projectFileId": id,
+                        "occurredAtMs": 100,
+                        "body": "Must not be stored.",
+                    })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_update_journal_entry(
+                    &commands,
+                    &journal,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "entryId": id,
+                        "occurredAtMs": 100,
+                        "body": "Must not be stored.",
+                    })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_get_journal_history(
+                    &commands,
+                    &journal,
+                    Some(json!({ "schemaVersion": 1, "entryId": id })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_delete_journal_entry(
+                    &commands,
+                    &journal,
+                    Some(json!({ "schemaVersion": 1, "entryId": id })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_restore_journal_entry(
+                    &commands,
+                    &journal,
+                    Some(json!({ "schemaVersion": 1, "entryId": id })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_purge_journal_entry(
+                    &commands,
+                    &journal,
+                    Some(json!({ "schemaVersion": 1, "entryId": id })),
+                ),
+                "invalid_request",
+                &context,
+            );
+            assert_error_code(
+                handle_remove_journal_revision(
+                    &commands,
+                    &journal,
+                    Some(json!({
+                        "schemaVersion": 1,
+                        "entryId": &entry_id,
+                        "revisionId": id,
+                    })),
+                ),
+                "invalid_request",
+                &context,
+            );
+        }
+
+        // Rejected creates never reach storage; the valid entry remains the
+        // only journal row.
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["totalEntries"], 1);
+        assert_eq!(listed["data"]["entries"][0]["body"], "Valid entry.");
+
+        // The maximum accepted opaque ID length reaches the storage lookup
+        // and is reported as missing rather than rejected at the boundary.
+        let max_length_id = "a".repeat(128);
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_get_journal(
+                &commands,
+                &journal,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": max_length_id,
+                })),
+            ),
+            "not_found",
+            "max-length project id",
+        );
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_get_journal_history(
+                &commands,
+                &journal,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "entryId": max_length_id,
+                })),
+            ),
+            "not_found",
+            "max-length entry id",
+        );
+    }
+
+    #[test]
+    fn journal_rejects_unsafe_json_integers_and_clamps_clock() {
+        const MAX_SAFE_STAMP: i64 = 9_007_199_254_740_991;
+        const UNSAFE_STAMP: i64 = MAX_SAFE_STAMP + 1;
+
+        let directory = TestDirectory::new();
+        let clock = Arc::new(FakeClock::new(1_700_000_100_000));
+        let journal = JournalService::new(
+            Arc::new(Mutex::new(
+                Database::open(directory.path()).expect("journal test db"),
+            )),
+            clock,
+        );
+        let project_file_id = seed_scan(&journal);
+        let (commands, _) = runtime();
+
+        assert_error_code(
+            handle_create_journal_entry(
+                &commands,
+                &journal,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                    "occurredAtMs": UNSAFE_STAMP,
+                    "body": "Unsafe pagination stamp.",
+                })),
+            ),
+            "invalid_request",
+            "unsafe occurred_at_ms create",
+        );
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["status"], "ok");
+        assert_eq!(listed["data"]["totalEntries"], 0);
+
+        let (commands, _) = runtime();
+        let created = serde_json::to_value(handle_create_journal_entry(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+                "occurredAtMs": MAX_SAFE_STAMP,
+                "body": "Boundary stamp.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(created["status"], "ok");
+        assert_eq!(created["data"]["occurredAtMs"], MAX_SAFE_STAMP);
+        let entry_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_update_journal_entry(
+                &commands,
+                &journal,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "entryId": entry_id,
+                    "occurredAtMs": UNSAFE_STAMP,
+                    "body": "Must not replace.",
+                })),
+            ),
+            "invalid_request",
+            "unsafe occurred_at_ms update",
+        );
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["totalEntries"], 1);
+        assert_eq!(listed["data"]["entries"][0]["body"], "Boundary stamp.");
+        assert_eq!(listed["data"]["entries"][0]["occurredAtMs"], MAX_SAFE_STAMP);
+
+        // A clock beyond i64::MAX saturating to i64::MAX would surface an
+        // unsafe JSON integer; clamp it to the safe Number ceiling instead.
+        let clamp_directory = TestDirectory::new();
+        let clamp_journal = JournalService::new(
+            Arc::new(Mutex::new(
+                Database::open(clamp_directory.path()).expect("journal test db"),
+            )),
+            Arc::new(FakeClock::new(u64::MAX)),
+        );
+        let clamp_project = seed_scan(&clamp_journal);
+        let (commands, _) = runtime();
+        let clamped = serde_json::to_value(handle_create_journal_entry(
+            &commands,
+            &clamp_journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": clamp_project,
+                "occurredAtMs": 100,
+                "body": "Clamped clock.",
+            })),
+        ))
+        .unwrap();
+        assert_eq!(clamped["status"], "ok");
+        assert_eq!(clamped["data"]["createdAtMs"], MAX_SAFE_STAMP);
+        assert_eq!(clamped["data"]["updatedAtMs"], MAX_SAFE_STAMP);
+        let clamped_id = clamped["data"]["id"].as_str().unwrap().to_owned();
+        let (commands, _) = runtime();
+        let deleted = serde_json::to_value(handle_delete_journal_entry(
+            &commands,
+            &clamp_journal,
+            Some(json!({ "schemaVersion": 1, "entryId": clamped_id })),
+        ))
+        .unwrap();
+        assert_eq!(deleted["status"], "ok");
+        assert_eq!(deleted["data"]["deletedAtMs"], MAX_SAFE_STAMP);
+    }
+
+    #[test]
+    fn journal_stored_rows_fail_closed_outside_the_contract() {
+        const MAX_SAFE_STAMP: i64 = 9_007_199_254_740_991;
+        const UNSAFE_STAMP: i64 = MAX_SAFE_STAMP + 1;
+
+        let directory = TestDirectory::new();
+        let journal = test_service(&directory, 10);
+        let project_file_id = seed_scan(&journal);
+
+        // A stored row with an unsafe creation stamp (legacy clock saturation
+        // or tampering) fails closed for both list and history reads.
+        let corrupt = {
+            let mut database = journal.database.lock().unwrap();
+            database
+                .create_journal_entry(&project_file_id, 100, "Unsafe stamp.", UNSAFE_STAMP)
+                .unwrap()
+        };
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_get_journal(
+                &commands,
+                &journal,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectFileId": project_file_id,
+                })),
+            ),
+            "internal",
+            "unsafe stored entry timestamp",
+        );
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_get_journal_history(
+                &commands,
+                &journal,
+                Some(json!({ "schemaVersion": 1, "entryId": &corrupt.id })),
+            ),
+            "internal",
+            "unsafe stored history timestamp",
+        );
+        // Mutating commands validate the stored row before writing so a
+        // rejected command leaves the corrupt row unchanged.
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_delete_journal_entry(
+                &commands,
+                &journal,
+                Some(json!({ "schemaVersion": 1, "entryId": &corrupt.id })),
+            ),
+            "internal",
+            "unsafe stored entry delete",
+        );
+        {
+            let database = journal.database.lock().unwrap();
+            let unchanged = database.get_journal_entry(&corrupt.id).unwrap();
+            assert_eq!(unchanged.deleted_at_ms, None);
+            assert_eq!(unchanged.body, "Unsafe stamp.");
+        }
+        {
+            let mut database = journal.database.lock().unwrap();
+            database.delete_journal_entry(&corrupt.id, 200).unwrap();
+            database.purge_journal_entry(&corrupt.id).unwrap();
+        }
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["status"], "ok");
+        assert_eq!(listed["data"]["totalEntries"], 0);
+
+        // An unsafe revision inside an otherwise safe entry fails the history
+        // read closed instead of projecting an unsafe timestamp to the client.
+        let entry = {
+            let mut database = journal.database.lock().unwrap();
+            database
+                .create_journal_entry(&project_file_id, 100, "Initial.", 200)
+                .unwrap()
+        };
+        {
+            let mut database = journal.database.lock().unwrap();
+            database
+                .update_journal_entry(&entry.id, 100, "Unsafe revision.", UNSAFE_STAMP)
+                .unwrap();
+            database
+                .update_journal_entry(&entry.id, 100, "Final.", 400)
+                .unwrap();
+        }
+        let (commands, _) = runtime();
+        let listed = serde_json::to_value(handle_get_journal(
+            &commands,
+            &journal,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": project_file_id,
+            })),
+        ))
+        .unwrap();
+        assert_eq!(listed["status"], "ok");
+        assert_eq!(listed["data"]["totalEntries"], 1);
+        assert_eq!(listed["data"]["entries"][0]["body"], "Final.");
+        let (commands, _) = runtime();
+        assert_error_code(
+            handle_get_journal_history(
+                &commands,
+                &journal,
+                Some(json!({ "schemaVersion": 1, "entryId": entry.id })),
+            ),
+            "internal",
+            "unsafe stored revision timestamp",
+        );
+    }
+
+    #[test]
+    fn journal_projections_reject_malformed_stored_rows() {
+        const MAX_SAFE_STAMP: i64 = 9_007_199_254_740_991;
+
+        let valid_entry = JournalEntry {
+            id: "entry-1".to_owned(),
+            project_file_id: "project-1".to_owned(),
+            occurred_at_ms: 100,
+            body: "Body.".to_owned(),
+            created_at_ms: 200,
+            updated_at_ms: 200,
+            deleted_at_ms: None,
+        };
+        assert!(to_journal_entry(&valid_entry).is_ok());
+        for malformed in [
+            JournalEntry {
+                id: "bad/id".to_owned(),
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                project_file_id: "bad\0id".to_owned(),
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                body: "   \n ".to_owned(),
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                body: "has\0nul".to_owned(),
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                body: "x".repeat(MAX_JOURNAL_BODY_CHARS + 1),
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                occurred_at_ms: -1,
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                created_at_ms: MAX_SAFE_STAMP + 1,
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                updated_at_ms: MAX_SAFE_STAMP + 1,
+                ..valid_entry.clone()
+            },
+            JournalEntry {
+                deleted_at_ms: Some(MAX_SAFE_STAMP + 1),
+                ..valid_entry.clone()
+            },
+        ] {
+            assert!(to_journal_entry(&malformed).is_err());
+        }
+
+        let valid_revision = JournalRevision {
+            id: "revision-1".to_owned(),
+            journal_entry_id: "entry-1".to_owned(),
+            revision_number: 1,
+            body: "Body.".to_owned(),
+            occurred_at_ms: 100,
+            created_at_ms: 200,
+        };
+        assert!(to_journal_revision(&valid_revision).is_ok());
+        for malformed in [
+            JournalRevision {
+                id: "bad/revision".to_owned(),
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                journal_entry_id: "entry\0id".to_owned(),
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                revision_number: 0,
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                revision_number: MAX_SAFE_STAMP + 1,
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                body: "   ".to_owned(),
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                body: "bad\0body".to_owned(),
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                occurred_at_ms: -1,
+                ..valid_revision.clone()
+            },
+            JournalRevision {
+                created_at_ms: MAX_SAFE_STAMP + 1,
+                ..valid_revision.clone()
+            },
+        ] {
+            assert!(to_journal_revision(&malformed).is_err());
+        }
+    }
+
+    #[test]
+    fn journal_request_bound_accepts_maximum_escaped_body() {
+        let directory = TestDirectory::new();
+        let journal = test_service(&directory, 1_700_000_100_000);
+        let project_file_id = seed_scan(&journal);
+        let body = "\u{1}".repeat(MAX_JOURNAL_BODY_CHARS);
+        let request = json!({
+            "schemaVersion": 1,
+            "projectFileId": project_file_id,
+            "occurredAtMs": 100,
+            "body": body,
+        });
+        let serialized_len = serde_json::to_vec(&request).unwrap().len();
+        assert!(serialized_len > 100_000);
+        assert!(serialized_len <= MAX_REQUEST_BYTES);
+
+        let (commands, _) = runtime();
+        let response = serde_json::to_value(handle_create_journal_entry(
+            &commands,
+            &journal,
+            Some(request),
+        ))
+        .unwrap();
+        assert_eq!(response["status"], "ok", "{response}");
+        assert_eq!(response["data"]["body"].as_str(), Some(body.as_str()));
     }
 }
