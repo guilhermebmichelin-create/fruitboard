@@ -1929,7 +1929,7 @@ mod tests {
                       last_seen_enumeration_id, last_seen_at_ms, retired_at_ms,
                       created_at_ms, updated_at_ms)
                      VALUES ('loc-1', 'audio-1', 'legacy-root', NULL,
-                             'exports\\bounce.wav', 'legacy-key', 10, 100,
+                             'exports\\bounce.wav', 'v1:i:exports/i:bounce.wav', 10, 100,
                              '7', '1', 1, 0, 'missing',
                              'export-enum-legacy', 1000, NULL, 1000, 2000)",
                     [],
