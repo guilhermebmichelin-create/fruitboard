@@ -387,6 +387,9 @@ impl Database {
         ordered_ids: &[String],
         now_ms: i64,
     ) -> Result<TaskList> {
+        if ordered_ids.len() > MAX_PROJECT_TASKS_PER_FILE as usize {
+            return Err(StorageError::Conflict);
+        }
         if now_ms < 0 {
             return Err(StorageError::Conflict);
         }
@@ -680,6 +683,11 @@ mod tests {
         let short = vec![ids[0].clone()];
         assert!(matches!(
             database.reorder_project_tasks(&project_file_id, &short, 21),
+            Err(StorageError::Conflict)
+        ));
+        let over_cap = vec![String::new(); MAX_PROJECT_TASKS_PER_FILE as usize + 1];
+        assert!(matches!(
+            database.reorder_project_tasks(&project_file_id, &over_cap, 21),
             Err(StorageError::Conflict)
         ));
         let listed = database.list_project_tasks(&project_file_id).unwrap();
