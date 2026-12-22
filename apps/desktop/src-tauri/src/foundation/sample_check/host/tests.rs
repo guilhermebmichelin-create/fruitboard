@@ -788,3 +788,64 @@ fn database_guard_is_released_before_native_qualification_and_superseded_project
     ready.recv_timeout(Duration::from_secs(2)).unwrap();
     assert_eq!(response(prepared).state, "stale");
 }
+#[test]
+fn admission_database_contention_is_busy_not_a_work_limit() {
+    let fixture = Fixture::new();
+    let database_guard = fixture.host().database.lock().unwrap();
+    let prepared = fixture.host().begin(fixture.request.clone(), 1000).unwrap();
+    drop(database_guard);
+    let result = response(prepared);
+    assert_eq!(result.state, "busy");
+    assert!(result.reason.is_none());
+    assert!(result.report.is_none());
+}
+#[test]
+#[cfg(windows)]
+fn transient_database_contention_does_not_discard_a_completed_report() {
+    let fixture = Fixture::new();
+    let request = fixture.request.clone();
+    let (checked, report_ready) = mpsc::channel();
+    let (release, wait) = mpsc::channel();
+    let prepared = fixture
+        .host()
+        .begin_with(
+            request.clone(),
+            1000,
+            move |capture, lease, authorization, now| {
+                let report = fruitboard_sample_presence::check(
+                    &capture.input,
+                    lease,
+                    &mut fruitboard_sample_presence::native::WindowsPort::new(authorization),
+                    now,
+                )?;
+                checked.send(()).unwrap();
+                wait.recv_timeout(Duration::from_secs(5)).unwrap();
+                Ok(report)
+            },
+        )
+        .unwrap();
+    let Prepared::Worker(ticket) = prepared else {
+        panic!("expected a sample check worker")
+    };
+    report_ready.recv_timeout(Duration::from_secs(2)).unwrap();
+    // Hold the database guard across the worker's channel send so the
+    // transport's post-report durable fence observes a transient try_lock miss.
+    let database_guard = fixture.host().database.lock().unwrap();
+    release.send(()).unwrap();
+    let retirement_deadline = Instant::now() + Duration::from_secs(2);
+    while !ticket.delivery.worker_done.load(Ordering::Acquire) {
+        assert!(Instant::now() < retirement_deadline);
+        std::thread::yield_now();
+    }
+    let (waiting, wait_started) = mpsc::channel();
+    let waiter = std::thread::spawn(move || {
+        waiting.send(()).unwrap();
+        ticket.wait()
+    });
+    wait_started.recv_timeout(Duration::from_secs(2)).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    drop(database_guard);
+    let result = waiter.join().unwrap();
+    assert_eq!(result.state, "complete");
+    assert!(result.report.is_some());
+}

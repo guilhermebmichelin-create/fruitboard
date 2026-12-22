@@ -2,8 +2,9 @@
 //! Timed-out/cancelled calls retain admission until their kernel work retires.
 use super::{AppError, Prepared, Request, Response};
 use fruitboard_sample_presence::{
-    AdmissionError, AuthorityFence, CapturedInput, Context, MonotonicClock, ObjectIdentity, Report,
-    RequestControl, RequestFailure, SourceFingerprint, UncheckedReason, WorkerGate, WorkerLease,
+    AdmissionError, AuthorityFence, CapturedInput, Context, DEADLINE_MS, MonotonicClock,
+    ObjectIdentity, Report, RequestControl, RequestFailure, SourceFingerprint, UncheckedReason,
+    WorkerGate, WorkerLease,
 };
 use fruitboard_storage::{Database, MetadataSource, StorageError};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +39,15 @@ struct Capture {
     source: MetadataSource,
     input: CapturedInput,
 }
+enum CaptureError {
+    Busy,
+    Request(RequestFailure),
+}
+impl From<RequestFailure> for CaptureError {
+    fn from(error: RequestFailure) -> Self {
+        Self::Request(error)
+    }
+}
 pub(crate) struct Ticket {
     host: Arc<Host>,
     request: Request,
@@ -56,11 +66,14 @@ impl Host {
             active: Mutex::new(None),
         })
     }
-    fn capture(&self, request: &Request) -> Result<Capture, RequestFailure> {
-        let db = self
-            .database
-            .try_lock()
-            .map_err(|_| RequestFailure::Unavailable(UncheckedReason::LimitReached))?;
+    fn capture(&self, request: &Request) -> Result<Capture, CaptureError> {
+        let db = match self.database.try_lock() {
+            Ok(db) => db,
+            Err(std::sync::TryLockError::WouldBlock) => return Err(CaptureError::Busy),
+            Err(std::sync::TryLockError::Poisoned(_)) => {
+                return Err(CaptureError::Request(RequestFailure::Stale));
+            }
+        };
         let input = db
             .capture_metadata_input(&request.root_id, &request.location_id)
             .map_err(|_| RequestFailure::Stale)?;
@@ -68,14 +81,14 @@ impl Host {
             || super::super::scan_console::unix_ns_to_rfc3339(input.modified_at_ns())
                 != request.expected_modified_at
         {
-            return Err(RequestFailure::Stale);
+            return Err(CaptureError::Request(RequestFailure::Stale));
         }
         let snapshot = db
             .current_metadata_snapshot(input.project_file_id())
             .map_err(|_| RequestFailure::Stale)?
             .ok_or(RequestFailure::Stale)?;
         if snapshot.header().id != request.snapshot_id {
-            return Err(RequestFailure::Stale);
+            return Err(CaptureError::Request(RequestFailure::Stale));
         }
         let source = db
             .capture_metadata_source(&input)
@@ -178,7 +191,12 @@ impl Host {
         };
         let capture = match self.capture(&request) {
             Ok(capture) => capture,
-            Err(error) => return Ok(Prepared::Immediate(failure(request, error))),
+            Err(CaptureError::Busy) => {
+                return Ok(Prepared::Immediate(Response::state(request, "busy")));
+            }
+            Err(CaptureError::Request(error)) => {
+                return Ok(Prepared::Immediate(failure(request, error)));
+            }
         };
         // Empty/old projections never start a worker or qualify any object.
         if !capture.input.has_saved_references() {
@@ -305,6 +323,7 @@ impl fruitboard_sample_presence::native::CurrentAuthorization for Authorization 
 }
 impl Ticket {
     pub(crate) fn wait(self) -> Response {
+        let mut received: Option<(Report, Instant)> = None;
         loop {
             if self.delivery.cancelled.load(Ordering::Acquire) {
                 return failure(self.request.clone(), RequestFailure::Cancelled);
@@ -317,32 +336,44 @@ impl Ticket {
                 }
             }
             match self.host.current(&self.source, &self.request.snapshot_id) {
-                Ok(Some(true) | None) => {}
+                Ok(Some(true)) => {
+                    if let Some((report, _)) = received.take() {
+                        // The library worker's successful publish retires its
+                        // control; correlate and recheck the durable fence at
+                        // transport return before releasing the report.
+                        if let Err(error) = report.to_json() {
+                            return failure(self.request.clone(), error);
+                        }
+                        return Response {
+                            request: self.request.clone(),
+                            state: "complete",
+                            reason: None,
+                            report: Some(report),
+                        };
+                    }
+                }
+                Ok(None) => {}
                 _ => {
                     self.control.invalidate();
                     return failure(self.request.clone(), RequestFailure::Stale);
                 }
+            }
+            if let Some((_, deadline)) = received.as_ref() {
+                // A concurrent short database read is not evidence of a stale
+                // snapshot. Retain the completed report and retry durable
+                // confirmation within one bounded operation deadline.
+                if Instant::now() >= *deadline {
+                    return failure(self.request.clone(), RequestFailure::Deadline);
+                }
+                std::thread::park_timeout(Duration::from_millis(1));
+                continue;
             }
             match self.receiver.recv_timeout(Duration::from_millis(10)) {
                 Ok(Ok(report)) => {
                     if self.delivery.cancelled.load(Ordering::Acquire) {
                         return failure(self.request.clone(), RequestFailure::Cancelled);
                     }
-                    // The library worker's successful publish retires its control;
-                    // correlate and recheck the durable fence at transport return.
-                    if self.host.current(&self.source, &self.request.snapshot_id) != Ok(Some(true))
-                    {
-                        return failure(self.request.clone(), RequestFailure::Stale);
-                    }
-                    if report.to_json().is_err() {
-                        return failure(self.request.clone(), RequestFailure::InvalidInput);
-                    }
-                    return Response {
-                        request: self.request.clone(),
-                        state: "complete",
-                        reason: None,
-                        report: Some(report),
-                    };
+                    received = Some((report, Instant::now() + Duration::from_millis(DEADLINE_MS)));
                 }
                 Ok(Err(error)) => return failure(self.request.clone(), error),
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
