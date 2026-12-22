@@ -1,5 +1,5 @@
 //! Typed counts and fixed states only; no raw note data or automatic projection.
-use super::{SavedPatterns, ValidationError};
+use super::{PatternSupport, SavedPatterns, ValidationError};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +70,7 @@ pub fn validate_stored_pattern_note_counts(
         }
         return Ok(PatternNoteCounts::NotAdvertised);
     }
-    validate(
+    let counts = validate(
         value,
         Some((
             crate::MAX_NOTE_RECORDS_PER_PATTERN as u64,
@@ -78,7 +78,28 @@ pub fn validate_stored_pattern_note_counts(
         )),
         build,
         patterns,
-    )
+    )?;
+    match &counts {
+        PatternNoteCounts::Unsupported(PatternNoteReason::UnverifiedBuild)
+            if !matches!(
+                patterns,
+                SavedPatterns::Unsupported(PatternSupport::UnverifiedBuild)
+            ) =>
+        {
+            return Err(ValidationError::InvalidReply);
+        }
+        PatternNoteCounts::Unsupported(
+            PatternNoteReason::BindingUnverified | PatternNoteReason::LimitExceeded,
+        ) if !matches!(
+            patterns,
+            SavedPatterns::Entries(_) | SavedPatterns::Unavailable
+        ) =>
+        {
+            return Err(ValidationError::InvalidReply);
+        }
+        _ => {}
+    }
+    Ok(counts)
 }
 pub(super) fn validate(
     value: &Value,
