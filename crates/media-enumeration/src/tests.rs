@@ -1169,6 +1169,73 @@ fn exclusion_labels_replace_bidi_format_characters_with_safe_text() {
 }
 
 #[test]
+fn unicode_line_and_paragraph_separators_fail_closed_and_are_sanitized() {
+    for separator in ['\u{2028}', '\u{2029}'] {
+        let supported = format!("loop{separator}.wav");
+        let unsupported = format!("song{separator}.OGG");
+        assert_eq!(
+            validate_relative_locator(&supported),
+            Err(LocatorError::ControlOrBidi),
+            "locator accepted {separator:?}"
+        );
+        assert_eq!(
+            ExportLocator::parse(&supported).err(),
+            Some(LocatorError::ControlOrBidi)
+        );
+        assert_eq!(
+            validate_display_filename(&supported),
+            Err(LocatorError::ControlOrBidi),
+            "display filename accepted {separator:?}"
+        );
+        assert_eq!(
+            validate_display_filename(&unsupported),
+            Err(LocatorError::ControlOrBidi)
+        );
+    }
+
+    let line_audio = "loop\u{2028}.wav";
+    let paragraph_unsupported = "song\u{2029}.OGG";
+    let mut port = FakePort::new();
+    port.add_directory(
+        ".",
+        vec![
+            entry(line_audio),
+            entry(paragraph_unsupported),
+            entry("clean.wav"),
+        ],
+    );
+    port.add_file_in(".", line_audio, Ok(file_metadata(1, 10)));
+    port.add_file_in(".", paragraph_unsupported, Ok(file_metadata(2, 10)));
+    port.add_file_in(".", "clean.wav", Ok(file_metadata(3, 10)));
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.display_filename())
+        .collect();
+    assert_eq!(candidates, vec!["clean.wav"]);
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("loop\u{fffd}.wav", ExportExclusionReason::InvalidLocator),
+            ("song\u{fffd}.OGG", ExportExclusionReason::UnsupportedFormat),
+        ]
+    );
+}
+
+#[test]
 fn zero_link_count_is_reported_as_unreported_ambiguous_metadata() {
     let mut port = FakePort::new();
     port.add_directory(".", vec![entry("zero.wav")]);

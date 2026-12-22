@@ -62,7 +62,7 @@ impl ExportLocator {
 /// Rejects absolute, UNC, extended-device (`\\?\`), drive, URL, alternate
 /// stream, dot/parent, empty-component, wildcard, reserved-device-name,
 /// trailing-dot/space, short-name (`~`), placeholder (`%` / leading `$`),
-/// control/bidi, over-depth, and over-size forms. Only ordinary `.wav`,
+/// control/bidi/separator, over-depth, and over-size forms. Only ordinary `.wav`,
 /// `.mp3`, and `.flac` final components are accepted.
 pub fn validate_relative_locator(value: &str) -> Result<AudioExportFormat, LocatorError> {
     if value.is_empty() {
@@ -142,8 +142,9 @@ fn validate_component(component: &str) -> Result<(), LocatorError> {
 ///
 /// Display filenames are approved UI labels, bounded as UTF-16 and UTF-8 text;
 /// they never become a filesystem path or HTML. Unicode letters and symbols
-/// stay literal; control/bidi characters and path separators are rejected so a
-/// label cannot reorder surrounding UI or smuggle a multi-component path.
+/// stay literal; control/bidi/separator characters and path separators are
+/// rejected so a label cannot reorder surrounding UI, introduce hidden line
+/// breaks, or smuggle a multi-component path.
 pub fn validate_display_filename(value: &str) -> Result<(), LocatorError> {
     if value.is_empty() {
         return Err(LocatorError::Empty);
@@ -167,7 +168,7 @@ pub(crate) fn unsafe_control(character: char) -> bool {
             character,
             '\u{061c}'
                 | '\u{200b}'..='\u{200f}'
-                | '\u{202a}'..='\u{202e}'
+                | '\u{2028}'..='\u{202e}'
                 | '\u{2060}'..='\u{206f}'
                 | '\u{feff}'
         )
