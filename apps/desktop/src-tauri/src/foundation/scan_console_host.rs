@@ -832,7 +832,7 @@ impl ScanConsoleHost {
             files_observed_from_execution(&execution, progress.observations_discovered());
         let directories_visited = directories_visited_from_execution(&execution);
         let total_files = total_files_from_execution(&execution, files_observed);
-        let error = error_from_execution(&execution);
+        let error = error_for_terminal_state(error_from_execution(&execution), state);
         self.clear_cancellation(&pending.job_id);
         self.record_counters(
             &pending.root_id,
@@ -1058,12 +1058,31 @@ fn error_from_execution(execution: &ScanExecution) -> Option<ErrorCode> {
             Some(Outcome::ResourceLimit) => Some(ErrorCode::ResourceLimit),
             Some(Outcome::RootUnavailable) => Some(ErrorCode::Unavailable),
             Some(Outcome::Cancelled) => Some(ErrorCode::Cancelled),
-            Some(Outcome::Partial | Outcome::Invalid | Outcome::SinkFailed) => {
-                Some(ErrorCode::Internal)
-            }
-            Some(Outcome::Complete) => None,
-            None => Some(ErrorCode::Internal),
+            Some(Outcome::Partial | Outcome::Invalid | Outcome::SinkFailed | Outcome::Complete)
+            | None => Some(ErrorCode::Internal),
         },
+    }
+}
+
+/// Keep a terminal state and its client error code consistent. A fenced run
+/// has no enumeration outcome of its own, so its durable job state decides
+/// the terminal status; that status must still carry its fixed fallback code
+/// instead of clearing the previous error.
+fn error_for_terminal_state(
+    error: Option<ErrorCode>,
+    state: ScanExecutionState,
+) -> Option<ErrorCode> {
+    if error.is_some() {
+        return error;
+    }
+    match state {
+        ScanExecutionState::Failed => Some(ErrorCode::Internal),
+        ScanExecutionState::Cancelled => Some(ErrorCode::Cancelled),
+        ScanExecutionState::Interrupted => Some(ErrorCode::Conflict),
+        ScanExecutionState::Idle
+        | ScanExecutionState::Queued
+        | ScanExecutionState::Running
+        | ScanExecutionState::Completed => None,
     }
 }
 
