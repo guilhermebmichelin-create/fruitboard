@@ -1,5 +1,5 @@
 use super::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -114,15 +114,23 @@ impl DirectoryCursor for FakeCursor {
         self.ensure_current()?;
         let key = child_key(&self.key, &entry.name);
         let mut state = self.state.borrow_mut();
+        if let Some(error) = state.open_errors.get(&key).copied() {
+            return Err(error);
+        }
         if state.replace_before_open.remove(&key) {
             replace_with_junction(&mut state, &key);
             return Err(PortError::ReparsePoint);
         }
-        let metadata = state
+        let inspected = state
             .metadata
             .get(&key)
             .cloned()
             .unwrap_or(Err(PortError::NotFound))?;
+        let metadata = state
+            .opened_metadata
+            .get(&key)
+            .cloned()
+            .unwrap_or(inspected);
         if metadata.reparse_point || state.reparse.contains(&key) {
             return Err(PortError::ReparsePoint);
         }
@@ -186,6 +194,8 @@ struct FakeState {
     case_sensitivity: BTreeMap<String, DirectoryCaseSensitivity>,
     generations: BTreeMap<String, u64>,
     reparse: BTreeSet<String>,
+    open_errors: BTreeMap<String, PortError>,
+    opened_metadata: BTreeMap<String, FileMetadata>,
     replace_before_open: BTreeSet<String>,
     replace_before_next_entry: BTreeSet<String>,
     replace_root_before_open: bool,
@@ -209,6 +219,8 @@ impl FakePort {
                 case_sensitivity: BTreeMap::new(),
                 generations: BTreeMap::new(),
                 reparse: BTreeSet::new(),
+                open_errors: BTreeMap::new(),
+                opened_metadata: BTreeMap::new(),
                 replace_before_open: BTreeSet::new(),
                 replace_before_next_entry: BTreeSet::new(),
                 replace_root_before_open: false,
@@ -269,6 +281,20 @@ impl FakePort {
 
     fn cancel_on_open(&mut self, token: CancellationToken) {
         self.state.borrow_mut().cancel_on_open = Some(token);
+    }
+
+    fn fail_open(&mut self, relative: &str, error: PortError) {
+        self.state
+            .borrow_mut()
+            .open_errors
+            .insert(relative.to_owned(), error);
+    }
+
+    fn set_opened_metadata(&mut self, relative: &str, metadata: FileMetadata) {
+        self.state
+            .borrow_mut()
+            .opened_metadata
+            .insert(relative.to_owned(), metadata);
     }
 
     fn replace_before_open(&mut self, relative: &str) {
@@ -2226,6 +2252,27 @@ mod windows_fixtures {
             );
             junction
         }
+
+        fn create_dangling_junction(&self) -> (PathBuf, PathBuf) {
+            let target = self.root.join("missing-junction-target");
+            let junction = self.root.join("dangling-junction");
+            let result = Command::new("cmd.exe")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &junction.to_string_lossy(),
+                    &target.to_string_lossy(),
+                ])
+                .output()
+                .expect("launch mklink for disposable dangling junction");
+            assert!(
+                result.status.success(),
+                "dangling junction fixture unavailable: {}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            (junction, target)
+        }
     }
 
     impl Drop for Fixture {
@@ -2401,6 +2448,48 @@ mod windows_fixtures {
     }
 
     #[test]
+    fn ntfs_fixture_dangling_junction_is_non_authoritative_and_siblings_continue() {
+        let fixture = Fixture::new("dangling-junction");
+        fs::write(fixture.root.join("sibling.flp"), &fixture.marker)
+            .expect("write sibling FLP marker");
+        let (junction, missing_target) = fixture.create_dangling_junction();
+        let junction_relative = junction
+            .strip_prefix(&fixture.root)
+            .expect("junction under fixture")
+            .to_string_lossy()
+            .replace('/', "\\");
+        let mut port = WindowsFilesystemPort::new();
+        let mut sink = RecordingSink::default();
+        let report = enumerate(
+            &mut port,
+            &fixture.root,
+            &EnumerationLimits {
+                progress_interval: std::time::Duration::ZERO,
+                ..EnumerationLimits::default()
+            },
+            &NeverCancelled,
+            &mut sink,
+            &mut NoProgress,
+        );
+
+        assert_eq!(report.outcome, Outcome::Partial);
+        assert!(!report.authoritative);
+        assert_eq!(report.observations_discovered, 2);
+        assert!(!missing_target.exists());
+        assert!(report.coverage_failures.iter().any(|failure| {
+            failure.display_path.as_ref().map(|path| path.as_str())
+                == Some(junction_relative.as_str())
+                && failure.kind == CoverageFailureKind::DirectoryChanged
+        }));
+        assert!(!report.exclusions.iter().any(|exclusion| {
+            exclusion.display_path.as_str() == junction_relative
+                && exclusion.reason == ExclusionReason::ReparsePoint
+        }));
+        assert!(sink.batches.is_empty());
+        assert!(sink.discarded);
+    }
+
+    #[test]
     fn ntfs_fixture_locator_keys_are_ascii_decode_and_convert() {
         let fixture = Fixture::new("keys");
         fixture.create_long_unicode_file();
@@ -2450,4 +2539,766 @@ mod windows_fixtures {
     #[test]
     #[ignore = "ACL-denied fixture requires a disposable Windows security-policy setup"]
     fn acl_denied_fixture_requires_an_explicit_windows_acl_environment() {}
+}
+
+#[cfg(windows)]
+fn non_unicode_entry_name() -> std::ffi::OsString {
+    use std::os::windows::ffi::OsStringExt;
+    std::ffi::OsString::from_wide(&[0xD800, 0x0066, 0x006C, 0x0070])
+}
+
+#[cfg(unix)]
+fn non_unicode_entry_name() -> std::ffi::OsString {
+    use std::os::unix::ffi::OsStringExt;
+    std::ffi::OsString::from_vec(vec![0xFF, b'f', b'l', b'p'])
+}
+
+fn non_unicode_root_path() -> PathBuf {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStringExt;
+        let mut wide: Vec<u16> = "C:\\".encode_utf16().collect();
+        wide.push(0xD800);
+        PathBuf::from(std::ffi::OsString::from_wide(&wide))
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        PathBuf::from(std::ffi::OsString::from_vec(b"/root\xFF".to_vec()))
+    }
+}
+
+fn add_depth_chain(port: &mut FakePort, depth: usize, leaf_file: bool) {
+    let mut parent = ".".to_owned();
+    for level in 1..=depth {
+        let name = format!("d{level}");
+        let key = if parent == "." {
+            name.clone()
+        } else {
+            format!("{parent}/{name}")
+        };
+        port.add_directory(&parent, vec![file_entry(&name)]);
+        port.add_file(&key, Ok(directory_metadata(level as u128 + 10)));
+        if level == depth {
+            if leaf_file {
+                port.add_directory(&key, vec![file_entry("leaf.flp")]);
+                port.add_file(&format!("{key}/leaf.flp"), Ok(file_metadata(999, 1)));
+            } else {
+                port.add_directory(&key, Vec::new());
+            }
+        } else {
+            parent = key;
+        }
+    }
+}
+
+struct CancelOnCheck {
+    checks: Cell<usize>,
+    cancel_at: usize,
+}
+
+impl Cancellation for CancelOnCheck {
+    fn is_cancelled(&self) -> bool {
+        let checks = self.checks.get() + 1;
+        self.checks.set(checks);
+        checks >= self.cancel_at
+    }
+}
+
+#[test]
+fn root_failures_are_typed_and_never_authoritative() {
+    let root = root_path();
+    for (error, expected_outcome, expected_kind) in [
+        (
+            PortError::NotFound,
+            Outcome::RootUnavailable,
+            CoverageFailureKind::RootNotFound,
+        ),
+        (
+            PortError::AccessDenied,
+            Outcome::Denied,
+            CoverageFailureKind::RootDenied,
+        ),
+    ] {
+        let mut port = FakePort::new(&root);
+        port.set_root_results(vec![Err(error)]);
+        let mut sink = RecordingSink::default();
+        let report = enumerate(
+            &mut port,
+            &root,
+            &limits(),
+            &NeverCancelled,
+            &mut sink,
+            &mut NoProgress,
+        );
+        assert_eq!(report.outcome, expected_outcome);
+        assert!(!report.authoritative);
+        assert_eq!(report.observations_discovered, 0);
+        assert!(
+            report
+                .coverage_failures
+                .iter()
+                .any(|failure| failure.kind == expected_kind && failure.display_path.is_none())
+        );
+        assert!(sink.batches.is_empty());
+        assert!(sink.discarded);
+    }
+
+    for rejected_root in [file_metadata(1, 1), reparse_directory_metadata()] {
+        let mut port = FakePort::new(&root);
+        port.set_root_results(vec![Ok(RootMetadata {
+            metadata: rejected_root,
+            qualification: FilesystemQualification::LocalNtfs,
+        })]);
+        let mut sink = RecordingSink::default();
+        let report = enumerate(
+            &mut port,
+            &root,
+            &limits(),
+            &NeverCancelled,
+            &mut sink,
+            &mut NoProgress,
+        );
+        assert_eq!(report.outcome, Outcome::RootUnavailable);
+        assert!(!report.authoritative);
+        assert!(
+            report
+                .coverage_failures
+                .iter()
+                .any(|failure| failure.kind == CoverageFailureKind::RootChanged)
+        );
+        assert!(sink.batches.is_empty());
+        assert!(sink.discarded);
+    }
+}
+
+#[test]
+fn final_root_identity_unavailable_keeps_prior_invalid_outcome() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("bad:name.flp")]);
+    port.add_root_result(Ok(RootMetadata {
+        metadata: directory_metadata_without_identity(),
+        qualification: FilesystemQualification::LocalNtfs,
+    }));
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Invalid);
+    assert!(!report.authoritative);
+    assert!(
+        report
+            .coverage_failures
+            .iter()
+            .any(|failure| failure.kind == CoverageFailureKind::InvalidEntryName)
+    );
+    assert!(
+        report
+            .coverage_failures
+            .iter()
+            .any(|failure| failure.kind == CoverageFailureKind::RootIdentityUnavailable)
+    );
+    assert!(sink.discarded);
+}
+
+#[test]
+fn invalid_limits_and_root_paths_are_rejected_before_port_use() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    let mut configured = limits();
+    configured.max_depth = 0;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Invalid);
+    assert!(!report.authoritative);
+    assert_eq!(report.directories_visited, 0);
+    assert!(
+        report
+            .coverage_failures
+            .iter()
+            .any(|failure| failure.kind == CoverageFailureKind::InvalidLimits)
+    );
+    assert!(sink.discarded);
+
+    let mut nul_root = root.clone().into_os_string();
+    nul_root.push("\0suffix");
+    for bad_root in [
+        PathBuf::from("relative-root"),
+        root.join(".."),
+        non_unicode_root_path(),
+        PathBuf::from(nul_root),
+    ] {
+        let mut port = FakePort::new(&bad_root);
+        let mut sink = RecordingSink::default();
+        let report = enumerate(
+            &mut port,
+            &bad_root,
+            &limits(),
+            &NeverCancelled,
+            &mut sink,
+            &mut NoProgress,
+        );
+        assert_eq!(report.outcome, Outcome::Invalid, "root {bad_root:?}");
+        assert!(!report.authoritative);
+        assert_eq!(report.directories_visited, 0);
+        assert!(
+            report
+                .coverage_failures
+                .iter()
+                .any(|failure| failure.kind == CoverageFailureKind::InvalidRoot)
+        );
+        assert!(sink.discarded);
+    }
+}
+
+#[test]
+fn unreadable_and_missing_child_directories_are_isolated_from_siblings() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("blocked"), file_entry("visible.flp")]);
+    port.add_file("blocked", Ok(directory_metadata(2)));
+    port.fail_open("blocked", PortError::AccessDenied);
+    port.add_file("visible.flp", Ok(file_metadata(3, 7)));
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Denied);
+    assert!(!report.authoritative);
+    assert_eq!(report.observations_discovered, 1);
+    assert!(report.exclusions.is_empty());
+    assert!(report.coverage_failures.iter().any(|failure| {
+        failure
+            .display_path
+            .as_ref()
+            .map(DisplayRelativePath::as_str)
+            == Some("blocked")
+            && failure.kind == CoverageFailureKind::DirectoryDenied
+    }));
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("vanished"), file_entry("visible.flp")]);
+    port.add_file("vanished", Ok(directory_metadata(2)));
+    port.add_file("visible.flp", Ok(file_metadata(3, 7)));
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Partial);
+    assert!(!report.authoritative);
+    assert_eq!(report.observations_discovered, 1);
+    assert!(report.exclusions.is_empty());
+    assert!(report.coverage_failures.iter().any(|failure| {
+        failure
+            .display_path
+            .as_ref()
+            .map(DisplayRelativePath::as_str)
+            == Some("vanished")
+            && failure.kind == CoverageFailureKind::DirectoryNotFound
+    }));
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+}
+
+#[test]
+fn opened_child_recall_state_is_checked_fail_closed() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("cloud")]);
+    port.add_file("cloud", Ok(directory_metadata(2)));
+    port.add_directory("cloud", Vec::new());
+    let mut recalled = directory_metadata(2);
+    recalled.recall_or_offline = true;
+    port.set_opened_metadata("cloud", recalled);
+    let mut sink = RecordingSink::default();
+    let report = enumerate_with_policy(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        EnumerationPolicy::AUDIO_EXPORT,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Partial);
+    assert!(!report.authoritative);
+    assert!(report.coverage_failures.iter().any(|failure| {
+        failure
+            .display_path
+            .as_ref()
+            .map(DisplayRelativePath::as_str)
+            == Some("cloud")
+            && failure.kind == CoverageFailureKind::OfflineOrRecall
+    }));
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+}
+
+#[test]
+fn reparse_metadata_error_is_non_authoritative_and_isolated() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("flip"), file_entry("visible.flp")]);
+    port.add_file("flip", Err(PortError::ReparsePoint));
+    port.add_file("visible.flp", Ok(file_metadata(3, 7)));
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Partial);
+    assert!(!report.authoritative);
+    assert_eq!(report.observations_discovered, 1);
+    assert!(report.exclusions.is_empty());
+    assert!(report.coverage_failures.iter().any(|failure| {
+        failure
+            .display_path
+            .as_ref()
+            .map(DisplayRelativePath::as_str)
+            == Some("flip")
+            && failure.kind == CoverageFailureKind::DirectoryChanged
+    }));
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+}
+
+#[test]
+fn invalid_entry_names_are_skipped_and_siblings_still_enumerate() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    let bad_names = [
+        std::ffi::OsString::from(""),
+        std::ffi::OsString::from("bad/name.flp"),
+        std::ffi::OsString::from("bad:ads.flp"),
+        std::ffi::OsString::from("bad\nname.flp"),
+        non_unicode_entry_name(),
+        std::ffi::OsString::from(".."),
+        std::ffi::OsString::from("good.flp/"),
+        std::ffi::OsString::from("good.flp\\"),
+    ];
+    let mut entries = bad_names
+        .iter()
+        .cloned()
+        .map(|name| Ok(DirectoryEntry::new(name)))
+        .collect::<Vec<_>>();
+    entries.push(file_entry("good.flp"));
+    port.add_directory(".", entries);
+    port.add_file("good.flp", Ok(file_metadata(4, 10)));
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Invalid);
+    assert!(!report.authoritative);
+    assert_eq!(report.observations_discovered, 1);
+    assert_eq!(
+        report
+            .coverage_failures
+            .iter()
+            .filter(|failure| {
+                failure.kind == CoverageFailureKind::InvalidEntryName
+                    && failure.display_path.is_none()
+            })
+            .count(),
+        bad_names.len()
+    );
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+}
+
+#[test]
+fn depth_limit_allows_exact_depth_and_rejects_deeper_trees() {
+    let root = root_path();
+    let mut configured = limits();
+    configured.max_depth = 3;
+
+    let mut port = FakePort::new(&root);
+    add_depth_chain(&mut port, 3, false);
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Complete);
+    assert!(report.authoritative);
+    assert_eq!(report.directories_visited, 4);
+    assert_eq!(report.observations_discovered, 0);
+
+    let mut port = FakePort::new(&root);
+    add_depth_chain(&mut port, 3, true);
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert_eq!(report.observations_discovered, 0);
+    assert!(report.coverage_failures.iter().any(|failure| {
+        failure.kind == CoverageFailureKind::DepthLimit
+            && failure
+                .display_path
+                .as_ref()
+                .is_some_and(|path| path.as_str().ends_with("d3"))
+    }));
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    add_depth_chain(&mut port, 70, true);
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(
+        report
+            .coverage_failures
+            .iter()
+            .any(|failure| failure.kind == CoverageFailureKind::DepthLimit)
+    );
+}
+
+#[test]
+fn wide_tree_is_delivered_in_bounded_batches() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    let mut entries = Vec::with_capacity(600);
+    for index in 0..600u64 {
+        let name = format!("file-{index:04}.flp");
+        entries.push(file_entry(&name));
+        port.add_file(&name, Ok(file_metadata(index as u128 + 1, index)));
+    }
+    port.add_directory(".", entries);
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Complete);
+    assert!(report.authoritative);
+    assert_eq!(report.observations_discovered, 600);
+    assert_eq!(report.batches_delivered, 2);
+    assert_eq!(
+        sink.batches
+            .iter()
+            .map(|batch| batch.records.len())
+            .collect::<Vec<_>>(),
+        vec![512, 88]
+    );
+    assert_eq!(
+        sink.batches
+            .iter()
+            .map(|batch| batch.sequence)
+            .collect::<Vec<_>>(),
+        vec![0, 1]
+    );
+}
+
+#[test]
+fn entry_observation_and_directory_limits_enforce_exact_boundaries() {
+    let root = root_path();
+    let two_files = |port: &mut FakePort| {
+        port.add_directory(".", vec![file_entry("a.flp"), file_entry("b.flp")]);
+        port.add_file("a.flp", Ok(file_metadata(1, 1)));
+        port.add_file("b.flp", Ok(file_metadata(2, 2)));
+    };
+
+    let mut port = FakePort::new(&root);
+    two_files(&mut port);
+    let mut configured = limits();
+    configured.max_entries = 2;
+    configured.max_observations = 2;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Complete);
+    assert!(report.authoritative);
+    assert_eq!(report.observations_discovered, 2);
+
+    let mut port = FakePort::new(&root);
+    two_files(&mut port);
+    let mut configured = limits();
+    configured.max_entries = 1;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    two_files(&mut port);
+    let mut configured = limits();
+    configured.max_observations = 1;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("sub")]);
+    port.add_file("sub", Ok(directory_metadata(2)));
+    port.add_directory("sub", Vec::new());
+    let mut configured = limits();
+    configured.max_directories = 1;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.discarded);
+}
+
+#[test]
+fn path_and_batch_budgets_are_resource_limits() {
+    let root = root_path();
+
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("very-long-entry-name.flp")]);
+    port.add_file("very-long-entry-name.flp", Ok(file_metadata(1, 1)));
+    let mut configured = limits();
+    configured.max_path_bytes = 20;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert_eq!(report.observations_discovered, 0);
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("a.flp"), file_entry("b.flp")]);
+    port.add_file("a.flp", Ok(file_metadata(1, 1)));
+    port.add_file("b.flp", Ok(file_metadata(2, 2)));
+    let mut configured = limits();
+    configured.max_total_path_bytes = 6;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("a"), file_entry("b")]);
+    port.add_file("a", Ok(directory_metadata(2)));
+    port.add_file("b", Ok(directory_metadata(3)));
+    port.add_directory("a", Vec::new());
+    port.add_directory("b", Vec::new());
+    let mut configured = limits();
+    configured.max_pending_path_bytes = 1;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.discarded);
+
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("a.flp"), file_entry("b.flp")]);
+    port.add_file("a.flp", Ok(file_metadata(1, 1)));
+    port.add_file("b.flp", Ok(file_metadata(2, 2)));
+    let mut configured = limits();
+    configured.max_batch_records = 1;
+    configured.max_batches = 1;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.discarded);
+}
+
+#[test]
+fn duplicate_locator_paths_invalidate_the_run_in_any_spelling() {
+    let root = root_path();
+    for entries in [
+        vec![file_entry("same.flp"), file_entry("same.flp")],
+        vec![file_entry("\u{e9}.flp"), file_entry("e\u{301}.flp")],
+    ] {
+        let mut port = FakePort::new(&root);
+        port.add_directory(".", entries);
+        port.add_file("same.flp", Ok(file_metadata(1, 1)));
+        port.add_file("\u{e9}.flp", Ok(file_metadata(1, 1)));
+        port.add_file("e\u{301}.flp", Ok(file_metadata(2, 1)));
+        let mut sink = RecordingSink::default();
+        let report = enumerate(
+            &mut port,
+            &root,
+            &limits(),
+            &NeverCancelled,
+            &mut sink,
+            &mut NoProgress,
+        );
+        assert_eq!(report.outcome, Outcome::Invalid);
+        assert!(!report.authoritative);
+        assert!(
+            report
+                .coverage_failures
+                .iter()
+                .any(|failure| failure.kind == CoverageFailureKind::DuplicateLocator)
+        );
+        assert!(sink.batches.is_empty());
+        assert!(sink.discarded);
+    }
+}
+
+#[test]
+fn observation_larger_than_batch_budget_is_a_resource_limit_after_partial() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(
+        ".",
+        vec![file_entry("skipped.flp"), file_entry("valid.flp")],
+    );
+    port.add_file(
+        "skipped.flp",
+        Ok(file_metadata_ns(1, 8, i64::MAX as i128 + 1)),
+    );
+    port.add_file("valid.flp", Ok(file_metadata(2, 8)));
+    let mut configured = limits();
+    configured.max_batch_bytes = 1;
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &configured,
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::ResourceLimit);
+    assert!(!report.authoritative);
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
+}
+
+#[test]
+fn cancellation_observed_at_final_flush_reports_cancelled() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![file_entry("only.flp")]);
+    port.add_file("only.flp", Ok(file_metadata(1, 4)));
+    // The ninth check is the one inside the final pending flush, after the
+    // explicit post-traversal cancellation check has already passed.
+    let cancellation = CancelOnCheck {
+        checks: Cell::new(0),
+        cancel_at: 9,
+    };
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &cancellation,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Cancelled);
+    assert!(!report.authoritative);
+    assert!(sink.batches.is_empty());
+    assert!(sink.discarded);
 }

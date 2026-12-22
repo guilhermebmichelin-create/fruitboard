@@ -1709,7 +1709,7 @@ where
             }
         };
         if let Some(outcome) = self.validate_final_root(&final_root) {
-            return outcome;
+            return self.status.unwrap_or(outcome);
         }
         self.status.unwrap_or(Outcome::Complete)
     }
@@ -1721,8 +1721,9 @@ where
         if self.root.as_os_str().is_empty() {
             return Err(PathError::Empty);
         }
-        if self.root.to_str().is_none() {
-            return Err(PathError::InvalidUnicode);
+        let root_text = self.root.to_str().ok_or(PathError::InvalidUnicode)?;
+        if root_text.contains('\0') {
+            return Err(PathError::Nul);
         }
         if self
             .root
@@ -1731,7 +1732,7 @@ where
         {
             return Err(PathError::ParentTraversal);
         }
-        if self.root.to_string_lossy().len() > self.limits.max_path_bytes {
+        if root_text.len() > self.limits.max_path_bytes {
             return Err(PathError::InvalidComponent);
         }
         Ok(())
@@ -1853,6 +1854,18 @@ where
         inspected: &FileMetadata,
         opened: &OpenedDirectory,
     ) -> bool {
+        if opened.metadata.recall_or_offline
+            && (self.report.root_qualification == Some(FilesystemQualification::DriveVirtual)
+                || self.policy.reject_offline_or_recall)
+        {
+            let kind = if self.policy.reject_offline_or_recall {
+                CoverageFailureKind::OfflineOrRecall
+            } else {
+                CoverageFailureKind::MetadataRead
+            };
+            self.add_failure(Some(display_path.clone()), kind, Outcome::Partial);
+            return false;
+        }
         if opened.metadata.reparse_point || opened.metadata.kind != EntryKind::Directory {
             self.add_failure(
                 Some(display_path.clone()),
@@ -1962,6 +1975,7 @@ where
     fn append_observation(&mut self, observation: Observation) -> bool {
         let bytes = observation.estimated_bytes();
         if bytes > self.limits.max_batch_bytes {
+            self.status = Some(Outcome::ResourceLimit);
             return false;
         }
         if !self.pending.is_empty()
@@ -1998,6 +2012,7 @@ where
         if self.cancellation.is_cancelled() {
             self.pending.clear();
             self.pending_bytes = 0;
+            self.status = Some(Outcome::Cancelled);
             return false;
         }
         if self.report.batches_delivered >= self.limits.max_batches {
@@ -3310,6 +3325,8 @@ mod windows_port {
 
     #[cfg(test)]
     mod existing_only_tests;
+    #[cfg(test)]
+    mod name_parsing_tests;
 }
 
 #[cfg(test)]
