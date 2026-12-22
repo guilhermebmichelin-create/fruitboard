@@ -293,6 +293,45 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
         .unwrap(),
         SavedAutomationDetails::UnverifiedLayout
     );
+    // Impossible channel counts are rejected even when the field itself is
+    // terminal and carries no clip data.
+    assert_eq!(
+        validate_stored_automation_details(
+            Some(&json!({
+                "status": "unavailable",
+                "reason": "AUTOMATION_DETAILS_UNVERIFIED_LAYOUT",
+                "coverage": "stored-native-automation-clips",
+            })),
+            "26.1.0.5530",
+            257,
+        ),
+        Err(ValidationError::InvalidReply)
+    );
+    assert_eq!(
+        validate_stored_automation_details(
+            Some(&json!({
+                "status": "unavailable",
+                "reason": "AUTOMATION_DETAILS_UNVERIFIED_BUILD",
+                "coverage": "stored-native-automation-clips",
+            })),
+            "25.1.3.4922",
+            257,
+        ),
+        Err(ValidationError::InvalidReply)
+    );
+    assert_eq!(
+        validate_stored_automation_details(
+            Some(&json!({
+                "status": "unavailable",
+                "reason": "AUTOMATION_DETAILS_UNVERIFIED_LAYOUT",
+                "coverage": "stored-native-automation-clips",
+            })),
+            "26.1.0.5530",
+            256,
+        )
+        .unwrap(),
+        SavedAutomationDetails::UnverifiedLayout
+    );
     assert_eq!(
         validate_stored_automation_details(Some(&good), "25.1.3.4922", 2),
         Err(ValidationError::InvalidReply)

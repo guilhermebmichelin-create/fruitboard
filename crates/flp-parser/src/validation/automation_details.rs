@@ -76,6 +76,9 @@ pub(super) fn validate(
     version: &str,
     channel_count: u16,
 ) -> Result<SavedAutomationDetails, ValidationError> {
+    if channel_count > crate::MAX_CHANNELS {
+        return Err(ValidationError::InvalidReply);
+    }
     if !advertised {
         return Ok(SavedAutomationDetails::NotAdvertised);
     }
@@ -93,10 +96,7 @@ pub(super) fn validate(
         return Err(invalid);
     }
     let items = value["value"].as_array().ok_or(invalid)?;
-    if channel_count > crate::MAX_CHANNELS
-        || items.len() > usize::from(channel_count)
-        || (items.is_empty() && channel_count != 1)
-    {
+    if items.len() > usize::from(channel_count) || (items.is_empty() && channel_count != 1) {
         return Err(invalid);
     }
     let mut details = Vec::with_capacity(items.len());
