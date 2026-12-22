@@ -99,7 +99,7 @@ fn valid_windows_component(component: &std::ffi::OsStr) -> bool {
         upper.strip_prefix(prefix).is_some_and(|suffix| {
             matches!(
                 suffix,
-                "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
             )
         })
     })
@@ -606,7 +606,7 @@ mod tests {
             "fruitboard.db ",
             "NUL",
             "con.txt",
-            "COM0.log",
+            "COM1.log",
             "LPT9",
         ] {
             assert!(
@@ -615,6 +615,19 @@ mod tests {
                     Err(StorageError::UnsafeLocation)
                 ),
                 "accepted aliased path {name:?}"
+            );
+        }
+        for name in [
+            "COM0.log",
+            "LPT0.log",
+            "COM10.log",
+            "LPT10.log",
+            "CONSOLE.txt",
+            "Project café.flp",
+        ] {
+            assert!(
+                check_path(&base.join(name)).is_ok(),
+                "rejected legitimate path {name:?}"
             );
         }
         assert!(check_path(&base.join("storage").join("fruitboard.db")).is_ok());
