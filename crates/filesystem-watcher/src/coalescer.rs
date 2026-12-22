@@ -40,15 +40,15 @@ pub struct InvalidCoalescerConfig;
 #[derive(Clone, Copy, Debug)]
 struct WindowState {
     generation: u64,
-    closes_at: u64,
+    closes_at: u128,
 }
 
 /// Collapses raw watcher activity into bounded, deterministic hints.
 ///
-/// State is bounded: at most `max_tracked_roots` open windows plus at most
-/// `max_tracked_roots` pending coverage-loss marks (drained on the next
-/// poll). Signals beyond the bound are rejected and counted; they are never
-/// queued, so memory cannot grow with event volume.
+/// State is bounded: at most `max_tracked_roots` distinct roots are tracked
+/// across open windows and pending coverage-loss marks (drained on the next
+/// poll). Signals for roots beyond the bound are rejected and counted; they
+/// are never queued, so memory cannot grow with event volume.
 /// Older generations are rejected while their root has pending state; no
 /// generation history is retained after polling drains it. Callers must
 /// still filter stale generations against their durable root state.
@@ -94,7 +94,7 @@ impl Coalescer {
             if state.generation != generation {
                 *state = WindowState {
                     generation,
-                    closes_at: now.saturating_add(self.window),
+                    closes_at: u128::from(now) + u128::from(self.window),
                 };
                 self.lost.remove(&root);
             }
@@ -110,7 +110,7 @@ impl Coalescer {
         }
         if !self.windows.contains_key(&root)
             && !self.lost.contains_key(&root)
-            && self.windows.len() + self.lost.len() >= self.max_tracked_roots
+            && self.tracked_root_count() >= self.max_tracked_roots
         {
             self.rejected = self.rejected.saturating_add(1);
             return;
@@ -119,7 +119,7 @@ impl Coalescer {
             root,
             WindowState {
                 generation,
-                closes_at: now.saturating_add(self.window),
+                closes_at: u128::from(now) + u128::from(self.window),
             },
         );
     }
@@ -144,7 +144,7 @@ impl Coalescer {
             return; // already sticky for this generation
         }
         let tracked = self.windows.contains_key(&root) || self.lost.contains_key(&root);
-        if !tracked && self.windows.len() + self.lost.len() >= self.max_tracked_roots {
+        if !tracked && self.tracked_root_count() >= self.max_tracked_roots {
             self.rejected = self.rejected.saturating_add(1);
             return;
         }
@@ -168,7 +168,7 @@ impl Coalescer {
         let due: Vec<RootId> = self
             .windows
             .iter()
-            .filter(|(_, state)| now >= state.closes_at)
+            .filter(|(_, state)| u128::from(now) >= state.closes_at)
             .map(|(root, _)| *root)
             .collect();
         for root in due {
@@ -202,6 +202,15 @@ impl Coalescer {
         self.stale
     }
 
+    fn tracked_root_count(&self) -> usize {
+        let shared = self
+            .windows
+            .keys()
+            .filter(|root| self.lost.contains_key(root))
+            .count();
+        self.windows.len() + self.lost.len() - shared
+    }
+
     fn reject_stale(&mut self, root: RootId, generation: u64) -> bool {
         let window_generation = self.windows.get(&root).map(|state| state.generation);
         let lost_generation = self.lost.get(&root).copied();
@@ -214,5 +223,103 @@ impl Coalescer {
         } else {
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn coalescer_with(window: u64, max_tracked_roots: usize) -> Coalescer {
+        Coalescer::new(CoalescerConfig {
+            window,
+            max_tracked_roots,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn tracking_budget_counts_distinct_roots_across_window_and_loss_state() {
+        let mut coalescer = coalescer_with(1_000, 2);
+        coalescer.record_activity(RootId(1), 1, 0);
+        coalescer.record_coverage_lost(RootId(1), 1);
+        // Root 1 holds both a window and a pending loss but is one tracked root.
+        coalescer.record_activity(RootId(2), 1, 0);
+        coalescer.record_coverage_lost(RootId(2), 1);
+        assert_eq!(coalescer.rejected_signals(), 0);
+        assert_eq!(coalescer.open_windows(), 2);
+        assert_eq!(coalescer.pending_coverage_losses(), 2);
+
+        // The distinct-root bound still rejects a third root and its loss.
+        coalescer.record_activity(RootId(3), 1, 0);
+        coalescer.record_coverage_lost(RootId(3), 1);
+        assert_eq!(coalescer.rejected_signals(), 2);
+        let hints = coalescer.poll(1_000);
+        assert_eq!(
+            hints,
+            [
+                WatchHint {
+                    root: RootId(1),
+                    generation: 1,
+                    kind: HintKind::CoverageLost,
+                },
+                WatchHint {
+                    root: RootId(2),
+                    generation: 1,
+                    kind: HintKind::CoverageLost,
+                },
+            ]
+        );
+        assert_eq!(coalescer.open_windows(), 0);
+        assert_eq!(coalescer.pending_coverage_losses(), 0);
+
+        // Draining the retained state frees slots for fresh roots.
+        coalescer.record_activity(RootId(3), 1, 1_000);
+        assert_eq!(coalescer.open_windows(), 1);
+        assert_eq!(coalescer.rejected_signals(), 2);
+    }
+
+    #[test]
+    fn distinct_root_budget_still_rejects_beyond_limit_for_shared_root_state() {
+        let mut coalescer = coalescer_with(1_000, 1);
+        coalescer.record_activity(RootId(1), 1, 0);
+        coalescer.record_coverage_lost(RootId(1), 1);
+        coalescer.record_activity(RootId(2), 1, 0);
+        coalescer.record_coverage_lost(RootId(2), 1);
+        assert_eq!(coalescer.rejected_signals(), 2);
+        assert_eq!(coalescer.open_windows(), 1);
+        assert_eq!(coalescer.pending_coverage_losses(), 1);
+        assert_eq!(
+            coalescer.poll(1_000),
+            [WatchHint {
+                root: RootId(1),
+                generation: 1,
+                kind: HintKind::CoverageLost,
+            }]
+        );
+        assert_eq!(coalescer.open_windows(), 0);
+        assert_eq!(coalescer.pending_coverage_losses(), 0);
+    }
+
+    #[test]
+    fn window_deadline_does_not_saturate_at_clock_ceiling() {
+        let mut coalescer = coalescer_with(100, 1);
+        coalescer.record_activity(RootId(1), 1, u64::MAX);
+        assert!(
+            coalescer.poll(u64::MAX).is_empty(),
+            "a window opened at the clock ceiling cannot close at the same tick"
+        );
+
+        let mut exact = coalescer_with(100, 1);
+        exact.record_activity(RootId(1), 1, u64::MAX - 100);
+        assert!(exact.poll(u64::MAX - 101).is_empty());
+        assert_eq!(
+            exact.poll(u64::MAX),
+            [WatchHint {
+                root: RootId(1),
+                generation: 1,
+                kind: HintKind::ReconciliationRequested,
+            }]
+        );
     }
 }
