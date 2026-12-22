@@ -90,12 +90,19 @@ const MAX_TOTAL_PATH_BYTES: usize = 4 * 1024 * 1024;
 fn validate_path(path: &str, bytes: &mut usize) -> Result<(), Rejected> {
     // Boundary owns Windows canonicalization/case semantics. Reject obvious
     // non-relative or non-normalized input here without echoing it in errors.
+    // In particular, reject shapes Windows would silently rewrite (a trailing
+    // period or space on any component aliases `a.flp.` to `a.flp` and `.. `
+    // to a parent traversal), reserved device names, and control characters.
     if path.is_empty()
         || path.starts_with(['/', '\\'])
-        || path.contains([':', '\0'])
-        || path
-            .split(['/', '\\'])
-            .any(|part| matches!(part, "" | "." | ".."))
+        || path.contains(':')
+        || path.chars().any(char::is_control)
+        || path.split(['/', '\\']).any(|part| {
+            matches!(part, "" | "." | "..")
+                || part.ends_with('.')
+                || part.ends_with(' ')
+                || is_reserved_device_component(part)
+        })
     {
         return Err(Rejected::InvalidPath);
     }
@@ -104,6 +111,24 @@ fn validate_path(path: &str, bytes: &mut usize) -> Result<(), Rejected> {
         return Err(Rejected::ResourceLimit);
     }
     Ok(())
+}
+
+/// Windows reserved device names, matched ASCII-case-insensitively on the
+/// stem before the first period, so `aux.flp` is reserved but `console` and
+/// `com10` are ordinary names.
+fn is_reserved_device_component(part: &str) -> bool {
+    let stem = part.split('.').next().unwrap_or(part);
+    if ["CON", "PRN", "AUX", "NUL"]
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
+    {
+        return true;
+    }
+    matches!(
+        stem.as_bytes(),
+        [b'C' | b'c', b'O' | b'o', b'M' | b'm', b'1'..=b'9']
+            | [b'L' | b'l', b'P' | b'p', b'T' | b't', b'1'..=b'9']
+    )
 }
 
 /// Produces an all-or-nothing proposal. No file bytes are read or modified.
