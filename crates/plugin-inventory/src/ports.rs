@@ -42,9 +42,16 @@ impl fmt::Debug for FileIdentity {
 }
 
 /// Opaque port-owned directory handle. It grants no authority outside the
-/// injected port and is not a path.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+/// injected port and is not a path. `Debug` redacts the opaque value so it
+/// cannot leak into logs or diagnostics.
+#[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct DirectoryHandle(u64);
+
+impl fmt::Debug for DirectoryHandle {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("DirectoryHandle(<redacted>)")
+    }
+}
 
 impl DirectoryHandle {
     pub const fn new(value: u64) -> Self {
@@ -236,4 +243,41 @@ pub trait CancellationPort {
 /// Monotonic millisecond clock injected by the caller.
 pub trait MonotonicClock {
     fn now_ms(&self) -> u64;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directory_handle_debug_redacts_the_opaque_port_value() {
+        let handle = DirectoryHandle::new(0xDEAD_BEEF);
+        let debug = format!("{handle:?}");
+        assert_eq!(debug, "DirectoryHandle(<redacted>)");
+        assert!(!debug.contains("3735928559"), "{debug}");
+        assert!(!debug.contains("DEADBEEF"), "{debug}");
+
+        let opened = OpenedDirectory::new(handle, FileIdentity::new(111_222, 333_444));
+        let debug = format!("{opened:?}");
+        assert!(debug.contains("DirectoryHandle(<redacted>)"), "{debug}");
+        assert!(!debug.contains("3735928559"), "{debug}");
+        assert!(!debug.contains("111222"), "{debug}");
+        assert!(!debug.contains("333444"), "{debug}");
+    }
+
+    #[test]
+    fn legitimate_handle_and_opened_directory_values_remain_usable() {
+        for value in [0, 1, u64::MAX] {
+            let handle = DirectoryHandle::new(value);
+            assert_eq!(handle.get(), value);
+            assert_eq!(handle, DirectoryHandle::new(value));
+            let identity = FileIdentity::new(7, 42);
+            let opened = OpenedDirectory::new(handle, identity);
+            assert_eq!(opened.handle(), handle);
+            assert_eq!(opened.identity(), identity);
+            assert_eq!(identity.volume(), 7);
+            assert_eq!(identity.file(), 42);
+            assert_eq!(format!("{identity:?}"), "FileIdentity(<redacted>)");
+        }
+    }
 }
