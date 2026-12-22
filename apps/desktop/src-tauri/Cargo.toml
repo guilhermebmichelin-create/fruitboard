@@ -70,3 +70,6 @@ tauri-plugin-dialog = { workspace = true }
 tauri-plugin-shell = { workspace = true, optional = true }
 uuid.workspace = true
 windows-sys.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true

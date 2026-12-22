@@ -105,7 +105,8 @@ fn summarize(
                 {
                     return Err(());
                 }
-                Some(reason(header.parser_code.as_deref().ok_or(())?))
+                let code = header.parser_code.as_deref().ok_or(())?;
+                Some(parser_failure_reason(code).ok_or(())?)
             }
             None => {
                 let code = error_code.ok_or(())?;
@@ -163,6 +164,54 @@ fn validated_saved_version(value: &str) -> Result<String, ()> {
         return Err(());
     }
     Ok(value.to_owned())
+}
+/// Parser codes allowed on stored failed/rejected snapshots. The parser
+/// validation boundary only persists its allowlisted `ParserCode` values;
+/// job-only codes (`CANCELLED`, `SOURCE_CHANGED`, `UNSUPPORTED_SAVED_VERSION`,
+/// transport/interruption markers), arbitrary text, and the source-change
+/// category (reserved for `stale`) must never project as a failed attempt.
+fn parser_failure_reason(code: &str) -> Option<&'static str> {
+    match code {
+        "INPUT_FINGERPRINT_UNAVAILABLE"
+        | "INPUT_METADATA_FAILED"
+        | "INPUT_NOT_FILE"
+        | "INPUT_OPEN_FAILED"
+        | "INPUT_READ_FAILED"
+        | "INVALID_PATH" => Some("source_unavailable"),
+        "INVALID_REQUEST"
+        | "INVALID_REQUEST_ID"
+        | "UNSUPPORTED_PROTOCOL_VERSION"
+        | "UNSUPPORTED_SCHEMA_VERSION"
+        | "UNSUPPORTED_FEATURE"
+        | "UNKNOWN_METHOD" => Some("invalid_result"),
+        "CHANNEL_COUNT_LIMIT"
+        | "EVENT_COUNT_LIMIT"
+        | "FILE_SIZE_LIMIT"
+        | "PATTERN_COUNT_LIMIT"
+        | "PLAYLIST_CLIP_LIMIT"
+        | "PLUGIN_REFERENCE_LIMIT"
+        | "RESPONSE_LIMIT" => Some("resource_limit"),
+        "CHANNEL_COUNT_MISMATCH"
+        | "CONFLICTING_PATTERN_NAMES"
+        | "EVENT_LENGTH_OUT_OF_BOUNDS"
+        | "INVALID_BASE_TEMPO"
+        | "INVALID_CHANNEL_NAME"
+        | "INVALID_HEADER"
+        | "INVALID_PATTERN_ID"
+        | "INVALID_PATTERN_NAME"
+        | "INVALID_SAMPLE_REFERENCE"
+        | "INVALID_SAVED_VERSION"
+        | "MALFORMED_EVENT_LENGTH"
+        | "MISSING_DATA_CHUNK"
+        | "MISSING_SAVED_VERSION"
+        | "MULTIPLE_BASE_TEMPOS"
+        | "MULTIPLE_CHANNEL_NAMES"
+        | "MULTIPLE_SAMPLE_REFERENCES"
+        | "PATTERN_NAME_WITHOUT_ID"
+        | "PLAYLIST_POSITION_OVERFLOW"
+        | "TRUNCATED_DATA_CHUNK" => Some("invalid_file"),
+        _ => None,
+    }
 }
 fn reason(code: &str) -> &'static str {
     match code {
@@ -314,6 +363,12 @@ mod tests {
                 "INVALID_PATH",
                 "source_unavailable",
             ),
+            (MetadataOutcome::Failed, "RESPONSE_LIMIT", "resource_limit"),
+            (
+                MetadataOutcome::Rejected,
+                "INVALID_REQUEST",
+                "invalid_result",
+            ),
         ] {
             let header = snapshot(outcome, Some(code), None);
             assert_eq!(
@@ -457,6 +512,24 @@ mod tests {
             ),
         ] {
             assert!(check(AnalysisState::Failed, 1, None, Some(&header)).is_err());
+        }
+        for outcome in [MetadataOutcome::Failed, MetadataOutcome::Rejected] {
+            for (code, forbidden) in [
+                ("CANCELLED", "cancelled"),
+                ("SOURCE_CHANGED", "source_changed"),
+                ("UNSUPPORTED_SAVED_VERSION", "unsupported_version"),
+                ("INPUT_CHANGED", "source_changed"),
+                ("PARSER_TRANSPORT", "parser_unavailable"),
+                ("SOURCE_UNAVAILABLE", "source_unavailable"),
+                ("UNKNOWN", "unclassified"),
+                ("", "unclassified"),
+            ] {
+                let header = snapshot(outcome, Some(code), None);
+                assert!(
+                    check(AnalysisState::Failed, 1, None, Some(&header)).is_err(),
+                    "{outcome:?} {code:?} must not project {forbidden}"
+                );
+            }
         }
         assert!(check(AnalysisState::Failed, 1, None, None).is_err());
         for code in [
