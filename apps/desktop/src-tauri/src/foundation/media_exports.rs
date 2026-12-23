@@ -109,6 +109,7 @@ impl Service {
         request: EnumerateRequest,
         now_ms: u64,
     ) -> Result<EnumerateExportsResponse, AppError> {
+        let now_ms = timestamp_ms(now_ms)?;
         if self
             .running
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -176,7 +177,6 @@ impl Service {
             };
             let (offline_marked, permission_denied_marked) = match unavailable {
                 Some(kind) => {
-                    let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
                     let summary = {
                         let mut database = self.database.lock().map_err(|_| storage_failed())?;
                         database
@@ -234,7 +234,6 @@ impl Service {
                 }
             })
             .collect();
-        let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
         let summary = {
             let mut database = self.database.lock().map_err(|_| storage_failed())?;
             database
@@ -350,6 +349,14 @@ fn valid_cursor(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-' | b'_'))
+}
+
+#[cfg(feature = "media-enumeration")]
+fn timestamp_ms(now_ms: u64) -> Result<i64, AppError> {
+    i64::try_from(now_ms)
+        .ok()
+        .filter(|value| *value > 0)
+        .ok_or_else(invalid_request)
 }
 
 fn bounded_json(value: Option<Value>) -> Result<Value, AppError> {
@@ -751,5 +758,102 @@ mod tests {
             }
             other => panic!("expected invalid cursor: {other:?}"),
         }
+    }
+
+    #[cfg(feature = "media-enumeration")]
+    #[test]
+    fn invalid_clocks_fail_closed_before_enumeration_or_presence_stamps() {
+        assert_eq!(timestamp_ms(1).unwrap(), 1);
+        assert_eq!(timestamp_ms(i64::MAX as u64).unwrap(), i64::MAX);
+        let invalid_clocks = [0, i64::MAX as u64 + 1, u64::MAX];
+        for now_ms in invalid_clocks {
+            assert!(timestamp_ms(now_ms).is_err());
+        }
+
+        let directory = TestDirectory::new();
+        let project_root = directory.path().join("projects");
+        fs::create_dir(&project_root).unwrap();
+        fs::write(
+            project_root.join("bounce.wav"),
+            b"synthetic metadata-only bytes",
+        )
+        .unwrap();
+        let database = Arc::new(Mutex::new(
+            Database::open(&directory.path().join("app")).unwrap(),
+        ));
+        let root = {
+            let mut guard = database.lock().unwrap();
+            guard
+                .add_scan_root("Projects", &project_root.to_string_lossy())
+                .unwrap()
+        };
+        let service = Service::new(database.clone());
+        let (commands, _logs) = runtime();
+
+        for now_ms in invalid_clocks {
+            let response = handle_enumerate_exports(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1, "rootId": root.id})),
+                now_ms,
+            );
+            match response {
+                CommandEnvelope::Error { error, .. } => {
+                    assert_eq!(error.code, ErrorCode::InvalidRequest);
+                }
+                other => panic!("invalid clock {now_ms} must reject: {other:?}"),
+            }
+        }
+        assert!(
+            database
+                .lock()
+                .unwrap()
+                .list_export_candidates(&root.id, 10, None)
+                .unwrap()
+                .items
+                .is_empty()
+        );
+
+        let created = handle_enumerate_exports(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1, "rootId": root.id})),
+            2_000,
+        );
+        match created {
+            CommandEnvelope::Ok { data, .. } => {
+                assert!(data.authoritative);
+                assert_eq!(data.created, 1);
+            }
+            other => panic!("unexpected valid enumerate response: {other:?}"),
+        }
+
+        let moved_root = directory.path().join("projects-moved");
+        fs::rename(&project_root, &moved_root).unwrap();
+        for now_ms in invalid_clocks {
+            let response = handle_enumerate_exports(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1, "rootId": root.id})),
+                now_ms,
+            );
+            match response {
+                CommandEnvelope::Error { error, .. } => {
+                    assert_eq!(error.code, ErrorCode::InvalidRequest);
+                }
+                other => panic!("invalid clock {now_ms} must reject before stamping: {other:?}"),
+            }
+        }
+        let page = database
+            .lock()
+            .unwrap()
+            .list_export_candidates(&root.id, 10, None)
+            .unwrap();
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(
+            page.items[0].presence,
+            fruitboard_storage::ExportPresence::Present
+        );
+        assert_eq!(page.items[0].last_seen_at_ms, Some(2_000));
     }
 }
