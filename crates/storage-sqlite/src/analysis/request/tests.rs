@@ -393,3 +393,48 @@ fn malformed_stored_source_paths_are_blocked_before_requesting_work() {
         );
     }
 }
+
+#[test]
+fn malformed_or_noncanonical_stored_identities_fail_closed_before_requesting_work() {
+    for (volume, file, label) in [
+        (Some("07"), Some("11"), "leading zero volume"),
+        (Some("+7"), Some("11"), "signed volume"),
+        (Some("7"), Some("011"), "leading zero file"),
+        (Some("7"), Some("+11"), "signed file"),
+        (Some("00"), Some("11"), "zero with leading zero"),
+        (Some("not-a-number"), Some("11"), "malformed volume"),
+        (Some("7"), Some("not-a-number"), "malformed file"),
+        (Some("7"), None, "mixed volume only"),
+        (None, Some("11"), "mixed file only"),
+    ] {
+        let (_dir, mut db, input) = fixture();
+        db.connection
+            .execute(
+                "UPDATE file_location SET identity_volume_serial=?1,identity_file_id=?2 WHERE id='location'",
+                params![volume, file],
+            )
+            .unwrap();
+        let input = fresh(&db, &input);
+        let key = super::key(&input, None).unwrap();
+        assert!(
+            matches!(
+                db.analysis_request(&input),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{label}"
+        );
+        assert!(
+            matches!(
+                db.request_analysis_job(&input, &key, 1),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{label}"
+        );
+        assert!(db.analysis_status("location").unwrap().is_none(), "{label}");
+    }
+    let (_dir, db, input) = fixture();
+    assert!(matches!(
+        db.analysis_request(&input),
+        Ok(AnalysisRequest::Ready { .. })
+    ));
+}
