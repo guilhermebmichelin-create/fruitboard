@@ -571,7 +571,11 @@ mod windows_impl {
             if next_offset == 0 {
                 break;
             }
-            if !next_offset.is_multiple_of(4) {
+            // The next record must start after this record's header and name;
+            // an overlapping or backward offset would reinterpret fixed header
+            // bytes as another entry instead of failing closed.
+            if !next_offset.is_multiple_of(4) || next_offset < DIRECTORY_HEADER_BYTES + name_length
+            {
                 return Err(PortError::Unreadable);
             }
             offset = offset
@@ -1013,6 +1017,29 @@ mod windows_impl {
             write_u32(&mut trailing_header, 0, aligned_len as u32);
             assert_eq!(
                 parse_directory_batch(&trailing_header, 1),
+                Err(PortError::Unreadable)
+            );
+        }
+
+        #[test]
+        fn directory_batch_rejects_next_entry_offsets_that_overlap_the_current_record() {
+            // Construct a batch where the first record's NextEntryOffset points
+            // 4 bytes into its own header. Every field read by the second
+            // parse is made valid, including both LastWriteTime windows, so
+            // only the record-size invariant rejects it.
+            let mut overlapping = vec![0u8; DIRECTORY_HEADER_BYTES + 10];
+            write_u32(&mut overlapping, 0, 4);
+            let first_time = EPOCH_100NS;
+            write_i64(&mut overlapping, 24, first_time);
+            write_u32(&mut overlapping, 32, (first_time >> 32) as u32);
+            write_u32(&mut overlapping, 60, 6);
+            write_u32(&mut overlapping, 64, 2);
+            write_i64(&mut overlapping, 96, 7);
+            for (index, unit) in [0x0041u16, 0x0042, 0x0043].into_iter().enumerate() {
+                write_u16(&mut overlapping, DIRECTORY_HEADER_BYTES + index * 2, unit);
+            }
+            assert_eq!(
+                parse_directory_batch(&overlapping, 1),
                 Err(PortError::Unreadable)
             );
         }
