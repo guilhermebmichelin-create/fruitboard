@@ -170,14 +170,16 @@ struct RootCollector {
     roots: Vec<RootSpec>,
     gaps: Vec<SourceGap>,
     max_roots: usize,
+    max_root_path_utf16: usize,
 }
 
 impl RootCollector {
-    fn new(max_roots: usize) -> Self {
+    fn new(max_roots: usize, max_root_path_utf16: usize) -> Self {
         Self {
             roots: Vec::new(),
             gaps: Vec::new(),
             max_roots,
+            max_root_path_utf16,
         }
     }
 
@@ -204,6 +206,10 @@ impl RootCollector {
         }
         if self.roots.len() >= self.max_roots {
             self.push_gap(source_kind, ReasonCode::RootLimit);
+            return;
+        }
+        if path.utf16_len() > self.max_root_path_utf16 {
+            self.push_gap(source_kind, ReasonCode::PathLimit);
             return;
         }
         self.roots.push(RootSpec::from_path(source_kind, path));
@@ -564,7 +570,7 @@ where
     M: MonotonicClock,
 {
     control.checkpoint()?;
-    let mut collector = RootCollector::new(budgets.max_active_roots);
+    let mut collector = RootCollector::new(budgets.max_active_roots, budgets.max_root_path_utf16);
 
     // VST3 standard locations, in spec-priority / FL Studio documented order.
     for (folder, suffix) in [

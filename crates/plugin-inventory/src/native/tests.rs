@@ -767,6 +767,36 @@ fn root_budget_and_invalid_budget_are_enforced() {
 }
 
 #[test]
+fn lowered_root_path_budget_rejects_overlong_resolved_roots() {
+    let mut environment = FakeEnvironment::default();
+    environment.set_clap_path(Some(r"C:\Long\Clap;C:\A"));
+    let budgets = InventoryBudgets {
+        max_active_roots: 1,
+        max_root_path_utf16: 4,
+        ..InventoryBudgets::default()
+    };
+    let resolved = resolve_sources(
+        &mut FakeKnownFolders::default(),
+        &mut FakeRegistry::default(),
+        &mut environment,
+        &budgets,
+    )
+    .expect("valid lowered budget");
+    assert_eq!(
+        root_pairs(&resolved),
+        vec![(RootSourceKind::ClapPathEnv, r"C:\A")]
+    );
+    assert_eq!(resolved.gaps().len(), 1);
+    assert_eq!(
+        resolved.gaps()[0],
+        SourceGap {
+            source_kind: RootSourceKind::ClapPathEnv,
+            reason: ReasonCode::PathLimit,
+        }
+    );
+}
+
+#[test]
 fn resolver_error_vocabulary_maps_to_fixed_reason_codes_and_redacts_values() {
     let mut registry = FakeRegistry::default();
     registry.set_vst2_error(
