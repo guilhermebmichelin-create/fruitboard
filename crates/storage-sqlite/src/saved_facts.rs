@@ -45,9 +45,15 @@ fn json_field(key: &str, suffix: &str) -> String {
         ("baseTempoBpm", ".value") => {
             format!("{kind} IN ('integer', 'real') AND {value} BETWEEN 1 AND 999")
         }
-        ("projectCreatedLocal", ".value") | (_, ".state" | ".status" | ".count.status") => {
+        ("provenance", ".state") => format!(
+            "{kind} = 'text' AND fb_valid_utf8({value}) AND {value} IN ('unverified-partial', 'promoted-profile')"
+        ),
+        ("projectCreatedLocal", ".value") => {
             format!("{kind} = 'text' AND fb_valid_utf8({value})")
         }
+        (_, ".state" | ".status" | ".count.status") => format!(
+            "{kind} = 'text' AND fb_valid_utf8({value}) AND {value} IN ('extracted', 'inferred', 'unavailable', 'unsupported')"
+        ),
         _ => format!("{kind} = 'integer' AND typeof({value}) = 'integer'"),
     };
     format!("CASE WHEN {valid} THEN {value} END")
@@ -109,4 +115,101 @@ fn fl21_sql_scope_matches_parser_profile() {
     assert_eq!(FL21_BUILD, promotion::FL21_BUILD);
     assert_eq!(FL21_PROFILE_ID, promotion::FL21_PROFILE_ID);
     assert_eq!(FL21_FIELDS, promotion::FL21_FIELDS);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+    use serde_json::json;
+
+    struct CompactProjection {
+        tempo: Option<f64>,
+        tempo_status: Option<String>,
+        channel_count: Option<i64>,
+        pattern_count: Option<i64>,
+        patterns_status: Option<String>,
+        mixer_count: Option<i64>,
+        mixer_status: Option<String>,
+        provenance_state: Option<String>,
+    }
+
+    fn compact(payload: &str) -> CompactProjection {
+        let connection = Connection::open_in_memory().unwrap();
+        crate::publication::register_library_functions(&connection).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TEMP TABLE metadata_snapshot (
+                     payload_json TEXT NOT NULL,
+                     outcome TEXT NOT NULL
+                 );",
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO metadata_snapshot (payload_json, outcome) VALUES (?1, 'partial')",
+                rusqlite::params![payload],
+            )
+            .unwrap();
+        connection
+            .query_row(
+                &format!("SELECT {} FROM metadata_snapshot AS ms", compact_columns()),
+                rusqlite::params![],
+                |row| {
+                    Ok(CompactProjection {
+                        tempo: row.get(1)?,
+                        tempo_status: row.get(2)?,
+                        channel_count: row.get(3)?,
+                        pattern_count: row.get(4)?,
+                        patterns_status: row.get(5)?,
+                        mixer_count: row.get(6)?,
+                        mixer_status: row.get(7)?,
+                        provenance_state: row.get(8)?,
+                    })
+                },
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn compact_projection_rejects_statuses_and_provenance_outside_the_closed_sets() {
+        let invalid = json!({
+            "baseTempoBpm": {"status": "extracted\u{202e}", "value": 128.0},
+            "channelCount": 4,
+            "patterns": {"status": "private status", "count": 9},
+            "mixerInserts": {"count": {"status": "extracted\n", "value": 2}},
+            "provenance": {"state": "verified"}
+        })
+        .to_string();
+        let projection = compact(&invalid);
+        assert_eq!(projection.tempo, None);
+        assert_eq!(projection.tempo_status, None);
+        assert_eq!(projection.channel_count, Some(4));
+        assert_eq!(projection.pattern_count, None);
+        assert_eq!(projection.patterns_status, None);
+        assert_eq!(projection.mixer_count, None);
+        assert_eq!(projection.mixer_status, None);
+        assert_eq!(projection.provenance_state, None);
+
+        let valid = json!({
+            "baseTempoBpm": {"status": "extracted", "value": 128.0},
+            "channelCount": 4,
+            "patterns": {"status": "unavailable", "count": 9},
+            "mixerInserts": {"count": {"status": "unsupported", "value": 2}},
+            "provenance": {"state": "promoted-profile"}
+        })
+        .to_string();
+        let projection = compact(&valid);
+        assert_eq!(projection.tempo, Some(128.0));
+        assert_eq!(projection.tempo_status.as_deref(), Some("extracted"));
+        assert_eq!(projection.channel_count, Some(4));
+        assert_eq!(projection.pattern_count, None);
+        assert_eq!(projection.patterns_status.as_deref(), Some("unavailable"));
+        assert_eq!(projection.mixer_count, None);
+        assert_eq!(projection.mixer_status.as_deref(), Some("unsupported"));
+        assert_eq!(
+            projection.provenance_state.as_deref(),
+            Some("promoted-profile")
+        );
+    }
 }
