@@ -193,6 +193,66 @@ fn approved_note_sequences_reach_details_after_restart_and_disappear_on_root_los
 }
 
 #[test]
+fn oversized_projected_sequence_summary_fails_closed_to_limit_exceeded() {
+    let pattern_count = 800;
+    let patterns: Vec<Value> = (1..=pattern_count)
+        .map(|id| {
+            json!({
+                "patternId": id,
+                "name": {"status": "unavailable", "reason": "PATTERN_NAME_NOT_STORED"}
+            })
+        })
+        .collect();
+    let counts: Vec<Value> = (1..=pattern_count)
+        .map(|id| json!({"patternId": id, "noteCount": {"status": "extracted", "value": 1}}))
+        .collect();
+    let sequences: Vec<Value> = (1..=pattern_count)
+        .map(|id| {
+            json!({
+                "patternId": id,
+                "status": "extracted",
+                "records": [{
+                    "ordinal": 0,
+                    "channelIndex": 0,
+                    "savedKey": 60,
+                    "startTick": 0,
+                    "durationTick": 24,
+                    "storedVelocityByte": 74
+                }]
+            })
+        })
+        .collect();
+    let raw = json!({
+        "patterns": {"status": "extracted", "count": pattern_count, "items": patterns},
+        "patternNoteCounts": {
+            "status": "extracted",
+            "coverage": "stored-pattern-note-records",
+            "value": counts
+        },
+        "patternNoteSequences": {
+            "coverage": "stored-pattern-note-records",
+            "coordinateSystem": "pattern-local-ticks",
+            "ppq": 96,
+            "patterns": sequences
+        }
+    });
+    // The stored sequence field fits the parser's 128 KiB ceiling; reshaping
+    // the same data into the display summary used to add enough wrapper bytes
+    // to exceed the client's independent 128 KiB response contract.
+    assert!(
+        serde_json::to_vec(&raw["patternNoteSequences"])
+            .unwrap()
+            .len()
+            <= fruitboard_flp_parser::MAX_NOTE_SEQUENCE_BYTES
+    );
+    let summary =
+        serde_json::to_value(super::note_sequences::project(&raw, "26.1.0.5530", 1).unwrap())
+            .unwrap();
+    assert_eq!(summary["state"], "unsupported");
+    assert_eq!(summary["reason"], "limit_exceeded");
+}
+
+#[test]
 fn absent_sequence_details_are_older_results_but_null_is_malformed() {
     let mut raw = super::tests::payload();
     assert_eq!(

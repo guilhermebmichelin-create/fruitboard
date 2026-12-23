@@ -5,6 +5,46 @@ use fruitboard_flp_parser::validation::{
 };
 use serde::Serialize;
 use serde_json::Value;
+use std::io::{self, Write};
+
+/// Mirrors the client's independent 128 KiB projected response bound.
+const MAX_PROJECTED_NOTE_SEQUENCE_BYTES: usize = 128 * 1024;
+
+struct OutputBudget {
+    written: usize,
+    exceeded: bool,
+}
+
+impl Write for OutputBudget {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let Some(next) = self.written.checked_add(bytes.len()) else {
+            self.exceeded = true;
+            return Err(io::Error::other("note sequence projection limit"));
+        };
+        if next > MAX_PROJECTED_NOTE_SEQUENCE_BYTES {
+            self.exceeded = true;
+            return Err(io::Error::other("note sequence projection limit"));
+        }
+        self.written = next;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn projected_fits(summary: &Summary) -> Result<bool, ()> {
+    let mut budget = OutputBudget {
+        written: 0,
+        exceeded: false,
+    };
+    match serde_json::to_writer(&mut budget, summary) {
+        Ok(()) => Ok(!budget.exceeded),
+        Err(_) if budget.exceeded => Ok(false),
+        Err(_) => Err(()),
+    }
+}
 
 #[derive(Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
@@ -67,7 +107,7 @@ pub(super) fn project(value: &Value, build: &str, channels: usize) -> Result<Sum
         .map_err(|_| ())?;
     let selected = validate_stored_pattern_note_sequences(raw, build, &patterns, &counts, channels)
         .map_err(|_| ())?;
-    Ok(match selected {
+    let summary = match selected {
         PatternNoteSequences::NotAdvertised => return Err(()),
         PatternNoteSequences::Unavailable(code) => Summary::Unavailable {
             reason: reason(code),
@@ -107,5 +147,11 @@ pub(super) fn project(value: &Value, build: &str, channels: usize) -> Result<Sum
                 })
                 .collect(),
         },
-    })
+    };
+    if matches!(&summary, Summary::Available { .. }) && !projected_fits(&summary)? {
+        return Ok(Summary::Unsupported {
+            reason: "limit_exceeded",
+        });
+    }
+    Ok(summary)
 }
