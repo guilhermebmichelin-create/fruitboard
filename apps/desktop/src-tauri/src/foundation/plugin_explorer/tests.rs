@@ -21,24 +21,38 @@ fn explorer_command_rejects_paths_and_unknown_fields_without_logging_private_tex
         json!({"schemaVersion":2,"rootId":"root"}),
         json!({"schemaVersion":1,"rootId":""}),
         json!({"schemaVersion":1,"rootId":"root\u{0}"}),
+        json!({"schemaVersion":1,"rootId":"C:\\Private\\root"}),
+        json!({"schemaVersion":1,"rootId":"root/child"}),
+        json!({"schemaVersion":1,"rootId":"root\\child"}),
+        json!({"schemaVersion":1,"rootId":"../root"}),
+        json!({"schemaVersion":1,"rootId":"root id"}),
+        json!({"schemaVersion":1,"rootId":"root\nid"}),
+        json!({"schemaVersion":1,"rootId":"root\tid"}),
+        json!({"schemaVersion":1,"rootId":"root\u{7f}id"}),
+        json!({"schemaVersion":1,"rootId":"root\u{202e}id"}),
+        json!({"schemaVersion":1,"rootId":"x".repeat(129)}),
+        json!({"schemaVersion":1,"rootId":"root","padding":"x".repeat(5000)}),
     ] {
         let result =
             serde_json::to_value(handle_get_plugin_explorer(&commands, &db, Some(request)))
                 .unwrap();
         assert_eq!(result["error"]["code"], "invalid_request");
         assert!(!result.to_string().contains("Private"));
+        assert!(!result.to_string().contains("padding"));
     }
-    let result = serde_json::to_value(handle_get_plugin_explorer(
-        &commands,
-        &db,
-        Some(json!({"schemaVersion":1,"rootId":"unknown"})),
-    ))
-    .unwrap();
-    assert_eq!(result["status"], "ok");
-    #[cfg(not(feature = "analysis-jobs"))]
-    assert_eq!(result["data"]["state"], "disabled");
-    #[cfg(feature = "analysis-jobs")]
-    assert_eq!(result["data"]["state"], "unavailable");
+    for valid in ["unknown", "root-1", "root_1"] {
+        let result = serde_json::to_value(handle_get_plugin_explorer(
+            &commands,
+            &db,
+            Some(json!({"schemaVersion":1,"rootId":valid})),
+        ))
+        .unwrap();
+        assert_eq!(result["status"], "ok");
+        #[cfg(not(feature = "analysis-jobs"))]
+        assert_eq!(result["data"]["state"], "disabled");
+        #[cfg(feature = "analysis-jobs")]
+        assert_eq!(result["data"]["state"], "unavailable");
+    }
     assert!(!format!("{:?}", logs.events()).contains("Private"));
     drop(db);
     std::fs::remove_dir_all(path).unwrap();
