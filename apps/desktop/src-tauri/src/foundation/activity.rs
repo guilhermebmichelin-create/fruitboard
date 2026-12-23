@@ -228,16 +228,14 @@ fn timeline_detail(
     }
 }
 
+// Stage IDs are opaque `ws_*` identifiers, never paths or display text, so
+// they must satisfy the same predicate as every other timeline ID.
 fn stage_id_field(
     object: &serde_json::Map<String, serde_json::Value>,
     name: &str,
 ) -> Result<String, AppError> {
     match object.get(name) {
-        Some(serde_json::Value::String(value))
-            if !value.is_empty() && !value.contains('\0') && value.len() <= 128 =>
-        {
-            Ok(value.clone())
-        }
+        Some(serde_json::Value::String(value)) if valid_opaque_id(value) => Ok(value.clone()),
         _ => Err(storage_failed()),
     }
 }
@@ -604,6 +602,26 @@ mod tests {
             ),
             (Kind::StageChanged, r#"{"v":1,"from":"ws_a"}"#),
             (
+                Kind::StageChanged,
+                r#"{"v":1,"from":"C:\\Private\\song.flp","to":"ws_mix"}"#,
+            ),
+            (
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws_idea","to":"../ws_mix"}"#,
+            ),
+            (
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws idea","to":"ws_mix"}"#,
+            ),
+            (
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws_idea\nline","to":"ws_mix"}"#,
+            ),
+            (
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws_idea\u202e","to":"ws_mix"}"#,
+            ),
+            (
                 Kind::ProgressChanged,
                 r#"{"v":1,"from":1,"to":2,"extra":true}"#,
             ),
@@ -623,6 +641,12 @@ mod tests {
             );
         }
 
+        let oversize_stage_id = format!(r#"{{"v":1,"from":"{}","to":"ws_mix"}}"#, "x".repeat(129));
+        assert!(
+            timeline_detail(Kind::StageChanged, &oversize_stage_id).is_err(),
+            "oversize stage ID must fail closed"
+        );
+
         assert_eq!(
             timeline_detail(
                 Kind::StageChanged,
@@ -632,6 +656,18 @@ mod tests {
             TimelineDetail::StageChanged {
                 from_stage_id: "ws_idea".to_owned(),
                 to_stage_id: "ws_mix".to_owned(),
+            }
+        );
+        // Custom stages are `ws_{uuid-v7}`: hyphens stay valid opaque IDs.
+        assert_eq!(
+            timeline_detail(
+                Kind::StageChanged,
+                r#"{"v":1,"from":"ws_idea","to":"ws_0192a1b2-1234-7abc-8def-0123456789ab"}"#,
+            )
+            .unwrap(),
+            TimelineDetail::StageChanged {
+                from_stage_id: "ws_idea".to_owned(),
+                to_stage_id: "ws_0192a1b2-1234-7abc-8def-0123456789ab".to_owned(),
             }
         );
         assert_eq!(
