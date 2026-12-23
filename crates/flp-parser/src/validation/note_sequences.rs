@@ -4,6 +4,7 @@ use super::{
 };
 use crate::pattern_note_sequences as grammar;
 use serde_json::Value;
+use std::io::{self, Write};
 
 #[derive(Clone, Copy)]
 pub(super) struct NoteSequenceLimits {
@@ -124,6 +125,34 @@ fn shape(value: &Value, keys: &[&str]) -> Result<(), ValidationError> {
     Ok(())
 }
 
+/// Count serialized bytes without mirroring an untrusted value in a temporary
+/// buffer. A value over the advertised ceiling stops at the first write that
+/// would exceed it.
+struct OutputBudget {
+    written: usize,
+    limit: usize,
+    exceeded: bool,
+}
+
+impl Write for OutputBudget {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let Some(next) = self.written.checked_add(bytes.len()) else {
+            self.exceeded = true;
+            return Err(io::Error::other("note sequence output limit"));
+        };
+        if next > self.limit {
+            self.exceeded = true;
+            return Err(io::Error::other("note sequence output limit"));
+        }
+        self.written = next;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 pub(super) fn terminal(value: &Value, status: &str, reason: &str) -> Result<(), ValidationError> {
     shape(value, &["status", "reason"])?;
     if value["status"] != status || value["reason"] != reason {
@@ -144,8 +173,17 @@ pub(super) fn validate(
         return Ok(PatternNoteSequences::NotAdvertised);
     };
     let invalid = ValidationError::InvalidReply;
-    if serde_json::to_vec(value).map_err(|_| invalid)?.len() > limits.bytes {
-        return Err(ValidationError::LimitExceeded);
+    let mut budget = OutputBudget {
+        written: 0,
+        limit: limits.bytes,
+        exceeded: false,
+    };
+    if serde_json::to_writer(&mut budget, value).is_err() {
+        return Err(if budget.exceeded {
+            ValidationError::LimitExceeded
+        } else {
+            invalid
+        });
     }
     if value["coverage"] != grammar::COVERAGE {
         return Err(invalid);
