@@ -129,6 +129,7 @@ impl Service {
         &self,
         now_ms: u64,
     ) -> Result<fruitboard_storage::ExportAssociationApplySummary, AppError> {
+        let now_ms = timestamp_ms(now_ms)?;
         if self
             .running
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -140,7 +141,6 @@ impl Service {
             ));
         }
         let _running = RunningGuard(&self.running);
-        let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .recompute_export_associations(now_ms)
@@ -208,7 +208,7 @@ impl Service {
         }
         #[cfg(feature = "export-matcher")]
         {
-            let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
+            let now_ms = timestamp_ms(now_ms)?;
             let mut database = self.database.lock().map_err(|_| storage_failed())?;
             let association = if confirmed {
                 database
@@ -246,7 +246,7 @@ impl Service {
         }
         #[cfg(feature = "export-matcher")]
         {
-            let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
+            let now_ms = timestamp_ms(now_ms)?;
             let mut database = self.database.lock().map_err(|_| storage_failed())?;
             let association = database
                 .associate_export_manually(
@@ -275,7 +275,7 @@ impl Service {
         }
         #[cfg(feature = "export-matcher")]
         {
-            let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX).max(1);
+            let now_ms = timestamp_ms(now_ms)?;
             let mut database = self.database.lock().map_err(|_| storage_failed())?;
             let association = database
                 .reconfirm_replaced_export(
@@ -373,6 +373,14 @@ fn valid_cursor(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-' | b'_'))
+}
+
+#[cfg(feature = "export-matcher")]
+fn timestamp_ms(now_ms: u64) -> Result<i64, AppError> {
+    i64::try_from(now_ms)
+        .ok()
+        .filter(|value| *value > 0)
+        .ok_or_else(invalid_request)
 }
 
 fn bounded_json(value: Option<Value>) -> Result<Value, AppError> {
@@ -2000,6 +2008,155 @@ mod tests {
                 .as_deref(),
             Some(suggestion_c.id.as_str())
         );
+    }
+
+    #[cfg(feature = "export-matcher")]
+    #[test]
+    fn invalid_clock_values_fail_closed_before_writing_or_mutating_associations() {
+        use fruitboard_storage::ExportAssociationState;
+
+        let (_directory, database, _root_id, _project_file_id) = setup_with_project();
+        let service = Service::new(database.clone());
+        let (commands, _logs) = runtime();
+        let invalid_clocks = [0, i64::MAX as u64 + 1, u64::MAX];
+        assert_eq!(timestamp_ms(1).unwrap(), 1);
+        assert_eq!(timestamp_ms(i64::MAX as u64).unwrap(), i64::MAX);
+
+        for now_ms in invalid_clocks {
+            let recompute = handle_recompute_export_associations(
+                &commands,
+                &service,
+                Some(json!({"schemaVersion": 1})),
+                now_ms,
+            );
+            assert!(
+                matches!(
+                    recompute,
+                    CommandEnvelope::Error { error, .. } if error.code == ErrorCode::InvalidRequest
+                ),
+                "recompute must reject clock {now_ms}"
+            );
+        }
+        let listed = handle_list_export_associations(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1, "pageSize": 10})),
+        );
+        match listed {
+            CommandEnvelope::Ok { data, .. } => assert!(data.page.items.is_empty()),
+            other => panic!("unexpected list response: {other:?}"),
+        }
+
+        let recompute = handle_recompute_export_associations(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1})),
+            2_000,
+        );
+        assert!(matches!(recompute, CommandEnvelope::Ok { .. }));
+        let listed = handle_list_export_associations(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1, "pageSize": 10})),
+        );
+        let (association_id, fingerprint) = match listed {
+            CommandEnvelope::Ok { data, .. } => {
+                assert_eq!(data.page.items.len(), 1);
+                let item = &data.page.items[0];
+                assert_eq!(item.state, ExportAssociationState::Suggested);
+                assert!(item.manual_override_at_ms.is_none());
+                (item.id.clone(), item.fingerprint.clone())
+            }
+            other => panic!("unexpected list response: {other:?}"),
+        };
+
+        for now_ms in invalid_clocks {
+            let decision = json!({
+                "schemaVersion": 1,
+                "associationId": association_id,
+                "expectedFingerprint": fingerprint,
+            });
+            for response in [
+                handle_confirm_export_association(
+                    &commands,
+                    &service,
+                    Some(decision.clone()),
+                    now_ms,
+                ),
+                handle_reject_export_association(&commands, &service, Some(decision), now_ms),
+            ] {
+                assert!(
+                    matches!(
+                        response,
+                        CommandEnvelope::Error { error, .. } if error.code == ErrorCode::InvalidRequest
+                    ),
+                    "decision must reject clock {now_ms}"
+                );
+            }
+        }
+        let manual = handle_associate_export_manually(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectFileId": "project-a",
+                "exportedAudioId": "audio-a",
+                "expectedFingerprint": valid_fp('a'),
+            })),
+            u64::MAX,
+        );
+        assert!(matches!(
+            manual,
+            CommandEnvelope::Error { error, .. } if error.code == ErrorCode::InvalidRequest
+        ));
+        let reconfirm = handle_reconfirm_replaced_export(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": "association-a",
+                "expectedAssociationFingerprint": valid_fp('b'),
+                "replacementExportedAudioId": "audio-b",
+                "expectedReplacementFingerprint": valid_fp('c'),
+            })),
+            0,
+        );
+        assert!(matches!(
+            reconfirm,
+            CommandEnvelope::Error { error, .. } if error.code == ErrorCode::InvalidRequest
+        ));
+
+        let listed = handle_list_export_associations(
+            &commands,
+            &service,
+            Some(json!({"schemaVersion": 1, "pageSize": 10})),
+        );
+        match listed {
+            CommandEnvelope::Ok { data, .. } => {
+                assert_eq!(data.page.items.len(), 1);
+                assert_eq!(data.page.items[0].state, ExportAssociationState::Suggested);
+                assert!(data.page.items[0].manual_override_at_ms.is_none());
+            }
+            other => panic!("unexpected list response: {other:?}"),
+        }
+
+        let confirmed = handle_confirm_export_association(
+            &commands,
+            &service,
+            Some(json!({
+                "schemaVersion": 1,
+                "associationId": association_id,
+                "expectedFingerprint": fingerprint,
+            })),
+            2_200,
+        );
+        match confirmed {
+            CommandEnvelope::Ok { data, .. } => {
+                assert_eq!(data.association.state, ExportAssociationState::Confirmed);
+                assert_eq!(data.association.manual_override_at_ms, Some(2_200));
+            }
+            other => panic!("unexpected confirm response: {other:?}"),
+        }
     }
 
     #[cfg(feature = "export-matcher")]
