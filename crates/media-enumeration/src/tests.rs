@@ -1125,6 +1125,52 @@ fn locator_forbidden_filenames_are_excluded_without_blocking_readable_siblings()
 }
 
 #[test]
+fn alias_policy_exclusions_keep_audio_family_classification_and_order() {
+    let mut port = FakePort::new();
+    port.add_directory(
+        ".",
+        vec![
+            entry("CON.ogg"),
+            entry("CON.txt"),
+            entry("good.wav"),
+            entry("COM1.wav"),
+        ],
+    );
+    for (index, name) in ["CON.ogg", "CON.txt", "good.wav", "COM1.wav"]
+        .iter()
+        .enumerate()
+    {
+        port.add_file_in(".", name, Ok(file_metadata(index as u128 + 1, 10)));
+    }
+
+    let result = enumerate(
+        &mut port,
+        &ExportEnumerationLimits::default(),
+        &NeverCancelled,
+    );
+    assert!(result.is_authoritative());
+    assert_eq!(result.outcome(), ExportEnumerationOutcome::Complete);
+    let candidates: Vec<_> = result
+        .candidates()
+        .iter()
+        .map(|candidate| candidate.display_filename())
+        .collect();
+    assert_eq!(candidates, vec!["good.wav"]);
+    let exclusions: Vec<_> = result
+        .exclusions()
+        .iter()
+        .map(|exclusion| (exclusion.label(), exclusion.reason()))
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("CON.ogg", ExportExclusionReason::UnsupportedFormat),
+            ("COM1.wav", ExportExclusionReason::InvalidLocator),
+        ]
+    );
+}
+
+#[test]
 fn exclusion_labels_replace_bidi_format_characters_with_safe_text() {
     let unsupported_bidi = "song\u{202e}.OGG";
     let supported_bidi = "loop\u{200d}.wav";

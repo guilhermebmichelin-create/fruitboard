@@ -396,8 +396,44 @@ where
     }
     let mut candidates = Vec::new();
     let mut exclusions = Vec::new();
-    for observation in sink.observations {
+    // Win32-aliasing entry names are excluded by the filesystem enumerator
+    // before they become observations. Surface them in traversal order with
+    // the same fixed exclusion reasons the media classifier uses.
+    let alias_exclusions = report
+        .exclusions
+        .iter()
+        .filter(|exclusion| exclusion.reason == fs_enum::ExclusionReason::WindowsAlias)
+        .filter_map(|exclusion| {
+            let raw_filename = exclusion
+                .display_path
+                .as_str()
+                .rsplit('\\')
+                .next()
+                .unwrap_or_default();
+            let reason = alias_exclusion_reason(raw_filename)?;
+            Some((
+                exclusion.preceding_observations,
+                bounded_label(raw_filename),
+                reason,
+            ))
+        })
+        .collect::<Vec<_>>();
+    let mut next_alias = 0usize;
+    for (index, observation) in sink.observations.into_iter().enumerate() {
+        while let Some((preceding, label, reason)) = alias_exclusions.get(next_alias) {
+            if *preceding > index {
+                break;
+            }
+            exclusions.push(ExportExclusion {
+                label: label.clone(),
+                reason: *reason,
+            });
+            next_alias += 1;
+        }
         classify_observation(observation, limits, &mut candidates, &mut exclusions);
+    }
+    for (_, label, reason) in alias_exclusions.into_iter().skip(next_alias) {
+        exclusions.push(ExportExclusion { label, reason });
     }
     ExportEnumerationResult {
         outcome,
@@ -405,6 +441,30 @@ where
         exclusions,
         directories_visited: report.directories_visited,
         entries_examined: report.entries_examined,
+    }
+}
+
+const UNSUPPORTED_AUDIO_EXTENSIONS: [&str; 10] = [
+    "wave", "aac", "ogg", "oga", "opus", "m4a", "mp4", "wma", "aif", "aiff",
+];
+
+fn alias_exclusion_reason(raw_filename: &str) -> Option<ExportExclusionReason> {
+    let (_, extension) = raw_filename.rsplit_once('.')?;
+    if AudioExportFormat::from_extension(extension).is_some() {
+        if raw_filename.len() > MAX_DISPLAY_FILENAME_BYTES
+            || raw_filename.encode_utf16().count() > MAX_DISPLAY_FILENAME_UTF16
+        {
+            Some(ExportExclusionReason::FilenameTooLong)
+        } else {
+            Some(ExportExclusionReason::InvalidLocator)
+        }
+    } else if UNSUPPORTED_AUDIO_EXTENSIONS
+        .iter()
+        .any(|candidate| extension.eq_ignore_ascii_case(candidate))
+    {
+        Some(ExportExclusionReason::UnsupportedFormat)
+    } else {
+        None
     }
 }
 

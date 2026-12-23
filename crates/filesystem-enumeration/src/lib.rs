@@ -117,6 +117,14 @@ pub fn normalize_relative_path(
 }
 
 fn validate_component(value: &str) -> Result<(), PathError> {
+    validate_component_base(value)?;
+    if is_windows_alias_component(value) {
+        return Err(PathError::InvalidComponent);
+    }
+    Ok(())
+}
+
+fn validate_component_base(value: &str) -> Result<(), PathError> {
     if value.is_empty() {
         return Err(PathError::InvalidComponent);
     }
@@ -139,6 +147,40 @@ fn validate_component(value: &str) -> Result<(), PathError> {
         return Err(PathError::InvalidComponent);
     }
     Ok(())
+}
+
+/// Win32 silently rewrites a trailing period or space (`a.flp.` and `a.flp `
+/// reopen `a.flp`), treats `.`/`..` as navigation, and routes reserved device
+/// stems to devices, so any of these spellings would alias a different object
+/// than the one named.
+fn is_windows_alias_component(value: &str) -> bool {
+    matches!(value, "." | "..")
+        || value.ends_with('.')
+        || value.ends_with(' ')
+        || is_reserved_device_component(value)
+}
+
+/// Windows reserved device names, matched ASCII-case-insensitively on the
+/// stem before the first period (Win32 also strips trailing spaces per
+/// component), so `aux.flp` and `CON .wav` are reserved while `console`
+/// and `COM10` are ordinary names.
+fn is_reserved_device_component(value: &str) -> bool {
+    let stem = value
+        .split('.')
+        .next()
+        .unwrap_or(value)
+        .trim_end_matches(' ');
+    if ["CON", "PRN", "AUX", "NUL"]
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
+    {
+        return true;
+    }
+    matches!(
+        stem.as_bytes(),
+        [b'C' | b'c', b'O' | b'o', b'M' | b'm', b'1'..=b'9']
+            | [b'L' | b'l', b'P' | b'p', b'T' | b't', b'1'..=b'9']
+    )
 }
 
 /// Case behavior reported by an opened directory handle.
@@ -195,6 +237,7 @@ pub enum LocatorKeyError {
     NonAscii,
     InvalidUnicode,
     InvalidComponent,
+    TooLong,
 }
 
 /// One decoded `LocatorKeyV1` segment: the stored spelling (already
@@ -257,6 +300,12 @@ impl LocatorKeyV1 {
         if value.is_empty() {
             return Err(LocatorKeyError::Empty);
         }
+        // Reject over-length keys before any shape work so an untrusted
+        // string cannot force a second full-size allocation; the exact
+        // staging maximum remains accepted.
+        if value.len() > MAX_OBSERVATION_KEY_BYTES {
+            return Err(LocatorKeyError::TooLong);
+        }
         if !value.is_ascii() {
             return Err(LocatorKeyError::NonAscii);
         }
@@ -304,6 +353,9 @@ impl LocatorKeyV1 {
     /// callers must handle the failure shape explicitly rather than receive a
     /// silently truncated component list.
     pub fn components(&self) -> Result<Vec<LocatorKeyComponent>, LocatorKeyError> {
+        if self.0.len() > MAX_OBSERVATION_KEY_BYTES {
+            return Err(LocatorKeyError::TooLong);
+        }
         let Some(rest) = self.0.strip_prefix(Self::VERSION_PREFIX) else {
             return Err(LocatorKeyError::MissingVersion);
         };
@@ -920,7 +972,7 @@ pub fn validate_scan_observation(observation: &ScanObservation) -> Result<(), Sc
         || observation
             .relative_path
             .split(['/', '\\'])
-            .any(|part| matches!(part, "" | "." | ".."))
+            .any(|part| validate_component(part).is_err())
     {
         return Err(ScanConversionError::RelativePath);
     }
@@ -976,12 +1028,20 @@ pub struct ObservationBatch {
 pub enum ExclusionReason {
     ReparsePoint,
     UnsupportedEntryType,
+    /// Entry name would alias a different Win32 object (reserved device stem,
+    /// trailing dot/space, or dot segment). The entry is excluded rather than
+    /// traversed or delivered as an observation.
+    WindowsAlias,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PolicyExclusion {
     pub display_path: DisplayRelativePath,
     pub reason: ExclusionReason,
+    /// Number of observations already discovered when this exclusion was
+    /// recorded, preserving traversal order for callers that interleave
+    /// exclusions with observations.
+    pub preceding_observations: usize,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1470,6 +1530,15 @@ where
                     return Outcome::ResourceLimit;
                 }
                 if validate_entry_name(&entry.name).is_err() {
+                    if let Ok(entry_text) = entry_component_text(&entry.name)
+                        && validate_component_base(entry_text).is_ok()
+                        && is_windows_alias_component(entry_text)
+                    {
+                        let display_path = excluded_display_path(&work.relative, entry_text);
+                        self.add_exclusion(display_path, ExclusionReason::WindowsAlias);
+                        self.emit_progress(false, None);
+                        continue;
+                    }
                     self.add_failure(
                         None,
                         CoverageFailureKind::InvalidEntryName,
@@ -1731,6 +1800,13 @@ where
             .any(|component| matches!(component, Component::ParentDir | Component::CurDir))
         {
             return Err(PathError::ParentTraversal);
+        }
+        for component in self.root.components() {
+            let Component::Normal(value) = component else {
+                continue;
+            };
+            let value = value.to_str().ok_or(PathError::InvalidUnicode)?;
+            validate_component(value)?;
         }
         if root_text.len() > self.limits.max_path_bytes {
             return Err(PathError::InvalidComponent);
@@ -2210,6 +2286,7 @@ where
             self.report.exclusions.push(PolicyExclusion {
                 display_path,
                 reason,
+                preceding_observations: self.report.observations_discovered,
             });
         } else {
             self.report.omitted_exclusions = self.report.omitted_exclusions.saturating_add(1);
@@ -2266,7 +2343,7 @@ fn display_path_or_none(relative: &Path) -> Option<DisplayRelativePath> {
     }
 }
 
-fn validate_entry_name(name: &OsStr) -> Result<(), PathError> {
+fn entry_component_text(name: &OsStr) -> Result<&str, PathError> {
     let mut components = Path::new(name).components();
     let Some(Component::Normal(component)) = components.next() else {
         return Err(PathError::InvalidComponent);
@@ -2274,8 +2351,21 @@ fn validate_entry_name(name: &OsStr) -> Result<(), PathError> {
     if components.next().is_some() {
         return Err(PathError::InvalidComponent);
     }
-    let value = component.to_str().ok_or(PathError::InvalidUnicode)?;
-    validate_component(value)
+    component.to_str().ok_or(PathError::InvalidUnicode)
+}
+
+fn validate_entry_name(name: &OsStr) -> Result<(), PathError> {
+    validate_component(entry_component_text(name)?)
+}
+
+/// Build a display-only path for an entry excluded as a Win32 alias. The
+/// parent is already validated; only the final alias component is preserved
+/// verbatim so callers can report a bounded, sanitized label for it.
+fn excluded_display_path(parent: &Path, entry_text: &str) -> DisplayRelativePath {
+    match normalize_relative_path(parent) {
+        Ok((display, _)) => DisplayRelativePath(format!("{}\\{}", display.as_str(), entry_text)),
+        Err(_) => DisplayRelativePath(entry_text.to_owned()),
+    }
 }
 
 /// One diagnostic-only timing bucket for a native-facing operation.

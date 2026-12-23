@@ -3302,3 +3302,188 @@ fn cancellation_observed_at_final_flush_reports_cancelled() {
     assert!(sink.batches.is_empty());
     assert!(sink.discarded);
 }
+
+#[test]
+fn locator_child_rejects_windows_alias_components() {
+    // Win32 silently rewrites trailing dots/spaces and routes reserved
+    // device stems to devices, so an accepted component could alias a
+    // different object than the one enumerated.
+    let rejected = [
+        "CON", "con.flp", "AUX", "NUL.txt", "COM1", "com9.dat", "LPT1", "CON .wav", "foo ", "foo.",
+        ".", "..",
+    ];
+    for name in rejected {
+        assert_eq!(
+            LocatorKeyV1::root().child(name, DirectoryCaseSensitivity::Sensitive),
+            Err(PathError::InvalidComponent),
+            "{name:?} must fail closed"
+        );
+    }
+    for name in [
+        "console.flp",
+        "a..b",
+        ".hidden",
+        "COM10",
+        "LPT",
+        "conx",
+        "a b.flp",
+    ] {
+        assert!(
+            LocatorKeyV1::root()
+                .child(name, DirectoryCaseSensitivity::Sensitive)
+                .is_ok(),
+            "{name:?} is an ordinary name and must stay accepted"
+        );
+    }
+}
+
+#[test]
+fn normalize_relative_path_rejects_windows_alias_components() {
+    for path in ["CON", "con.flp", "foo./bar.flp", "dir/bad.flp ", "COM1"] {
+        assert!(
+            normalize_relative_path(Path::new(path)).is_err(),
+            "{path:?} must fail closed"
+        );
+    }
+    assert!(normalize_relative_path(Path::new("console.flp")).is_ok());
+}
+
+#[test]
+fn locator_decode_rejects_alias_components_and_oversize_keys() {
+    for key in ["v1:s:..", "v1:s:CON", "v1:s:foo."] {
+        assert_eq!(
+            LocatorKeyV1::decode(key),
+            Err(LocatorKeyError::InvalidComponent),
+            "{key:?} must fail closed"
+        );
+    }
+
+    let prefix_len = "v1:i:".len();
+    let maximum = format!(
+        "v1:i:{}",
+        "a".repeat(MAX_OBSERVATION_KEY_BYTES - prefix_len)
+    );
+    assert_eq!(maximum.len(), MAX_OBSERVATION_KEY_BYTES);
+    assert!(LocatorKeyV1::decode(&maximum).is_ok());
+
+    let over = format!("{maximum}a");
+    assert_eq!(over.len(), MAX_OBSERVATION_KEY_BYTES + 1);
+    assert_eq!(LocatorKeyV1::decode(&over), Err(LocatorKeyError::TooLong));
+
+    // A key assembled past the bound through `child` must also fail closed
+    // on segment extraction instead of allocating an unbounded list.
+    let mut deep = LocatorKeyV1::root();
+    while deep.as_str().len() <= MAX_OBSERVATION_KEY_BYTES {
+        deep = deep
+            .child("a", DirectoryCaseSensitivity::Insensitive)
+            .expect("single-letter component is valid");
+    }
+    assert_eq!(deep.components(), Err(LocatorKeyError::TooLong));
+}
+
+#[test]
+fn scan_observation_rejects_aliasing_display_paths() {
+    let mut observation = scan_observation_for_key("v1:i:ok.flp");
+    for display in [
+        "bad|name.flp",
+        "a\tb.flp",
+        "CON",
+        "dir./x.flp",
+        "trailing /x.flp",
+    ] {
+        observation.relative_path = display.to_owned();
+        assert_eq!(
+            validate_scan_observation(&observation),
+            Err(ScanConversionError::RelativePath),
+            "{display:?} must fail closed"
+        );
+    }
+    observation.relative_path = "dir/ok.flp".to_owned();
+    assert!(validate_scan_observation(&observation).is_ok());
+}
+
+#[test]
+fn enumeration_rejects_root_with_reserved_component() {
+    let root = root_path().join("CON");
+    let mut port = FakePort::new(&root);
+    port.add_directory(".", vec![]);
+    let mut sink = RecordingSink::default();
+
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Invalid);
+    assert!(!report.authoritative);
+    assert!(sink.batches.is_empty());
+}
+
+#[test]
+fn windows_alias_entry_names_are_excluded_without_blocking_siblings() {
+    let root = root_path();
+    let mut port = FakePort::new(&root);
+    port.add_directory(
+        ".",
+        vec![
+            file_entry("CON.flp"),
+            file_entry("good.flp"),
+            file_entry("COM1.flp"),
+            file_entry("trailing.flp."),
+            file_entry("clean.flp"),
+        ],
+    );
+    for (index, name) in [
+        "CON.flp",
+        "good.flp",
+        "COM1.flp",
+        "trailing.flp.",
+        "clean.flp",
+    ]
+    .iter()
+    .enumerate()
+    {
+        port.add_file(name, Ok(file_metadata(index as u128 + 1, 10)));
+    }
+    let mut sink = RecordingSink::default();
+    let report = enumerate(
+        &mut port,
+        &root,
+        &limits(),
+        &NeverCancelled,
+        &mut sink,
+        &mut NoProgress,
+    );
+    assert_eq!(report.outcome, Outcome::Complete);
+    assert!(report.authoritative);
+    assert_eq!(report.observations_discovered, 2);
+    assert!(report.coverage_failures.is_empty());
+    assert!(!sink.discarded);
+    let names: Vec<_> = observations_of(&sink)
+        .iter()
+        .map(|observation| observation.display_path.as_str().to_owned())
+        .collect();
+    assert_eq!(names, vec!["good.flp", "clean.flp"]);
+    let exclusions: Vec<_> = report
+        .exclusions
+        .iter()
+        .map(|exclusion| {
+            (
+                exclusion.display_path.as_str(),
+                exclusion.reason,
+                exclusion.preceding_observations,
+            )
+        })
+        .collect();
+    assert_eq!(
+        exclusions,
+        vec![
+            ("CON.flp", ExclusionReason::WindowsAlias, 0),
+            ("COM1.flp", ExclusionReason::WindowsAlias, 1),
+            ("trailing.flp.", ExclusionReason::WindowsAlias, 1),
+        ]
+    );
+}
