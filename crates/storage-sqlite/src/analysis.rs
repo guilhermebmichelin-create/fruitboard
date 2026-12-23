@@ -325,7 +325,7 @@ impl Database {
                 if relative.is_absolute() || relative.components().any(|p|!matches!(p,std::path::Component::Normal(_))) {
                     clear(tx,&cell.job_id,"failed",Some("SOURCE_UNAVAILABLE"),now)?;continue;
                 }
-                let identity=match (volume,file_id) {(Some(v),Some(f))=>Some((v.parse().map_err(|_|StorageError::InvalidSchema)?,f.parse().map_err(|_|StorageError::InvalidSchema)?)),(None,None)=>None,_=>return Err(StorageError::InvalidSchema)};
+                let identity=match (volume,file_id) {(Some(v),Some(f))=>match (v.parse::<u64>(),f.parse::<u128>()) {(Ok(volume),Ok(file)) if volume.to_string()==v&&file.to_string()==f=>Some((volume,file)),_=>{clear(tx,&cell.job_id,"failed",Some("SOURCE_UNAVAILABLE"),now)?;continue;}},(None,None)=>None,_=>{clear(tx,&cell.job_id,"failed",Some("SOURCE_UNAVAILABLE"),now)?;continue;}};
                 let root=PathBuf::from(root);let path=root.join(relative);
                 let token=uuid::Uuid::now_v7().to_string();
                 tx.execute("UPDATE analysis_job SET state='running',attempt=attempt+1,session_id=?2,lease_token=?3,lease_until_ms=?4,error_code=NULL WHERE job_id=?1",

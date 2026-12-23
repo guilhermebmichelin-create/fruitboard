@@ -62,6 +62,59 @@ fn current_status_reads_recorded_states_without_mutating_or_reviving_work() {
 }
 
 #[test]
+fn claim_fails_closed_per_job_on_malformed_mixed_and_noncanonical_identity_tokens() {
+    for (volume, file, label) in [
+        (Some("not-a-number"), Some("2"), "malformed volume"),
+        (Some("1"), Some("not-a-number"), "malformed file"),
+        (Some("1"), None, "mixed volume only"),
+        (None, Some("2"), "mixed file only"),
+        (Some("007"), Some("002"), "noncanonical leading zeros"),
+        (Some("+7"), Some("2"), "noncanonical plus sign"),
+    ] {
+        let (_dir, mut db, _input) = fixture();
+        // Tamper before discovery so the job cell carries the current
+        // revisions and the claim loop reaches stored-identity parsing.
+        db.connection
+            .execute(
+                "UPDATE file_location SET identity_volume_serial=?1, identity_file_id=?2 WHERE id='location'",
+                params![volume, file],
+            )
+            .unwrap();
+        let session = db.start_analysis_session(1).unwrap();
+        discover(&mut db, 2);
+        assert!(
+            db.claim_analysis_job(&session, 3).unwrap().is_none(),
+            "{label}"
+        );
+        let status = db.analysis_status("location").unwrap().unwrap();
+        assert_eq!(status.state, AnalysisState::Failed, "{label}");
+        assert_eq!(
+            status.error_code.as_deref(),
+            Some("SOURCE_UNAVAILABLE"),
+            "{label}"
+        );
+        // The defective job is terminal, so repeated claims cannot wedge
+        // behind it.
+        assert!(
+            db.claim_analysis_job(&session, 4).unwrap().is_none(),
+            "{label}"
+        );
+    }
+    // Canonical tokens still lease with the stored identity.
+    let (_dir, mut db, _input) = fixture();
+    db.connection
+        .execute(
+            "UPDATE file_location SET identity_volume_serial='1', identity_file_id='2' WHERE id='location'",
+            [],
+        )
+        .unwrap();
+    let session = db.start_analysis_session(1).unwrap();
+    discover(&mut db, 2);
+    let lease = db.claim_analysis_job(&session, 3).unwrap().unwrap();
+    assert_eq!(lease.source().identity(), Some((1, 2)));
+}
+
+#[test]
 fn current_status_fences_revisions_aliases_and_adapter_version() {
     for transition in 0..5 {
         let (_dir, mut db, input) = fixture();
