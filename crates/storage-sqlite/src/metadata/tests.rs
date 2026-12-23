@@ -984,7 +984,7 @@ fn fl21_with_unqualified_records() -> Vec<u8> {
     bytes
 }
 
-fn promotion_capabilities() -> ParserCapabilities {
+pub(crate) fn promotion_capabilities() -> ParserCapabilities {
     validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
         "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames",
         "sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs",
@@ -1000,7 +1000,7 @@ fn promotion_capabilities() -> ParserCapabilities {
         "promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()})).unwrap()
 }
 
-fn setup_sized(
+pub(crate) fn setup_sized(
     directory: &TestDirectory,
     version: usize,
     byte_len: usize,
@@ -1246,6 +1246,88 @@ fn experimental_flag_persists_promoted_partials_with_provenance() {
         payload["baseTempoBpm"],
         json!({"status":"extracted","value":130.0})
     );
+    assert_eq!(
+        payload["channelGeneratorNames"],
+        json!({"items":[{"status":"unsupported","reason":"GENERATOR_CLASS_UNVERIFIED"}]})
+    );
+    database
+        .connection
+        .execute_batch("DROP TRIGGER metadata_snapshot_no_update;")
+        .unwrap();
+    for (name, generators) in [
+        (
+            "forged inferred Sampler",
+            json!({"items":[{
+                "status":"inferred",
+                "value":"Sampler",
+                "method":"sampler-generator-default-for-known-build",
+                "confidence":"high"
+            }]}),
+        ),
+        (
+            "unbacked extracted name",
+            json!({"items":[{"status":"extracted","value":"Private Plugin"}]}),
+        ),
+        (
+            "top-level unverified-build sentinel",
+            json!({"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}),
+        ),
+    ] {
+        let mut tampered = payload.clone();
+        tampered["channelGeneratorNames"] = generators;
+        database
+            .connection
+            .execute(
+                "UPDATE metadata_snapshot SET payload_json=?1 WHERE id=?2",
+                params![tampered.to_string(), header.id],
+            )
+            .unwrap();
+        assert!(
+            matches!(
+                database.metadata_snapshot(&header.id),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{name}"
+        );
+        assert!(
+            matches!(
+                database.current_metadata_snapshot("project"),
+                Err(StorageError::InvalidSchema)
+            ),
+            "{name}"
+        );
+    }
+    for (name, generators) in [
+        (
+            "demoted unverified-build sentinel",
+            json!({"items":[{"status":"unsupported","reason":"GENERATOR_NAMES_UNVERIFIED_BUILD"}]}),
+        ),
+        (
+            "valid extracted 3x Osc",
+            json!({"items":[{"status":"extracted","value":"3x Osc"}]}),
+        ),
+    ] {
+        let mut valid = payload.clone();
+        valid["channelGeneratorNames"] = generators;
+        database
+            .connection
+            .execute(
+                "UPDATE metadata_snapshot SET payload_json=?1 WHERE id=?2",
+                params![valid.to_string(), header.id],
+            )
+            .unwrap();
+        assert!(
+            database.metadata_snapshot(&header.id).unwrap().is_some(),
+            "{name}"
+        );
+        assert!(
+            database
+                .current_metadata_snapshot("project")
+                .unwrap()
+                .is_some(),
+            "{name}"
+        );
+    }
     // A verified snapshot published with the flag on keeps its exact shape:
     // no provenance key, complete outcome, current pointer.
     let verified = bytes();
