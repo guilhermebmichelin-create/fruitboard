@@ -84,6 +84,51 @@ fn reserved_device_name_components_are_invalid() {
 }
 
 #[test]
+fn reserved_device_alias_forms_are_invalid() {
+    // Windows device-name recognition also covers the CONIN$/CONOUT$ console
+    // devices, COM0/LPT0, the superscript digit forms (COM¹/COM²/COM³), and
+    // stems carrying trailing spaces before the extension dot. The sibling
+    // check in fruitboard-sample-presence rejects the same shapes; a shape
+    // accepted here would alias a device at the Win32 boundary instead of
+    // naming an ordinary file.
+    for path in [
+        "CONIN$.flp",
+        "CONOUT$",
+        "dir/conin$.txt",
+        "COM0.flp",
+        "lpt0",
+        "COM\u{b9}.flp",
+        "com\u{b2}",
+        "LPT\u{b3}.txt",
+        "deep\\COM\u{b9}\\file.flp",
+        "NUL .flp",
+        "COM1 .flp",
+        "con  .flp",
+        "aux .txt",
+    ] {
+        assert!(
+            is_invalid_path(&reconcile(&[], &[seen(path, None, 1)], Outcome::Complete)),
+            "observed path should be rejected: {path:?}"
+        );
+        assert!(
+            is_invalid_path(&reconcile(
+                &[prior(path, None, 1, true)],
+                &[],
+                Outcome::Complete
+            )),
+            "previous path should be rejected: {path:?}"
+        );
+    }
+    // Near-miss stems stay ordinary names: no `$` console device, a digit
+    // suffix on a non-COM/LPT stem, or extra characters after the digit.
+    for path in ["conin.flp", "aux1.flp", "nul1.flp", "com1a.flp", "lpt.flp"] {
+        let plan = reconcile(&[], &[seen(path, None, 1)], Outcome::Complete)
+            .unwrap_or_else(|err| panic!("path should be accepted: {path:?}: {err:?}"));
+        assert_eq!(plan.changes, [Change::Added(path.into())]);
+    }
+}
+
+#[test]
 fn control_characters_are_invalid() {
     for path in [
         "a\nb.flp",
