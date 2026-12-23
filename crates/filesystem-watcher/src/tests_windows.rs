@@ -330,6 +330,82 @@ fn root_replaced_by_a_file_after_the_path_check_is_not_a_directory() {
 }
 
 #[test]
+fn replacing_the_root_with_a_different_directory_at_the_same_path_ends_as_root_lost() {
+    let dir = temp_root("replace-same-path");
+    let moved = dir.parent().unwrap().join(format!(
+        "{}-moved",
+        dir.file_name().unwrap().to_string_lossy()
+    ));
+    let _ = std::fs::remove_dir_all(&moved);
+    let mut watcher = HandleBoundWatcher::start(
+        RootId(27),
+        dir.as_os_str(),
+        watcher_config(1, 1_000_000_000, 64),
+    )
+    .expect("live watch must start");
+
+    std::fs::rename(&dir, &moved).expect("the watch handle must not block renaming the root");
+    std::fs::create_dir(&dir).expect("a replacement directory must be creatable at the same path");
+    std::fs::write(dir.join("replacement.txt"), b"replacement").unwrap();
+
+    let outcome = wait_for_outcome(&mut watcher, Duration::from_secs(5));
+    let stopped = watcher.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&moved);
+
+    let outcome = outcome.expect("replacing the configured root must end the watch");
+    assert_eq!(outcome.reason, EndReason::RootLost);
+    assert_eq!(outcome.generation, 1);
+    assert_eq!(
+        stopped.map(|outcome| outcome.reason),
+        Some(EndReason::RootLost)
+    );
+}
+
+#[test]
+fn continuous_events_do_not_starve_root_replacement_detection() {
+    let dir = temp_root("replace-under-events");
+    let moved = dir.parent().unwrap().join(format!(
+        "{}-moved",
+        dir.file_name().unwrap().to_string_lossy()
+    ));
+    let _ = std::fs::remove_dir_all(&moved);
+    let mut watcher = HandleBoundWatcher::start(
+        RootId(28),
+        dir.as_os_str(),
+        watcher_config(2, 1_000_000_000, 64),
+    )
+    .expect("live watch must start");
+
+    std::fs::rename(&dir, &moved).expect("the watch handle must not block renaming the root");
+    std::fs::create_dir(&dir).expect("a replacement directory must be creatable at the same path");
+
+    let stop = std::sync::Arc::new(AtomicBool::new(false));
+    let writer_stop = std::sync::Arc::clone(&stop);
+    let writer_root = moved.clone();
+    let writer = std::thread::spawn(move || {
+        while !writer_stop.load(std::sync::atomic::Ordering::Relaxed) {
+            let _ = std::fs::write(writer_root.join("activity.flp"), b"tick");
+        }
+    });
+
+    let outcome = wait_for_outcome(&mut watcher, Duration::from_secs(5));
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    writer.join().expect("activity writer must join");
+    let stopped = watcher.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&moved);
+
+    let outcome = outcome.expect("continuous events must not starve root-loss detection");
+    assert_eq!(outcome.reason, EndReason::RootLost);
+    assert_eq!(outcome.generation, 2);
+    assert_eq!(
+        stopped.map(|outcome| outcome.reason),
+        Some(EndReason::RootLost)
+    );
+}
+
+#[test]
 fn restart_uses_a_fresh_handle_and_generation() {
     let dir = temp_root("restart");
     {
