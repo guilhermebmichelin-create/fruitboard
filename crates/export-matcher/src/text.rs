@@ -16,7 +16,7 @@ fn unsafe_control(character: char) -> bool {
             character,
             '\u{061c}'
                 | '\u{200b}'..='\u{200f}'
-                | '\u{202a}'..='\u{202e}'
+                | '\u{2028}'..='\u{202e}'
                 | '\u{2060}'..='\u{206f}'
                 | '\u{feff}'
         )
@@ -81,8 +81,9 @@ fn safe_component_shape(value: &str, max_utf16: usize) -> bool {
 }
 
 /// Project display filenames are bounded text labels only. Path separators,
-/// markup/URL punctuation, controls, bidi format controls, placeholders, and
-/// oversized text are rejected rather than interpreted.
+/// markup/URL punctuation, controls, line/paragraph separators, bidi format
+/// controls, placeholders, and oversized text are rejected rather than
+/// interpreted.
 pub fn validate_project_display_text(value: &str) -> bool {
     safe_component_shape(value, MAX_DISPLAY_TEXT_UTF16)
 }

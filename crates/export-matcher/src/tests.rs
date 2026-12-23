@@ -198,6 +198,84 @@ fn planted_outside_paths_are_rejected_and_matcher_has_no_io_or_hash_dependency()
 }
 
 #[test]
+fn unicode_line_and_paragraph_separators_are_rejected_at_text_boundaries() {
+    let matcher = ExportMatcher::v1();
+    let evaluation = matcher.evaluate(
+        &[candidate("audio-a", "Song.wav")],
+        &[project("project-a", "Song.flp")],
+    );
+    assert_eq!(evaluation.outcome(), MatchOutcome::Complete);
+    let evidence = evaluation.suggestions()[0].evidence.clone();
+    assert!(evidence.validate(EXPORT_MATCH_ALGORITHM_VERSION));
+
+    for separator in ['\u{2028}', '\u{2029}'] {
+        let project_name = format!("Song{separator}.flp");
+        assert!(!validate_project_display_text(&project_name));
+        assert_eq!(
+            MatchProject::new("project-a", &project_name, 1_000, "root-a", Vec::new()).err(),
+            Some(MatchInputError::InvalidDisplayText),
+            "project display text must reject U+{:04X}",
+            separator as u32
+        );
+
+        let candidate_name = format!("Song{separator}.wav");
+        assert_eq!(
+            MatchCandidate::new(
+                "audio-a",
+                &candidate_name,
+                limits::TINY_FILE_BYTES * 2,
+                2_000_000_000_000,
+                false,
+                "root-a",
+                Vec::new(),
+            )
+            .err(),
+            Some(MatchInputError::InvalidFilename),
+            "candidate display text must reject U+{:04X}",
+            separator as u32
+        );
+
+        let folder = format!("Folder{separator}Name");
+        assert_eq!(
+            MatchCandidate::new(
+                "audio-a",
+                "Song.wav",
+                limits::TINY_FILE_BYTES * 2,
+                2_000_000_000_000,
+                false,
+                "root-a",
+                vec![folder.clone()],
+            )
+            .err(),
+            Some(MatchInputError::InvalidFolder),
+            "folder component must reject U+{:04X}",
+            separator as u32
+        );
+        assert_eq!(
+            MatchProject::new("project-a", "Song.flp", 1_000, "root-a", vec![folder]).err(),
+            Some(MatchInputError::InvalidFolder),
+            "project folder component must reject U+{:04X}",
+            separator as u32
+        );
+
+        let mut candidate_label = evidence.clone();
+        candidate_label.candidate_label = format!("Song{separator}.wav");
+        assert!(
+            !candidate_label.validate(EXPORT_MATCH_ALGORITHM_VERSION),
+            "stored candidate label must reject U+{:04X}",
+            separator as u32
+        );
+        let mut project_label = evidence.clone();
+        project_label.project_label = format!("Song{separator}.flp");
+        assert!(
+            !project_label.validate(EXPORT_MATCH_ALGORITHM_VERSION),
+            "stored project label must reject U+{:04X}",
+            separator as u32
+        );
+    }
+}
+
+#[test]
 fn unicode_bidi_control_and_oversized_text_is_bounded_text_only() {
     let matcher = ExportMatcher::v1();
     let unicode = "Café 日本語 😀.wav";
