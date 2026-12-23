@@ -558,6 +558,30 @@ fn project_reply_rejects_automation_details_that_disagree_with_totals() {
 }
 
 #[test]
+fn stored_automation_counts_reject_impossible_channel_counts_in_terminal_states() {
+    let unverified_layout =
+        json!({"status":"unavailable","reason":"AUTOMATION_COUNTS_UNVERIFIED_LAYOUT"});
+    assert_eq!(
+        validate_stored_automation_counts(Some(&unverified_layout), "26.1.0.5530", 257),
+        Err(ValidationError::InvalidReply)
+    );
+    assert_eq!(
+        validate_stored_automation_counts(Some(&unverified_layout), "26.1.0.5530", 256).unwrap(),
+        SavedAutomationCounts::UnverifiedLayout
+    );
+    let unverified_build =
+        json!({"status":"unavailable","reason":"AUTOMATION_COUNTS_UNVERIFIED_BUILD"});
+    assert_eq!(
+        validate_stored_automation_counts(Some(&unverified_build), "25.1.3.4922", 257),
+        Err(ValidationError::InvalidReply)
+    );
+    assert_eq!(
+        validate_stored_automation_counts(Some(&unverified_build), "25.1.3.4922", 256).unwrap(),
+        SavedAutomationCounts::UnverifiedBuild
+    );
+}
+
+#[test]
 fn extended_limits_and_native_freshness_fail_closed() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/parser-corpus/FIX-FL2026-PATTERNS.flp");

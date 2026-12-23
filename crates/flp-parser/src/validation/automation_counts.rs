@@ -29,6 +29,9 @@ pub(super) fn validate(
     version: &str,
     channel_count: u16,
 ) -> Result<SavedAutomationCounts, ValidationError> {
+    if channel_count > crate::MAX_CHANNELS {
+        return Err(ValidationError::InvalidReply);
+    }
     if !advertised {
         return Ok(SavedAutomationCounts::NotAdvertised);
     }
@@ -53,8 +56,7 @@ pub(super) fn validate(
     let point_count = counts["pointCount"]
         .as_u64()
         .ok_or(ValidationError::InvalidReply)?;
-    if channel_count > crate::MAX_CHANNELS
-        || object_count > u64::from(channel_count)
+    if object_count > u64::from(channel_count)
         || (object_count == 0 && channel_count != 1)
         || !(object_count..=(object_count * MAX_POINTS_PER_OBJECT).min(MAX_POINTS))
             .contains(&point_count)
