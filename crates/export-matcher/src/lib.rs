@@ -656,8 +656,8 @@ fn score_pair(
 ) -> Option<(u8, Vec<MatchEvidenceClause>, MatchNameClassification)> {
     let candidate_stem = strip_extension(&candidate.display_filename);
     let project_stem = strip_extension(&project.display_filename);
-    let candidate_tokens = tokenize(candidate_stem);
-    let project_tokens = tokenize(project_stem);
+    let (candidate_tokens, candidate_truncated) = tokenize(candidate_stem);
+    let (project_tokens, project_truncated) = tokenize(project_stem);
     if candidate_tokens.is_empty() || project_tokens.is_empty() {
         return None;
     }
@@ -665,13 +665,17 @@ fn score_pair(
     let (project_base, project_suffix) = strip_export_suffix(project_tokens.clone());
     let mut clauses = Vec::new();
     let mut has_stem_evidence = false;
-    if candidate_tokens == project_tokens {
+    // Truncated token lists can collide for different stems, so exact-stem
+    // evidence requires both stems to fit the token bounds untruncated.
+    let stems_untruncated = !candidate_truncated && !project_truncated;
+    if stems_untruncated && candidate_tokens == project_tokens {
         clauses.push(MatchEvidenceClause::new(
             MatchEvidenceCode::NormalizedStemExact,
             50,
         ));
         has_stem_evidence = true;
-    } else if !candidate_base.is_empty()
+    } else if stems_untruncated
+        && !candidate_base.is_empty()
         && !project_base.is_empty()
         && candidate_base == project_base
         && (candidate_suffix || project_suffix)
@@ -898,9 +902,13 @@ fn strip_extension(filename: &str) -> &str {
         .unwrap_or(filename)
 }
 
-fn tokenize(stem: &str) -> Vec<String> {
+/// Returns the bounded token list and whether any alphanumeric content was
+/// dropped by the token-count or token-byte bounds. Truncated lists must not
+/// be compared for exact stem equality.
+fn tokenize(stem: &str) -> (Vec<String>, bool) {
     let mut tokens = Vec::new();
     let mut current = String::new();
+    let mut truncated = false;
     // NFC first so decomposed (NFD) and precomposed spellings of the same
     // display name tokenize identically; lowercasing then applies per char.
     for character in stem.nfc() {
@@ -908,22 +916,29 @@ fn tokenize(stem: &str) -> Vec<String> {
             for lower in character.to_lowercase() {
                 if current.len() + lower.len_utf8() <= MAX_MATCH_TOKEN_BYTES {
                     current.push(lower);
+                } else {
+                    truncated = true;
                 }
             }
         } else if !current.is_empty() {
             if tokens.len() < MAX_MATCH_TOKENS {
                 tokens.push(std::mem::take(&mut current));
             } else {
+                truncated = true;
                 current.clear();
                 break;
             }
             current.clear();
         }
     }
-    if !current.is_empty() && tokens.len() < MAX_MATCH_TOKENS {
-        tokens.push(current);
+    if !current.is_empty() {
+        if tokens.len() < MAX_MATCH_TOKENS {
+            tokens.push(current);
+        } else {
+            truncated = true;
+        }
     }
-    tokens
+    (tokens, truncated)
 }
 
 fn strip_export_suffix(mut tokens: Vec<String>) -> (Vec<String>, bool) {
