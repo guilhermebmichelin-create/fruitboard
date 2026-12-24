@@ -148,7 +148,10 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
                 return Err(invalid);
             }
             let value = std::str::from_utf8(&data[cursor..end]).map_err(|_| invalid)?;
-            if value.contains('\0') || value.encode_utf16().count() > 4095 {
+            if value.contains('\0')
+                || value.encode_utf16().count() > 4095
+                || value.chars().any(unsafe_display_character)
+            {
                 return Err(invalid);
             }
             *slot = Some(value.to_owned());
@@ -156,4 +159,173 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
         cursor = end;
     }
     Ok((name, vendor))
+}
+
+// Reject Unicode Cc (control) and Cf (format) characters, plus U+2028/U+2029
+// line and paragraph separators. The Cf ranges cover every assigned format
+// character in Unicode 17.0.
+fn unsafe_display_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{00ad}'
+                | '\u{0600}'..='\u{0605}'
+                | '\u{061c}'
+                | '\u{06dd}'
+                | '\u{070f}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08e2}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{110bd}'
+                | '\u{110cd}'
+                | '\u{13430}'..='\u{1343f}'
+                | '\u{1bca0}'..='\u{1bca3}'
+                | '\u{1d173}'..='\u{1d17a}'
+                | '\u{e0001}'
+                | '\u{e0020}'..='\u{e007f}'
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PluginReferences;
+
+    fn utf16z(value: &str) -> Vec<u8> {
+        value
+            .encode_utf16()
+            .chain(std::iter::once(0_u16))
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+
+    const UNICODE_FORMAT_RANGES: &[(u32, u32)] = &[
+        (0x00ad, 0x00ad),
+        (0x0600, 0x0605),
+        (0x061c, 0x061c),
+        (0x06dd, 0x06dd),
+        (0x070f, 0x070f),
+        (0x0890, 0x0891),
+        (0x08e2, 0x08e2),
+        (0x180e, 0x180e),
+        (0x200b, 0x200f),
+        (0x202a, 0x202e),
+        (0x2060, 0x2064),
+        (0x2066, 0x206f),
+        (0xfeff, 0xfeff),
+        (0xfff9, 0xfffb),
+        (0x110bd, 0x110bd),
+        (0x110cd, 0x110cd),
+        (0x13430, 0x1343f),
+        (0x1bca0, 0x1bca3),
+        (0x1d173, 0x1d17a),
+        (0xe0001, 0xe0001),
+        (0xe0020, 0xe007f),
+    ];
+
+    fn wrapper_text_records(records: &[(u32, &str)]) -> Vec<u8> {
+        let mut data = 8_u32.to_le_bytes().to_vec();
+        for (id, value) in records {
+            data.extend_from_slice(&id.to_le_bytes());
+            data.extend_from_slice(&(value.len() as u64).to_le_bytes());
+            data.extend_from_slice(value.as_bytes());
+        }
+        data
+    }
+
+    fn wrapper_text_record(id: u32, value: &str) -> Vec<u8> {
+        wrapper_text_records(&[(id, value)])
+    }
+
+    fn wrapper_projection(data: &[u8]) -> serde_json::Value {
+        let mut references = PluginReferences::default();
+        references
+            .name(&utf16z("Fruity Wrapper"), None)
+            .expect("valid wrapper class");
+        references.data(data);
+        references
+            .into_field(|_| true)
+            .expect("single plugin reference")
+    }
+
+    #[test]
+    fn wrapper_metadata_rejects_display_controls_and_bidi_format_characters() {
+        for value in [
+            "Plugin\nName",
+            "Plugin\u{202e}Name",
+            "Plugin\u{2066}Name",
+            "Plugin\u{2028}Name",
+        ] {
+            for (id, field) in [(54, "name"), (56, "vendor")] {
+                let mut references = PluginReferences::default();
+                references
+                    .name(&utf16z("Fruity Wrapper"), None)
+                    .expect("valid wrapper class");
+                references.data(&wrapper_text_record(id, value));
+                let projection = references
+                    .into_field(|_| true)
+                    .expect("single plugin reference");
+                assert_eq!(
+                    projection["value"][0][field]["status"], "unsupported",
+                    "unsafe {field} value was accepted: {value:?}"
+                );
+                assert_eq!(
+                    projection["value"][0][field]["reason"],
+                    "VST_METADATA_UNSUPPORTED"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wrapper_metadata_rejects_soft_hyphen_in_both_fields() {
+        for (id, field) in [(54, "name"), (56, "vendor")] {
+            let projection = wrapper_projection(&wrapper_text_record(id, "Plugin\u{00ad}Name"));
+            assert_eq!(
+                projection["value"][0][field]["status"], "unsupported",
+                "soft hyphen was accepted in {field}"
+            );
+            assert_eq!(
+                projection["value"][0][field]["reason"],
+                "VST_METADATA_UNSUPPORTED"
+            );
+        }
+    }
+
+    #[test]
+    fn wrapper_metadata_rejects_every_unicode_format_character_in_both_fields() {
+        for &(start, end) in UNICODE_FORMAT_RANGES {
+            for code in start..=end {
+                let character = char::from_u32(code).expect("valid Unicode scalar value");
+                let value = format!("Plugin{character}Name");
+                for (id, field) in [(54, "name"), (56, "vendor")] {
+                    let projection = wrapper_projection(&wrapper_text_record(id, &value));
+                    assert_eq!(
+                        projection["value"][0][field]["status"], "unsupported",
+                        "U+{code:04X} was accepted in {field}"
+                    );
+                    assert_eq!(
+                        projection["value"][0][field]["reason"],
+                        "VST_METADATA_UNSUPPORTED"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wrapper_metadata_accepts_clean_wrapper_labels() {
+        let name = "Serum 2 — Café";
+        let vendor = "Xfer Records / 音";
+        let projection = wrapper_projection(&wrapper_text_records(&[(54, name), (56, vendor)]));
+        assert_eq!(projection["value"][0]["name"]["status"], "extracted");
+        assert_eq!(projection["value"][0]["name"]["value"], name);
+        assert_eq!(projection["value"][0]["vendor"]["status"], "extracted");
+        assert_eq!(projection["value"][0]["vendor"]["value"], vendor);
+    }
 }
