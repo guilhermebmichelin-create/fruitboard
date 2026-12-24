@@ -874,13 +874,46 @@ impl Database {
                 1 => true,
                 _ => return Err(StorageError::InvalidSchema),
             };
+            let source_kind = PluginInventoryRootSourceKind::parse(&source_kind)?;
             let last_outcome = match last_outcome {
                 Some(value) => Some(PluginInventoryRootStatus::parse(&value)?),
                 None => None,
             };
+            // Derive the only valid activity state from the stored source kind
+            // and outcome. Auto-discovered roots only exist after a refresh;
+            // configured user folders are always active, and a missing
+            // observation is never active.
+            let expected_active = match (source_kind, last_outcome) {
+                (PluginInventoryRootSourceKind::UserFolder, None)
+                | (
+                    PluginInventoryRootSourceKind::UserFolder,
+                    Some(
+                        PluginInventoryRootStatus::Scanned
+                        | PluginInventoryRootStatus::Deduplicated,
+                    ),
+                ) => true,
+                (
+                    PluginInventoryRootSourceKind::UserFolder,
+                    Some(PluginInventoryRootStatus::Missing),
+                ) => {
+                    return Err(StorageError::InvalidSchema);
+                }
+                (
+                    _,
+                    Some(
+                        PluginInventoryRootStatus::Scanned
+                        | PluginInventoryRootStatus::Deduplicated,
+                    ),
+                ) => true,
+                (_, Some(PluginInventoryRootStatus::Missing)) => false,
+                (_, None) => return Err(StorageError::InvalidSchema),
+            };
+            if active != expected_active {
+                return Err(StorageError::InvalidSchema);
+            }
             roots.push(PluginInventoryRootSummary {
                 id,
-                source_kind: PluginInventoryRootSourceKind::parse(&source_kind)?,
+                source_kind,
                 display_label,
                 active,
                 last_outcome,

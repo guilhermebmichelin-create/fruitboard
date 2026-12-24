@@ -3166,6 +3166,107 @@ fn tampered_read_rows_fail_closed() {
 }
 
 #[test]
+fn stored_root_activity_must_match_source_kind_and_outcome() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    commit_complete(
+        &mut database,
+        0,
+        vec![scanned_root(
+            PluginInventoryRootSourceKind::Vst3Standard,
+            "C:\\Synthetic\\Root",
+            1,
+            10,
+        )],
+        Vec::new(),
+    );
+    let root_id = database.list_plugin_inventory_roots().unwrap()[0]
+        .id
+        .clone();
+    let update_root = |database: &Database,
+                       active: i64,
+                       last_outcome: Option<&str>,
+                       volume: Option<&str>,
+                       file: Option<&str>| {
+        database
+            .connection
+            .execute(
+                "UPDATE plugin_inventory_root
+                 SET active = ?1, last_outcome = ?2,
+                     directory_volume_serial = ?3, directory_file_id = ?4
+                 WHERE id = ?5",
+                params![active, last_outcome, volume, file, &root_id],
+            )
+            .unwrap();
+    };
+
+    // Scanned auto roots are active; tampered inactive or missing rows fail.
+    update_root(&database, 0, Some("scanned"), Some("1"), Some("10"));
+    assert!(matches!(
+        database.list_plugin_inventory_roots(),
+        Err(StorageError::InvalidSchema)
+    ));
+    update_root(&database, 1, Some("missing"), None, None);
+    assert!(matches!(
+        database.list_plugin_inventory_roots(),
+        Err(StorageError::InvalidSchema)
+    ));
+    // An inactive missing observation and a restored scanned row are valid.
+    update_root(&database, 0, Some("missing"), None, None);
+    assert!(!database.list_plugin_inventory_roots().unwrap()[0].active);
+    update_root(&database, 1, Some("scanned"), Some("1"), Some("10"));
+    assert!(database.list_plugin_inventory_roots().unwrap()[0].active);
+    // Auto-discovered roots only exist after a refresh outcome was recorded.
+    update_root(&database, 1, None, None, None);
+    assert!(matches!(
+        database.list_plugin_inventory_roots(),
+        Err(StorageError::InvalidSchema)
+    ));
+    update_root(&database, 1, Some("scanned"), Some("1"), Some("10"));
+
+    // Configured user folders are always active and cannot record a missing
+    // observation, which the refresh contract forbids for that source kind.
+    database
+        .connection
+        .execute(
+            "INSERT INTO plugin_inventory_root
+             (id, source_kind, path, display_label, active, last_outcome)
+             VALUES ('user-root', 'user-folder', 'C:\\Synthetic\\User', 'User', 1, NULL)",
+            [],
+        )
+        .unwrap();
+    let roots = database.list_plugin_inventory_roots().unwrap();
+    let user = roots.iter().find(|root| root.id == "user-root").unwrap();
+    assert!(user.active);
+    assert_eq!(user.last_outcome, None);
+    database
+        .connection
+        .execute(
+            "UPDATE plugin_inventory_root SET last_outcome = 'missing' WHERE id = 'user-root'",
+            [],
+        )
+        .unwrap();
+    assert!(matches!(
+        database.list_plugin_inventory_roots(),
+        Err(StorageError::InvalidSchema)
+    ));
+    database
+        .connection
+        .execute(
+            "UPDATE plugin_inventory_root
+             SET last_outcome = 'scanned',
+                 directory_volume_serial = '1', directory_file_id = '2'
+             WHERE id = 'user-root'",
+            [],
+        )
+        .unwrap();
+    let roots = database.list_plugin_inventory_roots().unwrap();
+    let user = roots.iter().find(|root| root.id == "user-root").unwrap();
+    assert!(user.active);
+    assert_eq!(user.last_outcome, Some(PluginInventoryRootStatus::Scanned));
+}
+
+#[test]
 fn aliased_root_path_spellings_are_rejected() {
     let directory = TestDirectory::new();
     let mut database = Database::open(directory.path()).unwrap();
