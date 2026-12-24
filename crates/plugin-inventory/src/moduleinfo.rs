@@ -779,7 +779,19 @@ impl Parser<'_> {
 }
 
 fn is_json5_whitespace(character: char) -> bool {
-    character.is_whitespace() || character == '\u{feff}'
+    matches!(
+        character,
+        '\u{0009}'..='\u{000d}'
+            | '\u{0020}'
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'..='\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    )
 }
 
 fn is_line_terminator(character: char) -> bool {
@@ -794,4 +806,46 @@ fn is_identifier_continue(character: char) -> bool {
     is_identifier_start(character)
         || character.is_numeric()
         || matches!(character, '\u{200c}' | '\u{200d}')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ModuleInfoError, ModuleInfoLocation, parse_moduleinfo};
+    use crate::budgets::InventoryBudgets;
+
+    #[test]
+    fn accepts_json5_whitespace() {
+        let whitespace = [
+            '\u{0009}', '\u{000a}', '\u{000b}', '\u{000c}', '\u{000d}', '\u{0020}', '\u{00a0}',
+            '\u{1680}', '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}', '\u{2005}',
+            '\u{2006}', '\u{2007}', '\u{2008}', '\u{2009}', '\u{200a}', '\u{2028}', '\u{2029}',
+            '\u{202f}', '\u{205f}', '\u{3000}', '\u{feff}',
+        ];
+        for character in whitespace {
+            let input = format!("{character}{{Name: 'Plugin', Classes: []}}");
+            assert!(
+                parse_moduleinfo(
+                    input.as_bytes(),
+                    ModuleInfoLocation::Resources,
+                    &InventoryBudgets::default(),
+                )
+                .is_ok(),
+                "U+{:04X}",
+                character as u32,
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_non_json5_unicode_whitespace() {
+        let input = "\u{0085}{Name: 'Plugin', Classes: []}";
+        assert_eq!(
+            parse_moduleinfo(
+                input.as_bytes(),
+                ModuleInfoLocation::Resources,
+                &InventoryBudgets::default(),
+            ),
+            Err(ModuleInfoError::InvalidSyntax)
+        );
+    }
 }
