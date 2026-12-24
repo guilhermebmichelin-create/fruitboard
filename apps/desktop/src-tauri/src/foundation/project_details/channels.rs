@@ -40,6 +40,7 @@ fn has_value(field: &Value, status: &str) -> Result<(), ()> {
     if field["status"] != status
         || field.get("reason").is_some()
         || field.get("items").is_some()
+        || field.get("assumptions").is_some()
         || (status == "extracted"
             && (field.get("method").is_some() || field.get("confidence").is_some()))
     {
@@ -51,6 +52,7 @@ fn absent(field: &Value) -> Result<(), ()> {
     if field.get("value").is_some()
         || field.get("method").is_some()
         || field.get("confidence").is_some()
+        || field.get("assumptions").is_some()
     {
         return Err(());
     }
@@ -74,6 +76,9 @@ pub(super) fn project(
         .filter_map(|plugin| plugin["name"]["value"].as_str())
         .collect();
     let names = &value["channelNames"];
+    if names.get("assumptions").is_some() {
+        return Err(());
+    }
     let items = names["items"]
         .as_array()
         .filter(|v| v.len() == count)
@@ -224,6 +229,9 @@ fn instrument(
             Some("Instrument details were not saved with this result. A new analysis is needed."),
         ));
     };
+    if field.get("assumptions").is_some() {
+        return Err(());
+    }
     if field["status"] == "unsupported" {
         absent(field)?;
         if field.get("items").is_some() {
@@ -310,5 +318,66 @@ fn instrument(
             Ok(detail("unsupported", None, Some(explanation)))
         }
         _ => Err(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn saved() -> Value {
+        json!({
+            "channelNames": {
+                "status": "extracted",
+                "items": [{"status": "extracted", "value": "Kick"}]
+            },
+            "channelGeneratorNames": {
+                "items": [{"status": "extracted", "value": "3x Osc"}]
+            }
+        })
+    }
+
+    fn assert_assumptions_rejected(mut raw: Value, pointer: &str) {
+        let (parent, key) = pointer.rsplit_once('/').unwrap();
+        raw.pointer_mut(parent).unwrap()[key] = json!(["contradictory"]);
+        assert!(
+            project(&raw, "26.1.0.5530", 1, false).is_err(),
+            "contradictory assumptions were accepted at {pointer}"
+        );
+    }
+
+    #[test]
+    fn rejects_contradictory_assumptions_on_channel_fields_and_items() {
+        let saved = saved();
+        assert!(project(&saved, "26.1.0.5530", 1, false).is_ok());
+        for pointer in [
+            "/channelNames/assumptions",
+            "/channelNames/items/0/assumptions",
+            "/channelGeneratorNames/assumptions",
+            "/channelGeneratorNames/items/0/assumptions",
+        ] {
+            assert_assumptions_rejected(saved.clone(), pointer);
+        }
+
+        let missing = json!({
+            "channelNames": {
+                "status": "unavailable",
+                "reason": "CHANNEL_NAME_NOT_STORED",
+                "items": [{"status": "unavailable", "reason": "CHANNEL_NAME_NOT_STORED"}]
+            },
+            "channelGeneratorNames": {
+                "items": [{"status": "unsupported", "reason": "GENERATOR_CLASS_UNVERIFIED"}]
+            }
+        });
+        assert!(project(&missing, "26.1.0.5530", 1, false).is_ok());
+        for pointer in [
+            "/channelNames/assumptions",
+            "/channelNames/items/0/assumptions",
+            "/channelGeneratorNames/assumptions",
+            "/channelGeneratorNames/items/0/assumptions",
+        ] {
+            assert_assumptions_rejected(missing.clone(), pointer);
+        }
     }
 }
