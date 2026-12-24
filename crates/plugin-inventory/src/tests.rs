@@ -1381,6 +1381,60 @@ fn invalid_entry_names_and_extension_only_candidates_are_coverage_gaps() {
 }
 
 #[test]
+fn reserved_device_zero_aliases_are_rejected_for_roots_and_entries() {
+    for path in [
+        r"C:\Synthetic\COM0",
+        r"C:\Synthetic\LPT0",
+        r"C:\Synthetic\COM0.vst3",
+        r"C:\Synthetic\com0.dll",
+        r"C:\Synthetic\LPT0 .clap",
+    ] {
+        assert_eq!(
+            RootPath::parse(path),
+            Err(PathRejection::InvalidComponent),
+            "{path:?}"
+        );
+        assert_eq!(
+            RootSpec::new(RootSourceKind::UserFolder, path).err(),
+            Some(PathRejection::InvalidComponent),
+            "{path:?}"
+        );
+    }
+    for path in [
+        r"C:\Synthetic\COM10",
+        r"C:\Synthetic\COM0a",
+        r"C:\Synthetic\LPT00",
+    ] {
+        assert_eq!(RootPath::parse(path).unwrap().as_str(), path);
+    }
+
+    for name in ["COM0.dll", "LPT0.vst3", "com0.clap", "COM0 .dll"] {
+        let mut h = Harness::new();
+        h.port.create_dir(1, FileIdentity::new(1, 10));
+        h.port.add_root(SYNTHETIC_ROOT, 1);
+        h.port.add_entry(1, file_entry(name, 2));
+        let report = h.run(&[root(RootSourceKind::UserFolder, SYNTHETIC_ROOT)]);
+        assert_eq!(report.outcome(), RefreshOutcome::Partial, "{name:?}");
+        assert_eq!(
+            report.reason(),
+            Some(ReasonCode::InvalidEntryName),
+            "{name:?}"
+        );
+        assert!(report.artifacts().is_empty(), "{name:?}");
+        h.assert_handles_closed();
+    }
+
+    let mut h = Harness::new();
+    h.port.create_dir(1, FileIdentity::new(1, 10));
+    h.port.add_root(SYNTHETIC_ROOT, 1);
+    h.port.add_entry(1, file_entry("COM10.dll", 2));
+    let report = h.run(&[root(RootSourceKind::Vst2Standard, SYNTHETIC_ROOT)]);
+    assert_eq!(report.outcome(), RefreshOutcome::Complete);
+    assert_eq!(report.artifacts().len(), 1);
+    h.assert_handles_closed();
+}
+
+#[test]
 fn candidate_names_that_normalize_to_an_empty_label_are_coverage_gaps() {
     for name in ["   .dll", "\u{00a0}.clap", "\u{3000}.vst3"] {
         let mut h = Harness::new();
