@@ -164,6 +164,16 @@ struct Fact {
     provenance: Option<&'static str>,
 }
 
+/// Root and location IDs are opaque identifiers minted by storage
+/// (hyphenated UUIDs), never paths or display text.
+fn valid_opaque_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
 pub(crate) fn handle_get_project_details(
     commands: &CommandRuntime,
     database: &Arc<Mutex<Database>>,
@@ -173,10 +183,8 @@ pub(crate) fn handle_get_project_details(
     commands.execute("get_project_details", || {
         let request: Request = decode_request(request)?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION
-            || request.root_id.is_empty()
-            || request.root_id.len() > 128
-            || request.location_id.is_empty()
-            || request.location_id.len() > 128
+            || !valid_opaque_id(&request.root_id)
+            || !valid_opaque_id(&request.location_id)
             || request
                 .expected_byte_size
                 .parse::<u64>()
@@ -860,12 +868,31 @@ mod tests {
         assert_eq!(result["data"]["state"], "disabled");
         #[cfg(feature = "saved-project-details")]
         assert_eq!(result["data"]["state"], "no_current");
+        // Legitimate storage-minted IDs are hyphenated UUIDs.
+        let mut uuid_ids = valid.clone();
+        uuid_ids["rootId"] = json!("0192a1b2-1234-7abc-8def-0123456789ab");
+        uuid_ids["locationId"] = json!("0192a1b2-1234-7abc-8def-0123456789ab");
+        let result = serde_json::to_value(handle_get_project_details(
+            &runtime,
+            &db,
+            Some(uuid_ids),
+            true,
+        ))
+        .unwrap();
+        assert_eq!(result["status"], "ok");
         for (key, value) in [
             ("path", json!("C:\\Private\\project.flp")),
             ("parser", json!("other.exe")),
             ("schemaVersion", json!(2)),
             ("expectedByteSize", json!("01")),
             ("locationId", json!("")),
+            ("rootId", json!("C:\\Private\\project.flp")),
+            ("locationId", json!("root/path")),
+            ("rootId", json!("root id")),
+            ("locationId", json!("root\nid")),
+            ("rootId", json!("root\u{0}id")),
+            ("locationId", json!("project\u{202e}flp")),
+            ("rootId", json!("x".repeat(129))),
         ] {
             let mut request = valid.clone();
             request[key] = value;
