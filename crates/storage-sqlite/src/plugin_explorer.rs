@@ -16,7 +16,9 @@ const MAX_EXPLORER_HEADER_TEXT_BYTES: usize = 64;
 fn valid_explorer_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= MAX_EXPLORER_ID_BYTES
-        && !value.chars().any(char::is_control)
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
 fn valid_sha256(value: &str) -> bool {
@@ -31,7 +33,10 @@ fn validate_explorer_snapshot(snapshot: &MetadataSnapshot, project_file_id: &str
     let header = snapshot.header();
     let adapter_version_valid = !header.adapter_version.is_empty()
         && header.adapter_version.len() <= MAX_EXPLORER_HEADER_TEXT_BYTES
-        && !header.adapter_version.chars().any(char::is_control);
+        && header
+            .adapter_version
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic());
     if !valid_explorer_id(&header.id)
         || !valid_explorer_id(&header.project_file_id)
         || header.project_file_id != project_file_id
@@ -228,6 +233,12 @@ mod boundary_tests {
             "bad\tid".to_owned(),
             "bad\nid".to_owned(),
             "bad\u{7f}id".to_owned(),
+            "bad id".to_owned(),
+            "bad/id".to_owned(),
+            "bad\\id".to_owned(),
+            "bad\u{202e}id".to_owned(),
+            "bad\u{2028}id".to_owned(),
+            "bäd".to_owned(),
             "x".repeat(129),
         ] {
             assert!(
@@ -295,6 +306,9 @@ mod boundary_tests {
             "UPDATE metadata_snapshot SET adapter_id = 'wrong-adapter' WHERE id = ?1",
             "UPDATE metadata_snapshot SET adapter_version = '' WHERE id = ?1",
             "UPDATE metadata_snapshot SET adapter_version = 'bad\tversion' WHERE id = ?1",
+            "UPDATE metadata_snapshot SET adapter_version = 'bad version' WHERE id = ?1",
+            "UPDATE metadata_snapshot SET adapter_version = 'bad\u{202e}version' WHERE id = ?1",
+            "UPDATE metadata_snapshot SET adapter_version = '版本' WHERE id = ?1",
             "UPDATE metadata_snapshot SET protocol_version = 0 WHERE id = ?1",
             "UPDATE metadata_snapshot SET parser_schema_version = 0 WHERE id = ?1",
             "UPDATE metadata_snapshot SET parsed_at_ms = -1 WHERE id = ?1",
@@ -372,7 +386,16 @@ mod boundary_tests {
             .execute_batch("PRAGMA ignore_check_constraints = ON;")
             .unwrap();
 
-        for malformed_id in ["bad\tid".to_owned(), "x".repeat(129)] {
+        for malformed_id in [
+            "bad\tid".to_owned(),
+            "bad id".to_owned(),
+            "bad/id".to_owned(),
+            "bad\\id".to_owned(),
+            "bad\u{202e}id".to_owned(),
+            "bad\u{2028}id".to_owned(),
+            "bäd".to_owned(),
+            "x".repeat(129),
+        ] {
             database
                 .connection
                 .execute(
