@@ -277,7 +277,8 @@ fn phase_timer(phase: DiagnosticPhase) -> PhaseTimer {
 /// lease renewed every 5 s, batch bounds already enforced by the enumerator
 /// and staging (512 records, 256 MiB), and the durable 10,000-record staging
 /// quota. Retries stay on storage's persisted per-job chain (1/2/4 s backoff
-/// plus bounded jitter, never reset across restarts).
+/// plus bounded jitter, never reset across restarts). Observation and path-byte
+/// limits above storage's staging capacity are capped when the worker starts.
 #[derive(Clone, Debug)]
 pub struct WorkerConfig {
     pub lease_duration_ms: i64,
@@ -414,7 +415,7 @@ pub struct ScanWorker {
 const RETRY_SWEEP_PAGE_SIZE: usize = 64;
 
 impl ScanWorker {
-    pub fn new(config: WorkerConfig) -> Result<Self, WorkerConfigError> {
+    pub fn new(mut config: WorkerConfig) -> Result<Self, WorkerConfigError> {
         if config.lease_duration_ms <= 0 {
             return Err(WorkerConfigError::LeaseDuration);
         }
@@ -423,6 +424,14 @@ impl ScanWorker {
         {
             return Err(WorkerConfigError::RenewalInterval);
         }
+        config.enumeration_limits.max_observations = config
+            .enumeration_limits
+            .max_observations
+            .min(MAX_STAGED_RECORDS as usize);
+        config.enumeration_limits.max_total_path_bytes = config
+            .enumeration_limits
+            .max_total_path_bytes
+            .min(MAX_STAGED_PATH_BYTES as usize);
         Ok(Self {
             config,
             retry_cursor: Arc::new(Mutex::new(None)),
@@ -2049,3 +2058,32 @@ fn jitter_numerator(job_id: &str) -> i64 {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod worker_config_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn caps_observation_budget_at_storage_capacity() {
+        let mut observations = WorkerConfig::default();
+        observations.enumeration_limits.max_observations = MAX_STAGED_RECORDS as usize + 1;
+        let worker = ScanWorker::new(observations)
+            .expect("oversized observation budgets should be safely capped");
+        assert_eq!(
+            worker.config.enumeration_limits.max_observations,
+            MAX_STAGED_RECORDS as usize
+        );
+    }
+
+    #[test]
+    fn caps_path_byte_budget_at_storage_capacity() {
+        let mut path_bytes = WorkerConfig::default();
+        path_bytes.enumeration_limits.max_total_path_bytes = MAX_STAGED_PATH_BYTES as usize + 1;
+        let worker = ScanWorker::new(path_bytes)
+            .expect("oversized path-byte budgets should be safely capped");
+        assert_eq!(
+            worker.config.enumeration_limits.max_total_path_bytes,
+            MAX_STAGED_PATH_BYTES as usize
+        );
+    }
+}
