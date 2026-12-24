@@ -6,6 +6,8 @@ use crate::{
 };
 use std::sync::Arc;
 
+const MAX_CHILD_COMPONENT_UTF16: usize = 255;
+
 // All unsafe operations are confined to this reviewed syscall module.
 #[allow(unsafe_code)]
 mod ffi;
@@ -50,12 +52,7 @@ impl<F: CurrentAuthorization> WindowsPort<F> {
         wanted_directory: Option<bool>,
         operations: &mut Operations,
     ) -> Result<Option<(ffi::Handle, Metadata)>, PortError> {
-        // Defense in depth for direct trusted Rust callers: never pass arbitrary
-        // text to an API whose relative name could contain another path.
-        let parsed = AbsolutePath::parse(&format!("C:\\{name}")).map_err(PortError::Unchecked)?;
-        if parsed.components().len() != 1 {
-            return Err(ffi::unchecked(UncheckedReason::UnsupportedPathSyntax));
-        }
+        validate_child_component(name).map_err(PortError::Unchecked)?;
         validate_directory(parent, operations)?;
         #[cfg(test)]
         self.fire(TestStage::BeforeQuery, name);
@@ -139,6 +136,25 @@ struct Metadata {
 fn stale() -> PortError {
     PortError::Request(RequestFailure::Stale)
 }
+
+fn validate_child_component(name: &str) -> Result<(), UncheckedReason> {
+    // Windows directory entries are limited to 255 UTF-16 code units. Stop
+    // after one over-limit code unit before formatting the temporary path.
+    if name
+        .encode_utf16()
+        .take(MAX_CHILD_COMPONENT_UTF16 + 1)
+        .count()
+        > MAX_CHILD_COMPONENT_UTF16
+    {
+        return Err(UncheckedReason::LimitReached);
+    }
+    let parsed = AbsolutePath::parse(&format!("C:\\{name}"))?;
+    if parsed.components().len() != 1 {
+        return Err(UncheckedReason::UnsupportedPathSyntax);
+    }
+    Ok(())
+}
+
 fn eligible_attributes(attributes: u32) -> Result<(), PortError> {
     if attributes & ffi::EXCLUDED != 0 {
         return Err(ffi::unchecked(UncheckedReason::ReparseOrOffline));
@@ -411,3 +427,21 @@ enum TestStage {
 type TestHook = Box<dyn FnMut(TestStage, &str)>;
 #[cfg(test)]
 type AttributeFilter = Box<dyn FnMut(&str, &mut ffi::Basic)>;
+
+#[cfg(test)]
+mod component_validation_tests {
+    use super::{MAX_CHILD_COMPONENT_UTF16, validate_child_component};
+    use crate::UncheckedReason;
+
+    #[test]
+    fn child_component_length_is_bounded_before_windows_io() {
+        assert_eq!(
+            validate_child_component(&"x".repeat(MAX_CHILD_COMPONENT_UTF16)),
+            Ok(())
+        );
+        assert_eq!(
+            validate_child_component(&"x".repeat(MAX_CHILD_COMPONENT_UTF16 + 1)),
+            Err(UncheckedReason::LimitReached)
+        );
+    }
+}
