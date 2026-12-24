@@ -178,6 +178,26 @@ struct ScanRootRemoved {
     id: String,
 }
 
+const MAX_SCAN_ROOT_DISPLAY_NAME_CHARS: usize = 200;
+
+/// Trim and validate a renderer-supplied scan-root label before storage.
+/// Empty, control-bearing, or oversized names are rejected instead of being
+/// persisted and echoed by `list_scan_roots`.
+fn bounded_scan_root_display_name(display_name: &str) -> Option<String> {
+    let trimmed = display_name.trim();
+    if trimmed.is_empty()
+        || trimmed
+            .chars()
+            .take(MAX_SCAN_ROOT_DISPLAY_NAME_CHARS + 1)
+            .count()
+            > MAX_SCAN_ROOT_DISPLAY_NAME_CHARS
+        || trimmed.chars().any(char::is_control)
+    {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
 impl ScanRootsService {
     fn new(database: Arc<Mutex<Database>>) -> Self {
         Self { database }
@@ -194,10 +214,8 @@ impl ScanRootsService {
         path: String,
         mode: Option<ScanRootMode>,
     ) -> Result<ScanRoot, AppError> {
-        let display_name = display_name.trim().to_owned();
-        if display_name.is_empty() {
-            return Err(invalid_request());
-        }
+        let display_name =
+            bounded_scan_root_display_name(&display_name).ok_or_else(invalid_request)?;
         let canonical = canonical_scan_root(&path).ok_or_else(invalid_request)?;
         let mode = mode.unwrap_or(ScanRootMode::LocalNtfs);
         if mode == ScanRootMode::DriveVirtual && !is_drive_letter_path(&canonical) {
@@ -234,10 +252,8 @@ impl ScanRootsService {
         if id.is_empty() {
             return Err(invalid_request());
         }
-        let display_name = display_name.trim().to_owned();
-        if display_name.is_empty() {
-            return Err(invalid_request());
-        }
+        let display_name =
+            bounded_scan_root_display_name(&display_name).ok_or_else(invalid_request)?;
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
         database
             .set_scan_root_display_name(&id, &display_name)
@@ -2355,6 +2371,78 @@ mod tests {
             "invalid_request"
         );
         assert!(!called.get());
+    }
+
+    #[test]
+    fn scan_root_display_names_reject_controls_and_oversized_input() {
+        let directory = TestDirectory::new();
+        let root_path = test_root_directory(&directory, "music");
+        let scan_roots = test_scan_roots(&directory);
+        let overlong = "x".repeat(MAX_SCAN_ROOT_DISPLAY_NAME_CHARS + 1);
+
+        for invalid in [
+            "Line\nBreak".to_owned(),
+            "Tab\tName".to_owned(),
+            "Nul\0Name".to_owned(),
+            "Escape\u{1b}Name".to_owned(),
+            overlong.clone(),
+        ] {
+            let (runtime, _) = test_runtime();
+            let response = handle_add_scan_root(
+                &runtime,
+                &scan_roots,
+                add_root_request(&invalid, &root_path),
+            );
+            assert_eq!(
+                serde_json::to_value(response).expect("add error should serialize")["error"]["code"],
+                "invalid_request",
+                "accepted invalid display name {invalid:?}"
+            );
+        }
+        assert!(
+            scan_roots.list_scan_roots().unwrap().is_empty(),
+            "rejected names must not be stored"
+        );
+
+        let max_name = "é".repeat(MAX_SCAN_ROOT_DISPLAY_NAME_CHARS);
+        let padded = format!(" {max_name} ");
+        let (runtime, _) = test_runtime();
+        let added =
+            handle_add_scan_root(&runtime, &scan_roots, add_root_request(&padded, &root_path));
+        let serialized = serde_json::to_value(added).expect("add should serialize");
+        assert_eq!(serialized["status"], "ok");
+        assert_eq!(serialized["data"]["displayName"], max_name);
+        let root_id = serialized["data"]["id"]
+            .as_str()
+            .expect("added root should have an id")
+            .to_owned();
+
+        for invalid in [
+            "Line\nBreak".to_owned(),
+            "Carriage\rReturn".to_owned(),
+            "Nul\0Name".to_owned(),
+            overlong,
+        ] {
+            let (runtime, _) = test_runtime();
+            let response = handle_set_scan_root_display_name(
+                &runtime,
+                &scan_roots,
+                Some(json!({
+                    "schemaVersion": COMMAND_SCHEMA_VERSION,
+                    "id": root_id,
+                    "displayName": invalid,
+                })),
+            );
+            assert_eq!(
+                serde_json::to_value(response).expect("rename error should serialize")["error"]["code"],
+                "invalid_request",
+                "accepted invalid rename {invalid:?}"
+            );
+        }
+
+        let listed = scan_roots.list_scan_roots().unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].display_name, max_name);
     }
 
     #[test]
