@@ -408,6 +408,8 @@ fn fresh(captured: &ParseContext, current: &ParseContext) -> Result<(), Validati
         || captured.file_revision != current.file_revision
         || captured.expected.size != current.expected.size
         || captured.expected.modified_at_ms != current.expected.modified_at_ms
+        // Do not downgrade a captured digest to size/mtime-only freshness.
+        || (captured.content_sha256.is_some() && current.content_sha256.is_none())
         || matches!((&captured.content_sha256, &current.content_sha256),
             (Some(left), Some(right)) if left != right)
     {
