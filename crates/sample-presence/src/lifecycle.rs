@@ -23,9 +23,14 @@ enum State {
 }
 
 struct RequestState {
-    state: Mutex<State>,
+    phase: Mutex<RequestPhase>,
     started: u64,
     clock: Arc<dyn MonotonicClock>,
+}
+
+struct RequestPhase {
+    state: State,
+    last_observed_ms: u64,
 }
 
 /// May be held by a timer while the worker is blocked. It never releases the gate.
@@ -34,9 +39,9 @@ pub struct RequestControl(Arc<RequestState>);
 
 impl RequestControl {
     fn stop(&self, state: State) {
-        let mut current = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
-        if *current == State::Active {
-            *current = state;
+        let mut phase = self.0.phase.lock().unwrap_or_else(|e| e.into_inner());
+        if phase.state == State::Active {
+            phase.state = state;
         }
     }
     pub fn cancel(&self) {
@@ -50,18 +55,21 @@ impl RequestControl {
         self.checkpoint()
     }
     pub(crate) fn checkpoint(&self) -> Result<(), RequestFailure> {
-        let mut state = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
-        self.check_locked(&mut state)
+        let mut phase = self.0.phase.lock().unwrap_or_else(|e| e.into_inner());
+        self.check_locked(&mut phase)
     }
-    fn check_locked(&self, state: &mut State) -> Result<(), RequestFailure> {
-        if *state == State::Active {
+    fn check_locked(&self, phase: &mut RequestPhase) -> Result<(), RequestFailure> {
+        if phase.state == State::Active {
             let now = self.0.clock.now_ms();
-            // A broken/backward monotonic source also fails closed.
-            if now < self.0.started || now - self.0.started >= DEADLINE_MS {
-                *state = State::Deadline;
+            // Any backward step means the deadline source can no longer be
+            // trusted; fail closed instead of extending the request lifetime.
+            if now < phase.last_observed_ms || now - self.0.started >= DEADLINE_MS {
+                phase.state = State::Deadline;
+            } else {
+                phase.last_observed_ms = now;
             }
         }
-        match *state {
+        match phase.state {
             State::Active => Ok(()),
             State::Cancelled => Err(RequestFailure::Cancelled),
             State::Deadline => Err(RequestFailure::Deadline),
@@ -70,9 +78,9 @@ impl RequestControl {
         }
     }
     pub(crate) fn publish(&self) -> Result<(), RequestFailure> {
-        let mut state = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
-        self.check_locked(&mut state)?;
-        *state = State::Published;
+        let mut phase = self.0.phase.lock().unwrap_or_else(|e| e.into_inner());
+        self.check_locked(&mut phase)?;
+        phase.state = State::Published;
         Ok(())
     }
 }
@@ -96,9 +104,13 @@ impl WorkerGate {
         if gate.active.is_some() {
             return Err(AdmissionError::Busy);
         }
+        let started = clock.now_ms();
         let control = RequestControl(Arc::new(RequestState {
-            state: Mutex::new(State::Active),
-            started: clock.now_ms(),
+            phase: Mutex::new(RequestPhase {
+                state: State::Active,
+                last_observed_ms: started,
+            }),
+            started,
             clock,
         }));
         gate.active = Some(control.clone());
@@ -152,5 +164,34 @@ impl Drop for WorkerLease {
             self.control.stop(State::Retired);
             gate.active = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MonotonicClock, RequestFailure, WorkerGate};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Clock(AtomicU64);
+
+    impl MonotonicClock for Clock {
+        fn now_ms(&self) -> u64 {
+            self.0.load(Ordering::Relaxed)
+        }
+    }
+
+    #[test]
+    fn backwards_clock_after_progress_fails_closed() {
+        let clock = Arc::new(Clock(AtomicU64::new(1_000)));
+        let gate = WorkerGate::default();
+        let lease = gate.try_start(clock.clone()).expect("request is admitted");
+        let control = lease.control();
+
+        clock.0.store(1_500, Ordering::Relaxed);
+        assert_eq!(control.poll_deadline(), Ok(()));
+
+        clock.0.store(1_200, Ordering::Relaxed);
+        assert_eq!(control.poll_deadline(), Err(RequestFailure::Deadline));
     }
 }
