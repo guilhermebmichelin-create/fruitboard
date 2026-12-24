@@ -1468,6 +1468,9 @@ fn build_summary(
     if row.score < 0 || row.score > 100 {
         return Err(StorageError::InvalidSchema);
     }
+    if row.created_at_ms <= 0 || row.updated_at_ms < row.created_at_ms {
+        return Err(StorageError::InvalidSchema);
+    }
     let (project_display_filename, export_display_filename): (String, String) = connection
         .query_row(
             "SELECT pf.display_filename, ea.display_filename
@@ -4579,5 +4582,45 @@ mod tests {
             database.list_export_association_decision_projection(),
             Err(StorageError::InvalidSchema)
         ));
+    }
+
+    #[test]
+    fn malformed_stored_association_timestamps_fail_closed() {
+        for (column, value) in [("created_at_ms", -1), ("updated_at_ms", 0)] {
+            let (_directory, mut database, root) = setup();
+            database
+                .apply_export_enumeration(
+                    &root.id,
+                    &[observation(r"Albums\Exports\Song.wav", "11", 2_000_000)],
+                    1_000,
+                )
+                .unwrap();
+            database.recompute_export_associations(2_000).unwrap();
+            let row = database
+                .list_export_associations(10, None)
+                .unwrap()
+                .items
+                .remove(0);
+
+            database
+                .connection
+                .execute_batch("PRAGMA ignore_check_constraints = ON")
+                .unwrap();
+            database
+                .connection
+                .execute(
+                    &format!("UPDATE export_association SET {column} = ?1 WHERE id = ?2"),
+                    params![value, row.id],
+                )
+                .unwrap();
+
+            assert!(
+                matches!(
+                    database.list_export_associations(10, None),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "accepted malformed stored {column}"
+            );
+        }
     }
 }
