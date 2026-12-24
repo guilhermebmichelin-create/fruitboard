@@ -237,10 +237,16 @@ pub(super) fn standard(handle: &Handle) -> Result<Standard, PortError> {
 }
 pub(super) fn identity(handle: &Handle) -> Result<ObjectIdentity, PortError> {
     let id: Id = query(handle, 18)?;
-    Ok(ObjectIdentity {
-        volume: id.volume,
-        file: u128::from_le_bytes(id.file),
-    })
+    object_identity(id.volume, u128::from_le_bytes(id.file))
+}
+fn object_identity(volume: u64, file: u128) -> Result<ObjectIdentity, PortError> {
+    // A zero file ID is not identity evidence. Returning it as a usable key
+    // could let a missing or unsupported filesystem value satisfy the final
+    // source/root identity fence.
+    if file == 0 {
+        return Err(unchecked(UncheckedReason::UnqualifiedFilesystem));
+    }
+    Ok(ObjectIdentity { volume, file })
 }
 pub(super) fn case_sensitive(handle: &Handle) -> Result<bool, PortError> {
     let case: Case =
@@ -497,4 +503,22 @@ pub(super) fn deny_read_attributes(path: &std::path::Path) -> RestoreAcl {
     }
     assert_ne!(result, 0, "owned fixture permission setup failed");
     restore
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{object_identity, unchecked};
+    use crate::{ObjectIdentity, UncheckedReason};
+
+    #[test]
+    fn zero_file_id_is_unqualified_identity_evidence() {
+        assert!(matches!(
+            object_identity(7, 1),
+            Ok(identity) if identity == ObjectIdentity { volume: 7, file: 1 }
+        ));
+        assert!(matches!(
+            object_identity(7, 0),
+            Err(error) if error == unchecked(UncheckedReason::UnqualifiedFilesystem)
+        ));
+    }
 }
