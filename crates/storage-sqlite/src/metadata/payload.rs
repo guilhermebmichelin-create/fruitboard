@@ -408,7 +408,42 @@ pub(super) fn promotion_profile(value: &Value) -> Result<Option<&'static str>> {
     }
 }
 
+const PROJECTION_FIELDS: &[&str] = &[
+    "projectionVersion",
+    "contentSha256",
+    "savedVersion",
+    "baseTempoBpm",
+    "channelCount",
+    "channelNames",
+    "channelGeneratorNames",
+    "patterns",
+    "patternNoteCounts",
+    "mixerInserts",
+    "sampleReferences",
+    "projectCreatedLocal",
+    "flStudioTimeSpentMs",
+    "filesystemCreatedAtMs",
+    "pluginReferences",
+    "playlistPatternEndTick",
+    "playlistPatternSpanBars",
+    "playlistPatternNominalSeconds",
+    "diagnostics",
+    "provenance",
+    "patternNoteSequences",
+    "automationCounts",
+    "automationDetails",
+];
+
+/// Persisted projections are a closed local vocabulary. Unknown top-level
+/// fields could carry parser extensions that the writer never approved.
 pub(super) fn validate_provenance(value: &Value) -> Result<()> {
+    let object = value.as_object().ok_or(StorageError::InvalidSchema)?;
+    if object
+        .keys()
+        .any(|key| !PROJECTION_FIELDS.contains(&key.as_str()))
+    {
+        return Err(StorageError::InvalidSchema);
+    }
     promotion_profile(value).map(|_| ())
 }
 
