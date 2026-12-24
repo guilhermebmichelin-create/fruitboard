@@ -306,6 +306,7 @@ struct StoredExportRow<'a> {
     location_id: &'a str,
     exported_audio_id: &'a str,
     locator: &'a str,
+    locator_key: &'a str,
     display_filename: &'a str,
     format: &'a str,
     location_byte_size: i64,
@@ -326,6 +327,7 @@ fn validate_stored_export_row(row: &StoredExportRow<'_>) -> Result<()> {
         || row.location_byte_size < 0
         || row.location_byte_size != row.audio_byte_size
         || row.location_modified_at_ns != row.audio_modified_at_ns
+        || !validate_locator_key_v1(row.locator_key)
         || !canonical_u64(row.identity_volume_serial)
         || !canonical_u128(row.identity_file_id)
         || row.last_seen_at_ms.is_some_and(|value| value <= 0)
@@ -856,7 +858,7 @@ impl Database {
         let mut statement = self.connection.prepare(
             "SELECT el.id, el.exported_audio_id, ea.display_filename, ea.format,
                     ea.byte_size, ea.modified_at_ns, el.presence, el.ambiguous_hardlink,
-                    el.last_seen_at_ms, el.locator, el.byte_size, el.modified_at_ns,
+                    el.last_seen_at_ms, el.locator, el.locator_key, el.byte_size, el.modified_at_ns,
                     el.identity_volume_serial, el.identity_file_id, el.hardlink_count
              FROM export_location AS el
              JOIN exported_audio AS ea ON ea.id = el.exported_audio_id
@@ -878,11 +880,12 @@ impl Database {
                     row.get::<_, i64>(7)?,
                     row.get::<_, Option<i64>>(8)?,
                     row.get::<_, String>(9)?,
-                    row.get::<_, i64>(10)?,
+                    row.get::<_, String>(10)?,
                     row.get::<_, i64>(11)?,
-                    row.get::<_, String>(12)?,
+                    row.get::<_, i64>(12)?,
                     row.get::<_, String>(13)?,
-                    row.get::<_, Option<i64>>(14)?,
+                    row.get::<_, String>(14)?,
+                    row.get::<_, Option<i64>>(15)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -900,6 +903,7 @@ impl Database {
                 ambiguous,
                 last_seen_at_ms,
                 locator,
+                locator_key,
                 location_byte_size,
                 location_modified_at_ns,
                 identity_volume_serial,
@@ -910,6 +914,7 @@ impl Database {
                 location_id: &location_id,
                 exported_audio_id: &exported_audio_id,
                 locator: &locator,
+                locator_key: &locator_key,
                 display_filename: &display_filename,
                 format: &format_text,
                 location_byte_size,
@@ -1924,7 +1929,7 @@ mod tests {
                       last_seen_enumeration_id, last_seen_at_ms, retired_at_ms,
                       created_at_ms, updated_at_ms)
                      VALUES ('loc-1', 'audio-1', 'legacy-root', NULL,
-                             'exports\\bounce.wav', 'legacy-key', 10, 100,
+                             'exports\\bounce.wav', 'v1:i:exports/i:bounce.wav', 10, 100,
                              '7', '1', 1, 0, 'missing',
                              'export-enum-legacy', 1000, NULL, 1000, 2000)",
                     [],
@@ -2059,6 +2064,10 @@ mod tests {
             (
                 "locator does not match display filename",
                 "UPDATE export_location SET locator = 'other.wav'",
+            ),
+            (
+                "malformed stored locator key",
+                "UPDATE export_location SET locator_key = 'v0:legacy:x'",
             ),
             (
                 "location/audio byte size mismatch",
