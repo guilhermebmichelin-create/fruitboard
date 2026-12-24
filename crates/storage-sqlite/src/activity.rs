@@ -26,6 +26,9 @@ pub const MAX_ACTIVITY_PAYLOAD_BYTES: usize = 4096;
 /// stay reachable through the stable keyset cursor.
 pub const MAX_ACTIVITY_PAGE_SIZE: usize = 50;
 
+/// Maximum UTF-8 size for an opaque activity identifier or reference.
+const MAX_ACTIVITY_REFERENCE_BYTES: usize = 128;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActivityEventType {
@@ -209,7 +212,7 @@ fn validate_event_payload(payload_json: &str) -> Result<()> {
 }
 
 fn validate_event_reference(value: &str) -> Result<()> {
-    if value.is_empty() || value.contains('\0') {
+    if value.is_empty() || value.len() > MAX_ACTIVITY_REFERENCE_BYTES || value.contains('\0') {
         return Err(StorageError::InvalidSchema);
     }
     Ok(())
@@ -329,7 +332,10 @@ const ACTIVITY_COLUMNS: &str = "SELECT id, project_file_id, event_type, occurred
 
 impl Database {
     fn require_activity_file(&self, project_file_id: &str) -> Result<()> {
-        if project_file_id.is_empty() || project_file_id.contains('\0') {
+        if project_file_id.is_empty()
+            || project_file_id.len() > MAX_ACTIVITY_REFERENCE_BYTES
+            || project_file_id.contains('\0')
+        {
             return Err(StorageError::NotFound);
         }
         let exists: i64 = self.connection.query_row(
@@ -355,7 +361,10 @@ impl Database {
     ) -> Result<ActivityPage> {
         self.require_activity_file(project_file_id)?;
         if let Some(cursor) = cursor
-            && (cursor.occurred_at_ms <= 0 || cursor.id.is_empty() || cursor.id.contains('\0'))
+            && (cursor.occurred_at_ms <= 0
+                || cursor.id.is_empty()
+                || cursor.id.len() > MAX_ACTIVITY_REFERENCE_BYTES
+                || cursor.id.contains('\0'))
         {
             return Err(StorageError::InvalidCursor);
         }
@@ -506,6 +515,17 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap()
+    }
+
+    fn database_with_one_activity() -> (ActivityTestDirectory, Database, String) {
+        let directory = ActivityTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)], 100);
+        let project_file_id = file_id_for(&database, "song.flp");
+        (directory, database, project_file_id)
     }
 
     #[test]
@@ -967,5 +987,74 @@ mod tests {
             .list_activity_events(&project_file_id, None, MAX_ACTIVITY_PAGE_SIZE)
             .unwrap();
         assert_eq!(page.total_count, 1);
+    }
+
+    #[test]
+    fn activity_reference_write_rejects_oversized_source_ids() {
+        let (_directory, mut database, project_file_id) = database_with_one_activity();
+        let source_entity_id = "x".repeat(MAX_ACTIVITY_REFERENCE_BYTES + 1);
+        let event = NewActivityEvent {
+            project_file_id: &project_file_id,
+            event_type: ActivityEventType::Discovered,
+            occurred_at_ms: 700,
+            actor: ActivityActor::Scanner,
+            payload_json: "{\"v\":1}",
+            source_entity_id: Some(&source_entity_id),
+            dedupe_key: None,
+        };
+        let transaction = database.connection.transaction().unwrap();
+        assert!(matches!(
+            insert_activity_event_tx(&transaction, &event),
+            Err(StorageError::InvalidSchema)
+        ));
+    }
+
+    #[test]
+    fn activity_reference_read_rejects_oversized_stored_fields() {
+        let (_directory, database, project_file_id) = database_with_one_activity();
+        let oversized_reference = "x".repeat(MAX_ACTIVITY_REFERENCE_BYTES + 1);
+        let insert_raw = |id: &str, source_entity_id: Option<&str>| {
+            database
+                .connection
+                .execute(
+                    "INSERT INTO activity_event
+                      (id, project_file_id, event_type, occurred_at_ms, actor,
+                       payload_json, source_entity_id, dedupe_key)
+                     VALUES (?1, ?2, 'discovered', 700, 'scanner', '{\"v\":1}', ?3, NULL)",
+                    rusqlite::params![id, project_file_id, source_entity_id],
+                )
+                .unwrap();
+        };
+        let delete_raw = |id: &str| {
+            database
+                .connection
+                .execute("DELETE FROM activity_event WHERE id = ?1", [id])
+                .unwrap();
+        };
+
+        for (id, source_entity_id) in [
+            (oversized_reference.as_str(), None),
+            ("raw-overlong-source", Some(oversized_reference.as_str())),
+        ] {
+            insert_raw(id, source_entity_id);
+            assert!(matches!(
+                database.list_activity_events(&project_file_id, None, MAX_ACTIVITY_PAGE_SIZE),
+                Err(StorageError::InvalidSchema)
+            ));
+            delete_raw(id);
+        }
+    }
+
+    #[test]
+    fn activity_reference_cursor_rejects_oversized_ids() {
+        let (_directory, database, project_file_id) = database_with_one_activity();
+        let cursor = ActivityCursor {
+            occurred_at_ms: 700,
+            id: "x".repeat(MAX_ACTIVITY_REFERENCE_BYTES + 1),
+        };
+        assert!(matches!(
+            database.list_activity_events(&project_file_id, Some(&cursor), 10),
+            Err(StorageError::InvalidCursor)
+        ));
     }
 }
