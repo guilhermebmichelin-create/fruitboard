@@ -3117,6 +3117,113 @@ fn scan_control_commands_reject_empty_ids_as_invalid_request() {
 }
 
 #[test]
+fn scan_commands_reject_non_opaque_ids_and_oversized_requests_before_storage() {
+    let harness = Harness::new("scan-request-boundaries");
+    let (runtime, _) = test_runtime();
+
+    let malformed_ids = [
+        "../root".to_owned(),
+        "root/path".to_owned(),
+        "root\u{202e}id".to_owned(),
+        "root\u{0000}id".to_owned(),
+        "a".repeat(129),
+    ];
+    for id in &malformed_ids {
+        let responses = [
+            serde_json::to_value(handle_scan_now(
+                &runtime,
+                &harness.service,
+                scan_now_request(id),
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_cancel_scan(
+                &runtime,
+                &harness.service,
+                cancel_request(id),
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_retry_scan(
+                &runtime,
+                &harness.service,
+                retry_request(id),
+            ))
+            .unwrap(),
+            serde_json::to_value(handle_get_library_page(
+                &runtime,
+                &harness.service,
+                page_request(id, 10, None, None),
+            ))
+            .unwrap(),
+        ];
+        for response in responses {
+            assert_eq!(
+                response["error"]["code"], "invalid_request",
+                "malformed id must fail closed: {id:?}: {response}"
+            );
+            assert_eq!(response["error"]["message"], "The request was not valid.");
+            assert!(!response.to_string().contains(id.as_str()));
+        }
+    }
+
+    // The maximum accepted opaque id length still reaches the storage lookup.
+    let max_length = "a".repeat(128);
+    assert_eq!(
+        error_code(handle_scan_now(
+            &runtime,
+            &harness.service,
+            scan_now_request(&max_length),
+        )),
+        "not_found"
+    );
+    assert_eq!(
+        error_code(handle_cancel_scan(
+            &runtime,
+            &harness.service,
+            cancel_request(&max_length),
+        )),
+        "not_found"
+    );
+    assert_eq!(
+        error_code(handle_retry_scan(
+            &runtime,
+            &harness.service,
+            retry_request(&max_length),
+        )),
+        "not_found"
+    );
+    assert_eq!(
+        error_code(handle_get_library_page(
+            &runtime,
+            &harness.service,
+            page_request(&max_length, 10, None, None),
+        )),
+        "not_found"
+    );
+
+    // A library page request that serializes beyond the bounded request cap
+    // fails before decoding the view or touching storage.
+    let huge_query = "a".repeat(200_000);
+    let response = serde_json::to_value(handle_get_library_page(
+        &runtime,
+        &harness.service,
+        Some(json!({
+            "schemaVersion": 1,
+            "rootId": harness.root_id,
+            "limit": 10,
+            "cursor": null,
+            "snapshotId": null,
+            "view": {"search": "", "sort": "path", "filters": {"query": huge_query}},
+        })),
+    ))
+    .unwrap();
+    assert_eq!(response["error"]["code"], "invalid_request", "{response}");
+    assert_eq!(response["error"]["message"], "The request was not valid.");
+    assert!(!response.to_string().contains("aaaa"));
+    let database = harness.database.lock().unwrap();
+    assert!(database.list_scan_jobs().unwrap().is_empty());
+}
+
+#[test]
 fn completed_chains_reject_retry_and_missing_jobs_are_not_found() {
     let harness = Harness::new("terminal-jobs");
     let (runtime, _) = test_runtime();
