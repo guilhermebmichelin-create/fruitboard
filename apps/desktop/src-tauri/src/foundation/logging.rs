@@ -214,6 +214,13 @@ impl LocalLogSink {
         now: u64,
         state: &mut WriterState,
     ) -> io::Result<()> {
+        if next_line_bytes >= self.retention.max_file_bytes {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "log record exceeds the configured file size limit",
+            ));
+        }
+
         let active = self.active_path();
         let metadata = match active.metadata() {
             Ok(metadata) => metadata,
@@ -626,7 +633,7 @@ mod tests {
         let logger = LocalLogSink::new(
             directory.path().to_path_buf(),
             RetentionPolicy {
-                max_file_bytes: 1,
+                max_file_bytes: 512,
                 max_files: 3,
                 max_age_millis: 10_000,
             },
@@ -662,6 +669,41 @@ mod tests {
                 && record["event"] == "command_failed"
                 && record.get("correlationId").is_some()
         }));
+        assert!(
+            fs::read_dir(directory.path())
+                .expect("test logs should be readable")
+                .all(|entry| {
+                    entry
+                        .expect("test log entry should be readable")
+                        .metadata()
+                        .expect("test log metadata should be readable")
+                        .len()
+                        <= 512
+                })
+        );
+    }
+
+    #[test]
+    fn rejects_a_record_that_cannot_fit_in_one_log_file() {
+        let directory = TestDirectory::new();
+        let logger = LocalLogSink::new(
+            directory.path().to_path_buf(),
+            RetentionPolicy {
+                max_file_bytes: 64,
+                max_files: 3,
+                max_age_millis: 10_000,
+            },
+            Arc::new(FakeClock::new(1_000)),
+        )
+        .expect("test logger should initialize");
+        let ids = FakeIdGenerator::new(1);
+
+        let error = logger
+            .write(&event(&ids, "", 1_000))
+            .expect_err("record too large for retention limit should be rejected");
+
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(!logger.active_path().exists());
     }
 
     #[test]
