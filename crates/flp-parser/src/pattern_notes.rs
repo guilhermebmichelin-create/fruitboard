@@ -60,7 +60,14 @@ impl<'a> PatternNotes<'a> {
             }
             self.last_payload = Some(id);
         } else if event == 65 && !self.closed {
-            if self.pending.is_some() {
+            if data.len() != 2 {
+                // A malformed marker cannot establish or replace pattern
+                // binding authority. Close the series and fail it closed.
+                self.closed = true;
+                self.pending = None;
+                self.last_payload = None;
+                self.binding_unverified = true;
+            } else if self.pending.is_some() {
                 // A second marker cannot replace an unresolved initial ID.
                 self.closed = true;
                 self.pending = None;
@@ -163,6 +170,30 @@ impl<'a> PatternNotes<'a> {
                 .any(|item| item["noteCount"]["status"] == "unsupported");
             json!({"status":if unsupported {"unsupported"} else {"unavailable"},
                 "reason":"PATTERN_NOTE_COUNTS_INCOMPLETE","coverage":COVERAGE,"items":items})
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn malformed_pattern_markers_fail_closed_without_panicking() {
+        for marker in [&[][..], &[0][..], &[0, 1, 2][..]] {
+            let mut notes = PatternNotes::default();
+            let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                notes.observe(65, marker);
+            }));
+            assert!(
+                observed.is_ok(),
+                "a {}-byte pattern marker must not panic",
+                marker.len()
+            );
+
+            let summary = notes.summary(true, &BTreeSet::from([0]));
+            assert_eq!(summary["status"], "unsupported");
+            assert_eq!(summary["reason"], "PATTERN_NOTE_BINDING_UNVERIFIED");
         }
     }
 }
