@@ -32,6 +32,7 @@ impl ProjectInfo {
                 ),
             };
             let spent = if spent.is_finite()
+                && !spent.is_sign_negative()
                 && (0.0..LAST_DAY_EXCLUSIVE).contains(&spent)
                 && (spent * DAY_MS).round() < LAST_DAY_EXCLUSIVE * DAY_MS
             {
@@ -117,4 +118,29 @@ pub(crate) fn local_date(days: f64) -> Option<String> {
         time / 1000 % 60,
         time % 1000
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProjectInfo;
+
+    fn record(created: f64, spent: f64) -> Vec<u8> {
+        [created.to_le_bytes(), spent.to_le_bytes()].concat()
+    }
+
+    #[test]
+    fn elapsed_time_rejects_negative_zero_without_rejecting_zero() {
+        let mut valid = ProjectInfo::default();
+        valid.observe(&record(2.0, 0.0));
+        let (_, spent) = valid.into_fields();
+        assert_eq!(spent["status"], "extracted");
+        assert_eq!(spent["value"], 0);
+
+        let mut negative_zero = ProjectInfo::default();
+        negative_zero.observe(&record(2.0, -0.0));
+        let (_, spent) = negative_zero.into_fields();
+        assert_eq!(spent["status"], "unsupported");
+        assert_eq!(spent["value"], serde_json::Value::Null);
+        assert_eq!(spent["reason"], "PROJECT_TIME_SPENT_INVALID");
+    }
 }
