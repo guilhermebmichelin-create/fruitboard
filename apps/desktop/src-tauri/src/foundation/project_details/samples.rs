@@ -22,6 +22,7 @@ pub(super) fn project(
         || field.get("value").is_some()
         || field.get("method").is_some()
         || field.get("confidence").is_some()
+        || field.get("assumptions").is_some()
     {
         return Err(());
     }
@@ -41,6 +42,7 @@ pub(super) fn project(
         if item.get("items").is_some()
             || item.get("method").is_some()
             || item.get("confidence").is_some()
+            || item.get("assumptions").is_some()
         {
             return Err(());
         }
@@ -149,6 +151,21 @@ mod tests {
         let mut all_present = saved();
         all_present["items"][1] = json!({"status":"extracted","value":"other.wav"});
         assert!(project(Some(&all_present), 3, false).is_err());
+    }
+
+    #[test]
+    fn rejects_contradictory_assumptions_on_samples_and_items() {
+        let mut top_level = saved();
+        top_level["assumptions"] = json!(["not a sample reference inference"]);
+        assert!(project(Some(&top_level), 3, false).is_err(), "/assumptions");
+        for index in 0..3 {
+            let mut item = saved();
+            item["items"][index]["assumptions"] = json!(["not a sample reference inference"]);
+            assert!(
+                project(Some(&item), 3, false).is_err(),
+                "/items/{index}/assumptions"
+            );
+        }
     }
 
     #[test]
