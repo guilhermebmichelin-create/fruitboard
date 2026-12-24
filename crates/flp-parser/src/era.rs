@@ -176,6 +176,9 @@ pub enum Event172Framing {
 }
 
 pub fn event172_framing(version: &str) -> Event172Framing {
+    if !crate::valid_saved_version(version) {
+        return Event172Framing::Fixed(4);
+    }
     let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
     let triple = (
         parts.next().flatten(),
@@ -318,6 +321,17 @@ mod tests {
                 event172_framing(version),
                 Event172Framing::Escape,
                 "{version}"
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_saved_versions_fall_back_to_fixed_event172_framing() {
+        for version in ["25.2.3", "25.2.3.bad", "25.2.3.5164.extra"] {
+            assert_eq!(
+                event172_framing(version),
+                Event172Framing::Fixed(4),
+                "{version} is not a valid four-part saved version"
             );
         }
     }
