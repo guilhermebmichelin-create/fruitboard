@@ -20,6 +20,13 @@ fn valid_opaque_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
+fn validate_stored_grant(granted_at_ms: i64) -> Result<i64> {
+    if granted_at_ms <= 0 {
+        return Err(StorageError::InvalidSchema);
+    }
+    Ok(granted_at_ms)
+}
+
 impl Database {
     fn media_grant_root_exists(
         connection: &rusqlite::Connection,
@@ -57,7 +64,7 @@ impl Database {
                 [scan_root_id],
                 |row| row.get(0),
             )?;
-            Ok(granted_at_ms)
+            validate_stored_grant(granted_at_ms)
         })
     }
 
@@ -91,7 +98,19 @@ impl Database {
                 |row| row.get(0),
             )
             .optional()?;
-        Ok(granted_at_ms)
+        let Some(granted_at_ms) = granted_at_ms else {
+            return Ok(None);
+        };
+        let granted_at_ms = validate_stored_grant(granted_at_ms)?;
+        let root_exists: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM scan_root WHERE id = ?1)",
+            [scan_root_id],
+            |row| row.get(0),
+        )?;
+        if !root_exists {
+            return Err(StorageError::InvalidSchema);
+        }
+        Ok(Some(granted_at_ms))
     }
 }
 
@@ -345,5 +364,78 @@ mod tests {
                 .expect("grant read"),
             Some(99)
         );
+    }
+
+    #[test]
+    fn stored_grants_with_non_positive_timestamps_fail_closed() {
+        let (_directory, mut database, root_id) = setup();
+        database
+            .grant_scan_root_media_read(&root_id, 42)
+            .expect("grant records");
+        for invalid in [0_i64, -1] {
+            database
+                .connection
+                .execute_batch("PRAGMA ignore_check_constraints = ON;")
+                .expect("constraint bypass for tamper fixture");
+            database
+                .connection
+                .execute(
+                    "UPDATE scan_root_media_grant SET granted_at_ms = ?1 WHERE scan_root_id = ?2",
+                    params![invalid, &root_id],
+                )
+                .expect("stored grant tampered");
+            database
+                .connection
+                .execute_batch("PRAGMA ignore_check_constraints = OFF;")
+                .expect("constraint restored");
+            assert!(
+                matches!(
+                    database.scan_root_media_grant(&root_id),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "stored grant {invalid} must fail closed on read"
+            );
+            assert!(
+                matches!(
+                    database.grant_scan_root_media_read(&root_id, 100),
+                    Err(StorageError::InvalidSchema)
+                ),
+                "stored grant {invalid} must fail closed on idempotent grant"
+            );
+        }
+        database
+            .revoke_scan_root_media_read(&root_id)
+            .expect("revocation still removes corrupt authority");
+        assert_eq!(
+            database
+                .scan_root_media_grant(&root_id)
+                .expect("grant read"),
+            None
+        );
+    }
+
+    #[test]
+    fn orphan_stored_grant_rows_fail_closed() {
+        let (_directory, database, _root_id) = setup();
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = OFF;")
+            .expect("foreign keys disabled for tamper fixture");
+        database
+            .connection
+            .execute(
+                "INSERT INTO scan_root_media_grant (scan_root_id, granted_at_ms)
+                 VALUES ('orphan-root', 10)",
+                [],
+            )
+            .expect("orphan grant inserted");
+        database
+            .connection
+            .execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("foreign keys restored");
+        assert!(matches!(
+            database.scan_root_media_grant("orphan-root"),
+            Err(StorageError::InvalidSchema)
+        ));
     }
 }

@@ -300,7 +300,7 @@ impl Service {
                 DiagnosticCode::MediaNotConfirmed,
             ));
         }
-        if subject.media_read_granted_at_ms.is_none() {
+        if !has_usable_media_read_grant(subject.media_read_granted_at_ms) {
             return Err(AppError::new(
                 ErrorCode::AccessDenied,
                 DiagnosticCode::MediaReadGrantRequired,
@@ -1334,6 +1334,11 @@ fn decode_grant_request(value: Option<Value>) -> Result<ScanRootGrantRequest, Ap
     Ok(request)
 }
 
+#[cfg(any(feature = "media-playback", test))]
+fn has_usable_media_read_grant(granted_at_ms: Option<i64>) -> bool {
+    granted_at_ms.is_some_and(|timestamp| timestamp > 0)
+}
+
 pub(crate) fn handle_grant_scan_root_media_read(
     commands: &CommandRuntime,
     service: &Service,
@@ -1652,6 +1657,14 @@ mod tests {
             "expectedFingerprint": "ZZZ"
         }))));
         assert!(service_db(None));
+    }
+
+    #[test]
+    fn playback_grant_requires_a_positive_stored_timestamp() {
+        assert!(!has_usable_media_read_grant(None));
+        assert!(!has_usable_media_read_grant(Some(0)));
+        assert!(!has_usable_media_read_grant(Some(-1)));
+        assert!(has_usable_media_read_grant(Some(1)));
     }
 
     /// Error extraction without requiring `Debug` on the token-bearing

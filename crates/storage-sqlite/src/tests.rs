@@ -1598,6 +1598,68 @@ fn scan_roots_reject_duplicates_blank_inputs_and_unknown_removals() {
     assert!(database.list_scan_roots().unwrap().len() == 1);
 }
 
+fn corrupt_scan_root_media_grant_timestamp(database: &Database, root_id: &str, timestamp_ms: i64) {
+    database
+        .connection
+        .execute_batch("PRAGMA ignore_check_constraints = ON")
+        .unwrap();
+    database
+        .connection
+        .execute(
+            "UPDATE scan_root_media_grant SET granted_at_ms = ?1 WHERE scan_root_id = ?2",
+            rusqlite::params![timestamp_ms, root_id],
+        )
+        .unwrap();
+    database
+        .connection
+        .execute_batch("PRAGMA ignore_check_constraints = OFF")
+        .unwrap();
+}
+
+#[test]
+fn list_scan_roots_refuses_non_positive_media_grant_timestamps() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = database
+        .add_scan_root("Projects", "C:\\Music\\Projects")
+        .unwrap();
+    database.grant_scan_root_media_read(&root.id, 1).unwrap();
+    corrupt_scan_root_media_grant_timestamp(&database, &root.id, 0);
+
+    assert!(matches!(
+        database.list_scan_roots(),
+        Err(StorageError::InvalidSchema)
+    ));
+}
+
+#[test]
+fn select_scan_root_refuses_non_positive_media_grant_timestamps() {
+    let directory = TestDirectory::new();
+    let mut database = Database::open(directory.path()).unwrap();
+    let root = database
+        .add_scan_root("Projects", "C:\\Music\\Projects")
+        .unwrap();
+    database.grant_scan_root_media_read(&root.id, 1).unwrap();
+    corrupt_scan_root_media_grant_timestamp(&database, &root.id, -1);
+
+    assert!(matches!(
+        database.set_scan_root_display_name(&root.id, "Renamed"),
+        Err(StorageError::InvalidSchema)
+    ));
+    let stored_name: String = database
+        .connection
+        .query_row(
+            "SELECT display_name FROM scan_root WHERE id = ?1",
+            [&root.id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        stored_name, "Projects",
+        "the failed read rolls back the edit"
+    );
+}
+
 #[test]
 fn scan_root_schema_enforces_bounds_and_survives_backup_recovery() {
     let directory = TestDirectory::new();
