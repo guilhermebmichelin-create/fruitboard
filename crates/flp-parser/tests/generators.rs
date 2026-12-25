@@ -220,6 +220,64 @@ fn unknown_or_malformed_class_does_not_become_a_plugin_claim() {
 }
 
 #[test]
+fn unsafe_generator_class_drops_only_that_channel_and_reference() {
+    let bad_class = generator_event("Bad\u{202e}Synth");
+    let osc_class = generator_event("3x Osc");
+    let unicode_class = generator_event("Fleur 音");
+    let sampler_class = generator_event("");
+    let channels = [
+        channel(5, &[2], &[&bad_class], Some("Bad channel")),
+        channel(6, &[2], &[&osc_class], Some("Good channel")),
+        channel(7, &[2], &[&unicode_class], Some("Unicode channel")),
+        channel(8, &[0], &[&sampler_class], None),
+    ];
+    let parsed = parse_bytes(&stream("26.1.0.5530", &channels, &[]));
+
+    assert_eq!(parsed["outcome"], "complete");
+    assert_eq!(parsed["channelCount"]["value"], 4);
+    // The editable labels and other approved fields are untouched.
+    assert_eq!(parsed["channelNames"]["items"][0]["value"], "Bad channel");
+    assert_eq!(parsed["channelNames"]["items"][1]["value"], "Good channel");
+    // Only the unsafe generator item is unsupported; clean unicode and the
+    // empty Sampler class keep their verified results.
+    assert_eq!(parsed["channelGeneratorNames"]["status"], "unsupported");
+    assert_eq!(
+        parsed["channelGeneratorNames"]["items"][0],
+        json!({
+            "channelIndex": 0,
+            "name": {"status":"unsupported","reason":"GENERATOR_NAME_ENCODING_UNVERIFIED"}
+        })
+    );
+    assert_eq!(
+        parsed["channelGeneratorNames"]["items"][1]["name"],
+        json!({"status":"extracted","value":"3x Osc"})
+    );
+    assert_eq!(
+        parsed["channelGeneratorNames"]["items"][2]["name"],
+        json!({"status":"extracted","value":"Fleur 音"})
+    );
+    assert_eq!(
+        parsed["channelGeneratorNames"]["items"][3]["name"]["status"],
+        "inferred"
+    );
+    // The same event-201 text feeds plugin references: the unsafe class is
+    // unsupported there too, while the clean references remain extracted.
+    assert_eq!(parsed["pluginReferences"]["status"], "extracted");
+    assert_eq!(
+        parsed["pluginReferences"]["value"][0]["className"],
+        json!({"status":"unsupported","reason":"PLUGIN_NAME_ENCODING_UNSUPPORTED"})
+    );
+    assert_eq!(
+        parsed["pluginReferences"]["value"][1]["className"],
+        json!({"status":"extracted","value":"3x Osc"})
+    );
+    assert_eq!(
+        parsed["pluginReferences"]["value"][2]["className"],
+        json!({"status":"extracted","value":"Fleur 音"})
+    );
+}
+
+#[test]
 fn older_saved_builds_stay_unverified_for_generator_names() {
     let sampler_class = generator_event("");
     let osc_class = generator_event("3x Osc");
