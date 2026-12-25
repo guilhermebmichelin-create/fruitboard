@@ -28,6 +28,13 @@ pub(crate) fn check_path(path: &Path) -> Result<()> {
         {
             return Err(StorageError::UnsafeLocation);
         }
+        for component in path.components() {
+            if let Component::Normal(name) = component
+                && !valid_windows_component(name)
+            {
+                return Err(StorageError::UnsafeLocation);
+            }
+        }
     }
     for ancestor in path.ancestors() {
         match fs::symlink_metadata(ancestor) {
@@ -62,6 +69,40 @@ pub(crate) fn check_path(path: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(windows)]
+fn valid_windows_component(component: &std::ffi::OsStr) -> bool {
+    let Some(text) = component.to_str() else {
+        return false;
+    };
+    if text.is_empty()
+        || text.ends_with(['.', ' '])
+        || text.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        || text.chars().any(char::is_control)
+    {
+        return false;
+    }
+    let stem = text
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    if matches!(
+        upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return false;
+    }
+    !["COM", "LPT"].iter().any(|prefix| {
+        upper.strip_prefix(prefix).is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+    })
 }
 
 #[cfg(windows)]
@@ -552,5 +593,58 @@ mod tests {
         ));
         assert!(storage.join("owner.lock").is_dir());
         assert!(!storage.join("fruitboard.db").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn check_path_rejects_windows_aliased_components() {
+        let fixture = Fixture::new();
+        let base = fixture.path();
+        for name in [
+            "fruitboard.db:stream",
+            "fruitboard.db.",
+            "fruitboard.db ",
+            "NUL",
+            "con.txt",
+            "COM1.log",
+            "LPT9",
+        ] {
+            assert!(
+                matches!(
+                    check_path(&base.join(name)),
+                    Err(StorageError::UnsafeLocation)
+                ),
+                "accepted aliased path {name:?}"
+            );
+        }
+        for name in [
+            "COM0.log",
+            "LPT0.log",
+            "COM10.log",
+            "LPT10.log",
+            "CONSOLE.txt",
+            "Project café.flp",
+        ] {
+            assert!(
+                check_path(&base.join(name)).is_ok(),
+                "rejected legitimate path {name:?}"
+            );
+        }
+        assert!(check_path(&base.join("storage").join("fruitboard.db")).is_ok());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn private_file_rejects_windows_ads_alias_without_creating_target() {
+        let fixture = Fixture::new();
+        let alias = fixture.path().join("leaf.db:stream");
+        let target = fixture.path().join("leaf.db");
+        assert!(!target.exists());
+
+        assert!(matches!(
+            private_file_before_open(&alias, true, || {}),
+            Err(StorageError::UnsafeLocation)
+        ));
+        assert!(!target.exists());
     }
 }
