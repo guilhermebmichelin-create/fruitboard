@@ -1020,3 +1020,172 @@ fn suffix_and_unicode_case_normalization_preserve_evidence_clauses() {
             .any(|clause| clause.code == MatchEvidenceCode::ExportVersionSuffix)
     );
 }
+
+#[test]
+fn candidate_timestamp_must_be_non_negative_like_project_timestamp() {
+    assert_eq!(
+        MatchCandidate::new(
+            "audio-a",
+            "Song.wav",
+            limits::TINY_FILE_BYTES * 2,
+            -1,
+            false,
+            "root-a",
+            Vec::new(),
+        )
+        .err(),
+        Some(MatchInputError::InvalidDisplayText)
+    );
+    assert_eq!(
+        MatchProject::new("project-a", "Song.flp", -1, "root-a", Vec::new()).err(),
+        Some(MatchInputError::InvalidDisplayText)
+    );
+    assert!(
+        MatchCandidate::new(
+            "audio-a",
+            "Song.wav",
+            limits::TINY_FILE_BYTES * 2,
+            0,
+            false,
+            "root-a",
+            Vec::new(),
+        )
+        .is_ok()
+    );
+    assert!(MatchProject::new("project-a", "Song.flp", 0, "root-a", Vec::new()).is_ok());
+}
+
+#[test]
+fn stored_evidence_rejects_tampered_semantics_and_weight_drift() {
+    let version = EXPORT_MATCH_ALGORITHM_VERSION;
+    let evaluation = ExportMatcher::v1().evaluate(
+        &[candidate("audio-a", "Song.wav")],
+        &[project("project-a", "Song.flp")],
+    );
+    assert_eq!(evaluation.outcome(), MatchOutcome::Complete);
+    let suggestion = &evaluation.suggestions()[0];
+    let base = suggestion.evidence.clone();
+    assert!(base.validate(version));
+    assert_eq!(
+        i32::from(suggestion.score),
+        base.clauses.iter().map(|clause| clause.weight).sum::<i32>()
+    );
+    let stem_index = base
+        .clauses
+        .iter()
+        .position(|clause| clause.code == MatchEvidenceCode::NormalizedStemExact)
+        .unwrap();
+    let folder_index = base
+        .clauses
+        .iter()
+        .position(|clause| clause.code == MatchEvidenceCode::NestedExportFolder)
+        .unwrap();
+
+    let mut duplicate = base.clone();
+    duplicate.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::NormalizedStemExact,
+        50,
+    ));
+    assert!(!duplicate.validate(version));
+
+    let mut inflated = base.clone();
+    inflated.clauses[stem_index].weight = 100;
+    assert!(!inflated.validate(version));
+
+    let mut missing_stem_clause = base.clone();
+    missing_stem_clause.clauses[stem_index] =
+        MatchEvidenceClause::new(MatchEvidenceCode::NormalizedStemExactWithExportSuffix, 42);
+    assert!(!missing_stem_clause.validate(version));
+    missing_stem_clause.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::ExportVersionSuffix,
+        8,
+    ));
+    assert!(missing_stem_clause.validate(version));
+
+    let mut no_stem = base.clone();
+    no_stem.clauses.remove(stem_index);
+    assert!(!no_stem.validate(version));
+
+    let mut no_folder = base.clone();
+    no_folder.clauses.remove(folder_index);
+    assert!(!no_folder.validate(version));
+
+    let mut two_folders = base.clone();
+    two_folders
+        .clauses
+        .push(MatchEvidenceClause::new(MatchEvidenceCode::SameFolder, 20));
+    assert!(!two_folders.validate(version));
+
+    let mut no_order = base.clone();
+    no_order
+        .clauses
+        .retain(|clause| !clause.code.is_modification_order());
+    assert!(!no_order.validate(version));
+
+    let mut token_range = base.clone();
+    token_range.clauses[stem_index] =
+        MatchEvidenceClause::new(MatchEvidenceCode::NormalizedStemTokenOverlap, 16);
+    assert!(token_range.validate(version));
+    token_range.clauses[stem_index].weight = 15;
+    assert!(!token_range.validate(version));
+    token_range.clauses[stem_index].weight = 30;
+    assert!(token_range.validate(version));
+    token_range.clauses[stem_index].weight = 31;
+    assert!(!token_range.validate(version));
+
+    let mut nearby_range = base.clone();
+    nearby_range.clauses[folder_index] =
+        MatchEvidenceClause::new(MatchEvidenceCode::NearbyFolder, 5);
+    assert!(nearby_range.validate(version));
+    nearby_range.clauses[folder_index].weight = 10;
+    assert!(nearby_range.validate(version));
+    nearby_range.clauses[folder_index].weight = 7;
+    assert!(!nearby_range.validate(version));
+
+    let mut stem_like = base.clone();
+    stem_like.name_classification =
+        MatchNameClassification::StemOrSampleLikeNameHeuristicUnreviewed;
+    assert!(!stem_like.validate(version));
+    stem_like.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::StemOrSampleLikeNameUnreviewed,
+        -10,
+    ));
+    assert!(stem_like.validate(version));
+
+    let mut stray_stem_like = base.clone();
+    stray_stem_like.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::StemOrSampleLikeNameUnreviewed,
+        -10,
+    ));
+    assert!(!stray_stem_like.validate(version));
+
+    let mut multiple_candidates = base.clone();
+    multiple_candidates.ambiguity = MatchAmbiguity::MultipleCandidates;
+    assert!(!multiple_candidates.validate(version));
+    multiple_candidates.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::AmbiguousCandidateForProject,
+        -10,
+    ));
+    assert!(multiple_candidates.validate(version));
+
+    let mut wrong_side = base.clone();
+    wrong_side.ambiguity = MatchAmbiguity::MultipleCandidates;
+    wrong_side.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::AmbiguousProjectForCandidate,
+        -10,
+    ));
+    assert!(!wrong_side.validate(version));
+
+    let mut both = base.clone();
+    both.ambiguity = MatchAmbiguity::Both;
+    both.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::AmbiguousCandidateForProject,
+        -10,
+    ));
+    assert!(!both.validate(version));
+    both.clauses.push(MatchEvidenceClause::new(
+        MatchEvidenceCode::AmbiguousProjectForCandidate,
+        -10,
+    ));
+    assert!(both.validate(version));
+}
