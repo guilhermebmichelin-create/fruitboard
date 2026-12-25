@@ -140,7 +140,10 @@ impl MixerInserts {
                 self.reject("MIXER_INSERT_LAYOUT_UNVERIFIED");
                 return;
             }
-            if !special {
+            // Unsafe display text only leaves its own ordinary slot unavailable;
+            // never retain the raw label or reject the verified section. Special
+            // track names are never exposed.
+            if !special && !name.chars().any(unsafe_display_character) {
                 self.names[position - 1] = Some(name);
             }
             self.phase = Phase::Record { position, step: 2 };
@@ -242,6 +245,36 @@ fn pair(status: &str, reason: &str) -> (Value, Value) {
     let value = json!({"status":status,"reason":reason,"coverage":COVERAGE});
     (value.clone(), value)
 }
+
+// Reject C0/C1 controls, the complete Unicode Cf (format) category, and the
+// existing line/paragraph separators so insert labels cannot spoof UI text.
+fn unsafe_display_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{00ad}'
+                | '\u{0600}'..='\u{0605}'
+                | '\u{061c}'
+                | '\u{06dd}'
+                | '\u{070f}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08e2}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{2029}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{110bd}'
+                | '\u{110cd}'
+                | '\u{13430}'..='\u{1343f}'
+                | '\u{1bca0}'..='\u{1bca3}'
+                | '\u{1d173}'..='\u{1d17a}'
+                | '\u{e0001}'
+                | '\u{e0020}'..='\u{e007f}'
+        )
+}
 struct OutputBudget(usize);
 pub(crate) fn selected_fits(count: &Value, names: &Value) -> bool {
     serde_json::to_writer(&mut OutputBudget(0), &(count, names)).is_ok()
@@ -263,6 +296,15 @@ impl Write for OutputBudget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn utf16z(value: &str) -> Vec<u8> {
+        value
+            .encode_utf16()
+            .chain(std::iter::once(0_u16))
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+
     #[test]
     fn output_counter_checks_overflow_and_the_exact_ceiling_without_allocation() {
         let mut budget = OutputBudget(SELECTED_BYTES - 1);
@@ -270,5 +312,82 @@ mod tests {
         assert!(budget.write(&[0]).is_err());
         let mut overflow = OutputBudget(usize::MAX);
         assert!(overflow.write(&[0]).is_err());
+    }
+
+    #[test]
+    fn unsafe_insert_display_text_only_leaves_that_item_unavailable() {
+        for value in [
+            "Line\nBreak",
+            "R\u{202e}eplace",
+            "Left\u{2066}Right",
+            "Soft\u{00ad}Hyphen",
+            "Zero\u{200d}Width",
+            "Tag\u{e0041}Label",
+        ] {
+            let mut mixer = MixerInserts {
+                phase: Phase::Record {
+                    position: 2,
+                    step: 1,
+                },
+                names: vec![Some("Lead Synth".to_string()), None],
+                ..MixerInserts::default()
+            };
+            mixer.record(2, 1, 204, &utf16z(value));
+
+            assert_eq!(
+                mixer.reason, None,
+                "one unsafe insert name rejected the section: {value:?}"
+            );
+            assert_eq!(
+                mixer.names,
+                vec![Some("Lead Synth".to_string()), None],
+                "unsafe insert name was retained or hid a good one: {value:?}"
+            );
+            assert!(matches!(
+                mixer.phase,
+                Phase::Record {
+                    position: 2,
+                    step: 2
+                }
+            ));
+        }
+    }
+
+    #[test]
+    fn unsafe_special_track_display_text_is_discarded_without_rejection() {
+        for position in [0, SECTION_RECORDS - 1] {
+            let mut mixer = MixerInserts {
+                phase: Phase::Record { position, step: 1 },
+                ..MixerInserts::default()
+            };
+            mixer.record(position, 1, 204, &utf16z("Master\u{202e}Label"));
+
+            assert_eq!(mixer.reason, None);
+            assert!(mixer.names.is_empty());
+            assert!(matches!(mixer.phase, Phase::Record { step: 2, .. }));
+        }
+    }
+
+    #[test]
+    fn ordinary_insert_display_text_is_retained() {
+        let mut mixer = MixerInserts {
+            phase: Phase::Record {
+                position: 1,
+                step: 1,
+            },
+            names: vec![None],
+            ..MixerInserts::default()
+        };
+        mixer.record(1, 1, 204, &utf16z("Lead Synth"));
+
+        assert_eq!(mixer.reason, None);
+        assert_eq!(mixer.names, vec![Some("Lead Synth".to_string())]);
+        assert!(matches!(
+            mixer.phase,
+            Phase::Record {
+                position: 1,
+                step: 2
+            }
+        ));
     }
 }
