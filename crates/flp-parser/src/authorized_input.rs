@@ -134,7 +134,6 @@ fn open_before_leaf(
         }
         directories.push(directory);
     }
-    before_leaf();
     let leaf = fs::symlink_metadata(path).map_err(|_| "INPUT_OPEN_FAILED")?;
     if is_link(&leaf) || !leaf.is_file() {
         return Err("INVALID_PATH");
@@ -146,10 +145,18 @@ fn open_before_leaf(
             return Err("INVALID_PATH");
         }
     }
+    before_leaf();
     let file = open_read(path, false).map_err(|_| "INPUT_OPEN_FAILED")?;
     let metadata = file.metadata().map_err(|_| "INVALID_PATH")?;
     if is_link(&metadata) || !metadata.is_file() {
         return Err("INVALID_PATH");
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if !resident_attributes(metadata.file_attributes()) {
+            return Err("INVALID_PATH");
+        }
     }
     #[cfg(unix)]
     {
@@ -187,6 +194,50 @@ mod tests {
         for flag in [0x1000, 0x40000, 0x400000] {
             assert!(!resident_attributes(flag | 0x20));
         }
+    }
+
+    #[test]
+    fn ordinary_unicode_and_space_file_names_remain_authorized() {
+        use std::io::Read;
+        let fixture = crate::test_directory("authorization-unicode");
+        let root = fixture.join("allowed root Ω");
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("Projeto Ω - v1 (final).flp");
+        fs::write(&path, b"synthetic").unwrap();
+        let mut input = open(&path, &[root.to_string_lossy().into_owned()]).unwrap();
+        let mut bytes = Vec::new();
+        input.file.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"synthetic");
+        drop(input);
+        fs::remove_dir_all(&fixture).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn offline_attribute_race_after_leaf_metadata_fails_closed() {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_ATTRIBUTE_OFFLINE, GetFileAttributesW, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
+        };
+        let fixture = crate::test_directory("authorization-offline-race");
+        let root = fixture.join("allowed");
+        fs::create_dir(&root).unwrap();
+        let path = root.join("project.flp");
+        fs::write(&path, b"synthetic").unwrap();
+        let result = open_before_leaf(&path, &[root.to_string_lossy().into_owned()], || {
+            let wide: Vec<u16> = path
+                .as_os_str()
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let current = unsafe { GetFileAttributesW(wide.as_ptr()) };
+            assert_ne!(current, INVALID_FILE_ATTRIBUTES);
+            let updated =
+                unsafe { SetFileAttributesW(wide.as_ptr(), current | FILE_ATTRIBUTE_OFFLINE) };
+            assert_ne!(updated, 0);
+        });
+        assert!(matches!(result, Err("INVALID_PATH")));
+        fs::remove_dir_all(&fixture).unwrap();
     }
 
     #[cfg(windows)]
