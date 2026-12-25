@@ -85,6 +85,29 @@ fn stored_payload_rejects_automation_aggregate_disagreement() {
 }
 
 #[test]
+fn stored_payload_accepts_item_level_unsupported_unsafe_target_label() {
+    let mut accepted = snapshot(1, 3);
+    let mut payload: Value =
+        serde_json::from_str(accepted.payload_json.as_deref().unwrap()).unwrap();
+    payload["automationDetails"]["value"][0]["target"] = json!({
+        "status": "unsupported",
+        "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"
+    });
+    accepted.payload_json = Some(payload.to_string());
+    assert!(accepted.validate_payload().is_ok());
+
+    let mut rejected = snapshot(1, 3);
+    let mut payload: Value =
+        serde_json::from_str(rejected.payload_json.as_deref().unwrap()).unwrap();
+    payload["automationDetails"]["value"][0]["target"] = json!({
+        "status": "unsupported",
+        "reason": "AUTOMATION_TARGET_NOT_STORED"
+    });
+    rejected.payload_json = Some(payload.to_string());
+    assert!(rejected.validate_payload().is_err());
+}
+
+#[test]
 fn unverified_partial_payload_checks_automation_details_against_saved_build() {
     let withheld = json!({
         "status": "unavailable",

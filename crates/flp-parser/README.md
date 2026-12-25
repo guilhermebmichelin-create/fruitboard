@@ -482,7 +482,10 @@ with coverage `stored-native-automation-clips`. For the same qualified
 layout it lists each saved Automation Clip in saved order (`clipIndex` is
 the zero-based position among qualified declarations, scoped to that save):
 the stored event-203 clip label verbatim as inert target text (never parsed
-into a channel or parameter reference; absent labels stay `unavailable`),
+into a channel or parameter reference; absent labels stay `unavailable`,
+and labels containing display-spoofing control/format characters withhold
+only that target as `unsupported` with `AUTOMATION_TARGET_LABEL_UNSAFE`
+while sibling clips survive),
 the verified editable point count, and fixed `unsupported` states for the
 parameter binding (`AUTOMATION_TARGET_BINDING_UNVERIFIED`) and for Playlist
 placements (`AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED`). No placement count
