@@ -12,6 +12,10 @@ use std::mem;
 
 use crate::{HintKind, RootId, WatchHint};
 
+/// Fixed upper bound for tracked roots, matching the deployment bound of at
+/// most 100 configured roots.
+const MAX_TRACKED_ROOTS: usize = 100;
+
 /// Coalescer configuration. `window` uses the same unit scheme as the
 /// timestamps supplied to [`Coalescer::record_activity`] and
 /// [`Coalescer::poll`].
@@ -28,12 +32,13 @@ impl Default for CoalescerConfig {
         // watcher supplies its own smaller per-watch budget.
         Self {
             window: 1_000_000_000,
-            max_tracked_roots: 100,
+            max_tracked_roots: MAX_TRACKED_ROOTS,
         }
     }
 }
 
-/// The configuration was invalid (zero window or zero root budget).
+/// The configuration was invalid (zero window, zero root budget, or a root
+/// budget above the fixed tracking bound).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InvalidCoalescerConfig;
 
@@ -63,7 +68,10 @@ pub struct Coalescer {
 
 impl Coalescer {
     pub fn new(config: CoalescerConfig) -> Result<Self, InvalidCoalescerConfig> {
-        if config.window == 0 || config.max_tracked_roots == 0 {
+        if config.window == 0
+            || config.max_tracked_roots == 0
+            || config.max_tracked_roots > MAX_TRACKED_ROOTS
+        {
             return Err(InvalidCoalescerConfig);
         }
         Ok(Self {
@@ -236,6 +244,24 @@ mod tests {
             max_tracked_roots,
         })
         .unwrap()
+    }
+
+    #[test]
+    fn config_rejects_unbounded_tracking_root_budgets() {
+        assert!(
+            Coalescer::new(CoalescerConfig {
+                window: 1,
+                max_tracked_roots: MAX_TRACKED_ROOTS,
+            })
+            .is_ok()
+        );
+        assert!(
+            Coalescer::new(CoalescerConfig {
+                window: 1,
+                max_tracked_roots: MAX_TRACKED_ROOTS + 1,
+            })
+            .is_err()
+        );
     }
 
     #[test]
