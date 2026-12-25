@@ -1,9 +1,13 @@
 use super::{
-    DiagnosticCode, HostSignal, LogEventKind, SafeDiagnostic, ScanConsoleHost, ScanEventSink,
-    ScanStatusChangedEvent, build_host,
+    DiagnosticCode, ErrorCode, HostSignal, LogEventKind, SafeDiagnostic, ScanConsoleHost,
+    ScanEventSink, ScanExecutionState, ScanStatusChangedEvent, build_host,
+    error_for_terminal_state, error_from_execution,
 };
 use crate::foundation::test_support::RecordingLogSink;
-use fruitboard_scan_execution::{ScanWorker, SystemClock, WorkerConfig};
+use fruitboard_filesystem_enumeration::Outcome;
+use fruitboard_scan_execution::{
+    ScanExecution, ScanExecutionStatus, ScanWorker, SystemClock, WorkerConfig,
+};
 use fruitboard_storage::{Database, StorageError};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -285,4 +289,98 @@ fn a_panicking_lifecycle_thread_is_contained_logged_and_stops_the_host() {
         "the log carries only the fixed diagnostic code"
     );
     assert!(events[0].error_code.is_none());
+}
+
+fn finished_execution(
+    status: ScanExecutionStatus,
+    enumeration_outcome: Option<Outcome>,
+) -> ScanExecution {
+    ScanExecution {
+        run_id: "run-1".to_owned(),
+        job_id: "job-1".to_owned(),
+        scan_root_id: "root-1".to_owned(),
+        status,
+        authoritative: matches!(status, ScanExecutionStatus::Published),
+        enumeration_outcome,
+        partial_class: None,
+        publication: None,
+        changes: None,
+        error_code: None,
+        directories_visited: 0,
+    }
+}
+
+#[test]
+fn failed_execution_with_complete_enumeration_reports_internal_error() {
+    let execution = finished_execution(ScanExecutionStatus::Failed, Some(Outcome::Complete));
+
+    assert_eq!(
+        error_from_execution(&execution),
+        Some(ErrorCode::Internal),
+        "a failed run must never clear its client error code just because enumeration completed"
+    );
+}
+
+#[test]
+fn failed_execution_maps_every_outcome_to_a_fixed_error_code() {
+    let cases = [
+        (Some(Outcome::Denied), ErrorCode::AccessDenied),
+        (Some(Outcome::UnsupportedFilesystem), ErrorCode::Unsupported),
+        (Some(Outcome::ResourceLimit), ErrorCode::ResourceLimit),
+        (Some(Outcome::RootUnavailable), ErrorCode::Unavailable),
+        (Some(Outcome::Cancelled), ErrorCode::Cancelled),
+        (Some(Outcome::Partial), ErrorCode::Internal),
+        (Some(Outcome::Invalid), ErrorCode::Internal),
+        (Some(Outcome::SinkFailed), ErrorCode::Internal),
+        (Some(Outcome::Complete), ErrorCode::Internal),
+        (None, ErrorCode::Internal),
+    ];
+    for (outcome, expected) in cases {
+        let execution = finished_execution(ScanExecutionStatus::Failed, outcome);
+        assert_eq!(
+            error_from_execution(&execution),
+            Some(expected),
+            "{outcome:?}"
+        );
+    }
+}
+
+#[test]
+fn terminal_state_never_reports_without_its_fixed_fallback_error() {
+    for (state, expected) in [
+        (ScanExecutionState::Failed, Some(ErrorCode::Internal)),
+        (ScanExecutionState::Cancelled, Some(ErrorCode::Cancelled)),
+        (ScanExecutionState::Interrupted, Some(ErrorCode::Conflict)),
+        (ScanExecutionState::Completed, None),
+        (ScanExecutionState::Idle, None),
+        (ScanExecutionState::Queued, None),
+        (ScanExecutionState::Running, None),
+    ] {
+        assert_eq!(error_for_terminal_state(None, state), expected, "{state:?}");
+    }
+    let specific =
+        error_for_terminal_state(Some(ErrorCode::AccessDenied), ScanExecutionState::Failed);
+    assert_eq!(
+        specific,
+        Some(ErrorCode::AccessDenied),
+        "an explicit outcome-specific code is preserved"
+    );
+}
+
+#[test]
+fn fenced_durable_terminal_states_supply_their_fixed_error_code() {
+    let fenced = finished_execution(ScanExecutionStatus::Fenced, Some(Outcome::Complete));
+    assert_eq!(error_from_execution(&fenced), None);
+    for (state, expected) in [
+        (ScanExecutionState::Failed, Some(ErrorCode::Internal)),
+        (ScanExecutionState::Cancelled, Some(ErrorCode::Cancelled)),
+        (ScanExecutionState::Interrupted, Some(ErrorCode::Conflict)),
+        (ScanExecutionState::Completed, None),
+    ] {
+        assert_eq!(
+            error_for_terminal_state(error_from_execution(&fenced), state),
+            expected,
+            "fenced durable state {state:?}"
+        );
+    }
 }
