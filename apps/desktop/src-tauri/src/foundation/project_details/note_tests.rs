@@ -226,5 +226,9 @@ fn saved_note_projection_rechecks_total_bounds_and_state_relationships() {
     assert!(pattern_notes::project(&raw, "26.1.0.5530").is_err());
     raw["patternNoteCounts"] = json!({"status":"unsupported","reason":"PATTERN_NOTES_UNVERIFIED_BUILD","coverage":"stored-pattern-note-records"});
     assert!(pattern_notes::project(&raw, "26.1.0.5530").is_err());
+    assert!(pattern_notes::project(&raw, "26.1.0.5531").is_err());
+    raw["patterns"] = json!({"status":"unsupported","reason":"PATTERN_DETAILS_NOT_ADVERTISED"});
+    assert!(pattern_notes::project(&raw, "26.1.0.5531").is_err());
+    raw["patterns"] = json!({"status":"unsupported","reason":"PATTERN_DETAILS_UNVERIFIED_BUILD"});
     assert!(pattern_notes::project(&raw, "26.1.0.5531").is_ok());
 }

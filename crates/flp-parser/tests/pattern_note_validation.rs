@@ -305,3 +305,81 @@ fn no_patterns_and_other_saved_builds_validate_only_their_fixed_states() {
         json!({"status":"extracted","coverage":"stored-pattern-note-records","value":[]});
     assert!(validate(raw, descriptor(), &bytes).is_err());
 }
+
+#[test]
+fn stored_note_count_states_require_the_saved_pattern_projection() {
+    let notes = |reason: &str| {
+        json!({
+            "status": "unsupported",
+            "reason": reason,
+            "coverage": "stored-pattern-note-records"
+        })
+    };
+    let not_advertised = validate_stored_patterns(
+        &json!({"status": "unsupported", "reason": "PATTERN_DETAILS_NOT_ADVERTISED"}),
+        "26.1.0.5530",
+    )
+    .unwrap();
+    assert!(matches!(
+        not_advertised,
+        SavedPatterns::Unsupported(PatternSupport::NotAdvertised)
+    ));
+    for reason in [
+        "PATTERN_NOTE_BINDING_UNVERIFIED",
+        "PATTERN_NOTE_LIMIT_EXCEEDED",
+    ] {
+        assert!(
+            validate_stored_pattern_note_counts(&notes(reason), "26.1.0.5530", &not_advertised)
+                .is_err(),
+            "{reason}"
+        );
+    }
+    let old_not_advertised = validate_stored_patterns(
+        &json!({"status": "unsupported", "reason": "PATTERN_DETAILS_NOT_ADVERTISED"}),
+        "25.1.3.4922",
+    )
+    .unwrap();
+    assert!(
+        validate_stored_pattern_note_counts(
+            &notes("PATTERN_NOTES_UNVERIFIED_BUILD"),
+            "25.1.3.4922",
+            &old_not_advertised
+        )
+        .is_err()
+    );
+
+    let entries = validate_stored_patterns(
+        &json!({
+            "status": "extracted",
+            "count": 1,
+            "items": [{
+                "patternId": 1,
+                "name": {"status": "extracted", "value": "Pattern 1"}
+            }]
+        }),
+        "26.1.0.5530",
+    )
+    .unwrap();
+    for reason in [
+        "PATTERN_NOTE_BINDING_UNVERIFIED",
+        "PATTERN_NOTE_LIMIT_EXCEEDED",
+    ] {
+        assert!(
+            validate_stored_pattern_note_counts(&notes(reason), "26.1.0.5530", &entries).is_ok(),
+            "{reason}"
+        );
+    }
+    let unverified = validate_stored_patterns(
+        &json!({"status": "unsupported", "reason": "PATTERN_DETAILS_UNVERIFIED_BUILD"}),
+        "25.1.3.4922",
+    )
+    .unwrap();
+    assert!(
+        validate_stored_pattern_note_counts(
+            &notes("PATTERN_NOTES_UNVERIFIED_BUILD"),
+            "25.1.3.4922",
+            &unverified
+        )
+        .is_ok()
+    );
+}
