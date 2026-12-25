@@ -770,6 +770,223 @@ fn project_analysis_explains_negative_parser_snapshots_without_raw_codes() {
     }
 }
 
+#[cfg(feature = "analysis-jobs")]
+fn scanned_project_for_analysis(
+    label: &str,
+) -> (
+    Harness,
+    crate::foundation::CommandRuntime,
+    serde_json::Value,
+    Vec<u8>,
+) {
+    let harness = Harness::new(label);
+    let (runtime, _) = test_runtime();
+    let bytes = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fixtures/parser-corpus/FIX-FL2026-3XOSC.flp"),
+    )
+    .unwrap();
+    handle_scan_now(
+        &runtime,
+        &harness.service,
+        scan_now_request(&harness.root_id),
+    );
+    let mut entry = file_entry("sample.flp", 800);
+    entry.size = bytes.len() as u64;
+    harness.tick(tree(vec![entry]));
+    let page = ok_data(handle_get_library_page(
+        &runtime,
+        &harness.service,
+        page_request(&harness.root_id, 10, None, None),
+    ));
+    let row = &page["records"][0];
+    let request = json!({
+        "schemaVersion": 1,
+        "rootId": harness.root_id,
+        "locationId": row["locationId"],
+        "expectedByteSize": row["byteSize"],
+        "expectedModifiedAt": row["modifiedAt"],
+    });
+    (harness, runtime, request, bytes)
+}
+
+#[cfg(feature = "analysis-jobs")]
+fn analysis_capabilities() -> fruitboard_flp_parser::validation::ParserCapabilities {
+    use fruitboard_flp_parser::validation::validate_descriptor;
+    use fruitboard_flp_parser::{ADAPTER_ID, ADAPTER_VERSION};
+    validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,"fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],"maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024})).unwrap()
+}
+
+#[test]
+#[cfg(feature = "analysis-jobs")]
+fn tampered_complete_analysis_row_fails_closed_through_project_details() {
+    use crate::foundation::project_details::handle_get_project_details;
+    use fruitboard_flp_parser::supervisor::ProtocolReply;
+    use fruitboard_flp_parser::{parse_bytes, sha256_hex};
+    let (harness, runtime, request, bytes) =
+        scanned_project_for_analysis("tampered-complete-analysis");
+    {
+        let mut db = harness.database.lock().unwrap();
+        let session = db.start_analysis_session(T0_MS).unwrap();
+        db.discover_analysis_jobs(None, fruitboard_storage::MAX_ANALYSIS_BATCH, T0_MS)
+            .unwrap();
+        let lease = db.claim_analysis_job(&session, T0_MS).unwrap().unwrap();
+        let mut reply = parse_bytes(&bytes);
+        reply["filesystemCreatedAtMs"] =
+            json!({"status":"unavailable","reason":"FILESYSTEM_CREATION_TIME_UNAVAILABLE"});
+        reply["inputFingerprint"] = json!({
+            "size": bytes.len(),
+            "modifiedAtMs": DEFAULT_MTIME_NS / 1_000_000,
+            "hash": {"algorithm":"sha256","value":sha256_hex(&bytes)}
+        });
+        let snapshot = db
+            .complete_analysis_job(
+                &lease,
+                &analysis_capabilities(),
+                ProtocolReply::Result(reply),
+                &sha256_hex(&bytes),
+                T0_MS,
+            )
+            .unwrap();
+        assert_eq!(
+            snapshot.outcome,
+            fruitboard_storage::MetadataOutcome::Complete
+        );
+    }
+    let baseline = ok_data(handle_get_project_details(
+        &runtime,
+        &harness.database,
+        Some(request.clone()),
+        true,
+    ));
+    assert_eq!(baseline["analysis"]["state"], "complete");
+    let connection = rusqlite::Connection::open(
+        harness
+            .directory
+            .path()
+            .join("storage")
+            .join("fruitboard.db"),
+    )
+    .unwrap();
+    connection
+        .execute(
+            "UPDATE analysis_job SET error_code = 'SOURCE_UNAVAILABLE' WHERE location_id = ?1",
+            rusqlite::params![request["locationId"].as_str().unwrap()],
+        )
+        .unwrap();
+    drop(connection);
+    let tampered = serde_json::to_value(handle_get_project_details(
+        &runtime,
+        &harness.database,
+        Some(request),
+        true,
+    ))
+    .unwrap();
+    assert_eq!(tampered["status"], "error", "{tampered}");
+    assert_eq!(tampered["error"]["code"], "internal");
+    assert!(!tampered.to_string().contains("SOURCE_UNAVAILABLE"));
+}
+
+#[test]
+#[cfg(feature = "analysis-jobs")]
+fn tampered_failed_and_rejected_snapshot_codes_fail_closed_through_project_details() {
+    use crate::foundation::project_details::handle_get_project_details;
+    use fruitboard_flp_parser::supervisor::ProtocolReply;
+    use fruitboard_flp_parser::{parse_bytes, sha256_hex};
+    for rejected in [false, true] {
+        let (harness, runtime, request, bytes) = scanned_project_for_analysis(if rejected {
+            "tampered-rejected-snapshot"
+        } else {
+            "tampered-failed-snapshot"
+        });
+        let snapshot_id = {
+            let mut db = harness.database.lock().unwrap();
+            let session = db.start_analysis_session(T0_MS).unwrap();
+            db.discover_analysis_jobs(None, fruitboard_storage::MAX_ANALYSIS_BATCH, T0_MS)
+                .unwrap();
+            let lease = db.claim_analysis_job(&session, T0_MS).unwrap().unwrap();
+            let reply = if rejected {
+                ProtocolReply::Rejected {
+                    code: "INVALID_PATH".into(),
+                }
+            } else {
+                ProtocolReply::Result(parse_bytes(b"invalid"))
+            };
+            let snapshot = db
+                .complete_analysis_job(
+                    &lease,
+                    &analysis_capabilities(),
+                    reply,
+                    &sha256_hex(&bytes),
+                    T0_MS,
+                )
+                .unwrap();
+            assert_eq!(
+                snapshot.outcome,
+                if rejected {
+                    fruitboard_storage::MetadataOutcome::Rejected
+                } else {
+                    fruitboard_storage::MetadataOutcome::Failed
+                }
+            );
+            snapshot.id
+        };
+        let baseline = ok_data(handle_get_project_details(
+            &runtime,
+            &harness.database,
+            Some(request.clone()),
+            true,
+        ));
+        assert_eq!(
+            baseline["analysis"],
+            json!({
+                "state": "failed",
+                "attempts": 1,
+                "reason": if rejected { "source_unavailable" } else { "invalid_file" }
+            })
+        );
+        let connection = rusqlite::Connection::open(
+            harness
+                .directory
+                .path()
+                .join("storage")
+                .join("fruitboard.db"),
+        )
+        .unwrap();
+        connection
+            .execute_batch("DROP TRIGGER metadata_snapshot_no_update;")
+            .unwrap();
+        for (code, forbidden) in [
+            ("CANCELLED", "cancelled"),
+            ("SOURCE_CHANGED", "source_changed"),
+            ("UNSUPPORTED_SAVED_VERSION", "unsupported_version"),
+            ("INPUT_CHANGED", "source_changed"),
+            ("PARSER_TRANSPORT", "parser_unavailable"),
+            ("SOURCE_UNAVAILABLE", "source_unavailable"),
+            ("UNKNOWN", "unclassified"),
+        ] {
+            connection
+                .execute(
+                    "UPDATE metadata_snapshot SET parser_code = ?1 WHERE id = ?2",
+                    rusqlite::params![code, snapshot_id],
+                )
+                .unwrap();
+            let tampered = serde_json::to_value(handle_get_project_details(
+                &runtime,
+                &harness.database,
+                Some(request.clone()),
+                true,
+            ))
+            .unwrap();
+            assert_eq!(tampered["status"], "error", "{code}: {tampered}");
+            assert_eq!(tampered["error"]["code"], "internal", "{code}");
+            let serialized = tampered.to_string();
+            assert!(!serialized.contains(code), "{code}: {serialized}");
+            assert!(!serialized.contains(forbidden), "{code}: {serialized}");
+        }
+    }
+}
+
 #[test]
 #[cfg(feature = "analysis-jobs")]
 fn explicit_analysis_command_fences_displayed_actions_and_preserves_good_facts() {

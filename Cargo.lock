@@ -911,6 +911,7 @@ dependencies = [
  "fruitboard-scan-execution",
  "fruitboard-storage",
  "regex",
+ "rusqlite",
  "serde",
  "serde_json",
  "tauri",
