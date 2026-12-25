@@ -11,17 +11,19 @@
 mod host;
 mod projection;
 mod request;
+#[cfg(all(test, feature = "plugin-inventory"))]
+mod shutdown_tests;
 #[cfg(test)]
 mod tests;
 
 use super::clock::Clock;
 use super::command::{CommandEnvelope, CommandRuntime};
-use super::errors::AppError;
-#[cfg(not(feature = "plugin-inventory"))]
-use super::errors::{DiagnosticCode, ErrorCode};
+use super::errors::{AppError, DiagnosticCode, ErrorCode};
 use fruitboard_storage::Database;
 use serde_json::Value;
 use std::path::PathBuf;
+#[cfg(feature = "plugin-inventory")]
+use std::sync::RwLock;
 use std::sync::{Arc, Mutex};
 
 pub(crate) use projection::{
@@ -39,9 +41,19 @@ fn disabled() -> AppError {
     )
 }
 
+#[cfg(feature = "plugin-inventory")]
+fn shutdown_refused() -> AppError {
+    AppError::new(
+        ErrorCode::Internal,
+        DiagnosticCode::PluginInventoryWorkerFailed,
+    )
+}
+
 pub(crate) struct Service {
     #[cfg(feature = "plugin-inventory")]
     host: host::Host,
+    #[cfg(feature = "plugin-inventory")]
+    shutdown: RwLock<bool>,
     #[cfg(not(feature = "plugin-inventory"))]
     _disabled: (),
 }
@@ -52,6 +64,7 @@ impl Service {
         {
             Self {
                 host: host::Host::new(database, clock),
+                shutdown: RwLock::new(false),
             }
         }
         #[cfg(not(feature = "plugin-inventory"))]
@@ -69,12 +82,20 @@ impl Service {
     ) -> Self {
         Self {
             host: host::Host::with_source(database, clock, source),
+            shutdown: RwLock::new(false),
         }
     }
 
     pub(crate) fn ensure_enabled(&self) -> Result<(), AppError> {
         #[cfg(feature = "plugin-inventory")]
         {
+            let shutdown = self
+                .shutdown
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *shutdown {
+                return Err(shutdown_refused());
+            }
             Ok(())
         }
         #[cfg(not(feature = "plugin-inventory"))]
@@ -127,6 +148,13 @@ impl Service {
     pub(crate) fn clear(&self) -> Result<ClearPluginInventoryResponse, AppError> {
         #[cfg(feature = "plugin-inventory")]
         {
+            let shutdown = self
+                .shutdown
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *shutdown {
+                return Err(shutdown_refused());
+            }
             self.host.clear()
         }
         #[cfg(not(feature = "plugin-inventory"))]
@@ -141,6 +169,13 @@ impl Service {
     ) -> Result<AddPluginSearchFolderResponse, AppError> {
         #[cfg(feature = "plugin-inventory")]
         {
+            let shutdown = self
+                .shutdown
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *shutdown {
+                return Err(shutdown_refused());
+            }
             self.host.add_search_folder(selection)
         }
         #[cfg(not(feature = "plugin-inventory"))]
@@ -156,6 +191,13 @@ impl Service {
     ) -> Result<RemovePluginSearchFolderResponse, AppError> {
         #[cfg(feature = "plugin-inventory")]
         {
+            let shutdown = self
+                .shutdown
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *shutdown {
+                return Err(shutdown_refused());
+            }
             self.host.remove_search_folder(request)
         }
         #[cfg(not(feature = "plugin-inventory"))]
@@ -168,6 +210,11 @@ impl Service {
     pub(crate) fn shutdown(&self) {
         #[cfg(feature = "plugin-inventory")]
         {
+            let mut shutdown = self
+                .shutdown
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *shutdown = true;
             self.host.shutdown();
         }
     }
