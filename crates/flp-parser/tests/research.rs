@@ -34,11 +34,12 @@ fn project(build: &str, width: usize) -> Vec<u8> {
 }
 
 #[test]
-fn default_parser_is_generic_while_research_inspect_stays_strict() {
+fn default_parser_and_research_unverified_profile_share_fail_soft_scope() {
     let bytes = project("25.2.4.4960", 3);
     // Production parse_bytes is the generic walker: an unverified build
-    // partially parses with a warning instead of a hard refusal. The
-    // research inspect() below keeps its exact-profile strict admission.
+    // partially parses with a warning instead of a hard refusal. Research
+    // inspect keeps exact-profile admission but follows the same fail-soft
+    // field scope for an exact unverified build.
     let parsed = parse_bytes(&bytes);
     assert_eq!(parsed["outcome"], "partial");
     assert_eq!(parsed["savedEra"], "FL2024_TO_2025");
@@ -53,7 +54,7 @@ fn default_parser_is_generic_while_research_inspect_stays_strict() {
     );
     let profile = Profile::new("25.2.4.4960", Event172Width::Three).unwrap();
     let result = inspect(&bytes, &profile);
-    assert_eq!(result["decoderOutcome"], "complete");
+    assert_eq!(result["decoderOutcome"], "partial");
     assert_eq!(result["researchOnly"], true);
     assert_eq!(result["qualified"], false);
     assert_eq!(result["fieldObservations"]["baseTempoBpm"]["value"], 130.0);
@@ -62,6 +63,18 @@ fn default_parser_is_generic_while_research_inspect_stays_strict() {
         json!(["Compatibility Sampler"])
     );
     assert_eq!(result["fieldObservations"].as_object().unwrap().len(), 5);
+    for name in [
+        "savedVersion",
+        "baseTempoBpm",
+        "channelCount",
+        "channelNames",
+        "sampleReferences",
+    ] {
+        assert_eq!(
+            result["fieldObservations"][name], parsed[name],
+            "25.2.4.4960/{name}"
+        );
+    }
     for absent in [
         "outcome",
         "protocolVersion",
@@ -86,6 +99,24 @@ fn exact_profile_does_not_admit_a_different_or_even_previously_supported_build()
             "unsupported"
         );
     }
+}
+
+#[test]
+fn exact_profile_admission_is_independent_of_the_header_format_word() {
+    let profile = Profile::new("25.2.4.4960", Event172Width::Three).unwrap();
+    let mut bytes = project("25.2.4.4961", 3);
+    bytes[8..10].copy_from_slice(&1_u16.to_le_bytes());
+    let result = inspect(&bytes, &profile);
+    assert_eq!(result["decoderOutcome"], "unsupported");
+    assert_eq!(result["decoderCode"], "UNSUPPORTED_SAVED_VERSION");
+    assert_eq!(
+        result["fieldObservations"]["savedVersion"]["value"],
+        "25.2.4.4961"
+    );
+    assert_eq!(
+        result["fieldObservations"]["baseTempoBpm"]["status"],
+        "unsupported"
+    );
 }
 
 #[test]
@@ -118,8 +149,8 @@ fn successful_parsing_cannot_choose_between_ambiguous_framing_profiles() {
         &bytes,
         &Profile::new("25.2.4.4960", Event172Width::Three).unwrap(),
     );
-    assert_eq!(one["decoderOutcome"], "complete");
-    assert_eq!(three["decoderOutcome"], "complete");
+    assert_eq!(one["decoderOutcome"], "partial");
+    assert_eq!(three["decoderOutcome"], "partial");
     assert_eq!(one["fieldObservations"], three["fieldObservations"]);
     assert_ne!(one["framingPrefix"], three["framingPrefix"]);
     assert_eq!(one["profile"]["event172Bytes"], 1);
@@ -178,6 +209,7 @@ fn approved_control_observations_match_the_unchanged_production_decoder() {
             Event172Width::Four
         };
         let research = inspect(&bytes, &Profile::new(build, width).unwrap());
+        assert_eq!(normal["outcome"], "complete", "{build}");
         assert_eq!(research["decoderOutcome"], normal["outcome"]);
         for name in control["fields"].as_object().unwrap().keys() {
             assert_eq!(
@@ -186,5 +218,66 @@ fn approved_control_observations_match_the_unchanged_production_decoder() {
             );
         }
         assert_eq!(sha256_hex(&bytes), control["sha256"]);
+    }
+}
+
+#[test]
+fn unverified_exact_profile_keeps_other_fields_when_one_field_is_malformed() {
+    let mut bytes = project("25.2.4.4960", 3);
+    // A duplicate base-tempo event is a malformed non-structural field. It must
+    // remain field-scoped: the rest of the exact-profile observation survives.
+    bytes.push(156);
+    bytes.extend(130_000_u32.to_le_bytes());
+    let data_len = (bytes.len() - 22) as u32;
+    bytes[18..22].copy_from_slice(&data_len.to_le_bytes());
+    let profile = Profile::new("25.2.4.4960", Event172Width::Three).unwrap();
+    let result = inspect(&bytes, &profile);
+    assert_eq!(result["decoderOutcome"], "partial");
+    assert_eq!(result["decoderCode"], serde_json::Value::Null);
+    let fields = &result["fieldObservations"];
+    assert_eq!(fields["savedVersion"]["status"], "extracted");
+    assert_eq!(fields["savedVersion"]["value"], "25.2.4.4960");
+    assert_eq!(fields["baseTempoBpm"]["status"], "unavailable");
+    assert_eq!(fields["baseTempoBpm"]["reason"], "MULTIPLE_BASE_TEMPOS");
+    assert_eq!(fields["channelCount"]["value"], 1);
+    assert_eq!(
+        fields["channelNames"]["value"],
+        json!(["Compatibility Sampler"])
+    );
+    let production = parse_bytes(&bytes);
+    assert_eq!(production["outcome"], "partial");
+    for name in [
+        "savedVersion",
+        "baseTempoBpm",
+        "channelCount",
+        "channelNames",
+        "sampleReferences",
+    ] {
+        assert_eq!(fields[name], production[name], "{name}");
+    }
+}
+
+#[test]
+fn unknown_era_exact_profile_fails_soft_to_field_scoped_partial() {
+    let bytes = project("0.0.0.0", 4);
+    let profile = Profile::new("0.0.0.0", Event172Width::Four).unwrap();
+    let result = inspect(&bytes, &profile);
+    assert_eq!(result["decoderOutcome"], "partial");
+    let fields = &result["fieldObservations"];
+    assert_eq!(fields["savedVersion"]["value"], "0.0.0.0");
+    assert_eq!(fields["baseTempoBpm"]["value"], 130.0);
+    assert_eq!(fields["channelCount"]["value"], 1);
+    assert_eq!(fields["channelNames"]["status"], "unavailable");
+    assert_eq!(fields["channelNames"]["reason"], "TEXT_ENCODING_UNVERIFIED");
+    let production = parse_bytes(&bytes);
+    assert_eq!(production["outcome"], "partial");
+    for name in [
+        "savedVersion",
+        "baseTempoBpm",
+        "channelCount",
+        "channelNames",
+        "sampleReferences",
+    ] {
+        assert_eq!(fields[name], production[name], "{name}");
     }
 }
