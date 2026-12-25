@@ -2,6 +2,9 @@ use super::identifiers::OpaqueId;
 use serde::Serialize;
 use std::fmt::{Display, Formatter};
 
+/// Largest integer a JavaScript client can represent exactly in JSON.
+const MAX_SAFE_PROGRESS_UNITS: u64 = 9_007_199_254_740_991;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum JobState {
@@ -17,6 +20,7 @@ pub enum JobState {
 pub enum JobTransitionError {
     InvalidTransition { from: JobState, to: JobState },
     InvalidProgress,
+    ProgressOutOfRange,
 }
 
 impl Display for JobTransitionError {
@@ -26,6 +30,9 @@ impl Display for JobTransitionError {
                 write!(formatter, "job cannot move from {from:?} to {to:?}")
             }
             Self::InvalidProgress => formatter.write_str("job progress exceeds its total"),
+            Self::ProgressOutOfRange => {
+                formatter.write_str("job progress exceeds the safe integer range")
+            }
         }
     }
 }
@@ -94,6 +101,11 @@ impl JobTracker {
         completed_units: u64,
         total_units: Option<u64>,
     ) -> Result<JobProgressEvent, JobTransitionError> {
+        if completed_units > MAX_SAFE_PROGRESS_UNITS
+            || total_units.is_some_and(|total| total > MAX_SAFE_PROGRESS_UNITS)
+        {
+            return Err(JobTransitionError::ProgressOutOfRange);
+        }
         if total_units.is_some_and(|total| completed_units > total) {
             return Err(JobTransitionError::InvalidProgress);
         }
@@ -308,10 +320,10 @@ mod tests {
         );
 
         event = job
-            .progress(u64::MAX, Some(u64::MAX))
-            .expect("maximum completed units matching the total should be valid");
-        assert_eq!(event.completed_units, u64::MAX);
-        assert_eq!(event.total_units, Some(u64::MAX));
+            .progress(MAX_SAFE_PROGRESS_UNITS, Some(MAX_SAFE_PROGRESS_UNITS))
+            .expect("maximum safe progress units matching the total should be valid");
+        assert_eq!(event.completed_units, MAX_SAFE_PROGRESS_UNITS);
+        assert_eq!(event.total_units, Some(MAX_SAFE_PROGRESS_UNITS));
 
         job.start().expect("queued job should start");
         job.complete().expect("running job should complete");
@@ -357,7 +369,34 @@ mod tests {
             JobTransitionError::InvalidProgress.to_string(),
             "job progress exceeds its total"
         );
+        assert_eq!(
+            JobTransitionError::ProgressOutOfRange.to_string(),
+            "job progress exceeds the safe integer range"
+        );
         fn assert_error<E: std::error::Error>() {}
         assert_error::<JobTransitionError>();
+    }
+
+    #[test]
+    fn progress_rejects_values_beyond_the_safe_json_integer_range() {
+        let job = tracker();
+        let max_safe = 9_007_199_254_740_991u64;
+        assert_eq!(max_safe, MAX_SAFE_PROGRESS_UNITS);
+        for (completed, total) in [
+            (max_safe + 1, None),
+            (max_safe + 1, Some(max_safe + 1)),
+            (0, Some(max_safe + 1)),
+            (u64::MAX, None),
+            (u64::MAX, Some(u64::MAX)),
+        ] {
+            assert_eq!(
+                job.progress(completed, total),
+                Err(JobTransitionError::ProgressOutOfRange),
+                "completed={completed} total={total:?} must reject"
+            );
+        }
+        assert!(job.progress(max_safe, None).is_ok());
+        assert!(job.progress(max_safe, Some(max_safe)).is_ok());
+        assert!(job.progress(0, Some(0)).is_ok());
     }
 }
