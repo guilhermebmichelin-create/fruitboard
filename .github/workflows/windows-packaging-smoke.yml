@@ -60,6 +60,8 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-rust-packaging-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-packaging-
       - name: Install locked dependencies
         run: pnpm.cmd install --frozen-lockfile --ignore-scripts
       - name: Check native development-package integration
