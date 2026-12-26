@@ -9,7 +9,7 @@ use serde_json::Value;
 /// Stored clip label kept verbatim. Never parsed into a channel or
 /// parameter reference, and never inferred when no label was stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SavedAutomationTarget {
+pub enum SavedAutomationClipLabel {
     Extracted(String),
     Unavailable,
     /// Stored label contains display-spoofing characters and is withheld.
@@ -20,7 +20,7 @@ pub enum SavedAutomationTarget {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedAutomationDetail {
     clip_index: u64,
-    target: SavedAutomationTarget,
+    clip_label: SavedAutomationClipLabel,
     point_count: u64,
 }
 
@@ -28,8 +28,8 @@ impl SavedAutomationDetail {
     pub fn clip_index(&self) -> u64 {
         self.clip_index
     }
-    pub fn target(&self) -> &SavedAutomationTarget {
-        &self.target
+    pub fn clip_label(&self) -> &SavedAutomationClipLabel {
+        &self.clip_label
     }
     /// Editable main-curve point count; interiors stay opaque.
     pub fn point_count(&self) -> u64 {
@@ -77,6 +77,7 @@ pub(super) fn validate(
     advertised: bool,
     version: &str,
     channel_count: u16,
+    schema_version: u64,
 ) -> Result<SavedAutomationDetails, ValidationError> {
     if channel_count > crate::MAX_CHANNELS {
         return Err(ValidationError::InvalidReply);
@@ -85,6 +86,11 @@ pub(super) fn validate(
         return Ok(SavedAutomationDetails::NotAdvertised);
     }
     let invalid = ValidationError::InvalidReply;
+    let label_key = match schema_version {
+        2 => "target",
+        3 => "clipLabel",
+        _ => return Err(invalid),
+    };
     if version != BUILD {
         unavailable(value, UNVERIFIED_BUILD)?;
         return Ok(SavedAutomationDetails::UnverifiedBuild);
@@ -102,46 +108,52 @@ pub(super) fn validate(
         return Err(invalid);
     }
     let mut details = Vec::with_capacity(items.len());
+    let mut previous_clip_index = None;
     for (index, item) in items.iter().enumerate() {
         shape(
             item,
             &[
                 "clipIndex",
-                "target",
+                label_key,
                 "targetBinding",
                 "curve",
                 "placements",
             ],
         )?;
-        if item["clipIndex"].as_u64() != Some(index as u64) {
+        let clip_index = item["clipIndex"].as_u64().ok_or(invalid)?;
+        if clip_index >= crate::MAX_EVENTS as u64
+            || previous_clip_index.is_some_and(|previous| clip_index <= previous)
+            || (schema_version == 2 && clip_index != index as u64)
+        {
             return Err(invalid);
         }
-        let target = &item["target"];
-        let target = match target["status"].as_str() {
+        previous_clip_index = Some(clip_index);
+        let clip_label = &item[label_key];
+        let clip_label = match clip_label["status"].as_str() {
             Some("extracted") => {
-                shape(target, &["status", "value"])?;
-                let label = target["value"].as_str().ok_or(invalid)?;
+                shape(clip_label, &["status", "value"])?;
+                let label = clip_label["value"].as_str().ok_or(invalid)?;
                 if label.len() > MAX_TEXT_BYTES
                     || label.encode_utf16().count() > 4095
                     || label.contains('\0')
                 {
                     return Err(invalid);
                 }
-                SavedAutomationTarget::Extracted(label.to_owned())
+                SavedAutomationClipLabel::Extracted(label.to_owned())
             }
             Some("unavailable") => {
-                shape(target, &["status", "reason"])?;
-                if target["reason"] != TARGET_NOT_STORED {
+                shape(clip_label, &["status", "reason"])?;
+                if clip_label["reason"] != TARGET_NOT_STORED {
                     return Err(invalid);
                 }
-                SavedAutomationTarget::Unavailable
+                SavedAutomationClipLabel::Unavailable
             }
             Some("unsupported") => {
-                shape(target, &["status", "reason"])?;
-                if target["reason"] != TARGET_LABEL_UNSAFE {
+                shape(clip_label, &["status", "reason"])?;
+                if clip_label["reason"] != TARGET_LABEL_UNSAFE {
                     return Err(invalid);
                 }
-                SavedAutomationTarget::Unsupported
+                SavedAutomationClipLabel::Unsupported
             }
             _ => return Err(invalid),
         };
@@ -169,8 +181,8 @@ pub(super) fn validate(
             PLACEMENT_GRAMMAR_UNVERIFIED,
         )?;
         details.push(SavedAutomationDetail {
-            clip_index: index as u64,
-            target,
+            clip_index,
+            clip_label,
             point_count,
         });
     }
@@ -183,8 +195,25 @@ pub fn validate_stored_automation_details(
     version: &str,
     channel_count: u16,
 ) -> Result<SavedAutomationDetails, ValidationError> {
+    validate_stored_automation_details_for_schema(
+        value,
+        version,
+        channel_count,
+        crate::SCHEMA_VERSION,
+    )
+}
+
+/// Read a stored projection using the parser schema version saved with it.
+/// Schema 2 remains readable as immutable historical data with its `target`
+/// key; current parser replies use schema 3 and `clipLabel`.
+pub fn validate_stored_automation_details_for_schema(
+    value: Option<&Value>,
+    version: &str,
+    channel_count: u16,
+    schema_version: u64,
+) -> Result<SavedAutomationDetails, ValidationError> {
     match value {
-        Some(value) => validate(value, true, version, channel_count),
+        Some(value) => validate(value, true, version, channel_count, schema_version),
         None => Ok(SavedAutomationDetails::NotAdvertised),
     }
 }

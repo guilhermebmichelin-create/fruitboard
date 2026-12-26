@@ -733,6 +733,7 @@ pub fn validate_project_reply_with_policy(
         // representative must never authorize extraction for another build.
         &saved_version,
         initial.channel_count(),
+        crate::SCHEMA_VERSION,
     )?;
     if let (
         SavedAutomationCounts::Extracted {

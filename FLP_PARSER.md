@@ -115,14 +115,17 @@ Studio 26.1.0.5530; F11 is a no-clip control. Adapter 0.1.6 advertises
 `automationCounts` and validates the saved object and editable point totals
 for the [qualified 26.1.0.5530 / 96 PPQ layout](docs/research/automation-recognizer-324.md).
 A complete, recognized empty set reports zero. Unfamiliar layouts and other
-supported builds report unavailable. Playlist placement and target interpretation
+supported builds report unavailable. Playlist placement and parameter binding
 remain unsupported. Immutable Library persistence and display are a later
 slice, where older results without counts must be treated as not saved.
 Adapter 0.1.11 additively advertises `automationDetails` with coverage
 `stored-native-automation-clips`: per saved clip in saved order, the stored
-clip label verbatim as inert text plus the verified point count, while the
-parameter binding and Playlist placements stay `unsupported` with fixed
-reasons and no placement count is claimed for any file.
+clip label verbatim as inert `clipLabel` text plus the verified point count,
+while parameter binding and Playlist placements stay `unsupported` with fixed
+reasons and no placement count is claimed for any file. Protocol schema 3
+replaces the schema-2 `target` key. Stored schema-2 snapshots remain readable as
+immutable history without rewriting; source renames invalidate the current
+snapshot pointer until analysis recomputes the label.
 
 PyFLP was tested as the comparison candidate. Its stable release returned no
 complete parse on the approved corpus. It remains outside the product. The

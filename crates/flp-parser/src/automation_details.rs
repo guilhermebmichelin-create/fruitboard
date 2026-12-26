@@ -1,8 +1,8 @@
 //! Per-clip automation details for the qualified 26.1.0.5530 layout.
 //!
-//! The target is the stored event-203 clip label, exposed verbatim as inert
+//! The clip label is the stored event-203 label, exposed verbatim as inert
 //! text when safe. A label containing display-spoofing characters withholds
-//! only that target as unsupported while sibling clips survive. It is never
+//! only that label as unsupported while sibling clips survive. It is never
 //! split or parsed into a channel/parameter reference, and no saved bytes
 //! currently qualify a parameter binding. The curve point count reuses the
 //! verified curve rule from `automation_counts`; point interiors stay opaque.
@@ -37,6 +37,8 @@ pub(super) fn summary(
     }
     let mut ids = BTreeSet::new();
     let mut items = Vec::new();
+    let mut clip_index = 0_u64;
+    let mut malformed_clip_seen = false;
     for channel in channels {
         if !ids.insert(channel.id) {
             return unavailable(UNVERIFIED_LAYOUT);
@@ -51,7 +53,7 @@ pub(super) fn summary(
                 crate::automation_counts::Curve::Verified(count),
                 GeneratorEvent::Name(name),
             ) if name.is_empty() => {
-                let target = match &channel.name {
+                let label = match &channel.name {
                     Some(name) if is_unsafe_display_text(name, U2065Policy::Reject) => {
                         crate::field("unsupported", Value::Null, Some(TARGET_LABEL_UNSAFE))
                     }
@@ -59,8 +61,8 @@ pub(super) fn summary(
                     None => crate::field("unavailable", Value::Null, Some(TARGET_NOT_STORED)),
                 };
                 items.push(json!({
-                    "clipIndex": items.len(),
-                    "target": target,
+                    "clipIndex": clip_index,
+                    "clipLabel": label,
                     "targetBinding": crate::field(
                         "unsupported",
                         Value::Null,
@@ -77,6 +79,14 @@ pub(super) fn summary(
                         Some(PLACEMENT_GRAMMAR_UNVERIFIED),
                     ),
                 }));
+                clip_index += 1;
+            }
+            (ChannelType::AutomationClip, _, _) => {
+                // A malformed clip cannot make valid siblings disappear. Keep
+                // the original clip index so the omission is not mistaken for
+                // a binding to the next saved clip.
+                malformed_clip_seen = true;
+                clip_index += 1;
             }
             (
                 ChannelType::Sampler | ChannelType::NativeGenerator | ChannelType::AudioClip,
@@ -89,10 +99,11 @@ pub(super) fn summary(
     // An extracted empty list requires the same complete recognized empty
     // set that qualifies the zero totals in `automationCounts`.
     if items.is_empty()
-        && !(empty_playlist
-            && matches!(channels, [channel] if channel.channel_type == ChannelType::Sampler
+        && (malformed_clip_seen
+            || !(empty_playlist
+                && matches!(channels, [channel] if channel.channel_type == ChannelType::Sampler
                 && channel.sample.is_none()
-                && matches!(&channel.generator_event, GeneratorEvent::Name(name) if name.is_empty())))
+                && matches!(&channel.generator_event, GeneratorEvent::Name(name) if name.is_empty()))))
     {
         return unavailable(UNVERIFIED_LAYOUT);
     }
@@ -115,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn unsafe_clip_target_label_only_withholds_its_own_target() {
+    fn unsafe_clip_label_only_withholds_its_own_label() {
         for value in [
             "Line\nBreak",
             "R\u{202e}eplace",
@@ -136,29 +147,29 @@ mod tests {
             );
             assert_eq!(
                 result["status"], "extracted",
-                "unsafe target label blanked the whole section: {value:?}"
+                "unsafe clip label blanked the whole section: {value:?}"
             );
             let items = result["value"].as_array().expect("extracted items");
             assert_eq!(items.len(), 3, "{value:?}");
             assert_eq!(
-                items[0]["target"],
+                items[0]["clipLabel"],
                 json!({"status": "extracted", "value": "Mélodie"}),
                 "{value:?}"
             );
             assert_eq!(items[1]["clipIndex"], 1, "{value:?}");
             assert_eq!(
-                items[1]["target"],
+                items[1]["clipLabel"],
                 json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"}),
-                "unsafe target label was accepted: {value:?}"
+                "unsafe clip label was accepted: {value:?}"
             );
-            assert!(items[1]["target"].get("value").is_none(), "{value:?}");
+            assert!(items[1]["clipLabel"].get("value").is_none(), "{value:?}");
             assert_eq!(
                 items[1]["curve"],
                 json!({"status": "extracted", "value": {"pointCount": 1}}),
                 "{value:?}"
             );
             assert_eq!(
-                items[2]["target"],
+                items[2]["clipLabel"],
                 json!({"status": "extracted", "value": "Sampler - Channel volume"}),
                 "{value:?}"
             );
@@ -166,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_clip_target_labels_remain_extracted() {
+    fn ordinary_clip_labels_remain_extracted() {
         let result = summary(
             true,
             &[
@@ -179,16 +190,38 @@ mod tests {
         );
         assert_eq!(result["status"], "extracted");
         assert_eq!(
-            result["value"][0]["target"],
+            result["value"][0]["clipLabel"],
             json!({"status": "extracted", "value": "Mélodie"})
         );
         assert_eq!(
-            result["value"][1]["target"],
+            result["value"][1]["clipLabel"],
             json!({"status": "extracted", "value": "Sampler - Channel volume #2"})
         );
         assert_eq!(
-            result["value"][2]["target"],
+            result["value"][2]["clipLabel"],
             json!({"status": "unavailable", "reason": "AUTOMATION_TARGET_NOT_STORED"})
         );
+    }
+
+    #[test]
+    fn malformed_clip_drops_only_its_item_and_keeps_original_indices() {
+        let mut malformed = automation_channel(2, Some("malformed"));
+        malformed.automation_curve = crate::automation_counts::Curve::Unverified;
+        let result = summary(
+            true,
+            &[
+                automation_channel(1, Some("first")),
+                malformed,
+                automation_channel(3, Some("third")),
+            ],
+            true,
+            false,
+        );
+        assert_eq!(result["status"], "extracted");
+        assert_eq!(result["value"].as_array().unwrap().len(), 2);
+        assert_eq!(result["value"][0]["clipIndex"], 0);
+        assert_eq!(result["value"][0]["clipLabel"]["value"], "first");
+        assert_eq!(result["value"][1]["clipIndex"], 2);
+        assert_eq!(result["value"][1]["clipLabel"]["value"], "third");
     }
 }

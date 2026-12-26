@@ -339,13 +339,13 @@ fn duplicate_json_keys_in_replies_are_rejected_as_invalid_protocol() {
     let id = "00000000-0000-0000-0000-000000000001";
     for reply in [
         format!(
-            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{}},"result":{{}}}}"#
+            r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","result":{{}},"result":{{}}}}"#
         ),
         format!(
-            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{"status":"ok","status":"failed"}}}}"#
+            r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","result":{{"status":"ok","status":"failed"}}}}"#
         ),
         format!(
-            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","error":{{"code":"INPUT_CHANGED","code":"PRIVATE"}}}}"#
+            r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","error":{{"code":"INPUT_CHANGED","code":"PRIVATE"}}}}"#
         ),
     ] {
         assert!(
@@ -389,10 +389,10 @@ fn unknown_top_level_envelope_fields_are_rejected_while_result_fields_stay_untru
     let id = "00000000-0000-0000-0000-000000000001";
     for reply in [
         format!(
-            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{}},"private":"C:\\secret"}}"#
+            r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","result":{{}},"private":"C:\\secret"}}"#
         ),
         format!(
-            r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","error":{{"code":"INPUT_CHANGED"}},"extra":true}}"#
+            r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","error":{{"code":"INPUT_CHANGED"}},"extra":true}}"#
         ),
     ] {
         assert!(
@@ -404,14 +404,14 @@ fn unknown_top_level_envelope_fields_are_rejected_while_result_fields_stay_untru
         );
     }
     let with_result_field = format!(
-        r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","result":{{"status":"ok","futureField":true}}}}"#
+        r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","result":{{"status":"ok","futureField":true}}}}"#
     );
     assert!(matches!(
         decode_reply(with_result_field.as_bytes(), id),
         Ok(ProtocolReply::Result(value)) if value["futureField"] == true
     ));
     let rejected = format!(
-        r#"{{"protocolVersion":1,"schemaVersion":2,"id":"{id}","error":{{"code":"INPUT_CHANGED"}}}}"#
+        r#"{{"protocolVersion":1,"schemaVersion":3,"id":"{id}","error":{{"code":"INPUT_CHANGED"}}}}"#
     );
     assert!(matches!(
         decode_reply(rejected.as_bytes(), id),

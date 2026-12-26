@@ -15,8 +15,8 @@ mod automation_counts;
 pub use automation_counts::{SavedAutomationCounts, validate_stored_automation_counts};
 mod automation_details;
 pub use automation_details::{
-    SavedAutomationDetail, SavedAutomationDetails, SavedAutomationTarget,
-    validate_stored_automation_details,
+    SavedAutomationClipLabel, SavedAutomationDetail, SavedAutomationDetails,
+    validate_stored_automation_details, validate_stored_automation_details_for_schema,
 };
 mod project_facts;
 pub use project_facts::*;

@@ -14,7 +14,7 @@ counts, pattern names, playlist pattern clips and timing summaries, and the
 narrow generator-name field and project facts described below. It keeps typed failure/partial
 outcomes tested against the approved thirteen-file corpus.
 
-The executable uses protocol version 1 and schema version 2 as newline-delimited
+The executable uses protocol version 1 and schema version 3 as newline-delimited
 JSON on stdin/stdout. It accepts `describe`, `healthCheck`, and `parse` methods.
 `parse` requires an absolute path, a non-empty `allowedRoots` list of enabled
 roots, and an expected size and modified timestamp in milliseconds. Parent
@@ -24,8 +24,8 @@ file, with guarded ancestors on Windows and descriptor/identity checks on
 Linux; other platforms fail closed pending qualification. The result reports
 the SHA-256 of the bytes parsed, verified by a second bounded read from that
 handle after parsing (`INPUT_CHANGED` on a mismatch). This is an observation
-window, not a guarantee of future filesystem freshness. Schema-1 requests
-receive `UNSUPPORTED_SCHEMA_VERSION`.
+window, not a guarantee of future filesystem freshness. Requests whose schema
+version is not 3 receive `UNSUPPORTED_SCHEMA_VERSION`.
 The only optional feature list is `["basic-metadata"]`. Every
 response carries the request ID; malformed requests receive a fixed error
 code. Requests are capped at 64 KiB and responses at 256 KiB. The parser caps
@@ -477,23 +477,27 @@ event automation are outside this field's coverage.
 
 ### Per-clip automation details
 
-Adapter 0.1.11 additively advertises `automationDetails` through Describe,
-with coverage `stored-native-automation-clips`. For the same qualified
-layout it lists each saved Automation Clip in saved order (`clipIndex` is
-the zero-based position among qualified declarations, scoped to that save):
-the stored event-203 clip label verbatim as inert target text (never parsed
-into a channel or parameter reference; absent labels stay `unavailable`,
-and labels containing display-spoofing control/format characters withhold
-only that target as `unsupported` with `AUTOMATION_TARGET_LABEL_UNSAFE`
-while sibling clips survive),
-the verified editable point count, and fixed `unsupported` states for the
-parameter binding (`AUTOMATION_TARGET_BINDING_UNVERIFIED`) and for Playlist
-placements (`AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED`). No placement count
-is computed or claimed for any file; a placement remains a visible,
-nonempty Playlist rectangle, whose saved-record grammar is still
-unverified. Any deviation from the `automationCounts` gate makes the whole
-field `unavailable` with `AUTOMATION_DETAILS_UNVERIFIED_BUILD` or
-`AUTOMATION_DETAILS_UNVERIFIED_LAYOUT`; an extracted empty list requires
-the same complete recognized empty set as the zero counts. Immutable
-storage retains the validated projection next to `automationCounts`; older
-snapshots without the field stay missing-result.
+Adapter 0.1.11 introduced `automationDetails` through Describe, with coverage
+`stored-native-automation-clips`. Protocol schema 3 calls the stored event-203
+clip label `clipLabel`; it remains inert text and is never parsed into a
+channel or parameter reference. For the same qualified layout the field lists
+saved Automation Clips in order (`clipIndex` is the zero-based source position;
+gaps are preserved when a malformed clip is omitted): absent labels stay
+`unavailable`, and labels containing display-spoofing control/format characters
+withhold only that label as `unsupported` with `AUTOMATION_TARGET_LABEL_UNSAFE`
+while sibling clips survive. A malformed clip detail is omitted without
+discarding valid siblings; if no valid detail remains, the field stays
+`unavailable`. The field also returns the verified editable point count and
+fixed `unsupported` states for parameter binding
+(`AUTOMATION_TARGET_BINDING_UNVERIFIED`) and Playlist placements
+(`AUTOMATION_PLACEMENT_GRAMMAR_UNVERIFIED`). No placement count is computed or
+claimed for any file; a placement remains a visible, nonempty Playlist
+rectangle, whose saved-record grammar is still unverified. Unqualified builds
+and layouts make the field `unavailable` with
+`AUTOMATION_DETAILS_UNVERIFIED_BUILD` or `AUTOMATION_DETAILS_UNVERIFIED_LAYOUT`;
+an extracted empty list requires the same complete recognized empty set as the
+zero counts. Immutable storage retains the validated projection next to
+`automationCounts`. Schema-2 snapshots with `target` remain readable as
+immutable history; reads do not rewrite their stored JSON. A source rename or
+freshness change removes the current snapshot pointer until new analysis
+publishes a recomputed label.

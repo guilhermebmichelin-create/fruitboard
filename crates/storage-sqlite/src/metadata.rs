@@ -340,7 +340,7 @@ impl MetadataSnapshot {
             validate_generator_projection(&value)?;
             payload::validate_sequences(&value)?;
             payload::validate_automation_counts(&value)?;
-            payload::validate_automation_details(&value)?;
+            payload::validate_automation_details(&value, self.header.parser_schema_version)?;
             payload::validate_automation_totals(&value)?;
         }
         Ok(())
