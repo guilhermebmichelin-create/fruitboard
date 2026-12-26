@@ -2,11 +2,15 @@
 // `cdylib` target; rustc otherwise promotes that informational line to a warning.
 #![cfg_attr(target_env = "msvc", allow(linker_messages))]
 
+mod data_directory;
 pub mod foundation;
 
 #[cfg(feature = "packaging-smoke")]
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
+use data_directory::{
+    CAPTURE_DATA_DIR_ENV, resolve_app_data_directory, validate_capture_log_directory,
+};
 use foundation::activity::{TimelineResponse, TimelineService, handle_get_project_timeline};
 use foundation::board::{
     BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectArchiveResponse,
@@ -1508,8 +1512,16 @@ pub fn run() -> tauri::Result<()> {
 
     let app = builder
         .setup(|app| {
-            let log_directory = app.path().app_log_dir().ok();
-            let data_directory = app.path().app_local_data_dir()?;
+            let capture_data_directory = std::env::var_os(CAPTURE_DATA_DIR_ENV);
+            let capture_isolated = capture_data_directory.is_some();
+            let platform_data_directory = app.path().app_local_data_dir()?;
+            let data_directory =
+                resolve_app_data_directory(platform_data_directory, capture_data_directory)?;
+            let log_directory = if capture_isolated {
+                Some(validate_capture_log_directory(&data_directory)?)
+            } else {
+                app.path().app_log_dir().ok()
+            };
 
             #[cfg(feature = "packaging-smoke")]
             let smoke_configuration = SmokeConfiguration::from_environment();

@@ -89,23 +89,70 @@ needed. It writes screenshots and `evidence.json` beside this README.
 ### Regenerate built-app runtime evidence
 
 After building the desktop application, run the committed native capture
-script. It records the executable path, SHA-256, timestamp, isolation details,
-built-app URL, and viewport evidence:
+script. It requires the standard `scan-console` build capability. The script
+creates five deterministic `.flp`-named fixtures under its temporary profile,
+registers their root through the native command API, runs an authoritative
+scan, and checks that the committed Library page contains all five files. It
+records the source commit SHA, executable SHA-256, fixture names/sizes/hashes,
+committed Library rows, scan counts, and viewport evidence.
 
 ```powershell
 pnpm.cmd build
 node docs/review/library-projects-responsive-states/capture-native.mjs
 ```
 
-The script launches `target/release/fruitboard-desktop.exe` (override with
-`FRUITBOARD_EXECUTABLE`) with an isolated temporary `LOCALAPPDATA`, `APPDATA`,
-and WebView2 profile plus a loopback debug port. It opens
-`http://tauri.localhost/#/library` at `1280 × 800` and `390 × 844`, verifies
-the native feature-disabled offline state (`data-library-state="disabled"`),
-checks that no fake-adapter badge or review harness rendered, checks document
-and inner `.main-content` overflow, and writes
-`runtime-built-library-disabled-{wide,narrow}.png` plus
+For capture/test use, the app honors `FRUITBOARD_CAPTURE_DATA_DIR` at startup
+as an explicit application-data directory. It accepts the override only when
+the existing path is absolute, contains no `..` component, and canonicalizes
+to a directory strictly below the canonical OS temp directory. This resolves
+symlinks and Windows junctions before containment is checked. Empty, relative,
+missing, temp-root, and outside-temp paths fail before `NativeFoundation` or
+`Database::open` starts; the resolved canonical path is passed to the database.
+When unset, the app keeps using Tauri's normal `app_local_data_dir()` path. The
+Before creating the log sink, startup validates the planned `logs` child. If it
+already exists, it must be a normal directory canonicalized strictly inside
+the canonical app data directory; existing entries must be regular, single-link
+files contained there. Symlinks, junctions, other reparse points, and hardlinked
+log files fail startup before logging or database initialization. If `logs` is
+absent, preflight leaves it absent for the logger to create after validation.
+The storage layer separately checks its `storage` directory, database, lock,
+SQLite sidecars, and backup paths before creating or opening them.
+
+The capture script launches
+`target/release/fruitboard-desktop.exe` (override with `FRUITBOARD_EXECUTABLE`)
+with a fresh temporary `FRUITBOARD_CAPTURE_DATA_DIR`, `LOCALAPPDATA`,
+`APPDATA`, and WebView2 folders plus a loopback debug port. Before writing
+fixture files, it checks that the planned database path is under the temporary
+profile. It also rejects an executable without the override marker. After the
+app creates its database, but before issuing any native root-seed or scan
+commands, the script resolves the database path and checks it is a regular file
+inside that profile with no extra hard link. It captures the dark populated
+native Library at 1280 x 800 and 400 x 844, verifies
+`data-library-state="populated"`, the seeded file names, dark color scheme, no
+fake-adapter badge or review harness, and no horizontal overflow. The capture
+replaces the temporary root path in rendered text with
+`[temporary capture root]` before saving evidence, and attempts to remove the
+temporary profile after the app exits. WebView2 may briefly retain profile
+locks. It writes
+`runtime-built-library-populated-{wide,narrow}.png` plus
 `runtime-built-evidence.json`.
+
+Run `node docs/review/library-projects-responsive-states/capture-native.mjs
+--dry-isolation` for a no-build, no-app-launch isolation proof. It creates a
+temporary marker file at the planned database path, resolves both paths, emits
+JSON evidence that the database path is inside the temporary profile, then
+removes the marker and profile.
+
+The Windows Rust tests exercise both a directory symlink and a directory
+junction escape. A host that denies symbolic-link creation prints a skip reason
+for that assertion (Windows requires symlink privilege or Developer Mode); the
+junction case uses Windows' built-in `mklink /J` and does not require that
+privilege. Canonical path resolution follows both reparse points through the
+same containment check.
+
+This PR does not run a full desktop build or capture. The currently committed
+`runtime-built-library-disabled-*` images and evidence remain the previous
+feature-disabled baseline until the native capture is regenerated.
 
 ## Checks
 
