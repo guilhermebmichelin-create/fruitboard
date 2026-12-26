@@ -11,8 +11,12 @@ decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-26** against `origin/main` at
-`11597d8efc7da6e43515490f6aaf088fb97393a2` (PR #811, compact navigation visibility while scrolling).
+`dce56aee5fe0f3a6b57b39933822e7aece711f37` (PR #813, schema-3 saved automation clip labels).
 Previous stamp: **2026-12-26** against `origin/main` at
+`11597d8efc7da6e43515490f6aaf088fb97393a2` (PR #811, compact navigation visibility while scrolling).
+At that stamp, the note recorded PRs #654, #656, #658, #660, #662-#799,
+and #800-#811 since the 3b3e5923 stamp; no phase label changed.
+Earlier stamp: **2026-12-26** against `origin/main` at
 `58f5a25907a005968794a4989c5707e07a8f2802` (PR #805, export-matcher persisted-evidence validation).
 At that stamp, the note recorded PRs #654, #656, #658, #660, #662-#799,
 and #801-#806 since the 3b3e5923 stamp; no phase label changed.
@@ -45,7 +49,7 @@ pending.
 Earlier stamp: **2026-12-18** against `origin/main` at
 `887b2c65dd939e5e65b59872a04036a89ec447e4` (PR #599).
 Current re-verification: since the 3b3e5923 stamp, origin/main includes
-these merges: PRs #654, #656, #658, #660, #662-#799, #800-#811
+these merges: PRs #654, #656, #658, #660, #662-#799, #800-#813
 (excluding this PR, #661). PR #654 (codeql-action dependency
 group), PR #656 (typescript-eslint 8.75.0 to 8.76.0) and PR #658
 (corepack 0.36.0 to 0.37.0) are dependency/toolchain bumps with no
@@ -68,6 +72,12 @@ display-text safety while retaining the surface-specific U+2065 policy;
 PR #810 allows valid pre-Unix file timestamps; and PR #811 keeps compact
 navigation visible while page content scrolls. These six merges record no
 new phase checkpoint acceptance; the phase-status table stays unchanged.
+PR #812 reconciles the FL21 byte-count and hash references with the approved
+7,188-byte expectation JSON; the JSON and parser implementation are unchanged.
+PR #813 publishes saved automation clip labels as schema-3 `clipLabel`, keeps
+schema-2 `target` snapshots readable as legacy data, and adds migration 032.
+Neither merge records a new phase checkpoint acceptance or changes a phase
+status label.
 Other merges in that span are a hardening and test wave (fail-closed
 validation and boundary coverage across parser, storage, scanner,
 watcher, enumeration, plugin-inventory, sample-presence, media, and
