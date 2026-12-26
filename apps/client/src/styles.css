@@ -6840,7 +6840,7 @@
       block-size: 100%;
       min-block-size: 0;
       overflow-x: hidden;
-      overflow-y: auto;
+      overflow-y: hidden;
     }
 
     .shell-rail {
@@ -6863,12 +6863,8 @@
     }
 
     .shell-column {
-      flex: 1 1 auto;
-      /* Keep one usable slice of main content. When header + this floor +
-         footer exceed the viewport (short window, enlarged text or the
-         on-screen keyboard), .app-shell scrolls instead of collapsing the
-         middle to zero or clipping the header/footer. */
-      min-block-size: 16rem;
+      flex: 1 1 0;
+      min-block-size: 0;
       padding: 0;
     }
 

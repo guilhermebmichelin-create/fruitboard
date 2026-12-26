@@ -365,7 +365,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     expect(tokens).toMatch(/--color-mixer:\s*#8dbbff/i);
   });
 
-  it("computes a scrollable compact shell with a non-collapsing content floor", () => {
+  it("keeps compact navigation fixed while main content scrolls", () => {
     for (const viewport of [
       { width: 320, height: 300 },
       { width: 320, height: 675 },
@@ -374,19 +374,22 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       try {
         const shell = view.computed(".app-shell");
         expect(shell.display).toBe("grid");
-        expect(shell.gridTemplateRows).toContain("minmax(256px, 1fr)");
+        expect(shell.gridTemplateRows).toContain("minmax(0px, 1fr)");
         expect(shell.overflowX).toBe("hidden");
-        expect(shell.overflowY).toBe("auto");
+        expect(shell.overflowY).toBe("hidden");
 
         const column = view.computed(".shell-column");
         expect(column.flexGrow).toBe("1");
         expect(column.flexShrink).toBe("1");
-        expect(column.minHeight).toBe("256px");
+        expect(column.minHeight).toBe("0px");
 
         expect(view.computed(".shell-rail").flex).toBe("0 0 auto");
         expect(view.computed(".shell-nav-slot").flex).toBe("0 0 auto");
         expect(view.computed(".primary-navigation--bottom").flex).toBe(
           "0 0 auto",
+        );
+        expect(view.computed(".primary-navigation--bottom").position).toBe(
+          "static",
         );
         expect(view.computed(".main-content").overflowY).toBe("auto");
       } finally {
