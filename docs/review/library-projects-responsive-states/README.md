@@ -101,9 +101,18 @@ pnpm.cmd build
 node docs/review/library-projects-responsive-states/capture-native.mjs
 ```
 
-The script launches `target/release/fruitboard-desktop.exe` (override with
-`FRUITBOARD_EXECUTABLE`) with isolated temporary `LOCALAPPDATA`, `APPDATA`, and
-WebView2 folders plus a loopback debug port. It captures the dark populated
+The app honors `FRUITBOARD_CAPTURE_DATA_DIR` at startup as an explicit
+application-data directory. The value must be absolute; an empty or relative
+value fails startup. When it is unset, the app keeps using Tauri's normal
+`app_local_data_dir()` path. The capture script launches
+`target/release/fruitboard-desktop.exe` (override with `FRUITBOARD_EXECUTABLE`)
+with a fresh temporary `FRUITBOARD_CAPTURE_DATA_DIR`, `LOCALAPPDATA`,
+`APPDATA`, and WebView2 folders plus a loopback debug port. Before writing
+fixture files, it checks that the planned database path is under the temporary
+profile. It also rejects an executable without the override marker. After the
+app creates its database, but before issuing any native root-seed or scan
+commands, the script resolves the database path and checks it is a regular file
+inside that profile with no extra hard link. It captures the dark populated
 native Library at 1280 x 800 and 400 x 844, verifies
 `data-library-state="populated"`, the seeded file names, dark color scheme, no
 fake-adapter badge or review harness, and no horizontal overflow. The capture
@@ -113,6 +122,12 @@ temporary profile after the app exits. WebView2 may briefly retain profile
 locks. It writes
 `runtime-built-library-populated-{wide,narrow}.png` plus
 `runtime-built-evidence.json`.
+
+Run `node docs/review/library-projects-responsive-states/capture-native.mjs
+--dry-isolation` for a no-build, no-app-launch isolation proof. It creates a
+temporary marker file at the planned database path, resolves both paths, emits
+JSON evidence that the database path is inside the temporary profile, then
+removes the marker and profile.
 
 This recipe-only change does not run a desktop build or capture. The currently
 committed `runtime-built-library-disabled-*` images and evidence remain the

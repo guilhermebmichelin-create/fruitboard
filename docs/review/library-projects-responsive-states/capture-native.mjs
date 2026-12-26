@@ -1,11 +1,72 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
+
+const profileRoot = path.join(
+  os.tmpdir(),
+  `fruitboard-native-capture-${Date.now()}-${randomUUID()}`,
+);
+const captureDataDirectory = path.join(profileRoot, "FruitboardData");
+const expectedDatabasePath = path.join(
+  captureDataDirectory,
+  "storage",
+  "fruitboard.db",
+);
+
+function isPathInside(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+async function runDryIsolationProof() {
+  try {
+    await mkdir(path.dirname(expectedDatabasePath), { recursive: true });
+    await writeFile(expectedDatabasePath, "dry isolation proof marker\n");
+    const resolvedProfileRoot = realpathSync.native(profileRoot);
+    const resolvedDataDirectory = realpathSync.native(captureDataDirectory);
+    const resolvedDatabasePath = realpathSync.native(expectedDatabasePath);
+    if (
+      !isPathInside(resolvedProfileRoot, resolvedDataDirectory) ||
+      !isPathInside(resolvedProfileRoot, resolvedDatabasePath)
+    ) {
+      throw new Error(
+        "Capture database path resolves outside the temp profile.",
+      );
+    }
+    const proof = {
+      mode: "dry-isolation",
+      resolverEnvironment: "FRUITBOARD_CAPTURE_DATA_DIR",
+      resolvedProfileRoot,
+      resolvedDataDirectory,
+      resolvedDatabasePath,
+      insideTempRoot: true,
+      markerOnly: true,
+      appLaunched: false,
+    };
+    await new Promise((resolve, reject) => {
+      process.stdout.write(`${JSON.stringify(proof, null, 2)}\n`, (error) =>
+        error ? reject(error) : resolve(),
+      );
+    });
+  } finally {
+    await rm(profileRoot, { recursive: true, force: true });
+  }
+}
+
+if (process.argv.includes("--dry-isolation")) {
+  await runDryIsolationProof();
+  process.exit(0);
+}
 
 const outputDirectory = path.resolve(
   "docs/review/library-projects-responsive-states",
@@ -19,6 +80,11 @@ if (!existsSync(executable)) {
   );
 }
 const executableBytes = readFileSync(executable);
+if (!executableBytes.includes(Buffer.from("FRUITBOARD_CAPTURE_DATA_DIR"))) {
+  throw new Error(
+    "Built executable lacks capture data-directory isolation support. Rebuild before capture.",
+  );
+}
 const executableSha256 = createHash("sha256")
   .update(executableBytes)
   .digest("hex");
@@ -46,10 +112,6 @@ if (commandSchemaVersion === null) {
 }
 const nativeCommandSchemaVersion = Number(commandSchemaVersion[1]);
 const startedAt = new Date().toISOString();
-const profileRoot = path.join(
-  os.tmpdir(),
-  `fruitboard-native-capture-${Date.now()}-${randomUUID()}`,
-);
 const localAppData = path.join(profileRoot, "LocalAppData");
 const appData = path.join(profileRoot, "AppData");
 const webViewData = path.join(profileRoot, "WebView2");
@@ -139,6 +201,21 @@ try {
   await mkdir(localAppData, { recursive: true });
   await mkdir(appData, { recursive: true });
   await mkdir(webViewData, { recursive: true });
+  await mkdir(captureDataDirectory, { recursive: true });
+  const resolvedProfileRoot = realpathSync.native(profileRoot);
+  const resolvedCaptureDataDirectory =
+    realpathSync.native(captureDataDirectory);
+  const plannedDatabasePath = path.join(
+    resolvedCaptureDataDirectory,
+    "storage",
+    "fruitboard.db",
+  );
+  if (
+    !isPathInside(resolvedProfileRoot, resolvedCaptureDataDirectory) ||
+    !isPathInside(resolvedProfileRoot, plannedDatabasePath)
+  ) {
+    throw new Error("Capture data directory is outside the temporary profile.");
+  }
   for (const fixture of fixtureFiles) {
     const filePath = path.join(fixtureRoot, ...fixture.relativePath.split("/"));
     await mkdir(path.dirname(filePath), { recursive: true });
@@ -151,6 +228,7 @@ try {
       APPDATA: appData,
       WEBVIEW2_USER_DATA_FOLDER: webViewData,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      FRUITBOARD_CAPTURE_DATA_DIR: captureDataDirectory,
     },
     stdio: "ignore",
   });
@@ -229,6 +307,24 @@ try {
     `document.querySelector("#main-content") !== null`,
     20000,
   );
+
+  if (!existsSync(expectedDatabasePath)) {
+    throw new Error(
+      "Native app did not create its database in the temporary capture profile.",
+    );
+  }
+  const resolvedDatabasePath = realpathSync.native(expectedDatabasePath);
+  const databaseFile = statSync(expectedDatabasePath);
+  if (
+    !databaseFile.isFile() ||
+    databaseFile.nlink > 1 ||
+    !isPathInside(resolvedProfileRoot, resolvedDatabasePath)
+  ) {
+    throw new Error(
+      "Resolved native database path escaped the temporary capture profile.",
+    );
+  }
+  console.log("verified native database path inside temporary capture profile");
 
   const consoleState = requireNativeData(
     "get_scan_console_state",
@@ -449,10 +545,11 @@ try {
         appUrl: "http://tauri.localhost/#/library",
         debugPort: port,
         isolation:
-          "temporary LOCALAPPDATA, APPDATA and WEBVIEW2_USER_DATA_FOLDER; profile cleanup attempted after app exit",
+          "temporary LOCALAPPDATA, APPDATA, WEBVIEW2_USER_DATA_FOLDER, and FRUITBOARD_CAPTURE_DATA_DIR; profile cleanup attempted after app exit",
         seed: {
           rootDisplayName,
           rootPathRedacted: true,
+          databasePathInsideTemp: true,
           fixtureFileCount: fixtureFiles.length,
           fixtureFiles: fixtureFiles.map((fixture) => fixture.evidence),
           completedScan: {
