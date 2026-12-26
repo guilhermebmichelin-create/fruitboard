@@ -8,6 +8,7 @@
 //! verified curve rule from `automation_counts`; point interiors stay opaque.
 //! Playlist placements stay unsupported in this slice: no placement count is
 //! computed, exposed or claimed for any file.
+use crate::display_text::{is_unsafe_display_text, U2065Policy};
 use crate::{Channel, ChannelType, GeneratorEvent};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -51,7 +52,7 @@ pub(super) fn summary(
                 GeneratorEvent::Name(name),
             ) if name.is_empty() => {
                 let target = match &channel.name {
-                    Some(name) if name.chars().any(unsafe_display_character) => {
+                    Some(name) if is_unsafe_display_text(name, U2065Policy::Reject) => {
                         crate::field("unsupported", Value::Null, Some(TARGET_LABEL_UNSAFE))
                     }
                     Some(name) => crate::field("extracted", json!(name), None),
@@ -98,36 +99,6 @@ pub(super) fn summary(
     json!({"status":"extracted","coverage":COVERAGE,"value":items})
 }
 
-// Reject C0/C1 controls, Unicode Cf format characters, and line/paragraph
-// separators so a saved clip label cannot spoof UI or log text. Only the
-// affected target is withheld; the rest of the clip's verified details stay.
-fn unsafe_display_character(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{00ad}'
-                | '\u{0600}'..='\u{0605}'
-                | '\u{061c}'
-                | '\u{06dd}'
-                | '\u{070f}'
-                | '\u{0890}'..='\u{0891}'
-                | '\u{08e2}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{2029}'
-                | '\u{202a}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-                | '\u{110bd}'
-                | '\u{110cd}'
-                | '\u{13430}'..='\u{1343f}'
-                | '\u{1bca0}'..='\u{1bca3}'
-                | '\u{1d173}'..='\u{1d17a}'
-                | '\u{e0001}'
-                | '\u{e0020}'..='\u{e007f}'
-        )
-}
 
 #[cfg(test)]
 mod tests {
@@ -152,6 +123,7 @@ mod tests {
             "Left\u{2066}Right",
             "Soft\u{00ad}Hyphen",
             "Tag\u{e0041}Label",
+            "Invisible\u{2065}Plus",
         ] {
             let result = summary(
                 true,

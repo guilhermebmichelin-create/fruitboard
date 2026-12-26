@@ -24,6 +24,7 @@ pub fn authorize_source(
 }
 mod automation_counts;
 mod automation_details;
+mod display_text;
 pub mod era;
 mod mixer_inserts;
 mod pattern_note_sequences;
@@ -41,6 +42,7 @@ pub const SCHEMA_VERSION: u64 = 2;
 pub const ADAPTER_ID: &str = "rust-flp-parser";
 pub const ADAPTER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+use crate::display_text::{is_unsafe_display_text, U2065Policy};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -453,36 +455,6 @@ fn decoded_text(data: &[u8], utf16: bool) -> Result<String, &'static str> {
     utf16_text(data)
 }
 
-// Reject C0/C1 controls, Unicode Cf format characters, and line/paragraph
-// separators so a saved generator class label cannot spoof UI text. The
-// ranges mirror the wrapper-metadata check in `plugin_references`.
-fn unsafe_display_character(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{00ad}'
-                | '\u{0600}'..='\u{0605}'
-                | '\u{061c}'
-                | '\u{06dd}'
-                | '\u{070f}'
-                | '\u{0890}'..='\u{0891}'
-                | '\u{08e2}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{202e}'
-                | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-                | '\u{110bd}'
-                | '\u{110cd}'
-                | '\u{13430}'..='\u{1343f}'
-                | '\u{1bca0}'..='\u{1bca3}'
-                | '\u{1d173}'..='\u{1d17a}'
-                | '\u{e0001}'
-                | '\u{e0020}'..='\u{e007f}'
-        )
-}
 
 fn playlist_pattern_clips(
     pattern_layout: bool,
@@ -1041,7 +1013,7 @@ fn parse_inner(
                     // An unsafe class label invalidates only this channel's
                     // generator item; every other channel keeps its result.
                     GeneratorEvent::Missing => match decoded_text(data, text_utf16) {
-                        Ok(name) if !name.chars().any(unsafe_display_character) => {
+                        Ok(name) if !is_unsafe_display_text(&name, U2065Policy::Allow) => {
                             GeneratorEvent::Name(name)
                         }
                         _ => GeneratorEvent::Invalid,
