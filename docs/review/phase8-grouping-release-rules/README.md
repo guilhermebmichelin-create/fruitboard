@@ -493,6 +493,13 @@ rather than cached names. Owner decision P8-D11: only Finalized counts as
 ready; custom workflow stages cannot become terminal for release readiness (no
 custom terminal toggle).
 
+**Superseding owner decision (Gui, 2026-12-16):** The T2 deletion/replacement
+scenario and the stage-deletion recommendation above are preserved as
+historical wording. They are superseded by the rule that the built-in Finalized
+stage is protected from deletion but may be renamed; only Finalized counts as
+ready, and custom stages cannot become terminal. The deletion guard is tracked
+in #800.
+
 #### Missing files and source availability
 
 The shipped model has `present`/`missing` per `file_location`; root availability
