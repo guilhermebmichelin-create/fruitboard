@@ -820,6 +820,8 @@ nullable `deleted_at_ms` unless explicitly immutable.
 - `is_terminal`, `is_archived_stage` (retained in storage; the archived flag
   is not exposed on the board response until archived-stage behavior exists,
   and seeded/custom stages are created non-archived)
+- The built-in Finalized stage is protected from deletion. Rename is allowed.
+  Only Finalized counts as ready. Custom stages cannot become terminal (BW-3).
 - deletion is rejected while referenced unless a replacement stage is
   supplied; with a replacement, referencing rows are reassigned and the
   stage is deleted in one transaction. The last remaining stage cannot be

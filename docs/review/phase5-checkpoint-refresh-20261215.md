@@ -180,6 +180,9 @@ Verified implementation:
   in the same transaction (`crates/storage-sqlite/src/board.rs:414-478`).
   Limits are 80-character names and at most 256 stages
   (`crates/storage-sqlite/src/board.rs:36-44`, `:299-327`, `:332-341`).
+  The built-in Finalized stage is protected from deletion. Rename is allowed.
+  Only Finalized counts as ready. Custom stages cannot become terminal
+  (BW-3; `docs/review/owner-decisions-20261216.md:108-110`).
 - Desktop commands and fixed diagnostics:
   `apps/desktop/src-tauri/src/foundation/board.rs:594-610` and `:781-835`;
   permission identifiers `allow-create-board-stage`,
