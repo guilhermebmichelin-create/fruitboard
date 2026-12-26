@@ -398,6 +398,12 @@ overlap between those two controls is undefined.
 
 **Owner decision 2026-12-16: DECIDED.** Built-in Finalized stage protected from deletion; rename allowed; only Finalized counts as ready; custom stages cannot become terminal. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
+**Superseding note (Gui, 2026-12-16):** The question, context, and
+recommendation below are retained as historical wording. They are superseded
+by the decision above: the built-in Finalized stage is protected from deletion
+but may be renamed; only Finalized counts as ready, and custom stages cannot
+become terminal. The deletion guard is tracked in #800.
+
 **Question:** Should the built-in Finalized stage be protected from deletion
 (rename allowed), or should deleting it deliberately make release readiness
 impossible until a terminal stage is restored?
