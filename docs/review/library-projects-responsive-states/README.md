@@ -101,10 +101,15 @@ pnpm.cmd build
 node docs/review/library-projects-responsive-states/capture-native.mjs
 ```
 
-The app honors `FRUITBOARD_CAPTURE_DATA_DIR` at startup as an explicit
-application-data directory. The value must be absolute; an empty or relative
-value fails startup. When it is unset, the app keeps using Tauri's normal
-`app_local_data_dir()` path. The capture script launches
+For capture/test use, the app honors `FRUITBOARD_CAPTURE_DATA_DIR` at startup
+as an explicit application-data directory. It accepts the override only when
+the existing path is absolute, contains no `..` component, and canonicalizes
+to a directory strictly below the canonical OS temp directory. This resolves
+symlinks and Windows junctions before containment is checked. Empty, relative,
+missing, temp-root, and outside-temp paths fail before `NativeFoundation` or
+`Database::open` starts; the resolved canonical path is passed to the database.
+When unset, the app keeps using Tauri's normal `app_local_data_dir()` path. The
+capture script launches
 `target/release/fruitboard-desktop.exe` (override with `FRUITBOARD_EXECUTABLE`)
 with a fresh temporary `FRUITBOARD_CAPTURE_DATA_DIR`, `LOCALAPPDATA`,
 `APPDATA`, and WebView2 folders plus a loopback debug port. Before writing
@@ -129,9 +134,16 @@ temporary marker file at the planned database path, resolves both paths, emits
 JSON evidence that the database path is inside the temporary profile, then
 removes the marker and profile.
 
-This recipe-only change does not run a desktop build or capture. The currently
-committed `runtime-built-library-disabled-*` images and evidence remain the
-previous feature-disabled baseline until the native capture is regenerated.
+The Windows Rust tests exercise both a directory symlink and a directory
+junction escape. A host that denies symbolic-link creation prints a skip reason
+for that assertion (Windows requires symlink privilege or Developer Mode); the
+junction case uses Windows' built-in `mklink /J` and does not require that
+privilege. Canonical path resolution follows both reparse points through the
+same containment check.
+
+This PR does not run a full desktop build or capture. The currently committed
+`runtime-built-library-disabled-*` images and evidence remain the previous
+feature-disabled baseline until the native capture is regenerated.
 
 ## Checks
 
