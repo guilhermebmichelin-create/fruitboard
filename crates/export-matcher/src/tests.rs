@@ -1022,8 +1022,34 @@ fn suffix_and_unicode_case_normalization_preserve_evidence_clauses() {
 }
 
 #[test]
-fn candidate_timestamp_must_be_non_negative_like_project_timestamp() {
-    assert_eq!(
+fn equal_timestamps_count_as_modified_after_project() {
+    let evaluation = ExportMatcher::v1().evaluate(
+        &[MatchCandidate::new(
+            "audio-a",
+            "Song.wav",
+            limits::TINY_FILE_BYTES * 2,
+            1_000_000_000,
+            false,
+            "root-a",
+            Vec::new(),
+        )
+        .unwrap()],
+        &[MatchProject::new("project-a", "Song.flp", 1_000, "root-a", Vec::new()).unwrap()],
+    );
+    assert_eq!(evaluation.outcome(), MatchOutcome::Complete);
+    assert_eq!(evaluation.suggestions().len(), 1);
+    assert!(
+        evaluation.suggestions()[0]
+            .evidence
+            .clauses
+            .iter()
+            .any(|clause| clause.code == MatchEvidenceCode::ModifiedAfterProject)
+    );
+}
+
+#[test]
+fn candidate_and_project_timestamps_may_be_negative() {
+    assert!(
         MatchCandidate::new(
             "audio-a",
             "Song.wav",
@@ -1033,13 +1059,9 @@ fn candidate_timestamp_must_be_non_negative_like_project_timestamp() {
             "root-a",
             Vec::new(),
         )
-        .err(),
-        Some(MatchInputError::InvalidDisplayText)
+        .is_ok()
     );
-    assert_eq!(
-        MatchProject::new("project-a", "Song.flp", -1, "root-a", Vec::new()).err(),
-        Some(MatchInputError::InvalidDisplayText)
-    );
+    assert!(MatchProject::new("project-a", "Song.flp", -1, "root-a", Vec::new()).is_ok());
     assert!(
         MatchCandidate::new(
             "audio-a",
