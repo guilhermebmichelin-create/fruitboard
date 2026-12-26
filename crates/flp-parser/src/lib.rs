@@ -453,6 +453,37 @@ fn decoded_text(data: &[u8], utf16: bool) -> Result<String, &'static str> {
     utf16_text(data)
 }
 
+// Reject C0/C1 controls, Unicode Cf format characters, and line/paragraph
+// separators so a saved generator class label cannot spoof UI text. The
+// ranges mirror the wrapper-metadata check in `plugin_references`.
+fn unsafe_display_character(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{00ad}'
+                | '\u{0600}'..='\u{0605}'
+                | '\u{061c}'
+                | '\u{06dd}'
+                | '\u{070f}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08e2}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{110bd}'
+                | '\u{110cd}'
+                | '\u{13430}'..='\u{1343f}'
+                | '\u{1bca0}'..='\u{1bca3}'
+                | '\u{1d173}'..='\u{1d17a}'
+                | '\u{e0001}'
+                | '\u{e0020}'..='\u{e007f}'
+        )
+}
+
 fn playlist_pattern_clips(
     pattern_layout: bool,
     payload: Option<&[u8]>,
@@ -1007,9 +1038,13 @@ fn parse_inner(
                     continue;
                 };
                 channels[index].generator_event = match &channels[index].generator_event {
+                    // An unsafe class label invalidates only this channel's
+                    // generator item; every other channel keeps its result.
                     GeneratorEvent::Missing => match decoded_text(data, text_utf16) {
-                        Ok(name) => GeneratorEvent::Name(name),
-                        Err(_) => GeneratorEvent::Invalid,
+                        Ok(name) if !name.chars().any(unsafe_display_character) => {
+                            GeneratorEvent::Name(name)
+                        }
+                        _ => GeneratorEvent::Invalid,
                     },
                     _ => GeneratorEvent::Multiple,
                 };

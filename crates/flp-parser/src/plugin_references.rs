@@ -33,13 +33,23 @@ impl PluginReferences {
         self.boundary()?;
         let absent = || field("unavailable", Value::Null, Some("PLUGIN_NAME_NOT_STORED"));
         let (class, name, sampler_channel) = match utf16_text(data) {
-            Ok(class) if !class.is_empty() => {
+            Ok(class) if !class.is_empty() && !class.chars().any(unsafe_display_character) => {
                 let name = if class == "Fruity Wrapper" {
                     field("unsupported", Value::Null, Some("VST_METADATA_UNSUPPORTED"))
                 } else {
                     field("extracted", json!(class), None)
                 };
                 (field("extracted", json!(class), None), name, None)
+            }
+            // A class label carrying control/format characters is dropped for
+            // this reference only; neighbouring references stay extracted.
+            Ok(class) if !class.is_empty() => {
+                let invalid = field(
+                    "unsupported",
+                    Value::Null,
+                    Some("PLUGIN_NAME_ENCODING_UNSUPPORTED"),
+                );
+                (invalid.clone(), invalid, None)
             }
             Ok(_) if sampler_channel.is_some() => (
                 absent(),
@@ -195,6 +205,7 @@ fn unsafe_display_character(character: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::PluginReferences;
+    use serde_json::json;
 
     fn utf16z(value: &str) -> Vec<u8> {
         value
@@ -315,6 +326,41 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn class_names_with_display_controls_are_dropped_per_reference() {
+        for value in [
+            "Bad\nSynth",
+            "Bad\u{202e}Synth",
+            "Soft\u{00ad}Hyphen",
+            "Tag\u{e0041}Synth",
+        ] {
+            let mut references = PluginReferences::default();
+            references
+                .name(&utf16z(value), None)
+                .expect("decodable unsafe class");
+            references
+                .name(&utf16z("Serum 2 — Café"), None)
+                .expect("clean class after the unsafe one");
+            let projection = references
+                .into_field(|_| true)
+                .expect("both references retained");
+            assert_eq!(
+                projection["value"][0]["className"],
+                json!({"status":"unsupported","reason":"PLUGIN_NAME_ENCODING_UNSUPPORTED"}),
+                "unsafe class was accepted: {value:?}"
+            );
+            assert_eq!(
+                projection["value"][0]["name"],
+                json!({"status":"unsupported","reason":"PLUGIN_NAME_ENCODING_UNSUPPORTED"})
+            );
+            assert_eq!(
+                projection["value"][1]["className"],
+                json!({"status":"extracted","value":"Serum 2 — Café"}),
+                "a neighbouring clean reference must survive an unsafe one"
+            );
         }
     }
 
