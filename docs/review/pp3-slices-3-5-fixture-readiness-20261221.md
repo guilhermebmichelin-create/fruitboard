@@ -100,17 +100,17 @@ a fixture substitute.
    `ARR-TEMPO-REFUSAL` and `ARR-METER-REFUSAL` in the preregistration and
    owner checklist. Renamed in the fixture plan so every gate uses one slot
    name.
-5. **FL 21 expectation file hash discrepancy remains an owner-review item.**
-   The committed `fixtures/parser-corpus/fl21-3914-expectations.json` is
-   7,188 bytes with SHA-256
+5. **FL 21 expectation file hash discrepancy — resolved 2026-12-26.** Gui
+   confirmed the committed `fixtures/parser-corpus/fl21-3914-expectations.json`
+   is the approved exact artifact: 7,188 bytes with SHA-256
    `5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010`, as
    pinned by `crates/flp-parser/tests/corpus.rs` and
-   `tests/repository-privacy.test.mjs`. The manifest, `FIXTURE_APPROVAL.md`
-   and the FL 21 verification record list 7,219 bytes with SHA-256
-   `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`.
-   This audit does not edit the approval packet or expectation bytes; Gui
-   should confirm which historical approval record needs correction before
-   that discrepancy is closed.
+   `tests/repository-privacy.test.mjs`. This PR corrects the stale approval and
+   verification prose; the JSON bytes stay unchanged. The approved set remains
+   the five fields `savedVersion`, `baseTempoBpm`, `channelCount`, stored
+   `channelNames` and stored raw `sampleReferences`. The three profile-external
+   entries `projectCreatedLocal`, `flStudioTimeSpentMs` and `pluginReferences`
+   are `unsupported` (`FIELD_NOT_IN_PROFILE`).
 6. **No parser/profile implementation drift was hidden by this audit.** The
    merged preregistrations correctly describe `26.2.2.5885` as future
    preregistered profiles; current parser and default native validation stay

@@ -51,8 +51,8 @@ The owner approved the exact sanitized derivative
 [`FIX-FL21-3914.flp`](FIX-FL21-3914.flp) (1,693 bytes, SHA-256
 `900bfdd3642073d657bd29e1f423ce0276f89e0419c0d8099c8f315a1c0b816b`) and its
 frozen expectations
-[`fl21-3914-expectations.json`](fl21-3914-expectations.json) (7,219 bytes,
-SHA-256 `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`)
+[`fl21-3914-expectations.json`](fl21-3914-expectations.json) (7,188 bytes,
+SHA-256 `5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010`)
 at 2026-12-19 15:05 BRT, following PR #633 and the recorded decisions in
 [`owner-decisions-20261219.md`](../../docs/review/owner-decisions-20261219.md).
 The exact public approval packet is [`FIXTURE_APPROVAL.md`](FIXTURE_APPROVAL.md).
@@ -968,9 +968,10 @@ Independent frozen expectations (existing files unchanged; FL 21 file added
 
 - `fl21-3914-expectations.json` (committed file and parser/privacy tests:
   7,188 bytes, `5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010`;
-  older approval/verification prose lists 7,219 bytes,
-  `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`; see the
-  2026-12-21 readiness audit for the owner-review discrepancy).
+  Gui reconfirmed these exact bytes on 2026-12-26. The three profile-external
+  entries `projectCreatedLocal`, `flStudioTimeSpentMs` and `pluginReferences`
+  remain `unsupported` (`FIELD_NOT_IN_PROFILE`); the approved FL21 field set
+  remains five fields.)
 - `pattern-note-expectations.json` (2,934 bytes,
   `6a7b161bc9d2d6240887a1ae04d5e0978bb4f9fcf072aa41e803a46b6f9a6295`).
 - `fl2025-multisampler-expectations.json` (3,546 bytes,
