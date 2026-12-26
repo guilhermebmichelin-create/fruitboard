@@ -7,6 +7,7 @@ pub(crate) const CAPTURE_DATA_DIR_ENV: &str = "FRUITBOARD_CAPTURE_DATA_DIR";
 
 const ABSOLUTE_PATH_ERROR: &str = "FRUITBOARD_CAPTURE_DATA_DIR must be an absolute path";
 const TEMP_CONTAINMENT_ERROR: &str = "FRUITBOARD_CAPTURE_DATA_DIR must resolve to an existing directory strictly inside the OS temporary directory";
+const CAPTURE_LOG_DIRECTORY_ERROR: &str = "capture log directory contains an unsafe path or file";
 
 pub(crate) fn resolve_app_data_directory(
     platform_data_directory: PathBuf,
@@ -63,6 +64,115 @@ fn is_strictly_inside(root: &Path, candidate: &Path) -> bool {
     candidate
         .strip_prefix(root)
         .is_ok_and(|relative| !relative.as_os_str().is_empty())
+}
+
+pub(crate) fn validate_capture_log_directory(data_directory: &Path) -> io::Result<PathBuf> {
+    let canonical_temp_directory =
+        fs::canonicalize(std::env::temp_dir()).map_err(|_| capture_log_directory_error())?;
+    let canonical_data_directory =
+        fs::canonicalize(data_directory).map_err(|_| capture_log_directory_error())?;
+    if !canonical_temp_directory.is_dir()
+        || !canonical_data_directory.is_dir()
+        || !is_strictly_inside(&canonical_temp_directory, &canonical_data_directory)
+    {
+        return Err(capture_log_directory_error());
+    }
+
+    let log_directory = canonical_data_directory.join("logs");
+    let log_metadata = match fs::symlink_metadata(&log_directory) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(log_directory),
+        Err(_) => return Err(capture_log_directory_error()),
+    };
+    let canonical_log_directory =
+        fs::canonicalize(&log_directory).map_err(|_| capture_log_directory_error())?;
+    if !log_metadata.is_dir()
+        || is_reparse_point(&log_metadata)
+        || !is_strictly_inside(&canonical_data_directory, &canonical_log_directory)
+        || !is_strictly_inside(&canonical_temp_directory, &canonical_log_directory)
+    {
+        return Err(capture_log_directory_error());
+    }
+
+    for entry in
+        fs::read_dir(&canonical_log_directory).map_err(|_| capture_log_directory_error())?
+    {
+        let entry = entry.map_err(|_| capture_log_directory_error())?;
+        let path = entry.path();
+        let metadata = fs::symlink_metadata(&path).map_err(|_| capture_log_directory_error())?;
+        let canonical_file = fs::canonicalize(&path).map_err(|_| capture_log_directory_error())?;
+        let has_single_hard_link =
+            has_single_hard_link(&path, &metadata).map_err(|_| capture_log_directory_error())?;
+        if !metadata.is_file()
+            || is_reparse_point(&metadata)
+            || !has_single_hard_link
+            || !canonical_file.is_file()
+            || !is_strictly_inside(&canonical_log_directory, &canonical_file)
+            || !is_strictly_inside(&canonical_data_directory, &canonical_file)
+            || !is_strictly_inside(&canonical_temp_directory, &canonical_file)
+        {
+            return Err(capture_log_directory_error());
+        }
+    }
+
+    Ok(canonical_log_directory)
+}
+
+fn capture_log_directory_error() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, CAPTURE_LOG_DIRECTORY_ERROR)
+}
+
+fn is_reparse_point(metadata: &fs::Metadata) -> bool {
+    if metadata.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        return metadata.file_attributes() & 0x0400 != 0;
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+#[cfg(windows)]
+fn has_single_hard_link(path: &Path, _metadata: &fs::Metadata) -> io::Result<bool> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, GetFileInformationByHandle,
+    };
+
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    // SAFETY: This POD result is initialized by the OS while `file` owns the
+    // live handle. The call only reads handle metadata.
+    let mut information: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut information) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(
+        information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)
+            == 0
+            && information.nNumberOfLinks == 1,
+    )
+}
+
+#[cfg(unix)]
+fn has_single_hard_link(_path: &Path, metadata: &fs::Metadata) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(metadata.nlink() == 1)
+}
+
+#[cfg(not(any(windows, unix)))]
+fn has_single_hard_link(_path: &Path, _metadata: &fs::Metadata) -> io::Result<bool> {
+    Ok(false)
 }
 
 #[cfg(test)]
@@ -173,6 +283,20 @@ mod tests {
     }
 
     #[test]
+    fn capture_log_preflight_keeps_a_missing_logs_directory_uncreated() {
+        let temp_root = TestDirectory::under_temp("logs-missing-root");
+        let data_directory = temp_root.path().join("FruitboardData");
+        fs::create_dir(&data_directory).expect("capture data directory should be created");
+        let expected_log_directory = fs::canonicalize(&data_directory).unwrap().join("logs");
+
+        let log_directory = validate_capture_log_directory(&data_directory)
+            .expect("missing logs directory should validate as a contained child");
+
+        assert_eq!(log_directory, expected_log_directory);
+        assert!(!log_directory.exists());
+    }
+
+    #[test]
     fn capture_data_directory_rejects_the_temp_root_itself() {
         let temp_root = fs::canonicalize(std::env::temp_dir()).unwrap();
 
@@ -248,23 +372,10 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn capture_data_directory_rejects_a_junction_escape() {
-        use std::process::Command;
-
         let temp_root = TestDirectory::under_temp("junction-root");
         let outside = TestDirectory::outside_temp("junction-outside");
         let escaping_junction = temp_root.path().join("EscapingData");
-        let output = Command::new("cmd.exe")
-            .args(["/D", "/C", "mklink", "/J"])
-            .arg(&escaping_junction)
-            .arg(outside.path())
-            .output()
-            .expect("Windows command processor should create the directory junction");
-        assert!(
-            output.status.success(),
-            "mklink /J failed: {}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
+        create_directory_junction(outside.path(), &escaping_junction);
 
         let error = resolve_app_data_directory(
             PathBuf::from("unused-platform-default"),
@@ -279,6 +390,88 @@ mod tests {
                 .expect("outside junction target should still be readable")
                 .next()
                 .is_none()
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn capture_logs_junction_escape_is_rejected_without_touching_outside_files() {
+        let temp_root = TestDirectory::under_temp("logs-junction-root");
+        let data_directory = temp_root.path().join("FruitboardData");
+        fs::create_dir(&data_directory).expect("capture data directory should be created");
+        let outside = TestDirectory::outside_temp("logs-junction-outside");
+        let sentinel = outside.path().join("sentinel.log");
+        let sentinel_contents = b"keep outside log data unchanged\n";
+        fs::write(&sentinel, sentinel_contents).expect("outside sentinel should be written");
+        let sentinel_modified = fs::metadata(&sentinel)
+            .expect("outside sentinel metadata should be available")
+            .modified()
+            .expect("outside sentinel timestamp should be available");
+        let log_junction = data_directory.join("logs");
+        create_directory_junction(outside.path(), &log_junction);
+
+        let error = validate_capture_log_directory(&data_directory)
+            .expect_err("logs junction escaping temp should be rejected");
+
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(error.to_string(), CAPTURE_LOG_DIRECTORY_ERROR);
+        assert_eq!(fs::read(&sentinel).unwrap(), sentinel_contents);
+        assert_eq!(
+            fs::metadata(&sentinel).unwrap().modified().unwrap(),
+            sentinel_modified
+        );
+        let outside_entries: Vec<_> = fs::read_dir(outside.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(outside_entries, vec![sentinel.file_name().unwrap()]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn capture_logs_reject_a_hardlinked_log_before_any_writes() {
+        let temp_root = TestDirectory::under_temp("logs-hardlink-root");
+        let data_directory = temp_root.path().join("FruitboardData");
+        let log_directory = data_directory.join("logs");
+        fs::create_dir_all(&log_directory).expect("capture log directory should be created");
+        let outside = TestDirectory::outside_temp("logs-hardlink-outside");
+        let outside_log = outside.path().join("outside.log");
+        let log_contents = b"outside hardlinked log must not change\n";
+        fs::write(&outside_log, log_contents).expect("outside log should be written");
+        let outside_modified = fs::metadata(&outside_log)
+            .expect("outside log metadata should be available")
+            .modified()
+            .expect("outside log timestamp should be available");
+        fs::hard_link(&outside_log, log_directory.join("fruitboard.log"))
+            .expect("hardlinked active log should be created");
+
+        let error = validate_capture_log_directory(&data_directory)
+            .expect_err("hardlinked active log should be rejected");
+
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(error.to_string(), CAPTURE_LOG_DIRECTORY_ERROR);
+        assert_eq!(fs::read(&outside_log).unwrap(), log_contents);
+        assert_eq!(
+            fs::metadata(&outside_log).unwrap().modified().unwrap(),
+            outside_modified
+        );
+    }
+
+    #[cfg(windows)]
+    fn create_directory_junction(target: &Path, junction: &Path) {
+        use std::process::Command;
+
+        let output = Command::new("cmd.exe")
+            .args(["/D", "/C", "mklink", "/J"])
+            .arg(junction)
+            .arg(target)
+            .output()
+            .expect("Windows command processor should create the directory junction");
+        assert!(
+            output.status.success(),
+            "mklink /J failed: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
         );
     }
 

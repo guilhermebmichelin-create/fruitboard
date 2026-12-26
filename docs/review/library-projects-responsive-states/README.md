@@ -109,7 +109,16 @@ symlinks and Windows junctions before containment is checked. Empty, relative,
 missing, temp-root, and outside-temp paths fail before `NativeFoundation` or
 `Database::open` starts; the resolved canonical path is passed to the database.
 When unset, the app keeps using Tauri's normal `app_local_data_dir()` path. The
-capture script launches
+Before creating the log sink, startup validates the planned `logs` child. If it
+already exists, it must be a normal directory canonicalized strictly inside
+the canonical app data directory; existing entries must be regular, single-link
+files contained there. Symlinks, junctions, other reparse points, and hardlinked
+log files fail startup before logging or database initialization. If `logs` is
+absent, preflight leaves it absent for the logger to create after validation.
+The storage layer separately checks its `storage` directory, database, lock,
+SQLite sidecars, and backup paths before creating or opening them.
+
+The capture script launches
 `target/release/fruitboard-desktop.exe` (override with `FRUITBOARD_EXECUTABLE`)
 with a fresh temporary `FRUITBOARD_CAPTURE_DATA_DIR`, `LOCALAPPDATA`,
 `APPDATA`, and WebView2 folders plus a loopback debug port. Before writing

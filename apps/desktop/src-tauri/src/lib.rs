@@ -8,7 +8,9 @@ pub mod foundation;
 #[cfg(feature = "packaging-smoke")]
 use foundation::packaging_smoke::{SmokeConfiguration, SmokeMode};
 
-use data_directory::{CAPTURE_DATA_DIR_ENV, resolve_app_data_directory};
+use data_directory::{
+    CAPTURE_DATA_DIR_ENV, resolve_app_data_directory, validate_capture_log_directory,
+};
 use foundation::activity::{TimelineResponse, TimelineService, handle_get_project_timeline};
 use foundation::board::{
     BoardProjectResponse, BoardResponse, BoardService, BoardStagesResponse, ProjectArchiveResponse,
@@ -1516,7 +1518,7 @@ pub fn run() -> tauri::Result<()> {
             let data_directory =
                 resolve_app_data_directory(platform_data_directory, capture_data_directory)?;
             let log_directory = if capture_isolated {
-                Some(data_directory.join("logs"))
+                Some(validate_capture_log_directory(&data_directory)?)
             } else {
                 app.path().app_log_dir().ok()
             };
