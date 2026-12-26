@@ -163,6 +163,9 @@ impl MatchCandidate {
         if !valid_opaque_id(exported_audio_id) || !valid_opaque_id(root_key) {
             return Err(MatchInputError::InvalidIdentifier);
         }
+        if modified_at_ns < 0 {
+            return Err(MatchInputError::InvalidDisplayText);
+        }
         validate_display_filename(display_filename)
             .map_err(|_| MatchInputError::InvalidFilename)?;
         if !text::valid_candidate_display_text(display_filename) {
@@ -293,6 +296,54 @@ impl MatchEvidenceCode {
             Self::AmbiguousProjectForCandidate => "ambiguous_project_for_candidate",
         }
     }
+
+    fn deterministic_weight(self, weight: i32) -> bool {
+        match self {
+            Self::NormalizedStemExact => weight == 50,
+            Self::NormalizedStemExactWithExportSuffix => weight == 42,
+            Self::NormalizedStemTokenOverlap => (16..=30).contains(&weight),
+            Self::ExportVersionSuffix => weight == 8,
+            Self::SameFolder => weight == 20,
+            Self::NestedExportFolder => weight == 15,
+            Self::NearbyFolder => weight == 5 || weight == 10,
+            Self::DistantFolder => weight == -5,
+            Self::DifferentRoot => weight == 0,
+            Self::ModifiedAfterProject => weight == 5,
+            Self::ModifiedBeforeProject => weight == -5,
+            Self::TinyFile => weight == -5,
+            Self::StemOrSampleLikeNameUnreviewed => weight == -10,
+            Self::AmbiguousHardlinkUnreviewed => weight == -5,
+            Self::AmbiguousCandidateForProject => weight == -10,
+            Self::AmbiguousProjectForCandidate => weight == -10,
+        }
+    }
+
+    fn is_stem_evidence(self) -> bool {
+        matches!(
+            self,
+            Self::NormalizedStemExact
+                | Self::NormalizedStemExactWithExportSuffix
+                | Self::NormalizedStemTokenOverlap
+        )
+    }
+
+    fn is_folder_relation(self) -> bool {
+        matches!(
+            self,
+            Self::SameFolder
+                | Self::NestedExportFolder
+                | Self::NearbyFolder
+                | Self::DistantFolder
+                | Self::DifferentRoot
+        )
+    }
+
+    fn is_modification_order(self) -> bool {
+        matches!(
+            self,
+            Self::ModifiedAfterProject | Self::ModifiedBeforeProject
+        )
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -373,10 +424,47 @@ impl MatchEvidence {
             && text::valid_evidence_text(&self.project_label)
             && !self.clauses.is_empty()
             && self.clauses.len() <= MAX_EVIDENCE_CLAUSES
-            && self
-                .clauses
-                .iter()
-                .all(|clause| clause.weight >= -100 && clause.weight <= 100)
+            && self.valid_clause_semantics()
+    }
+
+    fn valid_clause_semantics(&self) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut stem_evidence = 0usize;
+        let mut folder_relation = 0usize;
+        let mut modification_order = 0usize;
+        for clause in &self.clauses {
+            if !clause.code.deterministic_weight(clause.weight) || !seen.insert(clause.code) {
+                return false;
+            }
+            if clause.code.is_stem_evidence() {
+                stem_evidence += 1;
+            }
+            if clause.code.is_folder_relation() {
+                folder_relation += 1;
+            }
+            if clause.code.is_modification_order() {
+                modification_order += 1;
+            }
+        }
+        let sample_like = self.name_classification
+            == MatchNameClassification::StemOrSampleLikeNameHeuristicUnreviewed;
+        let multiple_candidates = matches!(
+            self.ambiguity,
+            MatchAmbiguity::MultipleCandidates | MatchAmbiguity::Both
+        );
+        let multiple_projects = matches!(
+            self.ambiguity,
+            MatchAmbiguity::MultipleProjects | MatchAmbiguity::Both
+        );
+        stem_evidence == 1
+            && folder_relation == 1
+            && modification_order == 1
+            && seen.contains(&MatchEvidenceCode::StemOrSampleLikeNameUnreviewed) == sample_like
+            && seen.contains(&MatchEvidenceCode::AmbiguousCandidateForProject)
+                == multiple_candidates
+            && seen.contains(&MatchEvidenceCode::AmbiguousProjectForCandidate) == multiple_projects
+            && (!seen.contains(&MatchEvidenceCode::NormalizedStemExactWithExportSuffix)
+                || seen.contains(&MatchEvidenceCode::ExportVersionSuffix))
     }
 }
 
