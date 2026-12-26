@@ -11,8 +11,12 @@ decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-26** against `origin/main` at
+`11597d8efc7da6e43515490f6aaf088fb97393a2` (PR #811, compact navigation visibility while scrolling).
+Previous stamp: **2026-12-26** against `origin/main` at
 `58f5a25907a005968794a4989c5707e07a8f2802` (PR #805, export-matcher persisted-evidence validation).
-Previous stamp: **2026-12-25** against `origin/main` at
+At that stamp, the note recorded PRs #654, #656, #658, #660, #662-#799,
+and #801-#806 since the 3b3e5923 stamp; no phase label changed.
+Earlier stamp: **2026-12-25** against `origin/main` at
 `743d8bbc08b1f3cc7065c9fe83231b7ec9b1c542` (PR #783, storage WouldBlock retryable busy).
 At that stamp, the note recorded PRs #654, #656, #658, #660, #662-#799,
 plus #801 and #802 since the 3b3e5923 stamp; no phase label changed.
@@ -41,7 +45,7 @@ pending.
 Earlier stamp: **2026-12-18** against `origin/main` at
 `887b2c65dd939e5e65b59872a04036a89ec447e4` (PR #599).
 Current re-verification: since the 3b3e5923 stamp, origin/main includes
-148 additional merges: PRs #654, #656, #658, #660, #662-#799, #801-#806
+these merges: PRs #654, #656, #658, #660, #662-#799, #800-#811
 (excluding this PR, #661). PR #654 (codeql-action dependency
 group), PR #656 (typescript-eslint 8.75.0 to 8.76.0) and PR #658
 (corepack 0.36.0 to 0.37.0) are dependency/toolchain bumps with no
@@ -57,9 +61,13 @@ PR #804 (`6f5f90cc`) drops unsafe Event-201 generator/plugin class labels per
 item, with regression coverage; no fixture approval or profile promotion.
 PR #805 (`58f5a259`) hardens persisted export-matcher evidence and rejects
 negative candidate timestamps. PR #806 (`75028469`) updates the Windows
-Foundation CI timeout and Cargo-cache restore-key fallback. These four merges
-record no phase checkpoint or owner acceptance; a merge alone is not owner
-acceptance.
+Foundation CI timeout and Cargo-cache restore-key fallback. PR #800
+redesigns the workspace visuals and motion; PRs #807 and #808 document the
+owner-decided built-in Finalized-stage behavior; PR #809 centralizes parser
+display-text safety while retaining the surface-specific U+2065 policy;
+PR #810 allows valid pre-Unix file timestamps; and PR #811 keeps compact
+navigation visible while page content scrolls. These six merges record no
+new phase checkpoint acceptance; the phase-status table stays unchanged.
 Other merges in that span are a hardening and test wave (fail-closed
 validation and boundary coverage across parser, storage, scanner,
 watcher, enumeration, plugin-inventory, sample-presence, media, and
@@ -71,13 +79,11 @@ decision: the committed `fl21-3914-expectations.json` is 7,188 bytes
 while the approval packet and older verification prose list 7,219
 bytes (SHA-256 `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297`); #665
 records it as an owner-review item, and it changes no label here.
-None of those 148 merges changes any phase label; all 15 phase status labels
+None of those merges changes any phase label; all 15 phase status labels
 remain unchanged. Live issue-state verification on 2026-12-26 found
-issues #40, #324, #366 and #503 closed as done, while issues #259, #306
-and #399 remain open. Issue #399 remains
-reopened; its 2026-12-14 comment records reopening after PR #461
-accidentally closed it before the prior stamps. A merge alone is not
-owner acceptance.
+issues #40, #324, #366 and #503 in their completed state, while #259, #306
+and #399 remain open. The 2026-12-14 owner comment records a status
+correction for #399 after PR #461. A merge alone is not owner acceptance.
 Earlier baselines: `6aebb3a3b28875a0ec825aec88136d1620e02d0c` (#597),
 `7750d33219c99b912e9429e963b25ce1b4619355` (#596),
 `7b2ed0d870d1cf9d7c6cbd25c27361340513bbc9` (#595),
