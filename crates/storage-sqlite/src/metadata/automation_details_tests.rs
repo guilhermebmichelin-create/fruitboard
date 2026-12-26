@@ -152,6 +152,51 @@ fn schema3_stored_payload_requires_clip_label_and_schema2_target_stays_read_only
 }
 
 #[test]
+fn normalized_path_change_rejects_in_flight_metadata_publication() {
+    let directory = TestDirectory::new();
+    let (mut database, in_flight_input) = super::tests::setup(&directory, MIGRATIONS.len());
+    let initial_revision: i64 = database
+        .connection
+        .query_row(
+            "SELECT metadata_revision FROM file_location WHERE id = 'location'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+
+    database
+        .connection
+        .execute(
+            "UPDATE file_location SET normalized_path = 'v1:i:renamed.flp' WHERE id = 'location'",
+            [],
+        )
+        .unwrap();
+    let renamed_revision: i64 = database
+        .connection
+        .query_row(
+            "SELECT metadata_revision FROM file_location WHERE id = 'location'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(renamed_revision, initial_revision + 1);
+
+    let result = database.publish_metadata_snapshot(
+        &in_flight_input,
+        &super::tests::capabilities(),
+        ProtocolReply::Result(super::tests::raw_reply()),
+        101,
+    );
+    assert!(matches!(result, Err(StorageError::Conflict)));
+    assert!(
+        database
+            .current_metadata_snapshot_id("project")
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
 fn source_rename_hides_current_clip_label_until_recomputed() {
     let directory = TestDirectory::new();
     let (mut database, input) = super::tests::setup(&directory, MIGRATIONS.len());

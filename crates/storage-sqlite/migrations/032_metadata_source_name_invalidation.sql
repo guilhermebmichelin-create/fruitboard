@@ -34,6 +34,14 @@ WHEN OLD.project_file_id IS NOT NEW.project_file_id
     OR OLD.identity_file_id IS NOT NEW.identity_file_id
     OR OLD.presence IS NOT NEW.presence
 BEGIN
+    -- Migration 010 did not fence normalized_path changes. Advance the
+    -- location revision so an analysis captured before a rename cannot publish
+    -- its old label after this path-only update.
+    UPDATE file_location
+    SET metadata_revision = metadata_revision + 1
+    WHERE id = NEW.id
+      AND OLD.normalized_path IS NOT NEW.normalized_path;
+
     UPDATE project_file
     SET current_metadata_snapshot_id = NULL
     WHERE current_metadata_snapshot_id IN (

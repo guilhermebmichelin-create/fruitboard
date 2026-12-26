@@ -257,7 +257,14 @@ fn no_corpus_file_claims_a_placement_count() {
 }
 
 fn stored(value: Value) -> Result<SavedAutomationDetails, ValidationError> {
-    validate_stored_automation_details(Some(&value), "26.1.0.5530", 2)
+    stored_with_channel_count(value, 2)
+}
+
+fn stored_with_channel_count(
+    value: Value,
+    channel_count: u16,
+) -> Result<SavedAutomationDetails, ValidationError> {
+    validate_stored_automation_details(Some(&value), "26.1.0.5530", channel_count)
 }
 
 #[test]
@@ -275,10 +282,19 @@ fn schema3_native_validation_accepts_only_the_exact_clip_label_shape() {
     );
     assert_eq!(items[1].point_count(), 4);
 
-    // clipIndex identifies automation clips, not channel rows. A project can
-    // contain more automation clips than channels, and malformed-item gaps
-    // retain their source indices.
-    assert!(stored(extracted(vec![detail(0, PLAIN, 3), detail(7, SECOND, 4)])).is_ok());
+    // Malformed items can leave gaps in the source indices, but every source
+    // index must still refer to a possible channel in the saved project.
+    assert!(
+        stored_with_channel_count(
+            extracted(vec![detail(0, PLAIN, 3), detail(2, SECOND, 4)]),
+            3,
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        stored(extracted(vec![detail(0, PLAIN, 3), detail(7, SECOND, 4)])),
+        Err(ValidationError::InvalidReply)
+    );
 
     let reject = |mut value: Value, mutate: &str| {
         match mutate {

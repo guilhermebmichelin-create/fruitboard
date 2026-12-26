@@ -121,7 +121,7 @@ pub(super) fn validate(
             ],
         )?;
         let clip_index = item["clipIndex"].as_u64().ok_or(invalid)?;
-        if clip_index >= crate::MAX_EVENTS as u64
+        if clip_index >= u64::from(channel_count)
             || previous_clip_index.is_some_and(|previous| clip_index <= previous)
             || (schema_version == 2 && clip_index != index as u64)
         {
