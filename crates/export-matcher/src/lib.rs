@@ -163,9 +163,6 @@ impl MatchCandidate {
         if !valid_opaque_id(exported_audio_id) || !valid_opaque_id(root_key) {
             return Err(MatchInputError::InvalidIdentifier);
         }
-        if modified_at_ns < 0 {
-            return Err(MatchInputError::InvalidDisplayText);
-        }
         validate_display_filename(display_filename)
             .map_err(|_| MatchInputError::InvalidFilename)?;
         if !text::valid_candidate_display_text(display_filename) {
@@ -226,9 +223,6 @@ impl MatchProject {
     ) -> Result<Self, MatchInputError> {
         if !valid_opaque_id(project_file_id) || !valid_opaque_id(root_key) {
             return Err(MatchInputError::InvalidIdentifier);
-        }
-        if modified_at_ms < 0 {
-            return Err(MatchInputError::InvalidDisplayText);
         }
         if !validate_project_display_text(display_filename) {
             return Err(MatchInputError::InvalidDisplayText);

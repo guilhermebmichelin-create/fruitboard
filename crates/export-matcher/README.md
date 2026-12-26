@@ -47,8 +47,8 @@ Evidence is versioned (`evidenceVersion: 1`) and carries the rule/algorithm
 version, fixed clause codes with deterministic weights, bounded truncated
 display labels, ambiguity classification, and the unreviewed heuristic
 classification. Persisted evidence validation rejects duplicate or missing
-required clause families, weight drift, classification or ambiguity mismatches,
-and negative candidate observation timestamps. All text is stored and exposed
+required clause families, weight drift, and classification or ambiguity
+mismatches. Negative candidate and project timestamps are valid. All text is
 as bounded text only; it is never HTML or URL construction input. The later
 confirmation/override slice presents suggestions as "likely" with evidence and
 rule version, never as fact.
