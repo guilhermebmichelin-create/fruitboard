@@ -89,8 +89,12 @@ needed. It writes screenshots and `evidence.json` beside this README.
 ### Regenerate built-app runtime evidence
 
 After building the desktop application, run the committed native capture
-script. It records the executable path, SHA-256, timestamp, isolation details,
-built-app URL, and viewport evidence:
+script. It requires the standard `scan-console` build capability. The script
+creates five deterministic `.flp`-named fixtures under its temporary profile,
+registers their root through the native command API, runs an authoritative
+scan, and checks that the committed Library page contains all five files. It
+records the source commit SHA, executable SHA-256, fixture names/sizes/hashes,
+committed Library rows, scan counts, and viewport evidence.
 
 ```powershell
 pnpm.cmd build
@@ -98,14 +102,21 @@ node docs/review/library-projects-responsive-states/capture-native.mjs
 ```
 
 The script launches `target/release/fruitboard-desktop.exe` (override with
-`FRUITBOARD_EXECUTABLE`) with an isolated temporary `LOCALAPPDATA`, `APPDATA`,
-and WebView2 profile plus a loopback debug port. It opens
-`http://tauri.localhost/#/library` at `1280 × 800` and `390 × 844`, verifies
-the native feature-disabled offline state (`data-library-state="disabled"`),
-checks that no fake-adapter badge or review harness rendered, checks document
-and inner `.main-content` overflow, and writes
-`runtime-built-library-disabled-{wide,narrow}.png` plus
+`FRUITBOARD_EXECUTABLE`) with isolated temporary `LOCALAPPDATA`, `APPDATA`, and
+WebView2 folders plus a loopback debug port. It captures the dark populated
+native Library at 1280 x 800 and 400 x 844, verifies
+`data-library-state="populated"`, the seeded file names, dark color scheme, no
+fake-adapter badge or review harness, and no horizontal overflow. The capture
+replaces the temporary root path in rendered text with
+`[temporary capture root]` before saving evidence, and attempts to remove the
+temporary profile after the app exits. WebView2 may briefly retain profile
+locks. It writes
+`runtime-built-library-populated-{wide,narrow}.png` plus
 `runtime-built-evidence.json`.
+
+This recipe-only change does not run a desktop build or capture. The currently
+committed `runtime-built-library-disabled-*` images and evidence remain the
+previous feature-disabled baseline until the native capture is regenerated.
 
 ## Checks
 
