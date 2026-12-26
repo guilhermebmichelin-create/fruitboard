@@ -281,14 +281,14 @@ fn all_named(value: &str) -> Vec<Event> {
 }
 #[test]
 fn one_unsafe_insert_label_only_hides_that_item() {
-    let offending_index = 5;
-    for value in [
-        "Line\nBreak",
-        "R\u{202e}eplace",
-        "Left\u{2066}Right",
-        "Soft\u{00ad}Hyphen",
-        "Zero\u{200d}Width",
-        "Tag\u{e0041}Label",
+    for (offending_index, value) in [
+        (5, "Line\nBreak"),
+        (5, "R\u{202e}eplace"),
+        (5, "Left\u{2066}Right"),
+        (5, "Soft\u{00ad}Hyphen"),
+        (5, "Zero\u{200d}Width"),
+        (5, "Tag\u{e0041}Label"),
+        (0, "Invisible\u{2065}Plus"),
     ] {
         let mut bad = all_named("Lead Synth");
         let mut labels = bad.iter_mut().filter(|(id, _)| *id == 204);

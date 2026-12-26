@@ -278,6 +278,26 @@ fn unsafe_generator_class_drops_only_that_channel_and_reference() {
 }
 
 #[test]
+fn u2065_is_allowed_in_generator_and_plugin_class_names() {
+    let class_name = "Fleur\u{2065}Synth";
+    let class = generator_event(class_name);
+    let channels = [channel(7, &[2], &[&class], None)];
+    let parsed = parse_bytes(&stream("26.1.0.5530", &channels, &[]));
+
+    assert_eq!(parsed["outcome"], "complete");
+    assert_eq!(parsed["channelGeneratorNames"]["status"], "extracted");
+    assert_eq!(
+        parsed["channelGeneratorNames"]["value"],
+        json!([class_name])
+    );
+    assert_eq!(parsed["pluginReferences"]["status"], "extracted");
+    assert_eq!(
+        parsed["pluginReferences"]["value"][0]["className"],
+        json!({"status":"extracted","value":class_name})
+    );
+}
+
+#[test]
 fn older_saved_builds_stay_unverified_for_generator_names() {
     let sampler_class = generator_event("");
     let osc_class = generator_event("3x Osc");

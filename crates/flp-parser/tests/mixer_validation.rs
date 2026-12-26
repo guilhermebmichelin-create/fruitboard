@@ -302,6 +302,7 @@ fn stored_mixer_insert_names_reject_unsafe_display_control_text() {
         "Soft\u{00ad}Hyphen",
         "Tag\u{e0041}Label",
         "Control\u{0001}Label",
+        "Invisible\u{2065}Plus",
     ] {
         let mut bad = raw.clone();
         bad["mixerInsertNames"]["items"][1]["name"]["value"] = json!(value);

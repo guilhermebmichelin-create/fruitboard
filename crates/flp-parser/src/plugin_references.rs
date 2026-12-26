@@ -1,4 +1,5 @@
 //! Inert top-level saved plugin references. No plugin state or path is retained.
+use crate::display_text::{U2065Policy, is_unsafe_display_text};
 use crate::{field, le_u32, utf16_text};
 use serde_json::{Value, json};
 
@@ -33,7 +34,9 @@ impl PluginReferences {
         self.boundary()?;
         let absent = || field("unavailable", Value::Null, Some("PLUGIN_NAME_NOT_STORED"));
         let (class, name, sampler_channel) = match utf16_text(data) {
-            Ok(class) if !class.is_empty() && !class.chars().any(unsafe_display_character) => {
+            Ok(class)
+                if !class.is_empty() && !is_unsafe_display_text(&class, U2065Policy::Allow) =>
+            {
                 let name = if class == "Fruity Wrapper" {
                     field("unsupported", Value::Null, Some("VST_METADATA_UNSUPPORTED"))
                 } else {
@@ -160,7 +163,7 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
             let value = std::str::from_utf8(&data[cursor..end]).map_err(|_| invalid)?;
             if value.contains('\0')
                 || value.encode_utf16().count() > 4095
-                || value.chars().any(unsafe_display_character)
+                || is_unsafe_display_text(value, U2065Policy::Allow)
             {
                 return Err(invalid);
             }
@@ -169,37 +172,6 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
         cursor = end;
     }
     Ok((name, vendor))
-}
-
-// Reject Unicode Cc (control) and Cf (format) characters, plus U+2028/U+2029
-// line and paragraph separators. The Cf ranges cover every assigned format
-// character in Unicode 17.0.
-fn unsafe_display_character(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{00ad}'
-                | '\u{0600}'..='\u{0605}'
-                | '\u{061c}'
-                | '\u{06dd}'
-                | '\u{070f}'
-                | '\u{0890}'..='\u{0891}'
-                | '\u{08e2}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{202e}'
-                | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-                | '\u{110bd}'
-                | '\u{110cd}'
-                | '\u{13430}'..='\u{1343f}'
-                | '\u{1bca0}'..='\u{1bca3}'
-                | '\u{1d173}'..='\u{1d17a}'
-                | '\u{e0001}'
-                | '\u{e0020}'..='\u{e007f}'
-        )
 }
 
 #[cfg(test)]
@@ -373,5 +345,18 @@ mod tests {
         assert_eq!(projection["value"][0]["name"]["value"], name);
         assert_eq!(projection["value"][0]["vendor"]["status"], "extracted");
         assert_eq!(projection["value"][0]["vendor"]["value"], vendor);
+    }
+
+    #[test]
+    fn wrapper_metadata_accepts_u2065_in_both_fields() {
+        for (id, field) in [(54, "name"), (56, "vendor")] {
+            let value = "Plugin\u{2065}Name";
+            let projection = wrapper_projection(&wrapper_text_record(id, value));
+            assert_eq!(
+                projection["value"][0][field]["status"], "extracted",
+                "U+2065 was rejected in {field}"
+            );
+            assert_eq!(projection["value"][0][field]["value"], value);
+        }
     }
 }
