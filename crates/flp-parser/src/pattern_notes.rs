@@ -45,10 +45,7 @@ impl<'a> PatternNotes<'a> {
                 // Genuine explicit-empty payload support remains unqualified.
                 json!({"status":"unsupported","reason":"PATTERN_NOTE_LAYOUT_UNVERIFIED"})
             } else {
-                if count <= crate::MAX_DETAILED_NOTES_PER_PATTERN
-                    && self.candidates <= crate::MAX_DETAILED_NOTES_TOTAL
-                    && !self.limit_exceeded
-                {
+                if !self.limit_exceeded {
                     self.payloads.insert(id, data);
                 }
                 json!({"status":"extracted","value":count})
@@ -133,7 +130,7 @@ impl<'a> PatternNotes<'a> {
             &self.summary(layout_qualified, ids),
             &self.payloads,
             channels,
-            self.limit_exceeded || self.candidates > crate::MAX_DETAILED_NOTES_TOTAL,
+            self.limit_exceeded,
         )
     }
     pub(crate) fn summary(&self, layout_qualified: bool, ids: &BTreeSet<u16>) -> Value {

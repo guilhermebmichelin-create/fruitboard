@@ -129,7 +129,7 @@ describe("saved note sequence decoder", () => {
         items: [
           {
             patternId: 1,
-            sequence: { status: "unsupported", reason: "limit_exceeded" },
+            sequence: { status: "unsupported", reason: "unknown" },
           },
         ],
       },
@@ -171,12 +171,15 @@ describe("saved note sequence decoder", () => {
     ])
       expect(() => decode(bad)).toThrow();
   });
-  it("enforces 512 per pattern and charges refused records against the 1024 total", () => {
+  it("accepts capped previews and more than 1024 records across patterns", () => {
     const boundary = sequenceDetails(512);
     expect(decode(boundary.patternNoteSequences, boundary)).toEqual(
       boundary.patternNoteSequences,
     );
     const over = sequenceDetails(513);
+    expect(decode(boundary.patternNoteSequences, over)).toEqual(
+      boundary.patternNoteSequences,
+    );
     expect(() => decode(over.patternNoteSequences, over)).toThrow();
     const refused = {
       ...over.patternNoteSequences,
@@ -210,12 +213,12 @@ describe("saved note sequence decoder", () => {
       ...refused,
       items: [1, 2, 3].map((patternId) => ({
         patternId,
-        sequence: { status: "unsupported", reason: "unqualified_record" },
+        sequence: boundary.patternNoteSequences.items[0]!.sequence,
       })),
     };
-    expect(() =>
+    expect(
       parseProjectNoteSequences(raw, "26.1.0.5530", patterns, counts, 2),
-    ).toThrow();
+    ).toEqual(raw);
   });
   it("rejects details on disabled/no-current replies and null present extensions", () => {
     for (const state of ["disabled", "no_current"])

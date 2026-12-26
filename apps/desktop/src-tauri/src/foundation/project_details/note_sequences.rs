@@ -7,8 +7,8 @@ use serde::Serialize;
 use serde_json::Value;
 use std::io::{self, Write};
 
-/// Mirrors the client's independent 128 KiB projected response bound.
-const MAX_PROJECTED_NOTE_SEQUENCE_BYTES: usize = 128 * 1024;
+/// Mirrors the client's independent 256 KiB projected response bound.
+const MAX_PROJECTED_NOTE_SEQUENCE_BYTES: usize = 256 * 1024;
 
 struct OutputBudget {
     written: usize,

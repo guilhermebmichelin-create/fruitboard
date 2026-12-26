@@ -160,13 +160,12 @@ export function parseProjectNoteSequences(
         return fail();
       chosen = { status: "unsupported", reason: noteCount.reason };
     } else {
-      // Refused candidates still charge the complete saved count.
-      total += noteCount.value;
-      if (total > 1024) return fail();
       if (sequence["status"] === "unsupported") {
         shape(sequence, ["status", "reason"]);
         const reason =
-          noteCount.value > 512 ? "limit_exceeded" : "unqualified_record";
+          sequence["reason"] === "limit_exceeded"
+            ? "limit_exceeded"
+            : "unqualified_record";
         if (sequence["reason"] !== reason) return fail();
         chosen = { status: "unsupported", reason };
       } else {
@@ -175,11 +174,13 @@ export function parseProjectNoteSequences(
         if (
           sequence["status"] !== "extracted" ||
           !Array.isArray(records) ||
-          records.length !== noteCount.value ||
+          records.length !== Math.min(noteCount.value, 512) ||
           records.length < 1 ||
           records.length > 512
         )
           return fail();
+        total += records.length;
+        if (total > 2048) return fail();
         const selectedRecords = records.map((note: unknown, ordinal) => {
           shape(note, [
             "ordinal",
@@ -227,7 +228,7 @@ export function parseProjectNoteSequences(
     items: selected,
   };
   // All selected sequence keys/reasons are ASCII and values are bounded integers.
-  if (JSON.stringify(result).length > 128 * 1024) return fail();
+  if (JSON.stringify(result).length > 256 * 1024) return fail();
   return result;
 }
 

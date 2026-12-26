@@ -55,6 +55,23 @@ describe("saved note sequence view", () => {
       ).violations,
     ).toEqual([]);
   });
+  it("labels a capped sequence with its full saved count", () => {
+    const details = sequenceDetails(512);
+    render(
+      <SavedNoteSequence
+        patternId={1}
+        channels={details.channels}
+        savedCount={513}
+        sequence={details.patternNoteSequences.items[0]!.sequence}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Only the first 512 of 513 saved records are available.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("showing 64 of 513 saved records.")).toBeTruthy();
+  });
   it("reveals all records in batches of 64 and retains keyboard focus", async () => {
     const details = sequenceDetails(130);
     const user = userEvent.setup();

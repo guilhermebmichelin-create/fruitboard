@@ -112,6 +112,11 @@ export function ProjectPatterns({
                 </div>
               </dl>
               <SavedNoteSequence
+                savedCount={
+                  noteCount?.status === "extracted"
+                    ? noteCount.value
+                    : undefined
+                }
                 patternId={pattern.patternId}
                 channels={channels}
                 sequence={

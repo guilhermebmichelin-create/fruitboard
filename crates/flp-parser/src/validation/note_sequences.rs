@@ -277,13 +277,9 @@ pub(super) fn validate(
                 NoteSequence::Unsupported(NoteSequenceReason::Counts(*reason))
             }
             NoteRecordCount::Extracted(number) => {
-                total = total
-                    .checked_add(*number as usize)
-                    .filter(|n| *n <= limits.total)
-                    .ok_or(ValidationError::LimitExceeded)?;
                 if item["status"] == "unsupported" {
                     shape(item, &["patternId", "status", "reason"])?;
-                    let reason = if *number as usize > limits.per_pattern {
+                    let reason = if item["reason"] == grammar::DETAIL_LIMIT {
                         NoteSequenceReason::LimitExceeded
                     } else {
                         NoteSequenceReason::RecordUnqualified
@@ -294,11 +290,15 @@ pub(super) fn validate(
                     NoteSequence::Unsupported(reason)
                 } else {
                     shape(item, &["patternId", "status", "records"])?;
-                    if item["status"] != "extracted" || *number as usize > limits.per_pattern {
+                    if item["status"] != "extracted" {
                         return Err(invalid);
                     }
                     let records = item["records"].as_array().ok_or(invalid)?;
-                    if records.len() != *number as usize {
+                    total += records.len();
+                    if total > limits.total {
+                        return Err(ValidationError::LimitExceeded);
+                    }
+                    if records.len() != (*number as usize).min(limits.per_pattern) {
                         return Err(invalid);
                     }
                     let records = records

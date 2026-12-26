@@ -166,8 +166,10 @@ fn write_response(writer: &mut impl Write, mut response: Value) -> io::Result<()
     let mut bytes = serde_json::to_vec(&response)?;
     if bytes.len() > MAX_RESPONSE_BYTES && response["result"].get("patternNoteSequences").is_some()
     {
-        response["result"]["patternNoteSequences"] = json!({"status":"unsupported",
-            "reason":"PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED","coverage":"stored-pattern-note-records"});
+        fruitboard_flp_parser::reduce_sequence_bytes(
+            &mut response["result"]["patternNoteSequences"],
+            bytes.len() - MAX_RESPONSE_BYTES,
+        );
         bytes = serde_json::to_vec(&response)?;
     }
     if bytes.len() > MAX_RESPONSE_BYTES {

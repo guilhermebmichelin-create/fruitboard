@@ -22,7 +22,7 @@ fn descriptor() -> Value {
             "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,
         "maxPatterns":1024,"maxPlaylistClips":1024,"maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
-        "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":1024,"maxNoteSequenceBytes":131072})
+        "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":2048,"maxNoteSequenceBytes":229376})
 }
 fn reply(bytes: &[u8]) -> Value {
     let mut raw = parse_bytes(bytes);
@@ -317,56 +317,79 @@ fn missing_malformed_duplicate_and_late_payloads_preserve_exact_count_states() {
 }
 
 #[test]
-fn detail_limits_are_complete_or_refused_and_do_not_reduce_count_limits() {
-    for count in [512, 513] {
-        let bytes = stream(&[(1, RECORD.repeat(count))], &[0]);
-        let raw = reply(&bytes);
-        assert_eq!(
-            raw["patternNoteCounts"]["value"][0]["noteCount"]["value"],
-            count
-        );
-        if count == 512 {
-            assert_eq!(
-                raw["patternNoteSequences"]["patterns"][0]["records"]
-                    .as_array()
-                    .unwrap()
-                    .len(),
-                count
-            );
-        } else {
-            assert_eq!(
-                raw["patternNoteSequences"]["patterns"][0]["reason"],
-                "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
-            );
-        }
-        assert!(validate(raw, descriptor(), &bytes).is_ok());
-    }
-    let bytes = stream(&[(1, RECORD.repeat(512)), (2, RECORD.repeat(512))], &[0]);
-    assert!(validate(reply(&bytes), descriptor(), &bytes).is_ok());
+fn detail_limits_preserve_neighbors_and_exact_saved_counts() {
     let bytes = stream(
         &[
-            (1, RECORD.repeat(512)),
-            (2, RECORD.repeat(512)),
-            (3, vec![0]),
+            (1, RECORD.repeat(448)),
+            (2, RECORD.repeat(448)),
+            (3, RECORD.repeat(448)),
+            (4, RECORD.repeat(330)),
+            (5, vec![0]),
         ],
         &[0],
     );
     let raw = reply(&bytes);
-    assert_eq!(
-        raw["patternNoteSequences"]["reason"],
-        "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
-    );
+    let items = &raw["patternNoteSequences"]["patterns"];
+    for (i, n) in [448, 448, 448, 330].into_iter().enumerate() {
+        assert_eq!(items[i]["records"].as_array().unwrap().len(), n);
+    }
+    assert_eq!(items[4]["status"], "unsupported");
     assert!(validate(raw, descriptor(), &bytes).is_ok());
-    let bytes = stream(
-        &(1..=1024)
-            .map(|id| (id, RECORD.to_vec()))
-            .collect::<Vec<_>>(),
-        &[0],
-    );
+
+    let bytes = stream(&[(1, RECORD.repeat(513)), (2, RECORD.repeat(34))], &[0]);
     let raw = reply(&bytes);
     assert_eq!(
-        raw["patternNoteSequences"]["reason"],
+        raw["patternNoteCounts"]["value"][0]["noteCount"]["value"],
+        513
+    );
+    assert_eq!(
+        raw["patternNoteSequences"]["patterns"][0]["records"]
+            .as_array()
+            .unwrap()
+            .len(),
+        512
+    );
+    assert_eq!(
+        raw["patternNoteSequences"]["patterns"][1]["records"]
+            .as_array()
+            .unwrap()
+            .len(),
+        34
+    );
+    assert!(validate(raw, descriptor(), &bytes).is_ok());
+}
+
+#[test]
+fn exhausted_budgets_refuse_only_affected_sequences() {
+    let bytes = stream(
+        &[
+            (1, RECORD.repeat(512)),
+            (2, RECORD.repeat(512)),
+            (3, RECORD.repeat(512)),
+            (4, RECORD.repeat(480)),
+            (5, RECORD.repeat(64)),
+            (6, RECORD.repeat(32)),
+        ],
+        &[0],
+    );
+    let mut raw = reply(&bytes);
+    let summary = &mut raw["patternNoteSequences"];
+    assert_eq!(
+        summary["patterns"][4]["reason"],
         "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
+    );
+    assert_eq!(
+        summary["patterns"][5]["records"].as_array().unwrap().len(),
+        32
+    );
+    fruitboard_flp_parser::reduce_sequence_bytes(summary, 1024);
+    assert_eq!(
+        summary["patterns"][0]["reason"],
+        "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
+    );
+    assert_eq!(
+        summary["patterns"][5]["records"].as_array().unwrap().len(),
+        32
     );
     assert!(validate(raw, descriptor(), &bytes).is_ok());
 }

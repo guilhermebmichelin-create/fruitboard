@@ -96,8 +96,8 @@ fn versioned_protocol_handles_multiple_requests_without_stderr() {
             .contains(&json!("patternNoteSequences"))
     );
     assert_eq!(responses[0]["result"]["maxDetailedNotesPerPattern"], 512);
-    assert_eq!(responses[0]["result"]["maxDetailedNotesTotal"], 1024);
-    assert_eq!(responses[0]["result"]["maxNoteSequenceBytes"], 131072);
+    assert_eq!(responses[0]["result"]["maxDetailedNotesTotal"], 2048);
+    assert_eq!(responses[0]["result"]["maxNoteSequenceBytes"], 229376);
     for field in ["mixerInsertCount", "mixerInsertNames"] {
         assert!(
             responses[0]["result"]["fields"]

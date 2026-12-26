@@ -52,10 +52,12 @@ function NoteRoll({
 
 export function SavedNoteSequence({
   patternId,
+  savedCount,
   sequence,
   channels,
   reason,
 }: {
+  readonly savedCount?: number | undefined;
   readonly patternId: number;
   readonly sequence?: Sequence | undefined;
   readonly channels: readonly ProjectChannel[];
@@ -83,13 +85,19 @@ export function SavedNoteSequence({
         <p>{NOTE_SEQUENCE_REASONS[missingReason ?? "not_saved"]}</p>
       ) : (
         <>
+          {savedCount !== undefined && savedCount > records.length && (
+            <p>
+              Only the first {records.length} of {savedCount} saved records are
+              available.
+            </p>
+          )}
           <p
             role="status"
             className={
               shown === records.length ? "library-visually-hidden" : undefined
             }
           >
-            showing {shown} of {records.length} saved records.
+            showing {shown} of {savedCount ?? records.length} saved records.
           </p>
           {channels.map((channel, index) => {
             const notes = byChannel.get(index);
