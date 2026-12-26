@@ -10,7 +10,7 @@ const ID: &str = "01234567-89ab-cdef-0123-456789abcdef";
 #[test]
 fn research_cannot_be_selected_through_the_product_protocol() {
     let request = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"researchInspect",
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"researchInspect",
         "params":null
     });
     let (responses, stderr) = exchange(&[serde_json::to_vec(&request).unwrap()]);
@@ -56,10 +56,10 @@ fn exchange(lines: &[Vec<u8>]) -> (Vec<Value>, String) {
 #[test]
 fn versioned_protocol_handles_multiple_requests_without_stderr() {
     let describe = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"describe"
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"describe"
     });
     let health = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"healthCheck"
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"healthCheck"
     });
     let (responses, stderr) = exchange(&[
         serde_json::to_vec(&describe).unwrap(),
@@ -159,14 +159,14 @@ fn versioned_protocol_handles_multiple_requests_without_stderr() {
 #[test]
 fn protocol_rejects_unknown_fields_in_requests() {
     let describe_with_extra = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"describe","private":"ignored"
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"describe","private":"ignored"
     });
     let (responses, stderr) = exchange(&[serde_json::to_vec(&describe_with_extra).unwrap()]);
     assert!(stderr.is_empty());
     assert_eq!(responses[0]["error"]["code"], "INVALID_REQUEST");
 
     let parse_with_extra = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"parse",
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"parse",
         "params":{
             "path":"synthetic.flp",
             "expected":{"size":1,"modifiedAtMs":1},
@@ -181,7 +181,7 @@ fn protocol_rejects_unknown_fields_in_requests() {
 #[test]
 fn protocol_accepts_a_maximum_size_request_line() {
     let describe = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"describe"
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"describe"
     });
     let mut line = serde_json::to_vec(&describe).unwrap();
     line.resize(64 * 1024, b' ');
@@ -194,7 +194,7 @@ fn protocol_accepts_a_maximum_size_request_line() {
 #[test]
 fn protocol_rejects_invalid_versions_and_overlong_requests() {
     let wrong_version = json!({
-        "protocolVersion":2,"schemaVersion":2,"id":ID,"method":"describe"
+        "protocolVersion":2,"schemaVersion":3,"id":ID,"method":"describe"
     });
     let (responses, stderr) = exchange(&[
         serde_json::to_vec(&wrong_version).unwrap(),
@@ -208,6 +208,13 @@ fn protocol_rejects_invalid_versions_and_overlong_requests() {
     );
     assert_eq!(responses[1]["error"]["code"], "REQUEST_LIMIT");
     assert_eq!(responses[1]["id"], Value::Null);
+
+    let schema2_request = json!({
+        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"describe"
+    });
+    let (responses, stderr) = exchange(&[serde_json::to_vec(&schema2_request).unwrap()]);
+    assert!(stderr.is_empty());
+    assert_eq!(responses[0]["error"]["code"], "UNSUPPORTED_SCHEMA_VERSION");
 }
 
 #[test]
@@ -221,7 +228,7 @@ fn parse_request_returns_f12_fields_without_echoing_input_path() {
     let before = fs::read(&path).unwrap();
     let allowed_root = path.parent().unwrap().to_path_buf();
     let request = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"parse",
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"parse",
         "params":{
             "path":path,
             "expected":{
@@ -307,7 +314,7 @@ fn parse_refuses_paths_outside_the_allowed_roots() {
             params["allowedRoots"] = allowed;
         }
         let request = json!({
-            "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"parse",
+            "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"parse",
             "params":params
         });
         let (responses, stderr) = exchange(&[serde_json::to_vec(&request).unwrap()]);
@@ -330,7 +337,7 @@ fn parse_refuses_paths_outside_the_allowed_roots() {
         .join("parser-corpus-evil")
         .join("sneaky.flp");
     let request = json!({
-        "protocolVersion":1,"schemaVersion":2,"id":ID,"method":"parse",
+        "protocolVersion":1,"schemaVersion":3,"id":ID,"method":"parse",
         "params":{
             "path":sibling_path,
             "expected":expected.clone(),
@@ -413,7 +420,7 @@ fn path_request(
 ) -> Vec<u8> {
     let metadata = fs::metadata(fingerprint_file).unwrap();
     serde_json::to_vec(&json!({
-        "protocolVersion":1, "schemaVersion":2, "id":ID, "method":"parse",
+        "protocolVersion":1, "schemaVersion":3, "id":ID, "method":"parse",
         "params":{
             "path":path, "allowedRoots":[root], "features":["basic-metadata"],
             "expected":{"size":metadata.len(), "modifiedAtMs":fruitboard_flp_parser::modified_at_ms(&metadata).unwrap()}

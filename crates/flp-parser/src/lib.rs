@@ -38,7 +38,7 @@ pub mod supervisor;
 pub mod validation;
 
 pub const PROTOCOL_VERSION: u64 = 1;
-pub const SCHEMA_VERSION: u64 = 2;
+pub const SCHEMA_VERSION: u64 = 3;
 pub const ADAPTER_ID: &str = "rust-flp-parser";
 pub const ADAPTER_VERSION: &str = env!("CARGO_PKG_VERSION");
 

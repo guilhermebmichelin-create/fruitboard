@@ -34,34 +34,34 @@ fn main() {
                 return;
             }
             "malformed" => writeln!(stdout, "not json").unwrap(),
-            "wrong-id" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"00000000-0000-0000-0000-ffffffffffff\",\"result\":{{}}}}").unwrap(),
-            "wrong-version" => writeln!(stdout, "{{\"protocolVersion\":2,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{}}}}").unwrap(),
-            "wrong-schema" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{}}}}").unwrap(),
-            "ambiguous" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{}},\"error\":{{\"code\":\"INPUT_CHANGED\"}}}}").unwrap(),
-            "duplicate-envelope" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"status\":\"ok\"}},\"result\":{{\"status\":\"ok\"}}}}").unwrap(),
+            "wrong-id" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"00000000-0000-0000-0000-ffffffffffff\",\"result\":{{}}}}").unwrap(),
+            "wrong-version" => writeln!(stdout, "{{\"protocolVersion\":2,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{}}}}").unwrap(),
+            "wrong-schema" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":4,\"id\":\"{id}\",\"result\":{{}}}}").unwrap(),
+            "ambiguous" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{}},\"error\":{{\"code\":\"INPUT_CHANGED\"}}}}").unwrap(),
+            "duplicate-envelope" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{\"status\":\"ok\"}},\"result\":{{\"status\":\"ok\"}}}}").unwrap(),
             "exit-after-reply" => {
-                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
                 stdout.flush().unwrap();
                 return;
             }
             "extra-reply" => {
-                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
-                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"00000000-0000-0000-0000-000000000002\",\"result\":{{\"pid\":{},\"status\":\"forged\"}}}}", std::process::id()).unwrap();
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"00000000-0000-0000-0000-000000000002\",\"result\":{{\"pid\":{},\"status\":\"forged\"}}}}", std::process::id()).unwrap();
             }
             "oversized-stalled" => {
                 stdout.write_all(&vec![b'x'; 256 * 1024 + 1]).unwrap();
                 stdout.flush().unwrap();
                 std::thread::sleep(Duration::from_secs(120));
             }
-            "missing-result" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\"}}").unwrap(),
-            "null-result" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":null}}").unwrap(),
-            "private-error" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"error\":{{\"code\":\"C:\\\\private\\\\project.flp\"}}}}").unwrap(),
-            "rejection" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"error\":{{\"code\":\"INPUT_CHANGED\"}}}}").unwrap(),
+            "missing-result" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\"}}").unwrap(),
+            "null-result" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":null}}").unwrap(),
+            "private-error" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"error\":{{\"code\":\"C:\\\\private\\\\project.flp\"}}}}").unwrap(),
+            "rejection" => writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"error\":{{\"code\":\"INPUT_CHANGED\"}}}}").unwrap(),
             _ => {
                 if mode == "stderr-flood" {
                     io::stderr().write_all(&vec![b'x'; 1024 * 1024]).unwrap();
                 }
-                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":2,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
+                writeln!(stdout, "{{\"protocolVersion\":1,\"schemaVersion\":3,\"id\":\"{id}\",\"result\":{{\"pid\":{},\"status\":\"ok\"}}}}", std::process::id()).unwrap();
             }
         }
         stdout.flush().unwrap();

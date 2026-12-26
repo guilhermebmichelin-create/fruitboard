@@ -20,7 +20,7 @@ pub(crate) fn bytes() -> Vec<u8> {
     )
     .unwrap()
 }
-fn raw_reply() -> Value {
+pub(crate) fn raw_reply() -> Value {
     let bytes = bytes();
     let mut value = parse_bytes(&bytes);
     value["inputFingerprint"] = json!({"size":bytes.len(),"modifiedAtMs":42,"hash":{"algorithm":"sha256","value":sha256_hex(&bytes)}});

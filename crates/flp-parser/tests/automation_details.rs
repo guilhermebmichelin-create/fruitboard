@@ -1,7 +1,7 @@
 use fruitboard_flp_parser::parse_bytes;
 use fruitboard_flp_parser::validation::{
-    SavedAutomationDetails, SavedAutomationTarget, ValidationError,
-    validate_stored_automation_details,
+    SavedAutomationClipLabel, SavedAutomationDetails, ValidationError,
+    validate_stored_automation_details, validate_stored_automation_details_for_schema,
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -17,10 +17,10 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-fn detail(clip_index: u64, target: &str, point_count: u64) -> Value {
+fn detail(clip_index: u64, clip_label: &str, point_count: u64) -> Value {
     json!({
         "clipIndex": clip_index,
-        "target": {"status": "extracted", "value": target},
+        "clipLabel": {"status": "extracted", "value": clip_label},
         "targetBinding": {
             "status": "unsupported",
             "reason": "AUTOMATION_TARGET_BINDING_UNVERIFIED"
@@ -112,7 +112,19 @@ fn approved_corpus_details_match_frozen_gui_expectations() {
 }
 
 #[test]
-fn unsafe_clip_target_label_only_withholds_its_target_and_keeps_good_siblings() {
+fn schema3_parser_emits_clip_label_without_target_alias() {
+    assert_eq!(fruitboard_flp_parser::SCHEMA_VERSION, 3);
+    let details = parse("FIX-FL2026-AUTOMATION.flp")["automationDetails"].clone();
+    assert_eq!(details["status"], "extracted");
+    assert_eq!(
+        details["value"][0]["clipLabel"],
+        json!({"status": "extracted", "value": PLAIN})
+    );
+    assert!(details["value"][0].get("target").is_none());
+}
+
+#[test]
+fn unsafe_clip_label_only_withholds_its_label_and_keeps_good_siblings() {
     let mut bytes = fs::read(fixture("FIX-FL2026-AUTO-TWO-OBJECTS.flp")).unwrap();
     let needle: Vec<u8> = PLAIN.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let offset = bytes
@@ -135,16 +147,16 @@ fn unsafe_clip_target_label_only_withholds_its_target_and_keeps_good_siblings() 
     let items = details["value"].as_array().unwrap();
     assert_eq!(items.len(), 2);
     assert_eq!(
-        items[0]["target"],
+        items[0]["clipLabel"],
         json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"})
     );
-    assert!(items[0]["target"].get("value").is_none());
+    assert!(items[0]["clipLabel"].get("value").is_none());
     assert_eq!(
         items[0]["curve"],
         json!({"status": "extracted", "value": {"pointCount": 2}})
     );
     assert_eq!(
-        items[1]["target"],
+        items[1]["clipLabel"],
         json!({"status": "extracted", "value": SECOND})
     );
     assert_eq!(
@@ -245,11 +257,18 @@ fn no_corpus_file_claims_a_placement_count() {
 }
 
 fn stored(value: Value) -> Result<SavedAutomationDetails, ValidationError> {
-    validate_stored_automation_details(Some(&value), "26.1.0.5530", 2)
+    stored_with_channel_count(value, 2)
+}
+
+fn stored_with_channel_count(
+    value: Value,
+    channel_count: u16,
+) -> Result<SavedAutomationDetails, ValidationError> {
+    validate_stored_automation_details(Some(&value), "26.1.0.5530", channel_count)
 }
 
 #[test]
-fn native_validation_accepts_only_the_exact_detail_shape() {
+fn schema3_native_validation_accepts_only_the_exact_clip_label_shape() {
     let good = extracted(vec![detail(0, PLAIN, 3), detail(1, SECOND, 4)]);
     let validated = stored(good.clone()).unwrap();
     let SavedAutomationDetails::Extracted(items) = &validated else {
@@ -258,10 +277,24 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].clip_index(), 0);
     assert_eq!(
-        items[1].target(),
-        &SavedAutomationTarget::Extracted(SECOND.to_owned())
+        items[1].clip_label(),
+        &SavedAutomationClipLabel::Extracted(SECOND.to_owned())
     );
     assert_eq!(items[1].point_count(), 4);
+
+    // Malformed items can leave gaps in the source indices, but every source
+    // index must still refer to a possible channel in the saved project.
+    assert!(
+        stored_with_channel_count(
+            extracted(vec![detail(0, PLAIN, 3), detail(2, SECOND, 4)]),
+            3,
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        stored(extracted(vec![detail(0, PLAIN, 3), detail(7, SECOND, 4)])),
+        Err(ValidationError::InvalidReply)
+    );
 
     let reject = |mut value: Value, mutate: &str| {
         match mutate {
@@ -273,9 +306,9 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
             }
             "reordered-index" => value["value"][0]["clipIndex"] = json!(1),
             "zero-points" => value["value"][0]["curve"]["value"]["pointCount"] = json!(0),
-            "extra-target-key" => value["value"][0]["target"]["channel"] = json!("Sampler"),
-            "unsupported-target-reason" => {
-                value["value"][0]["target"] =
+            "extra-label-key" => value["value"][0]["clipLabel"]["channel"] = json!("Sampler"),
+            "unsupported-label-reason" => {
+                value["value"][0]["clipLabel"] =
                     json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_NOT_STORED"});
             }
             "binding-claim" => {
@@ -298,8 +331,8 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
         "zero-placements",
         "reordered-index",
         "zero-points",
-        "extra-target-key",
-        "unsupported-target-reason",
+        "extra-label-key",
+        "unsupported-label-reason",
         "binding-claim",
         "missing-coverage",
     ] {
@@ -308,26 +341,32 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
 
     // Absent stored label stays per-object unavailable, never inferred.
     let mut absent = good.clone();
-    absent["value"][0]["target"] =
+    absent["value"][0]["clipLabel"] =
         json!({"status": "unavailable", "reason": "AUTOMATION_TARGET_NOT_STORED"});
     let validated = stored(absent).unwrap();
     let SavedAutomationDetails::Extracted(items) = &validated else {
         panic!("expected extracted details");
     };
-    assert_eq!(items[0].target(), &SavedAutomationTarget::Unavailable);
+    assert_eq!(
+        items[0].clip_label(),
+        &SavedAutomationClipLabel::Unavailable
+    );
 
     // An unsafe stored label is withheld per item, not by rejecting siblings.
     let mut unsupported_label = good.clone();
-    unsupported_label["value"][0]["target"] =
+    unsupported_label["value"][0]["clipLabel"] =
         json!({"status": "unsupported", "reason": "AUTOMATION_TARGET_LABEL_UNSAFE"});
     let validated = stored(unsupported_label).unwrap();
     let SavedAutomationDetails::Extracted(items) = &validated else {
         panic!("expected extracted details");
     };
-    assert_eq!(items[0].target(), &SavedAutomationTarget::Unsupported);
     assert_eq!(
-        items[1].target(),
-        &SavedAutomationTarget::Extracted(SECOND.to_owned())
+        items[0].clip_label(),
+        &SavedAutomationClipLabel::Unsupported
+    );
+    assert_eq!(
+        items[1].clip_label(),
+        &SavedAutomationClipLabel::Extracted(SECOND.to_owned())
     );
     assert_eq!(items[0].point_count(), 3);
 
@@ -415,5 +454,47 @@ fn native_validation_accepts_only_the_exact_detail_shape() {
     assert_eq!(
         validate_stored_automation_details(None, "26.1.0.5530", 2).unwrap(),
         SavedAutomationDetails::NotAdvertised
+    );
+}
+
+#[test]
+fn schema3_accepts_sparse_clip_indices_after_a_malformed_item_is_dropped() {
+    let value = extracted(vec![detail(0, PLAIN, 3), detail(2, SECOND, 4)]);
+    let validated =
+        validate_stored_automation_details_for_schema(Some(&value), "26.1.0.5530", 3, 3).unwrap();
+    let SavedAutomationDetails::Extracted(items) = validated else {
+        panic!("expected extracted details");
+    };
+    assert_eq!(
+        items
+            .iter()
+            .map(|item| item.clip_index())
+            .collect::<Vec<_>>(),
+        [0, 2]
+    );
+}
+
+#[test]
+fn schema2_snapshot_with_target_remains_readable_without_rewriting() {
+    let mut legacy_detail = detail(0, PLAIN, 3);
+    let legacy_object = legacy_detail.as_object_mut().unwrap();
+    let legacy_clip_label = legacy_object.remove("clipLabel").unwrap();
+    legacy_object.insert("target".to_owned(), legacy_clip_label);
+    let legacy = extracted(vec![legacy_detail]);
+
+    let validated =
+        validate_stored_automation_details_for_schema(Some(&legacy), "26.1.0.5530", 2, 2).unwrap();
+    let SavedAutomationDetails::Extracted(items) = validated else {
+        panic!("expected legacy extracted details");
+    };
+    assert_eq!(
+        items[0].clip_label(),
+        &SavedAutomationClipLabel::Extracted(PLAIN.to_owned())
+    );
+    assert!(legacy["value"][0].get("target").is_some());
+    assert!(legacy["value"][0].get("clipLabel").is_none());
+    assert_eq!(
+        validate_stored_automation_details_for_schema(Some(&legacy), "26.1.0.5530", 2, 3,),
+        Err(ValidationError::InvalidReply)
     );
 }

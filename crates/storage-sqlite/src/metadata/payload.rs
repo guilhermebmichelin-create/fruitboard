@@ -252,14 +252,14 @@ fn automation_details(value: &SavedAutomationDetails) -> Option<Value> {
                 .map(|item| {
                     json!({
                         "clipIndex": item.clip_index(),
-                        "target": match item.target() {
-                            SavedAutomationTarget::Extracted(name) => {
+                        "clipLabel": match item.clip_label() {
+                            SavedAutomationClipLabel::Extracted(name) => {
                                 json!({"status":"extracted","value":name})
                             }
-                            SavedAutomationTarget::Unavailable => {
+                            SavedAutomationClipLabel::Unavailable => {
                                 json!({"status":"unavailable","reason":"AUTOMATION_TARGET_NOT_STORED"})
                             }
-                            SavedAutomationTarget::Unsupported => {
+                            SavedAutomationClipLabel::Unsupported => {
                                 json!({"status":"unsupported","reason":"AUTOMATION_TARGET_LABEL_UNSAFE"})
                             }
                         },
@@ -274,7 +274,7 @@ fn automation_details(value: &SavedAutomationDetails) -> Option<Value> {
     })
 }
 
-pub(super) fn validate_automation_details(value: &Value) -> Result<()> {
+pub(super) fn validate_automation_details(value: &Value, parser_schema_version: u64) -> Result<()> {
     let Some(details) = value.get("automationDetails") else {
         return Ok(());
     };
@@ -288,8 +288,13 @@ pub(super) fn validate_automation_details(value: &Value) -> Result<()> {
         .as_u64()
         .and_then(|n| u16::try_from(n).ok())
         .ok_or(StorageError::InvalidSchema)?;
-    validate_stored_automation_details(Some(details), build, channels)
-        .map_err(|_| StorageError::InvalidSchema)?;
+    validate_stored_automation_details_for_schema(
+        Some(details),
+        build,
+        channels,
+        parser_schema_version,
+    )
+    .map_err(|_| StorageError::InvalidSchema)?;
     Ok(())
 }
 
@@ -782,7 +787,7 @@ mod provenance_tests {
     fn automation_details_projection_validates_and_stays_valueless_when_unqualified() {
         let detail = json!({
             "clipIndex": 0,
-            "target": {"status": "extracted", "value": "Sampler - Channel volume"},
+            "clipLabel": {"status": "extracted", "value": "Sampler - Channel volume"},
             "targetBinding": {
                 "status": "unsupported",
                 "reason": "AUTOMATION_TARGET_BINDING_UNVERIFIED"
@@ -802,10 +807,12 @@ mod provenance_tests {
                 "value": [detail],
             },
         });
-        validate_automation_details(&value).unwrap();
+        validate_automation_details(&value, fruitboard_flp_parser::SCHEMA_VERSION).unwrap();
         value["automationDetails"]["value"][0]["placements"] =
             json!({"status": "extracted", "value": 1});
-        assert!(validate_automation_details(&value).is_err());
+        assert!(
+            validate_automation_details(&value, fruitboard_flp_parser::SCHEMA_VERSION).is_err()
+        );
 
         // A promoted FL21 row may carry only the valueless placeholder for
         // this unqualified field, never saved detail data.

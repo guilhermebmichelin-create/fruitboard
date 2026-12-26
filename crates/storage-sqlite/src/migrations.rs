@@ -180,6 +180,12 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "031_fl_studio_last_choice",
         sql: include_str!("../migrations/031_fl_studio_last_choice.sql"),
     },
+    // Numbered 032 after checking live main (001-031) and open PR claims on
+    // 2026-12-26; source-name changes now clear stale current metadata pointers.
+    Migration {
+        name: "032_metadata_source_name_invalidation",
+        sql: include_str!("../migrations/032_metadata_source_name_invalidation.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]
