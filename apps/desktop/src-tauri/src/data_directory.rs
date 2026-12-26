@@ -129,7 +129,7 @@ fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
-        return metadata.file_attributes() & 0x0400 != 0;
+        metadata.file_attributes() & 0x0400 != 0
     }
     #[cfg(not(windows))]
     {
@@ -434,15 +434,14 @@ mod tests {
         let data_directory = temp_root.path().join("FruitboardData");
         let log_directory = data_directory.join("logs");
         fs::create_dir_all(&log_directory).expect("capture log directory should be created");
-        let outside = TestDirectory::outside_temp("logs-hardlink-outside");
-        let outside_log = outside.path().join("outside.log");
-        let log_contents = b"outside hardlinked log must not change\n";
-        fs::write(&outside_log, log_contents).expect("outside log should be written");
-        let outside_modified = fs::metadata(&outside_log)
-            .expect("outside log metadata should be available")
+        let linked_log = temp_root.path().join("outside-logs.log");
+        let log_contents = b"hardlinked log source must not change\n";
+        fs::write(&linked_log, log_contents).expect("hardlink source should be written");
+        let linked_modified = fs::metadata(&linked_log)
+            .expect("hardlink source metadata should be available")
             .modified()
-            .expect("outside log timestamp should be available");
-        fs::hard_link(&outside_log, log_directory.join("fruitboard.log"))
+            .expect("hardlink source timestamp should be available");
+        fs::hard_link(&linked_log, log_directory.join("fruitboard.log"))
             .expect("hardlinked active log should be created");
 
         let error = validate_capture_log_directory(&data_directory)
@@ -450,10 +449,10 @@ mod tests {
 
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
         assert_eq!(error.to_string(), CAPTURE_LOG_DIRECTORY_ERROR);
-        assert_eq!(fs::read(&outside_log).unwrap(), log_contents);
+        assert_eq!(fs::read(&linked_log).unwrap(), log_contents);
         assert_eq!(
-            fs::metadata(&outside_log).unwrap().modified().unwrap(),
-            outside_modified
+            fs::metadata(&linked_log).unwrap().modified().unwrap(),
+            linked_modified
         );
     }
 
