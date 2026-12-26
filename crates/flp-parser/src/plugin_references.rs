@@ -1,5 +1,5 @@
 //! Inert top-level saved plugin references. No plugin state or path is retained.
-use crate::display_text::{is_unsafe_display_text, U2065Policy};
+use crate::display_text::{U2065Policy, is_unsafe_display_text};
 use crate::{field, le_u32, utf16_text};
 use serde_json::{Value, json};
 
@@ -34,7 +34,9 @@ impl PluginReferences {
         self.boundary()?;
         let absent = || field("unavailable", Value::Null, Some("PLUGIN_NAME_NOT_STORED"));
         let (class, name, sampler_channel) = match utf16_text(data) {
-            Ok(class) if !class.is_empty() && !is_unsafe_display_text(&class, U2065Policy::Allow) => {
+            Ok(class)
+                if !class.is_empty() && !is_unsafe_display_text(&class, U2065Policy::Allow) =>
+            {
                 let name = if class == "Fruity Wrapper" {
                     field("unsupported", Value::Null, Some("VST_METADATA_UNSUPPORTED"))
                 } else {
@@ -171,7 +173,6 @@ fn wrapper_metadata(data: &[u8]) -> Result<(Option<String>, Option<String>), &'s
     }
     Ok((name, vendor))
 }
-
 
 #[cfg(test)]
 mod tests {

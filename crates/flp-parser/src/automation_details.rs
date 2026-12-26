@@ -8,7 +8,7 @@
 //! verified curve rule from `automation_counts`; point interiors stay opaque.
 //! Playlist placements stay unsupported in this slice: no placement count is
 //! computed, exposed or claimed for any file.
-use crate::display_text::{is_unsafe_display_text, U2065Policy};
+use crate::display_text::{U2065Policy, is_unsafe_display_text};
 use crate::{Channel, ChannelType, GeneratorEvent};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -98,7 +98,6 @@ pub(super) fn summary(
     }
     json!({"status":"extracted","coverage":COVERAGE,"value":items})
 }
-
 
 #[cfg(test)]
 mod tests {

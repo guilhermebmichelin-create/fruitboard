@@ -1,6 +1,6 @@
 //! Typed selected identities/names; no raw state or automatic Debug/Serialize.
-use crate::display_text::{is_unsafe_display_text, U2065Policy};
 use super::ValidationError;
+use crate::display_text::{U2065Policy, is_unsafe_display_text};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

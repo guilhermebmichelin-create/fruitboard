@@ -1,6 +1,6 @@
 //! Independent observer of the approved F18-F21 complete saved section.
 //! Positions are local to this exact layout, not persistent numeric identities.
-use crate::display_text::{is_unsafe_display_text, U2065Policy};
+use crate::display_text::{U2065Policy, is_unsafe_display_text};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 

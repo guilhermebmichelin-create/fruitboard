@@ -42,7 +42,7 @@ pub const SCHEMA_VERSION: u64 = 2;
 pub const ADAPTER_ID: &str = "rust-flp-parser";
 pub const ADAPTER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-use crate::display_text::{is_unsafe_display_text, U2065Policy};
+use crate::display_text::{U2065Policy, is_unsafe_display_text};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -454,7 +454,6 @@ fn decoded_text(data: &[u8], utf16: bool) -> Result<String, &'static str> {
     }
     utf16_text(data)
 }
-
 
 fn playlist_pattern_clips(
     pattern_layout: bool,
