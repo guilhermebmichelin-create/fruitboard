@@ -1,8 +1,9 @@
 # FL 21 promotion fixture approval packet
 
-Status: **Approved and public on 2026-12-19 15:05 BRT by Gui.** This packet
-covers only the exact sanitized derivative and frozen expectations named
-below. It is the C4/C6 approval record for the `FL21` profile version 1
+Status: **Approved and public on 2026-12-19 15:05 BRT by Gui; the exact frozen
+expectation bytes were reconfirmed on 2026-12-26.** This packet covers only the
+exact sanitized derivative and frozen expectations named below. It is the
+C4/C6 approval record for the `FL21` profile version 1
 (`era-profile-promotion-v1`) exact build `21.2.2.3914`.
 
 ## Exact approved public artifacts
@@ -10,9 +11,14 @@ below. It is the C4/C6 approval record for the `FL21` profile version 1
 | Artifact | Bytes | SHA-256 |
 | --- | ---: | --- |
 | `FIX-FL21-3914.flp` | 1693 | `900bfdd3642073d657bd29e1f423ce0276f89e0419c0d8099c8f315a1c0b816b` |
-| `fl21-3914-expectations.json` | 7219 | `4b7a71a0aeca8bdd5efda38123d7d470f3042d98644e4a35b7b48a0a4e9e4297` |
+| `fl21-3914-expectations.json` | 7188 | `5aaa368b47106a4145765d16cdc4b313335a7a8a3ca6fe05db6428e1c4f0c010` |
 
 The privacy allowlist and corpus manifest pin these exact paths and hashes.
+The approved promotion remains limited to `savedVersion`, `baseTempoBpm`,
+`channelCount`, stored `channelNames` and stored raw `sampleReferences`.
+`projectCreatedLocal`, `flStudioTimeSpentMs` and `pluginReferences` remain
+`unsupported` with `FIELD_NOT_IN_PROFILE`; they do not expand the approved
+field set.
 Any changed byte requires a new approval packet; no existing fixture byte or
 hash is changed by this approval.
 
