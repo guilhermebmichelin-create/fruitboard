@@ -1,3 +1,6 @@
+import { Cover } from "../app/Cover";
+import { ReadingGuide } from "../app/ReadingGuide";
+import { PluginsPlugIcon, SamplesFrameIcon } from "../icons";
 import {
   useCallback,
   useEffect,
@@ -54,7 +57,10 @@ import {
   type ProjectDetails,
 } from "../library/projectDetails";
 import { ExportAssociationsPanel } from "../exports/ExportAssociationsPanel";
-import { DetailGroup } from "../library/ProjectDetailsSections";
+import {
+  DetailGroup,
+  TimelineContent,
+} from "../library/ProjectDetailsSections";
 import { ProjectChannels } from "../library/ProjectChannels";
 import { ProjectPatterns } from "../library/SavedPatterns";
 import { SavedMixerInserts } from "../library/SavedMixerInserts";
@@ -859,6 +865,7 @@ function ProjectDetailHeader({
       tabIndex={-1}
       data-stage={stage?.builtInKey ?? undefined}
     >
+      <Cover id={currentEntry.projectFileId} />
       <div className="project-detail-header__corner" aria-hidden="true">
         <ProjectDetailCorner tone="stage" />
       </div>
@@ -992,10 +999,10 @@ function ProjectDetailHeader({
             {stagePending ? (
               "moving…"
             ) : (
-              <>
+              <span>
                 advance to{" "}
                 <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
-              </>
+              </span>
             )}
           </button>
         )}
@@ -1226,6 +1233,7 @@ function ProjectDetailSections({
         <TasksSection boardAdapter={boardAdapter} project={data.project} />
         <ProjectTimelineSection
           boardAdapter={boardAdapter}
+          details={details}
           project={data.project}
           stages={data.stages}
         />
@@ -1244,6 +1252,37 @@ function jumpToGroup(id: string): void {
     group.scrollIntoView({ block: "start" });
   }
   group?.querySelector<HTMLElement>("summary")?.focus();
+}
+
+function CountJump({
+  id,
+  label,
+  count,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly count: number | undefined;
+}) {
+  const description = count ?? "no verified count";
+  return (
+    <button
+      className="shallow-key"
+      type="button"
+      aria-controls={id}
+      title={`${label} · ${description}`}
+      onClick={() => jumpToGroup(id)}
+    >
+      <span>{label}</span>{" "}
+      {count === undefined ? (
+        <>
+          <strong aria-hidden="true">—</strong>
+          <span className="library-visually-hidden">no verified count</span>
+        </>
+      ) : (
+        <strong>{count}</strong>
+      )}
+    </button>
+  );
 }
 
 function MetadataSection({
@@ -1283,6 +1322,15 @@ function MetadataSection({
     (fact) => fact.key === "baseTempoBpm",
   );
 
+  const tempo = Number(tempoFact?.value);
+  const beatMs =
+    tempoFact?.status === "extracted" &&
+    !availableDetails?.warnings?.includes("unverified_build") &&
+    Number.isFinite(tempo) &&
+    tempo > 0 &&
+    Number.isFinite(60000 / tempo)
+      ? 60000 / tempo
+      : null;
   return (
     <SectionFrame glyph="metadata" id="metadata" title="metadata">
       <p aria-atomic="true" aria-live="polite" role="status">
@@ -1398,14 +1446,78 @@ function MetadataSection({
                 </span>
               </p>
             )}
+            {beatMs !== null && (
+              <dl
+                className="beat-times"
+                aria-label="Calculated durations at base tempo"
+              >
+                {[1, 2, 4].map((division) => (
+                  <div key={division}>
+                    <dt>
+                      {division === 1
+                        ? "1 beat"
+                        : division === 2
+                          ? "½ beat"
+                          : "¼ beat"}
+                    </dt>
+                    <dd>{Number((beatMs / division).toFixed(1))} ms</dd>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 120 16"
+                      fill="none"
+                      stroke="currentColor"
+                    >
+                      <path d="M1 15H119" stroke="var(--guide)" />
+                      {Array.from({ length: 17 }, (_, i) => (
+                        <path
+                          key={i}
+                          d={`M${2 + i * 7.25} 15V${i % (16 / division) === 0 ? 1 : 11}`}
+                        />
+                      ))}
+                    </svg>
+                  </div>
+                ))}
+              </dl>
+            )}
           </figure>
         </>
+      )}
+      {availableDetails !== null && (
+        <div
+          className="project-detail-count-jumps"
+          role="group"
+          aria-label="Jump to project details"
+        >
+          <CountJump
+            id="project-detail-channels"
+            label="channels"
+            count={availableDetails.channels.length}
+          />
+          <CountJump
+            id="project-detail-patterns"
+            label="patterns"
+            count={
+              availableDetails.patterns?.state === "available"
+                ? availableDetails.patterns.count
+                : undefined
+            }
+          />
+          <CountJump
+            id="project-detail-mixer-inserts"
+            label="mixer inserts"
+            count={
+              availableDetails.mixerInserts?.state === "available"
+                ? availableDetails.mixerInserts.count
+                : undefined
+            }
+          />
+        </div>
       )}
       <dl className="project-detail-facts">
         <ManualFact label="display name" value={data.project.fileName} />
         {details !== null &&
           details.state === "available" &&
-          details.facts.map((fact) => (
+          details.facts.slice(0, 3).map((fact) => (
             <div key={fact.key}>
               <dt>{FACT_LABELS[fact.key]}</dt>
               <dd>
@@ -1521,65 +1633,37 @@ function MetadataSection({
         <ManualFact label="current file" value={currentEntry.fileName} />
       </dl>
       {availableDetails !== null && (
-        <>
-          <div className="project-detail-count-jumps">
-            <button
-              className="shallow-key"
-              onClick={() => jumpToGroup("project-detail-channels")}
-              type="button"
-            >
-              channels {availableDetails.channels.length}
-            </button>
-            <button
-              className="shallow-key"
-              onClick={() => jumpToGroup("project-detail-patterns")}
-              type="button"
-            >
-              patterns{" "}
-              {availableDetails.patterns?.state === "available"
-                ? availableDetails.patterns.count
-                : "no verified count"}
-            </button>
-            <button
-              className="shallow-key"
-              onClick={() => jumpToGroup("project-detail-mixer-inserts")}
-              type="button"
-            >
-              mixer inserts{" "}
-              {availableDetails.mixerInserts?.state === "available"
-                ? availableDetails.mixerInserts.count
-                : "no verified count"}
-            </button>
-          </div>
-          <div className="project-sections">
-            <DetailGroup
-              icon={ChannelsFrameIcon}
-              id="project-detail-channels"
-              label="02b · channels and instruments"
-              value={String(availableDetails.channels.length)}
-            >
-              <ProjectChannels channels={availableDetails.channels} />
-            </DetailGroup>
-            <DetailGroup
-              icon={PatternsFrameIcon}
-              id="project-detail-patterns"
-              label="02c · patterns and notes"
-              value={
-                availableDetails.patterns?.state === "available"
-                  ? String(availableDetails.patterns.count)
-                  : "no verified count"
-              }
-            >
-              <ProjectPatterns
-                key={`patterns:${availableDetails.snapshotId}`}
-                patterns={availableDetails.patterns}
-                notes={availableDetails.patternNoteCounts}
-                sequences={availableDetails.patternNoteSequences}
-                channels={availableDetails.channels}
-              />
-            </DetailGroup>
-          </div>
-        </>
+        <div className="project-sections">
+          <DetailGroup
+            icon={ChannelsFrameIcon}
+            id="project-detail-channels"
+            label="Channels and instruments"
+            value={String(availableDetails.channels.length)}
+          >
+            <ProjectChannels
+              key={availableDetails.snapshotId}
+              channels={availableDetails.channels}
+            />
+          </DetailGroup>
+          <DetailGroup
+            icon={PatternsFrameIcon}
+            id="project-detail-patterns"
+            label="Patterns and notes"
+            value={
+              availableDetails.patterns?.state === "available"
+                ? String(availableDetails.patterns.count)
+                : "no verified count"
+            }
+          >
+            <ProjectPatterns
+              key={`patterns:${availableDetails.snapshotId}`}
+              patterns={availableDetails.patterns}
+              notes={availableDetails.patternNoteCounts}
+              sequences={availableDetails.patternNoteSequences}
+              channels={availableDetails.channels}
+            />
+          </DetailGroup>
+        </div>
       )}
       {details !== null &&
         details.state === "available" &&
@@ -1814,68 +1898,89 @@ function DependenciesSection({
             <p>no saved dependencies</p>
           ) : (
             <>
-              <h3>plugins</h3>
-              <p>
-                Fruitboard has not checked plugin installation or availability.
-              </p>
-              {details.pluginReferences === undefined ? (
-                <p>
-                  this version of the app did not report plugin references for
-                  this result.
-                </p>
-              ) : plugins.length === 0 ? (
-                <p>
-                  no saved plugin references were reported for this snapshot.
-                </p>
-              ) : (
-                <ul>
-                  {plugins.map((group, index) => (
-                    <li key={`${group.label}-${index}`}>
-                      <bdi>{group.label}</bdi> (
-                      {referenceCountLabel(group.references)})
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <h3>samples</h3>
-              <p>
-                a saved reference does not prove a file is present or missing.
-              </p>
-              {details.sampleReferences === undefined ? (
-                <p>
-                  this version of the app did not report sample references for
-                  this result.
-                </p>
-              ) : sampleGroups.length === 0 ? (
-                <p>
-                  no saved sample references were reported for this snapshot.
-                </p>
-              ) : (
-                <ul>
-                  {sampleGroups.map((group) => {
-                    const checkLabel = checkLabelFor(group.positions);
-                    return (
-                      <li key={`${group.label}-${group.form}`}>
-                        <bdi>{group.label}</bdi> ({sampleFormLabel(group.form)},{" "}
-                        {referenceCountLabel(group.references)})
-                        {group.provenance.map((provenance) => (
-                          <span
-                            className={`project-details__badge project-details__badge--provenance-${provenance}`}
-                            key={provenance}
-                          >
-                            {provenance === "partial"
-                              ? "partial"
-                              : "unverified"}
-                          </span>
-                        ))}
-                        {checkLabel !== null && (
-                          <p role="status">{checkLabel}</p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              <div className="dependency-groups">
+                <section>
+                  <h3>
+                    <PluginsPlugIcon />
+                    plugins
+                  </h3>
+                  <ReadingGuide title="Installation unchecked">
+                    <p>
+                      Fruitboard has not checked plugin installation or
+                      availability.
+                    </p>
+                  </ReadingGuide>
+                  {details.pluginReferences === undefined ? (
+                    <p>
+                      this version of the app did not report plugin references
+                      for this result.
+                    </p>
+                  ) : plugins.length === 0 ? (
+                    <p>
+                      no saved plugin references were reported for this
+                      snapshot.
+                    </p>
+                  ) : (
+                    <ul>
+                      {plugins.map((group, index) => (
+                        <li key={`${group.label}-${index}`}>
+                          <bdi>{group.label}</bdi> (
+                          {referenceCountLabel(group.references)})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section>
+                  <h3>
+                    <SamplesFrameIcon />
+                    samples
+                  </h3>
+                  <ReadingGuide title="Saved file references">
+                    <p>
+                      a saved reference does not prove a file is present or
+                      missing.
+                    </p>
+                  </ReadingGuide>
+                  {details.sampleReferences === undefined ? (
+                    <p>
+                      this version of the app did not report sample references
+                      for this result.
+                    </p>
+                  ) : sampleGroups.length === 0 ? (
+                    <p>
+                      no saved sample references were reported for this
+                      snapshot.
+                    </p>
+                  ) : (
+                    <ul>
+                      {sampleGroups.map((group) => {
+                        const checkLabel = checkLabelFor(group.positions);
+                        return (
+                          <li key={`${group.label}-${group.form}`}>
+                            <bdi>{group.label}</bdi> (
+                            {sampleFormLabel(group.form)},{" "}
+                            {referenceCountLabel(group.references)})
+                            {group.provenance.map((provenance) => (
+                              <span
+                                className={`project-details__badge project-details__badge--provenance-${provenance}`}
+                                key={provenance}
+                              >
+                                {provenance === "partial"
+                                  ? "partial"
+                                  : "unverified"}
+                              </span>
+                            ))}
+                            {checkLabel !== null && (
+                              <p role="status">{checkLabel}</p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
               {details.sampleReferences !== undefined &&
                 sampleCheckView !== undefined && (
                   <SamplePresenceControls
@@ -1895,7 +2000,7 @@ function DependenciesSection({
             <DetailGroup
               icon={MixerFrameIcon}
               id="project-detail-mixer-inserts"
-              label="02e · mixer inserts"
+              label="Mixer inserts"
               tone="mixer"
               value={
                 details.mixerInserts?.state === "available"
@@ -1960,10 +2065,12 @@ type JournalState =
 
 function ProjectTimelineSection({
   boardAdapter,
+  details,
   project,
   stages,
 }: {
   readonly boardAdapter: BoardAdapter;
+  readonly details: ProjectDetails | null;
   readonly project: BoardProject;
   readonly stages: ProjectDetailData["stages"];
 }) {
@@ -2050,8 +2157,15 @@ function ProjectTimelineSection({
       ? mergeTimelineFeed(journalReady.entries, timelineState.events)
       : [];
 
+  const saved =
+    details?.state === "available" && details.facts.length > 3 ? details : null;
   return (
     <SectionFrame glyph="timeline" id="timeline" title="timeline">
+      {saved && (
+        <div className="project-timeline" key={saved.snapshotId}>
+          <TimelineContent facts={saved.facts.slice(3)} />
+        </div>
+      )}
       <p aria-atomic="true" aria-live="polite" role="status">
         {loading
           ? "loading timeline…"
@@ -2080,19 +2194,16 @@ function ProjectTimelineSection({
       {!loading && !error && ready && timelineState.kind === "ready" && (
         <>
           {feed.length === 0 ? (
-            <>
-              <p>nothing recorded yet</p>
-              <p>
-                journal entries and project history will appear here as they
-                happen.
-              </p>
-            </>
+            <p className="timeline-empty">
+              <strong>Activity</strong>
+              <span>nothing recorded yet</span>
+            </p>
           ) : (
             <ol className="board-timeline__list">
               {feed.map((entry) =>
                 entry.kind === "journal" ? (
                   <li
-                    className="board-timeline__item"
+                    className="board-timeline__item board-timeline__item--journal"
                     key={`journal-${entry.id}`}
                   >
                     <p className="board-timeline__sentence">

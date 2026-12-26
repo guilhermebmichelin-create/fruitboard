@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { ReadingGuide } from "../app/ReadingGuide";
+import {
+  FolderIcon,
+  LibrarySpinesIcon,
+  PluginsPlugIcon,
+  ProjectFileIcon,
+} from "../icons";
 import type { LibraryScanAdapter } from "./contracts";
 import { channelLabel } from "./projectDetails";
 import { ProjectDetailsPanel } from "./ProjectDetailsPanel";
+import { DisclosureIcon } from "./icons";
 import { PluginField } from "./ProjectPlugins";
 import {
   EXPLORER_GAP_COPY,
@@ -67,27 +75,8 @@ export function PluginExplorerPanel({
             <span id={titleId}>plugin explorer</span>
           </h2>
         </div>
-        <button
-          type="button"
-          className="library-button library-button--secondary"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? "close plugin explorer" : "open plugin explorer"}
-        </button>
-      </div>
-      <p>
-        find saved plugin names across <bdi>{channelLabel(rootLabel)}</bdi>.
-        matching counts refer to library file entries; copies and repeated
-        references are kept.
-      </p>
-      <p role="status" aria-atomic="true">
-        {open ? announcement : ""}
-      </p>
-      <div id={bodyId} hidden={!open}>
-        {open && (
-          <>
+        <div className="plugin-explorer__actions">
+          {open && (
             <button
               type="button"
               className="library-button library-button--secondary"
@@ -95,6 +84,27 @@ export function PluginExplorerPanel({
             >
               refresh plugin explorer
             </button>
+          )}
+          <button
+            type="button"
+            className="library-button library-button--secondary"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? "close plugin explorer" : "open plugin explorer"}
+          </button>
+        </div>
+      </div>
+      <p className="saved-folder">
+        <FolderIcon /> <bdi>{channelLabel(rootLabel)}</bdi>
+      </p>
+      <p className="library-visually-hidden" role="status" aria-atomic="true">
+        {open ? announcement : ""}
+      </p>
+      <div className="plugin-explorer__results" id={bodyId} hidden={!open}>
+        {open && (
+          <>
             <ExplorerResult
               key={`${rootId}:${sourceSnapshotId}:${refresh}`}
               adapter={adapter}
@@ -194,16 +204,63 @@ function ReadyExplorer({
   );
   return (
     <>
-      <p role="status">
+      <p role="status" className="library-visually-hidden">
         {data.groups.length} exact saved plugin groups across {current} of{" "}
         {data.entries.length} library entries. {data.referenceCount} references,
         including {data.unnamedReferenceCount} without a usable name.
       </p>
-      <p>
-        only current saved top-level references are included. nested plugins may
-        be omitted. plugin installation and availability have not been checked.
-        refresh reads saved results; it does not analyze files.
-      </p>
+      <dl className="plugin-readout" aria-hidden="true">
+        <div>
+          <dt>
+            <PluginsPlugIcon /> Groups
+          </dt>
+          <dd>{data.groups.length}</dd>
+        </div>
+        <div>
+          <dt>
+            <LibrarySpinesIcon /> Current entries
+          </dt>
+          <dd>
+            {current}
+            <small> / {data.entries.length}</small>
+          </dd>
+          <span>
+            <i
+              style={{
+                width: `${(100 * current) / Math.max(1, data.entries.length)}%`,
+              }}
+            />
+          </span>
+        </div>
+        <div>
+          <dt>
+            <ProjectFileIcon /> References
+          </dt>
+          <dd>{data.referenceCount}</dd>
+        </div>
+        <div>
+          <dt>
+            <span>?</span> Unnamed
+          </dt>
+          <dd>{data.unnamedReferenceCount}</dd>
+        </div>
+      </dl>
+      <ReadingGuide title="Saved references · installation unchecked">
+        <p>
+          only current saved top-level references are included. nested plugins
+          may be omitted. plugin installation and availability have not been
+          checked.
+        </p>
+        <p>
+          refresh reads saved results. matching counts refer to library file
+          entries. copies and repeated references are kept.
+        </p>
+        <p>
+          exact spelling and saved extraction or inference are kept separate.
+          control characters are displayed as escape codes. counts describe the
+          saved results when this view was read.
+        </p>
+      </ReadingGuide>
       {data.entries.length === 0 ? (
         <p>no committed library entries in this folder yet.</p>
       ) : (
@@ -261,17 +318,13 @@ function ReadyExplorer({
           >
             <h3>coverage gaps</h3>
             {gaps.length === 0 ? (
-              <p>
-                every entry has current saved plugin-reference information. this
-                is still top-level saved coverage, not complete plugin
-                discovery.
-              </p>
+              <p>All entries have current top-level references.</p>
             ) : (
               <>
                 <p>
-                  {gaps.length} entries have missing or incomplete plugin
-                  information. missing results and unnamed references are not
-                  counted as named matches.
+                  {gaps.length}{" "}
+                  {gaps.length === 1 ? "entry has" : "entries have"} missing or
+                  incomplete plugin information.
                 </p>
                 <ul>
                   {gaps.slice(0, gapVisible).map((entry) => (
@@ -301,11 +354,6 @@ function ReadyExplorer({
           </section>
         </>
       )}
-      <p className="project-plugins__note">
-        exact spelling and saved extraction or inference are kept separate.
-        control characters are displayed as escape codes. counts describe the
-        saved results when this view was read.
-      </p>
     </>
   );
 }
@@ -341,9 +389,6 @@ function PluginGroup({
       </h3>
       {current > 0 && (
         <div className="plugin-group__usage">
-          <span className="plugin-group__usage-name">
-            <bdi>{pluginName}</bdi>
-          </span>
           <span
             aria-label={`${pluginName}: ${group.matches.length} of ${current} current entries`}
             className="plugin-usage-bar"
@@ -360,12 +405,15 @@ function PluginGroup({
           </span>
         </div>
       )}
-      <p>
-        {group.matches.length} matching{" "}
-        {group.matches.length === 1 ? "entry" : "entries"} ·{" "}
+      <p className="plugin-group__references">
+        {current === 0 && (
+          <>
+            {group.matches.length} matching{" "}
+            {group.matches.length === 1 ? "entry" : "entries"} ·{" "}
+          </>
+        )}
         {group.referenceCount} saved{" "}
         {group.referenceCount === 1 ? "reference" : "references"}
-        {current > 0 && <> · of {current} current entries</>}
       </p>
       <dl className="project-details__facts">
         <PluginField label="name" detail={group.plugin.name} />
@@ -376,18 +424,19 @@ function PluginGroup({
         type="button"
         className="library-button library-button--secondary"
         aria-expanded={open}
+        aria-label={`${open ? "hide" : "show"} matching entries for ${pluginName}`}
         aria-controls={matchesId}
         onClick={() => setOpen(!open)}
       >
-        {open ? "hide" : "show"} matching entries for{" "}
-        <bdi>{channelLabel(group.plugin.name.value ?? "")}</bdi>
+        {open ? "Hide" : "Show"} matching entries
+        <DisclosureIcon className="library-button__icon" />
       </button>
       <div id={matchesId} hidden={!open}>
         {open && (
           <>
             <ul
               className="plugin-explorer__matches"
-              aria-label={`matching entries for ${channelLabel(group.plugin.name.value ?? "")}`}
+              aria-label={`matching entries for ${pluginName}`}
             >
               {group.matches.slice(0, visible).map((match) => {
                 const entry = entries.get(match.locationId);

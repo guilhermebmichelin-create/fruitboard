@@ -1,0 +1,125 @@
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+@keyframes engage {
+  0% {
+    scale: 0.91;
+  }
+  58% {
+    scale: 1.035;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes trace-signal {
+  from {
+    stroke-dashoffset: 90;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes touch-pad {
+  50% {
+    fill: currentColor;
+  }
+}
+@keyframes draw-readout {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Short, one-shot feedback. Controls remain usable during every transition. */
+@media (prefers-reduced-motion: no-preference) {
+  .index-tab--current .index-tab__icon,
+  .board-star[aria-pressed="true"],
+  .desk-switch button[aria-pressed="true"],
+  .stage-folder[aria-pressed="true"] span,
+  .rack-filters [aria-pressed="true"] svg,
+  .archive-switch [aria-pressed="true"] svg,
+  .card-tools [aria-pressed="true"] svg {
+    animation: engage 260ms ease-out;
+  }
+  .index-tab__icon,
+  .instrument-figure {
+    transition: translate 180ms ease-out;
+  }
+  .index-tab:focus-visible .index-tab__icon,
+  .rack-channel [aria-expanded="true"] .instrument-figure {
+    translate: 0 -3px;
+  }
+  @media (hover: hover) {
+    .index-tab:hover .index-tab__icon,
+    .rack-channel button:hover .instrument-figure {
+      translate: 0 -3px;
+    }
+  }
+  :is(
+      .library-button,
+      .board-button,
+      .rack-filters button,
+      .index-tab,
+      .desk-switch button
+    ):active:not(:disabled) {
+    scale: 0.975;
+  }
+  .project-group__disclosure,
+  .rack-chevron,
+  .reading-guide summary svg:last-child,
+  .timeline-source > summary svg,
+  .plugin-group__references ~ button svg {
+    transition: transform 200ms var(--easing-tab);
+  }
+  .rack-filters button,
+  .rack-channel h6 > button {
+    transition:
+      background-color 150ms,
+      color 150ms,
+      border-color 150ms,
+      scale 120ms;
+  }
+  .rack-channel,
+  .rack-inspector:not([hidden]),
+  .project-group[open] > .project-group__content,
+  .tool-drawer[open] > :not(summary),
+  .card-drawer[open] .card-tools,
+  .reading-guide[open] > .reading-guide__body,
+  .timeline-source[open] > dl,
+  .project-note-sequence[open] > :not(summary),
+  .project-details__body,
+  .plugin-explorer__matches,
+  .board-card__task-edit {
+    animation: panel-in 210ms var(--easing-tab) backwards;
+  }
+  .rack-channel:nth-child(2) {
+    animation-delay: 32ms;
+  }
+  .rack-channel:nth-child(3) {
+    animation-delay: 64ms;
+  }
+  .rack-channel:nth-child(n + 4) {
+    animation-delay: 96ms;
+  }
+  .rack-channel [aria-expanded="true"] .instrument-trace {
+    stroke-dasharray: 90;
+    animation: trace-signal 420ms ease-out;
+  }
+  .rack-channel [aria-expanded="true"] .instrument-pad:nth-child(3n) {
+    animation: touch-pad 350ms ease;
+  }
+  .note-roll svg,
+  .pattern-span__grid,
+  .plugin-usage-bar__fill,
+  .stage-share span,
+  .plugin-readout i {
+    animation: draw-readout 420ms var(--easing-tab) both;
+  }
+}

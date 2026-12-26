@@ -338,6 +338,11 @@ describe("ProjectDetailPage", () => {
     ).toBeTruthy();
     expect(await screen.findByText("no tasks yet")).toBeTruthy();
     expect(await screen.findByText("nothing recorded yet")).toBeTruthy();
+    expect(
+      within(sectionFor("timeline")).getByRole("slider", {
+        name: "Pattern position in ticks",
+      }),
+    ).toBeTruthy();
     expect(screen.getByText("Bridge lift")).toBeTruthy();
     expect(screen.getByText("Try minor lift")).toBeTruthy();
     // Progress meter vocabulary matches the Board.
@@ -430,7 +435,10 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     const { boardAdapter } = renderDetail();
     await screen.findByRole("heading", { name: "Glass take 7.flp" });
-    await user.click(screen.getByRole("button", { name: /advance to Mix/ }));
+    const advance = screen.getByRole("button", { name: "advance to Mix" });
+    // One inline label keeps the button's icon gap out of the sentence.
+    expect(advance.firstElementChild?.textContent).toBe("advance to Mix");
+    await user.click(advance);
     const detail = await boardAdapter.getProjectDetail!("song-1");
     expect(detail.project.stageId).toBe("ws_mix");
     expect(screen.getAllByText("Mix").length).toBeGreaterThan(0);
@@ -1601,6 +1609,12 @@ describe("ProjectDetailPage", () => {
     const user = userEvent.setup();
     renderDetail();
     expect(await screen.findByText("02a · base tempo")).toBeTruthy();
+    const durations = screen.getByLabelText(
+      "Calculated durations at base tempo",
+    );
+    expect(durations.textContent).toContain("500 ms");
+    expect(durations.textContent).toContain("250 ms");
+    expect(durations.textContent).toContain("125 ms");
     expect(screen.getByText("120")).toBeTruthy();
     expect(screen.queryByText(/no pending suggestions/)).toBeNull();
     const channelsGroup = document.getElementById("project-detail-channels");
@@ -1609,7 +1623,25 @@ describe("ProjectDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "channels 3" }));
     expect(channelsGroup).toHaveProperty("open", true);
     expect(document.activeElement?.tagName).toBe("SUMMARY");
-    expect(screen.getByRole("button", { name: /mixer inserts/ })).toBeTruthy();
+    for (const [name, id] of [
+      ["patterns no verified count", "project-detail-patterns"],
+      ["mixer inserts no verified count", "project-detail-mixer-inserts"],
+    ] as const) {
+      const shortcut = screen.getByRole("button", { name });
+      expect(shortcut.getAttribute("aria-controls")).toBe(id);
+      await user.click(shortcut);
+      const group = document.getElementById(id);
+      expect(group).toHaveProperty("open", true);
+      expect(document.activeElement).toBe(group?.querySelector("summary"));
+    }
+  });
+
+  it("omits duration calculations for an unverified build", async () => {
+    renderDetail({ details: { warnings: ["unverified_build"] } });
+    await screen.findByText("02a · base tempo");
+    expect(
+      screen.queryByLabelText("Calculated durations at base tempo"),
+    ).toBeNull();
   });
 
   it("distinguishes unavailable dependency groups from verified empty ones", async () => {

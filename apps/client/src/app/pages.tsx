@@ -1,10 +1,6 @@
+import { TapeDeck } from "./BlueprintFigures";
 import { Link } from "react-router";
-import {
-  AlertTriangleIcon,
-  FolderIcon,
-  LibrarySpinesIcon,
-  ReleasesIcon,
-} from "../icons";
+import { AlertTriangleIcon } from "../icons";
 import { AppIcon } from "./AppIcon";
 import { BackupNow } from "./BackupNow";
 import { ScanRootsManager } from "./ScanRootsManager";
@@ -18,53 +14,7 @@ export { LibraryPage } from "../library/LibraryPage";
 export { BoardPage } from "../board/BoardPage";
 export { ProjectDetailPage } from "../project-detail/ProjectDetailPage";
 
-export function HomePage() {
-  return (
-    <div className="content-stack workspace-home">
-      <section
-        aria-labelledby="home-state-title"
-        className="home-plane projected-frame"
-        data-shell-state="initial"
-      >
-        <ProjectDetailCorner className="projected-frame__corner" />
-        <p className="eyebrow">local workspace</p>
-        <h2 id="home-state-title">folder setup and project inspection</h2>
-        <p className="home-plane__lead">
-          choose the folders Fruitboard should browse, then scan a folder in
-          library. open a project to inspect its saved FL Studio details;
-          Fruitboard leaves the file unchanged.
-        </p>
-        <div className="home-plane__grid">
-          <div className="home-plane__row">
-            <AppIcon icon={FolderIcon} />
-            <div>
-              <h3>project folders</h3>
-              <p>add or manage the local folders shown in your library.</p>
-            </div>
-          </div>
-          <div className="home-plane__row">
-            <AppIcon icon={LibrarySpinesIcon} />
-            <div>
-              <h3>saved project details</h3>
-              <p>
-                inspect saved metadata and details after scanning; nothing is
-                written to the project file.
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="home-plane__actions">
-          <Link className="inline-action home-plane__primary" to="/library">
-            open library
-          </Link>
-          <Link className="shallow-key home-plane__secondary" to="/preferences">
-            manage folders
-          </Link>
-        </div>
-      </section>
-    </div>
-  );
-}
+export { HomePage } from "./Workspace";
 
 export function ReleasesPage() {
   return (
@@ -74,9 +24,7 @@ export function ReleasesPage() {
       data-shell-state="empty"
     >
       <ProjectDetailCorner className="projected-frame__corner" />
-      <div className="state-panel__icon">
-        <AppIcon icon={ReleasesIcon} size="large" />
-      </div>
+      <TapeDeck />
       <p className="eyebrow">releases</p>
       <h2 id="releases-state-title">
         release organization is not available yet
@@ -103,9 +51,9 @@ export function PreferencesPage({
 }) {
   return (
     <div className="content-stack preferences-page">
+      <ScanRootsManager libraryAdapter={libraryAdapter} platform={platform} />
       <StartupViewPreference platform={platform} />
       <BackupNow platform={platform} />
-      <ScanRootsManager libraryAdapter={libraryAdapter} platform={platform} />
       <BoardSettings adapter={boardAdapter} />
     </div>
   );

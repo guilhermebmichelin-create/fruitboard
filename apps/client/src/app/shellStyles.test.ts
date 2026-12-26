@@ -373,8 +373,8 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       const view = mountShellAt(viewport);
       try {
         const shell = view.computed(".app-shell");
-        expect(shell.display).toBe("flex");
-        expect(shell.flexDirection).toBe("column");
+        expect(shell.display).toBe("grid");
+        expect(shell.gridTemplateRows).toContain("minmax(256px, 1fr)");
         expect(shell.overflowX).toBe("hidden");
         expect(shell.overflowY).toBe("auto");
 
@@ -399,14 +399,14 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     const view = mountShellAt({ width: 320, height: 300 });
     try {
       const active = view.computed(".index-tab:not(.index-tab--disabled)");
-      expect(active.padding).toBe("8px");
-      expect(active.columnGap).toBe("6px");
+      expect(active.padding).toBe("6px 2px");
+      expect(active.columnGap).toBe("4px");
       expect(active.minHeight).toBe("48px");
 
       const copy = view.computed(
         ".index-tab:not(.index-tab--disabled) .index-tab__copy",
       );
-      expect(copy.flexGrow).toBe("1");
+      expect(copy.flexGrow).toBe("0");
       expect(
         view.computed(
           ".index-tab:not(.index-tab--disabled) .index-tab__subtitle",
@@ -421,7 +421,7 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     }
   });
 
-  it("leaves the wide 1280x800 shell and tabs unchanged", () => {
+  it("keeps the wide navigation on one row without secondary captions", () => {
     const view = mountShellAt({ width: 1280, height: 800 });
     try {
       const shell = view.computed(".app-shell");
@@ -429,19 +429,19 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       expect(shell.overflowY).toBe("hidden");
       expect(view.computed(".shell-column").minHeight).toBe("0px");
       const card = view.computed(".index-tab:not(.index-tab--disabled)");
-      expect(card.paddingLeft).toBe("20px");
+      expect(card.paddingLeft).toBe("16px");
       expect(card.paddingRight).toBe("16px");
       expect(
         view.computed(
           ".index-tab:not(.index-tab--disabled) .index-tab__subtitle",
         ).display,
-      ).not.toBe("none");
+      ).toBe("none");
     } finally {
       view.dispose();
     }
   });
 
-  it("computes six equal top-tab columns at desktop width and a balanced 3-column grid below", () => {
+  it("fits the six links in one bar and drops their icons at medium widths", () => {
     for (const viewport of [
       { width: 1024, height: 640 },
       { width: 1280, height: 800 },
@@ -449,8 +449,10 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
       const view = mountShellAt(viewport);
       try {
         const tabs = view.computed(".index-tabs");
-        expect(tabs.display).toBe("grid");
-        expect(tabs.gridTemplateColumns).toBe("repeat(6, minmax(0px, 1fr))");
+        expect(tabs.display).toBe("flex");
+        expect(view.computed(".app-shell").gridTemplateColumns).toContain(
+          "max-content",
+        );
 
         const card = view.computed(".index-tab:not(.index-tab--disabled)");
         expect(card.columnGap).toBe("8px");
@@ -464,8 +466,8 @@ describe("step 1 shell geometry and navigation vocabulary", () => {
     const medium = mountShellAt({ width: 900, height: 600 });
     try {
       const tabs = medium.computed(".index-tabs");
-      expect(tabs.display).toBe("grid");
-      expect(tabs.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
+      expect(tabs.display).toBe("flex");
+      expect(medium.computed(".index-tab__icon").display).toBe("none");
     } finally {
       medium.dispose();
     }

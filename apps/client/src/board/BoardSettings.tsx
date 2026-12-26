@@ -12,6 +12,7 @@ import { LibraryAdapterError } from "../library/contracts";
 import {
   BOARD_STAGE_NAME_MAX_LENGTH,
   displayBoardStageLabel,
+  isProtectedBoardStage,
   type BoardAdapter,
   type BoardProject,
   type BoardStage,
@@ -252,6 +253,10 @@ function ConnectedBoardSettings({
   }
   const busy = actionState.kind === "working";
   const onlyStage = stages.length <= 1;
+  const totalProjects = stages.reduce(
+    (sum, stage) => sum + (projectCounts.get(stage.id) ?? 0),
+    0,
+  );
   // Duplicate stage names stay allowed; disambiguate controls by position.
   // Writes and keys keep raw ids; only labels use the display name.
   const stageLabel = (stage: BoardStage): string =>
@@ -386,6 +391,7 @@ function ConnectedBoardSettings({
   };
 
   const confirmDelete = async (stage: BoardStage) => {
+    if (isProtectedBoardStage(stage)) return;
     const replacement = replacementId === "" ? null : replacementId;
     const restoreFocus = prepareFocus();
     setActionState({ kind: "working", action: "deleting the stage…" });
@@ -450,9 +456,7 @@ function ConnectedBoardSettings({
           <h2 id="board-stages-title">board stages</h2>
         </div>
         <p>
-          rename, reorder, add, or delete the columns shown on the production
-          board. deleting a stage with projects moves those projects to the
-          replacement stage you choose.
+          Deleting a stage moves its projects to the replacement you choose.
         </p>
       </div>
 
@@ -461,7 +465,9 @@ function ConnectedBoardSettings({
           const count = projectCounts.get(stage.id) ?? 0;
           const isRenaming =
             renameState.kind === "editing" && renameState.id === stage.id;
-          const isConfirmingDelete = confirmingDeleteId === stage.id;
+          const protectedStage = isProtectedBoardStage(stage);
+          const isConfirmingDelete =
+            !protectedStage && confirmingDeleteId === stage.id;
           return (
             <li className="scan-roots-item" key={stage.id}>
               <div className="scan-roots-item__copy">
@@ -521,6 +527,13 @@ function ConnectedBoardSettings({
                     <strong>
                       <bdi>{stageLabel(stage)}</bdi>
                     </strong>
+                    {totalProjects > 0 && (
+                      <span className="stage-share" aria-hidden="true">
+                        <span
+                          style={{ width: `${(100 * count) / totalProjects}%` }}
+                        />
+                      </span>
+                    )}
                     <div className="board-stage-meta">
                       <span className="scan-roots-item__status">
                         {count === 1
@@ -685,9 +698,14 @@ function ConnectedBoardSettings({
                           aria-describedby={
                             onlyStage ? "board-only-stage-reason" : undefined
                           }
+                          aria-description={
+                            protectedStage
+                              ? "The built-in Finalized stage can be renamed but cannot be deleted."
+                              : undefined
+                          }
                           aria-label={`delete ${stageLabel(stage)}`}
                           className="preference-button preference-button--secondary"
-                          disabled={busy || onlyStage}
+                          disabled={busy || onlyStage || protectedStage}
                           onClick={() => openDelete(stage)}
                           ref={(element) => {
                             if (element) {
@@ -744,8 +762,7 @@ function ConnectedBoardSettings({
         </button>
       </form>
       <p className="preference-hint">
-        new stages start at the end of the board. use move up to place a stage
-        earlier.
+        New stages start at the end of the board.
       </p>
 
       <p

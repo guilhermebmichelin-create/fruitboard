@@ -1,3 +1,4 @@
+import { ReadingGuide } from "../app/ReadingGuide";
 import { useState } from "react";
 import { channelLabel } from "./projectDetails";
 import type { ProjectSampleReference } from "./sampleReferences";
@@ -21,11 +22,13 @@ export function ProjectSamples({
   return (
     <section className="project-samples">
       <h5>sample references</h5>
-      <p className="project-samples__note">
-        these are references saved per channel, in parser order. Fruitboard has
-        not located these files through FL Studio's search folders. a saved
-        reference does not prove a file is present or missing.
-      </p>
+      <ReadingGuide title="Saved paths · availability may vary">
+        <p>
+          these are references saved per channel, in parser order. Fruitboard
+          has not located these files through FL Studio's search folders. a
+          saved reference does not prove a file is present or missing.
+        </p>
+      </ReadingGuide>
       {checkView && (
         <SamplePresenceControls
           state={check.state}

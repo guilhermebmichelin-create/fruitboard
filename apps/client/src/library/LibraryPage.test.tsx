@@ -928,6 +928,37 @@ describe("LibraryPage", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it("loads stage names on demand and clears a selected stage without losing focus", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeLibraryScanAdapter({
+      roots: [rootA],
+      files: [makeRecord(rootA, "s1", "Alpha.flp", "A/Alpha.flp")],
+    });
+    const boardAdapter = createFakeBoardAdapter();
+    const readBoard = vi.spyOn(boardAdapter, "getBoard");
+    render(
+      <MemoryRouter>
+        <LibraryPage adapter={adapter} boardAdapter={boardAdapter} />
+      </MemoryRouter>,
+    );
+    const summary = await screen.findByText("Filters");
+    expect(readBoard).not.toHaveBeenCalled();
+    await user.click(summary);
+    const stage = screen.getByLabelText("stage");
+    await within(stage).findByRole("option", { name: "Mix" });
+    await user.selectOptions(stage, "ws_mix");
+    await waitFor(() =>
+      expect(adapter.calls.pageRequests.at(-1)?.view?.filters?.stageId).toBe(
+        "ws_mix",
+      ),
+    );
+    expect(summary.textContent).toContain("1 active");
+    await user.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(stage).toHaveProperty("value", ""));
+    expect(document.activeElement?.id).toBe("library-search");
+    expect(summary.textContent).toBe("Filters");
+  });
+
   it("applies the advanced Library filter controls and clears them", async () => {
     const user = userEvent.setup();
     const adapter = createFakeLibraryScanAdapter({

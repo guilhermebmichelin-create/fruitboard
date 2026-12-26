@@ -1,3 +1,4 @@
+import { TapeDeck } from "../app/BlueprintFigures";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PauseIcon, PlayIcon, StopIcon, VolumeIcon } from "../icons";
 import { channelLabel } from "../library/projectDetails";
@@ -252,6 +253,7 @@ export function ExportPlaybackPlayer({
       id={`export-player-${target.id}`}
       role="group"
     >
+      <TapeDeck progress={seekPermille / 1000} />
       <p className="export-player__target">
         Player target: <bdi className="export-player__name">{exportLabel}</bdi>{" "}
         for project <bdi className="export-player__name">{projectLabel}</bdi> |{" "}

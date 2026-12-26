@@ -769,10 +769,15 @@ impl Database {
         }
     }
 
-    fn require_stage(connection: &rusqlite::Connection, stage_id: &str) -> Result<()> {
+    fn validate_stage_id(stage_id: &str) -> Result<()> {
         if stage_id.is_empty() || stage_id.contains('\0') {
             return Err(StorageError::NotFound);
         }
+        Ok(())
+    }
+
+    fn require_stage(connection: &rusqlite::Connection, stage_id: &str) -> Result<()> {
+        Self::validate_stage_id(stage_id)?;
         let exists: i64 = connection.query_row(
             "SELECT count(*) FROM workflow_stage WHERE id = ?1",
             [stage_id],
@@ -786,6 +791,7 @@ impl Database {
     }
 
     fn select_stage(connection: &rusqlite::Connection, stage_id: &str) -> Result<WorkflowStage> {
+        Self::validate_stage_id(stage_id)?;
         connection
             .query_row(
                 "SELECT id, name, rank_key, built_in_key, is_terminal, is_archived_stage
@@ -913,7 +919,8 @@ impl Database {
     /// projects pointing at a missing stage. Each moved project records a
     /// `stage_changed` timeline event in the same transaction, so the bulk
     /// move stays as visible as a single-card move. The board must always
-    /// keep at least one stage.
+    /// keep at least one stage. The built-in Finalized stage is protected
+    /// even when renamed, empty, or supplied with a replacement.
     pub fn delete_workflow_stage(
         &mut self,
         stage_id: &str,
@@ -925,7 +932,10 @@ impl Database {
             return Err(StorageError::InvalidSchema);
         }
         self.transaction(|transaction| {
-            Self::require_stage(transaction, stage_id)?;
+            let stage = Self::select_stage(transaction, stage_id)?;
+            if stage.built_in_key.as_deref() == Some("finished") {
+                return Err(StorageError::Conflict);
+            }
             if let Some(replacement) = replacement_stage_id {
                 if replacement == stage_id {
                     return Err(StorageError::Conflict);
@@ -3407,14 +3417,73 @@ mod tests {
 
         // An unreferenced stage needs no replacement.
         database
-            .delete_workflow_stage("ws_finished", None, 31, ActivityActor::LocalUser)
+            .delete_workflow_stage("ws_arrangement", None, 31, ActivityActor::LocalUser)
             .unwrap();
         assert!(
             database
                 .list_workflow_stages()
                 .unwrap()
                 .iter()
-                .all(|stage| stage.id != "ws_finished")
+                .all(|stage| stage.id != "ws_arrangement")
+        );
+    }
+
+    #[test]
+    fn built_in_finalized_cannot_be_deleted_even_after_rename_or_with_a_replacement() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        assert!(matches!(
+            database.delete_workflow_stage("ws_finished", None, 10, ActivityActor::LocalUser),
+            Err(StorageError::Conflict)
+        ));
+
+        let renamed = database
+            .rename_workflow_stage("ws_finished", "Ready")
+            .unwrap();
+        assert_eq!(renamed.name, "Ready");
+        assert_eq!(renamed.built_in_key.as_deref(), Some("finished"));
+        assert!(renamed.is_terminal);
+
+        // A custom stage with the old display name remains deletable.
+        let custom = database.create_workflow_stage("Finalized").unwrap();
+        database
+            .delete_workflow_stage(&custom.id, None, 11, ActivityActor::LocalUser)
+            .unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        stage_scan(&mut database, &root.id, &[("song.flp", 10, 10)]);
+        let project_id = database.read_board().unwrap().entries[0]
+            .project_file_id
+            .clone();
+        database
+            .set_project_stage(&project_id, &renamed.id, 20, ActivityActor::LocalUser)
+            .unwrap();
+        let stages = database.list_workflow_stages().unwrap();
+        let history = database
+            .list_activity_events(&project_id, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+            .unwrap();
+        for replacement in [None, Some("ws_mix")] {
+            assert!(matches!(
+                database.delete_workflow_stage(
+                    &renamed.id,
+                    replacement,
+                    30,
+                    ActivityActor::LocalUser
+                ),
+                Err(StorageError::Conflict)
+            ));
+        }
+        assert_eq!(database.list_workflow_stages().unwrap(), stages);
+        assert_eq!(
+            database.get_project_board_state(&project_id).unwrap().0,
+            renamed.id
+        );
+        assert_eq!(
+            database
+                .list_activity_events(&project_id, None, crate::MAX_ACTIVITY_PAGE_SIZE)
+                .unwrap(),
+            history
         );
     }
 
@@ -3422,7 +3491,12 @@ mod tests {
     fn delete_rejects_removing_the_last_stage_and_default_falls_back_without_idea() {
         let directory = BoardTestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
-        for stage_id in ["ws_sketch", "ws_arrangement", "ws_mix", "ws_finished"] {
+        // Simulate a legacy board that lost Finalized before its deletion was guarded.
+        database
+            .connection
+            .execute("DELETE FROM workflow_stage WHERE id = 'ws_finished'", [])
+            .unwrap();
+        for stage_id in ["ws_sketch", "ws_arrangement", "ws_mix"] {
             database
                 .delete_workflow_stage(stage_id, None, 40, ActivityActor::LocalUser)
                 .unwrap();

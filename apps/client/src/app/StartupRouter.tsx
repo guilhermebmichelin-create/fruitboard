@@ -8,6 +8,7 @@ import type {
 import type { BoardAdapter } from "../board/contracts";
 import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { createFruitboardHashRouter } from "./router";
+import { Instrument } from "./Instrument";
 import { ProjectDetailCorner } from "../project-detail/icons";
 
 const startupPaths: Readonly<Record<StartupView, string>> = {
@@ -139,6 +140,7 @@ export function StartupRouter({
           className="startup-gate__panel startup-gate__panel--error shell-state-frame projected-frame"
         >
           <ProjectDetailCorner className="projected-frame__corner" />
+          <Instrument />
           <p className="eyebrow">startup preference</p>
           <h1
             aria-describedby="startup-error-description"

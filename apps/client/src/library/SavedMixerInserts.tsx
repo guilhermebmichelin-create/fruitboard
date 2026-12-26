@@ -1,3 +1,4 @@
+import { ReadingGuide } from "../app/ReadingGuide";
 import { useState } from "react";
 import { channelLabel } from "./projectDetails";
 import { MIXER_REASONS, type ProjectMixerInserts } from "./projectMixerInserts";
@@ -19,16 +20,23 @@ export function SavedMixerInserts({
   const shown = Math.min(visible, mixer.count);
   return (
     <section className="project-channels">
-      <h5>saved mixer inserts</h5>
-      <p className="project-channels__note">
-        these are explicit saved records. the count does not show which inserts
-        are used or audible. saved IDs are positions in this save, not stable FL
-        Studio track numbers. Master and Current are excluded.
-      </p>
-      <p role="status">
+      <h5 className="library-visually-hidden">saved mixer inserts</h5>
+      <ReadingGuide title="Which inserts are included?">
+        <p>
+          these are explicit saved records. the count does not show which
+          inserts are used or audible. saved IDs are positions in this save, not
+          stable FL Studio track numbers. Master and Current are excluded.
+        </p>
+      </ReadingGuide>
+      <p
+        role="status"
+        className={
+          shown === mixer.count ? "library-visually-hidden" : undefined
+        }
+      >
         showing {shown} of {mixer.count} saved mixer inserts.
       </p>
-      <ol className="project-channels__list">
+      <ol className="mixer-grid">
         {mixer.items.slice(0, shown).map((insert) => {
           const value =
             insert.name.status === "extracted" ? insert.name.value : null;
@@ -36,27 +44,17 @@ export function SavedMixerInserts({
           return (
             <li key={insert.savedInsertId}>
               <h6>saved insert ID: {insert.savedInsertId}</h6>
-              <dl className="project-details__facts">
-                <div>
-                  <dt>saved name</dt>
-                  <dd>
-                    <div className="project-details__value">
-                      <strong>
-                        <bdi>{text}</bdi>
-                      </strong>
-                      <span
-                        className={`project-details__badge project-details__badge--${insert.name.status}`}
-                      >
-                        {insert.name.status}
-                      </span>
-                    </div>
-                    {value === null && <p>this record has no stored name.</p>}
-                    {value !== null && text !== value && (
-                      <p>control characters are shown as escape codes.</p>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+              <strong>
+                <bdi>{text}</bdi>
+              </strong>
+              <span
+                className={`project-details__badge project-details__badge--${insert.name.status}`}
+              >
+                {insert.name.status}
+              </span>
+              {value !== null && text !== value && (
+                <p>control characters are shown as escape codes.</p>
+              )}
             </li>
           );
         })}

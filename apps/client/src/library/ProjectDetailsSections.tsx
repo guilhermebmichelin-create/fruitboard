@@ -6,6 +6,7 @@ import { SavedAutomationCounts } from "./SavedAutomationCounts";
 import { SavedMixerInserts } from "./SavedMixerInserts";
 import { ProjectSamples } from "./ProjectSamples";
 import { ProjectPlugins } from "./ProjectPlugins";
+import { ProjectTimeline } from "./ProjectTimeline";
 import {
   FACT_LABELS,
   FACT_NOTES,
@@ -89,19 +90,16 @@ export function ProjectDetailsSections({
       )}
       <FactList primary facts={details.facts.slice(0, 3)} />
       <div className="project-sections" key={details.snapshotId}>
-        <DetailGroup
-          label="project timeline"
-          icon={TimelineFrameIcon}
-          value="dates and estimates"
-        >
-          <FactList facts={details.facts.slice(3)} />
-        </DetailGroup>
+        <ProjectTimelineGroup facts={details.facts.slice(3)} />
         <DetailGroup
           label="channels and instruments"
           icon={ChannelsFrameIcon}
           value={String(details.channels.length)}
         >
-          <ProjectChannels channels={details.channels} />
+          <ProjectChannels
+            key={details.snapshotId}
+            channels={details.channels}
+          />
         </DetailGroup>
         <DetailGroup
           label="patterns and notes"
@@ -180,6 +178,47 @@ export function ProjectDetailsSections({
             </DetailGroup>
           ))}
       </div>
+    </>
+  );
+}
+
+export function ProjectTimelineGroup({
+  facts,
+}: {
+  readonly facts: readonly ProjectFact[];
+}) {
+  if (facts.length === 0) return null;
+  const available = facts.some((fact) => fact.value !== null);
+  return (
+    <DetailGroup
+      label="project timeline"
+      icon={TimelineFrameIcon}
+      value={available ? "dates and estimates" : "unavailable"}
+    >
+      <TimelineContent facts={facts} />
+    </DetailGroup>
+  );
+}
+
+export function TimelineContent({
+  facts,
+}: {
+  readonly facts: readonly ProjectFact[];
+}) {
+  return (
+    <>
+      {facts.some((fact) => fact.value !== null) ? (
+        <ProjectTimeline facts={facts} />
+      ) : (
+        <p>No timeline data saved.</p>
+      )}
+      <details className="timeline-source">
+        <summary>
+          Source details
+          <DisclosureIcon />
+        </summary>
+        <FactList facts={facts} />
+      </details>
     </>
   );
 }

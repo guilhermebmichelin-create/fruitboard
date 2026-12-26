@@ -114,13 +114,64 @@ describe("BoardSettings", () => {
     expect(names.slice(0, 2)).toEqual(["Sketch", "Idea"]);
   });
 
-  it("deletes an empty stage after explicit confirmation", async () => {
+  it("allows renaming Finalized but prevents deletion before and after the rename", async () => {
     const user = userEvent.setup();
     const adapter = createFakeBoardAdapter();
     renderSettings(adapter);
+
+    const original = await screen.findByRole("button", {
+      name: "delete Finalized",
+    });
+    expect(original).toHaveProperty("disabled", true);
+    await user.click(original);
+    expect(screen.queryByText(/this cannot be undone/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "rename Finalized" }));
+    const input = screen.getByLabelText("stage name");
+    await user.clear(input);
+    await user.type(input, "Ready");
+    await user.click(screen.getByRole("button", { name: "save name" }));
+
+    const renamed = await screen.findByRole("button", { name: "delete Ready" });
+    expect(renamed).toHaveProperty("disabled", true);
+    await user.click(renamed);
+    expect(screen.queryByText(/this cannot be undone/)).toBeNull();
+    expect(adapter.calls.deleteStage).toBe(0);
+    expect((await adapter.getBoard()).stages).toContainEqual(
+      expect.objectContaining({
+        name: "Ready",
+        builtInKey: "finished",
+        isTerminal: true,
+      }),
+    );
+  });
+
+  it("refuses direct deletion of Finalized even with a replacement", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({ projectFileId: "a", stageId: "ws_finished" }),
+      ],
+    });
+    const before = await adapter.getBoard();
+    await expect(
+      adapter.deleteStage("ws_finished", "ws_mix"),
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(await adapter.getBoard()).toEqual(before);
+  });
+
+  it("deletes an empty custom Finalized after confirmation while protecting its built-in namesake", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter();
+    await adapter.createStage("Finalized");
+    renderSettings(adapter);
     await screen.findByRole("heading", { name: "board stages" });
 
-    await user.click(screen.getByRole("button", { name: "delete Finalized" }));
+    expect(
+      screen.getByRole("button", { name: "delete Finalized (stage 5)" }),
+    ).toHaveProperty("disabled", true);
+    await user.click(
+      screen.getByRole("button", { name: "delete Finalized (stage 6)" }),
+    );
     const warning = screen.getByText(/this cannot be undone/);
     expect(warning.textContent).toContain("0 projects");
     expect(document.activeElement).toBe(warning);
@@ -131,15 +182,17 @@ describe("BoardSettings", () => {
     ).toBe(warning.id);
     expect(
       screen
-        .getByRole("button", { name: "delete stage Finalized" })
+        .getByRole("button", { name: "delete stage Finalized (stage 6)" })
         .getAttribute("aria-describedby"),
     ).toBe(warning.id);
     await user.click(
-      screen.getByRole("button", { name: "delete stage Finalized" }),
+      screen.getByRole("button", { name: "delete stage Finalized (stage 6)" }),
     );
 
     expect(await screen.findByText("stage deleted.")).toBeTruthy();
-    expect(screen.queryByText("Finalized")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "delete Finalized" }),
+    ).toHaveProperty("disabled", true);
     expect(adapter.calls.deleteStage).toBe(1);
     expect(document.activeElement).toBe(
       screen.getByLabelText("new stage name"),

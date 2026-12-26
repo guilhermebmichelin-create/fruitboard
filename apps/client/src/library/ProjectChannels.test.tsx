@@ -7,6 +7,31 @@ import { savedDetails } from "./projectDetails.fixture";
 import type { ProjectChannel } from "./projectDetails";
 
 describe("saved channel details", () => {
+  it("filters on the instrument, preserving channel positions and keyboard disclosure", async () => {
+    const user = userEvent.setup();
+    render(<ProjectChannels channels={savedDetails().channels} />);
+    const inferred = screen.getByRole("button", { name: /Inferred 1/ });
+    await user.click(inferred);
+    expect(inferred.getAttribute("aria-pressed")).toBe("true");
+    const row = screen.getByRole("listitem");
+    expect(
+      within(row).getByRole("heading", { name: "channel 2" }),
+    ).toBeTruthy();
+    const button = within(row).getByRole("button");
+    const explanation = within(row).getByText(
+      /High confidence. Built-in Sampler/,
+    );
+    expect(explanation.closest("dl")!.hidden).toBe(true);
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(explanation.closest("dl")!.hidden).toBe(false);
+    await user.keyboard(" ");
+    expect(explanation.closest("dl")!.hidden).toBe(true);
+    await user.click(screen.getByRole("button", { name: /Unknown 1/ }));
+    expect(screen.getByRole("heading", { name: "channel 3" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /All 3/ }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
   it("keeps labels and instruments separate and explains partial coverage", async () => {
     const channels = savedDetails().channels.map((channel) =>
       channel.position === 3

@@ -2917,7 +2917,7 @@ mod tests {
             &board,
             Some(json!({
                 "schemaVersion": 1,
-                "stageId": "ws_finished",
+                "stageId": "ws_arrangement",
                 "replacementStageId": null,
             })),
         ))

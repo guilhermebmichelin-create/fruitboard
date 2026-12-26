@@ -1,3 +1,6 @@
+import { FavoriteField, FilterGroup, FilterTray } from "../app/FilterTray";
+import { Cover } from "../app/Cover";
+import { DateInput } from "../app/DateInput";
 import { useProjectArchive } from "./useProjectArchive";
 import {
   useEffect,
@@ -183,7 +186,7 @@ export function BoardPage({
       <button
         aria-disabled={archive.pending}
         aria-pressed={archived}
-        className="library-button library-button--secondary"
+        className="library-button library-button--secondary archive-switch"
         ref={scopeButton}
         type="button"
         onClick={() => {
@@ -1488,12 +1491,12 @@ function ConnectedBoardPage({
         className="library-toolbar board-toolbar"
         aria-labelledby="board-title"
       >
-        <header className="library-index-heading">
-          <h2
-            id="board-title"
-            className={archived ? undefined : "library-visually-hidden"}
-            tabIndex={-1}
-          >
+        <header
+          className={
+            archived ? "library-index-heading" : "library-visually-hidden"
+          }
+        >
+          <h2 id="board-title" tabIndex={-1}>
             {archived ? "Archived projects" : "production board"}
           </h2>
         </header>
@@ -1517,24 +1520,11 @@ function ConnectedBoardPage({
             <span>Search notes</span>
             <input
               id="board-note-search"
+              placeholder="words or phrases…"
               type="search"
               value={noteSearchDraft}
               onChange={(event) => onNoteSearchChange(event.target.value)}
             />
-          </label>
-          <label className="index-field" htmlFor="board-presence">
-            <span>file status</span>
-            <select
-              id="board-presence"
-              value={presence ?? ""}
-              onChange={(event) =>
-                setPresence((event.target.value as BoardPresence | "") || null)
-              }
-            >
-              <option value="">all files</option>
-              <option value="present">present files</option>
-              <option value="missing">missing files</option>
-            </select>
           </label>
           <label className="index-field" htmlFor="board-stage-filter">
             <span>stage</span>
@@ -1550,130 +1540,6 @@ function ConnectedBoardPage({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="index-field" htmlFor="board-tag-filter">
-            <span>filter tags</span>
-            <input
-              id="board-tag-filter"
-              type="text"
-              placeholder="demo, live"
-              maxLength={160}
-              value={tagDraft}
-              onChange={(event) => setTagDraft(event.target.value)}
-              list="board-tag-options"
-            />
-            <datalist id="board-tag-options">
-              {tagOptions.map((tag) => (
-                <option key={tag} value={tag} />
-              ))}
-            </datalist>
-          </label>
-          <label className="index-field" htmlFor="board-tag-mode">
-            <span>match tags</span>
-            <select
-              id="board-tag-mode"
-              value={extraFilters.tagMode ?? "and"}
-              onChange={(event) =>
-                setExtraFilters({
-                  ...extraFilters,
-                  tagMode: event.target.value as "and" | "or",
-                })
-              }
-            >
-              <option value="and">all tags</option>
-              <option value="or">any tag</option>
-            </select>
-          </label>
-          <label className="index-field" htmlFor="board-rating-filter">
-            <span>rating</span>
-            <select
-              id="board-rating-filter"
-              value={extraFilters.rating ?? ""}
-              onChange={(event) =>
-                setExtraFilters({
-                  ...extraFilters,
-                  rating:
-                    event.target.value === ""
-                      ? null
-                      : Number(event.target.value),
-                })
-              }
-            >
-              <option value="">all ratings</option>
-              {[1, 2, 3, 4, 5].map((rating) => (
-                <option key={rating} value={rating}>
-                  {rating}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="index-field" htmlFor="board-priority-filter">
-            <span>priority</span>
-            <select
-              id="board-priority-filter"
-              value={extraFilters.priority ?? ""}
-              onChange={(event) =>
-                setExtraFilters({
-                  ...extraFilters,
-                  priority: (event.target.value as BoardPriority | "") || null,
-                })
-              }
-            >
-              <option value="">all priorities</option>
-              {PRIORITY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="index-field" htmlFor="board-disposition-filter">
-            <span>disposition</span>
-            <select
-              id="board-disposition-filter"
-              value={extraFilters.disposition ?? ""}
-              onChange={(event) =>
-                setExtraFilters({
-                  ...extraFilters,
-                  disposition:
-                    (event.target.value as BoardDisposition | "") || null,
-                })
-              }
-            >
-              <option value="">all dispositions</option>
-              {DISPOSITION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="index-field" htmlFor="board-album-filter">
-            <span>album</span>
-            <select id="board-album-filter" disabled>
-              <option>all albums</option>
-            </select>
-          </label>
-          <label className="index-field" htmlFor="board-genre-filter">
-            <span>genre</span>
-            <select id="board-genre-filter" disabled>
-              <option>all genres</option>
-            </select>
-          </label>
-          <label className="index-field" htmlFor="board-query-filter">
-            <span>query</span>
-            <input
-              id="board-query-filter"
-              value={extraFilters.query ?? ""}
-              onChange={(event) =>
-                setExtraFilters({ ...extraFilters, query: event.target.value })
-              }
-              aria-describedby="board-query-help"
-            />
-            <small id="board-query-help">
-              Terms match together. Use quotes for phrases or fields such as
-              tag:demo, priority:high, or name:"my song".
-            </small>
           </label>
           <label className="index-field" htmlFor="board-sort">
             <span>sort by</span>
@@ -1691,71 +1557,291 @@ function ConnectedBoardPage({
               ))}
             </select>
           </label>
-          <label className="index-field" htmlFor="board-direction">
-            <span>direction</span>
-            <select
-              id="board-direction"
-              value={sortDirection}
-              onChange={(event) =>
-                setSortDirection(event.target.value as BoardSortDirection)
-              }
-            >
-              <option value="asc">ascending</option>
-              <option value="desc">descending</option>
-            </select>
-          </label>
-          <label className="index-checkbox" htmlFor="board-favorites-only">
-            <input
-              id="board-favorites-only"
-              type="checkbox"
-              checked={favoritesOnly}
-              onChange={(event) => setFavoritesOnly(event.target.checked)}
-            />
-            <span>favorites only</span>
-          </label>
+
+          <FilterTray
+            activeCount={
+              [
+                favoritesOnly,
+                presence,
+                sortDirection !== "asc",
+                parseTagDraft(tagDraft).length,
+                extraFilters.query?.trim(),
+                extraFilters.rating,
+                extraFilters.priority,
+                extraFilters.disposition,
+              ].filter(Boolean).length
+            }
+            onReset={() => {
+              setSortDirection("asc");
+              clearFiltersAndFocusSearch();
+            }}
+            unavailable={
+              <>
+                <label className="index-field" htmlFor="board-album-filter">
+                  <span>album</span>
+                  <select id="board-album-filter" disabled>
+                    <option>all albums</option>
+                  </select>
+                </label>
+                <label className="index-field" htmlFor="board-genre-filter">
+                  <span>genre</span>
+                  <select id="board-genre-filter" disabled>
+                    <option>all genres</option>
+                  </select>
+                </label>
+              </>
+            }
+          >
+            <FilterGroup title="Projects">
+              <FavoriteField
+                id="board-favorites-only"
+                checked={favoritesOnly}
+                onChange={setFavoritesOnly}
+              />
+              <label className="index-field" htmlFor="board-rating-filter">
+                <span>rating</span>
+                <select
+                  id="board-rating-filter"
+                  value={extraFilters.rating ?? ""}
+                  onChange={(event) =>
+                    setExtraFilters({
+                      ...extraFilters,
+                      rating:
+                        event.target.value === ""
+                          ? null
+                          : Number(event.target.value),
+                    })
+                  }
+                >
+                  <option value="">all ratings</option>
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <option key={rating} value={rating}>
+                      {rating}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="index-field" htmlFor="board-priority-filter">
+                <span>priority</span>
+                <select
+                  id="board-priority-filter"
+                  value={extraFilters.priority ?? ""}
+                  onChange={(event) =>
+                    setExtraFilters({
+                      ...extraFilters,
+                      priority:
+                        (event.target.value as BoardPriority | "") || null,
+                    })
+                  }
+                >
+                  <option value="">all priorities</option>
+                  {PRIORITY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="index-field" htmlFor="board-disposition-filter">
+                <span>disposition</span>
+                <select
+                  id="board-disposition-filter"
+                  value={extraFilters.disposition ?? ""}
+                  onChange={(event) =>
+                    setExtraFilters({
+                      ...extraFilters,
+                      disposition:
+                        (event.target.value as BoardDisposition | "") || null,
+                    })
+                  }
+                >
+                  <option value="">all dispositions</option>
+                  {DISPOSITION_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </FilterGroup>
+            <FilterGroup title="Files & tags">
+              <label className="index-field" htmlFor="board-presence">
+                <span>file status</span>
+                <select
+                  id="board-presence"
+                  value={presence ?? ""}
+                  onChange={(event) =>
+                    setPresence(
+                      (event.target.value as BoardPresence | "") || null,
+                    )
+                  }
+                >
+                  <option value="">all files</option>
+                  <option value="present">present files</option>
+                  <option value="missing">missing files</option>
+                </select>
+              </label>
+              <label className="index-field" htmlFor="board-direction">
+                <span>direction</span>
+                <select
+                  id="board-direction"
+                  value={sortDirection}
+                  onChange={(event) =>
+                    setSortDirection(event.target.value as BoardSortDirection)
+                  }
+                >
+                  <option value="asc">ascending</option>
+                  <option value="desc">descending</option>
+                </select>
+              </label>
+              <label className="index-field" htmlFor="board-tag-filter">
+                <span>filter tags</span>
+                <input
+                  id="board-tag-filter"
+                  type="text"
+                  placeholder="demo, live"
+                  maxLength={160}
+                  value={tagDraft}
+                  onChange={(event) => setTagDraft(event.target.value)}
+                  list="board-tag-options"
+                />
+                <datalist id="board-tag-options">
+                  {tagOptions.map((tag) => (
+                    <option key={tag} value={tag} />
+                  ))}
+                </datalist>
+              </label>
+              <label className="index-field" htmlFor="board-tag-mode">
+                <span>match tags</span>
+                <select
+                  id="board-tag-mode"
+                  value={extraFilters.tagMode ?? "and"}
+                  onChange={(event) =>
+                    setExtraFilters({
+                      ...extraFilters,
+                      tagMode: event.target.value as "and" | "or",
+                    })
+                  }
+                >
+                  <option value="and">all tags</option>
+                  <option value="or">any tag</option>
+                </select>
+              </label>
+            </FilterGroup>
+            <FilterGroup title="Advanced">
+              <label className="index-field" htmlFor="board-query-filter">
+                <span>query</span>
+                <input
+                  id="board-query-filter"
+                  placeholder="name:word tag:word"
+                  value={extraFilters.query ?? ""}
+                  onChange={(event) =>
+                    setExtraFilters({
+                      ...extraFilters,
+                      query: event.target.value,
+                    })
+                  }
+                  aria-describedby="board-query-help"
+                />
+                <small id="board-query-help">
+                  Terms match together. Use quotes for phrases or fields such as
+                  tag:demo, priority:high, or name:"my song".
+                </small>
+              </label>
+            </FilterGroup>
+          </FilterTray>
         </div>
-        <div className="board-summary">
-          <p className="board-hint">
-            {filterPending ? (
-              "updating results..."
-            ) : filterError ? (
-              "filters could not be applied; check your query and try again."
-            ) : isFiltered ? (
-              <>
-                {matchCount} {matchCount === 1 ? "match" : "matches"}
-                {" · "}
-                {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
-                {archived ? "in Archive" : "on the board"}
-              </>
-            ) : (
-              <>
-                {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
-                {archived ? "in Archive" : "on the board"}
-                {boardState.data.truncated
-                  ? ` · ${cardLimit} per stage on load`
-                  : ""}
-              </>
+        <div className="board-information">
+          <div className="board-summary">
+            <p className="board-hint">
+              {filterPending ? (
+                "updating results..."
+              ) : filterError ? (
+                "filters could not be applied; check your query and try again."
+              ) : isFiltered ? (
+                <>
+                  {matchCount} {matchCount === 1 ? "match" : "matches"}
+                  {" · "}
+                  {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
+                  {archived ? "in Archive" : "on the board"}
+                </>
+              ) : (
+                <>
+                  {totalProjects} {totalProjects === 1 ? "project" : "projects"}{" "}
+                  {archived ? "in Archive" : "on the board"}
+                  {boardState.data.truncated
+                    ? ` · ${cardLimit} per stage on load`
+                    : ""}
+                </>
+              )}
+            </p>
+            {isFiltered && (!missed || filterError) && (
+              <button
+                className="board-clear"
+                type="button"
+                onClick={clearFiltersAndFocusSearch}
+              >
+                clear filters
+              </button>
             )}
-          </p>
-          {isFiltered && (!missed || filterError) && (
-            <button
-              className="board-clear"
-              type="button"
-              onClick={clearFiltersAndFocusSearch}
+          </div>
+          <BoardFreshnessLine
+            data={boardState.data}
+            refreshing={boardState.refreshing}
+            refreshError={boardState.refreshError}
+            onRefresh={refreshBoard}
+            groupReference={freshnessGroupReference}
+          />
+          {!filterPending && !filterError && !missed && stages.length > 1 && (
+            <details
+              className="stage-picker"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget))
+                  event.currentTarget.open = false;
+              }}
             >
-              clear filters
-            </button>
+              <summary className="shallow-key">
+                Jump to{" "}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M3 6l5 5 5-5" />
+                </svg>
+              </summary>
+              <nav aria-label="stage shortcuts" className="board-shortcuts">
+                <ul className="board-shortcuts__list">
+                  {stages.map((stage) => (
+                    <li key={stage.id}>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          const picker = event.currentTarget.closest("details");
+                          if (picker) picker.open = false;
+                          jumpToStage(stage.id);
+                        }}
+                      >
+                        <bdi>{displayBoardStageLabel(stage, stages)}</bdi>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </details>
           )}
         </div>
       </section>
-
-      <BoardFreshnessLine
-        data={boardState.data}
-        refreshing={boardState.refreshing}
-        refreshError={boardState.refreshError}
-        onRefresh={refreshBoard}
-        groupReference={freshnessGroupReference}
-      />
 
       {filterPending || filterError ? null : missed ? (
         <section
@@ -1784,20 +1870,6 @@ function ConnectedBoardPage({
         </section>
       ) : (
         <>
-          {stages.length > 1 && (
-            <nav aria-label="stage shortcuts" className="board-shortcuts">
-              <ul className="board-shortcuts__list">
-                {stages.map((stage) => (
-                  <li key={stage.id}>
-                    <button type="button" onClick={() => jumpToStage(stage.id)}>
-                      <bdi>{displayBoardStageLabel(stage, stages)}</bdi>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-
           <div className="board-columns">
             {stages.map((stage, index) => {
               const cards = grouped?.get(stage.id) ?? [];
@@ -2172,6 +2244,8 @@ function BoardCard({
     setTagError(null);
     onTags(tags);
   };
+  const readings = stripReadings(project.compactFacts, project.bpm);
+  const tempo = readings[0];
   const flText =
     project.flTimeMs === null ? "—" : formatFlTime(project.flTimeMs);
 
@@ -2190,6 +2264,7 @@ function BoardCard({
           className="board-card__name"
           tabIndex={-1}
         >
+          <Cover id={project.projectFileId} />
           <bdi>{project.fileName}</bdi>
         </h4>
         {showLocation && (
@@ -2197,23 +2272,34 @@ function BoardCard({
             <bdi>{duplicateLocationLine(project)}</bdi>
           </p>
         )}
-        <ProjectStrip
-          qualifier={stripQualifier(project.compactFacts)}
-          readings={stripReadings(project.compactFacts, project.bpm)}
-          secondary={
-            <span className="project-strip__reading">
-              <span className="project-strip__label">time in FL Studio</span>{" "}
-              <span className="project-strip__value">
-                <span className="library-visually-hidden">
-                  time spent in FL Studio:{" "}
-                </span>
-                FL {flText}
+        <details className="card-readings">
+          <summary>
+            Saved details{" "}
+            {tempo?.value != null && tempo.seal !== "unverified" && (
+              <span>
+                {tempo.seal === "inferred" ? "≈" : ""}
+                {tempo.value} bpm
               </span>
-            </span>
-          }
-          title={formatBoardMeta(project)}
-          variant="folded"
-        />
+            )}
+          </summary>
+          <ProjectStrip
+            qualifier={stripQualifier(project.compactFacts)}
+            readings={readings}
+            secondary={
+              <span className="project-strip__reading">
+                <span className="project-strip__label">time in FL Studio</span>{" "}
+                <span className="project-strip__value">
+                  <span className="library-visually-hidden">
+                    time spent in FL Studio:{" "}
+                  </span>
+                  FL {flText}
+                </span>
+              </span>
+            }
+            title={formatBoardMeta(project)}
+            variant="folded"
+          />
+        </details>
         <p className="board-card__presence">
           <span
             className={
@@ -2233,13 +2319,21 @@ function BoardCard({
             {project.presence === "present" ? "present" : "missing"}
           </span>
           {project.isFavorite ? (
-            <span className="board-card__favorite" aria-label="favorite">
+            <span className="board-card__favorite">
               <AppIcon icon={StarFilledIcon} size="small" />
-              <span aria-hidden="true">favorite</span>
+              <span>favorite</span>
             </span>
           ) : null}
         </p>
-        <p className="board-card__meta">
+        <p
+          className="board-card__meta"
+          hidden={
+            project.rating === null &&
+            project.priority === "none" &&
+            project.disposition === "normal" &&
+            !project.tags.length
+          }
+        >
           {ratingLabel} · {project.priority} · {project.disposition}
           {project.tags.length > 0 && (
             <>
@@ -2278,182 +2372,8 @@ function BoardCard({
             </span>
           </div>
         )}
-        <div className="board-card__fields">
-          <div
-            className="board-field"
-            role="group"
-            aria-label={`rating for ${project.fileName}`}
-          >
-            {[1, 2, 3, 4, 5].map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={
-                  project.rating !== null && value <= project.rating
-                    ? "board-star board-star--active"
-                    : "board-star"
-                }
-                aria-pressed={project.rating === value}
-                aria-label={`rate ${value} of 5`}
-                disabled={updatingFields}
-                onClick={() => onFields({ rating: value })}
-              >
-                <AppIcon
-                  icon={
-                    project.rating !== null && value <= project.rating
-                      ? StarFilledIcon
-                      : StarIcon
-                  }
-                  size="small"
-                />
-              </button>
-            ))}
-            {project.rating !== null && (
-              <button
-                type="button"
-                className="board-clear"
-                disabled={updatingFields}
-                onClick={() => onFields({ rating: null })}
-                aria-label={`clear rating for ${project.fileName}`}
-              >
-                clear
-              </button>
-            )}
-          </div>
-
-          <label className="board-field">
-            <span>priority</span>
-            <select
-              value={project.priority}
-              disabled={updatingFields}
-              onChange={(event) =>
-                onFields({ priority: event.target.value as BoardPriority })
-              }
-              aria-label={`priority for ${project.fileName}`}
-            >
-              {PRIORITY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="board-field">
-            <span>disposition</span>
-            <select
-              value={project.disposition}
-              disabled={updatingFields}
-              onChange={(event) =>
-                onFields({
-                  disposition: event.target.value as BoardDisposition,
-                })
-              }
-              aria-label={`disposition for ${project.fileName}`}
-            >
-              {DISPOSITION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            className="library-button library-button--secondary board-card__favorite-toggle"
-            aria-pressed={project.isFavorite}
-            disabled={updatingFields}
-            onClick={() => onFields({ isFavorite: !project.isFavorite })}
-            aria-label={
-              project.isFavorite
-                ? `remove ${project.fileName} from favorites`
-                : `mark ${project.fileName} as favorite`
-            }
-          >
-            <AppIcon
-              icon={project.isFavorite ? StarFilledIcon : StarIcon}
-              size="small"
-            />
-            {project.isFavorite ? "favorited" : "favorite"}
-          </button>
-
-          <div className="board-field">
-            <label htmlFor={`board-tags-${project.locationId}`}>
-              <span>tags (comma-separated)</span>
-            </label>
-            <input
-              id={`board-tags-${project.locationId}`}
-              type="text"
-              value={tagDraft}
-              maxLength={240}
-              disabled={updatingFields}
-              onChange={(event) => setTagDraft(event.target.value)}
-              placeholder="demo, live"
-            />
-            <button
-              type="button"
-              className="library-button library-button--secondary"
-              disabled={updatingFields}
-              onClick={saveTags}
-            >
-              save tags
-            </button>
-            <p className="library-inline-error" role="alert">
-              {tagError ?? ""}
-            </p>
-          </div>
-        </div>
-        <div className="board-card__editor">
-          <label className="board-card__field" htmlFor={moveSelectId}>
-            <span>
-              move <bdi>{project.fileName}</bdi> to stage
-            </span>
-            <select
-              id={moveSelectId}
-              value={project.stageId}
-              disabled={pending}
-              onChange={(event) => {
-                if (event.target.value !== project.stageId) {
-                  onMove(event.target.value, event.target);
-                }
-              }}
-            >
-              {stages.map((stage) => (
-                <option key={stage.id} value={stage.id}>
-                  {displayBoardStageLabel(stage, stages)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ProgressEditor
-            project={project}
-            saving={saving}
-            disabled={pending}
-            onSaveProgress={onSaveProgress}
-          />
-        </div>
-        <ProjectTaskList adapter={adapter} project={project} />
-        <TimelineSection
-          reader={timelineReader}
-          projectFileId={project.projectFileId}
-          locationId={project.locationId}
-          fileName={project.fileName}
-          stageNameOf={stageNameOf}
-        />
-        {isTerminal || nextStage === null ? (
-          <Link
-            className="library-button library-button--secondary board-card__action board-card__open-project"
-            data-board-action={project.locationId}
-            data-board-open-location={project.locationId}
-            onClick={onOpenProject}
-            to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
-            aria-describedby={`board-card-${project.locationId}`}
-          >
-            open project
-          </Link>
-        ) : (
-          <>
+        <div className="card-actions">
+          {!isTerminal && nextStage !== null && (
             <button
               className="library-button library-button--secondary board-card__action board-card__advance"
               disabled={pending}
@@ -2465,65 +2385,255 @@ function BoardCard({
               {moving ? (
                 "moving…"
               ) : (
-                <>
-                  advance to{" "}
+                <span>
+                  <span className="advance-prefix">advance to</span>{" "}
                   <bdi>{displayBoardStageLabel(nextStage, stages)}</bdi>
-                </>
+                </span>
               )}
               <AppIcon icon={AdvanceShaftIcon} size="small" />
             </button>
-            <Link
-              className="library-button library-button--secondary board-card__action"
-              data-board-open-location={project.locationId}
-              onClick={onOpenProject}
-              to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
-              aria-describedby={`board-card-${project.locationId}`}
-            >
-              open project
-            </Link>
-          </>
-        )}
-        <button
-          aria-label={`${archived ? "Restore project" : "Archive project"} ${project.fileName}`}
-          className="library-button library-button--secondary board-card__action"
-          disabled={pending || archivePending}
-          onClick={onArchive}
-          type="button"
-        >
-          {archived ? "Restore project" : "Archive project"}
-        </button>
-        <button
-          aria-controls={noteOpen ? notePanelId : undefined}
-          aria-expanded={noteOpen}
-          className="library-button library-button--secondary board-card__action board-card__note-toggle"
-          type="button"
-          onClick={() => setNoteOpen((open) => !open)}
-        >
-          project note
-        </button>
-        {noteOpen && (
-          <ProjectNoteEditor
-            adapter={adapter}
-            panelId={notePanelId}
-            project={project}
-          />
-        )}
-        <button
-          aria-controls={journalOpen ? journalPanelId : undefined}
-          aria-expanded={journalOpen}
-          className="library-button library-button--secondary board-card__action board-card__journal-toggle"
-          type="button"
-          onClick={() => setJournalOpen((open) => !open)}
-        >
-          journal
-        </button>
-        {journalOpen && (
-          <JournalPanel
-            adapter={adapter}
-            panelId={journalPanelId}
-            project={project}
-          />
-        )}
+          )}
+          <Link
+            className="library-button library-button--secondary board-card__action board-card__open-project"
+            data-board-action={
+              isTerminal || nextStage === null ? project.locationId : undefined
+            }
+            data-board-open-location={project.locationId}
+            onClick={onOpenProject}
+            to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
+            aria-describedby={`board-card-${project.locationId}`}
+          >
+            open project
+          </Link>
+          <details className="card-drawer">
+            <summary title="Project tools">
+              <span className="library-visually-hidden">Project tools</span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 18 18"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <circle cx="3" cy="9" r="1.5" />
+                <circle cx="9" cy="9" r="1.5" />
+                <circle cx="15" cy="9" r="1.5" />
+              </svg>
+            </summary>
+            <div className="card-tools">
+              <div className="board-card__fields">
+                <div
+                  className="board-field"
+                  role="group"
+                  aria-label={`rating for ${project.fileName}`}
+                >
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={
+                        project.rating !== null && value <= project.rating
+                          ? "board-star board-star--active"
+                          : "board-star"
+                      }
+                      aria-pressed={project.rating === value}
+                      aria-label={`rate ${value} of 5`}
+                      disabled={updatingFields}
+                      onClick={() => onFields({ rating: value })}
+                    >
+                      <AppIcon
+                        icon={
+                          project.rating !== null && value <= project.rating
+                            ? StarFilledIcon
+                            : StarIcon
+                        }
+                        size="small"
+                      />
+                    </button>
+                  ))}
+                  {project.rating !== null && (
+                    <button
+                      type="button"
+                      className="board-clear"
+                      disabled={updatingFields}
+                      onClick={() => onFields({ rating: null })}
+                      aria-label={`clear rating for ${project.fileName}`}
+                    >
+                      clear
+                    </button>
+                  )}
+                </div>
+
+                <label className="board-field">
+                  <span>priority</span>
+                  <select
+                    value={project.priority}
+                    disabled={updatingFields}
+                    onChange={(event) =>
+                      onFields({
+                        priority: event.target.value as BoardPriority,
+                      })
+                    }
+                    aria-label={`priority for ${project.fileName}`}
+                  >
+                    {PRIORITY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="board-field">
+                  <span>disposition</span>
+                  <select
+                    value={project.disposition}
+                    disabled={updatingFields}
+                    onChange={(event) =>
+                      onFields({
+                        disposition: event.target.value as BoardDisposition,
+                      })
+                    }
+                    aria-label={`disposition for ${project.fileName}`}
+                  >
+                    {DISPOSITION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  className="library-button library-button--secondary board-card__favorite-toggle"
+                  aria-pressed={project.isFavorite}
+                  disabled={updatingFields}
+                  onClick={() => onFields({ isFavorite: !project.isFavorite })}
+                  aria-label={
+                    project.isFavorite
+                      ? `remove ${project.fileName} from favorites`
+                      : `mark ${project.fileName} as favorite`
+                  }
+                >
+                  <AppIcon
+                    icon={project.isFavorite ? StarFilledIcon : StarIcon}
+                    size="small"
+                  />
+                  {project.isFavorite ? "favorited" : "favorite"}
+                </button>
+
+                <div className="board-field">
+                  <label htmlFor={`board-tags-${project.locationId}`}>
+                    <span>tags (comma-separated)</span>
+                  </label>
+                  <input
+                    id={`board-tags-${project.locationId}`}
+                    type="text"
+                    value={tagDraft}
+                    maxLength={240}
+                    disabled={updatingFields}
+                    onChange={(event) => setTagDraft(event.target.value)}
+                    placeholder="demo, live"
+                  />
+                  <button
+                    type="button"
+                    className="library-button library-button--secondary"
+                    disabled={updatingFields}
+                    onClick={saveTags}
+                  >
+                    save tags
+                  </button>
+                  <p className="library-inline-error" role="alert">
+                    {tagError ?? ""}
+                  </p>
+                </div>
+              </div>
+              <div className="board-card__editor">
+                <label className="board-card__field" htmlFor={moveSelectId}>
+                  <span>
+                    move{" "}
+                    <span className="library-visually-hidden">
+                      <bdi>{project.fileName}</bdi>{" "}
+                    </span>
+                    to stage
+                  </span>
+                  <select
+                    id={moveSelectId}
+                    value={project.stageId}
+                    disabled={pending}
+                    onChange={(event) => {
+                      if (event.target.value !== project.stageId) {
+                        onMove(event.target.value, event.target);
+                      }
+                    }}
+                  >
+                    {stages.map((stage) => (
+                      <option key={stage.id} value={stage.id}>
+                        {displayBoardStageLabel(stage, stages)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <ProgressEditor
+                  project={project}
+                  saving={saving}
+                  disabled={pending}
+                  onSaveProgress={onSaveProgress}
+                />
+              </div>
+              <ProjectTaskList adapter={adapter} project={project} />
+              <TimelineSection
+                reader={timelineReader}
+                projectFileId={project.projectFileId}
+                locationId={project.locationId}
+                fileName={project.fileName}
+                stageNameOf={stageNameOf}
+              />
+              <button
+                aria-label={`${archived ? "Restore project" : "Archive project"} ${project.fileName}`}
+                className="library-button library-button--secondary board-card__action"
+                disabled={pending || archivePending}
+                onClick={onArchive}
+                type="button"
+              >
+                {archived ? "Restore project" : "Archive project"}
+              </button>
+              <button
+                aria-controls={noteOpen ? notePanelId : undefined}
+                aria-expanded={noteOpen}
+                className="library-button library-button--secondary board-card__action board-card__note-toggle"
+                type="button"
+                onClick={() => setNoteOpen((open) => !open)}
+              >
+                project note
+              </button>
+              {noteOpen && (
+                <ProjectNoteEditor
+                  adapter={adapter}
+                  panelId={notePanelId}
+                  project={project}
+                />
+              )}
+              <button
+                aria-controls={journalOpen ? journalPanelId : undefined}
+                aria-expanded={journalOpen}
+                className="library-button library-button--secondary board-card__action board-card__journal-toggle"
+                type="button"
+                onClick={() => setJournalOpen((open) => !open)}
+              >
+                journal
+              </button>
+              {journalOpen && (
+                <JournalPanel
+                  adapter={adapter}
+                  panelId={journalPanelId}
+                  project={project}
+                />
+              )}
+            </div>
+          </details>
+        </div>
       </article>
     </li>
   );
@@ -2590,7 +2700,12 @@ function ProgressEditor({
     >
       <label htmlFor={progressInputId}>
         <span>
-          progress for <bdi>{project.fileName}</bdi>, 0 to 100
+          progress
+          <span className="library-visually-hidden">
+            {" "}
+            for <bdi>{project.fileName}</bdi>
+          </span>
+          , 0 to 100
         </span>
       </label>
       <div className="board-card__progress-row">
@@ -3666,9 +3781,8 @@ function JournalAddForm({
     >
       <label className="index-field" htmlFor={dateId}>
         <span>entry date</span>
-        <input
+        <DateInput
           id={dateId}
-          type="date"
           value={date}
           onChange={(event) => setDate(event.target.value)}
         />
@@ -3805,9 +3919,8 @@ function JournalEntryItem({
         >
           <label className="index-field" htmlFor={editDateId}>
             <span>entry date</span>
-            <input
+            <DateInput
               id={editDateId}
-              type="date"
               value={editDate}
               onChange={(event) => setEditDate(event.target.value)}
             />

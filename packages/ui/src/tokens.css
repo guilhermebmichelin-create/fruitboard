@@ -4,10 +4,20 @@
   color-scheme: dark;
   font-synthesis: none;
 
-  /* Typography roles at a 16px root. Approved Archivo and IBM Plex Mono faces
-     are not bundled yet; local fallbacks are used without synthetic bold. */
-  --font-family-sans: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-family-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-family-sans:
+    "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-family-mono: "Space Mono", ui-monospace, Menlo, monospace;
+  --deck: #03070c;
+  --blueprint: #47aaff;
+  --signal: #ff4a88;
+  --result: #1eeb80;
+  --rule: #2a323c;
+  --grid-dot: #1f3042;
+  --guide: #486675;
+  --paper: #f4f4f2;
+  --muted: #a0aab6;
+  --recess: #090c10;
+  --hover: #131d27;
 
   --font-size-screen-title: 2.125rem;
   --font-weight-screen-title: 500;
@@ -54,7 +64,7 @@
   --line-height-tab: 1.2;
   --letter-spacing-tab: -0.01em;
 
-  --font-size-body: 0.875rem;
+  --font-size-body: 0.9375rem;
   --font-weight-body: 400;
   --line-height-body: 1.5;
   --letter-spacing-body: normal;

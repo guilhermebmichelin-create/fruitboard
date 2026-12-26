@@ -138,6 +138,31 @@ function renderApp({
 }
 
 describe("shell return state and navigation mapping", () => {
+  it("returns to the same recent project, stage and scroll position from details", async () => {
+    const user = userEvent.setup();
+    const libraryAdapter = createFakeLibraryScanAdapter({
+      roots: [rootAlpha],
+      files: [alphaOne, alphaTwo],
+    });
+    const { router } = renderApp({
+      entry: "/",
+      libraryAdapter,
+      boardAdapter: makeBoardAdapter(),
+    });
+    await user.click(await screen.findByRole("button", { name: /Mix/ }));
+    const main = screen.getByRole("main");
+    main.scrollTop = 218;
+    await user.click(screen.getByRole("link", { name: /Alpha two.flp/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "back to home" }),
+    );
+    const link = await screen.findByRole("link", { name: /Alpha two.flp/ });
+    expect(document.activeElement).toBe(link);
+    expect(main.scrollTop).toBe(218);
+    expect(screen.queryByText("Alpha one.flp")).toBeNull();
+    expect(router.state.location.pathname).toBe("/");
+  });
+
   it("restores the Library root, view, query, filters, sort, page, scroll and row link on Back", async () => {
     const user = userEvent.setup();
     const libraryAdapter = createFakeLibraryScanAdapter({
@@ -676,9 +701,11 @@ describe("shell return state and navigation mapping", () => {
       name: "plugin explorer",
     });
     await waitFor(() => expect(document.activeElement).toBe(restoredHeading));
-    expect(
-      document.querySelector<HTMLElement>(".main-content")?.scrollTop,
-    ).toBe(140);
+    await waitFor(() =>
+      expect(
+        document.querySelector<HTMLElement>(".main-content")?.scrollTop,
+      ).toBe(140),
+    );
   });
 
   it("focuses the Library error heading when the return read fails", async () => {
