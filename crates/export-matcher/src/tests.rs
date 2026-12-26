@@ -1034,14 +1034,7 @@ fn equal_timestamps_count_as_modified_after_project() {
             Vec::new(),
         )
         .unwrap()],
-        &[MatchProject::new(
-            "project-a",
-            "Song.flp",
-            1_000,
-            "root-a",
-            Vec::new(),
-        )
-        .unwrap()],
+        &[MatchProject::new("project-a", "Song.flp", 1_000, "root-a", Vec::new()).unwrap()],
     );
     assert_eq!(evaluation.outcome(), MatchOutcome::Complete);
     assert_eq!(evaluation.suggestions().len(), 1);
