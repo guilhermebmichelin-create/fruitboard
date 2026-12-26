@@ -285,9 +285,10 @@ fn u2065_is_allowed_in_generator_and_plugin_class_names() {
     let parsed = parse_bytes(&stream("26.1.0.5530", &channels, &[]));
 
     assert_eq!(parsed["outcome"], "complete");
+    assert_eq!(parsed["channelGeneratorNames"]["status"], "extracted");
     assert_eq!(
-        parsed["channelGeneratorNames"]["items"][0]["name"],
-        json!({"status":"extracted","value":class_name})
+        parsed["channelGeneratorNames"]["value"],
+        json!([class_name])
     );
     assert_eq!(parsed["pluginReferences"]["status"], "extracted");
     assert_eq!(
