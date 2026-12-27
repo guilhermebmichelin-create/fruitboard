@@ -66,6 +66,8 @@ export function SavedNoteSequence({
   const [visible, setVisible] = useState(BATCH_SIZE);
   const records =
     sequence?.status === "extracted" ? sequence.records : undefined;
+  const omitted =
+    sequence?.status === "extracted" ? (sequence.omittedCount ?? 0) : 0;
   const shown = Math.min(visible, records?.length ?? 0);
   // A common time axis keeps simultaneous notes aligned across channels.
   const byChannel = new Map<number, SavedNoteRecord[]>();
@@ -85,11 +87,15 @@ export function SavedNoteSequence({
         <p>{NOTE_SEQUENCE_REASONS[missingReason ?? "not_saved"]}</p>
       ) : (
         <>
-          {savedCount !== undefined && savedCount > records.length && (
-            <p>
-              Only the first {records.length} of {savedCount} saved records are
-              available.
-            </p>
+          {savedCount !== undefined &&
+            savedCount > records.length + omitted && (
+              <p>
+                Only the first {records.length + omitted} of {savedCount} saved
+                records are included in the preview.
+              </p>
+            )}
+          {omitted > 0 && (
+            <p>Unsupported records omitted from this preview: {omitted}.</p>
           )}
           <p
             role="status"

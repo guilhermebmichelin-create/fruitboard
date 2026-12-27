@@ -264,7 +264,13 @@ fn actual_parser_corpus_replies_pass_project_metadata_validation_without_mutatio
                     panic!("typed pattern result expected: {name}");
                 };
                 assert_eq!(patterns.len(), 1);
-                if case["qualification"] == "negative control" {
+                if case["case"] == "N15" {
+                    let NoteSequence::Extracted(notes) = patterns[0].sequence() else {
+                        panic!("qualified sibling expected")
+                    };
+                    assert_eq!(patterns[0].omitted_count(), Some(1));
+                    assert_eq!(notes[0].ordinal(), 1);
+                } else if case["qualification"] == "negative control" {
                     let NoteSequence::Unsupported(reason) = patterns[0].sequence() else {
                         panic!("whole-pattern refusal required: {name}");
                     };

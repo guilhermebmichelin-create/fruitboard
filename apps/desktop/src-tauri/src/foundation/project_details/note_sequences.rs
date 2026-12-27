@@ -72,9 +72,17 @@ pub(super) struct Pattern {
 #[derive(Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 enum Sequence {
-    Extracted { records: Vec<Record> },
-    Unavailable { reason: &'static str },
-    Unsupported { reason: &'static str },
+    Extracted {
+        records: Vec<Record>,
+        #[serde(rename = "omittedCount", skip_serializing_if = "Option::is_none")]
+        omitted_count: Option<u16>,
+    },
+    Unavailable {
+        reason: &'static str,
+    },
+    Unsupported {
+        reason: &'static str,
+    },
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,6 +133,7 @@ pub(super) fn project(value: &Value, build: &str, channels: usize) -> Result<Sum
                     pattern_id: item.id(),
                     sequence: match item.sequence() {
                         NoteSequence::Extracted(records) => Sequence::Extracted {
+                            omitted_count: item.omitted_count(),
                             records: records
                                 .iter()
                                 .map(|note| Record {

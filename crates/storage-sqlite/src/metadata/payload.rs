@@ -568,7 +568,11 @@ fn note_sequences(value: &PatternNoteSequences) -> Option<Value> {
                         "durationTick":note.duration_tick(),
                         "storedVelocityByte":note.stored_velocity_byte(),
                     })).collect();
-                    json!({"patternId":item.id(),"status":"extracted","records":records})
+                    let mut pattern = json!({"patternId":item.id(),"status":"extracted","records":records});
+                    if let Some(count) = item.omitted_count() {
+                        pattern["omittedCount"] = json!(count);
+                    }
+                    pattern
                 }
                 NoteSequence::Unavailable => {
                     json!({"patternId":item.id(),"status":"unavailable","reason":"PATTERN_NOTES_NOT_STORED"})

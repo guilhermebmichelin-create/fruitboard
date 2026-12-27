@@ -190,20 +190,22 @@ pub(super) fn summary(
                     if chunks.len() as u64 != number {
                         return None;
                     }
-                    chunks[..shown]
+                    let qualified = chunks[..shown]
                         .iter()
                         .enumerate()
-                        .map(|(ordinal, bytes)| record(bytes, ordinal, channels))
-                        .collect::<Option<Vec<_>>>()
+                        .filter_map(|(ordinal, bytes)| record(bytes, ordinal, channels))
+                        .collect::<Vec<_>>();
+                    (!qualified.is_empty()).then_some(qualified)
                 });
                 match records {
                     Some(records) => {
                         remaining -= records.len();
-                        patterns.push(json!({
-                            "patternId": id,
-                            "status": "extracted",
-                            "records": records,
-                        }))
+                        let mut pattern =
+                            json!({"patternId":id,"status":"extracted","records":records});
+                        if records.len() < shown {
+                            pattern["omittedCount"] = json!(shown - records.len());
+                        }
+                        patterns.push(pattern);
                     }
                     None => patterns.push(json!({
                         "patternId": id,

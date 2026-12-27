@@ -112,7 +112,9 @@ fn approved_note_sequences_reach_details_after_restart_and_disappear_on_root_los
             ))
             .unwrap()
         };
-        let expected_sequence = if case["qualification"] == "negative control" {
+        let expected_sequence = if case["case"] == "N15" {
+            json!({"status":"extracted","omittedCount":1,"records":[{"ordinal":1,"channelIndex":0,"savedKey":60,"startTick":0,"durationTick":48,"storedVelocityByte":89}]})
+        } else if case["qualification"] == "negative control" {
             json!({"status":"unsupported","reason":"unqualified_record"})
         } else {
             let records = case["records"].as_array().unwrap().iter().map(|note| {

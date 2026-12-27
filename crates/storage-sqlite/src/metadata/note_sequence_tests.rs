@@ -166,7 +166,9 @@ fn note_pilot_values_and_refusals_survive_immutable_publication_and_reopen() {
             Some(original.as_str())
         );
         let stored = saved(&db, &header.id);
-        let expected = if case["qualification"] == "negative control" {
+        let expected = if case["case"] == "N15" {
+            json!({"patternId":1,"status":"extracted","omittedCount":1,"records":[{"ordinal":1,"channelIndex":0,"savedKey":60,"startTick":0,"durationTick":48,"storedVelocityByte":89}]})
+        } else if case["qualification"] == "negative control" {
             json!({"patternId":1,"status":"unsupported","reason":"PATTERN_NOTE_RECORD_UNQUALIFIED"})
         } else {
             let records = case["records"].as_array().unwrap().iter().map(|note| {

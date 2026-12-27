@@ -73,10 +73,14 @@ pub enum NoteSequence {
 pub struct SavedPatternNoteSequence {
     id: u16,
     sequence: NoteSequence,
+    omitted_count: Option<u16>,
 }
 impl SavedPatternNoteSequence {
     pub fn id(&self) -> u16 {
         self.id
+    }
+    pub fn omitted_count(&self) -> Option<u16> {
+        self.omitted_count
     }
     pub fn sequence(&self) -> &NoteSequence {
         &self.sequence
@@ -261,6 +265,7 @@ pub(super) fn validate(
         {
             return Err(invalid);
         }
+        let mut omitted_count = None;
         let sequence = match count.count() {
             NoteRecordCount::Unavailable => {
                 shape(item, &["patternId", "status", "reason"])?;
@@ -289,7 +294,18 @@ pub(super) fn validate(
                     }
                     NoteSequence::Unsupported(reason)
                 } else {
-                    shape(item, &["patternId", "status", "records"])?;
+                    if let Some(value) = item.get("omittedCount") {
+                        shape(item, &["patternId", "status", "records", "omittedCount"])?;
+                        omitted_count = Some(
+                            value
+                                .as_u64()
+                                .and_then(|n| u16::try_from(n).ok())
+                                .filter(|n| *n > 0)
+                                .ok_or(invalid)?,
+                        );
+                    } else {
+                        shape(item, &["patternId", "status", "records"])?;
+                    }
                     if item["status"] != "extracted" {
                         return Err(invalid);
                     }
@@ -298,13 +314,16 @@ pub(super) fn validate(
                     if total > limits.total {
                         return Err(ValidationError::LimitExceeded);
                     }
-                    if records.len() != (*number as usize).min(limits.per_pattern) {
+                    let preview = (*number as usize).min(limits.per_pattern);
+                    if records.is_empty()
+                        || records.len() + usize::from(omitted_count.unwrap_or(0)) != preview
+                    {
                         return Err(invalid);
                     }
+                    let mut previous = None;
                     let records = records
                         .iter()
-                        .enumerate()
-                        .map(|(ordinal, note)| {
+                        .map(|note| {
                             shape(
                                 note,
                                 &[
@@ -322,7 +341,11 @@ pub(super) fn validate(
                             let start = integer("startTick")?;
                             let duration = integer("durationTick")?;
                             let velocity = integer("storedVelocityByte")?;
-                            if integer("ordinal")? != ordinal as u64
+                            let ordinal = integer("ordinal")?;
+                            if ordinal >= preview as u64
+                                || previous
+                                    .replace(ordinal)
+                                    .is_some_and(|last| last >= ordinal)
                                 || channel >= channels as u64
                                 || !grammar::qualified_values(key, start, duration, velocity)
                                 || start
@@ -347,6 +370,7 @@ pub(super) fn validate(
         };
         selected.push(SavedPatternNoteSequence {
             id: pattern.id(),
+            omitted_count,
             sequence,
         });
     }

@@ -119,9 +119,10 @@ fn ordinary_note_pilot_promotes_clean_cases_and_preserves_negative_controls() {
         );
         let pattern = &raw["patternNoteSequences"]["patterns"][0];
         assert_eq!(pattern["patternId"], 1);
-        if case["qualification"] == "negative control" {
-            // Includes N15's otherwise supported sibling: never expose a
-            // partial sequence when another record has unexplained bytes.
+        if case["case"] == "N15" {
+            assert_eq!(pattern["omittedCount"], 1);
+            assert_eq!(pattern["records"][0]["ordinal"], 1);
+        } else if case["qualification"] == "negative control" {
             assert_eq!(
                 pattern,
                 &json!({"patternId":1,"status":"unsupported",
@@ -199,7 +200,7 @@ fn all_seven_approved_cases_extract_and_validate_against_independent_expectation
 }
 
 #[test]
-fn unknown_records_refuse_whole_pattern_without_losing_counts_or_valid_siblings() {
+fn mixed_records_keep_original_ordinals_and_valid_siblings() {
     // Constructed defenses, not expanded genuine-save compatibility.
     for (offset, value) in [
         (4, 8),
@@ -220,16 +221,22 @@ fn unknown_records_refuse_whole_pattern_without_losing_counts_or_valid_siblings(
         unknown[offset] = value;
         let mut mixed = RECORD.to_vec();
         mixed.extend(unknown);
+        mixed.extend(RECORD);
         let bytes = stream(&[(1, mixed), (2, RECORD.to_vec())], &[0]);
         let raw = reply(&bytes);
         assert_eq!(
             raw["patternNoteCounts"]["value"][0]["noteCount"]["value"],
-            2
+            3
         );
-        assert_eq!(
-            raw["patternNoteSequences"]["patterns"][0],
-            json!({"patternId":1,"status":"unsupported","reason":"PATTERN_NOTE_RECORD_UNQUALIFIED"})
-        );
+        let item = &raw["patternNoteSequences"]["patterns"][0];
+        assert_eq!(item["omittedCount"], 1);
+        assert_eq!(item["records"][0]["ordinal"], 0);
+        assert_eq!(item["records"][1]["ordinal"], 2);
+        for bad in [0, 3] {
+            let mut forged = raw.clone();
+            forged["patternNoteSequences"]["patterns"][0]["records"][1]["ordinal"] = json!(bad);
+            assert!(validate(forged, descriptor(), &bytes).is_err());
+        }
         assert_eq!(
             raw["patternNoteSequences"]["patterns"][1]["records"]
                 .as_array()
@@ -431,6 +438,9 @@ fn advertisement_requires_the_complete_contract_and_bounded_caps() {
             .retain(|name| name != field);
         assert!(validate_descriptor(&bad).is_err());
     }
+    let mut bad = descriptor();
+    bad["maxDetailedNotesPerPattern"] = json!(256);
+    assert!(validate_descriptor(&bad).is_err());
     let mut bad = descriptor();
     bad["maxDetailedNotesTotal"] = json!(511);
     assert!(validate_descriptor(&bad).is_err());

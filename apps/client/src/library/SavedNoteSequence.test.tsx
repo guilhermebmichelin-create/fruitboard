@@ -55,6 +55,28 @@ describe("saved note sequence view", () => {
       ).violations,
     ).toEqual([]);
   });
+  it("discloses omissions without renumbering the surviving records", () => {
+    const details = sequenceDetails(3);
+    const sequence = details.patternNoteSequences.items[0]!.sequence;
+    if (sequence.status !== "extracted") throw new Error("missing fixture");
+    render(
+      <SavedNoteSequence
+        patternId={1}
+        channels={details.channels}
+        savedCount={3}
+        sequence={{
+          ...sequence,
+          omittedCount: 1,
+          records: sequence.records.filter((note) => note.ordinal !== 1),
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("Unsupported records omitted from this preview: 1."),
+    ).toBeTruthy();
+    expect(screen.getByText("saved record 3")).toBeTruthy();
+    expect(screen.queryByText(/Only the first/)).toBeNull();
+  });
   it("labels a capped sequence with its full saved count", () => {
     const details = sequenceDetails(512);
     render(
@@ -67,7 +89,7 @@ describe("saved note sequence view", () => {
     );
     expect(
       screen.getByText(
-        "Only the first 512 of 513 saved records are available.",
+        "Only the first 512 of 513 saved records are included in the preview.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("showing 64 of 513 saved records.")).toBeTruthy();

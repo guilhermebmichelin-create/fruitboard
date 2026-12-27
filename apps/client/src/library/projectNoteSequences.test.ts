@@ -19,20 +19,23 @@ describe("saved note sequence decoder", () => {
     (testCase) => {
       const details = sequenceDetails(testCase.savedRecordCount);
       const sequence =
-        testCase.qualification === "negative control"
+        testCase.case === "N09"
           ? { status: "unsupported", reason: "unqualified_record" }
           : {
               status: "extracted",
-              records: testCase.records.map((note) => ({
-                ordinal: note.ordinal,
-                channelIndex: testCase.channelDeclarations.findIndex(
-                  (channel) => channel.savedId === note.savedChannelId,
-                ),
-                savedKey: note.savedKey,
-                startTick: note.position,
-                durationTick: note.storedLength,
-                storedVelocityByte: note.storedVelocityByte,
-              })),
+              ...(testCase.case === "N15" ? { omittedCount: 1 } : {}),
+              records: testCase.records
+                .filter((note) => testCase.case !== "N15" || note.ordinal === 1)
+                .map((note) => ({
+                  ordinal: note.ordinal,
+                  channelIndex: testCase.channelDeclarations.findIndex(
+                    (channel) => channel.savedId === note.savedChannelId,
+                  ),
+                  savedKey: note.savedKey,
+                  startTick: note.position,
+                  durationTick: note.storedLength,
+                  storedVelocityByte: note.storedVelocityByte,
+                })),
             };
       const raw = {
         ...details.patternNoteSequences,
@@ -82,6 +85,36 @@ describe("saved note sequence decoder", () => {
         { ordinal: 2, channelIndex: 0, startTick: 48 },
       ],
     });
+  });
+  it("requires an exact omission count and increasing in-preview ordinals", () => {
+    const details = sequenceDetails(3);
+    const sequence = details.patternNoteSequences.items[0]!.sequence;
+    if (sequence.status !== "extracted") throw new Error("missing fixture");
+    const partial = (ordinals: number[], omittedCount: number) => ({
+      ...details.patternNoteSequences,
+      items: [
+        {
+          patternId: 1,
+          sequence: {
+            ...sequence,
+            omittedCount,
+            records: ordinals.map((ordinal) => ({
+              ...sequence.records[0],
+              ordinal,
+            })),
+          },
+        },
+      ],
+    });
+    expect(decode(partial([0, 2], 1), details)).toEqual(partial([0, 2], 1));
+    for (const bad of [
+      partial([0, 2], 0),
+      partial([0, 2], 2),
+      partial([2, 0], 1),
+      partial([0, 0], 1),
+      partial([0, 3], 1),
+    ])
+      expect(() => decode(bad, details)).toThrow();
   });
   it("rejects malformed records and relationships rather than hiding notes", () => {
     for (const [key, value] of [
