@@ -22,7 +22,7 @@ fn descriptor() -> Value {
             "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,
         "maxPatterns":1024,"maxPlaylistClips":1024,"maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
-        "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":1024,"maxNoteSequenceBytes":131072})
+        "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":2048,"maxNoteSequenceBytes":229376})
 }
 fn reply(bytes: &[u8]) -> Value {
     let mut raw = parse_bytes(bytes);
@@ -119,9 +119,10 @@ fn ordinary_note_pilot_promotes_clean_cases_and_preserves_negative_controls() {
         );
         let pattern = &raw["patternNoteSequences"]["patterns"][0];
         assert_eq!(pattern["patternId"], 1);
-        if case["qualification"] == "negative control" {
-            // Includes N15's otherwise supported sibling: never expose a
-            // partial sequence when another record has unexplained bytes.
+        if case["case"] == "N15" {
+            assert_eq!(pattern["omittedCount"], 1);
+            assert_eq!(pattern["records"][0]["ordinal"], 1);
+        } else if case["qualification"] == "negative control" {
             assert_eq!(
                 pattern,
                 &json!({"patternId":1,"status":"unsupported",
@@ -199,7 +200,7 @@ fn all_seven_approved_cases_extract_and_validate_against_independent_expectation
 }
 
 #[test]
-fn unknown_records_refuse_whole_pattern_without_losing_counts_or_valid_siblings() {
+fn mixed_records_keep_original_ordinals_and_valid_siblings() {
     // Constructed defenses, not expanded genuine-save compatibility.
     for (offset, value) in [
         (4, 8),
@@ -220,16 +221,22 @@ fn unknown_records_refuse_whole_pattern_without_losing_counts_or_valid_siblings(
         unknown[offset] = value;
         let mut mixed = RECORD.to_vec();
         mixed.extend(unknown);
+        mixed.extend(RECORD);
         let bytes = stream(&[(1, mixed), (2, RECORD.to_vec())], &[0]);
         let raw = reply(&bytes);
         assert_eq!(
             raw["patternNoteCounts"]["value"][0]["noteCount"]["value"],
-            2
+            3
         );
-        assert_eq!(
-            raw["patternNoteSequences"]["patterns"][0],
-            json!({"patternId":1,"status":"unsupported","reason":"PATTERN_NOTE_RECORD_UNQUALIFIED"})
-        );
+        let item = &raw["patternNoteSequences"]["patterns"][0];
+        assert_eq!(item["omittedCount"], 1);
+        assert_eq!(item["records"][0]["ordinal"], 0);
+        assert_eq!(item["records"][1]["ordinal"], 2);
+        for bad in [0, 3] {
+            let mut forged = raw.clone();
+            forged["patternNoteSequences"]["patterns"][0]["records"][1]["ordinal"] = json!(bad);
+            assert!(validate(forged, descriptor(), &bytes).is_err());
+        }
         assert_eq!(
             raw["patternNoteSequences"]["patterns"][1]["records"]
                 .as_array()
@@ -317,56 +324,79 @@ fn missing_malformed_duplicate_and_late_payloads_preserve_exact_count_states() {
 }
 
 #[test]
-fn detail_limits_are_complete_or_refused_and_do_not_reduce_count_limits() {
-    for count in [512, 513] {
-        let bytes = stream(&[(1, RECORD.repeat(count))], &[0]);
-        let raw = reply(&bytes);
-        assert_eq!(
-            raw["patternNoteCounts"]["value"][0]["noteCount"]["value"],
-            count
-        );
-        if count == 512 {
-            assert_eq!(
-                raw["patternNoteSequences"]["patterns"][0]["records"]
-                    .as_array()
-                    .unwrap()
-                    .len(),
-                count
-            );
-        } else {
-            assert_eq!(
-                raw["patternNoteSequences"]["patterns"][0]["reason"],
-                "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
-            );
-        }
-        assert!(validate(raw, descriptor(), &bytes).is_ok());
-    }
-    let bytes = stream(&[(1, RECORD.repeat(512)), (2, RECORD.repeat(512))], &[0]);
-    assert!(validate(reply(&bytes), descriptor(), &bytes).is_ok());
+fn detail_limits_preserve_neighbors_and_exact_saved_counts() {
     let bytes = stream(
         &[
-            (1, RECORD.repeat(512)),
-            (2, RECORD.repeat(512)),
-            (3, vec![0]),
+            (1, RECORD.repeat(448)),
+            (2, RECORD.repeat(448)),
+            (3, RECORD.repeat(448)),
+            (4, RECORD.repeat(330)),
+            (5, vec![0]),
         ],
         &[0],
     );
     let raw = reply(&bytes);
-    assert_eq!(
-        raw["patternNoteSequences"]["reason"],
-        "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
-    );
+    let items = &raw["patternNoteSequences"]["patterns"];
+    for (i, n) in [448, 448, 448, 330].into_iter().enumerate() {
+        assert_eq!(items[i]["records"].as_array().unwrap().len(), n);
+    }
+    assert_eq!(items[4]["status"], "unsupported");
     assert!(validate(raw, descriptor(), &bytes).is_ok());
-    let bytes = stream(
-        &(1..=1024)
-            .map(|id| (id, RECORD.to_vec()))
-            .collect::<Vec<_>>(),
-        &[0],
-    );
+
+    let bytes = stream(&[(1, RECORD.repeat(513)), (2, RECORD.repeat(34))], &[0]);
     let raw = reply(&bytes);
     assert_eq!(
-        raw["patternNoteSequences"]["reason"],
+        raw["patternNoteCounts"]["value"][0]["noteCount"]["value"],
+        513
+    );
+    assert_eq!(
+        raw["patternNoteSequences"]["patterns"][0]["records"]
+            .as_array()
+            .unwrap()
+            .len(),
+        512
+    );
+    assert_eq!(
+        raw["patternNoteSequences"]["patterns"][1]["records"]
+            .as_array()
+            .unwrap()
+            .len(),
+        34
+    );
+    assert!(validate(raw, descriptor(), &bytes).is_ok());
+}
+
+#[test]
+fn exhausted_budgets_refuse_only_affected_sequences() {
+    let bytes = stream(
+        &[
+            (1, RECORD.repeat(512)),
+            (2, RECORD.repeat(512)),
+            (3, RECORD.repeat(512)),
+            (4, RECORD.repeat(480)),
+            (5, RECORD.repeat(64)),
+            (6, RECORD.repeat(32)),
+        ],
+        &[0],
+    );
+    let mut raw = reply(&bytes);
+    let summary = &mut raw["patternNoteSequences"];
+    assert_eq!(
+        summary["patterns"][4]["reason"],
         "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
+    );
+    assert_eq!(
+        summary["patterns"][5]["records"].as_array().unwrap().len(),
+        32
+    );
+    fruitboard_flp_parser::reduce_sequence_bytes(summary, 1024);
+    assert_eq!(
+        summary["patterns"][0]["reason"],
+        "PATTERN_NOTE_SEQUENCE_LIMIT_EXCEEDED"
+    );
+    assert_eq!(
+        summary["patterns"][5]["records"].as_array().unwrap().len(),
+        32
     );
     assert!(validate(raw, descriptor(), &bytes).is_ok());
 }
@@ -408,6 +438,9 @@ fn advertisement_requires_the_complete_contract_and_bounded_caps() {
             .retain(|name| name != field);
         assert!(validate_descriptor(&bad).is_err());
     }
+    let mut bad = descriptor();
+    bad["maxDetailedNotesPerPattern"] = json!(256);
+    assert!(validate_descriptor(&bad).is_err());
     let mut bad = descriptor();
     bad["maxDetailedNotesTotal"] = json!(511);
     assert!(validate_descriptor(&bad).is_err());

@@ -14,6 +14,7 @@ export type SavedNoteSequence =
   | {
       readonly status: "extracted";
       readonly records: readonly SavedNoteRecord[];
+      readonly omittedCount?: number;
     }
   | { readonly status: "unavailable"; readonly reason: "no_stored_notes" }
   | {
@@ -160,27 +161,38 @@ export function parseProjectNoteSequences(
         return fail();
       chosen = { status: "unsupported", reason: noteCount.reason };
     } else {
-      // Refused candidates still charge the complete saved count.
-      total += noteCount.value;
-      if (total > 1024) return fail();
       if (sequence["status"] === "unsupported") {
         shape(sequence, ["status", "reason"]);
         const reason =
-          noteCount.value > 512 ? "limit_exceeded" : "unqualified_record";
+          sequence["reason"] === "limit_exceeded"
+            ? "limit_exceeded"
+            : "unqualified_record";
         if (sequence["reason"] !== reason) return fail();
         chosen = { status: "unsupported", reason };
       } else {
-        shape(sequence, ["status", "records"]);
+        const hasOmissions = Object.hasOwn(sequence, "omittedCount");
+        shape(
+          sequence,
+          hasOmissions
+            ? ["status", "records", "omittedCount"]
+            : ["status", "records"],
+        );
+        const omitted = hasOmissions ? integer(sequence["omittedCount"]) : 0;
+        const preview = Math.min(noteCount.value, 512);
         const records = sequence["records"];
         if (
           sequence["status"] !== "extracted" ||
           !Array.isArray(records) ||
-          records.length !== noteCount.value ||
+          (hasOmissions && omitted === 0) ||
+          records.length + omitted !== preview ||
           records.length < 1 ||
           records.length > 512
         )
           return fail();
-        const selectedRecords = records.map((note: unknown, ordinal) => {
+        total += records.length;
+        if (total > 2048) return fail();
+        let previous = -1;
+        const selectedRecords = records.map((note: unknown) => {
           shape(note, [
             "ordinal",
             "channelIndex",
@@ -196,7 +208,8 @@ export function parseProjectNoteSequences(
           const durationTick = integer(note["durationTick"]);
           const storedVelocityByte = integer(note["storedVelocityByte"]);
           if (
-            sourceOrdinal !== ordinal ||
+            sourceOrdinal <= previous ||
+            sourceOrdinal >= preview ||
             channelIndex >= channelCount ||
             ![60, 62, 64, 67].includes(savedKey) ||
             ![0, 24, 48, 96].includes(startTick) ||
@@ -205,8 +218,9 @@ export function parseProjectNoteSequences(
             startTick + durationTick > 0xffffffff
           )
             return fail();
+          previous = sourceOrdinal;
           return {
-            ordinal,
+            ordinal: sourceOrdinal,
             channelIndex,
             savedKey,
             startTick,
@@ -214,7 +228,11 @@ export function parseProjectNoteSequences(
             storedVelocityByte,
           };
         });
-        chosen = { status: "extracted", records: selectedRecords };
+        chosen = {
+          status: "extracted",
+          records: selectedRecords,
+          ...(omitted ? { omittedCount: omitted } : {}),
+        };
       }
     }
     return { patternId, sequence: chosen };
@@ -227,7 +245,7 @@ export function parseProjectNoteSequences(
     items: selected,
   };
   // All selected sequence keys/reasons are ASCII and values are bounded integers.
-  if (JSON.stringify(result).length > 128 * 1024) return fail();
+  if (JSON.stringify(result).length > 256 * 1024) return fail();
   return result;
 }
 

@@ -143,7 +143,7 @@ pub fn validate_descriptor(value: &Value) -> Result<ParserCapabilities, Validati
         )? as usize;
         let total = limit(sequence_keys[1], crate::MAX_DETAILED_NOTES_TOTAL as u64)? as usize;
         let bytes = limit(sequence_keys[2], crate::MAX_NOTE_SEQUENCE_BYTES as u64)? as usize;
-        if per_pattern > total {
+        if per_pattern != crate::MAX_DETAILED_NOTES_PER_PATTERN || per_pattern > total {
             return Err(invalid);
         }
         Some(note_sequences::NoteSequenceLimits {

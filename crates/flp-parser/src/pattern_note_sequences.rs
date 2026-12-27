@@ -136,6 +136,7 @@ pub(super) fn summary(
     }
     let mut seen = BTreeSet::new();
     let mut extracted_ids = BTreeSet::new();
+    let mut remaining = crate::MAX_DETAILED_NOTES_TOTAL;
     let mut patterns = Vec::with_capacity(items.len());
     for item in items {
         if !exact_object(item, &["patternId", "noteCount"]) {
@@ -164,7 +165,8 @@ pub(super) fn summary(
                     return absent("unsupported", DETAIL_LIMIT);
                 };
                 extracted_ids.insert(id);
-                if number > MAX_DETAILED_NOTES_PER_PATTERN as u64 {
+                let shown = number.min(MAX_DETAILED_NOTES_PER_PATTERN as u64) as usize;
+                if shown > remaining {
                     patterns.push(json!({
                         "patternId": id,
                         "status": "unsupported",
@@ -188,18 +190,23 @@ pub(super) fn summary(
                     if chunks.len() as u64 != number {
                         return None;
                     }
-                    chunks
+                    let qualified = chunks[..shown]
                         .iter()
                         .enumerate()
-                        .map(|(ordinal, bytes)| record(bytes, ordinal, channels))
-                        .collect::<Option<Vec<_>>>()
+                        .filter_map(|(ordinal, bytes)| record(bytes, ordinal, channels))
+                        .collect::<Vec<_>>();
+                    (!qualified.is_empty()).then_some(qualified)
                 });
                 match records {
-                    Some(records) => patterns.push(json!({
-                        "patternId": id,
-                        "status": "extracted",
-                        "records": records,
-                    })),
+                    Some(records) => {
+                        remaining -= records.len();
+                        let mut pattern =
+                            json!({"patternId":id,"status":"extracted","records":records});
+                        if records.len() < shown {
+                            pattern["omittedCount"] = json!(shown - records.len());
+                        }
+                        patterns.push(pattern);
+                    }
                     None => patterns.push(json!({
                         "patternId": id,
                         "status": "unsupported",
@@ -229,12 +236,42 @@ pub(super) fn summary(
     if payloads.keys().any(|id| !extracted_ids.contains(id)) {
         return absent("unsupported", DETAIL_LIMIT);
     }
-    let result = json!({"coverage":COVERAGE,"coordinateSystem":"pattern-local-ticks", "ppq":96,"patterns":patterns});
-    if serde_json::to_vec(&result).map_or(true, |bytes| bytes.len() > MAX_NOTE_SEQUENCE_BYTES) {
-        absent("unsupported", DETAIL_LIMIT)
-    } else {
-        result
+    let mut result = json!({"coverage":COVERAGE,"coordinateSystem":"pattern-local-ticks", "ppq":96,"patterns":patterns});
+    if let Ok(bytes) = serde_json::to_vec(&result) {
+        reduce_sequence_bytes(
+            &mut result,
+            bytes.len().saturating_sub(MAX_NOTE_SEQUENCE_BYTES),
+        );
     }
+    result
+}
+
+/// Drop the largest sequences first so smaller patterns survive byte pressure.
+pub fn reduce_sequence_bytes(summary: &mut Value, mut excess: usize) {
+    if excess == 0 {
+        return;
+    }
+    if let Some(items) = summary.get_mut("patterns").and_then(Value::as_array_mut) {
+        let mut candidates: Vec<_> = items
+            .iter_mut()
+            .filter(|item| item["records"].is_array())
+            .collect();
+        candidates.sort_by_key(|item| std::cmp::Reverse(item["records"].as_array().unwrap().len()));
+        for item in candidates {
+            let refused =
+                json!({"patternId":item["patternId"],"status":"unsupported","reason":DETAIL_LIMIT});
+            let saved = item
+                .to_string()
+                .len()
+                .saturating_sub(refused.to_string().len());
+            *item = refused;
+            excess = excess.saturating_sub(saved);
+            if excess == 0 {
+                return;
+            }
+        }
+    }
+    *summary = absent("unsupported", DETAIL_LIMIT);
 }
 
 #[cfg(test)]

@@ -112,7 +112,9 @@ fn approved_note_sequences_reach_details_after_restart_and_disappear_on_root_los
             ))
             .unwrap()
         };
-        let expected_sequence = if case["qualification"] == "negative control" {
+        let expected_sequence = if case["case"] == "N15" {
+            json!({"status":"extracted","omittedCount":1,"records":[{"ordinal":1,"channelIndex":0,"savedKey":60,"startTick":0,"durationTick":48,"storedVelocityByte":89}]})
+        } else if case["qualification"] == "negative control" {
             json!({"status":"unsupported","reason":"unqualified_record"})
         } else {
             let records = case["records"].as_array().unwrap().iter().map(|note| {
@@ -193,7 +195,7 @@ fn approved_note_sequences_reach_details_after_restart_and_disappear_on_root_los
 }
 
 #[test]
-fn oversized_projected_sequence_summary_fails_closed_to_limit_exceeded() {
+fn projected_sequence_summary_can_exceed_the_old_128_kib_limit() {
     let pattern_count = 800;
     let patterns: Vec<Value> = (1..=pattern_count)
         .map(|id| {
@@ -236,9 +238,6 @@ fn oversized_projected_sequence_summary_fails_closed_to_limit_exceeded() {
             "patterns": sequences
         }
     });
-    // The stored sequence field fits the parser's 128 KiB ceiling; reshaping
-    // the same data into the display summary used to add enough wrapper bytes
-    // to exceed the client's independent 128 KiB response contract.
     assert!(
         serde_json::to_vec(&raw["patternNoteSequences"])
             .unwrap()
@@ -248,8 +247,11 @@ fn oversized_projected_sequence_summary_fails_closed_to_limit_exceeded() {
     let summary =
         serde_json::to_value(super::note_sequences::project(&raw, "26.1.0.5530", 1).unwrap())
             .unwrap();
-    assert_eq!(summary["state"], "unsupported");
-    assert_eq!(summary["reason"], "limit_exceeded");
+    assert_eq!(summary["state"], "available");
+    assert_eq!(
+        summary["items"].as_array().unwrap().len(),
+        pattern_count as usize
+    );
 }
 
 #[test]
