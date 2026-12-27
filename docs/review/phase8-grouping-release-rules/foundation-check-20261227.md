@@ -222,20 +222,20 @@ this foundation branch. Differences to keep visible for later steps:
 
 ## Verification and cache handoff
 
-Builds ran one at a time with `C:\Users\guilh\.cargo\bin` prepended to `PATH`.
+Builds ran one at a time with `%USERPROFILE%\.cargo\bin` prepended to `PATH`.
 The only writable cache used by this task was
-`C:\Users\guilh\fruitboard-validation-cache\foundation-check-9b25b588-20261227`,
+`%USERPROFILE%\fruitboard-validation-cache\foundation-check-9b25b588-20261227`,
 owned exclusively by this review task (`t3/phase8-foundation-review`, worktree
 `t3-efd10262-9b25b5888fddfbf8`). Existing caches
-`C:\Users\guilh\fruitboard\target`,
-`C:\Users\guilh\fruitboard-validation-cache\reusable-isolated-validation` and
-`C:\Users\guilh\fruitboard-validation-cache\shared-reusable` were not written
+`%USERPROFILE%\fruitboard\target`,
+`%USERPROFILE%\fruitboard-validation-cache\reusable-isolated-validation` and
+`%USERPROFILE%\fruitboard-validation-cache\shared-reusable` were not written
 to or reused; the latter validation cache already failed hardlink inspection
 and belongs to other work.
 
 Read-only preflight used:
 
-`node scripts/preflight-build-storage.mjs --source <worktree> --build <owned cache> --cache <owned cache> --evidence C:\Users\guilh\fruitboard-evidence\foundation-check-20261227 --estimated-output-gib <estimate>`
+`node scripts/preflight-build-storage.mjs --source <worktree> --build <owned cache> --cache <owned cache> --evidence %USERPROFILE%\fruitboard-evidence\foundation-check-20261227 --estimated-output-gib <estimate>`
 
 Preflight passed before each heavyweight build: 2 GiB estimate for the storage
 test, 2.5 GiB for the desktop type-check, and 3 GiB for the final desktop test
@@ -256,7 +256,7 @@ test build. Preflight passed from an empty cache before each later build.
 | Native Board filter test | Same environment, `cargo test -p fruitboard-desktop --locked board_filters_reject_invalid_or_unbounded_values` | 1 passed, 0 failed, 306 filtered. |
 
 Evidence logs remain outside disposable caches in
-`C:\Users\guilh\fruitboard-evidence\foundation-check-20261227\`:
+`%USERPROFILE%\fruitboard-evidence\foundation-check-20261227\`:
 `storage-releases-test.log`, `desktop-tests-check.log`,
 `desktop-releases-tests.log`, `desktop-board-filter-test.log`,
 `preflight-desktop-check.log`, `preflight-desktop-test.log` and
