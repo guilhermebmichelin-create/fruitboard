@@ -4,8 +4,8 @@
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
-    Database, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, Release, ReleaseKind,
-    ReleaseTrack, ReleaseTrackList,
+    Database, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, ProjectReleasePage,
+    Release, ReleaseKind, ReleaseTrack, ReleaseTrackList,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -115,12 +115,19 @@ struct ListReleaseTracksRequest {
 struct ListProjectReleasesRequest {
     schema_version: u64,
     project_id: String,
+    #[serde(default)]
+    page_size: Option<usize>,
+    #[serde(default)]
+    cursor: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProjectReleaseListResponse {
     releases: Vec<ProjectRelease>,
+    total_count: i64,
+    next_cursor: Option<String>,
+    has_more: bool,
 }
 
 pub(crate) struct ReleaseService {
@@ -262,15 +269,25 @@ impl ReleaseService {
             .map_err(map_release_error)
     }
 
-    fn project_releases(&self, project_id: &str) -> Result<ProjectReleaseListResponse, AppError> {
+    fn project_releases(
+        &self,
+        project_id: &str,
+        page_size: usize,
+        cursor: Option<&str>,
+    ) -> Result<ProjectReleaseListResponse, AppError> {
         validate_id(project_id)?;
-        let releases = self
+        let page: ProjectReleasePage = self
             .database
             .lock()
             .map_err(|_| storage_failed())?
-            .list_project_releases(project_id)
+            .list_project_releases(project_id, page_size, cursor)
             .map_err(map_release_error)?;
-        Ok(ProjectReleaseListResponse { releases })
+        Ok(ProjectReleaseListResponse {
+            releases: page.releases,
+            total_count: page.total_count,
+            next_cursor: page.next_cursor,
+            has_more: page.has_more,
+        })
     }
 }
 
@@ -468,7 +485,11 @@ pub(crate) fn handle_list_project_releases(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        releases.project_releases(&request.project_id)
+        releases.project_releases(
+            &request.project_id,
+            request.page_size.unwrap_or(DEFAULT_RELEASE_PAGE_SIZE),
+            request.cursor.as_deref(),
+        )
     })
 }
 
@@ -778,6 +799,86 @@ mod tests {
             &runtime(),
             &releases,
             Some(json!({"schemaVersion": 1, "cursor": "v1:01"})),
+        ))
+        .unwrap();
+        assert_eq!(bad_cursor["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn project_release_list_command_enforces_bounded_pages_and_reports_total() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let project_id = seed_project(&releases);
+        for index in 0..3 {
+            let release = releases
+                .create(&format!("Release {index}"), ReleaseKind::Album)
+                .unwrap();
+            releases.add(&release.id, &project_id).unwrap();
+        }
+
+        let first = serde_json::to_value(handle_list_project_releases(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id,
+                "pageSize": 2
+            })),
+        ))
+        .unwrap();
+        assert_eq!(first["status"], "ok");
+        assert_eq!(first["data"]["releases"].as_array().unwrap().len(), 2);
+        assert_eq!(first["data"]["totalCount"], 3);
+        assert_eq!(first["data"]["hasMore"], true);
+        let cursor = first["data"]["nextCursor"].as_str().unwrap();
+
+        let second = serde_json::to_value(handle_list_project_releases(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id,
+                "pageSize": 2,
+                "cursor": cursor
+            })),
+        ))
+        .unwrap();
+        assert_eq!(second["data"]["releases"].as_array().unwrap().len(), 1);
+        let second_release_id = second["data"]["releases"][0]["release"]["id"]
+            .as_str()
+            .unwrap();
+        assert!(
+            first["data"]["releases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|release| release["release"]["id"].as_str() != Some(second_release_id))
+        );
+        assert_eq!(second["data"]["totalCount"], 3);
+        assert_eq!(second["data"]["hasMore"], false);
+        assert_eq!(second["data"]["nextCursor"], serde_json::Value::Null);
+
+        for page_size in [0, MAX_RELEASE_PAGE_SIZE + 1] {
+            let rejected = serde_json::to_value(handle_list_project_releases(
+                &runtime(),
+                &releases,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "projectId": project_id,
+                    "pageSize": page_size
+                })),
+            ))
+            .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+        let bad_cursor = serde_json::to_value(handle_list_project_releases(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id,
+                "cursor": "v1:01"
+            })),
         ))
         .unwrap();
         assert_eq!(bad_cursor["error"]["code"], "invalid_request");

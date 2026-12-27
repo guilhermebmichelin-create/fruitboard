@@ -237,9 +237,11 @@ mapping through a trigger. This establishes stable logical membership keys
 without implementing merge, branch, or version-selection operations.
 
 Native commands create, rename, archive, delete, page through, append, remove,
-reorder, and read releases and memberships. Release pages default to 50 rows,
-cap at 100, and provide a continuation cursor. Deleting a release cascades only
-its membership rows; logical projects and memberships in other releases stay.
+reorder, and read releases and memberships. Release pages and per-project
+release pages default to 50 rows and cap at 100. Both return a continuation
+cursor; per-project release pages also return the exact total count. Deleting a
+release cascades only its membership rows; logical projects and memberships in
+other releases stay.
 Rank keys are unique per release; adding appends, removal deletes only the
 membership, and reorder validates the exact current set before writing all ranks
 in one transaction. The release title may repeat.
