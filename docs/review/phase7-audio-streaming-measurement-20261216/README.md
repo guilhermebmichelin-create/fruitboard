@@ -1,15 +1,12 @@
 # Phase 7 audio streaming measurement - 2026-12-16
 
-Status: **Measured; measurement record only. No application source, acceptance
-wording, or numeric budget is changed.** This record supplies the
-representative synthetic-master measurements requested for AU-3 after the
-owner accepted the one-global-stream and bounded single-range principles on
-2026-12-16; final numeric limits remain an owner decision.
-
-**Later owner decision (2026-12-26 11:36 BRT):** Gui reaffirmed the existing
-AU-3 streaming policy and A5 numeric limits without changing any value. This
-supersedes the pending-limit wording below; the measurements and their scope
-remain the historical 2026-12-16 record. See
+Status: **Historical measurement record for 2026-12-16.** This report supplies
+the representative synthetic-master measurements requested for AU-3 after the
+owner accepted the one-global-stream and bounded single-range principles. The
+measurement record itself changes no application source, acceptance wording,
+or numeric budget. The later owner decision reaffirmed the existing AU-3
+streaming policy and A5 numeric limits without changing any value; only the
+future idle-vs-absolute session-expiry policy remains open. See
 [owner-decisions-20261226](../owner-decisions-20261226.md).
 
 Related sources: [owner open questions - audio exports, playback and media
