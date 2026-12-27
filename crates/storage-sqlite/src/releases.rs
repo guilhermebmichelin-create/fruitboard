@@ -566,13 +566,19 @@ impl Database {
         }
         self.transaction(|transaction| {
             require_release(transaction, release_id)?;
+            // Fetch at most one sentinel row past the cap so an over-cap
+            // release is rejected below without materializing every stored
+            // membership first.
+            let fetch_limit =
+                i64::try_from(MAX_RELEASE_TRACKS + 1).map_err(|_| StorageError::InvalidSchema)?;
             let current = {
                 let mut statement = transaction.prepare(
                     "SELECT id, project_id, created_at_ms
-                         FROM release_track WHERE release_id = ?1",
+                         FROM release_track WHERE release_id = ?1
+                         LIMIT ?2",
                 )?;
                 statement
-                    .query_map([release_id], |row| {
+                    .query_map(rusqlite::params![release_id, fetch_limit], |row| {
                         Ok((
                             row.get::<_, String>(0)?,
                             row.get::<_, String>(1)?,
@@ -890,6 +896,66 @@ mod tests {
             database.list_release_tracks(&release.id),
             Err(StorageError::InvalidSchema)
         );
+    }
+
+    #[test]
+    fn reorder_over_cap_tracks_is_rejected_after_fetching_only_the_sentinel_row() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let release = database
+            .create_release("Reorder over the track cap", ReleaseKind::Album, 100)
+            .unwrap();
+        for index in 0..=MAX_RELEASE_TRACKS {
+            let project_id = format!("reorder-overflow-project-{index}");
+            database
+                .connection
+                .execute(
+                    "INSERT INTO project (id, display_name, created_at_ms, updated_at_ms)
+                     VALUES (?1, ?1, 0, 0)",
+                    [&project_id],
+                )
+                .unwrap();
+            database
+                .connection
+                .execute(
+                    "INSERT INTO release_track
+                        (id, release_id, project_id, rank_key, created_at_ms, updated_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, 0, 0)",
+                    params![
+                        format!("reorder-overflow-track-{index}"),
+                        release.id,
+                        project_id,
+                        index as i64
+                    ],
+                )
+                .unwrap();
+        }
+        let requested = (0..MAX_RELEASE_TRACKS)
+            .rev()
+            .map(|index| format!("reorder-overflow-project-{index}"))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            database.reorder_release_tracks(&release.id, &requested, 101),
+            Err(StorageError::Conflict)
+        );
+        let stored_count: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM release_track WHERE release_id = ?1",
+                [&release.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_count, (MAX_RELEASE_TRACKS + 1) as i64);
+        let first_rank: i64 = database
+            .connection
+            .query_row(
+                "SELECT rank_key FROM release_track WHERE id = 'reorder-overflow-track-0'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(first_rank, 0);
     }
 
     #[test]
