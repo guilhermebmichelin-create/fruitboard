@@ -438,12 +438,12 @@ spine, but the user-facing logic is this tag/flag model, not a heavyweight
 grouping ceremony. Album, genre, and tag filters are all filters over
 per-project flags/tags.
 
-On `main` today, Board filtering is client-side only over the bounded snapshot
-(at most 100 cards per lane): search by name or folder, file status, stage,
-favorites, and tags, with exact unfiltered lane totals. There is no
-album/release filter or storage and no genre field/filter; tags exist per file
-(`project_file_tag`). See
-[phase8-grouping-release-rules/README.md:247-312](docs/review/phase8-grouping-release-rules/README.md).
+At the Phase 9 planning baseline (`1f0e4f46`), Board and Library share a
+[native filter predicate](crates/storage-sqlite/src/board.rs) applied before
+read limits. Album and genre selections still match no projects.
+Existing tags are stored per file (`project_file_tag`). The
+[Releases follow-up plan](docs/review/phase8-grouping-release-rules/follow-up-plan.md)
+maps the missing data, owner questions and acceptance checks to that contract.
 
 The requirement applies in each phase that touches the Board:
 
