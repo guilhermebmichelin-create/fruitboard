@@ -68,20 +68,22 @@ recommendations do not override the owner's decisions.
 
 ## Questions for the owner
 
-These recommendations are proposals. D7 scope, LP-8 details and the RL-2b
-bound are explicitly open. The other rows test edge cases before implementation.
-No new vote is needed on the mixed-archive example, draft art or genre source.
+All eight rows below were answered by the owner on 2026-12-27
+(08:39–08:41 BRT). The original recommendations are kept visible for
+reference; rows 2 and 3 record answers that differ from the recommendation
+in that row. No new vote is needed on the mixed-archive example, draft art
+or genre source.
 
-| Decision and example | Recommendation for review | What depends on the answer |
-| --- | --- | --- |
-| D7 · Should requiring confirmed audio on a delivery album also affect a sketch collection containing the same song? | Make it per release, initially off. Keep “Has audio” separate in both. | Setting ownership, effective rule in reads and which summaries change on a write. |
-| D7/D8 · If a confirmed WAV goes missing but a suggested MP3 is present, does the requirement pass? | Require a currently available confirmed association when enabled. A suggestion cannot substitute. Keep the final pick separate. | Audio blocker and refresh tests after loss, change or reconfirmation. |
-| D8/RL-5 · An album uses V1, the project is current at V2 and only V2 is present. Is the album track ready? | Require the explicitly chosen album version when set, then an explicit current choice, otherwise use the existing any-present rule. Never change a pick automatically. | Source lookup and blocker reasons once durable choices exist. |
-| D4/D5/RL-6 · A song is in an EP and a compilation. When branched from the EP, what happens in the compilation? | Add the branch as a version in the EP. Leave the compilation's existing membership, rank and selection untouched, with no extra flag copied. | Preservation rules for other albums and undo tests. |
-| D12/LP-8 · After choosing a large draft, should previews survive restart and travel in a backup? | Cache bounded local thumbnails by asset hash, regenerate on demand and back up the owned image only. | Cache lifetime, invalidation, storage cost and restore tests. |
-| D12/LP-8 · What should removal say when another album uses the same image? | Use “Remove cover from this album?” and explain that the original and other albums are unaffected. | Confirmation copy and tests for shared references. |
-| RL-2b · Should a 12,000-character liner note fit? | Yes. Use 20,000 UTF-16 units, following the [earlier plain-text project note](../../../DATA_MODEL.md) and native counting convention. Reject over-limit saves with the draft intact. | Shared validation, error reporting and boundary tests. |
-| D13 · A user set House and Disco when Genre was blank. A later FLP says Techno. Which values should match? | Keep the manual choices, use the current file's supplied Genre while present, and restore the manual choices when absent again. Confirm the same precedence when switching current versions. | Effective genre, rescan behavior and filter counts. |
+| Decision and example | Recommendation for review | What depends on the answer | Owner answer (2026-12-27) |
+| --- | --- | --- | --- |
+| D7 · Should requiring confirmed audio on a delivery album also affect a sketch collection containing the same song? | Make it per release, initially off. Keep “Has audio” separate in both. | Setting ownership, effective rule in reads and which summaries change on a write. | **Answered 2026-12-27:** PER RELEASE, initially off. A delivery album’s requirement does not affect a sketch collection with the same song. |
+| D7/D8 · If a confirmed WAV goes missing but a suggested MP3 is present, does the requirement pass? | Require a currently available confirmed association when enabled. A suggestion cannot substitute. Keep the final pick separate. | Audio blocker and refresh tests after loss, change or reconfirmation. | **Answered 2026-12-27 — chosen against the recommendation in this row:** If the confirmed WAV is missing but a suggested MP3 is present, the audio requirement PASSES with the suggested file. |
+| D8/RL-5 · An album uses V1, the project is current at V2 and only V2 is present. Is the album track ready? | Require the explicitly chosen album version when set, then an explicit current choice, otherwise use the existing any-present rule. Never change a pick automatically. | Source lookup and blocker reasons once durable choices exist. | **Answered 2026-12-27 — chosen against the recommendation in this row:** The album track IS ready with V2 present. |
+| D4/D5/RL-6 · A song is in an EP and a compilation. When branched from the EP, what happens in the compilation? | Add the branch as a version in the EP. Leave the compilation's existing membership, rank and selection untouched, with no extra flag copied. | Preservation rules for other albums and undo tests. | **Answered 2026-12-27:** Branching from the EP adds the branch as a version in the EP only; the compilation’s membership, rank and selection stay untouched, with no extra flag copied. |
+| D12/LP-8 · After choosing a large draft, should previews survive restart and travel in a backup? | Cache bounded local thumbnails by asset hash, regenerate on demand and back up the owned image only. | Cache lifetime, invalidation, storage cost and restore tests. | **Answered 2026-12-27:** Cover previews are a bounded local cache by asset hash, regenerated on demand; backup carries the owned image only. |
+| D12/LP-8 · What should removal say when another album uses the same image? | Use “Remove cover from this album?” and explain that the original and other albums are unaffected. | Confirmation copy and tests for shared references. | **Answered 2026-12-27:** Removing a shared cover removes it from this album only; confirmation copy says the original and other albums are unaffected. |
+| RL-2b · Should a 12,000-character liner note fit? | Yes. Use 20,000 UTF-16 units, following the [earlier plain-text project note](../../../DATA_MODEL.md) and native counting convention. Reject over-limit saves with the draft intact. | Shared validation, error reporting and boundary tests. | **Answered 2026-12-27:** Liner notes up to 20,000 UTF-16 units; over-limit saves are rejected with the draft intact. |
+| D13 · A user set House and Disco when Genre was blank. A later FLP says Techno. Which values should match? | Keep the manual choices, use the current file's supplied Genre while present, and restore the manual choices when absent again. Confirm the same precedence when switching current versions. | Effective genre, rescan behavior and filter counts. | **Answered 2026-12-27:** Manual genre choices are kept; the current file’s supplied Genre wins while present; manual choices return when absent again. |
 
 ## Ordered follow-up work
 
@@ -93,7 +95,8 @@ scheduling, including the DS-10 accessibility review before UI-heavy work.
 The foundation alone grants no wider authorization.
 
 Each step uses the preceding contracts it names. Verify existing coverage
-before adding work. A pending answer holds only the dependent behavior.
+before adding work. Behavior dependent on the questions above follows the
+2026-12-27 owner answers.
 
 1. **Check the landed foundation against the decision examples.** Depends
    on its merged revision. Map actual commands, IDs, error cases and tests
@@ -110,15 +113,15 @@ before adding work. A pending answer holds only the dependent behavior.
    same-song merges keep the current version's Board state and the chosen
    album version's rank. Unmerge restores exact prior state and order.
    Branches copy editable state including journal revisions, leaving observed
-   history and file-specific export decisions with their source. Gate other
-   album flags and selected-source availability on the answers above.
+   history and file-specific export decisions with their source. Other-album
+   flags follow Q4 above; selected-source availability follows Q3 above.
 3. **Complete native archive, undo and audio reads.** Depends on 1–2 and
    export associations. Fill only missing behavior. Verify album and project
    archive independently across Board, Library and release reads. Undo
    removal restores rank. Re-read after stage, source, archive and audio
    changes without rewriting memberships. List all dated export candidates
-   and review states. Test D7 off with no audio. Gate opt-in storage and
-   blocking behavior on the two audio answers.
+   and review states. Test D7 off with no audio. Apply Q1–Q2 above for
+   opt-in storage and blocking behavior.
 4. **Carry Genre from the parser to project flags.** Parser evidence can
    start after 1. Project allocation depends on 2. First expose bounded,
    safe optional text from FLP event `0xCE` (206) through the versioned
@@ -127,25 +130,26 @@ before adding work. A pending answer holds only the dependent behavior.
    unknown analysis from a confirmed empty field. Then expose one or more
    manual Genre choices via the dropdown contract when absent. Preserve
    provenance separately from Tags. Test restart and rescan, never write
-   to the FLP or infer from filename or BPM. Gate conflicting values on D13
-   precedence, not the extraction work.
+   to the FLP or infer from filename or BPM. Apply Q8 D13 precedence for
+   conflicting values, not the extraction work.
 5. **Connect full-store filtering.** Depends on 1–4. Resolve Album, Genre
    and Tags separately before lane and page limits. Test a match past card
    100, a song in two albums counted once, identical names across categories,
    empty selections and archived albums. AND across categories, selectable
    all/any within each, default all. Board, root-scoped Library and release
    project reads agree for the same scope. No new owner choice.
-6. **Add plain release notes.** Depends on 1 and the RL-2b bound. Test
-   empty, exact-limit, over-limit and multiline text across restart and
-   restore. Updating release notes must leave every project note intact.
+6. **Add plain release notes.** Depends on 1 and the RL-2b bound (Q7:
+   20,000 UTF-16 units). Test empty, exact-limit, over-limit and multiline
+   text across restart and restore. Updating release notes must leave every
+   project note intact.
 7. **Add owned covers.** Depends on 1, [image safety rules](../../../SECURITY.md#audio-and-artwork-decoding)
    and BR-3 asset backup. Use a native picker and bounded decoding. Copy
    into app storage, retain the old cover on failed replacement and remove
    only the selected reference. Test source deletion, shared images,
    advisory warnings and unsafe input. Verify a hashed asset manifest on
    restore into a fresh location. Missing images warn and use a placeholder
-   without blocking database restore. Gate caching and confirmation wording
-   separately on LP-8.
+   without blocking database restore. Caching and confirmation wording
+   follow Q5–Q6 above.
 8. **Integrate and review the feature.** Depends on the affected native
    contracts, owner design review and applicable phase gates. Verify the
    seams below in the installed app, including Project Detail links in both
