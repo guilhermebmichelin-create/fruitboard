@@ -1,6 +1,6 @@
 # Development and delivery
 
-Status: **Active workflow; Phase 0-2 accepted (Phase 2 with known gaps); Phase 3 FLP Intelligence active**
+Status: **Active workflow; Phase 0-2 accepted (Phase 2 with known gaps); Phase 3 FLP Intelligence accepted with backlog**
 
 ## Working agreement
 
@@ -230,8 +230,9 @@ requests #6–#9. After architecture acceptance, Phase 1 was created as epic #10
 with issues #11–#18; the authoritative scope remains in
 [ROADMAP.md](ROADMAP.md). Phase 1 was accepted on 2026-09-06, epic #10 is
 closed. Phase 2 was accepted with known gaps on 2026-09-14 under epic #33
-(issues #34-#41 and spikes #42 (P0-D) and #43 (P0-E)); Phase 3 FLP
-Intelligence is active.
+(issues #34-#41 and spikes #42 (P0-D) and #43 (P0-E)); the Phase 3 FLP
+Intelligence exit was accepted with backlog on 2026-12-16 under RM-2. The
+remaining Phase 3 slices stay in [ROADMAP.md](ROADMAP.md).
 
 ## Toolchain
 

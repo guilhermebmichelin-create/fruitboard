@@ -1,10 +1,13 @@
 # Phase 7 audio streaming measurement - 2026-12-16
 
-Status: **Measured; measurement record only. No application source, acceptance
-wording, or numeric budget is changed.** This record supplies the
-representative synthetic-master measurements requested for AU-3 after the
-owner accepted the one-global-stream and bounded single-range principles on
-2026-12-16; final numeric limits remain an owner decision.
+Status: **Historical measurement record for 2026-12-16.** This report supplies
+the representative synthetic-master measurements requested for AU-3 after the
+owner accepted the one-global-stream and bounded single-range principles. The
+measurement record itself changes no application source, acceptance wording,
+or numeric budget. The later owner decision reaffirmed the existing AU-3
+streaming policy and A5 numeric limits without changing any value; only the
+future idle-vs-absolute session-expiry policy remains open. See
+[owner-decisions-20261226](../owner-decisions-20261226.md).
 
 Related sources: [owner open questions - audio exports, playback and media
 (AU-2/AU-3)](../owner-open-questions-20261215.md), [Phase 7 media threat
@@ -470,6 +473,7 @@ cannot enforce, and this measurement demonstrates or documents:
   10-minute expiry were not run. The 4-request cap was not stressed beyond
   the observed peak of 1.
 - This record changes no application source, tests, acceptance wording,
-  numeric budget, or threat-model text. Final numeric limits and any AU-2
-  codec matrix changes remain the owner's decision; raw evidence is retained
-  outside Git with the manifest/report hashes above.
+  numeric budget, or threat-model text. When written, final numeric limits
+  and any AU-2 codec matrix changes remained the owner's decision. Gui
+  reaffirmed the existing AU-3/A5 limits on 2026-12-26; raw evidence is
+  retained outside Git with the manifest/report hashes above.

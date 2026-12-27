@@ -323,9 +323,11 @@ historical record. Full record:
 The [FLP intelligence readiness packet](docs/review/flp-intelligence-readiness/README.md)
 maps the delivered bounded development workflow and current integrations to the
 proposed scope below. Its maintained field matrix distinguishes parser-only
-extensions, app-visible facts and independently verified compatibility. Resource
-budgets and the full Phase 3 exit remain unaccepted; no roadmap item is silently
-removed and no later-phase entry is authorized by merging that packet.
+extensions, app-visible facts and independently verified compatibility.
+Resource budgets remain unaccepted; the Phase 3 exit was accepted with backlog
+under RM-2 on 2026-12-16. No roadmap item is silently removed and merging that
+packet does not authorize later-phase entry. See the
+[owner decision record](docs/review/owner-decisions-20261216.md).
 [Bounded sample presence](docs/review/sample-presence-ui-284/README.md) was
 delivered in PR285: explicit metadata-only observations of literal saved
 absolute paths inside the selected local-NTFS source root. Broader relative,

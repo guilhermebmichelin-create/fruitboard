@@ -906,26 +906,42 @@ matrix is accepted.
 
 ### AU-3. What streaming concurrency, resource limits, and range policy are accepted?
 
-**Owner decision 2026-12-16: DECIDED.** One-global-stream and bounded single-range principles accepted now; final numbers after representative synthetic master measurements; document what the browser decoder cannot enforce. See [owner-decisions-20261216](owner-decisions-20261216.md).
+**Historical owner decision 2026-12-16: DECIDED.** One-global-stream and bounded single-range principles were accepted; final numbers were deferred until after representative synthetic master measurements, with what the browser decoder cannot enforce to be documented. The 2026-12-26 decision below reaffirmed the existing policy and numeric limits without changing values. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
-**Question:** Do you approve one active stream per window (with one global
-stream initially), and what enforced limits should apply to response bytes,
-aggregate in-flight memory, outstanding requests, session lifetime, worker
-deadlines, unsupported range requests, and seek behavior?
+**Superseding owner decision 2026-12-26 11:36 BRT: DECIDED.** Keep the
+existing AU-3 streaming policy and A5 numeric limits recorded in the media
+protocol; no numeric limit changes. The current session TTL is 600 seconds
+from mint using Unix wall-clock milliseconds via `SystemClock`. Whether a
+future expiry policy should be idle-based or absolute was not decided. See
+[owner-decisions-20261226](owner-decisions-20261226.md).
 
-**Context:** Accepted amendment A5 requires enforceable numeric limits and
-fixed outcomes before the relevant implementation is accepted, with
-measurement evidence recorded separately from acceptance budgets. The
-mentor recommends one stream globally for the single-window app; T-06
-proposes bounded single-range responses, no whole-file preload, no
-unbounded queue, and HTTP-range-compatible seeking, but every numeric limit
-and size/duration ceiling remains unaccepted (`docs/review/phase7-media-threat-model/README.md`,
-`astra-mentor-review.md`).
+#### Historical proposal (superseded by the 2026-12-26 owner decision above)
 
-**Recommendation (not a decision):** Accept the one-global-stream and
-bounded single-range principles now; set final numbers only after
-representative synthetic master measurements and document what the browser
-decoder cannot enforce.
+The question, context, and recommendation below describe the pre-decision
+state as of 2026-12-16; they do not represent pending owner approvals. The
+owner decision above reaffirms the existing AU-3 streaming policy and A5
+numeric limits without changing values. Only the future idle-vs-absolute
+session-expiry policy remains open.
+
+**Historical question:** The owner was asked whether to approve one active
+stream per window (with one global stream initially), and what enforced limits
+should apply to response bytes, aggregate in-flight memory, outstanding
+requests, session lifetime, worker deadlines, unsupported range requests, and
+seek behavior.
+
+**Historical context (as of 2026-12-16):** Accepted amendment A5 requires
+enforceable numeric limits and fixed outcomes before the relevant
+implementation is accepted, with measurement evidence recorded separately
+from acceptance budgets. The mentor recommended one stream globally for the
+single-window app; T-06 proposed bounded single-range responses, no whole-file
+preload, no unbounded queue, and HTTP-range-compatible seeking. At that time,
+every numeric limit and size/duration ceiling remained unaccepted
+(`docs/review/phase7-media-threat-model/README.md`, `astra-mentor-review.md`).
+
+**Historical recommendation (superseded):** The pre-decision recommendation
+was to accept the one-global-stream and bounded single-range principles, set
+final numbers only after representative synthetic master measurements, and
+document what the browser decoder cannot enforce.
 
 ### AU-4. How does the user grant, revoke, and upgrade media-read authority per root?
 
