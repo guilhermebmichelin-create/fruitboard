@@ -499,6 +499,7 @@ pub(crate) fn handle_list_project_releases(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::foundation::board::{BoardService, handle_get_board};
     use crate::foundation::test_support::{FakeClock, FakeIdGenerator, RecordingLogSink};
     use fruitboard_storage::{ScanKind, ScanObservation};
     use serde_json::json;
@@ -1002,5 +1003,150 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(oversized_reorder["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn release_commands_handle_empty_indexes_and_stable_error_diagnostics() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+
+        let empty = serde_json::to_value(handle_list_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1})),
+        ))
+        .unwrap();
+        assert_eq!(empty["status"], "ok");
+        assert!(empty["data"]["releases"].as_array().unwrap().is_empty());
+        assert_eq!(empty["data"]["hasMore"], false);
+        assert_eq!(empty["data"]["nextCursor"], serde_json::Value::Null);
+
+        let missing_tracks = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": "missing-release"})),
+        ))
+        .unwrap();
+        assert_eq!(missing_tracks["error"]["code"], "not_found");
+        let missing = releases.list_tracks("missing-release").unwrap_err();
+        assert_eq!(missing.user().code, ErrorCode::NotFound);
+        assert_eq!(
+            missing.diagnostic().diagnostic_code,
+            DiagnosticCode::UnknownRelease
+        );
+
+        let project_id = seed_project(&releases);
+        let release = releases.create("First", ReleaseKind::Album).unwrap();
+        let missing_project = releases.add(&release.id, "missing-project").unwrap_err();
+        assert_eq!(missing_project.user().code, ErrorCode::NotFound);
+        assert_eq!(
+            missing_project.diagnostic().diagnostic_code,
+            DiagnosticCode::UnknownRelease
+        );
+        releases.add(&release.id, &project_id).unwrap();
+        let duplicate = releases.add(&release.id, &project_id).unwrap_err();
+        assert_eq!(duplicate.user().code, ErrorCode::Conflict);
+        assert_eq!(
+            duplicate.diagnostic().diagnostic_code,
+            DiagnosticCode::ReleaseConflict
+        );
+
+        let mismatch = releases
+            .reorder(&release.id, &["other-project".to_owned()])
+            .unwrap_err();
+        assert_eq!(mismatch.user().code, ErrorCode::Conflict);
+        assert_eq!(
+            mismatch.diagnostic().diagnostic_code,
+            DiagnosticCode::ReleaseConflict
+        );
+        let stored = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": release.id})),
+        ))
+        .unwrap();
+        assert_eq!(stored["data"]["tracks"].as_array().unwrap().len(), 1);
+        assert_eq!(stored["data"]["tracks"][0]["projectId"], project_id);
+    }
+
+    #[test]
+    fn album_archive_hides_from_board_filter_and_restore_returns_it() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let project_id = seed_project(&releases);
+        let board = BoardService::new(releases.database.clone(), Arc::new(FakeClock::new(1_234)));
+        let created = serde_json::to_value(handle_create_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "title": "Board filter album",
+                "kind": "album"
+            })),
+        ))
+        .unwrap();
+        let release_id = created["data"]["id"].as_str().unwrap().to_owned();
+        let added = serde_json::to_value(handle_add_project_to_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": release_id.clone(),
+                "projectId": project_id
+            })),
+        ))
+        .unwrap();
+        assert_eq!(added["status"], "ok");
+
+        let read_board = || {
+            serde_json::to_value(handle_get_board(
+                &runtime(),
+                &board,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "filters": {
+                        "albums": [release_id.clone()],
+                        "albumMode": "or"
+                    }
+                })),
+            ))
+            .unwrap()
+        };
+        let matching = read_board();
+        assert_eq!(matching["status"], "ok");
+        assert_eq!(matching["data"]["projects"].as_array().unwrap().len(), 1);
+        assert_eq!(matching["data"]["matchedProjects"], 1);
+
+        let archived = serde_json::to_value(handle_archive_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": release_id.clone(),
+                "archived": true
+            })),
+        ))
+        .unwrap();
+        assert_eq!(archived["status"], "ok");
+        let hidden = read_board();
+        assert_eq!(hidden["status"], "ok");
+        assert!(hidden["data"]["projects"].as_array().unwrap().is_empty());
+        assert_eq!(hidden["data"]["matchedProjects"], 0);
+
+        let restored = serde_json::to_value(handle_archive_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": release_id.clone(),
+                "archived": false
+            })),
+        ))
+        .unwrap();
+        assert_eq!(restored["status"], "ok");
+        let returned = read_board();
+        assert_eq!(returned["status"], "ok");
+        assert_eq!(returned["data"]["projects"].as_array().unwrap().len(), 1);
+        assert_eq!(returned["data"]["matchedProjects"], 1);
     }
 }
