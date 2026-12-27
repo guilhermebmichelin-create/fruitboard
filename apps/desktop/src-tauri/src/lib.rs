@@ -48,8 +48,9 @@ use foundation::plugin_inventory::{
     RemovePluginSearchFolderResponse,
 };
 use foundation::releases::{
-    ProjectReleaseListResponse, ReleaseListResponse, ReleaseMembershipRemovedResponse,
-    ReleaseService, handle_add_project_to_release, handle_archive_release, handle_create_release,
+    ProjectReleaseListResponse, ReleaseDeletedResponse, ReleaseListResponse,
+    ReleaseMembershipRemovedResponse, ReleaseService, handle_add_project_to_release,
+    handle_archive_release, handle_create_release, handle_delete_release,
     handle_list_project_releases, handle_list_release_tracks, handle_list_releases,
     handle_remove_release_membership, handle_rename_release, handle_reorder_release_tracks,
 };
@@ -1256,6 +1257,14 @@ fn archive_release(
 }
 
 #[tauri::command]
+fn delete_release(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseDeletedResponse> {
+    handle_delete_release(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
 fn list_releases(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1735,6 +1744,7 @@ pub fn run() -> tauri::Result<()> {
             create_release,
             rename_release,
             archive_release,
+            delete_release,
             list_releases,
             add_project_to_release,
             remove_release_membership,

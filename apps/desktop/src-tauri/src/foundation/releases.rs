@@ -4,8 +4,8 @@
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
-    Database, MAX_RELEASE_TRACKS, ProjectRelease, Release, ReleaseKind, ReleaseTrack,
-    ReleaseTrackList,
+    Database, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, Release, ReleaseKind,
+    ReleaseTrack, ReleaseTrackList,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -14,6 +14,7 @@ const MAX_RELEASE_REQUEST_BYTES: usize = 80 * 1024;
 const MAX_RELEASE_ID_BYTES: usize = 128;
 const MAX_RELEASE_TITLE_CHARS: usize = 200;
 const MAX_SAFE_JSON_INTEGER: i64 = 9_007_199_254_740_991;
+const DEFAULT_RELEASE_PAGE_SIZE: usize = 50;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -41,14 +42,33 @@ struct ArchiveReleaseRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct SchemaVersionRequest {
+struct DeleteReleaseRequest {
     schema_version: u64,
+    release_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ListReleasesRequest {
+    schema_version: u64,
+    #[serde(default)]
+    page_size: Option<usize>,
+    #[serde(default)]
+    cursor: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReleaseDeletedResponse {
+    release_id: String,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ReleaseListResponse {
     releases: Vec<Release>,
+    next_cursor: Option<String>,
+    has_more: bool,
 }
 
 #[derive(Deserialize)]
@@ -152,14 +172,37 @@ impl ReleaseService {
             .map_err(map_release_error)
     }
 
-    fn list(&self) -> Result<ReleaseListResponse, AppError> {
-        let releases = self
+    fn delete(&self, release_id: &str) -> Result<ReleaseDeletedResponse, AppError> {
+        validate_id(release_id)?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .delete_release(release_id)
+            .map_err(map_release_error)?;
+        Ok(ReleaseDeletedResponse {
+            release_id: release_id.to_owned(),
+        })
+    }
+
+    fn list(
+        &self,
+        page_size: usize,
+        cursor: Option<&str>,
+    ) -> Result<ReleaseListResponse, AppError> {
+        if page_size == 0 || page_size > MAX_RELEASE_PAGE_SIZE {
+            return Err(invalid_request());
+        }
+        let page = self
             .database
             .lock()
             .map_err(|_| storage_failed())?
-            .list_releases()
+            .list_releases(page_size, cursor)
             .map_err(map_release_error)?;
-        Ok(ReleaseListResponse { releases })
+        Ok(ReleaseListResponse {
+            releases: page.releases,
+            next_cursor: page.next_cursor,
+            has_more: page.has_more,
+        })
     }
 
     fn add(&self, release_id: &str, project_id: &str) -> Result<ReleaseTrack, AppError> {
@@ -281,6 +324,7 @@ fn map_release_error(error: fruitboard_storage::StorageError) -> AppError {
         fruitboard_storage::StorageError::Busy => {
             AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy)
         }
+        fruitboard_storage::StorageError::InvalidCursor => invalid_request(),
         other => map_storage_error(other),
     }
 }
@@ -327,17 +371,34 @@ pub(crate) fn handle_archive_release(
     })
 }
 
+pub(crate) fn handle_delete_release(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseDeletedResponse> {
+    commands.execute("delete_release", move || {
+        let request: DeleteReleaseRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.delete(&request.release_id)
+    })
+}
+
 pub(crate) fn handle_list_releases(
     commands: &CommandRuntime,
     releases: &ReleaseService,
     request: Option<serde_json::Value>,
 ) -> CommandEnvelope<ReleaseListResponse> {
     commands.execute("list_releases", move || {
-        let request: SchemaVersionRequest = decode_request(Some(bounded_json(request)?))?;
+        let request: ListReleasesRequest = decode_request(Some(bounded_json(request)?))?;
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        releases.list()
+        releases.list(
+            request.page_size.unwrap_or(DEFAULT_RELEASE_PAGE_SIZE),
+            request.cursor.as_deref(),
+        )
     })
 }
 
@@ -673,6 +734,126 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn release_list_command_enforces_bounded_pages_and_cursor_shape() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        releases.create("First", ReleaseKind::Album).unwrap();
+        releases.create("Second", ReleaseKind::Ep).unwrap();
+
+        let first = serde_json::to_value(handle_list_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "pageSize": 1})),
+        ))
+        .unwrap();
+        assert_eq!(first["status"], "ok");
+        assert_eq!(first["data"]["releases"].as_array().unwrap().len(), 1);
+        assert_eq!(first["data"]["hasMore"], true);
+        let cursor = first["data"]["nextCursor"].as_str().unwrap();
+
+        let second = serde_json::to_value(handle_list_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "pageSize": 1, "cursor": cursor})),
+        ))
+        .unwrap();
+        assert_eq!(second["data"]["releases"].as_array().unwrap().len(), 1);
+        assert_eq!(second["data"]["hasMore"], false);
+        assert_eq!(second["data"]["nextCursor"], serde_json::Value::Null);
+
+        for page_size in [0, MAX_RELEASE_PAGE_SIZE + 1] {
+            let rejected = serde_json::to_value(handle_list_releases(
+                &runtime(),
+                &releases,
+                Some(json!({"schemaVersion": 1, "pageSize": page_size})),
+            ))
+            .unwrap();
+            assert_eq!(rejected["error"]["code"], "invalid_request");
+        }
+        let bad_cursor = serde_json::to_value(handle_list_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "cursor": "v1:01"})),
+        ))
+        .unwrap();
+        assert_eq!(bad_cursor["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn delete_release_command_cascades_only_release_memberships() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let project_id = seed_project(&releases);
+        let first = releases.create("Delete", ReleaseKind::Album).unwrap();
+        let second = releases.create("Keep", ReleaseKind::Ep).unwrap();
+        for release_id in [&first.id, &second.id] {
+            let added = serde_json::to_value(handle_add_project_to_release(
+                &runtime(),
+                &releases,
+                Some(json!({
+                    "schemaVersion": 1,
+                    "releaseId": release_id,
+                    "projectId": project_id,
+                })),
+            ))
+            .unwrap();
+            assert_eq!(added["status"], "ok");
+        }
+
+        let deleted = serde_json::to_value(handle_delete_release(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": first.id})),
+        ))
+        .unwrap();
+        assert_eq!(deleted["status"], "ok");
+        assert_eq!(deleted["data"]["releaseId"], first.id);
+
+        let deleted_tracks = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": first.id})),
+        ))
+        .unwrap();
+        assert_eq!(deleted_tracks["error"]["code"], "not_found");
+        let kept_tracks = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": second.id})),
+        ))
+        .unwrap();
+        assert_eq!(kept_tracks["data"]["tracks"].as_array().unwrap().len(), 1);
+        let project_releases = serde_json::to_value(handle_list_project_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "projectId": project_id})),
+        ))
+        .unwrap();
+        assert_eq!(
+            project_releases["data"]["releases"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            project_releases["data"]["releases"][0]["release"]["id"],
+            second.id
+        );
+        assert_eq!(
+            releases
+                .database
+                .lock()
+                .unwrap()
+                .read_board()
+                .unwrap()
+                .entries
+                .len(),
+            1
         );
     }
 

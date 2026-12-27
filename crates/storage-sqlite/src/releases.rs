@@ -8,11 +8,14 @@
 use crate::{Database, Result, StorageError};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_RELEASE_TRACKS: usize = 500;
+pub const MAX_RELEASE_PAGE_SIZE: usize = 100;
 const MAX_RELEASE_TITLE_CHARS: usize = 200;
 const MAX_OPAQUE_ID_BYTES: usize = 128;
+const MAX_RELEASE_CURSOR_BYTES: usize = 32;
+const MAX_RELEASE_CURSOR_OFFSET: usize = 1_000_000;
 const MAX_SAFE_TRACK_RANK: i64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +88,14 @@ pub struct Release {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ReleasePage {
+    pub releases: Vec<Release>,
+    pub next_cursor: Option<String>,
+    pub has_more: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReleaseTrack {
     pub id: String,
     pub project_id: String,
@@ -116,6 +127,29 @@ fn validate_id(value: &str) -> Result<()> {
         return Err(StorageError::Conflict);
     }
     Ok(())
+}
+
+fn decode_release_cursor(cursor: &str) -> Result<usize> {
+    if cursor.is_empty() || cursor.len() > MAX_RELEASE_CURSOR_BYTES {
+        return Err(StorageError::InvalidCursor);
+    }
+    let Some(rest) = cursor.strip_prefix("v1:") else {
+        return Err(StorageError::InvalidCursor);
+    };
+    if rest.is_empty()
+        || rest.len() > 7
+        || !rest.bytes().all(|byte| byte.is_ascii_digit())
+        || (rest.len() > 1 && rest.starts_with('0'))
+    {
+        return Err(StorageError::InvalidCursor);
+    }
+    let offset = rest
+        .parse::<usize>()
+        .map_err(|_| StorageError::InvalidCursor)?;
+    if offset > MAX_RELEASE_CURSOR_OFFSET {
+        return Err(StorageError::InvalidCursor);
+    }
+    Ok(offset)
 }
 
 fn validated_title(value: &str) -> Result<String> {
@@ -367,16 +401,63 @@ impl Database {
         self.read_release(release_id)
     }
 
-    pub fn list_releases(&self) -> Result<Vec<Release>> {
+    /// Deletes one release. The migration's `ON DELETE CASCADE` removes only
+    /// that release's membership rows; logical projects and other releases stay.
+    pub fn delete_release(&mut self, release_id: &str) -> Result<()> {
+        validate_id(release_id)?;
+        self.transaction(|transaction| {
+            let changed =
+                transaction.execute("DELETE FROM \"release\" WHERE id = ?1", [release_id])?;
+            if changed != 1 {
+                return Err(StorageError::NotFound);
+            }
+            Ok(())
+        })
+    }
+
+    /// Returns a bounded release page ordered by creation time and stable ID.
+    pub fn list_releases(&self, page_size: usize, cursor: Option<&str>) -> Result<ReleasePage> {
+        if page_size == 0 || page_size > MAX_RELEASE_PAGE_SIZE {
+            return Err(StorageError::InvalidSchema);
+        }
+        let offset = match cursor {
+            Some(value) => decode_release_cursor(value)?,
+            None => 0,
+        };
+        let fetch_limit = i64::try_from(page_size + 1).map_err(|_| StorageError::InvalidSchema)?;
+        let offset = i64::try_from(offset).map_err(|_| StorageError::InvalidCursor)?;
         let ids = {
-            let mut statement = self
-                .connection
-                .prepare("SELECT id FROM \"release\" ORDER BY created_at_ms, id")?;
+            let mut statement = self.connection.prepare(
+                "SELECT id FROM \"release\"
+                 ORDER BY created_at_ms, id
+                 LIMIT ?1 OFFSET ?2",
+            )?;
             statement
-                .query_map([], |row| row.get::<_, String>(0))?
+                .query_map(rusqlite::params![fetch_limit, offset], |row| {
+                    row.get::<_, String>(0)
+                })?
                 .collect::<rusqlite::Result<Vec<_>>>()?
         };
-        ids.iter().map(|id| self.read_release(id)).collect()
+        let has_more = ids.len() > page_size;
+        let mut releases = Vec::with_capacity(ids.len().min(page_size));
+        for id in ids.into_iter().take(page_size) {
+            releases.push(self.read_release(&id)?);
+        }
+        let next_cursor = if has_more {
+            let next_offset = usize::try_from(offset)
+                .ok()
+                .and_then(|offset| offset.checked_add(releases.len()))
+                .filter(|offset| *offset <= MAX_RELEASE_CURSOR_OFFSET)
+                .ok_or(StorageError::InvalidCursor)?;
+            Some(format!("v1:{next_offset}"))
+        } else {
+            None
+        };
+        Ok(ReleasePage {
+            releases,
+            next_cursor,
+            has_more,
+        })
     }
 
     /// Adds one live membership at the end of the release's ordered track list.
@@ -515,19 +596,21 @@ impl Database {
             )?;
             let records = current
                 .into_iter()
-                .map(|(id, project_id, created_at_ms)| (project_id, id, created_at_ms))
-                .collect::<std::collections::BTreeMap<_, _>>();
+                .map(|(id, project_id, created_at_ms)| (project_id, (id, created_at_ms)))
+                .collect::<BTreeMap<_, _>>();
             for (rank, project_id) in project_ids.iter().enumerate() {
+                let (id, created_at_ms) =
+                    records.get(project_id).ok_or(StorageError::InvalidSchema)?;
                 transaction.execute(
                     "INSERT INTO release_track
                         (id, release_id, project_id, rank_key, created_at_ms, updated_at_ms)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     rusqlite::params![
-                        records[project_id].0,
+                        id,
                         release_id,
                         project_id,
                         rank as i64,
-                        records[project_id].1,
+                        created_at_ms,
                         now_ms
                     ],
                 )?;
@@ -552,13 +635,17 @@ impl Database {
         require_project(&self.connection, project_id)?;
         let memberships = {
             let mut statement = self.connection.prepare(
-                "SELECT rt.release_id, rt.rank_key,
-                        row_number() OVER (
-                            PARTITION BY rt.release_id ORDER BY rt.rank_key, rt.id
-                        )
-                 FROM release_track AS rt
-                 JOIN \"release\" AS r ON r.id = rt.release_id
-                 WHERE rt.project_id = ?1
+                "WITH numbered_memberships AS (
+                    SELECT rt.release_id, rt.project_id, rt.rank_key,
+                           row_number() OVER (
+                               PARTITION BY rt.release_id ORDER BY rt.rank_key, rt.id
+                           ) AS track_number
+                    FROM release_track AS rt
+                 )
+                 SELECT numbered.release_id, numbered.rank_key, numbered.track_number
+                 FROM numbered_memberships AS numbered
+                 JOIN \"release\" AS r ON r.id = numbered.release_id
+                 WHERE numbered.project_id = ?1
                  ORDER BY r.created_at_ms, r.id",
             )?;
             statement
@@ -640,6 +727,88 @@ mod tests {
                 params![project_file_id, stage_id, archived.then_some(10_i64)],
             )
             .unwrap();
+    }
+
+    #[test]
+    fn release_listing_is_bounded_and_uses_continuation_cursors() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        for index in 0..3 {
+            database
+                .create_release(&format!("Release {index}"), ReleaseKind::Album, 100 + index)
+                .unwrap();
+        }
+
+        let first = database.list_releases(2, None).unwrap();
+        assert_eq!(first.releases.len(), 2);
+        assert!(first.has_more);
+        let cursor = first.next_cursor.as_deref().unwrap();
+        assert_eq!(cursor, "v1:2");
+        let second = database.list_releases(2, Some(cursor)).unwrap();
+        assert_eq!(second.releases.len(), 1);
+        assert!(!second.has_more);
+        assert_eq!(second.next_cursor, None);
+
+        assert_eq!(
+            database.list_releases(0, None),
+            Err(StorageError::InvalidSchema)
+        );
+        assert_eq!(
+            database.list_releases(MAX_RELEASE_PAGE_SIZE + 1, None),
+            Err(StorageError::InvalidSchema)
+        );
+        for cursor in ["", "v1:", "v2:0", "v1:01", "v1:1000001"] {
+            assert_eq!(
+                database.list_releases(10, Some(cursor)),
+                Err(StorageError::InvalidCursor)
+            );
+        }
+    }
+
+    #[test]
+    fn deleting_release_cascades_only_its_memberships() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        insert_project_file(&database, "project-one", 10);
+        let deleted = database
+            .create_release("Deleted", ReleaseKind::Album, 100)
+            .unwrap();
+        let kept = database
+            .create_release("Kept", ReleaseKind::Ep, 101)
+            .unwrap();
+        database
+            .add_project_to_release(&deleted.id, "project-one", 102)
+            .unwrap();
+        database
+            .add_project_to_release(&kept.id, "project-one", 103)
+            .unwrap();
+
+        database.delete_release(&deleted.id).unwrap();
+        assert_eq!(
+            database.list_release_tracks(&deleted.id),
+            Err(StorageError::NotFound)
+        );
+        assert_eq!(
+            database.list_release_tracks(&kept.id).unwrap().tracks.len(),
+            1
+        );
+        assert_eq!(
+            database.list_project_releases("project-one").unwrap().len(),
+            1
+        );
+        let project_count: i64 = database
+            .connection
+            .query_row(
+                "SELECT count(*) FROM project WHERE id = 'project-one'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(project_count, 1);
+        assert_eq!(
+            database.delete_release(&deleted.id),
+            Err(StorageError::NotFound)
+        );
     }
 
     #[test]
