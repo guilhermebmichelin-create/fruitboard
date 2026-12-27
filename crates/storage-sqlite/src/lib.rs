@@ -83,6 +83,7 @@ pub use tasks::{
     ProjectTask, TaskList, TaskSummary,
 };
 mod publication;
+mod releases;
 mod saved_facts;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{
@@ -109,6 +110,10 @@ pub use publication::{
     LibrarySort, LibraryView, MAX_LIBRARY_PAGE_SIZE, MAX_STAGED_BATCH_RECORDS,
     MAX_STAGED_PATH_BYTES, MAX_STAGED_RECORDS, PublishedLocation, SavedCompactFacts,
     ScanObservation, ScanPublication, ScanRootPublication, ScanStageState, ScanStaging,
+};
+pub use releases::{
+    MAX_RELEASE_TRACKS, ProjectRelease, Release, ReleaseCompletionSummary, ReleaseKind,
+    ReleaseTrack, ReleaseTrackList,
 };
 use rusqlite::{
     Connection, OpenFlags, TransactionBehavior,

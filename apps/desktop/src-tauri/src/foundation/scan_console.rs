@@ -1323,15 +1323,20 @@ fn validate_library_filters(filters: &BoardFilters) -> Result<(), AppError> {
     {
         return Err(invalid_request());
     }
-    for values in [&filters.albums, &filters.genres] {
-        if values.len() > MAX_LIBRARY_FILTER_VALUES
-            || values.iter().any(|value| {
-                !valid_filter_text(value, MAX_LIBRARY_FILTER_SEARCH_CHARS)
-                    || value.trim().is_empty()
-            })
-        {
-            return Err(invalid_request());
-        }
+    if filters.albums.len() > MAX_LIBRARY_FILTER_VALUES
+        || filters
+            .albums
+            .iter()
+            .any(|release_id| !valid_opaque_id(release_id))
+    {
+        return Err(invalid_request());
+    }
+    if filters.genres.len() > MAX_LIBRARY_FILTER_VALUES
+        || filters.genres.iter().any(|genre| {
+            !valid_filter_text(genre, MAX_LIBRARY_FILTER_SEARCH_CHARS) || genre.trim().is_empty()
+        })
+    {
+        return Err(invalid_request());
     }
     Ok(())
 }
