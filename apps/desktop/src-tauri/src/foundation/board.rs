@@ -2747,6 +2747,9 @@ mod tests {
             json!({"query": "x ".repeat(257)}),
             json!({"tags": (0..65).map(|index| format!("tag-{index}")).collect::<Vec<_>>()}),
             json!({"albums": (0..65).map(|index| format!("album-{index}")).collect::<Vec<_>>()}),
+            json!({"albums": [""]}),
+            json!({"albums": ["album\nid"]}),
+            json!({"albums": ["a".repeat(129)]}),
             json!({"genres": (0..65).map(|index| format!("genre-{index}")).collect::<Vec<_>>()}),
         ] {
             let error = read(filters);
