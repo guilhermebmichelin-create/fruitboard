@@ -323,7 +323,7 @@ historical record. Full record:
 The [FLP intelligence readiness packet](docs/review/flp-intelligence-readiness/README.md)
 maps the delivered bounded development workflow and current integrations to the
 proposed scope below. Its maintained field matrix distinguishes parser-only
-extensions, app-visible facts and independently verified compatibility. Resource
+extensions, app-visible facts and independently verified compatibility.
 Resource budgets remain unaccepted; the Phase 3 exit was accepted with backlog
 under RM-2 on 2026-12-16. No roadmap item is silently removed and merging that
 packet does not authorize later-phase entry. See the
