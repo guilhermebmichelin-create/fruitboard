@@ -234,7 +234,12 @@ minimal G1 logical project identity, the release table, and ordered
 `release_track` membership. Existing files are backfilled one-to-one with a
 project whose initial ID matches the file ID; new discoveries receive the same
 mapping through a trigger. This establishes stable logical membership keys
-without implementing merge, branch, or version-selection operations.
+without implementing merge operations. Migration 034 adds independent
+current-FLP and final-export picks per logical project, plus an independently
+selected project-file version for each release track. Existing release
+memberships keep their IDs and order and receive their existing file as the
+initial version. A project version selection does not change the version
+selected by any release track.
 
 Native commands create, rename, archive, delete, page through, append, remove,
 reorder, and read releases and memberships. Release pages and per-project
@@ -245,12 +250,22 @@ other releases stay.
 Rank keys are unique per release; adding appends, removal deletes only the
 membership, and reorder validates the exact current set before writing all ranks
 in one transaction. The release title may repeat.
-The release notes field is distinct from project notes and has no write command
-until its open product bound is decided. Cover storage and genre work remain
-separate.
+The release notes field is distinct from project notes; its write command and
+20,000 UTF-16-unit limit are part of a later step. Cover storage and genre work
+remain separate.
 
-Readiness is derived from current project state: only the built-in Finalized
-stage, an active present source, and a non-archived project count as ready.
+Branching an unedited discovered file from a release track copies the current
+version's Board state, notes and note revisions, tasks, tags, journal entries,
+and journal revisions. Observed activity and file-specific export decisions
+remain with their source file. The new version is added only to the release
+used to branch it; other release memberships and selections are untouched.
+Manual same-song merge and unmerge remain deferred.
+
+Readiness is derived from the current project version when one is selected:
+only the built-in Finalized stage, an active present source, and a
+non-archived project count as ready. An album's older selected version does not
+block readiness while the current project version is present. Projects without
+an explicit current-version pick keep the prior any-file readiness behavior.
 Zero-track and all-archived releases are not ready. Native Board filtering
 accepts release IDs through `BoardFilters.albums`; the client selectors remain
 disabled and need renderer wiring before users can choose albums there.
@@ -1082,21 +1097,30 @@ release allows up to 500 tracks so reorder requests and reads stay bounded.
 - synchronized artwork uses an optimized derivative by explicit policy; the
   original is not automatically uploaded
 
-**Delivered in migration 033 (backend-only release foundation):** existing
+**Delivered in migrations 033 and 034 (backend-only release foundation and
+version preservation):** existing
 `project_file` rows start as one logical project each, with the same opaque ID;
 new discoveries receive the same default through a storage trigger. This
-provides the G1 membership key without implementing grouping or version
-selection. `release` stores title, kind, notes, archive state, and timestamps.
-Notes are release-scoped and read back with the release; a notes-write command
-waits until the open v1 text bound is decided. `release_track` stores stable
-rank keys, rejects duplicate membership, appends new membership after the
-current maximum, removes only membership rows, and reorders an exact track set
-atomically. Releases are not unique by title; archiving one never archives its
-projects.
+provides the G1 membership key. `project_version_selection` stores the
+independent current-FLP and final-export picks per project.
+`release_track_version` stores candidate files and the optional selection for
+each release membership. `release` stores title, kind, notes, archive state,
+and timestamps. Notes are release-scoped and read back with the release; the
+notes-write command and its 20,000 UTF-16-unit limit are a later step.
+`release_track` stores stable rank keys, rejects duplicate membership, appends
+new membership after the current maximum, removes only membership rows, and
+reorders an exact track set atomically while preserving version choices.
+Releases are not unique by title; archiving one never archives its projects.
+Branching copies editable project state into an unedited discovered file and
+adds that file only to the source release track. Manual same-song merge and
+unmerge remain deferred.
 
-Release completion is calculated on read. Only the built-in Finalized stage,
-an active present source location, and a non-archived project make a track
-ready. Zero-track and all-archived releases are not ready (P8-D9/D10/D11).
+Release completion is calculated on read. When a current-FLP pick exists, only
+that version's built-in Finalized stage, active present source location, and
+non-archived project make a track ready; with no explicit pick, readiness
+keeps its earlier any-file behavior. An album's older selected track version
+does not override the project-current readiness check. Zero-track and
+all-archived releases are not ready (P8-D9/D10/D11).
 The native Board query accepts release IDs in its existing `albums` filter and
 matches active release memberships. The current Board album selector remains
 disabled in the client, so enabling choices and composing the result in the
