@@ -276,6 +276,9 @@ impl ReleaseService {
         cursor: Option<&str>,
     ) -> Result<ProjectReleaseListResponse, AppError> {
         validate_id(project_id)?;
+        if page_size == 0 || page_size > MAX_RELEASE_PAGE_SIZE {
+            return Err(invalid_request());
+        }
         let page: ProjectReleasePage = self
             .database
             .lock()
