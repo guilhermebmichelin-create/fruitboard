@@ -17,6 +17,7 @@ const MAX_OPAQUE_ID_BYTES: usize = 128;
 const MAX_RELEASE_CURSOR_BYTES: usize = 32;
 const MAX_RELEASE_CURSOR_OFFSET: usize = 1_000_000;
 const MAX_SAFE_TRACK_RANK: i64 = 9_007_199_254_740_991;
+type RawReleaseRow = (String, String, String, String, Option<i64>, i64, i64);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,20 +58,6 @@ pub struct ReleaseCompletionSummary {
     pub not_ready_tracks: i64,
     pub archived_tracks: i64,
     pub is_ready: bool,
-}
-
-impl ReleaseCompletionSummary {
-    fn empty() -> Self {
-        Self {
-            total_tracks: 0,
-            active_tracks: 0,
-            ready_tracks: 0,
-            not_ready_tracks: 0,
-            archived_tracks: 0,
-            // P8-D9: zero-track releases are never ready.
-            is_ready: false,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -288,7 +275,7 @@ fn summarize(tracks: &[ReleaseTrack]) -> Result<ReleaseCompletionSummary> {
 impl Database {
     fn read_release(&self, release_id: &str) -> Result<Release> {
         validate_id(release_id)?;
-        let raw: Option<(String, String, String, String, Option<i64>, i64, i64)> = self
+        let raw: Option<RawReleaseRow> = self
             .connection
             .query_row(
                 "SELECT id, title, kind, notes, archived_at_ms, created_at_ms, updated_at_ms
