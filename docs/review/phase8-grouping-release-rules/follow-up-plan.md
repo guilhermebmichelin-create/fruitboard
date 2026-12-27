@@ -14,10 +14,11 @@ accepts a phase gate.
 Read the [15 December decisions](README.md#10-owner-decisions-2026-12-15)
 alongside the [16 December amendments](../owner-decisions-20261216.md).
 The older phase number in the directory and the P8 decision IDs still refer
-to Releases. Earlier options and research recommendations do not override
-the owner's decisions.
+to Releases. Where this plan uses `D#`, it abbreviates the corresponding
+canonical `P8-D#` ID in the Releases record. Earlier options and research
+recommendations do not override the owner's decisions.
 
-- **Does a Cancelled track block completion (D11b)?** D6, D9–D11, BW-1–3
+- **Does a Cancelled track block completion (P8-D11)?** D6, D9–D11, BW-1–3
   and RL-4 settle this under Archived. There is no separate Cancelled stage.
   Cancelling means archiving the whole project. Keep its position in every
   album until explicitly removed. It contributes neither a ready track nor
@@ -42,7 +43,8 @@ the owner's decisions.
   profile advisory, including the 3000 × 3000 recommendation. A safely
   decodable draft outside the profile can be added. The older rejection,
   conversion and checklist language must not become an import or track
-  completion gate. No v1 conversion, upscaling or alternate export offer.
+  completion gate. No optional Apple-first 4000 × 4000 export mention or
+  opt-in cover fix/conversion flow in v1.
 - **Identity and ordering (D1–D5, D14–D15, RL-2c/5/6).** One song can
   have several file versions and belong to several albums without a primary
   album. One row per song per album. Setting a flag appends, clearing removes
