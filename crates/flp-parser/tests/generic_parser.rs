@@ -315,6 +315,34 @@ fn invalid_field_in_an_unverified_build_poisons_only_that_field() {
 }
 
 #[test]
+fn malformed_first_sample_reference_keeps_later_valid_sample() {
+    let mut events = vec![64, 0, 0, 21, 0, 196];
+    let malformed_utf16 = [0x00, 0xd8, 0x00, 0x00];
+    events.extend_from_slice(&varlen(malformed_utf16.len()));
+    events.extend_from_slice(&malformed_utf16);
+    events.extend_from_slice(&channel_events(
+        1,
+        0,
+        Some("Later Sampler"),
+        Some("kept.wav"),
+    ));
+
+    let parsed = parse_bytes(&stream("26.1.1.5547", 2, &events));
+    assert_eq!(parsed["savedEra"], "FL2026");
+    assert_eq!(parsed["buildVerified"], false);
+    assert_eq!(parsed["channelCount"]["value"], 2);
+    assert_eq!(parsed["sampleReferences"]["status"], "unavailable");
+    assert_eq!(
+        parsed["sampleReferences"]["items"][0]["reason"],
+        "INVALID_SAMPLE_REFERENCE"
+    );
+    assert_eq!(
+        parsed["sampleReferences"]["items"][1],
+        json!({"status":"extracted","value":"kept.wav"})
+    );
+}
+
+#[test]
 fn event172_escape_frames_the_banner_and_byte_extended_ids() {
     // Constructed bytes only. From 25.2.3 on, 172 is the escape for a
     // four-byte extended ID: the banner (0xC0000101, variable-length

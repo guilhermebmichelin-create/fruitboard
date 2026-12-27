@@ -224,4 +224,21 @@ mod tests {
         assert_eq!(result["value"][1]["clipIndex"], 2);
         assert_eq!(result["value"][1]["clipLabel"]["value"], "third");
     }
+
+    #[test]
+    fn malformed_first_clip_does_not_hide_later_verified_clip() {
+        let mut malformed = automation_channel(1, Some("malformed"));
+        malformed.automation_curve = crate::automation_counts::Curve::Unverified;
+        let result = summary(
+            true,
+            &[malformed, automation_channel(2, Some("later"))],
+            true,
+            false,
+        );
+
+        assert_eq!(result["status"], "extracted");
+        assert_eq!(result["value"].as_array().unwrap().len(), 1);
+        assert_eq!(result["value"][0]["clipIndex"], 1);
+        assert_eq!(result["value"][0]["clipLabel"]["value"], "later");
+    }
 }

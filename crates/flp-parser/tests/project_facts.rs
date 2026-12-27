@@ -305,6 +305,38 @@ fn malformed_wrapper_lengths_duplicates_and_text_do_not_leak_or_panic() {
 }
 
 #[test]
+fn malformed_first_wrapper_does_not_hide_later_plugin_reference() {
+    let bytes = project(
+        vec![
+            event(64, &0_u16.to_le_bytes()),
+            event(21, &[2]),
+            event(201, &utf16("Fruity Wrapper")),
+            event(213, &[1; 16]),
+            event(64, &1_u16.to_le_bytes()),
+            event(21, &[2]),
+            event(201, &utf16("Fruity Wrapper")),
+            event(213, &wrapper()),
+        ],
+        2,
+    );
+    let result = metadata(reply(&bytes), &bytes);
+
+    assert_eq!(result.plugins().len(), 2);
+    assert!(matches!(
+        result.plugins()[0].name(),
+        ProjectField::Unsupported(ProjectReason::VstMetadataUnsupported)
+    ));
+    assert_eq!(
+        result.plugins()[1].name().value().map(String::as_str),
+        Some("Fixture VST")
+    );
+    assert_eq!(
+        result.plugins()[1].vendor().value().map(String::as_str),
+        Some("Fixture Vendor")
+    );
+}
+
+#[test]
 fn sampler_reference_requires_the_completed_channel_type_to_be_unambiguous() {
     for events in [
         vec![event(21, &[0]), event(21, &[2]), event(201, &utf16(""))],
