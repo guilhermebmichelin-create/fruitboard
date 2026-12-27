@@ -132,7 +132,7 @@ not a bundled component.
 | Concurrent streams | 1 active playback session globally (single-window app); minting a new session revokes the previous | Previous session's next request fails closed |
 | Concurrent requests | ≤ 4 in-flight protocol requests for the live session | Excess requests get a fixed busy response; no queue |
 | Aggregate in-flight memory | ≤ 4 × 16 MiB responses + 64 KiB probe (native bound) | As above; no whole-file preload, no JS `arrayBuffer`/blob copy |
-| Session lifetime | 10 minutes absolute from mint (monotonic clock), independent of activity | Expired token refused (`410`-style fixed body); user must press Play again |
+| Session lifetime | 10 minutes absolute from mint (Unix wall-clock milliseconds via `SystemClock`), independent of activity | Expired token refused (`410`-style fixed body); user must press Play again |
 | Duration / audio characteristics | No artificial duration ceiling; WAV `fmt` sanity bounds only (channels/sample-rate overflow-checked). Size bound above is the enforceable ceiling a legitimate hi-res master can approach without whole-file memory because streaming is range-bounded | Decoder behavior beyond this is WebView2's, documented not enforced |
 | Ranges | Single range only (`bytes=a-b`, `bytes=a-`, `bytes=-n`); multi-range, overflow, `a > b`, `a >= size` rejected | Fixed `416` with `Content-Range: bytes */<size>` |
 | Retries | No automatic retry anywhere (native or client) | Fixed failed state; explicit user retry mints a fresh session after revalidation |

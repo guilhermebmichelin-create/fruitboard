@@ -908,6 +908,13 @@ matrix is accepted.
 
 **Owner decision 2026-12-16: DECIDED.** One-global-stream and bounded single-range principles accepted now; final numbers after representative synthetic master measurements; document what the browser decoder cannot enforce. See [owner-decisions-20261216](owner-decisions-20261216.md).
 
+**Superseding owner decision 2026-12-26 11:36 BRT: DECIDED.** Keep the
+existing AU-3 streaming policy and A5 numeric limits recorded in the media
+protocol; no numeric limit changes. The current session TTL is 600 seconds
+from mint using Unix wall-clock milliseconds via `SystemClock`. Whether a
+future expiry policy should be idle-based or absolute was not decided. See
+[owner-decisions-20261226](owner-decisions-20261226.md).
+
 **Question:** Do you approve one active stream per window (with one global
 stream initially), and what enforced limits should apply to response bytes,
 aggregate in-flight memory, outstanding requests, session lifetime, worker
