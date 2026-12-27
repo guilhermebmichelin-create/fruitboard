@@ -1,7 +1,7 @@
 # Phase 8 prep: project grouping and release completion rules
 
 Status: **Decision prep only - owner decisions P8-D1 through P8-D17 are
-recorded on 15 December 2026; no code, schema, or migration changes.**
+recorded on 15 December 2026; no code, schema, or migration changes.** See the [Phase 9 follow-up plan](follow-up-plan.md).
 
 ## Owner decisions 2026-12-16 (annotation; original text below unchanged)
 
