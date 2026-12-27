@@ -220,6 +220,36 @@ fn unknown_or_malformed_class_does_not_become_a_plugin_claim() {
 }
 
 #[test]
+fn malformed_first_generator_does_not_hide_later_valid_generators() {
+    let malformed_class = vec![201, 2, b'X', 0]; // No UTF-16 terminator.
+    let osc_class = generator_event("3x Osc");
+    let channels = [
+        channel(41, &[2], &[&malformed_class], Some("Malformed first")),
+        channel(9, &[2], &[&osc_class], Some("Valid second")),
+    ];
+    let parsed = parse_bytes(&stream("26.1.0.5530", &channels, &[]));
+
+    assert_eq!(parsed["outcome"], "complete");
+    assert_eq!(parsed["channelGeneratorNames"]["status"], "unsupported");
+    assert_eq!(
+        parsed["channelGeneratorNames"]["items"],
+        json!([
+            {
+                "channelIndex": 0,
+                "name": {
+                    "status": "unsupported",
+                    "reason": "GENERATOR_NAME_ENCODING_UNVERIFIED"
+                }
+            },
+            {
+                "channelIndex": 1,
+                "name": {"status": "extracted", "value": "3x Osc"}
+            }
+        ])
+    );
+}
+
+#[test]
 fn unsafe_generator_class_drops_only_that_channel_and_reference() {
     let bad_class = generator_event("Bad\u{202e}Synth");
     let osc_class = generator_event("3x Osc");
