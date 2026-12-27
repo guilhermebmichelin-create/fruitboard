@@ -788,17 +788,23 @@ fn validate_board_filters(filters: &BoardFilters) -> Result<(), AppError> {
     {
         return Err(invalid_request());
     }
-    for values in [&filters.albums, &filters.genres] {
-        if values.len() > MAX_BOARD_FILTER_VALUES
-            || values.iter().any(|value| {
-                let trimmed = value.trim();
-                trimmed.is_empty()
-                    || trimmed.chars().count() > MAX_BOARD_FILTER_SEARCH_CHARS
-                    || trimmed.chars().any(char::is_control)
-            })
-        {
-            return Err(invalid_request());
-        }
+    if filters.albums.len() > MAX_BOARD_FILTER_VALUES
+        || filters
+            .albums
+            .iter()
+            .any(|release_id| !valid_board_id(release_id))
+    {
+        return Err(invalid_request());
+    }
+    if filters.genres.len() > MAX_BOARD_FILTER_VALUES
+        || filters.genres.iter().any(|genre| {
+            let trimmed = genre.trim();
+            trimmed.is_empty()
+                || trimmed.chars().count() > MAX_BOARD_FILTER_SEARCH_CHARS
+                || trimmed.chars().any(char::is_control)
+        })
+    {
+        return Err(invalid_request());
     }
     Ok(())
 }

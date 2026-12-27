@@ -47,7 +47,7 @@ bundled SQLite 3.53.2. Native startup opens
 `app_local_data_dir()/storage/fruitboard.db`; Windows resolves this below the
 current user's local application data, outside roaming/Drive locations.
 
-The executable schema is version 30 (migrations 001-030; migration 027 is
+The executable schema is version 33 (migrations 001-033; migration 027 is
 file-numbered 027 because live `main` held 001-024 and open PRs #567/#566
 claimed 025/026 when PP-4 Slice 4 was prepared; migration 028 is the Phase 5
 notes slice 3 rich-formatting migration, migration 029 adds project archive,
@@ -130,19 +130,23 @@ ledger version 27, so 028 follows 027 as ledger version 28 with no SQL change.
 | `scan_session`                | Process session ID and start/end timestamps                                                                                                                                                                                                                                                                                                                                      | Device-local execution fence                                                     |
 | `scan_job`                    | One active queued/running job per root, retry chain/attempt budget, due time, follow-up and cancellation flags                                                                                                                                                                                                                                                                   | Device-local durable queue                                                       |
 | `scan_run`                    | Run ID, root generation/revision, session ID, lease token/deadline, terminal outcome                                                                                                                                                                                                                                                                                             | Device-local leased attempt                                                      |
-| `project_file`                | Minimal UUIDv7 file metadata used by the filesystem-only publication checkpoint                                                                                                                                                                                                                                                                                                  | Device-local committed read model                                                |
+| `project_file`                | Minimal UUIDv7 file metadata plus the required logical `project_id` foreign key (migration 033); each file starts in its own project                                                                                                                                                                                                                                             | Device-local committed read model                                                |
 | `file_location`               | Per-locator-key/display-relative location, bounded decimal identity, nanosecond metadata, present or missing state, last-seen run, and detached-root history                                                                                                                                                                                                                     | Device-local committed read model                                                |
 | `scan_stage`                  | Run-owned captured fences, bounded counters, and open/published/discarded state                                                                                                                                                                                                                                                                                                  | Device-local staging ledger                                                      |
 | `scan_stage_observation`      | Bounded locator-key/display-relative metadata observations keyed by run and locator                                                                                                                                                                                                                                                                                              | Device-local staging data                                                        |
 | `metadata_snapshot`           | Immutable completed parser outcomes, source revisions/fingerprint, adapter/protocol/schema provenance, bounded validated payload                                                                                                                                                                                                                                                 | Device-local private parser history                                              |
 | `analysis_job`                | One desired input per location, opaque job ID, captured source/publication revisions, parser versions, bounded attempt/lease, terminal snapshot reference                                                                                                                                                                                                                        | Device-local private analysis queue                                              |
+| `project`                     | Stable logical project ID, initial display name, creation/update stamps; migration 033 backfills one row per existing `project_file`                                                                                                                                                                                                                                             | Device-local logical project identity                                            |
 | `workflow_stage`              | Stable stage ID, label, unique rank, nullable built-in key (`NULL` for custom stages), terminal and archived flags; referenced stages cannot be deleted without a replacement                                                                                                                                                                                                    | Device-local workflow configuration                                              |
+| `project_file.project_id`     | Required logical-project foreign key; migration 033 backfills existing files one-to-one and creates that default mapping for new discoveries                                                                                                                                                                                                                                     | Device-local project/file relationship                                           |
 | `project_board_state`         | One manual stage/progress/rating/priority/favorite/disposition cell per `project_file` (stored defaults: `ws_idea` stage, unset, none, not-favorite, normal; the Board stage names are Idea, Sketch, Arrangement, Mix, Finalized), stage foreign key; cascades with the file and never stores extracted facts                                                                    | Device-local manual project state                                                |
 | `project_note`                | One current populated note per `project_file_id`: bounded plain-text title (200) and body (40,000; v2 Markdown-subset source, v1 plain readable), derived plain text (40,202), document version 1 or 2, `updated_at_ms`; matches highest revision; clearing deletes this row and its search projection                                                                           | Device-local user-authored note (sync classification deferred to Phase 12)       |
 | `project_note_revision`       | Append-only full snapshot per changed save, clear, or restore: stable ID, `project_file_id` (cascades), monotonic `revision_number`, bounded title/body/plain text (40,000/40,202 in v2), stored `document_version` (1 or 2), `created_at_ms`; retained for the file life with no pruning; newest-first pages are capped per read (500), never a cap on accessible history       | Device-local note revision history (sync deferred to Phase 12)                   |
 | `journal_entry`               | One timestamped entry per row for a `project_file_id`: journal timestamp, plain-text body, derived plain text, document version 1, immutable created time, advancing updated time, nullable `deleted_at_ms` tombstone (NULL active, timestamp while in history; migration 025)                                                                                                   | Device-local user-authored journal (sync classification deferred to Phase 12)    |
 | `journal_entry_revision`      | One preserved version per entry edit (revision 1 is creation), ordered by revision number; older revisions removable individually without renumbering, current revision not; cascades with entry/purge                                                                                                                                                                           | Device-local journal revision history                                            |
 | `project_task`                | Ordered per-`project_file_id` checklist rows: stable ID, required plain-text title, optional notes, nullable completion and due-date stamps, dense per-project rank, creation/update stamps; file deletion cascades; rescan-proof                                                                                                                                                | Device-local manual project state                                                |
+| `release`                     | Stable ID, title, kind (`album`/`ep`/`soundtrack`/`collection`), release-scoped notes, nullable archive stamp, creation/update stamps                                                                                                                                                                                                                                            | Device-local release organization                                                |
+| `release_track`               | Ordered `(release_id, project_id)` membership, stable rank, automatic one-based track number, creation/update stamps; one live membership per release/project and unique rank per release                                                                                                                                                                                        | Device-local ordered release membership                                          |
 | `tag`                         | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`            | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                                                                                       | Device-local manual join                                                         |
 | `activity_event`              | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                                                                                    | Device-local user history (sync classification deferred to Phase 12)             |
@@ -221,6 +225,35 @@ Recovery uses the verified pre-030 backup and the existing recovery procedure.
 Restoring that backup discards changes made after it was taken. A released
 index correction uses a forward migration and derives its data from current
 notes.
+
+### Implemented release foundation
+
+Migrations 031 and 032 preserve FL Studio selection and invalidate stale
+current parser metadata when source names change. Migration 033 adds the
+minimal G1 logical project identity, the release table, and ordered
+`release_track` membership. Existing files are backfilled one-to-one with a
+project whose initial ID matches the file ID; new discoveries receive the same
+mapping through a trigger. This establishes stable logical membership keys
+without implementing merge, branch, or version-selection operations.
+
+Native commands create, rename, archive, delete, page through, append, remove,
+reorder, and read releases and memberships. Release pages and per-project
+release pages default to 50 rows and cap at 100. Both return a continuation
+cursor; per-project release pages also return the exact total count. Deleting a
+release cascades only its membership rows; logical projects and memberships in
+other releases stay.
+Rank keys are unique per release; adding appends, removal deletes only the
+membership, and reorder validates the exact current set before writing all ranks
+in one transaction. The release title may repeat.
+The release notes field is distinct from project notes and has no write command
+until its open product bound is decided. Cover storage and genre work remain
+separate.
+
+Readiness is derived from current project state: only the built-in Finalized
+stage, an active present source, and a non-archived project count as ready.
+Zero-track and all-archived releases are not ready. Native Board filtering
+accepts release IDs through `BoardFilters.albums`; the client selectors remain
+disabled and need renderer wiring before users can choose albums there.
 
 ### Implemented ordered project tasks
 
@@ -1030,6 +1063,13 @@ history remain proposals
 - `id`, `release_id`, `project_id`, `rank_key`, optional display track number
 - unique live `(release_id, project_id)`; one project may belong to many releases
 
+Migration 033 implements the release subset: a release stores title, kind,
+release-scoped plain-text notes, archive timestamp, and creation/update stamps;
+an ordered track stores the release, logical project, stable rank, and stamps.
+Displayed track numbers are the dense 1..N order, so removing a middle track
+does not leave a visible number gap. There is no unique-title constraint. One
+release allows up to 500 tracks so reorder requests and reads stay bounded.
+
 `artwork`
 
 - `id`, media type, pixel dimensions, byte size, content hash
@@ -1041,6 +1081,26 @@ history remain proposals
 - `artwork_id`, device cache path, Drive blob file ID nullable, availability
 - synchronized artwork uses an optimized derivative by explicit policy; the
   original is not automatically uploaded
+
+**Delivered in migration 033 (backend-only release foundation):** existing
+`project_file` rows start as one logical project each, with the same opaque ID;
+new discoveries receive the same default through a storage trigger. This
+provides the G1 membership key without implementing grouping or version
+selection. `release` stores title, kind, notes, archive state, and timestamps.
+Notes are release-scoped and read back with the release; a notes-write command
+waits until the open v1 text bound is decided. `release_track` stores stable
+rank keys, rejects duplicate membership, appends new membership after the
+current maximum, removes only membership rows, and reorders an exact track set
+atomically. Releases are not unique by title; archiving one never archives its
+projects.
+
+Release completion is calculated on read. Only the built-in Finalized stage,
+an active present source location, and a non-archived project make a track
+ready. Zero-track and all-archived releases are not ready (P8-D9/D10/D11).
+The native Board query accepts release IDs in its existing `albums` filter and
+matches active release memberships. The current Board album selector remains
+disabled in the client, so enabling choices and composing the result in the
+renderer are still a UI seam; genre and parser work remain separate.
 
 ### Exports and playback
 

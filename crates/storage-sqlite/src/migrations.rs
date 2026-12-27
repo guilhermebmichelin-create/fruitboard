@@ -186,6 +186,12 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "032_metadata_source_name_invalidation",
         sql: include_str!("../migrations/032_metadata_source_name_invalidation.sql"),
     },
+    // Numbered 033 after fetching live origin/main (001-032) and checking the
+    // live open-PR list on 2026-12-26; no open PR claimed a migration.
+    Migration {
+        name: "033_release_albums",
+        sql: include_str!("../migrations/033_release_albums.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

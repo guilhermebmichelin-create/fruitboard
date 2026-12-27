@@ -45,6 +45,8 @@ pub const MAX_BOARD_STAGE_NAME_CHARS: usize = 80;
 /// Upper bound on the number of board stages. Enforced at create time so a
 /// reorder request (a full permutation of stage ids) stays bounded.
 pub const MAX_BOARD_STAGES: usize = 256;
+/// Upper bound for one album/release selection in a Board read.
+pub const MAX_BOARD_ALBUM_FILTER_VALUES: usize = 64;
 
 /// Bounds for the project note (migrations 014, 026, and 028). The SQL
 /// checks repeat them so a tampered writer cannot store more than the
@@ -333,9 +335,41 @@ pub(crate) fn board_filter_predicate(
             })
         ));
     }
-    // Releases and genre allocations have no storage model yet. An
-    // explicit selection cannot truthfully match any current project.
-    if !filters.albums.is_empty() || !filters.genres.is_empty() {
+    if !matches!(filters.album_mode.as_str(), "" | "and" | "or")
+        || filters.albums.len() > MAX_BOARD_ALBUM_FILTER_VALUES
+        || filters.albums.iter().any(|album_id| {
+            album_id.is_empty() || album_id.len() > 128 || album_id.chars().any(char::is_control)
+        })
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    if !filters.albums.is_empty() {
+        let mut clauses = Vec::with_capacity(filters.albums.len());
+        for release_id in &filters.albums {
+            clauses.push(
+                "EXISTS (
+                    SELECT 1
+                    FROM release_track AS rt
+                    JOIN project_file AS pf ON pf.project_id = rt.project_id
+                    JOIN \"release\" AS r ON r.id = rt.release_id
+                    WHERE rt.release_id = ? AND pf.id = fl.project_file_id
+                        AND r.archived_at_ms IS NULL
+                )",
+            );
+            values.push(release_id.clone().into());
+        }
+        conditions.push(format!(
+            "({})",
+            clauses.join(if filters.album_mode == "or" {
+                " OR "
+            } else {
+                " AND "
+            })
+        ));
+    }
+    // Genre parsing and storage are a separate slice. An explicit genre
+    // selection still cannot truthfully match a project here.
+    if !filters.genres.is_empty() {
         conditions.push("0".into());
     }
     let predicate = if conditions.is_empty() {

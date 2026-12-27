@@ -47,6 +47,13 @@ use foundation::plugin_inventory::{
     ClearPluginInventoryResponse, GetPluginInventoryResponse, RefreshPluginInventoryResponse,
     RemovePluginSearchFolderResponse,
 };
+use foundation::releases::{
+    ProjectReleaseListResponse, ReleaseDeletedResponse, ReleaseListResponse,
+    ReleaseMembershipRemovedResponse, ReleaseService, handle_add_project_to_release,
+    handle_archive_release, handle_create_release, handle_delete_release,
+    handle_list_project_releases, handle_list_release_tracks, handle_list_releases,
+    handle_remove_release_membership, handle_rename_release, handle_reorder_release_tracks,
+};
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
     ScanStatus, handle_cancel_scan, handle_get_library_page, handle_get_scan_console_state,
@@ -62,7 +69,8 @@ use foundation::{
     ErrorCode, IdGenerator, SystemClock, SystemIdGenerator, default_log_sink,
 };
 use fruitboard_storage::{
-    Database, ExportAssociationApplySummary, ScanRoot, ScanRootMode, StartupView, StorageError,
+    Database, ExportAssociationApplySummary, Release, ReleaseTrack, ReleaseTrackList, ScanRoot,
+    ScanRootMode, StartupView, StorageError,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -348,6 +356,7 @@ struct NativeFoundation {
     scan_roots: ScanRootsService,
     scan_console: ScanConsoleService,
     board: BoardService,
+    releases: ReleaseService,
     journal: JournalService,
     tasks: TaskService,
     timeline: TimelineService,
@@ -387,6 +396,7 @@ impl NativeFoundation {
             scan_roots: ScanRootsService::new(database.clone()),
             scan_console,
             board: BoardService::new(database.clone(), clock.clone()),
+            releases: ReleaseService::new(database.clone(), clock.clone()),
             journal: JournalService::new(database.clone(), clock.clone()),
             tasks: TaskService::new(database.clone(), clock.clone()),
             timeline: TimelineService::new(database.clone()),
@@ -1223,6 +1233,86 @@ fn get_board(
 }
 
 #[tauri::command]
+fn create_release(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<Release> {
+    handle_create_release(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn rename_release(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<Release> {
+    handle_rename_release(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn archive_release(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<Release> {
+    handle_archive_release(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn delete_release(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseDeletedResponse> {
+    handle_delete_release(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn list_releases(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseListResponse> {
+    handle_list_releases(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn add_project_to_release(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseTrack> {
+    handle_add_project_to_release(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn remove_release_membership(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseMembershipRemovedResponse> {
+    handle_remove_release_membership(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn reorder_release_tracks(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseTrackList> {
+    handle_reorder_release_tracks(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn list_release_tracks(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseTrackList> {
+    handle_list_release_tracks(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn list_project_releases(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ProjectReleaseListResponse> {
+    handle_list_project_releases(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
 fn get_project_detail(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1651,6 +1741,16 @@ pub fn run() -> tauri::Result<()> {
             stop_export_playback_session,
             get_scan_console_state,
             get_board,
+            create_release,
+            rename_release,
+            archive_release,
+            delete_release,
+            list_releases,
+            add_project_to_release,
+            remove_release_membership,
+            reorder_release_tracks,
+            list_release_tracks,
+            list_project_releases,
             set_project_archived,
             get_project_detail,
             set_board_stage,

@@ -1,12 +1,22 @@
 # Phase 8 prep: project grouping and release completion rules
 
-Status: **Decision prep only - owner decisions P8-D1 through P8-D17 are
-recorded on 15 December 2026; no code, schema, or migration changes.** See the [Phase 9 follow-up plan](follow-up-plan.md).
+Status: **Decision record - owner decisions P8-D1 through P8-D17 are recorded;
+the backend-only release foundation is implemented in migration 033. UI,
+artwork, and genre work remain outside that slice.** See the [Phase 9 follow-up
+plan](follow-up-plan.md).
 
 ## Owner decisions 2026-12-16 (annotation; original text below unchanged)
 
 Full record:
 [owner-decisions-20261216](../owner-decisions-20261216.md).
+
+Backend implementation update, 2026-12-26: migration 033 adds the G1 logical
+project identity key, release records, ordered project membership, native
+release commands, derived readiness reads, and native album-ID filtering.
+Existing projects start one-to-one with project files. The Board album
+selector is still disabled in the client; the remaining renderer work belongs
+to the planned design session. Cover storage and genre parsing were not part of
+this backend slice.
 
 - Phase renumber (RM-3): this "Phase 8" scope is now Phase 9 (directory
   name unchanged). P8-D1 through P8-D17 and the release completion
@@ -116,7 +126,8 @@ The following existing documents constrain the answers:
 
 ### 2.1 Storage and identity
 
-The migration registry contains exactly 001 through 020
+At the decision-prep baseline, the migration registry contained exactly 001
+through 020
 ([migrations.rs:5-106](../../../crates/storage-sqlite/src/migrations.rs)). The
 only committed product tables are the settings, scan execution/publication,
 parser snapshot, analysis queue, Board workflow, note, journal, task, tag,
@@ -131,6 +142,12 @@ find no release, album, collection, artwork-ownership, export-matching or
 confirmation, or player implementation code. Those entities and the remaining
 logical release/artwork/association tables exist only as logical proposals in
 `DATA_MODEL.md` and design documents.
+
+The live 2026-12-26 baseline is newer: `origin/main` at `1f0e4f46` contains
+migrations 001-032, and the live open-PR list had no migration claim. Migration
+033 adds the backend release foundation described above. The detailed current
+behavior below records the original decision-prep baseline unless explicitly
+updated here.
 
 The shipped identity is `project_file` plus `file_location`
 ([004_scan_publication.sql:15-46](../../../crates/storage-sqlite/migrations/004_scan_publication.sql)).
@@ -249,10 +266,12 @@ the first location row. This design prep does not fix that bug; it records that
   There is no project-level completion state, no release completion, and no
   "ready" calculation.
 
-### 2.4 Release completion and "has audio" today
+### 2.4 Release completion and "has audio" at the prep baseline
 
-No release model exists on `main`, so there is no current release completion
-behavior to preserve. The logical `release` and `release_track` fields in
+No release model existed on the original prep baseline, so there was no release
+completion behavior to preserve then. Migration 033 now adds release and
+membership storage plus derived readiness reads. The logical `release` and
+`release_track` fields in
 [DATA_MODEL.md:666-688](../../../DATA_MODEL.md#releases-and-artwork) are
 proposals only.
 
@@ -274,9 +293,9 @@ accepted Phase 7 model separates association decisions from export presence and
 requires renewed confirmation when a file identity changes. FLP sample
 references are not exports and do not establish audio availability.
 
-### 2.5 Board filtering, tags, and genre on `main` today
+### 2.5 Board filtering, tags, and genre at the prep baseline
 
-**What exists:** Board filtering is client-side over the bounded Board
+**What existed at the decision-prep baseline:** Board filtering was client-side over the bounded Board
 snapshot. `BoardFilters` carries `search`, `presence`, `stageId`,
 `favoritesOnly`, and `tags`
 ([contracts.ts:162-168](../../../apps/client/src/board/contracts.ts)); it has
@@ -317,8 +336,9 @@ desktop response exposes `cardLimit: 100`
 The Board cards expose `tags` but no genre or release field
 ([contracts.ts:59-78](../../../apps/client/src/board/contracts.ts)).
 
-**What does not exist:** there is no `release`, `release_track`, `album`, or
-genre table/column/command/UI in the shipped code or migrations 001-020
+**What did not exist at the decision-prep baseline:** there was no `release`,
+`release_track`, `album`, or genre table/column/command/UI in the shipped code
+or migrations 001-020
 ([migrations.rs:5-106](../../../crates/storage-sqlite/src/migrations.rs));
 migration 020 adds only metadata-only export enumeration
 (`exported_audio`/`export_location`). Genre appears only as a logical proposal

@@ -106,6 +106,10 @@ pub(crate) enum DiagnosticCode {
     /// A board stage configuration conflicted with the current stage set
     /// (for example deleting the last stage or a stale reorder list).
     BoardStageConflict,
+    /// A release or logical project referenced by a release command is unknown.
+    UnknownRelease,
+    /// Release membership was duplicated or a reorder did not match its live tracks.
+    ReleaseConflict,
     /// A journal entry reference does not exist.
     UnknownJournalEntry,
     /// A journal action conflicted with the entry's current state (for example
@@ -233,6 +237,8 @@ impl DiagnosticCode {
             Self::UnknownBoardTask => "unknown_board_task",
             Self::BoardStageInUse => "board_stage_in_use",
             Self::BoardStageConflict => "board_stage_conflict",
+            Self::UnknownRelease => "unknown_release",
+            Self::ReleaseConflict => "release_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",
             Self::JournalEntryConflict => "journal_entry_conflict",
             Self::UnknownProjectNoteRevision => "unknown_project_note_revision",
