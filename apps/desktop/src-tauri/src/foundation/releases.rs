@@ -23,6 +23,8 @@ struct CreateReleaseRequest {
     schema_version: u64,
     title: String,
     kind: ReleaseKind,
+    #[serde(default)]
+    notes: String,
 }
 
 #[derive(Deserialize)]
@@ -31,6 +33,8 @@ struct RenameReleaseRequest {
     schema_version: u64,
     release_id: String,
     title: String,
+    kind: Option<ReleaseKind>,
+    notes: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -94,7 +98,8 @@ pub(crate) struct ReleaseListResponse {
 struct AddProjectToReleaseRequest {
     schema_version: u64,
     release_id: String,
-    project_id: String,
+    project_id: Option<String>,
+    project_file_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -244,24 +249,44 @@ impl ReleaseService {
         Ok(now)
     }
 
+    #[cfg(test)]
     fn create(&self, title: &str, kind: ReleaseKind) -> Result<Release, AppError> {
+        self.create_with_notes(title, kind, "")
+    }
+
+    fn create_with_notes(
+        &self,
+        title: &str,
+        kind: ReleaseKind,
+        notes: &str,
+    ) -> Result<Release, AppError> {
         validate_title(title)?;
+        validate_notes(notes)?;
         let now_ms = self.now_ms()?;
         self.database
             .lock()
             .map_err(|_| storage_failed())?
-            .create_release(title, kind, now_ms)
+            .create_release_with_notes(title, kind, notes, now_ms)
             .map_err(map_release_error)
     }
 
-    fn rename(&self, release_id: &str, title: &str) -> Result<Release, AppError> {
+    fn rename(
+        &self,
+        release_id: &str,
+        title: &str,
+        kind: Option<ReleaseKind>,
+        notes: Option<&str>,
+    ) -> Result<Release, AppError> {
         validate_id(release_id)?;
         validate_title(title)?;
+        if let Some(notes) = notes {
+            validate_notes(notes)?;
+        }
         let now_ms = self.now_ms()?;
         self.database
             .lock()
             .map_err(|_| storage_failed())?
-            .rename_release(release_id, title, now_ms)
+            .edit_release(release_id, title, kind, notes, now_ms)
             .map_err(map_release_error)
     }
 
@@ -560,6 +585,13 @@ fn validate_id(value: &str) -> Result<(), AppError> {
     }
 }
 
+fn validate_notes(value: &str) -> Result<(), AppError> {
+    if value.contains('\0') || value.encode_utf16().count() > 20_000 {
+        return Err(invalid_request());
+    }
+    Ok(())
+}
+
 fn validate_title(value: &str) -> Result<(), AppError> {
     let title = value.trim();
     if title.is_empty()
@@ -598,7 +630,7 @@ pub(crate) fn handle_create_release(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        releases.create(&request.title, request.kind)
+        releases.create_with_notes(&request.title, request.kind, &request.notes)
     })
 }
 
@@ -612,7 +644,12 @@ pub(crate) fn handle_rename_release(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        releases.rename(&request.release_id, &request.title)
+        releases.rename(
+            &request.release_id,
+            &request.title,
+            request.kind,
+            request.notes.as_deref(),
+        )
     })
 }
 
@@ -687,7 +724,21 @@ pub(crate) fn handle_add_project_to_release(
         if request.schema_version != super::COMMAND_SCHEMA_VERSION {
             return Err(invalid_request());
         }
-        releases.add(&request.release_id, &request.project_id)
+        match (request.project_id, request.project_file_id) {
+            (Some(project), None) => releases.add(&request.release_id, &project),
+            (None, Some(file)) => {
+                validate_id(&request.release_id)?;
+                validate_id(&file)?;
+                let now_ms = releases.now_ms()?;
+                releases
+                    .database
+                    .lock()
+                    .map_err(|_| storage_failed())?
+                    .add_file_to_release(&request.release_id, &file, now_ms)
+                    .map_err(map_release_error)
+            }
+            _ => Err(invalid_request()),
+        }
     })
 }
 
@@ -1047,6 +1098,7 @@ mod tests {
             Some(json!({
                 "schemaVersion": 1,
                 "title": "  First album  ",
+                "notes": "Original liner notes",
                 "kind": "album"
             })),
         ))
@@ -1068,6 +1120,22 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(renamed["data"]["title"], "Renamed album");
+        assert_eq!(renamed["data"]["notes"], "Original liner notes");
+        let edit = |notes: &str| {
+            serde_json::to_value(handle_rename_release(
+                &runtime(),
+                &releases,
+                Some(json!({"schemaVersion": 1, "releaseId": release_id,
+                    "title": "Renamed album", "kind": "ep", "notes": notes})),
+            ))
+            .unwrap()
+        };
+        let limit = "𝄞".repeat(10_000);
+        let edited = edit(&limit);
+        assert_eq!(edited["data"]["kind"], "ep");
+        assert_eq!(edited["data"]["notes"], limit);
+        assert_ne!(edit(&format!("{limit}x"))["status"], "ok");
+        assert_eq!(edit("")["data"]["notes"], "");
 
         let archived = serde_json::to_value(handle_archive_release(
             &runtime(),
@@ -1429,6 +1497,24 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(bad_cursor["error"]["code"], "invalid_request");
+    }
+
+    #[test]
+    fn adding_a_picked_file_resolves_membership_and_selects_that_version() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let file = seed_project(&releases);
+        let release = releases.create("Record", ReleaseKind::Album).unwrap();
+        let added = serde_json::to_value(handle_add_project_to_release(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion":1,
+                "releaseId": release.id, "projectFileId": file})),
+        ))
+        .unwrap();
+        assert_eq!(added["status"], "ok");
+        assert_eq!(added["data"]["selectedProjectFileId"], file);
+        assert_eq!(added["data"]["projectId"], file);
     }
 
     #[test]
