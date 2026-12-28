@@ -44,6 +44,13 @@ pub enum StorageError {
     StageInUse,
     InvalidCursor,
     StaleCursor,
+    /// A picked release-cover image was not a decodable JPEG, PNG, or WebP
+    /// (content sniffing failed, decoding failed, or the bytes were empty).
+    /// The previous cover, if any, is retained.
+    InvalidCoverImage,
+    /// A picked release-cover image exceeded the byte-size or pixel-count
+    /// safety bounds. The previous cover, if any, is retained.
+    CoverImageTooLarge,
     Database(DatabaseDetail),
 }
 
@@ -67,6 +74,8 @@ impl fmt::Display for StorageError {
             Self::StageInUse => "storage_stage_in_use",
             Self::InvalidCursor => "storage_invalid_cursor",
             Self::StaleCursor => "storage_stale_cursor",
+            Self::InvalidCoverImage => "storage_invalid_cover_image",
+            Self::CoverImageTooLarge => "storage_cover_image_too_large",
             Self::Database(_) => "storage_database_failed",
         })
     }

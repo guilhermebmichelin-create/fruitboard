@@ -1157,6 +1157,29 @@ renderer are still a UI seam. Migration 036 adds the parser Genre field (event
 206) and per-project manual Genre choices with file-wins precedence; genre
 display in Board/Library and genre filter matching remain a later step.
 
+**Delivered in migration 038 (owned release covers, backend/native):** a
+picked image is copied into the one owned app-data asset store at
+`storage/assets/<sha256>.<ext>`; the original file is never referenced
+afterwards, so deleting it cannot affect the cover. The `artwork` table
+stores one row per distinct image (`id`, lowercase-hex `content_hash`
+unique, `media_type` jpeg/png/webp, `width_px`, `height_px`, `byte_size`,
+`has_alpha`, `created_at_ms`) and `release.cover_artwork_id` is the only
+ownership link, so identical bytes picked for several releases share one
+row and one file. Admission sniffs content (JPEG/PNG/WebP only) and fully
+decodes under hard bounds (64 MiB, 16,384 px per side, 48 MP) before any
+write; a rejected replacement retains the previous cover, and removal
+clears only that release's reference (owner answers Q5/Q6). Reads project
+`cover` with availability (missing owned copy reads unavailable, never an
+error) and advisory FC-profile warnings (`cover_not_square`,
+`cover_below_recommended_size`, `cover_format_not_jpeg`, `cover_has_alpha`,
+`cover_above_recommended_byte_size`), which never gate a decodable image.
+Thumbnails are a bounded local cache by content hash (256 entries /
+64 MiB, oldest evicted, regenerated on demand). `create_backup_with_assets`
+writes the usual database backup plus a sibling `<stem>.assets/` directory
+holding hash-verified owned images and `manifest.json`; restoring verifies
+each file by streaming hash into a fresh location and reports missing or
+corrupt hashes without blocking the database restore.
+
 ### Exports and playback
 
 `exported_audio`

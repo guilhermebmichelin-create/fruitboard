@@ -51,12 +51,14 @@ use foundation::plugin_inventory::{
     RemovePluginSearchFolderResponse,
 };
 use foundation::releases::{
-    ProjectReleaseListResponse, ReleaseDeletedResponse, ReleaseListResponse,
+    PickedCover, ProjectReleaseListResponse, ReleaseCoverPickResponse,
+    ReleaseCoverThumbnailResponse, ReleaseDeletedResponse, ReleaseListResponse,
     ReleaseMembershipRemovedResponse, ReleaseService, handle_add_project_to_release,
     handle_archive_release, handle_branch_release_version, handle_create_release,
-    handle_delete_release, handle_get_project_version_picks, handle_list_project_releases,
-    handle_list_release_track_audio, handle_list_release_track_versions,
-    handle_list_release_tracks, handle_list_releases, handle_remove_release_membership,
+    handle_delete_release, handle_get_project_version_picks, handle_get_release_cover_thumbnail,
+    handle_list_project_releases, handle_list_release_track_audio,
+    handle_list_release_track_versions, handle_list_release_tracks, handle_list_releases,
+    handle_pick_release_cover, handle_remove_release_cover, handle_remove_release_membership,
     handle_rename_release, handle_reorder_release_tracks, handle_set_project_version_picks,
     handle_set_release_audio_requirement, handle_set_release_track_version,
     handle_undo_remove_release_membership,
@@ -170,7 +172,13 @@ impl BackupService {
 
     fn create_backup_now(&self) -> Result<CreateBackupNowResponse, AppError> {
         let mut database = self.database.lock().map_err(|_| storage_failed())?;
-        let backup_path = database.create_backup().map_err(map_storage_error)?;
+        // BR-3: the backup carries the owned cover images (and their
+        // hashed manifest) beside the database snapshot; thumbnails and
+        // originals never travel. The response shape is unchanged.
+        let backup_path = database
+            .create_backup_with_assets()
+            .map_err(map_storage_error)?
+            .database_backup_path;
         let backup_file_name = backup_path
             .file_name()
             .and_then(|name| name.to_str())
@@ -1377,6 +1385,97 @@ fn undo_remove_release_membership(
     handle_undo_remove_release_membership(&state.commands, &state.releases, request)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PickReleaseCoverPeek {
+    schema_version: u64,
+    release_id: String,
+}
+
+/// Reads one picked cover file with the storage byte bound enforced while
+/// reading, so an oversized pick is reported without loading it whole.
+fn read_picked_cover(path: &std::path::Path) -> PickedCover {
+    use std::io::Read as _;
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return PickedCover::Unreadable;
+    };
+    let limit = fruitboard_storage::MAX_COVER_BYTES as u64;
+    let mut bytes = Vec::new();
+    match file.by_ref().take(limit + 1).read_to_end(&mut bytes) {
+        Ok(_) if bytes.len() as u64 > limit => PickedCover::TooLarge,
+        Ok(_) => PickedCover::Bytes(bytes),
+        Err(_) => PickedCover::Unreadable,
+    }
+}
+
+#[tauri::command]
+async fn pick_release_cover(
+    request: Option<Value>,
+    app: tauri::AppHandle,
+) -> CommandEnvelope<ReleaseCoverPickResponse> {
+    // Reject malformed callers before opening any UI.
+    let schema_valid =
+        decode_request::<PickReleaseCoverPeek>(request.clone()).is_ok_and(|parsed| {
+            parsed.schema_version == COMMAND_SCHEMA_VERSION
+                && !parsed.release_id.is_empty()
+                && parsed.release_id.len() <= 128
+                && parsed
+                    .release_id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        });
+    if !schema_valid {
+        let state = app.state::<NativeFoundation>();
+        return handle_pick_release_cover(
+            &state.commands,
+            &state.releases,
+            request,
+            PickedCover::Cancelled,
+        );
+    }
+    // The blocking file dialog must never run on the main thread: async
+    // commands are polled off-thread, the picker itself is isolated on a
+    // dedicated blocking thread, and native state is borrowed from the
+    // owned app handle only after the final await. The picked bytes are
+    // consumed natively; no filesystem path crosses to the renderer.
+    let dialog_app = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let selected = dialog_app
+            .dialog()
+            .file()
+            .add_filter("Cover image", &["jpg", "jpeg", "png", "webp"])
+            .blocking_pick_file();
+        match selected.and_then(|picked| picked.simplified().into_path().ok()) {
+            Some(path) => read_picked_cover(&path),
+            None => PickedCover::Cancelled,
+        }
+    })
+    .await;
+    let state = app.state::<NativeFoundation>();
+    match picked {
+        Ok(picked) => handle_pick_release_cover(&state.commands, &state.releases, request, picked),
+        Err(_) => state.commands.execute("pick_release_cover", || {
+            Err::<ReleaseCoverPickResponse, AppError>(AppError::command_panicked())
+        }),
+    }
+}
+
+#[tauri::command]
+fn remove_release_cover(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<Release> {
+    handle_remove_release_cover(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn get_release_cover_thumbnail(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseCoverThumbnailResponse> {
+    handle_get_release_cover_thumbnail(&state.commands, &state.releases, request)
+}
+
 #[tauri::command]
 fn get_project_genre(
     request: Option<Value>,
@@ -1847,6 +1946,9 @@ pub fn run() -> tauri::Result<()> {
             list_release_track_versions,
             set_release_audio_requirement,
             undo_remove_release_membership,
+            pick_release_cover,
+            remove_release_cover,
+            get_release_cover_thumbnail,
             list_release_track_audio,
             get_project_genre,
             set_manual_genres,
@@ -2223,6 +2325,58 @@ mod tests {
             backup_path.exists(),
             "restore must preserve the backup file"
         );
+    }
+
+    #[test]
+    fn create_backup_now_also_carries_owned_cover_images() {
+        let directory = TestDirectory::new();
+        let backup = test_backup(&directory);
+        // Seed one owned cover through the same database the service holds.
+        const TINY_PNG: [u8; 68] = [
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0x60, 0x00, 0x02, 0x00, 0x00, 0x05, 0x00, 0x01, 0x7a, 0x5e, 0xab, 0x3f,
+            0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+        {
+            let mut database = backup.database.lock().unwrap();
+            let release = database
+                .create_release("Covered", fruitboard_storage::ReleaseKind::Album, 100)
+                .unwrap();
+            database
+                .set_release_cover_from_bytes(&release.id, &TINY_PNG, 110)
+                .unwrap();
+        }
+
+        let (runtime, _) = test_runtime();
+        let response = handle_create_backup_now(
+            &runtime,
+            &backup,
+            Some(json!({ "schemaVersion": COMMAND_SCHEMA_VERSION })),
+        );
+        let serialized = serde_json::to_value(response).expect("backup response should serialize");
+        assert_eq!(serialized["status"], "ok");
+        let backup_file_name = serialized["data"]["backupFileName"]
+            .as_str()
+            .expect("backup file name should be present");
+        let stem = backup_file_name
+            .strip_suffix(".backup.db")
+            .expect("backup stem");
+        let assets_dir = directory
+            .path()
+            .join("storage/backups")
+            .join(format!("{stem}.assets"));
+        assert!(
+            assets_dir.join("manifest.json").is_file(),
+            "asset manifest travels with the backup"
+        );
+        let image_files = fs::read_dir(&assets_dir)
+            .unwrap()
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "png"))
+            .count();
+        assert_eq!(image_files, 1, "the owned image travels, thumbnails do not");
     }
 
     #[test]

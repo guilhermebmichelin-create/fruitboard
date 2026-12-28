@@ -110,6 +110,10 @@ pub(crate) enum DiagnosticCode {
     UnknownRelease,
     /// Release membership was duplicated or a reorder did not match its live tracks.
     ReleaseConflict,
+    /// A picked cover image is not a supported or decodable JPEG/PNG/WebP.
+    CoverImageUnsupported,
+    /// A picked cover image exceeded the byte or pixel safety bounds.
+    CoverImageTooLarge,
     /// A logical project referenced by a Genre command is unknown.
     UnknownGenreProject,
     /// A manual Genre write conflicted with the stored choices or bounds.
@@ -243,6 +247,8 @@ impl DiagnosticCode {
             Self::BoardStageConflict => "board_stage_conflict",
             Self::UnknownRelease => "unknown_release",
             Self::ReleaseConflict => "release_conflict",
+            Self::CoverImageUnsupported => "cover_image_unsupported",
+            Self::CoverImageTooLarge => "cover_image_too_large",
             Self::UnknownGenreProject => "unknown_genre_project",
             Self::GenreConflict => "genre_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",

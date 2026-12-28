@@ -58,6 +58,7 @@ fruitboard-analysis-execution = { path = "../../../crates/analysis-execution", o
 fruitboard-sample-presence = { path = "../../../crates/sample-presence", optional = true }
 fruitboard-media-enumeration = { path = "../../../crates/media-enumeration", optional = true }
 fruitboard-plugin-inventory = { path = "../../../crates/plugin-inventory", optional = true }
+base64.workspace = true
 fruitboard-storage = { workspace = true, features = ["parser-metadata"] }
 fruitboard-scan-execution = { path = "../../../crates/scan-execution", optional = true }
 fruitboard-filesystem-enumeration = { path = "../../../crates/filesystem-enumeration", optional = true }

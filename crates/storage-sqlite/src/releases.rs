@@ -108,6 +108,9 @@ pub struct Release {
     /// needs a present export association to be ready. Initially off, so a
     /// ready track without audio stays ready.
     pub requires_audio: bool,
+    /// Owned cover (step 7): `None` when the release has no cover; when
+    /// present, `available` is false if the owned copy is missing.
+    pub cover: Option<crate::covers::ReleaseCover>,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
     pub completion: ReleaseCompletionSummary,
@@ -454,7 +457,7 @@ fn summarize(tracks: &[ReleaseTrack]) -> Result<ReleaseCompletionSummary> {
 }
 
 impl Database {
-    fn read_release(&self, release_id: &str) -> Result<Release> {
+    pub(crate) fn read_release(&self, release_id: &str) -> Result<Release> {
         validate_id(release_id)?;
         let raw: Option<RawReleaseRow> = self
             .connection
@@ -497,6 +500,8 @@ impl Database {
             _ => return Err(StorageError::InvalidSchema),
         };
         let tracks = collect_tracks(&self.connection, release_id)?;
+        let cover =
+            crate::covers::cover_projection(&self.connection, &self.location.directory, &id)?;
         Ok(Release {
             id,
             title,
@@ -504,6 +509,7 @@ impl Database {
             notes,
             archived_at_ms,
             requires_audio,
+            cover,
             created_at_ms,
             updated_at_ms,
             completion: summarize(&tracks)?,
