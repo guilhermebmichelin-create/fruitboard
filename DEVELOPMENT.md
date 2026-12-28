@@ -273,7 +273,7 @@ The first application packages use these exact Phase 1 foundation versions:
 | Vite / React plugin       | 8.4.2 / 6.3.0   | Local development and production client bundle |
 | TypeScript                | 6.0.3           | Strict shared-client compilation               |
 | ESLint                    | 10.13.0         | Client lint rules                              |
-| Vitest                    | 5.1.0           | Client and adapter contract tests              |
+| Vitest                    | 5.1.2           | Client and adapter contract tests              |
 | typescript-eslint         | 8.77.0          | Typed client lint integration                  |
 | @napi-rs/canvas           | 1.1.1           | Test-only glyph rendering for axe in jsdom     |
 | jsdom                     | 31.3.0          | Browser DOM for client tests                   |
