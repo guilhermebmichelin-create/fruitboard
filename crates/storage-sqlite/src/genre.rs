@@ -128,6 +128,49 @@ enum FileGenre {
     Present(String),
 }
 
+/// Classifies one saved snapshot payload. This is the single definition of
+/// present / confirmed-empty / unknown shared by the genre read and the
+/// SQL filter projection (`fb_genre_present`), so both cannot drift.
+fn file_genre_from_payload(payload: &str) -> FileGenre {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(payload) else {
+        return FileGenre::Unknown;
+    };
+    let Some(field) = value.get("genre").filter(|field| field.is_object()) else {
+        return FileGenre::Unknown;
+    };
+    match field["status"].as_str() {
+        Some("extracted") => {
+            let Some(text) = field["value"].as_str() else {
+                return FileGenre::Unknown;
+            };
+            if text.encode_utf16().count() > MAX_FILE_GENRE_UTF16_UNITS
+                || text.chars().any(char::is_control)
+            {
+                return FileGenre::Unknown;
+            }
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                FileGenre::ConfirmedEmpty
+            } else {
+                FileGenre::Present(trimmed.to_owned())
+            }
+        }
+        Some("unavailable") if field["reason"] == "GENRE_NOT_STORED" => FileGenre::ConfirmedEmpty,
+        _ => FileGenre::Unknown,
+    }
+}
+
+/// Normalized (trimmed, lowercased) present saved Genre for one payload, or
+/// `None` for confirmed-empty and unknown payloads. Backs the
+/// `fb_genre_present` SQL function used by Board/Library filtering; a
+/// malformed payload yields `None` for that row only, never an error.
+pub(crate) fn present_genre_normalized(payload: &str) -> Option<String> {
+    match file_genre_from_payload(payload) {
+        FileGenre::Present(value) => Some(value.to_lowercase()),
+        FileGenre::ConfirmedEmpty | FileGenre::Unknown => None,
+    }
+}
+
 fn file_genre(connection: &rusqlite::Connection, project_id: &str) -> Result<FileGenre> {
     let Some(file_id) = current_file_id(connection, project_id)? else {
         return Ok(FileGenre::Unknown);
@@ -143,37 +186,10 @@ fn file_genre(connection: &rusqlite::Connection, project_id: &str) -> Result<Fil
         )
         .optional()?
         .flatten();
-    let Some(payload) = payload else {
-        return Ok(FileGenre::Unknown);
-    };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&payload) else {
-        return Ok(FileGenre::Unknown);
-    };
-    let Some(field) = value.get("genre").filter(|field| field.is_object()) else {
-        return Ok(FileGenre::Unknown);
-    };
-    match field["status"].as_str() {
-        Some("extracted") => {
-            let Some(text) = field["value"].as_str() else {
-                return Ok(FileGenre::Unknown);
-            };
-            if text.encode_utf16().count() > MAX_FILE_GENRE_UTF16_UNITS
-                || text.chars().any(char::is_control)
-            {
-                return Ok(FileGenre::Unknown);
-            }
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                Ok(FileGenre::ConfirmedEmpty)
-            } else {
-                Ok(FileGenre::Present(trimmed.to_owned()))
-            }
-        }
-        Some("unavailable") if field["reason"] == "GENRE_NOT_STORED" => {
-            Ok(FileGenre::ConfirmedEmpty)
-        }
-        _ => Ok(FileGenre::Unknown),
-    }
+    Ok(match payload {
+        Some(payload) => file_genre_from_payload(&payload),
+        None => FileGenre::Unknown,
+    })
 }
 
 impl Database {

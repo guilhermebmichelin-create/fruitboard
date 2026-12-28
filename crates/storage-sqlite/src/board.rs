@@ -47,6 +47,13 @@ pub const MAX_BOARD_STAGE_NAME_CHARS: usize = 80;
 pub const MAX_BOARD_STAGES: usize = 256;
 /// Upper bound for one album/release selection in a Board read.
 pub const MAX_BOARD_ALBUM_FILTER_VALUES: usize = 64;
+/// Upper bound for one Genre selection in a Board or Library read. The
+/// desktop command layer enforces the same bound before storage does.
+pub const MAX_BOARD_GENRE_FILTER_VALUES: usize = 64;
+/// Upper bound for one wanted Genre value in a filter, in characters after
+/// trimming. Matches the desktop Board/Library filter text bound; manual
+/// Genre choices are shorter (80), but a saved file Genre may be longer.
+pub const MAX_BOARD_GENRE_FILTER_CHARS: usize = 160;
 
 /// Bounds for the project note (migrations 014, 026, and 028). The SQL
 /// checks repeat them so a tampered writer cannot store more than the
@@ -367,10 +374,67 @@ pub(crate) fn board_filter_predicate(
             })
         ));
     }
-    // Genre parsing and storage are a separate slice. An explicit genre
-    // selection still cannot truthfully match a project here.
-    if !filters.genres.is_empty() {
-        conditions.push("0".into());
+    if !matches!(filters.genre_mode.as_str(), "" | "and" | "or")
+        || filters.genres.len() > MAX_BOARD_GENRE_FILTER_VALUES
+    {
+        return Err(StorageError::InvalidSchema);
+    }
+    let mut wanted_genres = Vec::with_capacity(filters.genres.len());
+    for genre in &filters.genres {
+        if genre.chars().any(char::is_control) {
+            return Err(StorageError::InvalidSchema);
+        }
+        let trimmed = genre.trim();
+        let normalized = trimmed.to_lowercase();
+        if trimmed.is_empty()
+            || trimmed.chars().count() > MAX_BOARD_GENRE_FILTER_CHARS
+            || normalized.chars().count() > MAX_BOARD_GENRE_FILTER_CHARS
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+        wanted_genres.push(normalized);
+    }
+    if !wanted_genres.is_empty() {
+        // Effective Genre per logical project (owner answer Q8/D13): the
+        // current file's saved Genre wins while present; manual choices
+        // match only while no saved Genre is present (confirmed-empty or
+        // unknown analysis). The subquery resolves the current file the
+        // same way genre.rs does: the explicit current pick, else the
+        // project's only file. fb_genre_present shares that classification.
+        let present_genre = "(SELECT fb_genre_present(gms.payload_json) \
+             FROM project_file AS gpf \
+             JOIN project_file AS cpf ON cpf.id = COALESCE( \
+                 (SELECT pvs.current_project_file_id \
+                  FROM project_version_selection AS pvs \
+                  WHERE pvs.project_id = gpf.project_id), \
+                 (SELECT sole.id FROM project_file AS sole \
+                  WHERE sole.project_id = gpf.project_id \
+                    AND (SELECT count(*) FROM project_file AS cnt \
+                         WHERE cnt.project_id = gpf.project_id) = 1)) \
+             JOIN metadata_snapshot AS gms \
+               ON gms.id = cpf.current_metadata_snapshot_id \
+             WHERE gpf.id = fl.project_file_id)";
+        let mut clauses = Vec::with_capacity(wanted_genres.len());
+        for wanted in &wanted_genres {
+            clauses.push(format!(
+                "({present_genre} = ? OR ({present_genre} IS NULL \
+                 AND EXISTS (SELECT 1 FROM project_file AS gpf \
+                     JOIN project_manual_genre AS pmg \
+                       ON pmg.project_id = gpf.project_id \
+                     WHERE gpf.id = fl.project_file_id \
+                       AND pmg.normalized_name = ?)))"
+            ));
+            values.push(wanted.clone().into());
+            values.push(wanted.clone().into());
+        }
+        conditions.push(format!(
+            "({})",
+            clauses.join(if filters.genre_mode == "or" {
+                " OR "
+            } else {
+                " AND "
+            })
+        ));
     }
     let predicate = if conditions.is_empty() {
         String::new()
@@ -2936,6 +3000,75 @@ mod tests {
         );
         assert!(parse_board_query("name:\"unterminated").is_none());
         assert!(parse_board_query("unknown:value").is_none());
+    }
+
+    #[test]
+    fn board_genre_filter_matches_beyond_the_per_lane_card_limit() {
+        let directory = BoardTestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Music\\Projects")
+            .unwrap();
+        let files = (0..=BOARD_CARDS_PER_COLUMN_LIMIT)
+            .map(|index| (format!("song-{index:03}.flp"), 10_u64, index))
+            .collect::<Vec<_>>();
+        let observations = files
+            .iter()
+            .map(|(path, size, modified)| (path.as_str(), *size, *modified))
+            .collect::<Vec<_>>();
+        stage_scan(&mut database, &root.id, &observations);
+
+        let project_file_id: String = database
+            .connection
+            .query_row(
+                "SELECT project_file_id FROM file_location WHERE relative_path = 'song-100.flp'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let project_id: String = database
+            .connection
+            .query_row(
+                "SELECT project_id FROM project_file WHERE id = ?1",
+                [&project_file_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        database
+            .set_manual_genres(&project_id, &["House".to_owned()], 10)
+            .unwrap();
+
+        // Unfiltered, song-100 sorts past the bounded per-lane page.
+        let unfiltered = database.read_board().unwrap();
+        assert_eq!(unfiltered.total_projects, BOARD_CARDS_PER_COLUMN_LIMIT + 1);
+        assert!(unfiltered.truncated);
+        assert!(
+            unfiltered
+                .entries
+                .iter()
+                .all(|entry| entry.project_file_id != project_file_id)
+        );
+
+        // The Genre filter resolves before the lane limit, so the match
+        // beyond card 100 is returned with exact filtered totals.
+        let matched = database
+            .read_board_filtered(&BoardFilters {
+                genres: vec!["house".to_owned()],
+                genre_mode: "and".to_owned(),
+                ..BoardFilters::default()
+            })
+            .unwrap();
+        assert_eq!(matched.total_projects, 1);
+        assert_eq!(matched.entries.len(), 1);
+        assert_eq!(matched.entries[0].project_file_id, project_file_id);
+        assert!(!matched.truncated);
+        assert_eq!(
+            matched.columns,
+            vec![BoardColumnCount {
+                stage_id: "ws_idea".to_owned(),
+                total_count: 1,
+            }]
+        );
     }
 
     #[test]
