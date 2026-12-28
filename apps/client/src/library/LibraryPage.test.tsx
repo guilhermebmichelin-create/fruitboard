@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import { MemoryRouter } from "react-router";
 import {
   act,
@@ -873,13 +874,14 @@ describe("LibraryPage", () => {
     ).toBe(true);
 
     const selector = screen.getByLabelText("scan root");
-    const options = within(selector).getAllByRole("option");
+    await userEvent.click(selector);
+    const options = screen.getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "Projects (C:\\Synthetic\\Music\\Projects)",
       "Projects (D:\\Synthetic\\Archive\\Projects)",
     ]);
 
-    await userEvent.setup().selectOptions(selector, rootB.id);
+    await chooseOption(userEvent.setup(), selector, rootB.id);
     expect(
       await screen.findByRole("heading", { name: "Second.flp" }),
     ).toBeTruthy();
@@ -906,19 +908,19 @@ describe("LibraryPage", () => {
     await screen.findByRole("heading", { name: "Zulu.flp" });
     await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "Alpha.flp" });
-    await user.selectOptions(screen.getByLabelText("sort by"), "largest");
+    await chooseOption(user, screen.getByLabelText("sort by"), "largest");
     await screen.findByRole("heading", { name: "Pulse.flp" });
     expect(
       screen
         .getByRole("button", { name: "previous library page" })
         .hasAttribute("disabled"),
     ).toBe(true);
-    await user.selectOptions(screen.getByLabelText("file status"), "missing");
+    await chooseOption(user, screen.getByLabelText("file status"), "missing");
     await screen.findByRole("heading", { name: "Alpha.flp" });
     const input = screen.getByRole("searchbox", { name: "find a project" });
     await user.type(input, "Pulse");
     await screen.findByRole("heading", { name: "no matching projects" });
-    await user.selectOptions(screen.getByLabelText("file status"), "");
+    await chooseOption(user, screen.getByLabelText("file status"), "");
     await screen.findByRole("heading", { name: "Pulse.flp" });
     await user.type(input, "xxx");
     await user.click(
@@ -945,8 +947,10 @@ describe("LibraryPage", () => {
     expect(readBoard).not.toHaveBeenCalled();
     await user.click(summary);
     const stage = screen.getByLabelText("stage");
-    await within(stage).findByRole("option", { name: "Mix" });
-    await user.selectOptions(stage, "ws_mix");
+    await waitFor(() => expect(stage).toHaveProperty("disabled", false));
+    await user.click(stage);
+    await screen.findByRole("option", { name: "Mix" });
+    await chooseOption(user, stage, "ws_mix");
     await waitFor(() =>
       expect(adapter.calls.pageRequests.at(-1)?.view?.filters?.stageId).toBe(
         "ws_mix",
@@ -1007,24 +1011,24 @@ describe("LibraryPage", () => {
     await user.click(screen.getByRole("button", { name: "clear filters" }));
     await screen.findByRole("heading", { name: "Beta.flp" });
 
-    await user.selectOptions(screen.getByLabelText("rating"), "4");
+    await chooseOption(user, screen.getByLabelText("rating"), "4");
     expect(await screen.findByText("no matching projects")).toBeTruthy();
     expect(await waitFor(() => latestView()?.filters?.rating)).toBe(4);
     await user.click(screen.getByRole("button", { name: "clear filters" }));
     await screen.findByRole("heading", { name: "Beta.flp" });
 
-    await user.selectOptions(screen.getByLabelText("priority"), "high");
+    await chooseOption(user, screen.getByLabelText("priority"), "high");
     expect(await screen.findByText("no matching projects")).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("priority"), "none");
+    await chooseOption(user, screen.getByLabelText("priority"), "none");
     await screen.findByRole("heading", { name: "Beta.flp" });
-    await user.selectOptions(screen.getByLabelText("disposition"), "abandoned");
+    await chooseOption(user, screen.getByLabelText("disposition"), "abandoned");
     expect(await screen.findByText("no matching projects")).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("disposition"), "normal");
+    await chooseOption(user, screen.getByLabelText("disposition"), "normal");
     await screen.findByRole("heading", { name: "Beta.flp" });
 
     expect(screen.getByLabelText("albums")).toHaveProperty("disabled", true);
     expect(screen.getByLabelText("genres")).toHaveProperty("disabled", true);
-    await user.selectOptions(screen.getByLabelText("tags matching"), "or");
+    await chooseOption(user, screen.getByLabelText("tags matching"), "or");
     expect(await waitFor(() => latestView()?.filters?.tagMode)).toBe("or");
   });
 
@@ -1317,9 +1321,11 @@ describe("LibraryPage", () => {
     harness.emit();
     await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
 
-    await userEvent
-      .setup()
-      .selectOptions(screen.getByLabelText("scan root"), rootB.id);
+    await chooseOption(
+      userEvent.setup(),
+      screen.getByLabelText("scan root"),
+      rootB.id,
+    );
     await waitFor(() => expect(harness.pageRequests).toHaveLength(3));
     expect(harness.pageRequests[2]!.request).toEqual({
       rootId: rootB.id,
@@ -1375,7 +1381,7 @@ describe("LibraryPage", () => {
         .classList.contains("library-button--secondary"),
     ).toBe(true);
 
-    await user.selectOptions(screen.getByLabelText("scan root"), archive.id);
+    await chooseOption(user, screen.getByLabelText("scan root"), archive.id);
     await waitFor(() => {
       expect(
         screen
@@ -2027,7 +2033,8 @@ describe("LibraryPage", () => {
       screen.queryByRole("heading", { name: "a scan root is unavailable" }),
     ).toBeNull();
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("scan root"),
       unavailableRoot.id,
     );
@@ -2403,7 +2410,7 @@ describe("LibraryPage", () => {
     await waitFor(() => expect(harness.pageRequests).toHaveLength(1));
     expect(harness.pageRequests[0]!.request.rootId).toBe(rootA.id);
 
-    await user.selectOptions(screen.getByLabelText("scan root"), rootB.id);
+    await chooseOption(user, screen.getByLabelText("scan root"), rootB.id);
     await waitFor(() => expect(harness.pageRequests).toHaveLength(2));
     await settle(
       harness.pageRequests[1]!.deferred,
@@ -2413,7 +2420,7 @@ describe("LibraryPage", () => {
     );
     await screen.findByRole("heading", { name: "Other root.flp" });
 
-    await user.selectOptions(screen.getByLabelText("scan root"), rootA.id);
+    await chooseOption(user, screen.getByLabelText("scan root"), rootA.id);
     expect(harness.pageRequests).toHaveLength(2);
     await settle(
       harness.pageRequests[0]!.deferred,
@@ -2553,9 +2560,11 @@ describe("LibraryPage", () => {
     renderLibrary(adapter);
     await screen.findByRole("heading", { name: "First.flp" });
 
-    await userEvent
-      .setup()
-      .selectOptions(screen.getByLabelText("scan root"), rootB.id);
+    await chooseOption(
+      userEvent.setup(),
+      screen.getByLabelText("scan root"),
+      rootB.id,
+    );
     await screen.findByRole("heading", { name: "BFirst.flp" });
     await user.click(screen.getByRole("button", { name: "next library page" }));
     await screen.findByRole("heading", { name: "BSecond.flp" });

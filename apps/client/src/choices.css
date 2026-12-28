@@ -1,0 +1,124 @@
+button.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  width: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  padding: 0.5rem 0.625rem 0.5rem 0.75rem;
+  margin: 0;
+  background: var(--enclosure);
+  color: var(--paper);
+  border: 1px solid var(--guide);
+  border-radius: var(--radius-input);
+  text-transform: none;
+  text-align: start;
+  font: 400 0.875rem/1.35 var(--font-family-sans);
+  box-shadow: none;
+  transition:
+    background 160ms,
+    border-color 160ms;
+}
+.choice bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.choice svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform 185ms;
+}
+button.choice:enabled:hover {
+  border-color: var(--muted);
+}
+button.choice[aria-expanded="true"] {
+  border-color: var(--blueprint);
+  background: var(--hover);
+}
+button.choice[aria-expanded="true"] svg {
+  color: var(--blueprint);
+  transform: rotate(90deg);
+}
+button.choice:disabled {
+  color: var(--muted);
+  background: var(--recess);
+  border-color: var(--rule);
+}
+.choice-list {
+  position: fixed;
+  z-index: 1000;
+  padding: 0.25rem;
+  background: var(--deck);
+  color: var(--paper);
+  border: 1px solid var(--guide);
+  border-block-start: 2px solid var(--blueprint);
+  box-shadow: 0 12px 24px #0009;
+  border-radius: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font: 450 0.875rem/1.3 var(--font-family-sans);
+}
+.choice-list[data-side="above"] {
+  border-block-start: 1px solid var(--guide);
+  border-block-end: 2px solid var(--blueprint);
+}
+.choice-list [role="option"] {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  min-height: var(--control-height);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  user-select: none;
+  border-radius: 0.25rem;
+}
+.choice-list svg {
+  color: var(--guide);
+}
+.choice-list [aria-selected="true"],
+.choice-list [aria-selected="true"] svg {
+  color: var(--blueprint);
+}
+.choice-list [aria-disabled="true"] {
+  color: var(--muted);
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+.choice-list [data-active]:not([aria-disabled]) {
+  background: var(--hover);
+  box-shadow: inset 2px 0 var(--blueprint);
+}
+.choice-list [role="option"]:not([aria-disabled]):hover {
+  background: var(--blueprint);
+  color: var(--deck);
+}
+.choice-list [role="option"]:hover svg {
+  color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .choice-list {
+    animation: unfold-choices 0.16s var(--easing-tab);
+    transform-origin: 50% 0;
+  }
+  .choice-list[data-side="above"] {
+    transform-origin: 50% 100%;
+  }
+  @keyframes unfold-choices {
+    from {
+      transform: scaleY(0.94);
+      opacity: 0.4;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .choice-list [data-active] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

@@ -219,6 +219,8 @@ export interface BoardFilters {
   readonly tagMode?: "and" | "or";
   readonly albums?: readonly string[];
   readonly albumMode?: "and" | "or";
+  /** Resolved from the current release catalogue for a Board read only. */
+  readonly albumProjectFileIds?: readonly string[];
   readonly genres?: readonly string[];
   readonly genreMode?: "and" | "or";
 }
@@ -300,6 +302,7 @@ export interface ProjectDetailData {
 }
 
 export interface BoardAdapter {
+  readonly releases?: import("../app/albumSession").AlbumStore;
   getBoard(filters?: BoardFilters): Promise<BoardData>;
   setProjectArchived(projectFileId: string, archived: boolean): Promise<void>;
   /**
@@ -1149,6 +1152,9 @@ export function applyBoardFilters(
   const wantedTags = filters.tags
     .map((tag) => tag.trim().toLowerCase())
     .filter((tag) => tag.length > 0);
+  const albumFiles = filters.albums?.length
+    ? new Set(filters.albumProjectFileIds)
+    : null;
   return projects.filter((project) => {
     if (filters.presence !== null && project.presence !== filters.presence) {
       return false;
@@ -1166,9 +1172,8 @@ export function applyBoardFilters(
       project.disposition !== filters.disposition
     )
       return false;
-    // Release and genre flags are not stored yet; selected values cannot match.
-    if ((filters.albums?.length ?? 0) > 0 || (filters.genres?.length ?? 0) > 0)
-      return false;
+    if (albumFiles && !albumFiles.has(project.projectFileId)) return false;
+    if ((filters.genres?.length ?? 0) > 0) return false;
     if (wantedTags.length > 0) {
       const owned = new Set(
         project.tags.map((tag) => tag.trim().toLowerCase()),
@@ -1328,11 +1333,6 @@ export function formatFlTime(flTimeMs: string): string {
   if (hours > 0) return `${hours}h${String(minutes).padStart(2, "0")}`;
   if (minutes > 0) return `${minutes}min`;
   return `${seconds}s`;
-}
-
-export function progressSegments(progress: number | null): readonly boolean[] {
-  const filled = progress === null ? 0 : Math.round(progress / 10);
-  return Array.from({ length: 10 }, (_, index) => index < filled);
 }
 
 /** Bounds mirror the storage writer and the desktop command (migration 015). */

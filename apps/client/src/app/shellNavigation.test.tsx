@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import {
   act,
   fireEvent,
@@ -176,15 +177,15 @@ describe("shell return state and navigation mapping", () => {
     await screen.findByRole("heading", { level: 1, name: "library" });
     await screen.findByRole("heading", { name: "Alpha one.flp" });
 
-    await user.selectOptions(screen.getByLabelText("scan root"), rootBeta.id);
+    await chooseOption(user, screen.getByLabelText("scan root"), rootBeta.id);
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy(),
     );
-    await user.selectOptions(screen.getByLabelText("scan root"), rootAlpha.id);
+    await chooseOption(user, screen.getByLabelText("scan root"), rootAlpha.id);
     await screen.findByRole("heading", { name: "Alpha one.flp" });
 
-    await user.selectOptions(screen.getByLabelText("file status"), "present");
-    await user.selectOptions(screen.getByLabelText("sort by"), "newest");
+    await chooseOption(user, screen.getByLabelText("file status"), "present");
+    await chooseOption(user, screen.getByLabelText("sort by"), "newest");
     await screen.findByRole("heading", { name: "Alpha two.flp" });
 
     const search = screen.getByLabelText("find a project");
@@ -237,13 +238,13 @@ describe("shell return state and navigation mapping", () => {
     });
     await waitFor(() => expect(document.activeElement).toBe(restoredLink));
     expect(document.activeElement).not.toBe(restoredHeading);
-    expect(screen.getByLabelText<HTMLSelectElement>("scan root").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("scan root").value).toBe(
       rootAlpha.id,
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("file status").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("file status").value).toBe(
       "present",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("sort by").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("sort by").value).toBe(
       "newest",
     );
     expect(
@@ -275,8 +276,8 @@ describe("shell return state and navigation mapping", () => {
     renderApp({ libraryAdapter, boardAdapter });
 
     await screen.findByRole("heading", { name: "Alpha one.flp" });
-    await user.selectOptions(screen.getByLabelText("file status"), "present");
-    await user.selectOptions(screen.getByLabelText("sort by"), "newest");
+    await chooseOption(user, screen.getByLabelText("file status"), "present");
+    await chooseOption(user, screen.getByLabelText("sort by"), "newest");
     await screen.findByRole("heading", { name: "Alpha two.flp" });
     await user.type(screen.getByLabelText("find a project"), "Alpha");
     await waitFor(() =>
@@ -309,7 +310,7 @@ describe("shell return state and navigation mapping", () => {
     expect(
       await screen.findByText(/the committed library snapshot changed/),
     ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>("file status").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("file status").value).toBe(
       "present",
     );
     expect(
@@ -354,10 +355,10 @@ describe("shell return state and navigation mapping", () => {
     await screen.findByRole("heading", { name: "production board" });
     await screen.findByRole("heading", { name: "Song A.flp" });
     await user.type(screen.getByLabelText("find a project"), "Song");
-    await user.selectOptions(screen.getByLabelText("file status"), "present");
-    await user.selectOptions(screen.getByLabelText("stage"), "ws_idea");
-    await user.selectOptions(screen.getByLabelText("sort by"), "bpm");
-    await user.selectOptions(screen.getByLabelText("direction"), "desc");
+    await chooseOption(user, screen.getByLabelText("file status"), "present");
+    await chooseOption(user, screen.getByLabelText("stage"), "ws_idea");
+    await chooseOption(user, screen.getByLabelText("sort by"), "bpm");
+    await chooseOption(user, screen.getByLabelText("direction"), "desc");
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Other B.flp" })).toBeNull();
     });
@@ -384,16 +385,16 @@ describe("shell return state and navigation mapping", () => {
     expect(
       screen.getByLabelText<HTMLInputElement>("find a project").value,
     ).toBe("Song");
-    expect(screen.getByLabelText<HTMLSelectElement>("file status").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("file status").value).toBe(
       "present",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("stage").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("stage").value).toBe(
       "ws_idea",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("sort by").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("sort by").value).toBe(
       "bpm",
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("direction").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("direction").value).toBe(
       "desc",
     );
     expect(

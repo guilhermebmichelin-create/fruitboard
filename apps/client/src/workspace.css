@@ -4,26 +4,62 @@
 }
 .studio {
   display: grid;
-  grid-template-columns: minmax(0, 0.89fr) minmax(0, 1.11fr);
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
   align-items: center;
-  padding: clamp(1.25rem, 1.8vw, 2rem) clamp(1.25rem, 3vw, 3rem);
+  padding: 0.5rem clamp(1.25rem, 2.6vw, 3rem);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--deck);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-card);
+  background:
+    radial-gradient(
+      ellipse 50% 125% at 75% 55%,
+      color-mix(in srgb, var(--blueprint) 8%, var(--deck)),
+      transparent
+    ),
+    var(--deck);
+  border-block: 1px solid var(--rule);
 }
 .studio::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: radial-gradient(var(--grid-dot) 0.9px, transparent 1px);
-  background-size: 16px 16px;
-  mask-image: linear-gradient(90deg, transparent 22%, black 55%);
+  background-image:
+    radial-gradient(var(--guide) 0.8px, transparent 1px),
+    linear-gradient(90deg, var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size:
+    20px 20px,
+    100px 100px,
+    100px 100px;
+  background-position: center;
+  mask-image: linear-gradient(90deg, transparent 18%, #0009 60%, #0009);
+}
+.studio::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --mark: linear-gradient(var(--blueprint) 0 0);
+  background:
+    var(--mark) left top / 1rem 1px,
+    var(--mark) left top / 1px 1rem,
+    var(--mark) right top / 1rem 1px,
+    var(--mark) right top / 1px 1rem,
+    var(--mark) left bottom / 1rem 1px,
+    var(--mark) left bottom / 1px 1rem,
+    var(--mark) right bottom / 1rem 1px,
+    var(--mark) right bottom / 1px 1rem;
+  background-repeat: no-repeat;
+}
+.studio-room {
+  width: 100%;
+  height: clamp(18rem, 25.5vw, 27rem);
+  display: block;
+  touch-action: pan-y;
 }
 .studio-content {
+  padding-block: 1.25rem;
   display: grid;
   justify-items: start;
   gap: 1.125rem;
@@ -45,7 +81,7 @@
     center / 33.3333% 33.3333%;
 }
 .studio h2 {
-  font-size: clamp(2.125rem, 4.3vw, 4.5rem);
+  font-size: clamp(2.125rem, 4.75vw, 5.75rem);
   font-weight: 500;
   letter-spacing: -0.055em;
   line-height: 1.03;
@@ -70,7 +106,7 @@
   padding-left: clamp(1rem, 2.4vw, 2.5rem);
 }
 .studio-stats dd {
-  font: 400 clamp(1.5rem, 2vw, 2rem)/1.15 var(--font-family-mono);
+  font: 400 clamp(1.6rem, 2.5vw, 2.75rem)/1.15 var(--font-family-mono);
   letter-spacing: -0.06em;
 }
 .studio-stats dt {
@@ -224,6 +260,11 @@
 .cover:is([data-motif="2"], [data-motif="3"]) {
   color: var(--signal);
 }
+.recent-row .cover,
+.recent-identity .recent-stage,
+.project-detail-header > .cover {
+  color: var(--stage-color, var(--blueprint));
+}
 .recent-identity {
   display: grid;
   gap: 0.125rem;
@@ -246,114 +287,357 @@
 .recent-date {
   color: var(--muted);
 }
-.folder-stack {
-  display: grid;
-  gap: 0;
-  max-height: 27rem;
-  overflow: auto;
-  padding: 1.75rem 0.375rem 0.5rem;
+.desk-stages {
+  container: stages / inline-size;
 }
-.stage-folder {
-  --stage-ink: var(--paper);
-  --tab-offset: 8%;
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  align-items: center;
+@property --folder-lift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --folder-opening {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 7deg;
+}
+@property --drawer-turn {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+.file-tray {
+  --rail: color-mix(in srgb, var(--blueprint) 50%, var(--guide));
+  --metal: color-mix(in srgb, var(--blueprint) 9%, var(--deck));
+  --pitch: 37deg;
+  --yaw: min(9deg, atan2(clamp(1.875rem, 24cqi - 3rem, 4.6rem), var(--depth)));
+  --travel: calc(sin(var(--yaw)) * var(--depth));
+  --shell: calc(100cqi - var(--travel) - 2rem);
+  --rise: calc(var(--shell) * sin(var(--yaw)) * sin(var(--pitch)));
+  height: calc(var(--depth) * sin(var(--pitch)) + 9.3rem + var(--rise));
+  overflow: clip;
   position: relative;
   isolation: isolate;
-  text-align: left;
-  padding: 0.75rem 1.25rem 1.5rem;
-  min-height: 4.5rem;
-  border: 1px solid var(--stage-ink);
-  border-radius: 0.75rem 0.75rem 0.5rem 0.5rem;
-  color: var(--paper);
-  background: var(--enclosure);
-  font-size: 1rem;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-  transition: transform var(--duration-tab) var(--easing-tab);
+  margin-top: 0.25rem;
 }
-.stage-folder + .stage-folder {
-  margin-top: -0.625rem;
+.folder-stack {
+  /* Compose the view and the model transform on each face. This also
+     projects correctly on WebKit ports that flatten nested 3D contexts. */
+  --camera: rotateX(calc(-1 * var(--pitch)))
+    rotateY(calc(var(--drawer-turn) - var(--yaw)));
+  width: var(--shell);
+  position: absolute;
+  top: 1.125rem;
+  left: calc(1rem + var(--travel));
+  pointer-events: none;
 }
-.stage-folder:nth-child(3n + 2) {
-  --tab-offset: 39%;
+.folder-stack > span {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  background: var(--metal);
+  border: 1px solid var(--rail);
 }
-.stage-folder:nth-child(3n) {
-  --tab-offset: 70%;
+.drawer-floor {
+  width: 100%;
+  height: var(--depth);
+  transform: var(--camera) translateY(8.25rem) rotateX(90deg);
 }
-.stage-folder::before {
+.drawer-wall,
+.drawer-back,
+.drawer-front {
+  height: 5.25rem;
+}
+.drawer-back,
+.drawer-front {
+  width: 100%;
+}
+.drawer-back {
+  transform: var(--camera) translateY(3rem);
+}
+.drawer-wall,
+.drawer-rail {
+  width: var(--depth);
+}
+.drawer-left {
+  --wall: 0px;
+}
+.drawer-right {
+  --wall: var(--shell);
+}
+.drawer-wall {
+  transform: var(--camera) translate3d(var(--wall), 3rem, 0) rotateY(-90deg);
+}
+.folder-stack .drawer-rail {
+  height: 0.5rem;
+  background: var(--hover);
+  transform: var(--camera) translate3d(var(--wall), 3rem, 0) rotateY(-90deg)
+    rotateX(90deg);
+}
+.folder-stack .drawer-rail.drawer-right {
+  transform: var(--camera) translate3d(var(--wall), 3rem, 0) rotateY(-90deg)
+    rotateX(-90deg);
+}
+.drawer-rim {
+  height: 0.5rem;
+  width: 100%;
+  transform: var(--camera) translate3d(0, 3rem, var(--depth)) rotateX(-90deg);
+}
+.drawer-front {
+  transform: var(--camera) translate3d(0, 3rem, var(--depth));
+}
+.drawer-front::before,
+.drawer-front::after {
   content: "";
   position: absolute;
-  bottom: 100%;
-  left: var(--tab-offset);
-  width: 22%;
-  height: 0.85rem;
-  background: var(--stage-ink);
-  clip-path: polygon(0 100%, 11% 12%, 15% 0, 85% 0, 89% 12%, 100% 100%);
+  top: calc(50% - 0.21rem);
+  width: 0.42rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--rail);
+  background: var(--deck);
+  border-radius: 50%;
 }
-.stage-folder:last-child {
-  padding-bottom: 0.875rem;
-  min-height: 3.875rem;
+.drawer-front::before {
+  left: 1rem;
 }
-.stage-folder[data-stage="idea"],
-.stage-folder[data-stage="sketch"] {
-  --stage-ink: var(--blueprint);
+.drawer-front::after {
+  right: 1rem;
 }
-.stage-folder[data-stage="arrangement"] {
-  --stage-ink: var(--signal);
+.drawer-pull,
+.drawer-pull-top {
+  width: 30%;
 }
-.stage-folder[data-stage="mix"],
-.stage-folder[data-stage="finished"] {
-  --stage-ink: var(--result);
+.folder-stack .drawer-pull-top {
+  height: 1.25rem;
+  background: var(--hover);
+  transform: var(--camera)
+    translate3d(calc(0.35 * var(--shell)), 4.95rem, var(--depth)) rotateX(90deg);
+}
+.drawer-pull-end {
+  height: 1.35rem;
+  width: 1.25rem;
+  transform: var(--camera)
+    translate3d(calc(0.65 * var(--shell)), 4.95rem, var(--depth))
+    rotateY(-90deg);
+}
+.folder-stack .drawer-pull {
+  height: 1.35rem;
+  background: var(--deck);
+  transform: var(--camera)
+    translate3d(
+      calc(0.35 * var(--shell)),
+      4.95rem,
+      calc(var(--depth) + 1.25rem)
+    );
+}
+.drawer-file {
+  display: contents;
+  --file-face: color-mix(in srgb, var(--stage-color) 8%, var(--deck));
+  --file-line: color-mix(in srgb, var(--stage-color) 78%, var(--rule));
+  --file-tab: color-mix(in srgb, var(--stage-color) 16%, var(--deck));
+  --folder-lift: 0px;
+  --folder-opening: 7deg;
+}
+.stage-folder,
+.folder-sheets,
+.folder-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% - 1.5rem);
+  transform-origin: 0 0;
+  color: var(--stage-color);
+}
+.stage-folder {
+  --stage-color: inherit;
+  display: block;
+  height: 5.1rem;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  transform: var(--camera) translate3d(0.75rem, 0, var(--slot));
+  pointer-events: auto;
+}
+.stage-unit {
+  position: absolute;
+  inset: 0 0 auto;
+  display: block;
+  height: 8.125rem;
+  pointer-events: none;
+  transform: translateY(calc(-1 * var(--folder-lift)));
+}
+.folder-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: var(--file-line);
+  stroke-width: 1.25;
+  fill: var(--file-tab);
+}
+.folder-back {
+  vector-effect: non-scaling-stroke;
+}
+.stage-tab {
+  position: absolute;
+  top: 0;
+  height: 2.25rem;
+  left: calc(var(--tab-left) + 7%);
+  width: 37%;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 0.35rem;
+  padding-inline: 0.3rem;
+  transform: scaleY(1.18);
+  color: var(--stage-color);
+  font: 550 1rem/1.2 var(--font-family-sans);
+  letter-spacing: -0.015em;
+}
+.stage-tab bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .folder-index,
 .folder-count {
-  font: 0.8125rem var(--font-family-mono);
-  color: var(--stage-ink);
+  font: 400 0.8125rem var(--font-family-mono);
+}
+.folder-index {
+  opacity: 0.85;
 }
 .folder-count {
-  font-size: 1.125rem;
+  font-size: 1.05rem;
+  transform: scaleY(1.28);
 }
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes file-in {
-    from {
-      translate: 0 0.75rem;
-    }
-    to {
-      translate: 0;
-    }
-  }
-  .stage-folder:nth-child(-n + 5) {
-    animation: file-in 200ms var(--easing-tab) backwards;
-  }
-  .stage-folder:nth-child(2) {
-    animation-delay: 70ms;
-  }
-  .stage-folder:nth-child(3) {
-    animation-delay: 140ms;
-  }
-  .stage-folder:nth-child(4) {
-    animation-delay: 210ms;
-  }
-  .stage-folder:nth-child(5) {
-    animation-delay: 280ms;
-  }
+.folder-sheets,
+.folder-strip {
+  border-radius: 0.42rem 0.42rem 0 0;
+  border: 1px solid var(--file-line);
+  pointer-events: none;
 }
-.stage-folder:hover {
-  transform: translateY(-0.25rem);
-  background: var(--recess);
+.folder-sheets {
+  height: 5.67rem;
+  width: calc(100% - 2.5rem);
+  transform: var(--camera)
+    translate3d(1.25rem, calc(8.125rem - var(--folder-lift) * 1.3), var(--slot))
+    rotateX(-3deg) translateY(-100%);
+  background: color-mix(in srgb, var(--stage-color) 25%, var(--deck));
+  border-color: color-mix(in srgb, var(--stage-color) 68%, var(--paper));
 }
-.stage-folder[aria-pressed="true"] {
-  background: var(--stage-ink);
-  color: var(--enclosure);
+.folder-strip {
+  height: 5.45rem;
+  background: var(--file-face);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.3rem 0.85rem 0;
+  transform: var(--camera)
+    translate3d(0.75rem, calc(8.125rem - var(--folder-lift)), var(--slot))
+    rotateX(calc(-1 * var(--folder-opening))) translateY(-100%);
+  gap: 0.75rem;
 }
-.stage-folder[aria-pressed="true"] span {
-  color: inherit;
+.folder-meter {
+  width: 70%;
+  height: 0.68rem;
+  margin-top: 0.36rem;
+  background: color-mix(in srgb, currentColor 18%, var(--deck));
+  mask-image: repeating-linear-gradient(
+    90deg,
+    black 0 4px,
+    transparent 4px 7px
+  );
+}
+.folder-meter > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+.drawer-file:has(
+  .stage-folder:is(:hover, :focus-visible, [aria-pressed="true"])
+) {
+  --file-line: var(--stage-color);
+  --file-face: color-mix(in srgb, var(--stage-color) 14%, var(--deck));
+}
+.drawer-file:has([aria-pressed="true"]) {
+  --file-tab: var(--stage-color);
+}
+.stage-folder[aria-pressed="true"] .stage-tab {
+  color: var(--deck);
 }
 .stage-folder:focus-visible {
-  outline-offset: -0.375rem;
+  outline-offset: 0;
+}
+.stage-folder:focus-visible .stage-tab {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .folder-stack {
+    --drawer-turn: calc(
+      var(--orbit, 0) * min(1.5deg, atan2(0.8rem, var(--depth)))
+    );
+    transition: --drawer-turn 220ms ease-out;
+  }
+  .drawer-file {
+    transition:
+      --folder-lift 280ms var(--easing-tab),
+      --folder-opening 280ms var(--easing-tab);
+  }
+  .drawer-file:has(
+    .stage-folder:is(:hover, :focus-visible, [aria-pressed="true"])
+  ) {
+    --folder-lift: 0.625rem;
+    --folder-opening: 12deg;
+  }
+  .folder-meter > span {
+    animation: draw-readout 540ms var(--easing-tab) backwards;
+  }
+  .stage-folder[aria-pressed="true"] .folder-meter > span {
+    animation-name: fill-stage;
+  }
+  @keyframes fill-stage {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+  .recent-row .cover {
+    transition: transform 260ms var(--easing-tab);
+  }
+  .recent-row:is(:hover, :focus-visible) .cover {
+    transform: perspective(8rem) rotateY(-24deg) rotateX(8deg) scale(1.07);
+  }
+}
+@container stages (max-width:31rem) {
+  .stage-tab {
+    font-size: 0.875rem;
+    padding-inline: 0.1rem;
+  }
+  .folder-index {
+    font-size: 0.75rem;
+  }
+}
+@container stages (max-width:26rem) {
+  .stage-tab {
+    font-size: 0.83rem;
+    gap: 0.25rem;
+  }
+}
+@container stages (max-width:24rem) {
+  .folder-index {
+    display: none;
+  }
+}
+@container stages (max-width:20rem) {
+  .stage-tab {
+    font-size: 0.75rem;
+    left: calc(var(--tab-left) + 6.5%);
+    width: 38%;
+    padding-inline: 0;
+  }
 }
 .workspace-shortcuts {
   display: grid;
@@ -421,10 +705,6 @@
   .recent-date {
     display: none;
   }
-  .stage-folder {
-    padding-inline: 1rem;
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
-  }
 }
 @media (max-width: 47.999rem) {
   .workspace-grid,
@@ -432,9 +712,11 @@
   .studio {
     grid-template-columns: minmax(0, 1fr);
   }
-  .studio .instrument {
-    max-height: 12rem;
-    margin-top: 1rem;
+  .studio-room {
+    height: clamp(10rem, 50vw, 16rem);
+  }
+  .studio {
+    padding-block: 0.25rem 1rem;
   }
   .studio::before {
     mask-image: linear-gradient(transparent 42%, black);
@@ -466,7 +748,7 @@
 }
 @media (max-width: 24rem) {
   .studio {
-    padding: 1rem;
+    padding: 0 1rem 0.5rem;
   }
   .studio h2 {
     font-size: 1.875rem;
@@ -482,5 +764,321 @@
   }
   .recent-tempo {
     font-size: 0.75rem;
+  }
+}
+
+.studio-view {
+  position: relative;
+  min-width: 0;
+}
+.studio-view:has(.studio-modes) {
+  padding-top: 2.5rem;
+}
+.studio-modes {
+  position: absolute;
+  right: 0;
+  top: 0.25rem;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--deck);
+  border: 1px solid var(--rule);
+  border-radius: 0.375rem;
+}
+.studio-camera,
+.network-tools button {
+  color: var(--muted);
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.375rem 0.625rem;
+  min-height: 1.875rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  font: 400 0.6875rem var(--font-family-mono);
+  text-transform: uppercase;
+  background: transparent;
+}
+.studio-camera svg {
+  color: var(--blueprint);
+}
+.studio-camera:is(:hover, :focus-visible, [aria-pressed="true"]),
+.network-tools button:hover {
+  color: var(--paper);
+  border-color: var(--guide);
+  background: var(--hover);
+}
+.studio-camera[aria-pressed="true"] {
+  border-color: var(--blueprint);
+  color: var(--blueprint);
+}
+.studio-view:has(.studio-modes) .studio-room,
+.network {
+  height: clamp(16.25rem, 24vw, 26rem);
+}
+.network {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  font: 400 0.75rem/1.4 var(--font-family-mono);
+}
+.network canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  cursor: grab;
+  touch-action: none;
+  /* WebKit can highlight the entire canvas when a single node is pressed. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.network-toolbar,
+.network-tools,
+.network-readout,
+.network-readout a {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+.network-toolbar {
+  justify-content: space-between;
+  min-height: 2.25rem;
+  color: var(--muted);
+}
+.network-readout a {
+  min-height: 2rem;
+  background: var(--deck);
+  border: 0;
+  padding: 0 0.375rem;
+  font: inherit;
+  border-radius: 0.25rem;
+  white-space: nowrap;
+}
+.network-readout a {
+  font: 500 0.875rem var(--font-family-sans);
+  color: var(--paper);
+  text-decoration: none;
+}
+.network-readout a .network-albums {
+  color: var(--muted);
+  font: 400 0.75rem var(--font-family-mono);
+  border-left: 1px solid var(--rule);
+  padding-left: 0.625rem;
+  flex-shrink: 2;
+}
+.network-readout :is(bdi, a span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.network-readout a:hover {
+  background: var(--hover);
+}
+.network-tools {
+  gap: 2px;
+  flex: none;
+}
+.network-tools button {
+  padding-inline: 0.5rem;
+  border-color: var(--rule);
+  background: var(--deck);
+}
+.network-tools button:not(:last-child) {
+  font: 500 1rem/1 var(--font-family-sans);
+}
+@media (max-width: 72rem) {
+  .studio-camera {
+    font-size: 0.625rem;
+    padding-inline: 0.375rem;
+  }
+  .network-toolbar {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .network-tools {
+    justify-self: start;
+  }
+  .network-readout {
+    min-height: 2rem;
+    font-size: 0.6875rem;
+  }
+}
+@media (max-width: 56rem) {
+  .studio-camera svg {
+    display: none;
+  }
+}
+@media (max-width: 47.999rem) {
+  .studio-modes {
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+  .studio-view:has(.studio-modes) .studio-room {
+    height: clamp(10rem, 50vw, 16rem);
+  }
+  .network {
+    height: clamp(17rem, 68vw, 22rem);
+  }
+}
+@media (max-width: 22.5rem) {
+  .studio-camera {
+    padding-inline: 0.25rem;
+    letter-spacing: -0.03em;
+  }
+  .network-tools button {
+    min-height: 2.375rem;
+  }
+}
+
+.studio:has(.network)::before {
+  opacity: 0.16;
+}
+.studio:has(.network) .studio-view {
+  background: none;
+}
+.network {
+  height: clamp(22rem, 32vw, 35rem);
+}
+.network-readout a svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+.network-readout > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.network-sheet.studio-sheet {
+  width: min(94vw, 105rem);
+  max-height: 94dvh;
+  background: #06090d;
+}
+.network-sheet .network {
+  height: 84dvh;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.network-sheet header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.network-sheet h2 {
+  font: 500 1.5rem var(--font-family-sans);
+  letter-spacing: -0.035em;
+  margin: 0;
+  color: var(--paper);
+  white-space: nowrap;
+}
+.network-forces {
+  margin-left: auto;
+}
+.network-forces summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  list-style: none;
+}
+.network-forces summary::-webkit-details-marker {
+  display: none;
+}
+.network-forces summary svg {
+  width: 1rem;
+  height: 1rem;
+}
+.network-forces[open] summary {
+  border-color: var(--blueprint);
+  color: var(--blueprint);
+}
+.network-forces > div {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  right: 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  width: min(16rem, 100%);
+  max-height: 55dvh;
+  overflow: auto;
+  border-radius: 0.5rem;
+  border: 1px solid var(--rule);
+  background: var(--deck);
+  box-shadow: 0 12px 36px #0009;
+}
+.network-forces label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem;
+  color: var(--paper);
+}
+.network-forces output {
+  color: var(--blueprint);
+}
+.network-forces input[type="range"] {
+  grid-column: 1 / -1;
+  appearance: none;
+  background:
+    linear-gradient(var(--guide), var(--guide)) center / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--guide) 0 1px, transparent 1px 5%)
+      center / 100% 0.4rem no-repeat;
+  width: 100%;
+  height: 1.375rem;
+  margin: 0;
+  cursor: ew-resize;
+}
+.network-forces input::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.5rem;
+  height: 1.05rem;
+  background: var(--blueprint);
+  border: 1px solid var(--paper);
+  border-radius: 1px;
+}
+.network-forces input::-moz-range-thumb {
+  width: 0.5rem;
+  height: 1.05rem;
+  background: var(--blueprint);
+  border: 1px solid var(--paper);
+  border-radius: 1px;
+}
+@media (max-width: 30rem) {
+  .network-sheet.studio-sheet {
+    padding: 0.75rem;
+  }
+  .network-sheet header {
+    gap: 0.375rem;
+  }
+  .network-sheet h2 {
+    font-size: 1.05rem;
+  }
+  .network-sheet .sheet-action {
+    padding-inline: 0.5rem;
+  }
+  .network-sheet .network-forces summary svg {
+    display: none;
+  }
+}
+@media (max-width: 48rem) {
+  .network-sheet header span {
+    display: none;
+  }
+  .network-tools button {
+    padding-inline: 0.375rem;
+  }
+  .network {
+    height: 22rem;
+  }
+  .network-tools {
+    flex-wrap: wrap;
   }
 }

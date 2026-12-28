@@ -2315,42 +2315,32 @@
     container: board / inline-size;
   }
 
-  /* One stage-role mapping shared by Board, Project Detail and Library /
-     Projects markers. Colors identify only the outlined marker or edge; text
-     stays in ink. Custom stages use the neutral shared role. */
+  /* Stage identity follows the stored key across views and renames. */
   .board-column,
   .project-detail-page,
-  .projects-stage {
+  .projects-stage,
+  .stage-folder,
+  :where(.board-stages-list) > li {
     --stage-color: var(--color-stage-custom);
   }
 
-  .board-column[data-stage="idea"],
-  .project-detail-page[data-stage="idea"],
-  .projects-stage[data-stage="idea"] {
+  [data-stage="idea"] {
     --stage-color: var(--color-stage-idea);
   }
 
-  .board-column[data-stage="sketch"],
-  .project-detail-page[data-stage="sketch"],
-  .projects-stage[data-stage="sketch"] {
+  [data-stage="sketch"] {
     --stage-color: var(--color-stage-sketch);
   }
 
-  .board-column[data-stage="arrangement"],
-  .project-detail-page[data-stage="arrangement"],
-  .projects-stage[data-stage="arrangement"] {
+  [data-stage="arrangement"] {
     --stage-color: var(--color-stage-arrangement);
   }
 
-  .board-column[data-stage="mix"],
-  .project-detail-page[data-stage="mix"],
-  .projects-stage[data-stage="mix"] {
+  [data-stage="mix"] {
     --stage-color: var(--color-stage-mix);
   }
 
-  .board-column[data-stage="finished"],
-  .project-detail-page[data-stage="finished"],
-  .projects-stage[data-stage="finished"] {
+  [data-stage="finished"] {
     --stage-color: var(--color-stage-finalized);
   }
 
@@ -2487,24 +2477,6 @@
     letter-spacing: var(--letter-spacing-body);
   }
 
-  .board-column--drop-target {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    background: var(--color-accent-soft);
-  }
-
-  .board-column__drop-slot {
-    min-block-size: var(--line-height-lane-title);
-    margin-block: var(--space-2);
-    margin-inline: 0;
-    color: var(--color-accent-strong);
-    font-family: var(--font-family-sans);
-    font-size: var(--font-size-body);
-    font-weight: var(--font-weight-body);
-    line-height: var(--line-height-body);
-    letter-spacing: var(--letter-spacing-body);
-  }
-
   .board-cards {
     display: grid;
     gap: var(--space-2);
@@ -2533,10 +2505,6 @@
     letter-spacing: var(--letter-spacing-card-title);
   }
 
-  .board-card--dragging {
-    border-style: dashed;
-  }
-
   .board-card__location {
     margin-block-start: var(--space-1);
     margin-block-end: 0;
@@ -2547,31 +2515,6 @@
     font-weight: var(--font-weight-body);
     line-height: var(--line-height-body);
     letter-spacing: var(--letter-spacing-body);
-  }
-
-  .board-card__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    margin-block-start: var(--space-1);
-    margin-block-end: 0;
-    color: var(--color-text-muted);
-    overflow-wrap: anywhere;
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-mono-count);
-    font-weight: var(--font-weight-mono-count);
-    line-height: var(--line-height-mono-count);
-    letter-spacing: var(--letter-spacing-mono-count);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .board-card__meta-field {
-    white-space: nowrap;
-  }
-
-  .board-card__presence {
-    margin-block-start: var(--space-1);
-    margin-block-end: 0;
   }
 
   .board-presence {
@@ -2606,25 +2549,6 @@
     margin-inline: 0;
   }
 
-  .board-progress__cells {
-    display: grid;
-    flex: 1 1 auto;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 2px;
-    min-inline-size: 0;
-  }
-
-  .board-progress__segment {
-    block-size: 0.375rem;
-    border: var(--border-width-standard) solid var(--color-border-strong);
-    background: var(--color-surface-strong);
-  }
-
-  .board-progress__segment--filled {
-    border-color: var(--color-text);
-    background: var(--color-text);
-  }
-
   .board-progress__value {
     flex: 0 0 auto;
     margin-inline-start: auto;
@@ -2635,12 +2559,6 @@
     line-height: var(--line-height-mono-count);
     letter-spacing: var(--letter-spacing-mono-count);
     font-variant-numeric: tabular-nums;
-  }
-
-  .board-progress--unset .board-progress__rule {
-    flex: 1 1 auto;
-    block-size: var(--border-width-standard);
-    background: var(--color-border);
   }
 
   .board-card__action {
@@ -3065,42 +2983,6 @@
     font-weight: var(--font-weight-input);
     line-height: var(--line-height-input);
     letter-spacing: var(--letter-spacing-input);
-  }
-
-  .board-star {
-    padding: var(--space-1);
-    border: var(--border-width-standard) solid transparent;
-    border-radius: var(--radius-small);
-    background: none;
-    color: var(--color-text-muted);
-    cursor: pointer;
-  }
-
-  .board-star--active {
-    color: var(--color-accent);
-  }
-
-  .board-field[role="group"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
-  }
-
-  .board-card__favorite {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--color-text-muted);
-    font-family: var(--font-family-sans);
-    font-size: var(--font-size-tag);
-    font-weight: var(--font-weight-tag);
-    line-height: var(--line-height-tag);
-    letter-spacing: var(--letter-spacing-tag);
-  }
-
-  .board-card__favorite-toggle {
-    inline-size: 100%;
   }
 
   .index-checkbox {
@@ -3715,23 +3597,6 @@
     min-inline-size: 0;
   }
 
-  .project-detail-progress__rule {
-    background: var(--color-border-strong);
-    block-size: 1px;
-    flex: 1 1 auto;
-  }
-
-  .project-detail-progress__cell {
-    background: var(--color-surface-strong);
-    block-size: 0.375rem;
-    border: 0;
-    flex: 1 1 0;
-    min-inline-size: 0;
-  }
-
-  .project-detail-progress__cell--filled {
-    background: var(--color-text);
-  }
   .project-detail-progress__value {
     margin-left: 0.5rem;
   }
@@ -3862,15 +3727,6 @@
 
     .board-column--drop-target {
       outline: 2px solid Highlight;
-    }
-
-    .board-progress__segment {
-      border: 1px solid CanvasText;
-      background: Canvas;
-    }
-
-    .board-progress__segment--filled {
-      background: CanvasText;
     }
 
     .board-column__header::after,
@@ -5973,7 +5829,8 @@
     border: 0.125rem solid transparent;
     border-radius: var(--radius-bezel);
     background: var(--enclosure);
-    overflow: hidden;
+    /* Keep focus and scrollIntoView from moving the fixed command bar. */
+    overflow: clip;
   }
 
   .app-shell {
@@ -7648,17 +7505,6 @@ button.library-status-chip {
   color: var(--secondary);
 }
 
-/* Shared manual progress segments: ten 8px cells with 2px gaps. */
-.board-progress__segment,
-.project-detail-progress__cell {
-  block-size: 0.5rem;
-  border-radius: var(--radius-segment);
-}
-
-.board-progress__cells {
-  gap: 0.125rem;
-}
-
 /* Missing presence carries a broken tick beside the red LED fill. */
 .rail-footer__led--unavailable {
   position: relative;
@@ -7910,17 +7756,6 @@ button.library-status-chip {
   }
 }
 
-.project-detail-progress:has(.project-detail-progress__rule)::before {
-  margin-inline-end: 0.375rem;
-  color: var(--secondary);
-  font-family: var(--font-family-sans);
-  font-size: var(--font-size-key);
-  font-weight: var(--font-weight-key);
-  line-height: var(--line-height-key);
-  letter-spacing: var(--letter-spacing-key);
-  content: "progress";
-}
-
 .project-detail-header__location {
   margin: 0;
   color: var(--secondary);
@@ -8050,18 +7885,6 @@ button.library-status-chip {
   gap: 0.1875rem;
   flex: 1 1 10rem;
   min-inline-size: 6rem;
-}
-
-.library-progress__segment {
-  flex: 1 1 0;
-  block-size: 0.875rem;
-  border: var(--border-width-division) solid var(--ink);
-  border-radius: var(--radius-segment);
-  background: transparent;
-}
-
-.library-progress__segment--filled {
-  background: var(--ink);
 }
 
 /* Routed Detail figures: orange 02a tempo beside the shared fact frame. */
@@ -8216,32 +8039,6 @@ button.library-status-chip {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "file" "strip" "presence" "facts" "action" "details";
   }
-}
-
-/* Board lanes join into one 1px frame with 0.5px dashed internal divisions;
-   cards carry a 10px radius and 1px ink outline. */
-.board-columns {
-  gap: 0;
-  border: var(--border-width-outline) solid var(--ink);
-  border-radius: var(--radius-module);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.board-column {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.board-column + .board-column {
-  border-inline-start: var(--border-width-division) dashed var(--secondary);
-}
-
-.board-card {
-  border: var(--border-width-outline) solid var(--ink);
-  border-radius: var(--radius-card);
-  background: var(--surface);
 }
 
 /* Library strips keep a 58px minimum on shared rules; Detail fact rows

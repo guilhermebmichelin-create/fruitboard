@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -84,8 +85,8 @@ describe("installed plugin inventory", () => {
       ),
     ).toBeTruthy();
     expect(adapter.calls.inventoryRefreshes).toBe(0);
-    await user.selectOptions(screen.getByLabelText("Format"), "vst3");
-    await user.selectOptions(screen.getByLabelText("Presence"), "missing");
+    await chooseOption(user, screen.getByLabelText("Format"), "vst3");
+    await chooseOption(user, screen.getByLabelText("Presence"), "missing");
     await waitFor(() =>
       expect(adapter.calls.inventoryGets.at(-1)).toEqual({
         format: "vst3",
@@ -316,8 +317,8 @@ describe("installed plugin inventory", () => {
     const user = userEvent.setup();
     render(<InstalledPluginsPanel adapter={adapter} />);
     await screen.findByText("Synthetic 000");
-    await user.selectOptions(screen.getByLabelText("Format"), "vst3");
-    await user.selectOptions(screen.getByLabelText("Presence"), "missing");
+    await chooseOption(user, screen.getByLabelText("Format"), "vst3");
+    await chooseOption(user, screen.getByLabelText("Presence"), "missing");
     await waitFor(() =>
       expect(fake.calls.inventoryGets.at(-1)).toEqual({
         format: "vst3",

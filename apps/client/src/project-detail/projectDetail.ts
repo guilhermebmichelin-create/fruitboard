@@ -1,7 +1,6 @@
 import {
   displayBoardStageName,
   formatBoardTime,
-  progressSegments,
   type BoardProject,
   type BoardStage,
   type JournalEntry,
@@ -98,7 +97,7 @@ export function orderedVersions(
   return [...current, ...rest];
 }
 
-export { progressSegments, formatBoardTime };
+export { formatBoardTime };
 
 export interface PluginGroup {
   readonly label: string;

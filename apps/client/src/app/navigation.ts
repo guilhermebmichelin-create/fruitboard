@@ -44,7 +44,7 @@ export const navigationItems: readonly NavigationItem[] = [
     label: "releases",
     subtitle: "02 · albums",
     title: "releases",
-    description: "organize releases and albums.",
+    description: "Albums, EPs, soundtracks and collections.",
     colorToken: "--nav-releases",
     icon: ReleasesIcon,
   },

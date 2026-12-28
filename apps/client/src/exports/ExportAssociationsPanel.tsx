@@ -1,3 +1,4 @@
+import { Choice } from "../app/Choice";
 import { ReadingGuide } from "../app/ReadingGuide";
 import {
   useCallback,
@@ -431,7 +432,7 @@ export function ExportAssociationsPanel({
   const activeSessionId = useRef<string | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
   const latestItemsRef = useRef<readonly ExportAssociationSummary[]>([]);
-  const selectRef = useRef<HTMLSelectElement | null>(null);
+  const selectRef = useRef<HTMLButtonElement | null>(null);
   const { prepareFocus, cancelPendingFocus } = useFocusAfterCommit();
 
   useEffect(() => {
@@ -1592,10 +1593,10 @@ export function ExportAssociationsPanel({
                         htmlFor={candidateSelectId}
                       >
                         <span>Export candidate</span>
-                        <select
+                        <Choice
                           id={candidateSelectId}
-                          onChange={(event) =>
-                            setSelectedCandidateId(event.target.value)
+                          onValueChange={(choice) =>
+                            setSelectedCandidateId(choice)
                           }
                           ref={selectRef}
                           value={selectedCandidateId}
@@ -1615,7 +1616,7 @@ export function ExportAssociationsPanel({
                                 : ""}
                             </option>
                           ))}
-                        </select>
+                        </Choice>
                       </label>
                       {selectedCandidate !== undefined && (
                         <p className="export-associations__meta">

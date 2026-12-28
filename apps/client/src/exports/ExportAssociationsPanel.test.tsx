@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import {
   act,
   fireEvent,
@@ -350,7 +351,7 @@ describe("ExportAssociationsPanel", () => {
     });
     expect(associate.disabled).toBe(true);
 
-    await user.selectOptions(select, "audio-2");
+    await chooseOption(user, select, "audio-2");
     expect(adapter.associateManually).not.toHaveBeenCalled();
     expect(associate.disabled).toBe(false);
     await user.click(associate);
@@ -1106,10 +1107,11 @@ describe("ExportAssociationsPanel", () => {
       screen.getByRole("button", { name: "Associate an export manually" }),
     );
     const select = await screen.findByLabelText("Export candidate");
-    const option = within(select).getByRole<HTMLOptionElement>("option", {
+    await user.click(select);
+    const option = screen.getByRole("option", {
       name: /Gone\.wav/,
     });
-    expect(option.disabled).toBe(true);
+    expect(option.getAttribute("aria-disabled")).toBe("true");
     expect(
       screen.getByRole<HTMLButtonElement>("button", {
         name: "Associate selected export",

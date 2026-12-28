@@ -9,8 +9,43 @@
 }
 .board-controls {
   grid-template-columns:
-    minmax(0, 1.4fr) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr))
+    minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.35fr) repeat(
+      2,
+      minmax(0, 0.95fr)
+    )
     var(--action-width);
+}
+.album-selection {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+.album-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: min(100%, 20rem);
+  min-height: var(--control-height);
+  padding-inline: 0.75rem;
+  background: var(--recess);
+  border: 1px solid var(--guide);
+  border-radius: var(--control-radius);
+  color: var(--paper);
+  font: var(--control-font);
+}
+.album-chip bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.album-chip svg {
+  flex: none;
+  color: var(--blueprint);
+}
+.album-chip:hover {
+  border-color: var(--blueprint);
 }
 .library-controls .index-field {
   display: grid;
@@ -200,14 +235,16 @@
     gap: var(--control-gap);
   }
 }
+@media (max-width: 65rem) {
+  .board-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 47.999rem) {
   .library-controls,
   .board-controls,
   .filter-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .board-controls > .tool-drawer > summary {
-    grid-column: 1/-1;
   }
   .index-field .favorite-field {
     padding-inline: 0.5rem;

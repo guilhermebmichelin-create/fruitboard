@@ -1,5 +1,6 @@
+import { chooseOption } from "../test/chooseOption";
 import { MemoryRouter } from "react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -154,7 +155,7 @@ describe("Librarypage accessibility", () => {
     await waitFor(() => expect(polite.textContent).toContain("queued"));
     act(() => adapter.interruptScan(root.id));
     await waitFor(() => expect(urgent.textContent).toContain("interrupted"));
-    await user.selectOptions(screen.getByLabelText("scan root"), sibling.id);
+    await chooseOption(user, screen.getByLabelText("scan root"), sibling.id);
     await waitFor(() => expect(urgent.textContent).toBe(""));
     expect(polite.textContent).toBe("");
     await user.click(
@@ -446,14 +447,15 @@ describe("Librarypage accessibility", () => {
     await expectNoViolations(view.container);
 
     const selector = screen.getByLabelText("scan root");
-    const options = within(selector).getAllByRole("option");
+    await userEvent.click(selector);
+    const options = screen.getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "Accessible Projects (C:\\Synthetic\\Accessible)",
       "Accessible Projects (D:\\Synthetic\\Accessible)",
     ]);
 
     selector.focus();
-    await user.selectOptions(selector, sibling.id);
+    await chooseOption(user, selector, sibling.id);
     await screen.findByRole("heading", { name: "Sibling.flp" });
     expect(
       screen.queryByRole("heading", { name: "Accessible.flp" }),

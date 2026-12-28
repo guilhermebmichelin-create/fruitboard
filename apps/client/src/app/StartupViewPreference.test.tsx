@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -14,7 +15,7 @@ describe("StartupViewPreference", () => {
       name: "save preference",
     });
     if (
-      !(select instanceof HTMLSelectElement) ||
+      !(select instanceof HTMLButtonElement) ||
       !(saveButton instanceof HTMLButtonElement)
     ) {
       throw new Error("preference controls should use native form elements");
@@ -32,7 +33,7 @@ describe("StartupViewPreference", () => {
       name: "open Fruitboard on",
     });
 
-    await user.selectOptions(select, "library");
+    await chooseOption(user, select, "library");
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "save preference" }),
@@ -80,8 +81,8 @@ describe("StartupViewPreference", () => {
     await user.click(screen.getByRole("button", { name: "try again" }));
 
     const select = await screen.findByRole("combobox");
-    if (!(select instanceof HTMLSelectElement)) {
-      throw new Error("startup preference should use a native select");
+    if (!(select instanceof HTMLButtonElement)) {
+      throw new Error("startup preference should use a combobox button");
     }
     expect(select.value).toBe("preferences");
     expect(getStartupView).toHaveBeenCalledTimes(2);
@@ -155,7 +156,7 @@ describe("StartupViewPreference", () => {
     render(<StartupViewPreference platform={platform} />);
     const select = await screen.findByRole("combobox");
 
-    await user.selectOptions(select, "board");
+    await chooseOption(user, select, "board");
     await user.click(screen.getByRole("button", { name: "save preference" }));
 
     expect(
@@ -167,7 +168,7 @@ describe("StartupViewPreference", () => {
         })
       ).textContent,
     ).toContain("Fruitboard could not save this preference. try again.");
-    expect((select as HTMLSelectElement).value).toBe("board");
+    expect((select as HTMLButtonElement).value).toBe("board");
     expect(document.body.textContent).not.toContain("Bearer");
   });
   it.each(["success", "failure", "tab away"])(
@@ -195,7 +196,7 @@ describe("StartupViewPreference", () => {
       const alert = screen.getByRole("alert");
       expect(status.textContent).toBe("");
       expect(alert.textContent).toBe("");
-      await user.selectOptions(select, "library");
+      await chooseOption(user, select, "library");
       await user.click(screen.getByRole("button", { name: "save preference" }));
       expect(status.textContent).toContain("saving preference");
       if (outcome === "tab away") await user.tab();

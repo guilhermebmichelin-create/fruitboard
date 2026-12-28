@@ -11,6 +11,7 @@ import type {
 import type { BoardAdapter } from "../board/contracts";
 import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SafeApplicationError } from "./AppErrorBoundary";
+import { AlbumProvider } from "./Albums";
 import { FruitboardApp } from "./FruitboardApp";
 import { createShellSession } from "./shellSession";
 import {
@@ -34,11 +35,23 @@ export function createRoutes(
   return [
     {
       path: "/",
-      element: <FruitboardApp platform={platform} session={session} />,
+      element: (
+        <AlbumProvider store={boardAdapter?.releases}>
+          <FruitboardApp platform={platform} session={session} />
+        </AlbumProvider>
+      ),
       errorElement: <SafeApplicationError />,
       children: [
         { index: true, element: <HomePage adapter={boardAdapter} /> },
-        { path: "releases", element: <ReleasesPage /> },
+        {
+          path: "releases",
+          element: (
+            <ReleasesPage
+              adapter={boardAdapter}
+              audio={mediaAssociationsAdapter}
+            />
+          ),
+        },
         {
           path: "library",
           element: (

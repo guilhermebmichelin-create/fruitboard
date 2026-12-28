@@ -1,6 +1,14 @@
+import { customStageStyle } from "../board/stageColor";
 import { Cover } from "./Cover";
 import { stripReadings, stripQualifier } from "../library/projectStripModel";
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import {
   captureScrollSnapshot,
   restoreScrollSnapshot,
@@ -19,7 +27,9 @@ import {
   BoardColumnsIcon,
   PluginsPlugIcon,
 } from "../icons";
-import { Instrument } from "./Instrument";
+import { FolderDrawer, StageFolder } from "./StageFolder";
+import { StageRange } from "./StageRange";
+import { StudioRoom } from "./StudioRoom";
 
 function Arrow() {
   return (
@@ -43,13 +53,19 @@ const shortDate = new Intl.DateTimeFormat("en-US", {
 });
 function ProjectRow({
   project,
-  label,
+  stage,
   showFolder,
   returnRef,
   remember,
 }: {
   project: BoardProject;
-  label: string | undefined;
+  stage:
+    | {
+        label: string;
+        builtInKey: string | null;
+        style: ReturnType<typeof customStageStyle>;
+      }
+    | undefined;
   showFolder: boolean;
   returnRef: Ref<HTMLAnchorElement> | undefined;
   remember: (locationId: string) => void;
@@ -64,6 +80,8 @@ function ProjectRow({
     <li>
       <Link
         className="recent-row"
+        data-stage={stage?.builtInKey}
+        style={stage?.style}
         ref={returnRef}
         onClick={() => remember(project.locationId)}
         to={`/project/${encodeURIComponent(project.projectFileId)}?location=${encodeURIComponent(project.locationId)}`}
@@ -76,7 +94,7 @@ function ProjectRow({
               {project.rootDisplayName}
               {folder && " / " + folder}
             </bdi>{" "}
-            · <bdi>{label}</bdi>
+            · <bdi className="recent-stage">{stage?.label}</bdi>
             {project.presence === "missing" && (
               <strong className="file-warning"> · Missing</strong>
             )}
@@ -133,6 +151,10 @@ function ProjectDesk({ data }: { data: BoardData }) {
       scroll: captureScrollSnapshot(),
     });
   }
+  const selectStage = useCallback((id: string) => {
+    setLimit(pageSize);
+    setStageId((current) => (current === id ? null : id));
+  }, []);
   function selectFavorites(next: boolean) {
     setLimit(pageSize);
     setFavorites(next);
@@ -140,9 +162,24 @@ function ProjectDesk({ data }: { data: BoardData }) {
   const stages = data.stages.map((stage) => ({
     ...stage,
     label: displayBoardStageLabel(stage, data.stages),
+    style: customStageStyle(stage, data.stages),
     count: data.counts.find((c) => c.stageId === stage.id)?.totalCount ?? 0,
   }));
-  const labels = new Map(stages.map((stage) => [stage.id, stage.label]));
+  // Keep drawers close in depth, including when an eighth stage is added.
+  const drawers = Math.max(1, Math.ceil(stages.length / 7));
+  const capacity = Math.max(1, Math.ceil(stages.length / drawers));
+  const [drawer, setDrawer] = useState(() =>
+    Math.floor(
+      Math.max(
+        0,
+        stages.findIndex((stage) => stage.id === stageId),
+      ) / capacity,
+    ),
+  );
+  const current = Math.min(drawer, drawers - 1);
+  const offset = current * capacity;
+  const visible = stages.slice(offset, offset + capacity);
+  const byId = new Map(stages.map((stage) => [stage.id, stage]));
   const names = new Map<string, number>();
   for (const project of data.projects) {
     names.set(project.fileName, (names.get(project.fileName) ?? 0) + 1);
@@ -154,7 +191,7 @@ function ProjectDesk({ data }: { data: BoardData }) {
         (!favorites || p.isFavorite),
     )
     .sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt));
-  return (
+  const desk = (
     <div className="workspace-grid">
       <section className="desk-files" aria-labelledby="recent-title">
         <div className="desk-title">
@@ -162,7 +199,7 @@ function ProjectDesk({ data }: { data: BoardData }) {
             {stageId === null ? (
               "Recent projects"
             ) : (
-              <bdi>{labels.get(stageId)}</bdi>
+              <bdi>{byId.get(stageId)?.label}</bdi>
             )}
           </h2>
           <div
@@ -198,7 +235,7 @@ function ProjectDesk({ data }: { data: BoardData }) {
               <ProjectRow
                 key={p.locationId}
                 project={p}
-                label={labels.get(p.stageId)}
+                stage={byId.get(p.stageId)}
                 showFolder={(names.get(p.fileName) ?? 0) > 1}
                 returnRef={
                   p.locationId === saved?.locationId ? returnRef : undefined
@@ -250,29 +287,35 @@ function ProjectDesk({ data }: { data: BoardData }) {
             Open board <Arrow />
           </Link>
         </div>
-        <div className="folder-stack">
-          {stages.map((stage, i) => (
-            <button
-              type="button"
-              className="stage-folder"
+        {drawers > 1 && (
+          <StageRange
+            start={offset}
+            size={visible.length}
+            count={stages.length}
+            move={(direction) => setDrawer(current + direction)}
+          />
+        )}
+        <FolderDrawer count={visible.length}>
+          {visible.map((stage, i) => (
+            <StageFolder
               key={stage.id}
-              data-stage={stage.builtInKey}
-              aria-pressed={stage.id === stageId}
-              onClick={() => {
-                setLimit(pageSize);
-                setStageId(stage.id === stageId ? null : stage.id);
-              }}
-            >
-              <span className="folder-index">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <bdi>{stage.label}</bdi>
-              <span className="folder-count">{stage.count}</span>
-            </button>
+              stage={stage}
+              index={i}
+              offset={offset}
+              total={data.totalProjects}
+              selected={stage.id === stageId}
+              onSelect={() => selectStage(stage.id)}
+            />
           ))}
-        </div>
+        </FolderDrawer>
       </section>
     </div>
+  );
+  return (
+    <>
+      <StudioOverview data={data} stageId={stageId} remember={remember} />
+      {desk}
+    </>
   );
 }
 
@@ -297,6 +340,75 @@ const shortcuts = [
   },
 ];
 
+function StudioOverview({
+  data,
+  stageId,
+  remember,
+}: {
+  remember?: (id: string) => void;
+  data: BoardData | null;
+  stageId: string | null;
+}) {
+  const hasProjects = data !== null && data.totalProjects > 0;
+  const setup = data?.freshness.totalRoots === 0;
+  return (
+    <section className="studio" aria-labelledby="home-state-title">
+      <div className="studio-content">
+        <p className="technical-label">
+          <span className="signal-dots" aria-hidden="true" />
+          Local workspace
+        </p>
+        <h2 id="home-state-title">Studio overview</h2>
+        {hasProjects ? (
+          <dl className="studio-stats">
+            <div>
+              <dt>{data.totalProjects === 1 ? "Project" : "Projects"}</dt>
+              <dd>{data.totalProjects}</dd>
+            </div>
+            <div>
+              <dt>{data.stages.length === 1 ? "Stage" : "Stages"}</dt>
+              <dd>{data.stages.length}</dd>
+            </div>
+            <div>
+              <dt>{data.freshness.totalRoots === 1 ? "Folder" : "Folders"}</dt>
+              <dd>{data.freshness.totalRoots}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="studio-copy">
+            {setup
+              ? "Choose a folder with FL Studio projects. Scan it in the library to start organizing your tracks."
+              : data
+                ? "Scan a project folder in the library to see your tracks here."
+                : "Browse your FL Studio projects, check their details and track each stage of production."}
+          </p>
+        )}
+        <div className="studio-actions">
+          <Link
+            className={
+              setup ? "studio-link" : "studio-link studio-link--primary"
+            }
+            to="/library"
+          >
+            <LibrarySpinesIcon />
+            open library
+          </Link>
+          <Link
+            className={
+              setup ? "studio-link studio-link--primary" : "studio-link"
+            }
+            to="/preferences"
+          >
+            <FolderIcon />
+            manage folders
+          </Link>
+        </div>
+      </div>
+      <StudioRoom data={data} selected={stageId} remember={remember} />
+    </section>
+  );
+}
+
 export function HomePage({ adapter }: { adapter: BoardAdapter | undefined }) {
   const [snapshot, setSnapshot] = useState<BoardData | null | "error">(null);
   const [attempt, setAttempt] = useState(0);
@@ -317,65 +429,9 @@ export function HomePage({ adapter }: { adapter: BoardAdapter | undefined }) {
   }, [adapter, attempt]);
   const data = snapshot === "error" ? null : snapshot;
   const hasProjects = data !== null && data.totalProjects > 0;
-  const setup = data?.freshness.totalRoots === 0;
   return (
     <div className="workspace-home" data-shell-state="initial">
-      <section className="studio" aria-labelledby="home-state-title">
-        <div className="studio-content">
-          <p className="technical-label">
-            <span className="signal-dots" aria-hidden="true" />
-            Local workspace
-          </p>
-          <h2 id="home-state-title">Studio overview</h2>
-          {hasProjects ? (
-            <dl className="studio-stats">
-              <div>
-                <dt>{data.totalProjects === 1 ? "Project" : "Projects"}</dt>
-                <dd>{data.totalProjects}</dd>
-              </div>
-              <div>
-                <dt>{data.stages.length === 1 ? "Stage" : "Stages"}</dt>
-                <dd>{data.stages.length}</dd>
-              </div>
-              <div>
-                <dt>
-                  {data.freshness.totalRoots === 1 ? "Folder" : "Folders"}
-                </dt>
-                <dd>{data.freshness.totalRoots}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="studio-copy">
-              {setup
-                ? "Choose a folder with FL Studio projects. Scan it in the library to start organizing your tracks."
-                : data
-                  ? "Scan a project folder in the library to see your tracks here."
-                  : "Browse your FL Studio projects, check their details and track each stage of production."}
-            </p>
-          )}
-          <div className="studio-actions">
-            <Link
-              className={
-                setup ? "studio-link" : "studio-link studio-link--primary"
-              }
-              to="/library"
-            >
-              <LibrarySpinesIcon />
-              open library
-            </Link>
-            <Link
-              className={
-                setup ? "studio-link studio-link--primary" : "studio-link"
-              }
-              to="/preferences"
-            >
-              <FolderIcon />
-              manage folders
-            </Link>
-          </div>
-        </div>
-        <Instrument />
-      </section>
+      {!hasProjects && <StudioOverview data={data} stageId={null} />}
       {snapshot === "error" && (
         <p className="desk-note" role="alert">
           Project summary unavailable.{" "}

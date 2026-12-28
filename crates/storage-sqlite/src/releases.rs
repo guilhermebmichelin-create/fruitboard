@@ -246,6 +246,13 @@ fn validated_title(value: &str) -> Result<String> {
     Ok(title.to_owned())
 }
 
+fn validate_notes(notes: &str) -> Result<()> {
+    if notes.contains('\0') || notes.encode_utf16().count() > 20_000 {
+        return Err(StorageError::Conflict);
+    }
+    Ok(())
+}
+
 fn check_timestamp(now_ms: i64) -> Result<()> {
     if now_ms < 0 {
         return Err(StorageError::Conflict);
@@ -500,14 +507,23 @@ impl Database {
     }
 
     /// Creates a release with no tracks and a release-scoped empty notes field.
-    /// Notes remain a distinct release field; their product write bound is not
-    /// chosen in this slice.
     pub fn create_release(
         &mut self,
         title: &str,
         kind: ReleaseKind,
         now_ms: i64,
     ) -> Result<Release> {
+        self.create_release_with_notes(title, kind, "", now_ms)
+    }
+
+    pub fn create_release_with_notes(
+        &mut self,
+        title: &str,
+        kind: ReleaseKind,
+        notes: &str,
+        now_ms: i64,
+    ) -> Result<Release> {
+        validate_notes(notes)?;
         let title = validated_title(title)?;
         check_timestamp(now_ms)?;
         let id = uuid::Uuid::now_v7().to_string();
@@ -516,8 +532,8 @@ impl Database {
                 "INSERT INTO \"release\"
                     (id, title, kind, notes, archived_at_ms, requires_audio,
                      created_at_ms, updated_at_ms)
-                 VALUES (?1, ?2, ?3, '', NULL, 0, ?4, ?4)",
-                rusqlite::params![id, title, kind.as_str(), now_ms],
+                 VALUES (?1, ?2, ?3, ?5, NULL, 0, ?4, ?4)",
+                rusqlite::params![id, title, kind.as_str(), now_ms, notes],
             )?;
             Ok(())
         })?;
@@ -530,15 +546,38 @@ impl Database {
         title: &str,
         now_ms: i64,
     ) -> Result<Release> {
+        self.edit_release(release_id, title, None, None, now_ms)
+    }
+
+    /// A title-only edit keeps the existing kind and liner notes.
+    pub fn edit_release(
+        &mut self,
+        release_id: &str,
+        title: &str,
+        kind: Option<ReleaseKind>,
+        notes: Option<&str>,
+        now_ms: i64,
+    ) -> Result<Release> {
+        if let Some(notes) = notes {
+            validate_notes(notes)?;
+        }
         validate_id(release_id)?;
         let title = validated_title(title)?;
         check_timestamp(now_ms)?;
         self.transaction(|transaction| {
             require_release(transaction, release_id)?;
             transaction.execute(
-                "UPDATE \"release\" SET title = ?1, updated_at_ms = ?2
-                 WHERE id = ?3 AND title IS NOT ?1",
-                rusqlite::params![title, now_ms, release_id],
+                "UPDATE \"release\" SET title = ?1, updated_at_ms = ?2,
+                    kind = coalesce(?4, kind), notes = coalesce(?5, notes)
+                 WHERE id = ?3 AND (title IS NOT ?1 OR kind IS NOT coalesce(?4, kind)
+                                    OR notes IS NOT coalesce(?5, notes))",
+                rusqlite::params![
+                    title,
+                    now_ms,
+                    release_id,
+                    kind.map(ReleaseKind::as_str),
+                    notes
+                ],
             )?;
             Ok(())
         })?;
@@ -671,6 +710,36 @@ impl Database {
         project_id: &str,
         now_ms: i64,
     ) -> Result<ReleaseTrack> {
+        self.append_release_track(release_id, project_id, None, now_ms)
+    }
+
+    /// The picker names a file, but membership is unique per logical song.
+    pub fn add_file_to_release(
+        &mut self,
+        release_id: &str,
+        file_id: &str,
+        now_ms: i64,
+    ) -> Result<ReleaseTrack> {
+        validate_id(file_id)?;
+        let project_id: String = self
+            .connection
+            .query_row(
+                "SELECT project_id FROM project_file WHERE id = ?1",
+                [file_id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .ok_or(StorageError::NotFound)?;
+        self.append_release_track(release_id, &project_id, Some(file_id), now_ms)
+    }
+
+    fn append_release_track(
+        &mut self,
+        release_id: &str,
+        project_id: &str,
+        selected_file: Option<&str>,
+        now_ms: i64,
+    ) -> Result<ReleaseTrack> {
         validate_id(release_id)?;
         validate_id(project_id)?;
         check_timestamp(now_ms)?;
@@ -723,6 +792,7 @@ impl Database {
                     (release_track_id, project_file_id, is_selected, created_at_ms)
                  SELECT ?1, pf.id,
                     CASE
+                        WHEN ?4 IS NOT NULL THEN pf.id = ?4
                         WHEN pvs.current_project_file_id = pf.id THEN 1
                         WHEN pvs.current_project_file_id IS NULL
                             AND (SELECT count(*) FROM project_file AS only_file
@@ -734,7 +804,7 @@ impl Database {
                  FROM project_file AS pf
                  LEFT JOIN project_version_selection AS pvs ON pvs.project_id = pf.project_id
                  WHERE pf.project_id = ?3",
-                rusqlite::params![track_id, now_ms, project_id],
+                rusqlite::params![track_id, now_ms, project_id, selected_file],
             )?;
             if version_count == 0 {
                 return Err(StorageError::InvalidSchema);
@@ -2450,6 +2520,37 @@ mod tests {
             database.list_release_tracks(&second.id).unwrap(),
             other_before
         );
+    }
+
+    #[test]
+    fn album_metadata_survives_reopen_and_invalid_edits_are_atomic() {
+        let directory = TestDirectory::new();
+        let id = {
+            let mut database = Database::open(directory.path()).unwrap();
+            let album = database
+                .create_release_with_notes("First", ReleaseKind::Album, "A\nB", 1)
+                .unwrap();
+            database
+                .edit_release(
+                    &album.id,
+                    "New title",
+                    Some(ReleaseKind::Ep),
+                    Some("𝄞\nA"),
+                    2,
+                )
+                .unwrap();
+            assert!(
+                database
+                    .edit_release(&album.id, "Lost", None, Some(&"𝄞".repeat(10_001)), 3)
+                    .is_err()
+            );
+            album.id
+        };
+        let database = Database::open(directory.path()).unwrap();
+        let album = database.read_release(&id).unwrap();
+        assert_eq!(album.title, "New title");
+        assert_eq!(album.notes, "𝄞\nA");
+        assert_eq!(album.kind, ReleaseKind::Ep);
     }
 
     #[test]

@@ -1,10 +1,5 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from "react";
+import { Choice } from "./Choice";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   STARTUP_VIEWS,
   type PlatformPort,
@@ -39,7 +34,7 @@ export function StartupViewPreference({
   const [loadState, setLoadState] = useState<LoadState>({ kind: "loading" });
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const mounted = useRef(true);
-  const selectReference = useRef<HTMLSelectElement | null>(null);
+  const selectReference = useRef<HTMLButtonElement | null>(null);
   const { prepareFocus } = useFocusAfterCommit();
 
   useEffect(() => {
@@ -73,13 +68,13 @@ export function StartupViewPreference({
     };
   }, [loadAttempt, platform]);
 
-  const selectView = (event: ChangeEvent<HTMLSelectElement>) => {
+  const selectView = (choice: string) => {
     if (loadState.kind !== "ready") {
       return;
     }
     setLoadState({
       ...loadState,
-      draft: event.target.value as StartupView,
+      draft: choice as StartupView,
     });
     setSaveState("idle");
   };
@@ -156,10 +151,10 @@ export function StartupViewPreference({
         >
           <div className="preference-field">
             <label htmlFor="startup-view">open Fruitboard on</label>
-            <select
+            <Choice
               disabled={saveState === "saving"}
               id="startup-view"
-              onChange={selectView}
+              onValueChange={selectView}
               ref={selectReference}
               value={loadState.draft}
             >
@@ -168,7 +163,7 @@ export function StartupViewPreference({
                   {labels[startupView]}
                 </option>
               ))}
-            </select>
+            </Choice>
           </div>
 
           <button

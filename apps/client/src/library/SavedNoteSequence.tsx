@@ -1,3 +1,4 @@
+import { NoteRoll } from "./NoteRoll";
 import { useState } from "react";
 import { ReadingGuide } from "../app/ReadingGuide";
 import type { ProjectChannel } from "./projectDetails";
@@ -9,46 +10,6 @@ import {
 } from "./projectNoteSequences";
 
 const BATCH_SIZE = 64;
-
-function NoteRoll({
-  notes,
-  end,
-}: {
-  readonly notes: readonly SavedNoteRecord[];
-  readonly end: number;
-}) {
-  const keys = notes.map((note) => note.savedKey);
-  const high = Math.max(...keys);
-  const low = Math.min(...keys);
-  const rows = Math.max(8, high - low + 3);
-  const middle = (high + low) / 2;
-  return (
-    <div className="note-roll">
-      <svg
-        role="img"
-        aria-label={`${notes.length} saved records, keys ${low}–${high}, timeline 0–${end} ticks`}
-      >
-        {notes.map((note) => (
-          <rect
-            key={note.ordinal}
-            x={`${(note.startTick / end) * 100}%`}
-            y={`${50 + ((middle - note.savedKey - 0.4) * 100) / rows}%`}
-            width={`${(note.durationTick / end) * 100}%`}
-            height={`${80 / rows}%`}
-            rx="1.5"
-          >
-            <title>{`Key ${note.savedKey} · start ${note.startTick} · ${note.durationTick} ticks`}</title>
-          </rect>
-        ))}
-      </svg>
-      <div aria-hidden="true">
-        <span>0</span>
-        <span>{low === high ? `Key ${low}` : `Keys ${low}–${high}`}</span>
-        <span>{end} ticks</span>
-      </div>
-    </div>
-  );
-}
 
 export function SavedNoteSequence({
   patternId,
@@ -64,6 +25,8 @@ export function SavedNoteSequence({
   readonly reason?: keyof typeof NOTE_SEQUENCE_REASONS | undefined;
 }) {
   const [visible, setVisible] = useState(BATCH_SIZE);
+  const [depth, setDepth] = useState(true);
+  const [focus, inspect] = useState<SavedNoteRecord | null>(null);
   const records =
     sequence?.status === "extracted" ? sequence.records : undefined;
   const omitted =
@@ -77,6 +40,12 @@ export function SavedNoteSequence({
     if (group) group.push(note);
     else byChannel.set(note.channelIndex, [note]);
     end = Math.max(end, note.startTick + note.durationTick);
+  }
+  const current = focus && records?.includes(focus) ? focus : null;
+  function step(direction: number) {
+    if (!records || !shown) return;
+    const index = current ? records.indexOf(current) : direction > 0 ? -1 : 0;
+    inspect(records[(index + direction + shown) % shown] ?? null);
   }
   const missingReason =
     sequence?.status === "extracted" ? reason : (sequence?.reason ?? reason);
@@ -105,6 +74,79 @@ export function SavedNoteSequence({
           >
             showing {shown} of {savedCount ?? records.length} saved records.
           </p>
+          {shown > 0 && (
+            <div className="roll-console">
+              <div className="roll-switch">
+                <button
+                  className="roll-mode"
+                  type="button"
+                  aria-pressed={depth}
+                  aria-label="3D velocity"
+                  onClick={() => setDepth(!depth)}
+                >
+                  <svg
+                    viewBox="0 0 22 22"
+                    width="19"
+                    height="19"
+                    fill="none"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 6 11 2l9 4v10l-9 4-9-4ZM2 6l9 4 9-4M11 10v10" />
+                  </svg>
+                  3D velocity
+                </button>
+                <span>96 PPQ</span>
+              </div>
+              <div className="roll-readout" aria-live="polite">
+                {current ? (
+                  <>
+                    <b>#{current.ordinal + 1}</b>
+                    <span>Key {current.savedKey}</span>
+                    <span>Tick {current.startTick}</span>
+                    <span>Length {current.durationTick}</span>
+                    <span>Vel {current.storedVelocityByte}</span>
+                  </>
+                ) : (
+                  <span>Select a note to inspect its values</span>
+                )}
+              </div>
+              <div className="roll-steps">
+                <button
+                  type="button"
+                  aria-label="Previous saved note"
+                  onClick={() => step(-1)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  >
+                    <path d="m7 3-5 5 5 5M2 8h12" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next saved note"
+                  onClick={() => step(1)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  >
+                    <path d="m9 3 5 5-5 5M2 8h12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
           {channels.map((channel, index) => {
             const notes = byChannel.get(index);
             if (!notes) return null;
@@ -124,8 +166,18 @@ export function SavedNoteSequence({
                 >
                   <span>CH {String(channel.position).padStart(2, "0")}</span>
                   <bdi>{label}</bdi>
+                  <small>
+                    Keys {Math.min(...notes.map((n) => n.savedKey))}–
+                    {Math.max(...notes.map((n) => n.savedKey))}
+                  </small>
                 </p>
-                <NoteRoll notes={notes} end={end} />
+                <NoteRoll
+                  notes={notes}
+                  end={end}
+                  focus={current}
+                  inspect={inspect}
+                  depth={depth}
+                />
                 {name !== null && label !== name && name.length > 0 && (
                   <p>control characters are shown as escape codes.</p>
                 )}
@@ -171,13 +223,14 @@ export function SavedNoteSequence({
                   ? "show fewer notes"
                   : `show next ${Math.min(BATCH_SIZE, records.length - shown)} notes`
               } for pattern ${patternId}`}
-              onClick={() =>
+              onClick={() => {
+                inspect(null);
                 setVisible(
                   shown === records.length
                     ? BATCH_SIZE
                     : Math.min(visible + BATCH_SIZE, records.length),
-                )
-              }
+                );
+              }}
             >
               {shown === records.length
                 ? "show fewer notes"
@@ -188,7 +241,9 @@ export function SavedNoteSequence({
             <p>
               Time runs left to right. Higher blocks mean higher keys within
               each channel. Each block spans the saved duration. Overlapping
-              notes can coincide.
+              notes can coincide. In 3D, depth shows the stored velocity byte.
+              The front edge marks the exact start. The vertical line follows
+              that tick across channels.
             </p>
             <p>
               pattern-local ticks, 96 PPQ. key and velocity are raw saved

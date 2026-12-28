@@ -1,3 +1,5 @@
+import { Choice } from "../app/Choice";
+import { customStageStyle } from "./stageColor";
 import {
   useCallback,
   useEffect,
@@ -108,7 +110,7 @@ function ConnectedBoardSettings({
   const mounted = useRef(true);
   const newStageInputReference = useRef<HTMLInputElement | null>(null);
   const renameInputReference = useRef<HTMLInputElement | null>(null);
-  const replacementSelectReference = useRef<HTMLSelectElement | null>(null);
+  const replacementSelectReference = useRef<HTMLButtonElement | null>(null);
   const deleteWarningReference = useRef<HTMLParagraphElement | null>(null);
   const renameButtonReferences = useRef(new Map<string, HTMLButtonElement>());
   const deleteButtonReferences = useRef(new Map<string, HTMLButtonElement>());
@@ -469,7 +471,12 @@ function ConnectedBoardSettings({
           const isConfirmingDelete =
             !protectedStage && confirmingDeleteId === stage.id;
           return (
-            <li className="scan-roots-item" key={stage.id}>
+            <li
+              className="scan-roots-item"
+              key={stage.id}
+              data-stage={stage.builtInKey}
+              style={customStageStyle(stage, stages)}
+            >
               <div className="scan-roots-item__copy">
                 {isRenaming ? (
                   <form
@@ -584,13 +591,11 @@ function ConnectedBoardSettings({
                       <label htmlFor={`board-stage-replacement-${stage.id}`}>
                         move projects to
                       </label>
-                      <select
+                      <Choice
                         aria-describedby={`board-stage-delete-warning-${stage.id}`}
                         disabled={busy}
                         id={`board-stage-replacement-${stage.id}`}
-                        onChange={(event) =>
-                          setReplacementId(event.target.value)
-                        }
+                        onValueChange={(choice) => setReplacementId(choice)}
                         ref={replacementSelectReference}
                         value={replacementId}
                       >
@@ -602,7 +607,7 @@ function ConnectedBoardSettings({
                               {stageLabel(candidate)}
                             </option>
                           ))}
-                      </select>
+                      </Choice>
                     </div>
                     <div className="scan-roots-item__actions">
                       <button

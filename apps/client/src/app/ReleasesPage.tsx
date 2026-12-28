@@ -1,0 +1,1115 @@
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
+import { Link, useSearchParams } from "react-router";
+import {
+  displayBoardStageLabel,
+  EMPTY_BOARD_FILTERS,
+  isProtectedBoardStage,
+  type BoardData,
+  type BoardAdapter,
+  type BoardProject,
+} from "../board/contracts";
+import { customStageStyle } from "../board/stageColor";
+import type { ExportAssociationsAdapter } from "../exports/contracts";
+import {
+  AddIcon,
+  BackChevronIcon,
+  ForwardChevronIcon,
+  MoveDownIcon,
+  MoveUpIcon,
+  OpenProjectIcon,
+  CoverIcon,
+  ArchiveIcon,
+  ReleasesIcon,
+  RejectIcon,
+  CheckIcon,
+  SearchIcon,
+} from "../icons";
+import { RecordSleeve } from "./RecordSleeve";
+import { useAlbums, kinds, type Album } from "./albumSession";
+import { readCover } from "./coverCache";
+import { Choice } from "./Choice";
+import { Sheet } from "./Sheet";
+
+type Source = {
+  project: BoardProject;
+  stage: string;
+  ready: boolean;
+  archived: boolean;
+  color: string;
+};
+type Library = Map<string, Source>;
+type Audio = ExportAssociationsAdapter | undefined;
+function sources(active: BoardData, archive: BoardData) {
+  const library: Library = new Map();
+  for (const data of [active, archive]) {
+    const stages = new Map(data.stages.map((s) => [s.id, s]));
+    for (const project of data.projects) {
+      if (library.has(project.projectFileId)) continue;
+      const stage = stages.get(project.stageId);
+      library.set(project.projectFileId, {
+        project,
+        archived: data === archive,
+        ready: data === active && !!stage && isProtectedBoardStage(stage),
+        stage: stage ? displayBoardStageLabel(stage, data.stages) : "Unknown",
+        color: stage
+          ? (customStageStyle(stage, data.stages)?.["--stage-color"] ??
+            "var(--stage-" +
+              (stage.builtInKey === "finished"
+                ? "finalized"
+                : stage.builtInKey) +
+              ")")
+          : "var(--muted)",
+      });
+    }
+  }
+  return library;
+}
+function readiness(album: Album, library: Library | undefined) {
+  if (!album.tracks.length) return "No tracks yet";
+  if (album.trackInfo) {
+    const archived = album.trackInfo.filter((t) =>
+      t.reasons.includes("Archived"),
+    ).length;
+    if (archived)
+      return archived === album.trackInfo.length
+        ? "All tracks archived"
+        : archived + " archived";
+    const blocked = album.trackInfo.filter((t) => !t.ready).length;
+    return blocked ? blocked + " unfinished" : "Ready";
+  }
+  if (!library) return "Status unavailable";
+  const rows = album.tracks.map((id) => library.get(id));
+  if (rows.some((r) => !r)) return "Project unavailable";
+  const archived = rows.filter((r) => r?.archived).length;
+  if (archived)
+    return archived === rows.length
+      ? "All tracks archived"
+      : archived + " archived";
+  const blocked = rows.filter((r) => !r?.ready).length;
+  return blocked ? blocked + " unfinished" : "Ready";
+}
+function Count({ album }: { album: Album }) {
+  return (
+    <>
+      {album.tracks.length} {album.tracks.length === 1 ? "track" : "tracks"}
+    </>
+  );
+}
+function Status({
+  album,
+  library,
+}: {
+  album: Album;
+  library: Library | undefined;
+}) {
+  const status = readiness(album, library);
+  return (
+    <span className="release-state" data-ready={status === "Ready"}>
+      {status === "Ready" && <CheckIcon />}
+      {status}
+    </span>
+  );
+}
+
+function AlbumForm({
+  existing,
+  save,
+  cancel,
+}: {
+  existing?: Album | undefined;
+  save: (album: Album) => void;
+  cancel: () => void;
+}) {
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? "");
+  const [kind, setKind] = useState(existing?.kind ?? "album");
+  const [error, setError] = useState(false);
+  const heading = existing ? "Edit album" : "New album";
+  const session = useAlbums();
+  return (
+    <Sheet label={heading} dismiss={cancel}>
+      <form
+        className="record-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!title.trim() || [...title.trim()].length > 200) {
+            setError(true);
+            return;
+          }
+          save({
+            id: crypto.randomUUID(),
+            cover: null,
+            tracks: [],
+            archived: false,
+            ...existing,
+            title: title.trim(),
+            notes,
+            kind,
+          });
+        }}
+      >
+        <h2>{heading}</h2>
+        <label>
+          Title
+          <input
+            aria-invalid={error}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setError(false);
+            }}
+            placeholder="Album title"
+          />
+        </label>
+        {error && (
+          <p role="alert">
+            {title.trim() ? "Use at most 200 characters." : "Enter a title."}
+          </p>
+        )}
+        <label>
+          Type
+          <Choice
+            aria-label="Release type"
+            value={kind}
+            onValueChange={(v) => setKind(v as Album["kind"])}
+          >
+            {Object.entries(kinds).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Choice>
+        </label>
+        <label>
+          Release notes
+          <textarea
+            rows={4}
+            maxLength={20000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </label>
+        {!session?.native && (
+          <small>Drafts and covers stay in this window until reload.</small>
+        )}
+        {session?.issue === "save" && (
+          <p role="alert">
+            Could not save the album. Your edits are still here.
+          </p>
+        )}
+        <div className="record-actions">
+          <button className="sheet-action" type="button" onClick={cancel}>
+            Cancel
+          </button>
+          <button
+            className="library-button library-button--primary"
+            type="submit"
+            disabled={session?.busy}
+          >
+            Save album
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+export function ReleasesPage({
+  adapter,
+  audio,
+}: {
+  adapter?: BoardAdapter | undefined;
+  audio?: Audio;
+}) {
+  const session = useAlbums();
+  const [params, setParams] = useSearchParams();
+  const [snapshot, setSnapshot] = useState<{
+    library: Library;
+    partial: boolean;
+  }>();
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [editor, setEditor] = useState<"new" | "edit">();
+  const last = useRef<string | null>(null);
+  const takeFocus = useCallback(() => {
+    const previous = last.current;
+    last.current = null;
+    return previous;
+  }, []);
+  const id = params.get("album");
+  const album = session?.albums.find((a) => a.id === id);
+  const archived = params.get("view") === "archive";
+  const search = params.get("q") ?? "";
+  const grid = params.get("layout") === "grid";
+  const refresh = session?.refresh;
+  const loadedOnEntry = useRef(!session?.loading);
+  useEffect(() => {
+    // Stage changes made on the Board can change native track readiness.
+    if (loadedOnEntry.current) refresh?.();
+  }, [refresh]);
+  useEffect(() => {
+    if (!adapter) return;
+    let live = true;
+    void Promise.all([
+      adapter.getBoard(),
+      adapter.getBoard({ ...EMPTY_BOARD_FILTERS, archiveScope: "archived" }),
+    ]).then(
+      ([current, archive]) => {
+        if (live) {
+          setSnapshot({
+            library: sources(current, archive),
+            partial: current.truncated || archive.truncated,
+          });
+          setFailed(false);
+        }
+      },
+      () => {
+        if (live) setFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [adapter, retry]);
+  useLayoutEffect(() => {
+    if (id) last.current = id;
+  }, [id]);
+  function change(values: Record<string, string | null>, replace = true) {
+    const next = new URLSearchParams(params);
+    for (const [key, v] of Object.entries(values)) {
+      if (!v) next.delete(key);
+      else next.set(key, v);
+    }
+    setParams(next, { replace, preventScrollReset: true });
+  }
+  if (!session || !adapter)
+    return (
+      <section className="records-empty">
+        <h2>release organization is not available yet</h2>
+        <Link to="/library">open library</Link>
+      </section>
+    );
+  if (session.loading) return <p role="status">Loading albums…</p>;
+  const all = session.albums.filter((a) => a.archived === archived);
+  const filtered = all.filter((a) =>
+    a.title.toLowerCase().includes(search.toLowerCase().trim()),
+  );
+  const library = failed ? undefined : snapshot?.library;
+  return (
+    <section className="record-library" aria-label="Album library">
+      {session.issue && !editor && (
+        <p role="alert">
+          {session.issue === "load"
+            ? "Could not load albums."
+            : "Album changes could not be confirmed."}{" "}
+          <button onClick={session.refresh}>Reload albums</button>
+        </p>
+      )}
+      {failed && (
+        <p role="alert">
+          Project status unavailable.{" "}
+          <button onClick={() => setRetry((r) => r + 1)}>Try again</button>
+        </p>
+      )}
+      {snapshot?.partial && (
+        <p>
+          Only listed projects are available. Unlisted tracks keep their place.
+        </p>
+      )}
+      {id ? (
+        <>
+          <button
+            className="record-back"
+            onClick={() => change({ album: null })}
+          >
+            <BackChevronIcon />
+            All albums
+          </button>
+          {album ? (
+            <AlbumDetail
+              key={album.id}
+              album={album}
+              library={library}
+              audio={audio}
+              edit={() => setEditor("edit")}
+              archive={() => {
+                session.update(album.id, { archived: !album.archived }, () =>
+                  change({
+                    album: null,
+                    view: album.archived ? null : "archive",
+                    q: null,
+                  }),
+                );
+              }}
+            />
+          ) : (
+            <h2>Album unavailable in this session</h2>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="record-toolbar">
+            <div className="record-switch">
+              {["Active", "Archived"].map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={archived === !!i}
+                  onClick={() =>
+                    change({ view: i ? "archive" : null, q: null })
+                  }
+                >
+                  {label}{" "}
+                  <small>
+                    {session.albums.filter((a) => a.archived === !!i).length}
+                  </small>
+                </button>
+              ))}
+            </div>
+            <label className="record-search">
+              <SearchIcon />
+              <input
+                type="search"
+                value={search}
+                placeholder="Search albums"
+                aria-label="Search albums"
+                onChange={(e) => change({ q: e.target.value })}
+              />
+            </label>
+            <button
+              className="library-button library-button--primary"
+              onClick={() => setEditor("new")}
+            >
+              <AddIcon />
+              New album
+            </button>
+          </div>
+          {filtered.length ? (
+            <Sleeves
+              key={archived + "-" + search}
+              albums={filtered}
+              library={library}
+              grid={grid}
+              flip={() => change({ layout: grid ? null : "grid" })}
+              focus={takeFocus}
+              open={(v) => change({ album: v }, false)}
+            />
+          ) : (
+            <div className="records-empty">
+              <ReleasesIcon />
+              <h2>
+                {search
+                  ? "No albums match"
+                  : archived
+                    ? "No archived albums"
+                    : "Your first album"}
+              </h2>
+              {search ? (
+                <button onClick={() => change({ q: null })}>
+                  Clear search
+                </button>
+              ) : (
+                !archived && (
+                  <>
+                    <p>
+                      Give your release a title, then choose the projects to
+                      include.
+                    </p>
+                    <button onClick={() => setEditor("new")}>
+                      Create album
+                    </button>
+                  </>
+                )
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {!session.native && (
+        <p className="draft-warning">
+          Session preview · Albums and covers are cleared on reload.
+        </p>
+      )}
+      {editor && (
+        <AlbumForm
+          existing={editor === "edit" ? album : undefined}
+          cancel={() => setEditor(undefined)}
+          save={(a) => {
+            if (editor === "edit")
+              session.update(a.id, a, () => setEditor(undefined));
+            else {
+              session.add(a, (saved) => {
+                change({ album: saved.id, view: null, q: null }, false);
+                setEditor(undefined);
+              });
+            }
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+// Own horizontal swipes so momentum at an end stop cannot swallow the next
+// tap. The browser still handles vertical scrolling, pinch zoom and wheels.
+function useSleeveDrag(
+  rail: React.RefObject<HTMLDivElement | null>,
+  grid: boolean,
+) {
+  const drag = useRef<{
+    pointer: number;
+    x: number;
+    y: number;
+    left: number;
+    active: boolean;
+  } | null>(null);
+  const suppressClick = useRef(false);
+
+  useEffect(() => {
+    const el = rail.current;
+    if (!el || grid) return;
+    // Cancel the browser's fling only once this rail owns the gesture.
+    // React's delegated touchmove listener is passive.
+    function preventFling(event: TouchEvent) {
+      if (
+        event.cancelable &&
+        event.touches.length === 1 &&
+        drag.current?.active
+      )
+        event.preventDefault();
+    }
+    el.addEventListener("touchmove", preventFling, { passive: false });
+    return () => el.removeEventListener("touchmove", preventFling);
+  }, [rail, grid]);
+
+  function finish(event: React.PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    const el = event.currentTarget;
+    if (!start || start.pointer !== event.pointerId) return;
+    drag.current = null;
+    if (!start.active) return;
+    const first = el.children[0],
+      second = el.children[1];
+    const distance = el.scrollLeft - start.left;
+    delete el.dataset["dragging"];
+    if (!first || !second) return;
+    const step =
+      second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+    if (step <= 0) return;
+    const offset =
+      Math.abs(distance) > Math.min(48, step / 4)
+        ? Math.sign(distance) *
+          Math.max(1, Math.round(Math.abs(distance) / step))
+        : 0;
+    el.scrollTo({ left: (Math.round(start.left / step) + offset) * step });
+  }
+
+  return {
+    onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+      if (!event.isPrimary || event.button !== 0) return;
+      suppressClick.current = false;
+      const el = event.currentTarget;
+      if (grid || el.scrollWidth <= el.clientWidth || event.target === el)
+        return;
+      drag.current = {
+        pointer: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        left: el.scrollLeft,
+        active: false,
+      };
+    },
+    onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+      const start = drag.current;
+      if (!start || start.pointer !== event.pointerId) return;
+      if (event.pointerType === "mouse" && event.buttons === 0) {
+        finish(event);
+        return;
+      }
+      const dx = event.clientX - start.x;
+      const el = event.currentTarget;
+      if (!start.active) {
+        if (Math.abs(dx) < 8) return;
+        if (Math.abs(event.clientY - start.y) > Math.abs(dx)) {
+          drag.current = null;
+          return;
+        }
+        start.active = true;
+        suppressClick.current = true;
+        el.setPointerCapture(event.pointerId);
+        el.dataset["dragging"] = "true";
+      }
+      el.scrollLeft = start.left - dx;
+    },
+    onPointerUp: finish,
+    onPointerCancel: finish,
+    onLostPointerCapture(event: React.PointerEvent<HTMLDivElement>) {
+      if (event.target === event.currentTarget) finish(event);
+    },
+    onClickCapture(event: React.MouseEvent<HTMLDivElement>) {
+      if (suppressClick.current && event.detail > 0) event.stopPropagation();
+    },
+  };
+}
+
+function Sleeves({
+  albums,
+  library,
+  grid,
+  flip,
+  open,
+  focus,
+}: {
+  albums: Album[];
+  library: Library | undefined;
+  grid: boolean;
+  flip: () => void;
+  open: (v: string) => void;
+  focus: () => string | null;
+}) {
+  const rail = useRef<HTMLDivElement>(null);
+  const dragHandlers = useSleeveDrag(rail, grid);
+  const [range, setRange] = useState({ first: 0, last: 0 });
+  function measure() {
+    const el = rail.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const visible = Array.from(el.children).flatMap((c, i) => {
+      const r = c.getBoundingClientRect();
+      return r.left >= rect.left - 2 && r.right <= rect.right + 2 ? [i] : [];
+    });
+    if (visible.length)
+      setRange({ first: visible[0]!, last: visible[visible.length - 1]! });
+  }
+  useLayoutEffect(() => {
+    const el = rail.current!;
+    const previous = focus();
+    const index = Array.from(el.children).findIndex(
+      (child) => child.getAttribute("data-album") === previous,
+    );
+    if (index >= 0) {
+      const button = el.children[index] as HTMLButtonElement;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [grid, focus]);
+  function slide(delta: number) {
+    const el = rail.current!;
+    const index = delta > 0 ? range.last + 1 : range.first - 1;
+    el.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  return (
+    <div className="shelf">
+      <div className="record-actions">
+        <h2>Collection</h2>
+        <button onClick={flip} className="layout-choice">
+          {grid ? "Carousel" : "Grid"}
+        </button>
+        {!grid && (
+          <>
+            <small>
+              {range.first + 1}–{range.last + 1} / {albums.length}
+            </small>
+            <button
+              aria-label="Previous album"
+              disabled={!range.first}
+              onClick={() => slide(-1)}
+            >
+              <BackChevronIcon />
+            </button>
+            <button
+              aria-label="Next album"
+              disabled={range.last === albums.length - 1}
+              onClick={() => slide(1)}
+            >
+              <ForwardChevronIcon />
+            </button>
+          </>
+        )}
+      </div>
+      <div
+        className={grid ? "album-rail album-grid" : "album-rail"}
+        ref={rail}
+        {...dragHandlers}
+        onScroll={measure}
+        onKeyDown={(e) => {
+          const el = rail.current!;
+          const index = Array.from(el.children).indexOf(e.target as Element);
+          const next =
+            e.key === "ArrowRight"
+              ? index + 1
+              : e.key === "ArrowLeft"
+                ? index - 1
+                : e.key === "Home"
+                  ? 0
+                  : e.key === "End"
+                    ? albums.length - 1
+                    : null;
+          if (next === null) return;
+          e.preventDefault();
+          (el.children[next] as HTMLElement | undefined)?.focus();
+        }}
+      >
+        {albums.map((a) => (
+          <button
+            className="album-card"
+            data-album={a.id}
+            key={a.id}
+            onClick={() => open(a.id)}
+          >
+            <span className="album-square">
+              <RecordSleeve album={a} />
+            </span>
+            <strong>
+              <bdi>{a.title}</bdi>
+            </strong>
+            <span className="album-caption">
+              <span>
+                {kinds[a.kind]} · <Count album={a} />
+              </span>
+              <Status album={a} library={library} />
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CoverPicker({ album }: { album: Album }) {
+  const { update, busy, native } = useAlbums()!;
+  const file = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<"loading" | "error" | "confirm">();
+  const cover = album.cover;
+  return (
+    <div className="cover-picker">
+      <div className="record-actions">
+        <input
+          ref={file}
+          type="file"
+          hidden
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Album cover"
+          onChange={(e) => {
+            const selected = e.target.files?.[0];
+            e.target.value = "";
+            if (!selected) return;
+            setStatus("loading");
+            void readCover(selected).then(
+              (next) => {
+                update(album.id, { cover: next });
+                setStatus(undefined);
+              },
+              () => setStatus("error"),
+            );
+          }}
+        />
+        <button
+          disabled={busy || status === "loading"}
+          onClick={() => file.current?.click()}
+        >
+          <CoverIcon />
+          {status === "loading"
+            ? "Reading…"
+            : cover
+              ? "Replace cover"
+              : "Add cover"}
+        </button>
+        {cover &&
+          (status === "confirm" ? (
+            <>
+              <p>
+                Remove this cover from this album? The original file and other
+                albums will stay unchanged.
+              </p>
+              <button
+                onClick={() => {
+                  update(album.id, { cover: null });
+                  setStatus(undefined);
+                }}
+              >
+                Confirm removal
+              </button>
+              <button onClick={() => setStatus(undefined)}>Cancel</button>
+            </>
+          ) : (
+            <button
+              disabled={busy || status === "loading"}
+              onClick={() => setStatus("confirm")}
+            >
+              Remove cover
+            </button>
+          ))}
+      </div>
+      {status === "error" && (
+        <p role="alert">
+          Cannot read this cover. Choose a JPG, PNG or WebP up to 25 MB, 36
+          megapixels and 12,000 px per side.
+        </p>
+      )}
+      {cover && "url" in cover && (
+        <p>
+          <bdi>{cover.name}</bdi> · {cover.width} × {cover.height}
+          {native && " · Stored on this device. Keep your original for backup."}
+        </p>
+      )}
+      {(!cover || "url" in cover) && (
+        <p>Recommended for release · 3000 × 3000 px JPEG, sRGB, under 10 MB.</p>
+      )}
+    </div>
+  );
+}
+function AudioStatus({ audio, id }: { audio: Audio; id: string }) {
+  const [label, setLabel] = useState(audio ? "Checking" : "Unknown");
+  useEffect(() => {
+    if (!audio) return;
+    let live = true;
+    void audio.listProjectAssociations(id, null).then(
+      (page) => {
+        if (live)
+          setLabel(
+            page.items.some(
+              (x) =>
+                x.projectFileId === id &&
+                x.state === "confirmed" &&
+                x.playbackGate === "confirmed_current",
+            )
+              ? "Confirmed"
+              : page.hasMore
+                ? "Unknown"
+                : "None confirmed",
+          );
+      },
+      () => {
+        if (live) setLabel("Unknown");
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [audio, id]);
+  return <>{label}</>;
+}
+function AlbumDetail({
+  album,
+  library,
+  audio,
+  edit,
+  archive,
+}: {
+  album: Album;
+  library: Library | undefined;
+  audio: Audio;
+  edit: () => void;
+  archive: () => void;
+}) {
+  const { update, songs, busy } = useAlbums()!;
+  const [adding, setAdding] = useState(false);
+  const [message, announce] = useState("");
+  const list = useRef<HTMLOListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const { tracks } = album;
+  const locked = album.archived;
+  function place(index: number, delta: number) {
+    const next = tracks.slice();
+    const [id] = next.splice(index, 1);
+    const end = index + delta;
+    if (delta) next.splice(end, 0, id!);
+    const name = library?.get(id!)?.project.fileName ?? "Track";
+    update(album.id, { tracks: next }, () => {
+      announce(
+        delta
+          ? name + " moved to position " + (end + 1) + " of " + tracks.length
+          : name + " removed from this album",
+      );
+      requestAnimationFrame(() => {
+        const row = list.current?.children[Math.min(end, next.length - 1)] as
+          HTMLElement | undefined;
+        (row ?? addButton.current)?.focus();
+      });
+    });
+  }
+  return (
+    <article className="release-detail">
+      <div className="release-head">
+        <div className="release-art">
+          <RecordSleeve album={album} />
+        </div>
+        <div className="release-data">
+          <div className="album-caption">
+            <span>
+              {locked ? "Archived · " : ""}
+              {kinds[album.kind]} · <Count album={album} />
+            </span>
+            <Status album={album} library={library} />
+          </div>
+          <h2>
+            <bdi>{album.title}</bdi>
+          </h2>
+          {album.notes && <p className="release-notes">{album.notes}</p>}
+          <div className="record-actions">
+            {!locked && (
+              <button disabled={busy} onClick={edit}>
+                Edit album
+              </button>
+            )}
+            <button disabled={busy} onClick={archive}>
+              <ArchiveIcon />
+              {locked ? "Restore album" : "Archive album"}
+            </button>
+          </div>
+          {!locked && <CoverPicker album={album} />}
+        </div>
+      </div>
+      <div className="track-head">
+        <div>
+          <h3>Tracklist</h3>
+          <p>
+            Every track must be Finalized.{" "}
+            {album.requiresAudio
+              ? "Each track needs an audio export."
+              : "Audio is optional."}
+          </p>
+        </div>
+        {!locked && (
+          <button
+            ref={addButton}
+            className="library-button library-button--primary"
+            disabled={!library || busy}
+            onClick={() => setAdding(true)}
+          >
+            <AddIcon />
+            Add tracks
+          </button>
+        )}
+      </div>
+      <p role="status" className="library-visually-hidden">
+        {message}
+      </p>
+      {!tracks.length ? (
+        <p className="records-empty">
+          {locked
+            ? "No tracks in this archived album."
+            : "No tracks yet. Add a project to start the sequence."}
+        </p>
+      ) : (
+        <>
+          <div className="track-labels" aria-hidden="true">
+            <span>No.</span>
+            <span>Song</span>
+            <span>Album version</span>
+            <span>Stage</span>
+            <span>Audio</span>
+            <span>Readiness</span>
+            <span />
+          </div>
+          <ol className="tracklist" ref={list}>
+            {tracks.map((id, index) => {
+              const item = library?.get(id);
+              const song = songs.get(id);
+              const name =
+                song?.title ??
+                item?.project.fileName.replace(/\.flp$/i, "") ??
+                "Unavailable project";
+              const info = album.trackInfo?.[index];
+              const version = song?.versions.find((v) => v.id === id);
+              const path =
+                "/project/" +
+                encodeURIComponent(id) +
+                (item
+                  ? "?location=" + encodeURIComponent(item.project.locationId)
+                  : "");
+              return (
+                <li key={id} tabIndex={-1}>
+                  <span className="track-index">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <Link
+                    className="song"
+                    to={path}
+                    title={"Open project " + name}
+                  >
+                    <bdi>{name}</bdi>
+                    <OpenProjectIcon />
+                  </Link>
+                  <span data-heading="Album version">
+                    <bdi>
+                      {info?.selected === null
+                        ? "No version selected"
+                        : ((info ? item?.project.fileName : undefined) ??
+                          version?.name ??
+                          item?.project.fileName ??
+                          "Unknown")}
+                    </bdi>
+                    {(song || item) && (
+                      <small>
+                        {song?.versions.length ?? 1}{" "}
+                        {song && song.versions.length > 1
+                          ? "versions"
+                          : "version"}
+                      </small>
+                    )}
+                  </span>
+                  <span
+                    data-heading="Stage"
+                    className="track-stage"
+                    style={{ color: item?.color }}
+                  >
+                    {item?.stage ?? "Unknown"}
+                  </span>
+                  <span data-heading="Audio">
+                    {info ? info.audio : <AudioStatus audio={audio} id={id} />}
+                  </span>
+                  <span
+                    data-heading="Readiness"
+                    data-ready={info?.ready ?? item?.ready}
+                  >
+                    {info
+                      ? info.ready
+                        ? "Ready"
+                        : info.reasons.join(" · ")
+                      : !item
+                        ? "Unavailable"
+                        : item.archived
+                          ? "Archived"
+                          : item.ready
+                            ? "Ready"
+                            : "Needs Finalized"}
+                  </span>
+                  {!locked && (
+                    <div className="record-actions">
+                      <button
+                        aria-label={"Move " + name + " up"}
+                        title="Move up"
+                        disabled={busy || index === 0}
+                        onClick={() => place(index, -1)}
+                      >
+                        <MoveUpIcon />
+                      </button>
+                      <button
+                        aria-label={"Move " + name + " down"}
+                        title="Move down"
+                        disabled={busy || index === tracks.length - 1}
+                        onClick={() => place(index, 1)}
+                      >
+                        <MoveDownIcon />
+                      </button>
+                      <button
+                        aria-label={"Remove " + name + " from album"}
+                        title="Remove from album only"
+                        disabled={busy}
+                        onClick={() => place(index, 0)}
+                      >
+                        <RejectIcon />
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      {adding && library && (
+        <TrackPicker
+          album={album}
+          library={library}
+          dismiss={() => setAdding(false)}
+          added={(name) => announce(name + " added to album")}
+        />
+      )}
+    </article>
+  );
+}
+function TrackPicker({
+  album,
+  library,
+  dismiss,
+  added,
+}: {
+  album: Album;
+  library: Library;
+  dismiss: () => void;
+  added: (name: string) => void;
+}) {
+  const { member, update, songs, busy, issue } = useAlbums()!;
+  const [query, setQuery] = useState("");
+  const available = [...library.values()].filter(
+    (s) =>
+      !s.archived &&
+      (
+        s.project.relativePath +
+        " " +
+        (songs.get(s.project.projectFileId)?.title ?? "")
+      )
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <Sheet label="Add tracks" dismiss={dismiss} className="track-picker">
+      <div className="track-head">
+        <h2>Add tracks</h2>
+        {issue === "save" && (
+          <p role="alert">
+            Could not add this track. Reload the album to check its current
+            tracks.
+          </p>
+        )}
+        <button className="sheet-action" onClick={dismiss}>
+          Done
+        </button>
+      </div>
+      <p>
+        Choose project files to append to <bdi>{album.title}</bdi>.
+      </p>
+      <input
+        type="search"
+        placeholder="Find a project"
+        aria-label="Find a project"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <ul>
+        {available.map(({ project, stage, color }) => {
+          const id = project.projectFileId;
+          const exists = member(album, id);
+          return (
+            <li key={id}>
+              <div>
+                <bdi>{project.fileName}</bdi>
+                <small>
+                  <bdi>
+                    {project.rootDisplayName} / {project.relativePath}
+                  </bdi>
+                </small>
+              </div>
+              <span style={{ color }}>{stage}</span>
+              <button
+                className="sheet-action"
+                aria-label={(exists ? "Added " : "Add ") + project.fileName}
+                disabled={busy || !!exists}
+                onClick={() => {
+                  update(album.id, { tracks: [...album.tracks, id] }, () =>
+                    added(project.fileName),
+                  );
+                }}
+              >
+                {exists ? "Added" : "Add"}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {!available.length && <p>No matching projects.</p>}
+    </Sheet>
+  );
+}

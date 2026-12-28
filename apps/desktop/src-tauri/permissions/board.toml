@@ -6,6 +6,56 @@ description = "Allows the local main window to read the Board workflow stages an
 commands.allow = ["get_board"]
 
 [[permission]]
+identifier = "allow-list-releases"
+description = "Allows the local main window to list releases."
+commands.allow = ["list_releases"]
+
+[[permission]]
+identifier = "allow-create-release"
+description = "Allows the local main window to create release."
+commands.allow = ["create_release"]
+
+[[permission]]
+identifier = "allow-rename-release"
+description = "Allows the local main window to rename release."
+commands.allow = ["rename_release"]
+
+[[permission]]
+identifier = "allow-archive-release"
+description = "Allows the local main window to archive release."
+commands.allow = ["archive_release"]
+
+[[permission]]
+identifier = "allow-list-release-tracks"
+description = "Allows the local main window to list release tracks."
+commands.allow = ["list_release_tracks"]
+
+[[permission]]
+identifier = "allow-add-project-to-release"
+description = "Allows the local main window to add project to release."
+commands.allow = ["add_project_to_release"]
+
+[[permission]]
+identifier = "allow-remove-release-membership"
+description = "Allows the local main window to remove release membership."
+commands.allow = ["remove_release_membership"]
+
+[[permission]]
+identifier = "allow-reorder-release-tracks"
+description = "Allows the local main window to reorder release tracks."
+commands.allow = ["reorder_release_tracks"]
+
+[[permission]]
+identifier = "allow-list-release-track-versions"
+description = "Allows the local main window to list release track versions."
+commands.allow = ["list_release_track_versions"]
+
+[[permission]]
+identifier = "allow-set-release-track-version"
+description = "Allows the local main window to set release track version."
+commands.allow = ["set_release_track_version"]
+
+[[permission]]
 identifier = "allow-set-project-archived"
 description = "Allows the local main window to archive or restore one project."
 commands.allow = ["set_project_archived"]
