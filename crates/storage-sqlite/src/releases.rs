@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_RELEASE_TRACKS: usize = 500;
+/// Owner Q7/RL-2b liner-notes bound, counted in UTF-16 code units like the
+/// client contract. Migration 037 mirrors it at the SQLite layer as a
+/// character-count CHECK (characters never exceed UTF-16 units).
+pub const MAX_RELEASE_NOTES_UTF16_UNITS: usize = 20_000;
 pub const MAX_RELEASE_PAGE_SIZE: usize = 100;
 pub const MAX_RELEASE_TRACK_AUDIO_CANDIDATES: usize = 100;
 const MAX_RELEASE_TITLE_CHARS: usize = 200;
@@ -247,7 +251,7 @@ fn validated_title(value: &str) -> Result<String> {
 }
 
 fn validate_notes(notes: &str) -> Result<()> {
-    if notes.contains('\0') || notes.encode_utf16().count() > 20_000 {
+    if notes.contains('\0') || notes.encode_utf16().count() > MAX_RELEASE_NOTES_UTF16_UNITS {
         return Err(StorageError::Conflict);
     }
     Ok(())
@@ -1371,6 +1375,7 @@ mod tests {
         BoardFilters, MAX_BOARD_ALBUM_FILTER_VALUES, MAX_BOARD_GENRE_FILTER_CHARS,
         MAX_BOARD_GENRE_FILTER_VALUES,
     };
+    use crate::migrations::MIGRATIONS;
     use crate::tests::TestDirectory;
     use rusqlite::params;
     use std::collections::{BTreeMap, BTreeSet};
@@ -2886,6 +2891,217 @@ mod tests {
         assert_eq!(album.title, "New title");
         assert_eq!(album.notes, "𝄞\nA");
         assert_eq!(album.kind, ReleaseKind::Ep);
+    }
+
+    #[test]
+    fn release_notes_bounds_hold_across_restart_restore_and_leave_project_notes_intact() {
+        let directory = TestDirectory::new();
+        // Exactly 20,000 UTF-16 units in 10,000 astral characters: the Rust
+        // bound counts UTF-16 units, so this is at (not over) the limit even
+        // though SQLite `length()` would only count 10,000 characters.
+        let exact_limit = "𝄞".repeat(10_000);
+        assert_eq!(exact_limit.encode_utf16().count(), 20_000);
+        let over_utf16 = "𝄞".repeat(10_001);
+        let over_ascii = "x".repeat(20_001);
+        let multiline = "  first line  \nsecond\tline\n\ntrailing\n";
+        let (release_id, project_note_before) = {
+            let mut database = Database::open(directory.path()).unwrap();
+            insert_project_file(&database, "noted-project", 10);
+            database
+                .set_project_note(
+                    "noted-project",
+                    "Project heading",
+                    "Project body\nkept",
+                    0,
+                    50,
+                )
+                .unwrap();
+            let project_note_before = database.get_project_note("noted-project").unwrap();
+
+            // Empty by default; multiline text is stored verbatim, untrimmed.
+            let album = database
+                .create_release("Notes album", ReleaseKind::Album, 100)
+                .unwrap();
+            assert_eq!(album.notes, "");
+            let album = database
+                .edit_release(&album.id, "Notes album", None, Some(multiline), 101)
+                .unwrap();
+            assert_eq!(album.notes, multiline);
+
+            // Over-limit and NUL-containing writes fail atomically: title,
+            // kind, and the stored notes all stay as they were.
+            for rejected in [&over_utf16, &over_ascii, &"a\0b".to_owned()] {
+                assert_eq!(
+                    database.edit_release(
+                        &album.id,
+                        "Lost title",
+                        Some(ReleaseKind::Ep),
+                        Some(rejected),
+                        102,
+                    ),
+                    Err(StorageError::Conflict)
+                );
+                let kept = database.read_release(&album.id).unwrap();
+                assert_eq!(kept.title, "Notes album");
+                assert_eq!(kept.kind, ReleaseKind::Album);
+                assert_eq!(kept.notes, multiline);
+            }
+
+            // The SQLite layer enforces its own character bound underneath
+            // the Rust UTF-16 validation: a raw 20,001-character insert is
+            // rejected, while exactly 20,000 characters is accepted.
+            assert!(
+                database
+                    .connection
+                    .execute(
+                        "INSERT INTO \"release\"
+                            (id, title, kind, notes, archived_at_ms, requires_audio,
+                             created_at_ms, updated_at_ms)
+                         VALUES ('raw-over', 'Raw', 'album', ?1, NULL, 0, 1, 1)",
+                        [&over_ascii],
+                    )
+                    .is_err()
+            );
+            database
+                .connection
+                .execute(
+                    "INSERT INTO \"release\"
+                        (id, title, kind, notes, archived_at_ms, requires_audio,
+                         created_at_ms, updated_at_ms)
+                     VALUES ('raw-exact', 'Raw', 'album', ?1, NULL, 0, 1, 1)",
+                    ["x".repeat(20_000)],
+                )
+                .unwrap();
+            assert_eq!(
+                database.read_release("raw-exact").unwrap().notes.len(),
+                20_000
+            );
+            database
+                .connection
+                .execute("DELETE FROM \"release\" WHERE id = 'raw-exact'", [])
+                .unwrap();
+
+            // Exact-limit and empty edits succeed; the project note is never
+            // touched by release-note writes.
+            let album = database
+                .edit_release(&album.id, "Notes album", None, Some(&exact_limit), 103)
+                .unwrap();
+            assert_eq!(album.notes, exact_limit);
+            let album = database
+                .edit_release(&album.id, "Notes album", None, Some(""), 104)
+                .unwrap();
+            assert_eq!(album.notes, "");
+            assert_eq!(
+                database.get_project_note("noted-project").unwrap(),
+                project_note_before
+            );
+            database
+                .edit_release(&album.id, "Notes album", None, Some(multiline), 105)
+                .unwrap();
+            (album.id, project_note_before)
+        };
+
+        // Restart: notes and the project note read back exactly as saved.
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.read_release(&release_id).unwrap().notes, multiline);
+        assert_eq!(
+            database.get_project_note("noted-project").unwrap(),
+            project_note_before
+        );
+
+        // Backup/restore into a fresh location carries the same bytes.
+        let backup = database.create_backup().unwrap();
+        let recovered_directory = TestDirectory::new();
+        let recovered = Database::recover_to(&backup, recovered_directory.path()).unwrap();
+        assert_eq!(
+            recovered.read_release(&release_id).unwrap().notes,
+            multiline
+        );
+        assert_eq!(
+            recovered.get_project_note("noted-project").unwrap(),
+            project_note_before
+        );
+    }
+
+    #[test]
+    fn release_notes_bound_upgrade_preserves_releases_tracks_and_removal_stash() {
+        let directory = TestDirectory::new();
+        let (album_id, removed_id) = {
+            // Build the database at schema 36, before the notes-bound
+            // migration, with rows in every release table the rebuild of
+            // "release" must not disturb.
+            let mut database =
+                Database::open_with_migrations(directory.path(), &MIGRATIONS[..36]).unwrap();
+            assert_eq!(database.schema_version().unwrap(), 36);
+            insert_project_file(&database, "upgrade-project", 10);
+
+            let album = database
+                .create_release_with_notes(
+                    "Upgrade album",
+                    ReleaseKind::Album,
+                    "kept notes\nline 2",
+                    100,
+                )
+                .unwrap();
+            database
+                .set_release_requires_audio(&album.id, true, 101)
+                .unwrap();
+            database
+                .add_project_to_release(&album.id, "upgrade-project", 102)
+                .unwrap();
+
+            let removed = database
+                .create_release_with_notes(
+                    "Removed album",
+                    ReleaseKind::Ep,
+                    &"x".repeat(20_000),
+                    110,
+                )
+                .unwrap();
+            database
+                .add_project_to_release(&removed.id, "upgrade-project", 111)
+                .unwrap();
+            database
+                .remove_project_from_release(&removed.id, "upgrade-project", 112)
+                .unwrap();
+            database
+                .set_release_archived(&removed.id, true, 113)
+                .unwrap();
+            (album.id, removed.id)
+        };
+
+        // Opening with the full migration set applies 037 over the data.
+        let mut database = Database::open(directory.path()).unwrap();
+        assert_eq!(database.schema_version().unwrap(), 37);
+
+        let album = database.read_release(&album_id).unwrap();
+        assert_eq!(album.title, "Upgrade album");
+        assert_eq!(album.kind, ReleaseKind::Album);
+        assert_eq!(album.notes, "kept notes\nline 2");
+        assert!(album.requires_audio);
+        assert_eq!(album.archived_at_ms, None);
+        let tracks = database.list_release_tracks(&album_id).unwrap();
+        assert_eq!(tracks.tracks.len(), 1);
+        assert_eq!(tracks.tracks[0].project_id, "upgrade-project");
+
+        let removed = database.read_release(&removed_id).unwrap();
+        assert_eq!(removed.notes.len(), 20_000);
+        assert_eq!(removed.archived_at_ms, Some(113));
+        assert!(
+            database
+                .list_release_tracks(&removed_id)
+                .unwrap()
+                .tracks
+                .is_empty()
+        );
+
+        // The removal stash survived the rebuild: undo still restores the
+        // exact membership on the archived release.
+        let restored = database
+            .undo_remove_project_from_release(&removed_id, "upgrade-project", 200)
+            .unwrap();
+        assert_eq!(restored.project_id, "upgrade-project");
+        assert_eq!(restored.track_number, 1);
     }
 
     #[test]

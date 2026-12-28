@@ -210,6 +210,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "036_project_manual_genre",
         sql: include_str!("../migrations/036_project_manual_genre.sql"),
     },
+    // Numbered 037 after checking live origin/main held 001-036 and the live
+    // open PRs (#835, #836, docs-only) claimed no migration on 2026-12-28;
+    // see the header of 037_release_notes_bound.sql. It stays last
+    // positionally after 036.
+    Migration {
+        name: "037_release_notes_bound",
+        sql: include_str!("../migrations/037_release_notes_bound.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

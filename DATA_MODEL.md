@@ -261,9 +261,11 @@ appending a new track; the stash is one slot per membership and is consumed by
 a successful undo (migration 035). Each release also carries a per-release
 audio requirement, off by default, with confirmed/suggested export candidates
 read per track.
-The release notes field is distinct from project notes; its write command and
-20,000 UTF-16-unit limit are part of a later step. Cover storage remains
-separate. Genre ships in migration 036: the parser saves the FLP Genre text
+The release notes field is distinct from project notes; notes are written
+through the create/rename release commands under a 20,000 UTF-16-unit limit
+(owner Q7), mirrored by a SQLite character CHECK in migration 037, and an
+over-limit save is rejected without changing the stored notes. Cover
+storage remains separate. Genre ships in migration 036: the parser saves the FLP Genre text
 (event 206) in metadata snapshots, manual Genre choices are stored per logical
 project separately from Tags, and the effective Genre prefers a present saved
 Genre, falling back to the manual choices while the saved field is blank or
@@ -1120,8 +1122,9 @@ release allows up to 500 tracks so reorder requests and reads stay bounded.
 - synchronized artwork uses an optimized derivative by explicit policy; the
   original is not automatically uploaded
 
-**Delivered in migrations 033, 034 and 035 (backend-only release foundation,
-version preservation, archive scopes, undo removal, and per-release audio):** existing
+**Delivered in migrations 033, 034, 035 and 037 (backend-only release
+foundation, version preservation, archive scopes, undo removal,
+per-release audio, and the release-notes bound):** existing
 `project_file` rows start as one logical project each, with the same opaque ID;
 new discoveries receive the same default through a storage trigger. This
 provides the G1 membership key. `project_version_selection` stores the
@@ -1129,8 +1132,9 @@ independent current-FLP and final-export picks per project.
 `release_track_version` stores candidate files and the optional selection for
 each release membership. `release` stores title, kind, notes, archive state, the
 per-release audio requirement (default off), and timestamps. Notes are
-release-scoped and read back with the release; the notes-write command and its
-20,000 UTF-16-unit limit are a later step.
+release-scoped, written through the create/rename commands, and read back
+with the release; the 20,000 UTF-16-unit limit is enforced in Rust and
+mirrored by the migration 037 SQLite check.
 `release_track` stores stable rank keys, rejects duplicate membership, appends
 new membership after the current maximum, removes only membership rows (with a
 one-slot undo stash per membership), and reorders an exact track set atomically
