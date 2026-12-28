@@ -352,6 +352,17 @@ pub(crate) fn register_library_functions(
     })?;
     connection.create_scalar_function("fb_lower", 1, flags, |ctx| {
         Ok(ctx.get::<String>(0)?.to_lowercase())
+    })?;
+    // Normalized present saved Genre for one snapshot payload, using the
+    // same classification as the genre read (genre.rs). Confirmed-empty,
+    // unknown and malformed payloads yield NULL so only that row's file
+    // Genre is absent; manual Genre choices may still match.
+    connection.create_scalar_function("fb_genre_present", 1, flags, |ctx| {
+        Ok(ctx
+            .get::<String>(0)
+            .ok()
+            .as_deref()
+            .and_then(crate::genre::present_genre_normalized))
     })
 }
 

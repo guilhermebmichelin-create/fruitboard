@@ -1367,7 +1367,10 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::board::{BoardFilters, MAX_BOARD_ALBUM_FILTER_VALUES};
+    use crate::board::{
+        BoardFilters, MAX_BOARD_ALBUM_FILTER_VALUES, MAX_BOARD_GENRE_FILTER_CHARS,
+        MAX_BOARD_GENRE_FILTER_VALUES,
+    };
     use crate::tests::TestDirectory;
     use rusqlite::params;
     use std::collections::{BTreeMap, BTreeSet};
@@ -2002,6 +2005,338 @@ mod tests {
         assert_eq!(
             database.read_board_filtered(&BoardFilters {
                 album_mode: "xor".to_owned(),
+                ..BoardFilters::default()
+            }),
+            Err(StorageError::InvalidSchema)
+        );
+    }
+
+    fn set_saved_genre(database: &Database, file_id: &str, unique: &str, genre_json: &str) {
+        let snapshot_id = format!("snapshot-{unique}");
+        let payload = format!(r#"{{"genre":{genre_json}}}"#);
+        database
+            .connection
+            .execute(
+                "INSERT INTO metadata_snapshot
+                    (id, project_file_id, input_root_id, input_location_id,
+                     input_root_revision, input_file_revision, input_location_revision,
+                     input_byte_size, input_modified_at_ns, input_content_sha256,
+                     adapter_id, adapter_version, protocol_version,
+                     parser_schema_version, projection_version, outcome, payload_json,
+                     parsed_at_ms)
+                 VALUES (?1, ?2, 'root', 'loc', 0, 0, 0, 1, 1, ?3,
+                         'rust-flp-parser', '0.1.12', 1, 3, 1, 'partial', ?4, 1)",
+                params![snapshot_id, file_id, "a".repeat(64), payload],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "UPDATE project_file SET current_metadata_snapshot_id = ?1 WHERE id = ?2",
+                params![snapshot_id, file_id],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn board_genre_filters_use_effective_genre_and_compose_with_albums_and_tags() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Synthetic\\Projects")
+            .unwrap();
+        for id in [
+            "manual-house",
+            "file-techno",
+            "tag-only-house",
+            "second-album",
+        ] {
+            insert_project_file(&database, id, 10);
+            insert_location(&database, &root.id, id, "present");
+        }
+        let first = database
+            .create_release("First", ReleaseKind::Album, 100)
+            .unwrap();
+        let second = database
+            .create_release("Second", ReleaseKind::Album, 101)
+            .unwrap();
+        for project_id in ["manual-house", "file-techno", "second-album"] {
+            database
+                .add_project_to_release(&first.id, project_id, 102)
+                .unwrap();
+        }
+        database
+            .add_project_to_release(&second.id, "second-album", 103)
+            .unwrap();
+
+        database
+            .set_manual_genres(
+                "manual-house",
+                &["House".to_owned(), "Disco".to_owned()],
+                110,
+            )
+            .unwrap();
+        database
+            .set_manual_genres("file-techno", &["House".to_owned()], 110)
+            .unwrap();
+        database
+            .set_manual_genres("tag-only-house", &["Ambient".to_owned()], 110)
+            .unwrap();
+        database
+            .set_manual_genres("second-album", &["House".to_owned()], 110)
+            .unwrap();
+        // The saved file Genre wins over manual choices while present.
+        set_saved_genre(
+            &database,
+            "file-techno",
+            "techno",
+            r#"{"status":"extracted","value":" Techno "}"#,
+        );
+        database
+            .set_project_tags("manual-house", &["live".to_owned()])
+            .unwrap();
+        database
+            .set_project_tags("file-techno", &["live".to_owned()])
+            .unwrap();
+        database
+            .set_project_tags("tag-only-house", &["house".to_owned()])
+            .unwrap();
+
+        let board_ids = |filters: &BoardFilters| {
+            database
+                .read_board_filtered(filters)
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.project_file_id.clone())
+                .collect::<BTreeSet<_>>()
+        };
+
+        // Manual House matches; the file-Genre project does not match its
+        // underneath manual House, and the tag named "house" is a separate
+        // category that does not satisfy a Genre selection.
+        assert_eq!(
+            board_ids(&BoardFilters {
+                genres: vec!["house".to_owned()],
+                genre_mode: "and".to_owned(),
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["manual-house".to_owned(), "second-album".to_owned()])
+        );
+        assert_eq!(
+            board_ids(&BoardFilters {
+                genres: vec![" TECHNO ".to_owned()],
+                genre_mode: "and".to_owned(),
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["file-techno".to_owned()])
+        );
+        // All/any within the Genre category.
+        assert_eq!(
+            board_ids(&BoardFilters {
+                genres: vec!["house".to_owned(), "disco".to_owned()],
+                genre_mode: "and".to_owned(),
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["manual-house".to_owned()])
+        );
+        assert_eq!(
+            board_ids(&BoardFilters {
+                genres: vec!["house".to_owned(), "disco".to_owned()],
+                genre_mode: "or".to_owned(),
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["manual-house".to_owned(), "second-album".to_owned()])
+        );
+        // AND across Album, Genre and Tags categories.
+        assert_eq!(
+            board_ids(&BoardFilters {
+                albums: vec![first.id.clone()],
+                album_mode: "and".to_owned(),
+                genres: vec!["house".to_owned()],
+                genre_mode: "and".to_owned(),
+                tags: vec!["live".to_owned()],
+                tag_mode: "and".to_owned(),
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["manual-house".to_owned()])
+        );
+        // The identical name in the Tags category matches only its owner.
+        assert_eq!(
+            board_ids(&BoardFilters {
+                tags: vec!["house".to_owned()],
+                tag_mode: "and".to_owned(),
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["tag-only-house".to_owned()])
+        );
+        // Empty selections are no-ops in every category and mode.
+        let unfiltered = database
+            .read_board_filtered(&BoardFilters::default())
+            .unwrap();
+        assert_eq!(unfiltered.total_projects, 4);
+        assert_eq!(unfiltered.entries.len(), 4);
+        assert_eq!(
+            database
+                .read_board_filtered(&BoardFilters {
+                    genres: Vec::new(),
+                    genre_mode: "or".to_owned(),
+                    ..BoardFilters::default()
+                })
+                .unwrap()
+                .total_projects,
+            4
+        );
+        // A song in two albums is counted once under an OR album selection.
+        let two_albums = BoardFilters {
+            albums: vec![first.id.clone(), second.id.clone()],
+            album_mode: "or".to_owned(),
+            genres: vec!["house".to_owned()],
+            genre_mode: "and".to_owned(),
+            ..BoardFilters::default()
+        };
+        let two_albums_read = database.read_board_filtered(&two_albums).unwrap();
+        assert_eq!(two_albums_read.total_projects, 2);
+        assert_eq!(two_albums_read.entries.len(), 2);
+        // Archived albums stay excluded from the combined filter, and
+        // restoring the album re-includes its memberships.
+        let _ = board_ids;
+        database
+            .set_release_archived(&second.id, true, 104)
+            .unwrap();
+        let board_ids = |filters: &BoardFilters| {
+            database
+                .read_board_filtered(filters)
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.project_file_id.clone())
+                .collect::<BTreeSet<_>>()
+        };
+        assert_eq!(
+            board_ids(&BoardFilters {
+                albums: vec![second.id.clone()],
+                album_mode: "or".to_owned(),
+                genres: vec!["house".to_owned()],
+                ..BoardFilters::default()
+            }),
+            BTreeSet::new()
+        );
+        let _ = board_ids;
+        database
+            .set_release_archived(&second.id, false, 105)
+            .unwrap();
+        let board_ids = |filters: &BoardFilters| {
+            database
+                .read_board_filtered(filters)
+                .unwrap()
+                .entries
+                .iter()
+                .map(|entry| entry.project_file_id.clone())
+                .collect::<BTreeSet<_>>()
+        };
+        assert_eq!(
+            board_ids(&BoardFilters {
+                albums: vec![first.id.clone(), second.id.clone()],
+                album_mode: "and".to_owned(),
+                genres: vec!["house".to_owned()],
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from(["second-album".to_owned()])
+        );
+        // Board and root-scoped Library agree for the same scope and filters.
+        let library_filters = BoardFilters {
+            genres: vec!["house".to_owned()],
+            genre_mode: "or".to_owned(),
+            ..BoardFilters::default()
+        };
+        let board_set = board_ids(&library_filters);
+        let page = database
+            .browse_library(
+                &crate::LibraryQuery {
+                    scan_root_id: root.id.clone(),
+                    page_size: 100,
+                    cursor: None,
+                    snapshot: None,
+                },
+                &crate::LibraryView {
+                    filters: Some(library_filters),
+                    ..crate::LibraryView::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            page.locations
+                .iter()
+                .map(|location| location.project_file_id.clone())
+                .collect::<BTreeSet<_>>(),
+            board_set
+        );
+        // A confirmed-empty saved Genre returns to the manual choices; an
+        // unsupported analysis is unknown and also leaves them effective.
+        set_saved_genre(
+            &database,
+            "file-techno",
+            "blank",
+            r#"{"status":"extracted","value":""}"#,
+        );
+        assert!(
+            board_ids(&BoardFilters {
+                genres: vec!["techno".to_owned()],
+                ..BoardFilters::default()
+            })
+            .is_empty()
+        );
+        assert_eq!(
+            board_ids(&BoardFilters {
+                genres: vec!["house".to_owned()],
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from([
+                "file-techno".to_owned(),
+                "manual-house".to_owned(),
+                "second-album".to_owned()
+            ])
+        );
+        set_saved_genre(
+            &database,
+            "file-techno",
+            "unsupported",
+            r#"{"status":"unsupported","reason":"FIELD_NOT_IN_PROFILE"}"#,
+        );
+        assert_eq!(
+            board_ids(&BoardFilters {
+                genres: vec!["house".to_owned()],
+                ..BoardFilters::default()
+            }),
+            BTreeSet::from([
+                "file-techno".to_owned(),
+                "manual-house".to_owned(),
+                "second-album".to_owned()
+            ])
+        );
+        // Malformed or unbounded Genre selections fail closed at storage.
+        for genres in [
+            vec![String::new()],
+            vec!["  ".to_owned()],
+            vec!["bad\tgenre".to_owned()],
+            vec!["x".repeat(MAX_BOARD_GENRE_FILTER_CHARS + 1)],
+            (0..=MAX_BOARD_GENRE_FILTER_VALUES)
+                .map(|index| format!("genre-{index}"))
+                .collect(),
+        ] {
+            assert_eq!(
+                database.read_board_filtered(&BoardFilters {
+                    genres,
+                    genre_mode: "or".to_owned(),
+                    ..BoardFilters::default()
+                }),
+                Err(StorageError::InvalidSchema)
+            );
+        }
+        assert_eq!(
+            database.read_board_filtered(&BoardFilters {
+                genre_mode: "xor".to_owned(),
                 ..BoardFilters::default()
             }),
             Err(StorageError::InvalidSchema)

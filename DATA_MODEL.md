@@ -267,8 +267,15 @@ separate. Genre ships in migration 036: the parser saves the FLP Genre text
 (event 206) in metadata snapshots, manual Genre choices are stored per logical
 project separately from Tags, and the effective Genre prefers a present saved
 Genre, falling back to the manual choices while the saved field is blank or
-unknown. Board and Library genre display and filter matching remain a later
-step.
+unknown. Board and Library filtering matches that effective Genre: the
+current version's saved Genre wins while present, and manual choices match
+while the saved field is blank or analysis is unknown. Album, Genre and Tags
+selections resolve separately inside the Board lane and Library page queries
+before their limits — AND across categories, all/any within each category
+(default all), empty selections are no-ops, and archived albums never match —
+so filtered totals and pages stay exact beyond the per-lane card limit and
+both reads agree for the same scope. Genre display on Board and Library cards
+remains a later step.
 
 Branching an unedited discovered file from a release track copies the current
 version's Board state, notes and note revisions, tasks, tags, journal entries,
