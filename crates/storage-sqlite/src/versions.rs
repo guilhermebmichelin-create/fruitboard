@@ -693,6 +693,59 @@ mod tests {
     }
 
     #[test]
+    fn project_version_picks_survive_database_reopen() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        insert_project_file(&database, "persistent-file");
+        database
+            .connection
+            .execute(
+                "INSERT INTO exported_audio
+                    (id, display_filename, format, byte_size, modified_at_ns,
+                     created_at_ms, updated_at_ms)
+                 VALUES ('persistent-audio', 'persistent.wav', 'wav', 1, 1, 1, 1)",
+                [],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "INSERT INTO export_association
+                    (id, project_file_id, exported_audio_id, state, score,
+                     algorithm_version, evidence_json, created_at_ms, updated_at_ms)
+                 VALUES ('persistent-association', 'persistent-file', 'persistent-audio',
+                         'suggested', 50, 'test', '{}', 1, 1)",
+                [],
+            )
+            .unwrap();
+
+        let saved = database
+            .set_project_version_picks(
+                "persistent-file",
+                Some("persistent-file"),
+                Some("persistent-association"),
+                42,
+            )
+            .unwrap();
+        assert_eq!(saved.updated_at_ms, Some(42));
+        drop(database);
+
+        let reopened = Database::open(directory.path()).unwrap();
+        let loaded = reopened
+            .get_project_version_picks("persistent-file")
+            .unwrap();
+        assert_eq!(
+            loaded.current_project_file_id.as_deref(),
+            Some("persistent-file")
+        );
+        assert_eq!(
+            loaded.final_export_association_id.as_deref(),
+            Some("persistent-association")
+        );
+        assert_eq!(loaded.updated_at_ms, Some(42));
+    }
+
+    #[test]
     fn project_picks_and_album_versions_are_independent_and_branch_state_is_copied() {
         let directory = TestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();

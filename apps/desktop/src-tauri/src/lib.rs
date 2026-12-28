@@ -51,10 +51,10 @@ use foundation::releases::{
     ProjectReleaseListResponse, ReleaseDeletedResponse, ReleaseListResponse,
     ReleaseMembershipRemovedResponse, ReleaseService, handle_add_project_to_release,
     handle_archive_release, handle_branch_release_version, handle_create_release,
-    handle_delete_release, handle_list_project_releases, handle_list_release_track_versions,
-    handle_list_release_tracks, handle_list_releases, handle_remove_release_membership,
-    handle_rename_release, handle_reorder_release_tracks, handle_set_project_version_picks,
-    handle_set_release_track_version,
+    handle_delete_release, handle_get_project_version_picks, handle_list_project_releases,
+    handle_list_release_track_versions, handle_list_release_tracks, handle_list_releases,
+    handle_remove_release_membership, handle_rename_release, handle_reorder_release_tracks,
+    handle_set_project_version_picks, handle_set_release_track_version,
 };
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
@@ -1315,6 +1315,14 @@ fn list_project_releases(
 }
 
 #[tauri::command]
+fn get_project_version_picks(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<fruitboard_storage::ProjectVersionPicks> {
+    handle_get_project_version_picks(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
 fn set_project_version_picks(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1785,6 +1793,7 @@ pub fn run() -> tauri::Result<()> {
             reorder_release_tracks,
             list_release_tracks,
             list_project_releases,
+            get_project_version_picks,
             set_project_version_picks,
             set_release_track_version,
             branch_release_version,

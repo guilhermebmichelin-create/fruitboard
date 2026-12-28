@@ -124,11 +124,36 @@ struct ListProjectReleasesRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GetProjectVersionPicksRequest {
+    schema_version: u64,
+    project_id: String,
+}
+
+// Keep this as a required enum field so serde rejects omitted replacement
+// fields; an explicit JSON null still means that the pick is cleared.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RequiredNullableString {
+    Value(String),
+    Clear(()),
+}
+
+impl RequiredNullableString {
+    fn as_deref(&self) -> Option<&str> {
+        match self {
+            Self::Value(value) => Some(value),
+            Self::Clear(()) => None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SetProjectVersionPicksRequest {
     schema_version: u64,
     project_id: String,
-    current_project_file_id: Option<String>,
-    final_export_association_id: Option<String>,
+    current_project_file_id: RequiredNullableString,
+    final_export_association_id: RequiredNullableString,
 }
 
 #[derive(Deserialize)]
@@ -351,6 +376,15 @@ impl ReleaseService {
                 final_export_association_id,
                 now_ms,
             )
+            .map_err(map_release_error)
+    }
+
+    fn project_version_picks(&self, project_id: &str) -> Result<ProjectVersionPicks, AppError> {
+        validate_id(project_id)?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .get_project_version_picks(project_id)
             .map_err(map_release_error)
     }
 
@@ -622,6 +656,20 @@ pub(crate) fn handle_list_project_releases(
             request.page_size.unwrap_or(DEFAULT_RELEASE_PAGE_SIZE),
             request.cursor.as_deref(),
         )
+    })
+}
+
+pub(crate) fn handle_get_project_version_picks(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectVersionPicks> {
+    commands.execute("get_project_version_picks", move || {
+        let request: GetProjectVersionPicksRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.project_version_picks(&request.project_id)
     })
 }
 
@@ -1110,6 +1158,85 @@ mod tests {
         assert_eq!(
             other_album["data"]["tracks"][0]["selectedProjectFileId"],
             project_id
+        );
+    }
+
+    #[test]
+    fn native_project_version_picks_read_after_reopen_and_reject_omitted_replacement_fields() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let project_id = seed_project(&releases);
+        let selected = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "currentProjectFileId": project_id.clone(),
+                "finalExportAssociationId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(selected["status"], "ok");
+        drop(releases);
+
+        let reopened = service(&directory);
+        let read = serde_json::to_value(handle_get_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(read["status"], "ok");
+        assert_eq!(read["data"]["currentProjectFileId"], project_id);
+        assert_eq!(
+            read["data"]["finalExportAssociationId"],
+            serde_json::Value::Null
+        );
+
+        let missing_final_pick = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "currentProjectFileId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(missing_final_pick["error"]["code"], "invalid_request");
+
+        let missing_current_pick = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "finalExportAssociationId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(missing_current_pick["error"]["code"], "invalid_request");
+
+        let after_rejected_updates = serde_json::to_value(handle_get_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(
+            after_rejected_updates["data"]["currentProjectFileId"],
+            project_id
+        );
+        assert_eq!(
+            after_rejected_updates["data"]["finalExportAssociationId"],
+            serde_json::Value::Null
         );
     }
 
