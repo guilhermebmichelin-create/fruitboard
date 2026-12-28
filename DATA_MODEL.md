@@ -148,6 +148,7 @@ ledger version 27, so 028 follows 027 as ledger version 28 with no SQL change.
 | `release`                     | Stable ID, title, kind (`album`/`ep`/`soundtrack`/`collection`), release-scoped notes, nullable archive stamp, per-release `requires_audio` opt-in (default off), creation/update stamps                                                                                                                                                                                         | Device-local release organization                                                |
 | `release_track`               | Ordered `(release_id, project_id)` membership, stable rank, automatic one-based track number, creation/update stamps; one live membership per release/project and unique rank per release                                                                                                                                                                                        | Device-local ordered release membership                                          |
 | `release_track_removal`       | One-slot removal stash per (`release_id`, `project_id`): original track ID, rank, stamps, removal stamp, plus snapshotted album-version rows; consumed by undo-removal                                                                                                                                                                                                           | Device-local undo state (not synced)                                             |
+| `project_manual_genre`        | Per-logical-project manual Genre choices: display name and unique normalized name (1..=80 chars, max 8 per project), creation stamp; effective Genre prefers the current file's saved FLP Genre while present (migration 036)                                                                                                                                                    | Device-local manual genre allocation (separate from Tags)                        |
 | `tag`                         | File-level tag ID, first-seen display name, unique normalized name                                                                                                                                                                                                                                                                                                               | Device-local manual label                                                        |
 | `project_file_tag`            | File-to-tag join with cascade deletes and orphan-tag cleanup by the writer                                                                                                                                                                                                                                                                                                       | Device-local manual join                                                         |
 | `activity_event`              | One immutable row per semantic event for a `project_file`, closed event type, wall-clock stamp, actor, concise versioned payload, optional source entity, dedupe key for repeatable scanner emissions; cascades with the file                                                                                                                                                    | Device-local user history (sync classification deferred to Phase 12)             |
@@ -200,8 +201,8 @@ archive and restore invalidate older pages even when the committed scan
 snapshot stays the same. Retrying a committed operation preserves its
 timestamp and the current revision.
 
-A future album track view will reflect the project's archive status.
-Album archive is a separate operation and will never cascade to projects.
+Album track reads reflect the project's archive status. Album archive is a
+separate operation and never cascades to projects.
 See [BW-1a, BW-1b and BW-2](docs/review/owner-decisions-20261216.md)
 and [P8-D6](docs/review/phase8-grouping-release-rules/README.md).
 
@@ -245,15 +246,29 @@ selected by any release track.
 Native commands create, rename, archive, delete, page through, append, remove,
 reorder, and read releases and memberships. Release pages and per-project
 release pages default to 50 rows and cap at 100. Both return a continuation
-cursor; per-project release pages also return the exact total count. Deleting a
-release cascades only its membership rows; logical projects and memberships in
-other releases stay.
+cursor; per-project release pages also return the exact total count for the
+selected scope. Storage list calls default to all releases; the native list
+commands default to the active scope and accept an explicit active, archived,
+or all scope, so archived releases stay hidden from active lists until asked
+for (migration 035). Deleting a release cascades only its membership rows;
+logical projects and memberships in other releases stay.
 Rank keys are unique per release; adding appends, removal deletes only the
 membership, and reorder validates the exact current set before writing all ranks
-in one transaction. The release title may repeat.
+in one transaction. The release title may repeat. Removing a membership stashes
+its track ID, rank, stamps, and album-version rows in the same transaction, so
+undo-removal restores the exact prior position and version picks instead of
+appending a new track; the stash is one slot per membership and is consumed by
+a successful undo (migration 035). Each release also carries a per-release
+audio requirement, off by default, with confirmed/suggested export candidates
+read per track.
 The release notes field is distinct from project notes; its write command and
-20,000 UTF-16-unit limit are part of a later step. Cover storage and genre work
-remain separate.
+20,000 UTF-16-unit limit are part of a later step. Cover storage remains
+separate. Genre ships in migration 036: the parser saves the FLP Genre text
+(event 206) in metadata snapshots, manual Genre choices are stored per logical
+project separately from Tags, and the effective Genre prefers a present saved
+Genre, falling back to the manual choices while the saved field is blank or
+unknown. Board and Library genre display and filter matching remain a later
+step.
 
 Branching an unedited discovered file from a release track copies the current
 version's Board state, notes and note revisions, tasks, tags, journal entries,
@@ -1098,19 +1113,21 @@ release allows up to 500 tracks so reorder requests and reads stay bounded.
 - synchronized artwork uses an optimized derivative by explicit policy; the
   original is not automatically uploaded
 
-**Delivered in migrations 033 and 034 (backend-only release foundation and
-version preservation):** existing
+**Delivered in migrations 033, 034 and 035 (backend-only release foundation,
+version preservation, archive scopes, undo removal, and per-release audio):** existing
 `project_file` rows start as one logical project each, with the same opaque ID;
 new discoveries receive the same default through a storage trigger. This
 provides the G1 membership key. `project_version_selection` stores the
 independent current-FLP and final-export picks per project.
 `release_track_version` stores candidate files and the optional selection for
-each release membership. `release` stores title, kind, notes, archive state,
-and timestamps. Notes are release-scoped and read back with the release; the
-notes-write command and its 20,000 UTF-16-unit limit are a later step.
+each release membership. `release` stores title, kind, notes, archive state, the
+per-release audio requirement (default off), and timestamps. Notes are
+release-scoped and read back with the release; the notes-write command and its
+20,000 UTF-16-unit limit are a later step.
 `release_track` stores stable rank keys, rejects duplicate membership, appends
-new membership after the current maximum, removes only membership rows, and
-reorders an exact track set atomically while preserving version choices.
+new membership after the current maximum, removes only membership rows (with a
+one-slot undo stash per membership), and reorders an exact track set atomically
+while preserving version choices.
 Releases are not unique by title; archiving one never archives its projects.
 Branching copies editable project state into an unedited discovered file and
 adds that file only to the source release track. Manual same-song merge and
@@ -1125,7 +1142,9 @@ all-archived releases are not ready (P8-D9/D10/D11).
 The native Board query accepts release IDs in its existing `albums` filter and
 matches active release memberships. The current Board album selector remains
 disabled in the client, so enabling choices and composing the result in the
-renderer are still a UI seam; genre and parser work remain separate.
+renderer are still a UI seam. Migration 036 adds the parser Genre field (event
+206) and per-project manual Genre choices with file-wins precedence; genre
+display in Board/Library and genre filter matching remain a later step.
 
 ### Exports and playback
 

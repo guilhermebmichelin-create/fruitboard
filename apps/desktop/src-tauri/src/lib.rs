@@ -21,6 +21,9 @@ use foundation::board::{
     handle_set_board_fields, handle_set_board_progress, handle_set_board_stage,
     handle_set_board_tags, handle_set_project_archived, handle_set_project_note,
 };
+use foundation::genre::{
+    GenreService, ManualGenresResponse, handle_get_project_genre, handle_set_manual_genres,
+};
 use foundation::journal::{
     JournalEntryResponse, JournalHistoryResponse, JournalListResponse, JournalService,
     PurgeJournalEntryResponse, RemoveJournalRevisionResponse, handle_create_journal_entry,
@@ -361,6 +364,7 @@ struct NativeFoundation {
     scan_console: ScanConsoleService,
     board: BoardService,
     releases: ReleaseService,
+    genres: GenreService,
     journal: JournalService,
     tasks: TaskService,
     timeline: TimelineService,
@@ -401,6 +405,7 @@ impl NativeFoundation {
             scan_console,
             board: BoardService::new(database.clone(), clock.clone()),
             releases: ReleaseService::new(database.clone(), clock.clone()),
+            genres: GenreService::new(database.clone(), clock.clone()),
             journal: JournalService::new(database.clone(), clock.clone()),
             tasks: TaskService::new(database.clone(), clock.clone()),
             timeline: TimelineService::new(database.clone()),
@@ -1373,6 +1378,22 @@ fn undo_remove_release_membership(
 }
 
 #[tauri::command]
+fn get_project_genre(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<fruitboard_storage::ProjectGenre> {
+    handle_get_project_genre(&state.commands, &state.genres, request)
+}
+
+#[tauri::command]
+fn set_manual_genres(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ManualGenresResponse> {
+    handle_set_manual_genres(&state.commands, &state.genres, request)
+}
+
+#[tauri::command]
 fn list_release_track_audio(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1827,6 +1848,8 @@ pub fn run() -> tauri::Result<()> {
             set_release_audio_requirement,
             undo_remove_release_membership,
             list_release_track_audio,
+            get_project_genre,
+            set_manual_genres,
             set_project_archived,
             get_project_detail,
             set_board_stage,

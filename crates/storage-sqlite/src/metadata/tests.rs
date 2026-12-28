@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 
 pub(crate) fn capabilities() -> ParserCapabilities {
     validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
-        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],
         "maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024})).unwrap()
 }
 pub(crate) fn bytes() -> Vec<u8> {
@@ -33,7 +33,7 @@ fn mixer_projection_rejects_invalid_replacements_and_preserves_immutable_history
     let directory = TestDirectory::new();
     let (mut db, input) = setup(&directory, MIGRATIONS.len());
     let caps = validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
-        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars","mixerInsertCount","mixerInsertNames"],
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars","mixerInsertCount","mixerInsertNames"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,"maxPatterns":1024,"maxPlaylistClips":1024,"maxMixerInserts":512,"maxMixerInsertCandidates":512})).unwrap();
     // Constructed defense payload using unchanged F12 source fingerprints.
     let mut raw = raw_reply();
@@ -115,7 +115,7 @@ fn note_projection_rejects_invalid_replacements_and_preserves_immutable_history(
     let directory = TestDirectory::new();
     let (mut db, input) = setup(&directory, MIGRATIONS.len());
     let caps = validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
-        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts"],
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,"maxPatterns":1024,"maxPlaylistClips":1024,"maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144})).unwrap();
     // Constructed protocol payload; F12 supplies unchanged source fingerprints.
     let mut raw = raw_reply();
@@ -191,7 +191,7 @@ fn patterns_are_selected_immutable_and_invalid_results_keep_the_last_good_snapsh
     let directory = TestDirectory::new();
     let (mut database, input) = setup(&directory, MIGRATIONS.len());
     let mut descriptor = json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
-        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars","patternCount","patternNames"],
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars","patternCount","patternNames"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,"maxPatterns":1024,"maxPlaylistClips":1024});
     let caps = validate_descriptor(&descriptor).unwrap();
     // Constructed missing-name/sparse-ID protocol case, using the existing F12 source fences.
@@ -988,7 +988,7 @@ pub(crate) fn promotion_capabilities() -> ParserCapabilities {
     validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
         "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames",
         "sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs",
-        "pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
+        "pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
         "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences",
         "mixerInsertCount","mixerInsertNames","automationCounts"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,

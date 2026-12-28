@@ -11,7 +11,7 @@ use std::fs;
 fn descriptor() -> Value {
     json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
         "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences",
-            "projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences",
+            "projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre",
             "playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
             "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,

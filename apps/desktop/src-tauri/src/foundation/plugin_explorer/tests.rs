@@ -205,7 +205,7 @@ fn exercise_publication(retain: Option<std::path::PathBuf>) {
         .unwrap()
         .locations;
     let capabilities = validate_descriptor(&json!({"adapter":ADAPTER_ID,"adapterVersion":ADAPTER_VERSION,
-        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],
+        "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],
         "maxFileBytes":67108864,"maxEventBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxPatterns":1024,"maxPlaylistClips":1024})).unwrap();
     let publish = |database: &mut Database, location_id: &str, plugins: Vec<Value>, at: i64| {
         let input = database

@@ -104,7 +104,7 @@ fn descriptor() -> Value {
     json!({"adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),
         "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames",
         "sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs",
-        "pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
+        "pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
         "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences",
         "mixerInsertCount","mixerInsertNames","automationCounts","automationDetails"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,

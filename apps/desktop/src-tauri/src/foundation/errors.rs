@@ -110,6 +110,10 @@ pub(crate) enum DiagnosticCode {
     UnknownRelease,
     /// Release membership was duplicated or a reorder did not match its live tracks.
     ReleaseConflict,
+    /// A logical project referenced by a Genre command is unknown.
+    UnknownGenreProject,
+    /// A manual Genre write conflicted with the stored choices or bounds.
+    GenreConflict,
     /// A journal entry reference does not exist.
     UnknownJournalEntry,
     /// A journal action conflicted with the entry's current state (for example
@@ -239,6 +243,8 @@ impl DiagnosticCode {
             Self::BoardStageConflict => "board_stage_conflict",
             Self::UnknownRelease => "unknown_release",
             Self::ReleaseConflict => "release_conflict",
+            Self::UnknownGenreProject => "unknown_genre_project",
+            Self::GenreConflict => "genre_conflict",
             Self::UnknownJournalEntry => "unknown_journal_entry",
             Self::JournalEntryConflict => "journal_entry_conflict",
             Self::UnknownProjectNoteRevision => "unknown_project_note_revision",

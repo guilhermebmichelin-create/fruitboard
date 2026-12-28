@@ -2966,6 +2966,97 @@ mod tests {
     }
 
     #[test]
+    fn remove_then_undo_survives_close_and_reopen() {
+        let directory = TestDirectory::new();
+        let release_id;
+        let track_b_id;
+        {
+            let mut database = Database::open(directory.path()).unwrap();
+            for (index, id) in ["project-a", "project-b", "project-c"].iter().enumerate() {
+                insert_project_file(&database, id, 10 + index as i64);
+            }
+            let release = database
+                .create_release("Undo reopen", ReleaseKind::Album, 100)
+                .unwrap();
+            release_id = release.id.clone();
+            for id in ["project-a", "project-b", "project-c"] {
+                database
+                    .add_project_to_release(&release.id, id, 101)
+                    .unwrap();
+            }
+            track_b_id = database
+                .list_release_tracks(&release.id)
+                .unwrap()
+                .tracks
+                .iter()
+                .find(|track| track.project_id == "project-b")
+                .unwrap()
+                .id
+                .clone();
+            database
+                .remove_project_from_release(&release.id, "project-b", 104)
+                .unwrap();
+            assert_eq!(
+                database
+                    .list_release_tracks(&release.id)
+                    .unwrap()
+                    .tracks
+                    .iter()
+                    .map(|track| track.project_id.as_str())
+                    .collect::<Vec<_>>(),
+                ["project-a", "project-c"]
+            );
+        }
+
+        // The removal stash persists across close/reopen: the membership is
+        // still absent, and undo restores the exact prior track and rank.
+        let mut reopened = Database::open(directory.path()).unwrap();
+        assert_eq!(
+            reopened
+                .list_release_tracks(&release_id)
+                .unwrap()
+                .tracks
+                .iter()
+                .map(|track| track.project_id.as_str())
+                .collect::<Vec<_>>(),
+            ["project-a", "project-c"]
+        );
+        let restored = reopened
+            .undo_remove_project_from_release(&release_id, "project-b", 105)
+            .unwrap();
+        assert_eq!(restored.id, track_b_id);
+        assert_eq!(restored.rank_key, 1);
+        assert_eq!(restored.track_number, 2);
+        assert_eq!(
+            reopened
+                .list_release_tracks(&release_id)
+                .unwrap()
+                .tracks
+                .iter()
+                .map(|track| (track.project_id.as_str(), track.rank_key))
+                .collect::<Vec<_>>(),
+            [("project-a", 0), ("project-b", 1), ("project-c", 2)]
+        );
+        assert_eq!(
+            reopened.undo_remove_project_from_release(&release_id, "project-b", 106),
+            Err(StorageError::NotFound)
+        );
+        drop(reopened);
+
+        let again = Database::open(directory.path()).unwrap();
+        assert_eq!(
+            again
+                .list_release_tracks(&release_id)
+                .unwrap()
+                .tracks
+                .iter()
+                .map(|track| track.project_id.as_str())
+                .collect::<Vec<_>>(),
+            ["project-a", "project-b", "project-c"]
+        );
+    }
+
+    #[test]
     fn audio_requirement_is_per_release_and_a_present_suggestion_satisfies_it() {
         let directory = TestDirectory::new();
         let mut database = Database::open(directory.path()).unwrap();
