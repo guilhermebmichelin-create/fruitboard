@@ -11,10 +11,14 @@ decision 2026-12-17 (13:32 BRT): the broader note scope for PR #542 is
 APPROVED and the #556 updates ride with it (not stripped to stamp-only); this
 is a PR-scope decision, not phase acceptance or merge approval.**
 Last verified: **2026-12-28** against `origin/main` at
+`a9d89f457577ce5695b04ee72b5395fcf3166731` (PR #835, docs:
+DEVELOPMENT.md pin table sync). At that stamp, no phase label
+changed.
+Previous stamp: **2026-12-28** against `origin/main` at
 `deb413ca45c18bc92409fdc2cbe0f20c420b529e` (PR #834, releases
 follow-up step 5 backend, no migration). At that stamp, no phase
 label changed.
-Previous stamp: **2026-12-28** against `origin/main` at
+Earlier stamp: **2026-12-28** against `origin/main` at
 `30e30f27dd1864e47b799eb69cf6cf6979134425` (PR #831, markdownlint-cli
 0.50.1 plus the MD052 citation-spacing fix). At that stamp, no phase
 label changed.
@@ -68,7 +72,7 @@ remain pending. PRs #826 (`2035de4e`), #828 (`9720a464`), #830
 (`6e7d5288`), #827 (`9e83aef3`) and #829 (`11861bd3`) are dependency
 bumps only (uuid, @types/node, typescript-eslint, jsdom and
 @tauri-apps/cli; no closing references; the `DEVELOPMENT.md` pin
-table now lags the lockfiles, C31). PR #833
+table then lagged the lockfiles, C31; resolved by #835 below). PR #833
 (`7f748c7980e8141ae5aed279c88ae126d65cbb62`, the Blueprint workspace;
 closing reference #832 only) brings the client surfaces: a Studio
 project map with stage colors and active-album links, a reworked
@@ -92,8 +96,12 @@ non-empty Genre selections now match the effective Genre (saved FLP
 Genre when present, otherwise a manual choice) with all/any inside
 each category and AND across categories, exact filtered totals beyond
 the Board lane cap, and Board/root-scoped Library agreement; genre
-display on cards and client controls remain unwired. PR #834
-(`deb413ca`) is the tip. Phase 9 remains
+display on cards and client controls remain unwired. Since that
+stamp, one later merge landed the same day: PR #835
+(`a9d89f457577ce5695b04ee72b5395fcf3166731`, docs only: sync the
+`DEVELOPMENT.md` pin table with the merged Dependabot bumps, no
+closing references), which resolves the C31 pin-table drift. PR #835
+(`a9d89f45`) is the tip. Phase 9 remains
 `working-ahead`; Phase 4 remains `in progress`; no phase status label
 changed, and no owner acceptance for either phase is recorded.
 Issue #399 was verified CLOSED live, and issues #148, #259 and #306
