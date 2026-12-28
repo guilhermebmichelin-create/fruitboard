@@ -25,7 +25,7 @@ function items(value: unknown, limit = 500): unknown[] {
 }
 function summary(value: unknown) {
   const row = record(value);
-  const { title, kind, notes, archivedAtMs } = row;
+  const { title, kind, notes, archivedAtMs, requiresAudio } = row;
   const { totalTracks } = record(row["completion"]);
   check(
     typeof title === "string" &&
@@ -40,6 +40,7 @@ function summary(value: unknown) {
       kind === "soundtrack",
   );
   check(archivedAtMs === null || Number.isSafeInteger(archivedAtMs));
+  check(typeof requiresAudio === "boolean");
   check(
     typeof totalTracks === "number" &&
       Number.isSafeInteger(totalTracks) &&
@@ -52,6 +53,7 @@ function summary(value: unknown) {
     kind,
     notes,
     archived: archivedAtMs !== null,
+    requiresAudio,
     tracks: [],
     cover: null,
     trackInfo: [],
@@ -63,6 +65,8 @@ function track(value: unknown) {
     projectId,
     selectedProjectFileId,
     versionCount,
+    hasConfirmedAudio,
+    hasSuggestedAudio,
     ready,
     blockingReasons,
   } = record(value);
@@ -73,12 +77,20 @@ function track(value: unknown) {
       versionCount <= 500,
   );
   check(
-    typeof ready === "boolean" &&
+    typeof hasConfirmedAudio === "boolean" &&
+      typeof hasSuggestedAudio === "boolean" &&
+      typeof ready === "boolean" &&
       Array.isArray(blockingReasons) &&
       blockingReasons.every((v) => typeof v === "string"),
   );
+  const audio: TrackInfo["audio"] = hasConfirmedAudio
+    ? "Confirmed"
+    : hasSuggestedAudio
+      ? "Suggested"
+      : "None";
   return {
     projectId: id(projectId),
+    audio,
     selected: selectedProjectFileId === null ? null : id(selectedProjectFileId),
     versionCount,
     ready,
@@ -159,21 +171,25 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       const page: {
         entries: ReturnType<typeof summary>[];
         next: string | null;
-      } = await request("list_releases", { pageSize: 100, cursor }, (value) => {
-        const row = record(value);
-        const entries = items(row["releases"], 100).map(summary);
-        const next = row["nextCursor"];
-        check(
-          next === null ||
-            (typeof next === "string" &&
-              next.length > 0 &&
-              next.length <= 32 &&
-              entries.length > 0 &&
-              !cursors.has(next)),
-        );
-        check(row["hasMore"] === (next !== null));
-        return { entries, next };
-      });
+      } = await request(
+        "list_releases",
+        { archiveScope: "all", pageSize: 100, cursor },
+        (value) => {
+          const row = record(value);
+          const entries = items(row["releases"], 100).map(summary);
+          const next = row["nextCursor"];
+          check(
+            next === null ||
+              (typeof next === "string" &&
+                next.length > 0 &&
+                next.length <= 32 &&
+                entries.length > 0 &&
+                !cursors.has(next)),
+          );
+          check(row["hasMore"] === (next !== null));
+          return { entries, next };
+        },
+      );
       cursor = page.next;
       if (cursor) cursors.add(cursor);
       for (const { album, totalTracks } of page.entries)

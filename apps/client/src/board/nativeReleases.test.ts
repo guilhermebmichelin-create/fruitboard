@@ -8,12 +8,15 @@ const release = {
   kind: "ep",
   notes: "Notes",
   archivedAtMs: null,
+  requiresAudio: true,
   completion: { totalTracks: 2 },
 };
 const first = {
   projectId: "song",
   selectedProjectFileId: "take_b",
   versionCount: 2,
+  hasConfirmedAudio: true,
+  hasSuggestedAudio: true,
   ready: true,
   blockingReasons: [],
 };
@@ -21,6 +24,8 @@ const second = {
   projectId: "other",
   selectedProjectFileId: "take_c",
   versionCount: 1,
+  hasConfirmedAudio: false,
+  hasSuggestedAudio: true,
   ready: false,
   blockingReasons: ["Source missing or unavailable"],
 };
@@ -71,10 +76,18 @@ describe("native album catalog", () => {
       versions,
     );
     const [record, archived] = await adapter.list();
+    expect(invoke.mock.calls[0]?.[1]).toMatchObject({
+      request: { archiveScope: "all" },
+    });
+    expect(record?.requiresAudio).toBe(true);
+    expect(record?.trackInfo?.map((t) => t.audio)).toEqual([
+      "Confirmed",
+      "Suggested",
+    ]);
     expect(record?.tracks).toEqual(["take_b", "take_c"]);
     expect(archived?.archived).toBe(true);
     expect(invoke.mock.calls[3]?.[1]).toMatchObject({
-      request: { cursor: "v1:1" },
+      request: { archiveScope: "all", cursor: "v1:1" },
     });
     const reordered = await adapter.save(record, {
       ...record!,

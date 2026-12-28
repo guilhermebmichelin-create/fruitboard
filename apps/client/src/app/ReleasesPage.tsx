@@ -812,7 +812,7 @@ function AlbumDetail({
   edit: () => void;
   archive: () => void;
 }) {
-  const { update, songs } = useAlbums()!;
+  const { update, songs, busy } = useAlbums()!;
   const [adding, setAdding] = useState(false);
   const [message, announce] = useState("");
   const list = useRef<HTMLOListElement>(null);
@@ -857,8 +857,12 @@ function AlbumDetail({
           </h2>
           {album.notes && <p className="release-notes">{album.notes}</p>}
           <div className="record-actions">
-            {!locked && <button onClick={edit}>Edit album</button>}
-            <button onClick={archive}>
+            {!locked && (
+              <button disabled={busy} onClick={edit}>
+                Edit album
+              </button>
+            )}
+            <button disabled={busy} onClick={archive}>
               <ArchiveIcon />
               {locked ? "Restore album" : "Archive album"}
             </button>
@@ -869,13 +873,18 @@ function AlbumDetail({
       <div className="track-head">
         <div>
           <h3>Tracklist</h3>
-          <p>Every track must be Finalized. Audio is optional.</p>
+          <p>
+            Every track must be Finalized.{" "}
+            {album.requiresAudio
+              ? "Each track needs an audio export."
+              : "Audio is optional."}
+          </p>
         </div>
         {!locked && (
           <button
             ref={addButton}
             className="library-button library-button--primary"
-            disabled={!library}
+            disabled={!library || busy}
             onClick={() => setAdding(true)}
           >
             <AddIcon />
@@ -958,7 +967,7 @@ function AlbumDetail({
                     {item?.stage ?? "Unknown"}
                   </span>
                   <span data-heading="Audio">
-                    <AudioStatus audio={audio} id={id} />
+                    {info ? info.audio : <AudioStatus audio={audio} id={id} />}
                   </span>
                   <span
                     data-heading="Readiness"
@@ -981,7 +990,7 @@ function AlbumDetail({
                       <button
                         aria-label={"Move " + name + " up"}
                         title="Move up"
-                        disabled={index === 0}
+                        disabled={busy || index === 0}
                         onClick={() => place(index, -1)}
                       >
                         <MoveUpIcon />
@@ -989,7 +998,7 @@ function AlbumDetail({
                       <button
                         aria-label={"Move " + name + " down"}
                         title="Move down"
-                        disabled={index === tracks.length - 1}
+                        disabled={busy || index === tracks.length - 1}
                         onClick={() => place(index, 1)}
                       >
                         <MoveDownIcon />
@@ -997,6 +1006,7 @@ function AlbumDetail({
                       <button
                         aria-label={"Remove " + name + " from album"}
                         title="Remove from album only"
+                        disabled={busy}
                         onClick={() => place(index, 0)}
                       >
                         <RejectIcon />
@@ -1031,7 +1041,7 @@ function TrackPicker({
   dismiss: () => void;
   added: (name: string) => void;
 }) {
-  const { member, update, songs } = useAlbums()!;
+  const { member, update, songs, busy, issue } = useAlbums()!;
   const [query, setQuery] = useState("");
   const available = [...library.values()].filter(
     (s) =>
@@ -1048,6 +1058,12 @@ function TrackPicker({
     <Sheet label="Add tracks" dismiss={dismiss} className="track-picker">
       <div className="track-head">
         <h2>Add tracks</h2>
+        {issue === "save" && (
+          <p role="alert">
+            Could not add this track. Reload the album to check its current
+            tracks.
+          </p>
+        )}
         <button className="sheet-action" onClick={dismiss}>
           Done
         </button>
@@ -1080,7 +1096,7 @@ function TrackPicker({
               <button
                 className="sheet-action"
                 aria-label={(exists ? "Added " : "Add ") + project.fileName}
-                disabled={!!exists}
+                disabled={busy || !!exists}
                 onClick={() => {
                   update(album.id, { tracks: [...album.tracks, id] }, () =>
                     added(project.fileName),

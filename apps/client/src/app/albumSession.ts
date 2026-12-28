@@ -25,6 +25,7 @@ export type TrackInfo = {
   projectId: string;
   selected: string | null;
   versions: string[];
+  audio: "Confirmed" | "Suggested" | "None";
   ready: boolean;
   reasons: string[];
 };
@@ -35,6 +36,7 @@ export type Album = {
   notes: string;
   cover: Cover | null;
   archived: boolean;
+  requiresAudio?: boolean;
   // Each entry identifies the chosen file for one song. Locations are copies.
   tracks: string[];
   trackInfo?: TrackInfo[];
