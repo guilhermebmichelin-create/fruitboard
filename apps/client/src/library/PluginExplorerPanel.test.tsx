@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -215,6 +216,11 @@ describe("saved plugin explorer", () => {
       screen.getByText(/4 entries have missing or incomplete/),
     ).toBeTruthy();
     const user = userEvent.setup();
+    expect(
+      Array.from(view.container.querySelectorAll(".plugin-model"), (e) =>
+        e.getAttribute("data-model"),
+      ),
+    ).toEqual(["oscillator", "oscillator", "pads", "keys", "keys"]);
     await user.type(screen.getByRole("searchbox"), "3x osc");
     expect(screen.getByText("showing 2 of 2 matching groups.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "3x Osc" })).toBeTruthy();
@@ -504,7 +510,7 @@ describe("saved plugin explorer", () => {
       name: "search saved plugin names, classes or vendors",
     });
     await userEvent.type(explorerSearch, "3x osc");
-    await userEvent.selectOptions(screen.getByLabelText("sort by"), "name");
+    await chooseOption(userEvent, screen.getByLabelText("sort by"), "name");
     await screen.findByRole("heading", { name: "project files" });
     expect(
       screen.getByRole<HTMLInputElement>("searchbox", {

@@ -63,9 +63,7 @@ export function FilterTray({
         <div className="filter-footer">
           <details className="inactive-filters">
             <summary>Unavailable filters</summary>
-            <p>
-              Albums and genres will be available when their data is stored.
-            </p>
+            <p>These filters need data that isn’t available yet.</p>
             <div className="filter-fields">{unavailable}</div>
           </details>
           <button type="button" className="library-button" onClick={onReset}>

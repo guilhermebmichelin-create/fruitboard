@@ -10,7 +10,7 @@
   border-radius: 0;
 }
 .app-shell {
-  --gutter: clamp(1rem, 3.8vw, 4rem);
+  --gutter: clamp(1rem, 1.9vw, 2.5rem);
   grid-template-areas: "rail nav health" "column column column";
   grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
   gap: 0;
@@ -128,19 +128,59 @@
 }
 .index-tab--current,
 .index-tab--current:hover {
-  color: var(--enclosure);
-  background: var(--paper);
+  --registration: linear-gradient(var(--blueprint) 0 0);
+  color: var(--paper);
+  border-radius: 0.125rem;
+  background:
+    var(--registration) left top / 8px 1.5px,
+    var(--registration) left top / 1.5px 8px,
+    var(--registration) right top / 8px 1.5px,
+    var(--registration) right top / 1.5px 8px,
+    var(--registration) left bottom / 8px 1.5px,
+    var(--registration) left bottom / 1.5px 8px,
+    var(--registration) right bottom / 8px 1.5px,
+    var(--registration) right bottom / 1.5px 8px,
+    color-mix(in srgb, var(--blueprint) 14%, var(--deck));
+  background-repeat: no-repeat;
+}
+.index-tab--current .index-tab__icon {
+  color: var(--blueprint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .index-tab--current {
+    animation: register-tab 240ms ease-out;
+  }
+  @keyframes register-tab {
+    from {
+      background-size:
+        16px 2px,
+        2px 16px,
+        16px 2px,
+        2px 16px,
+        16px 2px,
+        2px 16px,
+        16px 2px,
+        2px 16px,
+        auto;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .index-tab--current {
+    outline: 1px solid Highlight;
+    outline-offset: -3px;
+  }
 }
 .screen {
   background: var(--enclosure);
   border-radius: 0;
 }
 .main-content {
-  padding: clamp(1rem, 2.6vw, 2.5rem) var(--gutter) 2rem;
+  padding: clamp(1rem, 1.65vw, 2rem) var(--gutter) 2rem;
   scroll-padding-block: 1rem;
 }
 .main-content > * {
-  inline-size: min(100%, 90rem);
+  inline-size: 100%;
 }
 .rail-footer[hidden] {
   display: none;
@@ -262,7 +302,7 @@
     flex-direction: column;
     gap: 0.25rem;
     padding: 0.375rem 0.125rem;
-    border-radius: 0.5rem;
+    border-radius: 0.125rem;
   }
   .primary-navigation--bottom .index-tab__copy {
     flex: none;

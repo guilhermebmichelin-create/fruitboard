@@ -9,5 +9,5 @@
     #finalized:target ~ path { stroke: #c7b5ff }
   </style>
   <view id="idea"/><view id="sketch"/><view id="arrangement"/><view id="mix"/><view id="finalized"/>
-  <path d="M2.25 4.5h11.5v15H2.25z M13.75 5.75a6.5 6.5 0 1 1 0 12.5"/>
+  <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM5 11a7 7 0 0 1 6-6m8 8a7 7 0 0 1-6 6M12 12h.01"/>
 </svg>

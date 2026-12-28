@@ -37,7 +37,7 @@ export function ProjectPatterns({
   }
   const shown = Math.min(visible, patterns.count);
   return (
-    <section className="project-channels">
+    <section className="project-channels pattern-bank">
       <h5 className="library-visually-hidden">saved patterns</h5>
       <ReadingGuide title="How patterns are counted">
         <p>
@@ -70,47 +70,51 @@ export function ProjectPatterns({
                 : channelLabel(value);
           return (
             <li key={pattern.patternId}>
-              <h6>pattern {pattern.patternId}</h6>
-              <dl className="project-details__facts">
-                <div>
-                  <dt>saved name</dt>
-                  <dd>
-                    <div className="project-details__value">
-                      <strong>
-                        <bdi>{text}</bdi>
-                      </strong>
-                      <span
-                        className={`project-details__badge project-details__badge--${pattern.name.status}`}
-                      >
-                        {pattern.name.status}
-                      </span>
-                    </div>
-                    {value !== null && value.length > 0 && text !== value && (
-                      <p>control characters are shown as escape codes.</p>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>saved note records</dt>
-                  <dd>
-                    {noteCount?.status === "extracted" ? (
-                      <strong>{noteCount.value.toLocaleString("en-US")}</strong>
-                    ) : (
-                      <p>
-                        {
-                          NOTE_COUNT_REASONS[
-                            noteCount?.reason ??
-                              (notes?.state !== "available"
-                                ? notes?.reason
-                                : undefined) ??
-                              "not_saved"
-                          ]
-                        }
-                      </p>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+              <div className="pattern-identity">
+                <h6>pattern {pattern.patternId}</h6>
+                <dl className="project-details__facts">
+                  <div>
+                    <dt>saved name</dt>
+                    <dd>
+                      <div className="project-details__value">
+                        <strong>
+                          <bdi>{text}</bdi>
+                        </strong>
+                        <span
+                          className={`project-details__badge project-details__badge--${pattern.name.status}`}
+                        >
+                          {pattern.name.status}
+                        </span>
+                      </div>
+                      {value !== null && value.length > 0 && text !== value && (
+                        <p>control characters are shown as escape codes.</p>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>saved note records</dt>
+                    <dd>
+                      {noteCount?.status === "extracted" ? (
+                        <strong>
+                          {noteCount.value.toLocaleString("en-US")}
+                        </strong>
+                      ) : (
+                        <p>
+                          {
+                            NOTE_COUNT_REASONS[
+                              noteCount?.reason ??
+                                (notes?.state !== "available"
+                                  ? notes?.reason
+                                  : undefined) ??
+                                "not_saved"
+                            ]
+                          }
+                        </p>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
               <SavedNoteSequence
                 savedCount={
                   noteCount?.status === "extracted"

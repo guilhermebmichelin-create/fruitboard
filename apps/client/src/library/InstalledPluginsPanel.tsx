@@ -1,3 +1,6 @@
+import { Sheet } from "../app/Sheet";
+import { PluginModel } from "./PluginModel";
+import { Choice } from "../app/Choice";
 import { ReadingGuide } from "../app/ReadingGuide";
 import { useEffect, useRef, useState } from "react";
 import type { LibraryScanAdapter } from "./contracts";
@@ -457,34 +460,34 @@ export function InstalledPluginsPanel({
           <div className="installed-plugins__filters">
             <label>
               Format{" "}
-              <select
+              <Choice
                 value={format}
-                onChange={(event) => {
+                onValueChange={(choice) => {
                   epoch.current += 1;
                   setLoading(true);
-                  setFormat(event.target.value);
+                  setFormat(choice);
                 }}
               >
                 <option value="">All formats</option>
                 <option value="vst2">VST2</option>
                 <option value="vst3">VST3</option>
                 <option value="clap">CLAP</option>
-              </select>
+              </Choice>
             </label>
             <label>
               Presence{" "}
-              <select
+              <Choice
                 value={presence}
-                onChange={(event) => {
+                onValueChange={(choice) => {
                   epoch.current += 1;
                   setLoading(true);
-                  setPresence(event.target.value);
+                  setPresence(choice);
                 }}
               >
                 <option value="">All states</option>
                 <option value="present">Present</option>
                 <option value="missing">Missing</option>
-              </select>
+              </Choice>
             </label>
           </div>
           {!loading && items.length === 0 && (
@@ -576,34 +579,39 @@ function ArtifactRow({
   const [expanded, setExpanded] = useState(false);
   return (
     <li className="installed-plugins__item">
-      <strong>
-        <Text value={item.displayLabel} />
-      </strong>{" "}
-      <span>
-        {item.format.toUpperCase()} -{" "}
-        {item.presence === "present" ? "Present" : "Missing"}
-      </span>
-      {item.verification === "filename_only" && (
-        <p>
-          Unverified {"\u00b7"}{" "}
-          {item.format === "vst3" ? "Metadata unavailable" : "Filename only"}
-        </p>
-      )}
-      {item.verification === "metadata_backed" && (
-        <p>Unverified {"\u00b7"} Declared metadata</p>
-      )}
-      {item.sharedVst3Class && <p>Shared VST3 class</p>}
-      {item.vendor !== null && (
-        <p>
-          Vendor: <Text value={item.vendor} />
-        </p>
-      )}
-      {item.version !== null && (
-        <p>
-          Version: <Text value={item.version} />
-        </p>
-      )}
-      {item.kind !== "unknown" && <p>Kind: {item.kind}</p>}
+      <div className="plugin-heading">
+        <PluginModel name={item.displayLabel} identity={item.id} />
+        <strong>
+          <Text value={item.displayLabel} />
+        </strong>
+      </div>
+      <div className="inventory-meta">
+        <span>
+          {item.format.toUpperCase()} -{" "}
+          {item.presence === "present" ? "Present" : "Missing"}
+        </span>
+        {item.verification === "filename_only" && (
+          <p>
+            Unverified {"\u00b7"}{" "}
+            {item.format === "vst3" ? "Metadata unavailable" : "Filename only"}
+          </p>
+        )}
+        {item.verification === "metadata_backed" && (
+          <p>Unverified {"\u00b7"} Declared metadata</p>
+        )}
+        {item.sharedVst3Class && <p>Shared VST3 class</p>}
+        {item.vendor !== null && (
+          <p>
+            Vendor: <Text value={item.vendor} />
+          </p>
+        )}
+        {item.version !== null && (
+          <p>
+            Version: <Text value={item.version} />
+          </p>
+        )}
+        {item.kind !== "unknown" && <p>Kind: {item.kind}</p>}
+      </div>
       {item.classCount > 0 && (
         <>
           <button
@@ -615,12 +623,24 @@ function ArtifactRow({
             {expanded ? "Hide declared classes" : "Show declared classes"}
           </button>
           {expanded && (
-            <ClassList
-              key={`${item.id}:${generation}`}
-              adapter={adapter}
-              artifactId={item.id}
-              generation={generation}
-            />
+            <Sheet
+              label={"Declared classes for " + item.displayLabel}
+              dismiss={() => setExpanded(false)}
+            >
+              <button
+                className="sheet-action"
+                type="button"
+                onClick={() => setExpanded(false)}
+              >
+                Close
+              </button>
+              <ClassList
+                key={`${item.id}:${generation}`}
+                adapter={adapter}
+                artifactId={item.id}
+                generation={generation}
+              />
+            </Sheet>
           )}
         </>
       )}

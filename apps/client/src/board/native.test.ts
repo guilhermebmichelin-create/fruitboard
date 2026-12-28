@@ -116,6 +116,26 @@ const boardData: BoardData = {
 };
 
 describe("createNativeBoardAdapter", () => {
+  it("passes album IDs to SQLite without preview-only membership lists", async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      status: "ok",
+      schemaVersion: 1,
+      correlationId,
+      data: boardData,
+    });
+    const filters = {
+      ...EMPTY_BOARD_FILTERS,
+      albums: ["album-a", "album-b"],
+      albumMode: "or" as const,
+    };
+    await createNativeBoardAdapter({ invoke }).getBoard({
+      ...filters,
+      albumProjectFileIds: ["take-a"],
+    });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(GET_BOARD_COMMAND, {
+      request: { schemaVersion: 1, filters },
+    });
+  });
   it("forwards literal note search within the existing Board filter request", async () => {
     const invoke = vi.fn().mockResolvedValue({
       status: "ok",

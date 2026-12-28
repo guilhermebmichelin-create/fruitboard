@@ -252,11 +252,11 @@
   --construction: #6fd8d8;
 
   /* Board stages keep their exact published fills. */
-  --stage-idea: #f2b705;
-  --stage-sketch: #8dbbff;
-  --stage-arrangement: #ff4d00;
-  --stage-mix: #35d07f;
-  --stage-finalized: #b7aaff;
+  --stage-idea: #58baff;
+  --stage-sketch: #b29aff;
+  --stage-arrangement: #ff6597;
+  --stage-mix: #ffb463;
+  --stage-finalized: #44e3a1;
   --stage-custom: #9a9a94;
 
   /* Shared semantic aliases consumed by existing views. Every foreground and
@@ -276,12 +276,12 @@
   --color-accent-soft: #0b0b0d;
   --color-text-on-accent: #101012;
   --color-note: #b7aaff;
-  --color-stage-idea: #f2b705;
-  --color-stage-sketch: #8dbbff;
-  --color-stage-arrangement: #ff4d00;
-  --color-stage-mix: #35d07f;
-  --color-stage-finalized: #b7aaff;
-  --color-stage-custom: #9a9a94;
+  --color-stage-idea: var(--stage-idea);
+  --color-stage-sketch: var(--stage-sketch);
+  --color-stage-arrangement: var(--stage-arrangement);
+  --color-stage-mix: var(--stage-mix);
+  --color-stage-finalized: var(--stage-finalized);
+  --color-stage-custom: var(--stage-custom);
   --color-automation: #ff99c6;
   --color-mixer: #8dbbff;
   --color-border: #353538;

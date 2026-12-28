@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { Sheet } from "../app/Sheet";
+import { PluginModel } from "./PluginModel";
 import { ReadingGuide } from "../app/ReadingGuide";
 import {
   FolderIcon,
@@ -74,6 +76,9 @@ export function PluginExplorerPanel({
           <h2 tabIndex={-1} ref={headingRef} data-plugin-explorer-heading>
             <span id={titleId}>plugin explorer</span>
           </h2>
+          <p className="saved-folder">
+            <FolderIcon /> <bdi>{channelLabel(rootLabel)}</bdi>
+          </p>
         </div>
         <div className="plugin-explorer__actions">
           {open && (
@@ -96,9 +101,7 @@ export function PluginExplorerPanel({
           </button>
         </div>
       </div>
-      <p className="saved-folder">
-        <FolderIcon /> <bdi>{channelLabel(rootLabel)}</bdi>
-      </p>
+
       <p className="library-visually-hidden" role="status" aria-atomic="true">
         {open ? announcement : ""}
       </p>
@@ -265,22 +268,27 @@ function ReadyExplorer({
         <p>no committed library entries in this folder yet.</p>
       ) : (
         <>
-          <label className="plugin-explorer__search">
-            search saved plugin names, classes or vendors
-            <input
-              type="search"
-              maxLength={4095}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setVisible(20);
-              }}
-            />
-          </label>
-          <p role="status">
-            showing {Math.min(visible, filtered.length)} of {filtered.length}{" "}
-            matching groups.
-          </p>
+          <div className="plugin-query">
+            <label className="plugin-explorer__search">
+              <span className="library-visually-hidden">
+                search saved plugin names, classes or vendors
+              </span>
+              <input
+                type="search"
+                placeholder="Search name, class or vendor…"
+                maxLength={4095}
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setVisible(20);
+                }}
+              />
+            </label>
+            <p role="status">
+              showing {Math.min(visible, filtered.length)} of {filtered.length}{" "}
+              matching groups.
+            </p>
+          </div>
           {filtered.length === 0 && (
             <p>
               {data.groups.length === 0
@@ -376,6 +384,13 @@ function PluginGroup({
   const matchesId = `${groupId}-matches`;
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(20);
+  const [query, setQuery] = useState("");
+  const matches = group.matches.filter((match) =>
+    entries
+      .get(match.locationId)
+      ?.relativePath.toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   const pluginName = channelLabel(group.plugin.name.value ?? "");
   // Usage is matching entries over current entries (never references):
   // two matching entries with seven references among eight current
@@ -383,10 +398,28 @@ function PluginGroup({
   const usagePercent =
     current > 0 ? Math.round((group.matches.length / current) * 100) : 0;
   return (
-    <li className="library-record-item">
-      <h3>
-        <bdi>{pluginName}</bdi>
-      </h3>
+    <li className="library-record-item plugin-unit">
+      <div className="plugin-heading">
+        <PluginModel
+          name={pluginName}
+          identity={JSON.stringify(group.plugin)}
+        />
+        <div>
+          <h3>
+            <bdi title={pluginName}>{pluginName}</bdi>
+          </h3>
+          <p>
+            <bdi>
+              {group.plugin.vendor.value !== null
+                ? channelLabel(group.plugin.vendor.value)
+                : group.plugin.className.value &&
+                    group.plugin.className.value !== group.plugin.name.value
+                  ? channelLabel(group.plugin.className.value)
+                  : "Vendor not stored"}
+            </bdi>
+          </p>
+        </div>
+      </div>
       {current > 0 && (
         <div className="plugin-group__usage">
           <span
@@ -406,20 +439,12 @@ function PluginGroup({
         </div>
       )}
       <p className="plugin-group__references">
-        {current === 0 && (
-          <>
-            {group.matches.length} matching{" "}
-            {group.matches.length === 1 ? "entry" : "entries"} ·{" "}
-          </>
-        )}
-        {group.referenceCount} saved{" "}
-        {group.referenceCount === 1 ? "reference" : "references"}
+        {group.plugin.name.status === "inferred" && <span>Inferred</span>}
+        <strong>
+          {group.referenceCount} saved{" "}
+          {group.referenceCount === 1 ? "reference" : "references"}
+        </strong>
       </p>
-      <dl className="project-details__facts">
-        <PluginField label="name" detail={group.plugin.name} />
-        <PluginField label="saved class" detail={group.plugin.className} />
-        <PluginField label="vendor" detail={group.plugin.vendor} />
-      </dl>
       <button
         type="button"
         className="library-button library-button--secondary"
@@ -428,28 +453,102 @@ function PluginGroup({
         aria-controls={matchesId}
         onClick={() => setOpen(!open)}
       >
-        {open ? "Hide" : "Show"} matching entries
+        Matching entries
         <DisclosureIcon className="library-button__icon" />
       </button>
-      <div id={matchesId} hidden={!open}>
+      <Sheet
+        id={matchesId}
+        open={open}
+        label={"Matching entries for " + pluginName}
+        className="plugin-inspector"
+        dismiss={() => setOpen(false)}
+      >
         {open && (
           <>
+            <header>
+              <PluginModel
+                name={pluginName}
+                identity={JSON.stringify(group.plugin)}
+              />
+              <div>
+                <small>Matching entries / {group.matches.length}</small>
+                <h3>
+                  <bdi>{pluginName}</bdi>
+                </h3>
+              </div>
+              <button
+                className="sheet-action"
+                type="button"
+                onClick={() => setOpen(false)}
+              >
+                Close
+              </button>
+            </header>
+            <div className="match-tools">
+              <details>
+                <summary>Saved metadata</summary>
+                <dl className="project-details__facts">
+                  <PluginField label="name" detail={group.plugin.name} />
+                  <PluginField
+                    label="saved class"
+                    detail={group.plugin.className}
+                  />
+                  <PluginField label="vendor" detail={group.plugin.vendor} />
+                </dl>
+              </details>
+              {group.matches.length > 5 && (
+                <input
+                  type="search"
+                  aria-label="Filter matching files"
+                  placeholder="Find a file or folder…"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setVisible(20);
+                  }}
+                />
+              )}
+            </div>
+            <div aria-hidden="true" className="match-columns">
+              <span>File</span>
+              <span>Folder</span>
+              <span>Refs</span>
+              <span />
+            </div>
             <ul
               className="plugin-explorer__matches"
               aria-label={`matching entries for ${pluginName}`}
             >
-              {group.matches.slice(0, visible).map((match) => {
+              {matches.slice(0, visible).map((match) => {
                 const entry = entries.get(match.locationId);
+                const path = channelLabel(entry?.relativePath ?? "");
+                const split = Math.max(
+                  path.lastIndexOf("/"),
+                  path.lastIndexOf("\\"),
+                );
                 return (
                   entry && (
                     <li key={entry.locationId}>
                       <h4>
-                        <bdi>{channelLabel(entry.fileName)}</bdi>
+                        <bdi title={channelLabel(entry.fileName)}>
+                          {channelLabel(entry.fileName)}
+                        </bdi>
                       </h4>
-                      <p>
-                        <bdi>{channelLabel(entry.relativePath)}</bdi> -{" "}
-                        {match.referenceCount} saved references
-                      </p>
+                      <bdi className="match-path" title={path}>
+                        <span aria-hidden="true">
+                          {split > 0 ? path.slice(0, split) : "Root folder"}
+                        </span>
+                        <span className="library-visually-hidden">{path}</span>
+                      </bdi>
+                      <span className="match-refs">
+                        {match.referenceCount}
+                        <span className="library-visually-hidden">
+                          {" "}
+                          {match.referenceCount === 1
+                            ? "saved reference"
+                            : "saved references"}
+                        </span>
+                      </span>
                       <ProjectDetailsPanel
                         adapter={adapter}
                         record={entry}
@@ -460,11 +559,14 @@ function PluginGroup({
                 );
               })}
             </ul>
-            <p>
-              showing {Math.min(visible, group.matches.length)} of{" "}
-              {group.matches.length} matching entries.
-            </p>
-            {group.matches.length > visible && (
+            <footer>
+              <span role="status">
+                {matches.length
+                  ? `Showing ${Math.min(visible, matches.length)} of ${matches.length} matching entries`
+                  : "No matching files"}
+              </span>
+            </footer>
+            {matches.length > visible && (
               <button
                 type="button"
                 className="library-button library-button--secondary"
@@ -475,7 +577,7 @@ function PluginGroup({
             )}
           </>
         )}
-      </div>
+      </Sheet>
     </li>
   );
 }

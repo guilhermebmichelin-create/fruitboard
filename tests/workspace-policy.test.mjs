@@ -1,11 +1,29 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { readToolchainPolicy } from "../scripts/lib/toolchain-policy.mjs";
 
 const policy = readToolchainPolicy();
 const readRootFile = (path) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("interface icons never depend on platform emoji rendering", () => {
+  for (const dir of ["apps/client/src", "packages/ui/src"]) {
+    for (const name of readdirSync(
+      new URL("../" + dir + "/", import.meta.url),
+      { recursive: true },
+    )) {
+      if (!/\.(tsx?|css)$/.test(name) || /\.(test|fixture)\./.test(name))
+        continue;
+      const source = readRootFile(dir + "/" + name);
+      assert.doesNotMatch(
+        source,
+        /[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3]/u,
+        name,
+      );
+    }
+  }
+});
 
 const readHexToken = (css, name) => {
   const value = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"))?.[1];
@@ -173,11 +191,11 @@ test("the shared UI package owns the accessible shell token vocabulary", () => {
     ["nav-preferences", "#b9b9b0"],
     ["nav-releases", "#b7aaff"],
     ["wordmark-blue", "#62a9ed"],
-    ["stage-idea", "#f2b705"],
-    ["stage-sketch", "#8dbbff"],
-    ["stage-arrangement", "#ff4d00"],
-    ["stage-mix", "#35d07f"],
-    ["stage-finalized", "#b7aaff"],
+    ["stage-idea", "#58baff"],
+    ["stage-sketch", "#b29aff"],
+    ["stage-arrangement", "#ff6597"],
+    ["stage-mix", "#ffb463"],
+    ["stage-finalized", "#44e3a1"],
   ]) {
     assert.match(
       tokens,
@@ -408,19 +426,25 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
     );
   }
 
-  // Presence LEDs and scrollbar thumbs are the remaining painted state
-  // cues. The filled progress segment is locked against the card it fills;
-  // the unfilled segment is a decorative track whose value is carried by
-  // the adjacent percentage text, and the navigation tab face is identified
-  // by its high-contrast label and fin rather than its boundary against
-  // the rail, so those two boundaries are documented exemptions, not locks.
+  // Lock the scan ruler and its marker against the card. The unfilled
+  // track is decorative and the adjacent text carries the numeric value.
   assert.match(styles, /background:\s*var\(--present\)/);
   assert.match(styles, /background:\s*var\(--missing\)/);
   assert.match(treatment, /scrollbar-color:\s*var\(--scroll-thumb\)/);
+  const board = readRootFile("apps/client/src/board.css");
   assert.match(
-    treatment,
-    /\.library-progress__segment--filled\s*{\s*background:\s*var\(--ink\)/,
+    board,
+    /\.library-progress__segments\s*{\s*--stage-color:\s*var\(--blueprint\)/,
   );
+  assert.match(board, /\.progress-scale\s*{[^}]*color:\s*var\(--stage-color\)/);
+  for (const part of ["scale-ruler", "scale-index"]) {
+    assert.match(
+      board,
+      new RegExp(
+        "[.]" + part + "::before\\s*{[^}]*background:\\s*currentColor",
+      ),
+    );
+  }
   for (const foreground of ["present", "missing"]) {
     for (const background of ["surface", "panel", "card", "inset"]) {
       assert.ok(
@@ -447,10 +471,10 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
   }
   assert.ok(
     contrastRatio(
-      resolveColorToken(tokens, "ink"),
+      resolveColorToken(tokens, "blueprint"),
       resolveColorToken(tokens, "card"),
     ) >= 3,
-    "filled progress segment on card",
+    "scan progress ruler and marker on card",
   );
 });
 
@@ -536,13 +560,22 @@ test("Blueprint uses bundled typefaces and shared stage roles", () => {
     );
   }
 
-  // Exact published stage fills and one neutral custom marker.
-  assert.match(tokens, /--color-stage-idea:\s*#f2b705;/);
-  assert.match(tokens, /--color-stage-sketch:\s*#8dbbff;/);
-  assert.match(tokens, /--color-stage-arrangement:\s*#ff4d00;/);
-  assert.match(tokens, /--color-stage-mix:\s*#35d07f;/);
-  assert.match(tokens, /--color-stage-finalized:\s*#b7aaff;/);
-  assert.match(tokens, /--color-stage-custom:\s*#9a9a94;/);
+  // Stage roles must use the published palette without repeating a fill.
+  const stages = [
+    "idea",
+    "sketch",
+    "arrangement",
+    "mix",
+    "finalized",
+    "custom",
+  ];
+  const fills = stages.map((stage) => {
+    const fill = resolveColorToken(tokens, "color-stage-" + stage);
+    assert.equal(fill, readHexToken(tokens, "stage-" + stage));
+    return fill.toLowerCase();
+  });
+  assert.equal(new Set(fills).size, stages.length);
+  assert.equal(readHexToken(tokens, "stage-custom"), "#9a9a94");
   assert.doesNotMatch(legacyStageTokens, /#[0-9a-f]{3,8}\b/i);
   assert.match(
     legacyStageTokens,

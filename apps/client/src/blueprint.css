@@ -3,11 +3,15 @@
 @import "./navigation-treatment.css";
 @import "./workspace.css";
 @import "./panels.css";
+@import "./board.css";
 @import "./filters.css";
 @import "./project-panels.css";
 @import "./timeline.css";
 @import "./readouts.css";
 @import "./motion.css";
+@import "./choices.css";
+@import "./records.css";
+@import "./plugins.css";
 @font-face {
   font-family: "Inter Tight";
   font-weight: 100 900;
@@ -59,6 +63,13 @@
   --scroll-track: var(--enclosure);
   --scroll-thumb: var(--guide);
   --scroll-thumb-hover: var(--muted);
+}
+@media (pointer: coarse) {
+  .library-controls,
+  button.choice,
+  .choice-list {
+    --control-height: 2.75rem;
+  }
 }
 :focus-visible {
   outline: var(--focus-outline-width) solid var(--focus);

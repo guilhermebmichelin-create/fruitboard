@@ -39,10 +39,21 @@
 
 /* Short, one-shot feedback. Controls remain usable during every transition. */
 @media (prefers-reduced-motion: no-preference) {
+  .board-figure-card {
+    animation: move-board-card 520ms ease-in-out;
+  }
+  @keyframes move-board-card {
+    from {
+      transform: translateX(-25px);
+    }
+    50% {
+      transform: translate(-16.5px, -6px);
+    }
+  }
   .index-tab--current .index-tab__icon,
-  .board-star[aria-pressed="true"],
+  .board-star[aria-pressed="true"] svg,
+  .card-flag[aria-pressed="true"] svg,
   .desk-switch button[aria-pressed="true"],
-  .stage-folder[aria-pressed="true"] span,
   .rack-filters [aria-pressed="true"] svg,
   .archive-switch [aria-pressed="true"] svg,
   .card-tools [aria-pressed="true"] svg {

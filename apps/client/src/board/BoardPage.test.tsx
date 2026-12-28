@@ -1,3 +1,6 @@
+import { chooseOption } from "../test/chooseOption";
+import { AlbumProvider } from "../app/Albums";
+import { InitialCatalog, type Album } from "../app/albumSession";
 import { MemoryRouter } from "react-router";
 import {
   act,
@@ -12,6 +15,7 @@ import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 import { LibraryAdapterError } from "../library/contracts";
 import { BoardPage } from "./BoardPage";
+import { customStageStyle } from "./stageColor";
 import { createFakeBoardAdapter, makeBoardProject } from "./fake";
 import type { BoardAdapter, BoardProject, JournalEntry } from "./contracts";
 import {
@@ -31,12 +35,39 @@ import {
   parseProjectTask,
   parseTaskDueDateInput,
   parseTaskList,
-  progressSegments,
   sortBoardProjects,
   type BoardFreshness,
   type ProjectTask,
   validateBoardTags,
 } from "./contracts";
+
+describe("stage colors", () => {
+  it("keeps custom colors distinct across name and position changes", () => {
+    const stages = ["A", "B", "C"].map((id, rankKey) => ({
+      id,
+      rankKey,
+      builtInKey: null,
+      name: id,
+      isTerminal: false,
+    }));
+    const renamed = stages
+      .map((stage) => ({
+        ...stage,
+        name: "Stage " + stage.id,
+        rankKey: 2 - stage.rankKey,
+      }))
+      .reverse();
+    const colors = stages.map(
+      (stage) => customStageStyle(stage, stages)?.["--stage-color"],
+    );
+    expect(new Set(colors).size).toBe(3);
+    expect(
+      renamed.map(
+        (stage) => customStageStyle(stage, renamed)?.["--stage-color"],
+      ),
+    ).toEqual(colors.reverse());
+  });
+});
 
 describe("displayBoardStageName", () => {
   it("shows the English name for untouched legacy seeds", () => {
@@ -74,6 +105,93 @@ function renderBoard(adapter: BoardAdapter) {
     </MemoryRouter>,
   );
 }
+
+it("filters by chosen album versions and copies, with all, any, archive and clear", async () => {
+  const user = userEvent.setup();
+  const adapter = createFakeBoardAdapter({
+    projects: ["a", "a", "b", "c", "other"].map((id, i) =>
+      makeBoardProject({
+        projectFileId: id,
+        locationId: "location-" + i,
+        fileName: "Take " + i + ".flp",
+        stageId: "ws_idea",
+      }),
+    ),
+  });
+  const album: Album = {
+    id: "one",
+    title: "First",
+    kind: "album",
+    archived: false,
+    notes: "",
+    cover: null,
+    tracks: ["a", "b", "b"],
+  };
+  render(
+    <MemoryRouter>
+      <InitialCatalog.Provider
+        value={{
+          albums: [
+            album,
+            {
+              ...album,
+              id: "two",
+              title: "Second",
+              kind: "ep",
+              tracks: ["a", "c"],
+            },
+            { ...album, id: "empty", title: "Empty", tracks: [] },
+            { ...album, id: "past", title: "Retired", archived: true },
+          ],
+          songs: [
+            {
+              title: "Song",
+              versions: [
+                { id: "a", name: "Album take" },
+                { id: "other", name: "Alternate" },
+              ],
+            },
+          ],
+        }}
+      >
+        <AlbumProvider>
+          <BoardPage adapter={adapter} />
+        </AlbumProvider>
+      </InitialCatalog.Provider>
+    </MemoryRouter>,
+  );
+  const picker = await screen.findByLabelText("Release / album");
+  const expectFiles = async (...ids: number[]) => {
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("[data-board-location]"), (el) =>
+          el.getAttribute("data-board-location"),
+        ).sort(),
+      ).toEqual(ids.map((i) => "location-" + i)),
+    );
+  };
+  await chooseOption(user, picker, "one");
+  await expectFiles(0, 1, 2);
+  expect(screen.queryByRole("option", { name: /Retired/ })).toBeNull();
+  expect(screen.getByRole("listbox").getAttribute("aria-multiselectable")).toBe(
+    "true",
+  );
+  await chooseOption(user, picker, "two");
+  await user.keyboard("{Escape}");
+  await expectFiles(0, 1);
+  expect(screen.getByLabelText("2 matches in Idea")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Match any" }));
+  await expectFiles(0, 1, 2, 3);
+  await user.click(screen.getByRole("button", { name: /Remove First/ }));
+  await expectFiles(0, 1, 3);
+  await chooseOption(user, picker, "");
+  await expectFiles(0, 1, 2, 3, 4);
+  await chooseOption(user, picker, "empty");
+  await user.keyboard("{Escape}");
+  expect(await screen.findByText("no matching projects")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "clear filters" }));
+  await expectFiles(0, 1, 2, 3, 4);
+});
 
 it("debounces note search, preserves its terms across scopes, and refreshes after note edits", async () => {
   const archive = createFakeBoardAdapter({
@@ -238,7 +356,7 @@ describe("board contracts", () => {
     });
   });
 
-  it("formats the mono meta line and progress segments", () => {
+  it("formats the mono meta line", () => {
     expect(
       formatBoardMeta(
         makeBoardProject({
@@ -253,9 +371,6 @@ describe("board contracts", () => {
         makeBoardProject({ projectFileId: "y", bpm: null, flTimeMs: null }),
       ),
     ).toBe("— BPM · FL —");
-    expect(progressSegments(null).filter(Boolean)).toHaveLength(0);
-    expect(progressSegments(40).filter(Boolean)).toHaveLength(4);
-    expect(progressSegments(100).filter(Boolean)).toHaveLength(10);
   });
 
   it("rejects malformed board payloads", () => {
@@ -571,7 +686,7 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     const move = await screen.findByLabelText("move Song A.flp to stage");
-    await user.selectOptions(move, "ws_mix");
+    await chooseOption(user, move, "ws_mix");
     expect(await screen.findByText("Song A.flp moved to Mix.")).toBeTruthy();
     expect(adapter.calls.setStage).toBe(1);
     // The manual progress must not change on a stage move.
@@ -580,7 +695,7 @@ describe("BoardPage", () => {
     expect(projects[0]?.stageId).toBe("ws_mix");
 
     const movedBack = await screen.findByLabelText("move Song A.flp to stage");
-    await user.selectOptions(movedBack, "ws_idea");
+    await chooseOption(user, movedBack, "ws_idea");
     expect(await screen.findByText("Song A.flp moved to Idea.")).toBeTruthy();
     expect(adapter.calls.setStage).toBe(2);
     const afterBack = await adapter.getBoard();
@@ -611,7 +726,8 @@ describe("BoardPage", () => {
     expect(screen.getByLabelText("2 projects in Idea")).toBeTruthy();
     expect(screen.getByLabelText("0 projects in Mix")).toBeTruthy();
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move Song A.flp to stage"),
       "ws_mix",
     );
@@ -656,7 +772,8 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Alpha.flp" });
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move Alpha.flp to stage"),
       "ws_mix",
     );
@@ -669,7 +786,7 @@ describe("BoardPage", () => {
     expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
 
     await user.clear(screen.getByLabelText("find a project"));
-    await user.selectOptions(screen.getByLabelText("file status"), "missing");
+    await chooseOption(user, screen.getByLabelText("file status"), "missing");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
   });
@@ -780,7 +897,7 @@ describe("BoardPage", () => {
     };
     const stageView = renderBoard(failingStage);
     const move = await screen.findByLabelText("move Song A.flp to stage");
-    await user.selectOptions(move, "ws_mix");
+    await chooseOption(user, move, "ws_mix");
     expect(
       await screen.findByText(
         "that stage or project was not found. no changes were made.",
@@ -1091,6 +1208,85 @@ describe("BoardPage", () => {
     expect(screen.getByLabelText("find a project")).toHaveProperty("value", "");
   });
 
+  it("moves a touch drag over an empty stage and ignores taps, controls and cancellations", async () => {
+    const project = makeBoardProject({
+      projectFileId: "song-a",
+      fileName: "Song A.flp",
+      stageId: "ws_idea",
+    });
+    const adapter = createFakeBoardAdapter({ projects: [project] });
+    renderBoard(adapter);
+    const title = await screen.findByRole("heading", {
+      name: project.fileName,
+    });
+    const board = title.closest(".board-columns")!;
+    const sketch = screen
+      .getByRole("heading", { name: "Sketch" })
+      .closest("section")!;
+    const capture = vi.fn();
+    Object.defineProperties(board, {
+      setPointerCapture: { value: capture },
+      hasPointerCapture: { value: () => true },
+      releasePointerCapture: { value: vi.fn() },
+    });
+    const pointer = {
+      pointerType: "touch",
+      pointerId: 7,
+      button: 0,
+      isPrimary: true,
+      clientX: 30,
+      clientY: 50,
+    };
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "mark Song A.flp as favorite" }),
+      pointer,
+    );
+    expect(capture).not.toHaveBeenCalled();
+    fireEvent.pointerDown(title, pointer);
+    fireEvent.pointerMove(board, { ...pointer, clientX: 32 });
+    fireEvent.pointerUp(board, pointer);
+    expect(board.hasAttribute("data-moving")).toBe(false);
+
+    // jsdom has no layout or hit testing. Captured events always target the board.
+    const previous = Object.getOwnPropertyDescriptor(
+      document,
+      "elementFromPoint",
+    );
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: (x: number) =>
+        x === 250 ? sketch.querySelector(".board-column__empty") : null,
+    });
+    const end = { ...pointer, clientX: 250 };
+    try {
+      fireEvent.pointerDown(title, pointer);
+      fireEvent.pointerMove(board, end);
+      await waitFor(() =>
+        expect(sketch.getAttribute("data-drop-target")).toBe("true"),
+      );
+      fireEvent.pointerCancel(board, end);
+      fireEvent.pointerUp(board, end);
+      expect(board.hasAttribute("data-moving")).toBe(false);
+      expect(sketch.hasAttribute("data-drop-target")).toBe(false);
+
+      fireEvent.pointerDown(title, pointer);
+      fireEvent.pointerMove(board, end);
+      fireEvent.pointerUp(board, { ...end, clientX: 500 });
+      expect(adapter.calls.setStage).toBe(0);
+
+      fireEvent.pointerDown(title, pointer);
+      fireEvent.pointerMove(board, end);
+      fireEvent.pointerUp(board, end);
+      fireEvent.lostPointerCapture(board, end);
+      await within(sketch).findByRole("heading", { name: project.fileName });
+      expect(adapter.calls.setStage).toBe(1);
+    } finally {
+      if (previous)
+        Object.defineProperty(document, "elementFromPoint", previous);
+      else Reflect.deleteProperty(document, "elementFromPoint");
+    }
+  });
+
   it("moves a card to another lane with pointer drag-and-drop", async () => {
     const adapter = createFakeBoardAdapter({
       projects: [
@@ -1125,11 +1321,24 @@ describe("BoardPage", () => {
     const sketchSection = screen
       .getByRole("heading", { name: "Sketch" })
       .closest("section") as HTMLElement;
+    // A quick drag can cross multiple descendants before the first dragover.
+    fireEvent.dragEnter(
+      within(sketchSection).getByRole("heading", { name: "Sketch" }),
+      {
+        dataTransfer: { dropEffect: "none" },
+      },
+    );
+    expect(sketchSection.getAttribute("data-drop-target")).toBe("true");
     fireEvent.dragOver(sketchSection, {
       dataTransfer: { dropEffect: "none" },
     });
     expect(sketchSection.className).toContain("board-column--drop-target");
-    expect(screen.getByText("release to move here")).toBeTruthy();
+    expect(within(sketchSection).getByRole("status").textContent).toContain(
+      "Drop to move to Sketch",
+    );
+    expect(document.querySelectorAll(".board-column__drop-slot")).toHaveLength(
+      1,
+    );
 
     fireEvent.drop(sketchSection, {
       dataTransfer: { getData },
@@ -1239,7 +1448,8 @@ describe("BoardPage", () => {
     ).toBeTruthy();
     expect(adapter.calls.setFields).toBe(1);
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("priority for Song A.flp"),
       "high",
     );
@@ -1247,7 +1457,8 @@ describe("BoardPage", () => {
       await screen.findByText("rated 4 of 5 · high · normal"),
     ).toBeTruthy();
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("disposition for Song A.flp"),
       "abandoned",
     );
@@ -1277,14 +1488,130 @@ describe("BoardPage", () => {
     expect(projects[0]?.progressPercent).toBe(55);
     expect(adapter.calls.setProgress).toBe(1);
 
+    await user.click(
+      screen.getByRole("button", { name: "edit tags for Song A.flp" }),
+    );
     const tags = screen.getByLabelText("tags (comma-separated)");
-    await user.clear(tags);
+    expect(document.activeElement).toBe(tags);
     await user.type(tags, "Demo, live");
     await user.click(screen.getByRole("button", { name: "save tags" }));
     expect(
       await screen.findByText(/rated 4 of 5 · high · abandoned/),
     ).toBeTruthy();
     expect(adapter.calls.setTags).toBe(1);
+  });
+
+  it("previews tag removals, cancels with Escape and saves a batch with Enter", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: [
+        makeBoardProject({
+          projectFileId: "song",
+          fileName: "Song.flp",
+          tags: ["Demo", "Vocal"],
+          rating: 3,
+        }),
+      ],
+    });
+    renderBoard(adapter);
+    const toggle = await screen.findByRole("button", {
+      name: "edit tags for Song.flp",
+    });
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "remove tag Demo" }));
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(toggle);
+    expect(adapter.calls.setTags).toBe(0);
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "remove tag Demo" }));
+    await user.keyboard("vocal{Enter}");
+    expect(screen.getByText("Each tag must be unique.")).toBeTruthy();
+    expect(adapter.calls.setTags).toBe(0);
+    await user.clear(screen.getByLabelText("tags (comma-separated)"));
+    await user.keyboard("Loop, Mix{Enter}");
+    await screen.findByRole("button", { name: "remove tag Loop" });
+    expect((await adapter.getBoard()).projects[0]?.tags).toEqual([
+      "Vocal",
+      "Loop",
+      "Mix",
+    ]);
+    await user.click(
+      screen.getByRole("button", { name: "clear rating for Song.flp" }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "rate 1 of 5" }),
+      ),
+    );
+    expect((await adapter.getBoard()).projects[0]?.rating).toBeNull();
+    await user.keyboard("{ArrowRight}{End}{ArrowLeft}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "rate 4 of 5" }),
+    );
+    expect((await adapter.getBoard()).projects[0]?.rating).toBeNull();
+    await user.keyboard("{Enter}");
+    expect((await adapter.getBoard()).projects[0]?.rating).toBe(4);
+  });
+
+  it("preserves tags added from a second location while the editor is open", async () => {
+    const user = userEvent.setup();
+    const adapter = createFakeBoardAdapter({
+      projects: ["a", "b"].map((locationId) =>
+        makeBoardProject({
+          projectFileId: "shared",
+          locationId,
+          fileName: "Song.flp",
+          relativePath: locationId + "/Song.flp",
+          tags: ["Draft"],
+        }),
+      ),
+    });
+    renderBoard(adapter);
+    const toggles = await screen.findAllByRole("button", {
+      name: "edit tags for Song.flp",
+    });
+    expect(toggles).toHaveLength(2);
+    for (const toggle of toggles) await user.click(toggle);
+    await user.keyboard("Vocal{Enter}");
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: "remove tag Vocal" }),
+      ).toHaveLength(2),
+    );
+    const [first] = screen.getAllByLabelText("tags (comma-separated)");
+    if (!first) throw new Error("Missing tag editor at first location");
+    await user.type(first, "Mix{Enter}");
+    expect((await adapter.getBoard()).projects.map((p) => p.tags)).toEqual([
+      ["Draft", "Vocal", "Mix"],
+      ["Draft", "Vocal", "Mix"],
+    ]);
+  });
+
+  it("plots only set progress and links each terrain to the corresponding lane", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [0, null, 80].map((progressPercent, i) =>
+        makeBoardProject({
+          projectFileId: "song" + i,
+          stageId: "ws_idea",
+          progressPercent,
+        }),
+      ),
+    });
+    renderBoard(adapter);
+    const terrain = await screen.findByRole("navigation", {
+      name: "Average progress of listed projects by stage",
+    });
+    expect(
+      within(terrain).getByRole("button", {
+        name: "Jump to Mix — No progress set",
+      }),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(terrain).getByRole("button", {
+        name: "Jump to Idea 40% average progress · 2 of 3 listed",
+      }),
+    );
+    expect(document.activeElement?.id).toBe("board-column-ws_idea");
   });
 
   it("restores focus to board field and tag editors after saves", async () => {
@@ -1332,7 +1659,7 @@ describe("BoardPage", () => {
     );
 
     const priority = screen.getByLabelText("priority for Song A.flp");
-    await user.selectOptions(priority, "high");
+    await chooseOption(user, priority, "high");
     expect(
       await screen.findByText("rated 4 of 5 · high · normal"),
     ).toBeTruthy();
@@ -1342,8 +1669,11 @@ describe("BoardPage", () => {
       ),
     );
 
+    await user.click(
+      screen.getByRole("button", { name: "edit tags for Song A.flp" }),
+    );
     const tags = screen.getByLabelText("tags (comma-separated)");
-    await user.clear(tags);
+    expect(document.activeElement).toBe(tags);
     await user.type(tags, "Demo, live");
     await user.click(screen.getByRole("button", { name: "save tags" }));
     await waitFor(() =>
@@ -1401,7 +1731,7 @@ describe("BoardPage", () => {
     const favorites = screen.getByLabelText("favorites only");
     const direction = screen.getByLabelText("direction");
     await user.click(favorites);
-    await user.selectOptions(direction, "desc");
+    await chooseOption(user, direction, "desc");
     await user.click(summary);
     expect(summary.closest("details")?.open).toBe(false);
     expect(summary.textContent).toContain("2 active");
@@ -1440,10 +1770,10 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Alpha.flp" });
 
-    await user.selectOptions(screen.getByLabelText("stage"), "ws_mix");
+    await chooseOption(user, screen.getByLabelText("stage"), "ws_mix");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("stage"), "");
+    await chooseOption(user, screen.getByLabelText("stage"), "");
 
     await user.click(screen.getByLabelText("favorites only"));
     expect(screen.queryByRole("heading", { name: "Beta.flp" })).toBeNull();
@@ -1455,8 +1785,8 @@ describe("BoardPage", () => {
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
     await user.clear(screen.getByLabelText("filter tags"));
 
-    await user.selectOptions(screen.getByLabelText("sort by"), "bpm");
-    await user.selectOptions(screen.getByLabelText("direction"), "desc");
+    await chooseOption(user, screen.getByLabelText("sort by"), "bpm");
+    await chooseOption(user, screen.getByLabelText("direction"), "desc");
     const ideaSection = screen
       .getByRole("heading", { name: "Idea" })
       .closest("section");
@@ -1489,11 +1819,11 @@ describe("BoardPage", () => {
     expect(screen.getByRole("heading", { name: "Alpha.flp" })).toBeTruthy();
 
     await user.clear(screen.getByLabelText("find a project"));
-    await user.selectOptions(screen.getByLabelText("file status"), "missing");
+    await chooseOption(user, screen.getByLabelText("file status"), "missing");
     expect(screen.queryByRole("heading", { name: "Alpha.flp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Beta.flp" })).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("file status"), "");
+    await chooseOption(user, screen.getByLabelText("file status"), "");
     await user.type(screen.getByLabelText("find a project"), "zzz-no-match");
     expect(await screen.findByText("no matching projects")).toBeTruthy();
     const filterStatus = screen.getByRole("status", {
@@ -3816,14 +4146,29 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "production board" });
-    expect(screen.getByLabelText("progress not set")).toBeTruthy();
+    expect(
+      screen.getByLabelText("progress not set").querySelector(".scale-index"),
+    ).toBeNull();
     expect(screen.getByText("not set")).toBeTruthy();
+    for (const percent of [0, 43, 100]) {
+      const scale = screen
+        .getByLabelText(`progress ${percent} percent`)
+        .querySelector<HTMLElement>(".progress-scale");
+      expect(scale?.style.getPropertyValue("--reading")).toBe(percent + "%");
+      expect(scale?.querySelector(".scale-index")).toBeTruthy();
+    }
     expect(screen.getByLabelText("progress 0 percent")).toBeTruthy();
-    expect(screen.getByText("0%")).toBeTruthy();
+    expect(
+      within(screen.getByLabelText("progress 0 percent")).getByText("0%"),
+    ).toBeTruthy();
     expect(screen.getByLabelText("progress 43 percent")).toBeTruthy();
-    expect(screen.getByText("43%")).toBeTruthy();
+    expect(
+      within(screen.getByLabelText("progress 43 percent")).getByText("43%"),
+    ).toBeTruthy();
     expect(screen.getByLabelText("progress 100 percent")).toBeTruthy();
-    expect(screen.getByText("100%")).toBeTruthy();
+    expect(
+      within(screen.getByLabelText("progress 100 percent")).getByText("100%"),
+    ).toBeTruthy();
   });
 
   it("shows the move and progress editors directly on the card", async () => {
@@ -3895,16 +4240,16 @@ describe("BoardPage", () => {
     expect(
       within(nav).getByRole("button", { name: "Review (stage 7)" }),
     ).toBeTruthy();
+    await user.click(screen.getByLabelText("stage"));
     expect(
-      within(screen.getByLabelText("stage")).getByRole("option", {
+      screen.getByRole("option", {
         name: "Review (stage 6)",
       }),
     ).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByLabelText("move Song A.flp to stage"));
     expect(
-      within(screen.getByLabelText("move Song A.flp to stage")).getByRole(
-        "option",
-        { name: "Review (stage 7)" },
-      ),
+      screen.getByRole("option", { name: "Review (stage 7)" }),
     ).toBeTruthy();
     expect(
       screen.getByLabelText("1 projects in Review (stage 6)"),
@@ -4010,7 +4355,8 @@ describe("BoardPage", () => {
     });
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Intake" });
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move Song A.flp to stage"),
       "ws_sketch",
     );
@@ -4127,7 +4473,8 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
     expect(screen.getByText(/100 per stage on load/)).toBeTruthy();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move Gamma.flp to stage"),
       "ws_sketch",
     );
@@ -4214,7 +4561,8 @@ describe("BoardPage", () => {
     };
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "Gamma.flp" });
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move Gamma.flp to stage"),
       "ws_sketch",
     );
@@ -4747,7 +5095,10 @@ describe("BoardPage", () => {
     renderBoard(adapter);
     await screen.findByRole("heading", { name: "production board" });
     expect(adapter.calls.getBoard).toBe(1);
-    expect(screen.getAllByText("10%")).toHaveLength(2);
+    expect(screen.getAllByLabelText("progress 10 percent")).toHaveLength(2);
+    for (const meter of screen.getAllByLabelText("progress 10 percent")) {
+      expect(within(meter).getByText("10%")).toBeTruthy();
+    }
     const input = screen.getAllByLabelText(
       "progress for Song.flp, 0 to 100",
     )[0] as HTMLInputElement;
@@ -4759,7 +5110,10 @@ describe("BoardPage", () => {
       await screen.findByText("Song.flp progress set to 75 percent."),
     ).toBeTruthy();
     await waitFor(() => expect(adapter.calls.getBoard).toBe(2));
-    expect(screen.getAllByText("75%")).toHaveLength(2);
+    expect(screen.getAllByLabelText("progress 75 percent")).toHaveLength(2);
+    for (const meter of screen.getAllByLabelText("progress 75 percent")) {
+      expect(within(meter).getByText("75%")).toBeTruthy();
+    }
     expect(
       document.querySelectorAll('[data-board-action="loc-a"]'),
     ).toHaveLength(1);

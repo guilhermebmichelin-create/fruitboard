@@ -1,3 +1,6 @@
+import { ProjectAlbums } from "../app/Albums";
+import { ProgressScale } from "../app/ProgressScale";
+import { customStageStyle } from "../board/stageColor";
 import { Cover } from "../app/Cover";
 import { ReadingGuide } from "../app/ReadingGuide";
 import { PluginsPlugIcon, SamplesFrameIcon } from "../icons";
@@ -19,7 +22,6 @@ import {
   isBoardStale,
   mergeSharedBoardFields,
   nextStageId,
-  progressSegments,
   type BoardAdapter,
   type BoardProject,
   type JournalEntry,
@@ -73,7 +75,7 @@ import type { ExportAssociationsAdapter } from "../exports/contracts";
 import { SamplePresenceControls } from "../library/SamplePresenceControls";
 import { useSamplePresence } from "../library/useSamplePresence";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
-import { ProjectDetailCorner, ProjectDetailGlyph } from "./icons";
+import { ProjectDetailGlyph } from "./icons";
 import {
   aggregatePlugins,
   aggregateSamples,
@@ -411,6 +413,7 @@ function ConnectedProjectDetailPage({
       className="project-detail-page"
       data-project-detail-state="populated"
       data-stage={rootStage?.builtInKey ?? undefined}
+      style={rootStage && customStageStyle(rootStage, data.stages)}
     >
       <p aria-live="polite" className="library-visually-hidden" role="status">
         {announcement}
@@ -506,7 +509,6 @@ function SectionFrame({
   title,
   glyph,
   count,
-  tone,
   children,
 }: {
   readonly id: SectionId;
@@ -514,7 +516,6 @@ function SectionFrame({
   readonly glyph:
     "metadata" | "versions" | "dependencies" | "exports" | "tasks" | "timeline";
   readonly count?: string | undefined;
-  readonly tone?: "danger" | "warning" | undefined;
   readonly children: React.ReactNode;
 }) {
   return (
@@ -530,7 +531,6 @@ function SectionFrame({
             <span className="project-detail-section__count">{count}</span>
           )}
         </h2>
-        <ProjectDetailCorner tone={tone} />
       </header>
       {children}
     </section>
@@ -633,7 +633,6 @@ function ProjectDetailHeader({
     };
   }, [libraryAdapter, currentEntry.rootId, locationKey]);
 
-  const segments = progressSegments(project.progressPercent);
   const progressLabel =
     project.progressPercent === null
       ? "progress not set"
@@ -866,9 +865,6 @@ function ProjectDetailHeader({
       data-stage={stage?.builtInKey ?? undefined}
     >
       <Cover id={currentEntry.projectFileId} />
-      <div className="project-detail-header__corner" aria-hidden="true">
-        <ProjectDetailCorner tone="stage" />
-      </div>
       <p className="eyebrow">
         <ProjectDetailGlyph kind="header" /> project
       </p>
@@ -921,21 +917,7 @@ function ProjectDetailHeader({
         role="img"
         aria-label={progressLabel}
       >
-        {project.progressPercent === null ? (
-          <span className="project-detail-progress__rule" aria-hidden="true" />
-        ) : (
-          segments.map((filled, index) => (
-            <span
-              aria-hidden="true"
-              className={
-                filled
-                  ? "project-detail-progress__cell project-detail-progress__cell--filled"
-                  : "project-detail-progress__cell"
-              }
-              key={index}
-            />
-          ))
-        )}
+        <ProgressScale percent={project.progressPercent} />
         <span className="project-detail-progress__value">
           {project.progressPercent === null
             ? "not set"
@@ -1052,6 +1034,7 @@ function ProjectDetailHeader({
           </button>
         )}
       </div>
+      <ProjectAlbums id={project.projectFileId} />
       <nav aria-label="project sections" className="project-detail-shortcuts">
         {SECTION_IDS.map((id) => (
           <button

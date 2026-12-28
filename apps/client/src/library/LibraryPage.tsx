@@ -1,3 +1,5 @@
+import { ProgressScale } from "../app/ProgressScale";
+import { Choice } from "../app/Choice";
 import { FavoriteField, FilterGroup, FilterTray } from "../app/FilterTray";
 import { Cover } from "../app/Cover";
 import { DateInput } from "../app/DateInput";
@@ -1699,9 +1701,9 @@ function ConnectedLibraryPage({
                 <FolderFrameIcon className="app-icon app-icon--small" />
                 scan root
               </span>
-              <select
+              <Choice
                 id="library-root-select"
-                onChange={(event) => selectRoot(event.target.value)}
+                onValueChange={(choice) => selectRoot(choice)}
                 value={resolvedRootId ?? ""}
               >
                 {statuses.map((status) => (
@@ -1709,7 +1711,7 @@ function ConnectedLibraryPage({
                     {rootControlName(status, duplicateDisplayNames)}
                   </option>
                 ))}
-              </select>
+              </Choice>
             </label>
           )}
           <div className="library-jumps">
@@ -1831,14 +1833,14 @@ function ConnectedLibraryPage({
                   <SortTicksIcon className="app-icon app-icon--small" />
                   sort by
                 </span>
-                <select
+                <Choice
                   id="library-sort"
                   value={view.sort}
-                  onChange={(event) =>
+                  onValueChange={(choice) =>
                     changeView({
                       ...view,
                       search: searchDraft.trim(),
-                      sort: event.target.value as LibraryView["sort"],
+                      sort: choice as LibraryView["sort"],
                     })
                   }
                 >
@@ -1849,7 +1851,7 @@ function ConnectedLibraryPage({
                   <option value="largest">largest first</option>
                   <option value="createdNewest">newest project creation</option>
                   <option value="createdOldest">oldest project creation</option>
-                </select>
+                </Choice>
               </label>
               <FilterTray
                 activeCount={
@@ -1878,9 +1880,9 @@ function ConnectedLibraryPage({
                         </label>
                         <label className="index-field">
                           <span>{field} matching</span>
-                          <select disabled>
+                          <Choice disabled>
                             <option>all</option>
-                          </select>
+                          </Choice>
                         </label>
                       </div>
                     ))}
@@ -1890,23 +1892,21 @@ function ConnectedLibraryPage({
                 <FilterGroup title="Files">
                   <label className="index-field" htmlFor="library-presence">
                     <span>file status</span>
-                    <select
+                    <Choice
                       id="library-presence"
                       value={view.presence ?? ""}
-                      onChange={(event) =>
+                      onValueChange={(choice) =>
                         changeView({
                           ...view,
                           search: searchDraft.trim(),
-                          presence:
-                            (event.target.value as LibraryView["presence"]) ||
-                            null,
+                          presence: (choice as LibraryView["presence"]) || null,
                         })
                       }
                     >
                       <option value="">all files</option>
                       <option value="present">present files</option>
                       <option value="missing">missing files</option>
-                    </select>
+                    </Choice>
                   </label>
                   {boardAdapter && filterStages?.length !== 0 ? (
                     <label
@@ -1914,13 +1914,13 @@ function ConnectedLibraryPage({
                       htmlFor="library-stage-filter"
                     >
                       <span>stage</span>
-                      <select
+                      <Choice
                         id="library-stage-filter"
                         value={libraryFilters.stageId ?? ""}
                         disabled={!filterStages}
-                        onChange={(event) =>
+                        onValueChange={(choice) =>
                           setLibraryFilter({
-                            stageId: event.target.value || null,
+                            stageId: choice || null,
                           })
                         }
                       >
@@ -1938,7 +1938,7 @@ function ConnectedLibraryPage({
                             {displayBoardStageLabel(stage, filterStages)}
                           </option>
                         ))}
-                      </select>
+                      </Choice>
                     </label>
                   ) : (
                     <label className="index-field">
@@ -1989,13 +1989,11 @@ function ConnectedLibraryPage({
                   />
                   <label className="index-field">
                     <span>rating</span>
-                    <select
+                    <Choice
                       value={libraryFilters.rating ?? ""}
-                      onChange={(event) =>
+                      onValueChange={(choice) =>
                         setLibraryFilter({
-                          rating: event.target.value
-                            ? Number(event.target.value)
-                            : null,
+                          rating: choice ? Number(choice) : null,
                         })
                       }
                     >
@@ -2005,15 +2003,15 @@ function ConnectedLibraryPage({
                           {rating}
                         </option>
                       ))}
-                    </select>
+                    </Choice>
                   </label>
                   <label className="index-field">
                     <span>priority</span>
-                    <select
+                    <Choice
                       value={libraryFilters.priority ?? ""}
-                      onChange={(event) =>
+                      onValueChange={(choice) =>
                         setLibraryFilter({
-                          priority: (event.target.value || null) as Exclude<
+                          priority: (choice || null) as Exclude<
                             BoardFilters["priority"],
                             undefined
                           >,
@@ -2026,15 +2024,15 @@ function ConnectedLibraryPage({
                           {value}
                         </option>
                       ))}
-                    </select>
+                    </Choice>
                   </label>
                   <label className="index-field">
                     <span>disposition</span>
-                    <select
+                    <Choice
                       value={libraryFilters.disposition ?? ""}
-                      onChange={(event) =>
+                      onValueChange={(choice) =>
                         setLibraryFilter({
-                          disposition: (event.target.value || null) as Exclude<
+                          disposition: (choice || null) as Exclude<
                             BoardFilters["disposition"],
                             undefined
                           >,
@@ -2047,7 +2045,7 @@ function ConnectedLibraryPage({
                           {value}
                         </option>
                       ))}
-                    </select>
+                    </Choice>
                   </label>
                 </FilterGroup>
                 <FilterGroup title="Matching">
@@ -2069,17 +2067,17 @@ function ConnectedLibraryPage({
                   </label>
                   <label className="index-field">
                     <span>tags matching</span>
-                    <select
+                    <Choice
                       value={libraryFilters.tagMode ?? "and"}
-                      onChange={(event) =>
+                      onValueChange={(choice) =>
                         setLibraryFilter({
-                          tagMode: event.target.value as "and" | "or",
+                          tagMode: choice as "and" | "or",
                         })
                       }
                     >
                       <option value="and">all</option>
                       <option value="or">any</option>
-                    </select>
+                    </Choice>
                   </label>
                   <label className="index-field filter-query">
                     <span>query</span>
@@ -2436,7 +2434,7 @@ function ConnectedLibraryPage({
         </section>
       )}
       {pluginsView && (
-        <div className="library-results">
+        <div className="library-results plugin-caption">
           <h2>Saved references</h2>
           <p>
             These lists are independent. Fruitboard does not match files to
@@ -2575,28 +2573,17 @@ function knownScanProgress(
   };
 }
 
-/** Eighteen segments only for a meaningfully known total; never elapsed time. */
-function ScanProgressSegments({ status }: { readonly status: ScanStatus }) {
+/** Show a scale only for a known total. */
+function ScanProgressScale({ status }: { readonly status: ScanStatus }) {
   const known = knownScanProgress(status);
   if (known === null) return null;
-  const filled = Math.round((known.observed / known.total) * 18);
   return (
     <div
       aria-label={`scan progress ${known.observed} of ${known.total} files`}
       className="library-progress__segments"
       role="img"
     >
-      {Array.from({ length: 18 }, (_, index) => (
-        <span
-          aria-hidden="true"
-          className={
-            index < filled
-              ? "library-progress__segment library-progress__segment--filled"
-              : "library-progress__segment"
-          }
-          key={index}
-        />
-      ))}
+      <ProgressScale percent={(known.observed / known.total) * 100} />
     </div>
   );
 }
@@ -2688,7 +2675,7 @@ function SelectedRootScanBar({
             access.
           </span>
         )}
-        <ScanProgressSegments status={status} />
+        <ScanProgressScale status={status} />
         {known === null && (isActive || status.state === "completed") && (
           <>
             <span>files observed {status.counters.filesObserved}</span>
@@ -3066,7 +3053,7 @@ function ScanStatusCard({
                 <span>total work unknown</span>
               )}
           </div>
-          <ScanProgressSegments status={status} />
+          <ScanProgressScale status={status} />
           <dl className="library-progress__facts">
             <div>
               <dt>files observed</dt>

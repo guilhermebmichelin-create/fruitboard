@@ -1,4 +1,5 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
+import { createAlbumStore } from "./nativeReleases";
 import { notifyProjectNoteChanged, validNoteSearch } from "./noteSearch";
 import { LibraryAdapterError } from "../library/contracts";
 import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
@@ -192,6 +193,7 @@ export function createNativeBoardAdapter(
   };
 
   return {
+    releases: createAlbumStore(execute),
     async getProjectDetail(projectFileId: string): Promise<ProjectDetailData> {
       if (projectFileId === "") {
         throw new LibraryAdapterError("not_found");
@@ -211,6 +213,10 @@ export function createNativeBoardAdapter(
       if (!validNoteSearch(filters?.noteSearch)) {
         throw new LibraryAdapterError("internal");
       }
+      // The native Board filters by release IDs in SQLite before pagination.
+      // Resolved file IDs only belong to the in-memory preview adapter.
+      const nativeFilters = filters && { ...filters };
+      if (nativeFilters) delete nativeFilters.albumProjectFileIds;
       return execute(
         GET_BOARD_COMMAND,
         filters === undefined
@@ -218,7 +224,7 @@ export function createNativeBoardAdapter(
           : {
               request: {
                 schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION,
-                filters,
+                filters: nativeFilters,
               },
             },
         parseBoardData,

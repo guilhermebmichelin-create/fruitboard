@@ -51,13 +51,6 @@
     outline: 0;
     background: var(--color-surface-strong);
   }
-  .library-progress__segment {
-    background: var(--card);
-  }
-  .library-progress__segment--filled {
-    background: var(--ink);
-  }
-
   :is(
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
         [type="file"]

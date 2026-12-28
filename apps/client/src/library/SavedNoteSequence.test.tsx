@@ -35,6 +35,18 @@ describe("saved note sequence view", () => {
     expect(
       within(second).getByRole("img").querySelectorAll("rect"),
     ).toHaveLength(1);
+    const depth = screen.getByRole("button", { name: "3D velocity" });
+    expect(depth.getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Next saved note" }));
+    expect(view.container.querySelectorAll(".roll-cursor")).toHaveLength(2);
+    expect(
+      view.container.querySelectorAll(".roll-note[data-selected]"),
+    ).toHaveLength(1);
+    await user.click(depth);
+    expect(view.container.querySelector(".roll-note path")).toBeNull();
+    expect(
+      within(first).getByRole("img").querySelectorAll("rect"),
+    ).toHaveLength(2);
     const values = within(first).getByText("Record values (2)");
     expect(values.closest("details")!.open).toBe(false);
     await user.click(values);

@@ -160,7 +160,7 @@ existing Project tab while present, Section 3.2 for Board and Section 6 for glyp
 | Role | Assignment | Required second cue |
 | --- | --- | --- |
 | Release, album membership | `--nav-releases #b7aaff` | Sleeve or album flag and album name |
-| Genre, ordinary tag, custom stage, artwork frame | Inset and secondary ink, custom stage marker `#9a9a94` | Labeled group, text and solid marker. Keep cover pixels unmodified. |
+| Genre, ordinary tag, artwork frame | Inset and secondary ink | Labeled group, text and solid marker. Keep cover pixels unmodified. |
 | Note, automation, mixer on panels | `--color-note #b7aaff`, `--color-automation #ff99c6`, `--color-mixer #8dbbff` | Labeled marks. For technical figures use §3.3. |
 | Audio, timeline and analytics | Ink tracks, Library blue for measured position, ivory for the primary key | Elapsed time, date and event kind, or value with unit. No genre rainbow. |
 | Suggested, confirmed, unavailable | Warning, presence, missing for proven absence only | Words and filled markers. Offline is neutral. Readiness and file presence stay separate. |
@@ -172,13 +172,114 @@ Use the [contrast budget](#ds-10-and-a11y-13-contrast-budget) for placement.
 
 | Built-in name | Token | Value |
 | --- | --- | --- |
-| Idea | `--stage-idea` | `#f2b705` |
-| Sketch | `--stage-sketch` | `#8dbbff` |
-| Arrangement | `--stage-arrangement` | `#ff4d00` |
-| Mix | `--stage-mix` | `#35d07f` |
-| Finalized | `--stage-finalized` | `#b7aaff` |
+| Idea | `--stage-idea` | `#58baff` |
+| Sketch | `--stage-sketch` | `#b29aff` |
+| Arrangement | `--stage-arrangement` | `#ff6597` |
+| Mix | `--stage-mix` | `#ffb463` |
+| Finalized | `--stage-finalized` | `#44e3a1` |
 
-Use the color on a solid block beside the lane name. Keep the name in ink. Sketch and Mix have their own values even where a navigation color looks similar.
+**Blueprint workspace update, 2026-12-26.** Keep each built-in color with
+its stage through renames and reordering. Where the full list is available,
+assign custom stages a different hue in stable ID order. Keep the stage
+name and count visible. Color alone never identifies a destination.
+
+On Home, the studio monitor plots project counts by stage. Switch to
+**Stage monitor** for the labels and totals. The display follows the selected
+stage when more than eight stages exist. Select a folder in **Production
+stages** to filter recent projects and highlight the corresponding track.
+Select it again to clear the filter. Use an orthographic 3D drawer with
+evenly spaced slots running toward the handle. All folders have the same
+dimensions. Stagger the tabs and trace each tab and its folder in one closed
+outline. Keep the hit area in the slot while the file lifts and its front
+pocket hinges open. Apply the same camera rotation to every surface.
+Size the tray to include the front panel and handle. For more than seven
+stages, divide the folders evenly across drawers of up to seven and retain
+the workflow numbering. Browsing drawers keeps the recent-project filter.
+
+**Neural map** shows one point per distinct project file in the Board
+snapshot. Copies share a point. Distribute the projects on a sphere, with
+near and far points visible through the center. Fit its diameter to the
+shorter side of the canvas and use the same scale on both axes. Keep
+projects in the same stage close together and use their stage color. Join
+two points once when both files are chosen tracks on the same active release.
+Keep isolated projects visible. Hover to highlight direct connections.
+Select a point to open Project Detail at its listed location.
+
+Drag a point to pull its neighbors, or a line to move the entire connected
+group. On release the points settle back onto the globe without changing
+project or album data. Drag the background to pan, scroll
+or pinch to zoom and Shift-drag to rotate. With the map focused, use the
+arrow keys to pan and plus or minus to zoom. Use **Expand** for album names
+and **Forces** to adjust centering, repulsion, link strength and distance.
+Reset restores the initial layout and forces. With reduced motion, settle
+the graph without a moving transition.
+
+Menus open in the available space above or below their field. Mark the
+current option with a check and distinguish keyboard focus. Support
+type-ahead, arrow keys, Enter and Escape. Keep menus inside their owning
+dialog when one is open.
+
+In **Patterns and notes**, give each channel the same horizontal time scale.
+Keep the front of each note aligned to its saved start, length and key.
+**3D velocity** maps the saved velocity to depth. Keep the flat view, record
+values and previous and next note controls available.
+
+The Board title figure shows three tabbed columns in one axonometric
+projection. Each column has the same vertical thickness and its cards
+share the angle of the surface. Keep the navigation glyph front-facing.
+
+On wide Boards, each mesh links to a stage. Its height shows the mean
+progress of listed cards with a recorded percentage. Count zero and omit
+unset values. Show a dash when no listed card has progress. Keep **Jump to**
+available at every width. During a drag, tint only the destination and show
+**Drop** in its header. Keep **Advance** and the move selector available.
+
+With more than five stages, keep a single horizontal sequence of full
+columns. The range control pages through the workflow. Swiping the Board
+also moves between columns. Drag a card by its title and hold near an edge
+to reach a stage outside the current view. Keep the progress meshes in
+sync with the visible stages.
+
+**Release / album** uses the same catalog as Releases. Include all locations
+of each chosen project version. Keep other versions separate. Show the
+release type and omit archived albums. With several selections, **Match
+all** finds projects on every selected release and **Match any** finds
+projects on at least one. Combine that result with the other Board filters
+before applying the per-stage card limit. **All albums** clears just this
+filter and includes projects that have no album.
+
+Use the bookmark to toggle a favorite. Hover or focus a star to preview a
+rating, use the arrow keys to explore and press Enter to commit. The clear
+button removes the rating. In **Tags**, review removals and enter additions
+separated by commas. Enter saves the batch and Escape cancels unsaved edits.
+
+With reduced motion, keep all counts, focus targets, filters and the zoom
+toggle. Change views immediately and leave the camera still on pointer moves.
+
+In **Releases**, start with active albums, search, archive access and a
+creation action. A release has its own title, type, ordered membership,
+notes and optional square cover area. Show the whole imported image,
+including non-square working art. Only the design fixture supplies sample
+artwork. Never make albums by scanning projects. Show version choices on
+Project Detail for explicitly grouped songs. An album can use one version
+per song and include songs that also appear in other releases. Show stage,
+audio status and blockers separately. Only a nonempty sequence of active
+Finalized tracks qualifies as ready. Archiving an album or removing a
+track leaves the source projects intact. The desktop reads albums and
+membership from SQLite. Notes, sequence and version choices survive
+restart. The Board sends release IDs to SQLite before counting or paging.
+The local WebView profile holds imported images by content hash and a
+bounded preview per album. This cache is outside database backup and
+restore. Keep the original artwork. The design fixture resets on reload.
+
+In **Plugins**, use compact wireframe instruments as visual cues derived
+from the saved label. Preserve exact reference groups and separate device
+inventory. A drawing never certifies the plugin type or installation.
+Keep the usage denominator visible and disclose class, vendor, provenance
+and file locations with the matching entries. Keep cards equal in size.
+Open matching entries in a separate dialog with compact file rows, paths,
+reference counts and on-demand project details. Use drawn SVG controls
+throughout the interface to avoid platform-specific emoji rendering.
 
 ### 3.3 Black drawing surfaces
 
@@ -393,7 +494,7 @@ Keep play, pause and stop out of silent project facts.
 | Phase 7 export list and candidate review | `exports` audio file, `match` likely pair, `associate` manual link, `confirm` accept, `reject` decline, `replace` review replacement, `unlink` remove association only |
 | Phase 7 permission and recovery | `access` playback permission, `recheck` check again. Reuse folder, scan and alert for location, discovery and exceptions. Keep permission, decision and presence in separate text. |
 | Phase 7 confirmed player | `play` start or resume, `pause`, `stop`, `seek` position, `volume` level. Name the export before the controls. No autoplay. |
-| Phase 8 list and editor | `releases` sleeve for tab and album, `track` membership row, `order` sequence, `cover` release image, `notes` release notes, `archive` archived state, `ready` derived completion |
+| Phase 8 list and editor | `releases` record for tab and sleeve for album, `track` membership row, `order` sequence, `cover` release image, `notes` release notes, `archive` archived state, `ready` derived completion |
 | Phase 8 Project Detail | `versions` cluster, `current` master/current, `final` final selection, `merge` combine versions, `unmerge` restore, `branch` duplicate forward. Spell out album version separately. |
 | Phase 8 Board, Library and flags | `filter` criteria, `album-flag` membership, `genre` genre flag, `tag` ordinary tag. Keep all/any in text. `move` is the BW-5 card handle. |
 
@@ -592,7 +693,18 @@ Use ranked, editable stages, per-lane pages and card-only movement in the
 Advance follows the actual next stage. Keep the direct edit key available.
 The shipped Board has no concept tag.
 
-Use five spaced inset lanes in Section 3.2 order, minimum height 300 px, 16 px/500 headers, colored stage markers and mono counts. Each surface card has a 10px radius, 14.5 px/550 name, folded project strip, 11 px mono time in FL, ten 8 px progress segments and an advance action. Progress represents workflow only.
+Start with the five stages in Section 3.2 order. Give each lane a numbered
+folder tab and a fine rule that leads to the project count. Use the stage
+color for the tab and the card's progress scale. Position the fader marker
+at the exact recorded percentage. Keep zero visible and omit the marker
+when progress is unset. Progress represents workflow only.
+
+Give every card the same width and height at a given Board width.
+Keep titles within two lines. Share the metadata row between tags,
+priority and disposition. Show the modified date when those are unset.
+Use the advance row for a stage indicator at the end of the workflow.
+Open saved facts, tag editing and project tools inside the card and let
+long contents scroll independently. Preserve the close control.
 
 ### 8.10 Usage and distribution
 

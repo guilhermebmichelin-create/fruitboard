@@ -1,3 +1,4 @@
+import { chooseOption } from "../test/chooseOption";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -222,7 +223,8 @@ describe("BoardSettings", () => {
       name: "delete stage Mix",
     });
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move projects to"),
       "ws_sketch",
     );
@@ -250,7 +252,8 @@ describe("BoardSettings", () => {
     await screen.findByRole("heading", { name: "board stages" });
 
     await user.click(screen.getByRole("button", { name: "delete Mix" }));
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("move projects to"),
       "ws_sketch",
     );
@@ -458,10 +461,8 @@ describe("BoardSettings", () => {
     expect(await screen.findByText("extra")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "delete Mix" }));
-    await user.selectOptions(
-      screen.getByLabelText("move projects to"),
-      "extra",
-    );
+    await user.click(screen.getByLabelText("move projects to"));
+    await user.click(screen.getByRole("option", { name: "extra" }));
     await user.click(screen.getByRole("button", { name: "delete stage Mix" }));
 
     expect(await screen.findByText("stage deleted.")).toBeTruthy();

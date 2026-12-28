@@ -80,7 +80,8 @@ const APPROVED_CONTROL_PATHS = {
   ready: "M20.75 12a9 9 0 1 1-5.5-8.3 M8 11.75l3.75 3.75L22 4.75",
   recheck: "M3 3.75v6.5h6.5 M3 10.25a9 9 0 1 1 1.25 6",
   reject: "M4.5 4.5l15 15m0-15-15 15",
-  releases: "M2.25 4.5h11.5v15H2.25z M13.75 5.75a6.5 6.5 0 1 1 0 12.5",
+  releases:
+    "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM5 11a7 7 0 0 1 6-6m8 8a7 7 0 0 1-6 6M12 12h.01",
   replace: "M2.75 8.25h18l-5-5 M21.25 15.75h-18l5 5",
   seek: "M2 12.75h9.25m3 0H22 M11.25 20.25V6l3-2.25v14.5l-3 2",
   stop: "M3.75 6.75h13.5v13.5H3.75z M3.75 6.75l3-3h13.5v13.5l-3 3",
@@ -145,7 +146,7 @@ export function AccessIcon(props: PictogramProps) {
 export function RecheckIcon(props: PictogramProps) {
   return <ApprovedControlIcon {...props} name="recheck" />;
 }
-/** Releases and albums: sleeve. */
+/** Releases and albums: vinyl record with a center label. */
 export function ReleasesIcon(props: PictogramProps) {
   return <ApprovedControlIcon {...props} name="releases" />;
 }
@@ -296,19 +297,25 @@ export function ProjectNotesIcon({ className }: PictogramProps) {
   );
 }
 
-/** Board tab: unequal columns with the middle column filled. */
+/** Board tab: project cards and a move across three lanes. */
 export function BoardColumnsIcon({ className, tone }: PictogramProps) {
   return (
     <PictogramSvg className={className} tone={tone}>
-      <StrokePath d="M2 4h4v14H2zM18 4h4v10h-4z" />
       <rect
-        fill="currentColor"
-        height="17"
-        stroke="none"
-        width="4"
-        x="10"
-        y="4"
+        x="1.5"
+        y="3"
+        width="21"
+        height="18"
+        rx="2.25"
+        vectorEffect="non-scaling-stroke"
       />
+      <g fill={tone ? `var(--icon-${tone})` : "currentColor"} stroke="none">
+        <rect x="4" y="6" width="4" height="5" rx=".65" />
+        <rect x="10" y="6" width="4" height="5" rx=".65" />
+        <rect x="16" y="6" width="4" height="5" rx=".65" />
+        <rect x="4" y="13" width="4" height="5" rx=".65" />
+      </g>
+      <StrokePath d="M10 15.5h9m-2.5-2.5 2.5 2.5-2.5 2.5" />
     </PictogramSvg>
   );
 }

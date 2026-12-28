@@ -99,53 +99,266 @@
   font: 400 0.8125rem/1.5 var(--font-family-sans);
   overflow-wrap: anywhere;
 }
-.project-note-sequence > section {
-  margin-block: 0.875rem;
+.pattern-bank {
+  container: patterns / inline-size;
+  min-width: 0;
+}
+.pattern-bank .project-channels__list {
+  max-inline-size: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pattern-bank .project-channels__list > li {
+  min-width: 0;
+  padding: clamp(0.625rem, 1.5cqi, 1.125rem);
+  border: 1px solid var(--rule);
+  background: var(--recess);
+  border-radius: var(--control-radius);
+}
+.pattern-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.875rem, 4cqi, 4rem);
+}
+.pattern-identity h6 {
+  font: 550 1.25rem var(--font-family-sans);
+  text-transform: capitalize;
+  margin: 0;
+  color: var(--paper);
+}
+.pattern-identity .project-details__facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.625rem;
+  max-width: none;
+}
+.pattern-identity .project-details__facts dt {
+  font: var(--field-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pattern-identity .project-details__facts dd {
+  margin: 0;
+}
+.pattern-identity .project-details__facts strong {
+  font: 500 0.9375rem var(--font-family-sans);
+}
+.roll-console,
+.roll-switch,
+.roll-readout,
+.roll-steps {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.roll-console {
+  padding: 0.5rem;
+  background: var(--deck);
+  border: 1px solid var(--rule);
+  border-radius: 0.375rem;
+  color: var(--muted);
+  font: 400 0.75rem var(--font-family-mono);
+  justify-content: space-between;
+}
+.roll-switch,
+.roll-steps {
+  gap: 0.375rem;
+}
+.roll-console button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.125rem;
+  min-width: 2.25rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--guide);
+  color: var(--paper);
+  background: transparent;
+  border-radius: 0.25rem;
+  font: 500 0.875rem var(--font-family-sans);
+}
+.roll-console .roll-steps button {
+  font-size: 1.125rem;
+}
+.roll-console button:is(:hover, [aria-pressed="true"]) {
+  color: var(--blueprint);
+  background: var(--hover);
+  border-color: var(--blueprint);
+}
+.roll-readout {
+  color: var(--paper);
+  gap: 0.75rem;
+  font-size: 0.75rem;
+}
+.roll-readout b {
   color: var(--blueprint);
 }
-.project-note-sequence > section:nth-of-type(even) {
-  color: var(--result);
+.roll-switch > span {
+  margin-left: 0.375rem;
+}
+.project-note-sequence > section {
+  --trace: var(--stage-idea);
+  margin: 1rem 0 0;
+  display: grid;
+  grid-template-columns: minmax(9rem, 16%) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 0.375rem 1rem;
+  color: var(--paper);
+}
+.project-note-sequence > section:nth-of-type(2n) {
+  --trace: var(--stage-finalized);
+}
+.project-note-sequence > section:nth-of-type(3n) {
+  --trace: var(--stage-sketch);
+}
+.project-note-sequence > section:nth-of-type(4n) {
+  --trace: var(--stage-mix);
 }
 .project-note-sequence [role="heading"] {
   display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin: 0 0 0.5rem;
-  font-weight: 550;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+  font: 550 1rem/1.3 var(--font-family-sans);
+}
+.project-note-sequence [role="heading"] span,
+.project-note-sequence [role="heading"] small {
+  color: var(--muted);
+  font: 400 0.75rem/1.4 var(--font-family-mono);
 }
 .project-note-sequence [role="heading"] span {
-  color: var(--muted);
-  font: var(--field-label);
-  white-space: nowrap;
+  color: var(--trace);
 }
-.project-note-sequence [role="heading"] bdi {
-  color: var(--paper);
+.note-roll {
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1/3;
+  color: var(--trace);
 }
 .note-roll svg {
-  display: block;
   width: 100%;
-  height: 6rem;
-  border: 1px solid var(--rule);
-  background:
-    linear-gradient(90deg, var(--rule) 1px, transparent 1px) 0 0 / 12.5% 100%,
-    linear-gradient(var(--rule) 1px, transparent 1px) 0 0 / 100% 12.5%,
-    var(--recess);
+  height: clamp(7rem, 12cqi, 12rem);
+  display: block;
+  overflow: visible;
+}
+.note-roll path,
+.note-roll rect {
+  vector-effect: non-scaling-stroke;
+}
+.roll-grid {
+  stroke: var(--guide);
+  fill: var(--deck);
+  stroke-width: 0.7;
+  stroke-opacity: 0.64;
+}
+.roll-wall {
+  fill: var(--hover);
+}
+.roll-grid path:not(:first-child, .roll-wall) {
+  fill: none;
+}
+.roll-note {
+  stroke: currentColor;
+  stroke-width: 1;
+  fill: color-mix(in srgb, currentColor 20%, var(--deck));
+  cursor: crosshair;
+}
+.roll-note rect {
   fill: currentColor;
+  fill-opacity: 0.82;
 }
-.note-roll > div {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font: var(--field-label);
-  margin-top: 0.25rem;
-}
-.note-values {
+.roll-note[data-selected] {
   color: var(--paper);
 }
+.roll-cursor {
+  stroke: var(--paper);
+  stroke-width: 1;
+  fill: none;
+}
+.roll-axis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-right: 2.5%;
+  font: 400 0.6875rem var(--font-family-mono);
+  color: var(--muted);
+}
+.roll-axis i {
+  position: absolute;
+  translate: -50%;
+  font-style: normal;
+}
+.note-values {
+  grid-column: 1/-1;
+}
 .note-values summary {
+  font: 500 0.8125rem var(--font-family-sans);
+  cursor: pointer;
+  padding-block: 0.375rem;
   width: fit-content;
-  font: var(--control-font);
-  padding-block: 0.5rem;
+  color: var(--muted);
+}
+.note-values:not([open]) {
+  grid-column: 1;
+}
+.note-values[open] {
+  grid-row: 3;
+}
+@container patterns (max-width:49rem) {
+  .pattern-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roll-console {
+    gap: 0.5rem;
+  }
+  .roll-readout {
+    order: 3;
+    width: 100%;
+    gap: 0.25rem 0.625rem;
+  }
+  .project-note-sequence > section {
+    display: flex;
+    flex-direction: column;
+  }
+  .project-note-sequence [role="heading"] {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .roll-axis i {
+    display: none;
+  }
+}
+@container patterns (max-width:24rem) {
+  .roll-switch > span {
+    display: none;
+  }
+  .pattern-identity .project-details__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roll-console {
+    padding: 0.375rem;
+  }
+  .roll-console button {
+    padding-inline: 0.375rem;
+    min-width: 2rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roll-note path,
+  .roll-grid path,
+  .roll-cursor {
+    transition: d 320ms var(--easing-tab);
+  }
+  .roll-note rect {
+    transition: fill 120ms;
+  }
 }
 .note-values .project-note-sequence__records {
   padding-inline: 0;
@@ -317,7 +530,7 @@
 .stage-share span {
   display: block;
   height: 0.25rem;
-  background: var(--blueprint);
+  background: var(--stage-color);
 }
 
 /* One row connects a saved channel label to its independently identified instrument. */

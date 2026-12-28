@@ -1,4 +1,4 @@
-import { TapeDeck } from "./BlueprintFigures";
+export { ReleasesPage } from "./ReleasesPage";
 import { Link } from "react-router";
 import { AlertTriangleIcon } from "../icons";
 import { AppIcon } from "./AppIcon";
@@ -15,30 +15,6 @@ export { BoardPage } from "../board/BoardPage";
 export { ProjectDetailPage } from "../project-detail/ProjectDetailPage";
 
 export { HomePage } from "./Workspace";
-
-export function ReleasesPage() {
-  return (
-    <section
-      aria-labelledby="releases-state-title"
-      className="state-panel state-panel--empty shell-state-frame projected-frame"
-      data-shell-state="empty"
-    >
-      <ProjectDetailCorner className="projected-frame__corner" />
-      <TapeDeck />
-      <p className="eyebrow">releases</p>
-      <h2 id="releases-state-title">
-        release organization is not available yet
-      </h2>
-      <p className="state-panel__description">
-        Album and release details are not stored in Fruitboard yet. Browse saved
-        projects in the Library.
-      </p>
-      <Link className="inline-action" to="/library">
-        open library
-      </Link>
-    </section>
-  );
-}
 
 export function PreferencesPage({
   libraryAdapter,

@@ -1,5 +1,54 @@
 import type { PrimaryTabId } from "./navigation";
 
+function ProductionBoardFigure() {
+  // One axonometric projection for all three lanes. The (4, 6) depth
+  // offset projects straight down, including at the right-hand corners.
+  return (
+    <g
+      transform="matrix(.66 .33 -.44 .495 24.3 6)"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      {["idea", "sketch", "finalized"].map((stage, index) => (
+        <g
+          key={stage}
+          transform={`translate(${25 * index} 0)`}
+          color={`var(--color-stage-${stage})`}
+          stroke="currentColor"
+        >
+          <path
+            d="M0 50l4 6h19V12l-4-6M19 50l4 6"
+            strokeWidth="1.6"
+            fill="currentColor"
+            fillOpacity=".12"
+          />
+          <path d="M0 6h19v44H0z" fill="var(--deck)" strokeWidth="1.6" />
+          <path d="M0 6V0h12l4 6Z" fill="currentColor" />
+          <rect x="3.5" y="13" width="12" height="10" rx="1.2" />
+          <path d="M6.5 17h5" />
+          {stage === "idea" && (
+            <>
+              <rect x="3.5" y="29" width="12" height="10" rx="1.2" />
+              <path d="M6.5 33h5" />
+            </>
+          )}
+          {stage === "finalized" && (
+            <path d="M3.5 34h12m-5-5 5 5-5 5" strokeWidth="2.8" />
+          )}
+        </g>
+      ))}
+      <g
+        className="board-figure-card"
+        stroke="var(--color-stage-sketch)"
+        fill="var(--color-stage-sketch)"
+      >
+        <rect x="28.5" y="29" width="12" height="10" rx="1.2" />
+        <path d="M31.5 33h5" stroke="var(--deck)" />
+      </g>
+    </g>
+  );
+}
+
 // Small orthographic studies for the different work areas.
 export function SectionFigure({
   route,
@@ -26,18 +75,7 @@ export function SectionFigure({
             )}
           </g>
         ))}
-      {route === "board" &&
-        [12, 28, 42].map((h, i) => (
-          <g key={i} transform={`translate(${5 + i * 19} ${38 + i * 5})`}>
-            <path
-              d={`M0 0v-${h}l10-5 12 6v${h}l-10 5Z M0 -${h}l12 6 10-5M12 6v-${h}`}
-              fill="var(--deck)"
-            />
-            {i === 2 && (
-              <path d={`M0 -${h}l10-5 12 6-10 5Z`} stroke="var(--result)" />
-            )}
-          </g>
-        ))}
+      {route === "board" && <ProductionBoardFigure />}
       {route === "preferences" &&
         [0, 1, 2].map((i) => (
           <g key={i} transform={`translate(4 ${18 + i * 17})`}>
@@ -49,20 +87,45 @@ export function SectionFigure({
           </g>
         ))}
       {route === "plugins" && (
-        <g>
-          <path d="m9 38 25-13 25 13-25 13ZM9 38v7l25 13 25-13v-7M34 51v7" />
-          <path d="M21 16v18a13 7 0 0 0 26 0V16" fill="var(--deck)" />
-          <ellipse cx="34" cy="16" rx="13" ry="7" fill="var(--deck)" />
-          <path d="M29 16V4m10 12V4" stroke="var(--signal)" strokeWidth="3" />
+        <g transform="matrix(.9 .22 -.43 .67 21 8)">
+          <path
+            d="M0 0h53v46H0z M0 46v7h53v-7 M53 53l3-3V4L53 0"
+            fill="var(--deck)"
+          />
+          <path d="M4 5h18v11H4zM6 11h3l2-3 3 5 2-2h4" stroke="var(--signal)" />
+          {[28, 37, 46].map((x) => (
+            <circle key={x} cx={x} cy="10" r="3" />
+          ))}
+          <path d="M4 21h45v21H4z" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <path key={i} d={`M${9 + i * 5} 21v21`} />
+          ))}
+          {[9, 14, 24, 29, 34, 44].map((x) => (
+            <path key={x} d={`M${x} 21v12`} strokeWidth="3.5" />
+          ))}
         </g>
       )}
       {route === "releases" && (
         <g>
-          <circle cx="36" cy="32" r="27" />
-          <circle cx="36" cy="32" r="22" />
-          <circle cx="36" cy="32" r="13" />
-          <circle cx="36" cy="32" r="5" stroke="var(--signal)" />
-          <path d="M36 5v11m0 32v11M9 32h11m32 0h11" />
+          <g className="release-disc">
+            <circle cx="47" cy="32" r="22" fill="var(--deck)" />
+            <path d="M48 14a18 18 0 0 1 17 16M49 18a14 14 0 0 1 12 10M64 38a18 18 0 0 1-15 12M60 38a14 14 0 0 1-11 8" />
+            <circle
+              cx="47"
+              cy="32"
+              r="7.5"
+              fill="var(--signal)"
+              stroke="none"
+            />
+            <circle cx="47" cy="32" r="2" fill="var(--deck)" stroke="none" />
+          </g>
+          <g transform="skewY(-7) translate(3 12)" fill="var(--deck)">
+            <path d="M0 0h37v46H0zM4 0v46M37 0l2.5 2v43L37 46" />
+            <path
+              d="M9 34v-3m4 3V20m4 14V12m4 22V24m4 10V17m4 17V10m4 24V22"
+              strokeWidth="2"
+            />
+          </g>
         </g>
       )}
     </svg>

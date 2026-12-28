@@ -14,7 +14,7 @@
   grid-area: 1/2;
   align-self: center;
   width: fit-content;
-  margin: 0 max(0px, (100vw - 90rem)/2 - var(--gutter)) 1rem 0;
+  margin: 0 0 1rem;
 }
 .main-content > p:empty {
   margin: 0;
@@ -131,8 +131,7 @@
 .project-strip__qualifier {
   font-size: 0.75rem;
 }
-.presence-led,
-.library-progress__segment--filled {
+.presence-led {
   background: var(--result);
 }
 .presence-led--missing {
@@ -180,77 +179,6 @@
   color: var(--muted);
 }
 
-.board-columns {
-  gap: 0.75rem;
-  background: none;
-  border: 0;
-  overflow: visible;
-}
-.board-column,
-.board-column + .board-column {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.board-column__header {
-  padding: 0.875rem 0.625rem;
-  border-bottom: 1px solid var(--stage-color);
-  margin-bottom: 0.75rem;
-  align-items: center;
-}
-.board-column__header::after {
-  display: none;
-}
-.board-column__position {
-  color: var(--stage-color);
-}
-.board-column__count {
-  margin-left: auto;
-  color: var(--muted);
-}
-.board-column--drop-target {
-  outline: 2px dashed var(--blueprint);
-  outline-offset: 2px;
-}
-.board-card {
-  background: var(--recess);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-card);
-  padding: 0.875rem;
-  min-width: 0;
-}
-.board-card--dragging {
-  border: 1px dashed var(--blueprint);
-}
-.board-card article {
-  display: grid;
-  gap: 0.625rem;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.board-card__name {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  font-size: 1rem;
-}
-.board-card__name .cover {
-  width: 2rem;
-  height: 2rem;
-}
-.board-card__presence,
-.board-card__meta,
-.board-progress {
-  margin: 0;
-  font-size: 0.75rem;
-}
-.board-progress__segment {
-  height: 0.5rem;
-  border-radius: 2px;
-}
-.board-progress__segment--filled {
-  background: var(--stage-color);
-}
 .board-card__fields,
 .board-card__editor,
 .card-actions {
@@ -312,13 +240,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
 }
-.card-tools .board-field[role="group"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.125rem;
-}
 .card-tools .board-field :is(input, select),
 .card-tools .board-card__field select {
   width: 100%;
@@ -327,19 +248,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 0.8fr);
   gap: var(--control-gap);
-}
-.card-tools .board-star {
-  flex: 1;
-  min-width: 1.25rem;
-  padding: 0.25rem;
-}
-.card-actions .board-card__advance {
-  grid-column: 1/-1;
-  gap: 0.25rem;
-  padding-inline: 0.375rem;
-  text-transform: none;
-  border-color: var(--stage-color);
-  color: var(--stage-color);
 }
 .card-drawer input,
 .card-drawer select {
@@ -510,20 +418,8 @@
   grid-column: 1/-1;
   margin-inline: auto;
 }
-[aria-labelledby="releases-state-title"] {
-  text-align: center;
-  display: grid;
-  justify-items: center;
-  gap: 1.25rem;
-  max-width: 50rem;
-  margin-block: 1rem;
-}
-[aria-labelledby="releases-state-title"] .tape-deck {
-  width: min(100%, 20rem);
-  margin-block: 0.25rem;
-}
-[aria-labelledby="releases-state-title"] .state-panel__description {
-  max-width: 48ch;
+.release-disc {
+  transform-origin: 47px 32px;
 }
 .library-page .library-controls,
 .library-page .library-scan-bar,
@@ -652,7 +548,6 @@
 }
 .plugin-explorer__groups
   > .library-record-item:has(> button[aria-expanded="true"]) {
-  grid-column: 1/-1;
   border-color: var(--blueprint);
 }
 .plugin-explorer__matches .project-details__facts:not(.project-readouts) {
@@ -722,30 +617,6 @@
 .board-freshness::before {
   display: none;
 }
-.board-column__header {
-  position: relative;
-  padding: 0.625rem 0.5rem;
-  border: 1px solid var(--stage-color);
-  border-radius: 0.625rem 0.625rem 0 0;
-  background: var(--enclosure);
-}
-.board-column__header::before {
-  content: "";
-  position: absolute;
-  width: 30%;
-  height: 0.5rem;
-  bottom: 100%;
-  left: 6%;
-  background: var(--stage-color);
-  clip-path: polygon(0 100%, 12% 0, 88% 0, 100% 100%);
-}
-.board-columns {
-  margin-block-start: 0.75rem;
-}
-.board-card {
-  container-type: inline-size;
-  padding: 0.75rem;
-}
 .board-card .project-strip {
   flex-direction: column;
   align-items: stretch;
@@ -772,9 +643,6 @@
 .project-strip--folded .project-strip__seal {
   font-size: 0.625rem;
   padding: 0;
-}
-.project-detail-page {
-  max-inline-size: 90rem;
 }
 .project-detail-header .project-strip {
   margin-top: 1rem;
@@ -881,9 +749,6 @@
   .board-freshness__copy {
     gap: 0.25rem;
   }
-  .board-columns {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  }
 }
 @media (min-width: 75rem) {
   .project-detail-page {
@@ -899,34 +764,6 @@
   }
 }
 
-.board-card__meta[hidden] {
-  display: none;
-}
-.card-readings summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  min-height: 2rem;
-  border-block: 1px solid var(--rule);
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.card-readings summary span {
-  margin-left: auto;
-  font: 0.75rem var(--font-family-mono);
-  color: var(--paper);
-}
-.card-readings summary::after {
-  content: "+";
-  color: var(--blueprint);
-}
-.card-readings[open] summary::after {
-  content: "−";
-}
-.card-readings .project-strip {
-  border-top: 0;
-}
 .scan-roots-toggle input:not(:checked) {
   outline: 1px solid var(--guide);
   outline-offset: -1px;
@@ -940,17 +777,6 @@
 }
 .library-scan-bar__facts .library-visually-hidden {
   position: absolute;
-}
-.board-column[data-stage="idea"],
-.board-column[data-stage="sketch"] {
-  --stage-color: var(--blueprint);
-}
-.board-column[data-stage="arrangement"] {
-  --stage-color: var(--signal);
-}
-.board-column[data-stage="mix"],
-.board-column[data-stage="finished"] {
-  --stage-color: var(--result);
 }
 .board-freshness[data-board-freshness="current"]
   .board-freshness__lead:has(+ dl) {
@@ -1117,9 +943,6 @@
   margin-inline-start: auto;
   flex: 0 1 10rem;
   max-width: 10rem;
-}
-.library-scan-bar__summary .library-progress__segment {
-  height: 0.5rem;
 }
 .library-scan-bar__summary .library-status-chip {
   font: 0.75rem var(--font-family-mono);
