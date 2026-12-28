@@ -74,6 +74,10 @@ fn project_reason(reason: ProjectReason) -> &'static str {
         ProjectReason::PpqUnverified => "PPQ_UNVERIFIED",
         ProjectReason::MeterUnverified => "METER_UNVERIFIED",
         ProjectReason::BaseTempoAbsent => "BASE_TEMPO_ABSENT",
+        ProjectReason::GenreNotStored => "GENRE_NOT_STORED",
+        ProjectReason::GenreEncodingUnverified => "GENRE_ENCODING_UNVERIFIED",
+        ProjectReason::GenreEncodingUnsupported => "GENRE_ENCODING_UNSUPPORTED",
+        ProjectReason::MultipleGenreRecords => "MULTIPLE_GENRE_RECORDS",
     }
 }
 fn field<T: Serialize>(field: &Field<T>) -> Value {
@@ -167,6 +171,7 @@ pub(super) fn encode(metadata: &ValidatedProjectMetadata) -> Result<String> {
         "patternNoteCounts":pattern_notes(metadata.pattern_note_counts()),
         "mixerInserts":mixer_inserts(metadata.mixer_inserts()),
         "sampleReferences":list(initial.sample_references()),
+        "genre":project(metadata.genre()),
         "projectCreatedLocal":project(metadata.project_created_local()),
         "flStudioTimeSpentMs":project(metadata.fl_studio_time_spent_ms()),
         "filesystemCreatedAtMs":project(metadata.filesystem_created_at_ms()),
@@ -428,6 +433,7 @@ const PROJECTION_FIELDS: &[&str] = &[
     "patternNoteCounts",
     "mixerInserts",
     "sampleReferences",
+    "genre",
     "projectCreatedLocal",
     "flStudioTimeSpentMs",
     "filesystemCreatedAtMs",
@@ -472,6 +478,7 @@ pub(super) fn validate_promoted_profile_scope(value: &Value) -> Result<()> {
     let profile = promotion::profile(profile_id, profile_version, build).ok_or_else(invalid)?;
     let shared_keys = ["projectionVersion", "contentSha256", "provenance"];
     let known_unqualified_keys = [
+        "genre",
         "channelGeneratorNames",
         "patterns",
         "patternNoteCounts",

@@ -5,6 +5,7 @@ pub(crate) mod board;
 mod clock;
 mod command;
 mod errors;
+pub(crate) mod genre;
 mod identifiers;
 mod jobs;
 pub(crate) mod journal;

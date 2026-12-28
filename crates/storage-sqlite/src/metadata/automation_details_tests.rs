@@ -224,7 +224,7 @@ fn source_rename_hides_current_clip_label_until_recomputed() {
         "fields": [
             "savedVersion", "baseTempoBpm", "channelCount", "channelNames",
             "channelGeneratorNames", "sampleReferences", "projectCreatedLocal",
-            "flStudioTimeSpentMs", "filesystemCreatedAtMs", "pluginReferences",
+            "flStudioTimeSpentMs", "filesystemCreatedAtMs", "pluginReferences", "genre",
             "playlistPatternClips", "playlistPatternEndTick",
             "playlistPatternNominalSeconds", "playlistPatternSpanBars",
             "automationDetails"

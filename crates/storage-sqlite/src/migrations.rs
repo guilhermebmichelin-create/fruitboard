@@ -203,6 +203,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "035_release_audio_and_undo",
         sql: include_str!("../migrations/035_release_audio_and_undo.sql"),
     },
+    // Numbered 036 after checking main held 001-035 and no open PR claimed a
+    // migration when this slice was prepared; see the header of
+    // 036_project_manual_genre.sql. It stays last positionally after 035.
+    Migration {
+        name: "036_project_manual_genre",
+        sql: include_str!("../migrations/036_project_manual_genre.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

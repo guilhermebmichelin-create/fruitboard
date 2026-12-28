@@ -19,7 +19,7 @@ fn descriptor() -> Value {
         "fields":["savedVersion","baseTempoBpm","channelCount","channelNames","sampleReferences",
             "projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences",
             "playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds",
-            "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences"],
+            "playlistPatternSpanBars","patternCount","patternNames","patternNoteCounts","patternNoteSequences","genre"],
         "maxFileBytes":67108864,"maxEvents":100000,"maxChannels":256,"maxEventBytes":67108864,
         "maxPatterns":1024,"maxPlaylistClips":1024,"maxNoteRecordsPerPattern":65536,"maxNoteRecordsTotal":262144,
         "maxDetailedNotesPerPattern":512,"maxDetailedNotesTotal":2048,"maxNoteSequenceBytes":229376})

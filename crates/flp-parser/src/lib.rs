@@ -26,6 +26,7 @@ mod automation_counts;
 mod automation_details;
 mod display_text;
 pub mod era;
+mod genre;
 mod mixer_inserts;
 mod pattern_note_sequences;
 pub use pattern_note_sequences::reduce_sequence_bytes;
@@ -119,6 +120,7 @@ pub fn failed(code: &str) -> Value {
         "projectCreatedLocal":field("failed",Value::Null,Some(code)),
         "flStudioTimeSpentMs":field("failed",Value::Null,Some(code)),
         "pluginReferences":field("failed",Value::Null,Some(code)),
+        "genre":field("failed",Value::Null,Some(code)),
         "diagnostics":[]
     })
 }
@@ -427,6 +429,7 @@ fn unsupported_version(version: &str) -> Value {
         "projectCreatedLocal":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "flStudioTimeSpentMs":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "pluginReferences":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
+        "genre":field("unsupported",Value::Null,Some("UNSUPPORTED_SAVED_VERSION")),
         "diagnostics":[]
     })
 }
@@ -684,6 +687,7 @@ fn parse_inner(
     let mut multiple_playlist_payloads = false;
     let mut event_count = 0usize;
     let mut project_info = project_info::ProjectInfo::default();
+    let mut genre = genre::Genre::default();
     let mut plugins = plugin_references::PluginReferences::default();
     let mut plugin_channel_scope = false;
     while cursor < bytes.len() {
@@ -815,6 +819,8 @@ fn parse_inner(
                 || profile_allows_field(promoted_profile, "flStudioTimeSpentMs"))
         {
             project_info.observe(data);
+        } else if id == 206 && profile_allows_field(promoted_profile, "genre") {
+            genre.observe(data, text_utf16);
         }
         match id {
             17 if pattern_layout => {
@@ -1117,6 +1123,11 @@ fn parse_inner(
     } else {
         field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
     };
+    let genre_field = if profile_allows_field(promoted_profile, "genre") {
+        genre.into_field()
+    } else {
+        field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
+    };
     let plugin_references = if !profile_allows_field(promoted_profile, "pluginReferences") {
         field("unsupported", Value::Null, Some("FIELD_NOT_IN_PROFILE"))
     } else if let Some(code) = plugin_poison {
@@ -1346,6 +1357,7 @@ fn parse_inner(
         "projectCreatedLocal":project_created_local,
         "flStudioTimeSpentMs":fl_studio_time_spent_ms,
         "pluginReferences":plugin_references,
+        "genre":genre_field,
         "diagnostics":diagnostics,
         "eventCount":event_count
     });

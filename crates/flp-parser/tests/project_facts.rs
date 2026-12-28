@@ -63,7 +63,7 @@ fn context(bytes: &[u8]) -> ParseContext {
     }
 }
 fn descriptor() -> Value {
-    json!({"adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),"fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],"maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024,"promotionContract":"era-profile-promotion-v1","promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()})
+    json!({"adapter":"rust-flp-parser","adapterVersion":env!("CARGO_PKG_VERSION"),"fields":["savedVersion","baseTempoBpm","channelCount","channelNames","channelGeneratorNames","sampleReferences","projectCreatedLocal","flStudioTimeSpentMs","filesystemCreatedAtMs","pluginReferences","genre","playlistPatternClips","playlistPatternEndTick","playlistPatternNominalSeconds","playlistPatternSpanBars"],"maxFileBytes":4194304,"maxEvents":100000,"maxChannels":256,"maxEventBytes":2097152,"maxPatterns":1024,"maxPlaylistClips":1024,"promotionContract":"era-profile-promotion-v1","promotedProfiles":fruitboard_flp_parser::promotion::profiles_json()})
 }
 fn reply(bytes: &[u8]) -> Value {
     let mut value = parse_bytes(bytes);

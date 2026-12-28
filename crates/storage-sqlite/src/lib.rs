@@ -12,6 +12,7 @@ pub use analysis::{
 mod execution;
 mod exports;
 mod files;
+mod genre;
 #[cfg(feature = "parser-metadata")]
 mod metadata;
 mod migrations;
@@ -105,6 +106,7 @@ pub use exports::{
     MAX_EXPORT_PAGE_SIZE,
 };
 use files::{Location, check_path, private_directory, private_file};
+pub use genre::{MAX_GENRE_DISPLAY_CHARS, MAX_MANUAL_GENRES_PER_PROJECT, ProjectGenre};
 use migrations::{MIGRATIONS, Migration};
 pub use publication::{
     EncodedIdentity, FilePresence, LibraryCursor, LibraryPage, LibraryQuery, LibrarySnapshot,

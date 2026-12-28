@@ -1,7 +1,8 @@
 //! Extended projection for the owner's project-facts request (#232).
 use super::*;
 
-pub(super) const FIELDS: [&str; 8] = [
+pub(super) const FIELDS: [&str; 9] = [
+    "genre",
     "projectCreatedLocal",
     "flStudioTimeSpentMs",
     "filesystemCreatedAtMs",
@@ -39,6 +40,10 @@ pub enum ProjectReason {
     PpqUnverified,
     MeterUnverified,
     BaseTempoAbsent,
+    GenreNotStored,
+    GenreEncodingUnverified,
+    GenreEncodingUnsupported,
+    MultipleGenreRecords,
 }
 
 fn reason(value: &Value) -> Result<ProjectReason, ValidationError> {
@@ -70,6 +75,10 @@ fn reason(value: &Value) -> Result<ProjectReason, ValidationError> {
         "PPQ_UNVERIFIED" => ProjectReason::PpqUnverified,
         "METER_UNVERIFIED" => ProjectReason::MeterUnverified,
         "BASE_TEMPO_ABSENT" => ProjectReason::BaseTempoAbsent,
+        "GENRE_NOT_STORED" => ProjectReason::GenreNotStored,
+        "GENRE_ENCODING_UNVERIFIED" => ProjectReason::GenreEncodingUnverified,
+        "GENRE_ENCODING_UNSUPPORTED" => ProjectReason::GenreEncodingUnsupported,
+        "MULTIPLE_GENRE_RECORDS" => ProjectReason::MultipleGenreRecords,
         _ => return Err(ValidationError::InvalidReply),
     })
 }
@@ -141,6 +150,7 @@ pub struct ValidatedProjectMetadata {
     arrangement_end_tick: ProjectField<u32>,
     arrangement_span_bars: ProjectField<f64>,
     arrangement_estimated_seconds: ProjectField<f64>,
+    genre: ProjectField<String>,
 }
 impl ValidatedProjectMetadata {
     pub fn initial(&self) -> &ValidatedMetadata {
@@ -201,6 +211,11 @@ impl ValidatedProjectMetadata {
     }
     pub fn arrangement_estimated_seconds(&self) -> &ProjectField<f64> {
         &self.arrangement_estimated_seconds
+    }
+    /// The saved Genre text; an extracted empty string is a confirmed
+    /// empty field, distinct from unavailable or unsupported analysis.
+    pub fn genre(&self) -> &ProjectField<String> {
+        &self.genre
     }
 }
 
@@ -300,6 +315,25 @@ fn project_created(value: &Value) -> Result<ProjectField<String>, ValidationErro
         return Err(ValidationError::InvalidReply);
     }
     Ok(ProjectField::Extracted(date.to_owned()))
+}
+
+fn genre(value: &Value) -> Result<ProjectField<String>, ValidationError> {
+    if value["status"] != "extracted" {
+        return absent(
+            value,
+            &[ProjectReason::GenreNotStored],
+            &[
+                ProjectReason::GenreEncodingUnverified,
+                ProjectReason::GenreEncodingUnsupported,
+                ProjectReason::MultipleGenreRecords,
+            ],
+        );
+    }
+    let text = text(scalar(value)?, false)?;
+    if crate::display_text::is_unsafe_display_text(&text, crate::display_text::U2065Policy::Allow) {
+        return Err(ValidationError::InvalidReply);
+    }
+    Ok(ProjectField::Extracted(text))
 }
 
 fn plugin_text(
@@ -795,6 +829,11 @@ pub fn validate_project_reply_with_policy(
         ),
         (_, generators) => generators,
     };
+    let genre = if profile_allows("genre") {
+        genre(&raw["genre"])?
+    } else {
+        ProjectField::Unsupported(ProjectReason::FieldNotInProfile)
+    };
     let project_created_local = if profile_allows("projectCreatedLocal") {
         project_created(&raw["projectCreatedLocal"])?
     } else {
@@ -970,6 +1009,7 @@ pub fn validate_project_reply_with_policy(
             arrangement_end_tick,
             arrangement_span_bars,
             arrangement_estimated_seconds,
+            genre,
         },
     )))
 }

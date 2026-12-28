@@ -11,7 +11,7 @@ fn descriptor() -> Value {
         "fields": [
             "savedVersion", "baseTempoBpm", "channelCount", "channelNames",
             "channelGeneratorNames", "sampleReferences", "projectCreatedLocal",
-            "flStudioTimeSpentMs", "filesystemCreatedAtMs", "pluginReferences",
+            "flStudioTimeSpentMs", "filesystemCreatedAtMs", "pluginReferences", "genre",
             "playlistPatternClips", "playlistPatternEndTick",
             "playlistPatternNominalSeconds", "playlistPatternSpanBars"
         ],
