@@ -270,7 +270,7 @@ The first application packages use these exact Phase 1 foundation versions:
 | UUID / regex              | 1.30.0 / 1.13.2 | Opaque native IDs and diagnostic redaction     |
 | rusqlite / libsqlite3-sys | 0.44.0 / 0.41.0 | Bundled native SQLite and backup API           |
 | React / React DOM         | 19.3.1          | Shared client rendering                        |
-| Vite / React plugin       | 8.4.2 / 6.3.0   | Local development and production client bundle |
+| Vite / React plugin       | 8.4.2 / 6.3.1   | Local development and production client bundle |
 | TypeScript                | 6.0.3           | Strict shared-client compilation               |
 | ESLint                    | 10.13.0         | Client lint rules                              |
 | Vitest                    | 5.1.2           | Client and adapter contract tests              |
