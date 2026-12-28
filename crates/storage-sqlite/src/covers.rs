@@ -359,10 +359,13 @@ fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Streams a copy while hashing both sides stay the caller's concern: the
-/// source is hashed as written, and the caller compares size + digest
-/// before publishing the temp file.
-fn copy_hashing(source: &Path, temp: &Path) -> Result<(u64, String)> {
+/// Streams a bounded copy while hashing: at most `max_bytes + 1` bytes
+/// are ever read or written, and exceeding `max_bytes` aborts with
+/// `InvalidCoverImage` (the caller removes the temp file). A planted
+/// oversized source therefore cannot fill the disk before the caller's
+/// size/digest comparison discards it. The source is hashed as written,
+/// and the caller compares size + digest before publishing the temp file.
+fn copy_hashing(source: &Path, temp: &Path, max_bytes: u64) -> Result<(u64, String)> {
     check_path(source)?;
     let mut input = std::fs::File::open(source)?;
     let mut output = private_file(temp, true)?;
@@ -370,7 +373,13 @@ fn copy_hashing(source: &Path, temp: &Path) -> Result<(u64, String)> {
     let mut buffer = vec![0_u8; IO_BUFFER_BYTES];
     let mut total: u64 = 0;
     loop {
-        let read = input.read(&mut buffer)?;
+        let budget = max_bytes.saturating_add(1).saturating_sub(total);
+        if budget == 0 {
+            return Err(StorageError::InvalidCoverImage);
+        }
+        let want = usize::try_from(budget.min(IO_BUFFER_BYTES as u64))
+            .map_err(|_| StorageError::InvalidCoverImage)?;
+        let read = input.read(&mut buffer[..want])?;
         if read == 0 {
             break;
         }
@@ -378,6 +387,9 @@ fn copy_hashing(source: &Path, temp: &Path) -> Result<(u64, String)> {
         hasher.update(chunk);
         output.write_all(chunk)?;
         total = total.saturating_add(read as u64);
+        if total > max_bytes {
+            return Err(StorageError::InvalidCoverImage);
+        }
     }
     output.flush()?;
     let digest: Vec<u8> = hasher.finalize().to_vec();
@@ -897,7 +909,7 @@ impl Database {
                 continue;
             }
             let temp = assets_dir.join(format!(".incoming-{}", uuid::Uuid::now_v7()));
-            match copy_hashing(&source, &temp) {
+            match copy_hashing(&source, &temp, entry.byte_size) {
                 Ok((copied_bytes, digest))
                     if copied_bytes == entry.byte_size && digest == *content_hash =>
                 {
@@ -1004,7 +1016,7 @@ impl Database {
                 continue;
             }
             let temp = assets_dir(&storage_dir).join(format!(".incoming-{}", uuid::Uuid::now_v7()));
-            match copy_hashing(&source, &temp) {
+            match copy_hashing(&source, &temp, entry.byte_size) {
                 Ok((copied_bytes, digest))
                     if copied_bytes == entry.byte_size && digest == entry.content_hash =>
                 {
@@ -1637,5 +1649,77 @@ mod tests {
             .set_release_cover_from_bytes(&release_id, &png_bytes(4, 4, false), 110)
             .unwrap();
         assert!(release.cover.expect("cover after upgrade").available);
+    }
+
+    #[test]
+    fn copy_hashing_aborts_past_the_byte_limit_without_copying_the_rest() {
+        let directory = TestDirectory::new();
+        let content = vec![7_u8; 1024 * 1024];
+        let source = directory.path().join("planted.bin");
+        std::fs::write(&source, &content).unwrap();
+
+        // Past the limit: aborts during the copy, having written at most
+        // limit + 1 bytes to the temp file — never the whole source.
+        let temp = directory.path().join("copy-temp.bin");
+        assert_eq!(
+            copy_hashing(&source, &temp, 1024),
+            Err(StorageError::InvalidCoverImage)
+        );
+        let written = std::fs::metadata(&temp).unwrap().len();
+        assert!(
+            written <= 1025,
+            "temp holds {written} bytes, expected <= 1025"
+        );
+
+        // Exactly at the limit still succeeds with the matching digest.
+        let exact_temp = directory.path().join("copy-exact.bin");
+        let (copied, digest) = copy_hashing(&source, &exact_temp, content.len() as u64).unwrap();
+        assert_eq!(copied, content.len() as u64);
+        assert_eq!(digest, sha256_hex(&content));
+    }
+
+    #[test]
+    fn restore_aborts_an_oversized_planted_asset_without_publishing_it() {
+        let directory = TestDirectory::new();
+        let jpeg = jpeg_bytes(16, 16);
+        let backup_path = {
+            let mut database = Database::open(directory.path()).unwrap();
+            let release_id = create_release(&mut database, "Planted", 100);
+            database
+                .set_release_cover_from_bytes(&release_id, &jpeg, 110)
+                .unwrap();
+            let info = database.create_backup_with_assets().unwrap();
+            assert_eq!(info.copied_assets, 1);
+            // Grow the backed-up image far past its manifest size.
+            let planted = info
+                .assets_backup_dir
+                .join(format!("{}.jpg", sha256_hex(&jpeg)));
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&planted)
+                .unwrap();
+            file.write_all(&vec![0_u8; 4 * 1024 * 1024]).unwrap();
+            info.database_backup_path
+        };
+
+        let recovered_directory = TestDirectory::new();
+        let mut recovered = Database::recover_to(&backup_path, recovered_directory.path()).unwrap();
+        let report = recovered.restore_assets_from_backup(&backup_path).unwrap();
+        assert!(report.manifest_found);
+        assert_eq!(report.restored_assets, 0);
+        assert!(report.missing_asset_hashes.is_empty());
+        assert_eq!(report.corrupt_asset_hashes, vec![sha256_hex(&jpeg)]);
+
+        // Nothing was published and no temp copy was left behind.
+        let restored_assets = recovered_directory.storage().join("assets");
+        let leftovers: Vec<_> = std::fs::read_dir(&restored_assets)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .collect();
+        assert!(leftovers.is_empty(), "leftovers: {leftovers:?}");
+        let releases = recovered.list_releases(10, None).unwrap();
+        let cover = releases.releases[0].cover.as_ref().expect("cover kept");
+        assert!(!cover.available);
     }
 }
