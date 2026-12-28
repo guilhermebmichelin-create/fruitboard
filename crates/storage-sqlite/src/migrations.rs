@@ -196,6 +196,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "034_release_versions",
         sql: include_str!("../migrations/034_release_versions.sql"),
     },
+    // Numbered 035 after checking main held 001-034 and no open PR claimed a
+    // migration when this slice was prepared; see the header of
+    // 035_release_audio_and_undo.sql. It stays last positionally after 034.
+    Migration {
+        name: "035_release_audio_and_undo",
+        sql: include_str!("../migrations/035_release_audio_and_undo.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

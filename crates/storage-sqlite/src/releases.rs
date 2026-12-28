@@ -5,19 +5,51 @@
 //! `project_file.project_id`, leaving later explicit grouping work free to
 //! move a file without changing its release contract.
 
-use crate::{Database, Result, StorageError};
+use crate::{Database, ExportFormat, ExportPresence, Result, StorageError};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_RELEASE_TRACKS: usize = 500;
 pub const MAX_RELEASE_PAGE_SIZE: usize = 100;
+pub const MAX_RELEASE_TRACK_AUDIO_CANDIDATES: usize = 100;
 const MAX_RELEASE_TITLE_CHARS: usize = 200;
 const MAX_OPAQUE_ID_BYTES: usize = 128;
 const MAX_RELEASE_CURSOR_BYTES: usize = 32;
 const MAX_RELEASE_CURSOR_OFFSET: usize = 1_000_000;
 const MAX_SAFE_TRACK_RANK: i64 = 9_007_199_254_740_991;
-type RawReleaseRow = (String, String, String, String, Option<i64>, i64, i64);
+type RawReleaseRow = (String, String, String, String, Option<i64>, i64, i64, i64);
+
+/// Archive scope for release indexes. `All` preserves the earlier listing
+/// behavior; `Active` is the normal index view and `Archived` the archive view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReleaseListScope {
+    #[default]
+    All,
+    Active,
+    Archived,
+}
+
+impl ReleaseListScope {
+    /// Static fragment applied to a `"release"` table aliased `r`.
+    fn predicate(self) -> &'static str {
+        match self {
+            Self::All => "1 = 1",
+            Self::Active => "r.archived_at_ms IS NULL",
+            Self::Archived => "r.archived_at_ms IS NOT NULL",
+        }
+    }
+
+    /// Static fragment applied to an unaliased `"release"` table.
+    fn predicate_unaliased(self) -> &'static str {
+        match self {
+            Self::All => "1 = 1",
+            Self::Active => "archived_at_ms IS NULL",
+            Self::Archived => "archived_at_ms IS NOT NULL",
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -68,6 +100,10 @@ pub struct Release {
     pub kind: ReleaseKind,
     pub notes: String,
     pub archived_at_ms: Option<i64>,
+    /// Per-release opt-in (owner D7, 2026-12-27): when true a track also
+    /// needs a present export association to be ready. Initially off, so a
+    /// ready track without audio stays ready.
+    pub requires_audio: bool,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
     pub completion: ReleaseCompletionSummary,
@@ -91,8 +127,46 @@ pub struct ReleaseTrack {
     pub version_count: i64,
     pub selected_project_file_id: Option<String>,
     pub archived: bool,
+    /// The release's opt-in audio rule, copied onto each track so a read is
+    /// self-contained. It never affects a track in a release that has the
+    /// rule off, even when the same song is in both releases (owner Q1).
+    pub audio_required: bool,
+    /// Any present suggested or confirmed export association on one of this
+    /// track's album-version files. Rejected associations never count.
+    pub has_audio: bool,
+    pub has_confirmed_audio: bool,
+    pub has_suggested_audio: bool,
     pub ready: bool,
     pub blocking_reasons: Vec<String>,
+}
+
+/// One dated export candidate of a release track with its review state.
+/// Path-free: filenames are the bounded display labels already stored for
+/// exports, never locators.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseTrackAudioCandidate {
+    pub association_id: String,
+    pub project_file_id: String,
+    pub exported_audio_id: String,
+    pub export_display_filename: String,
+    pub format: ExportFormat,
+    /// `suggested`, `confirmed` or `rejected`.
+    pub state: String,
+    pub presence: ExportPresence,
+    /// Present means the best location is present, non-retired and attached
+    /// to a scan root. This mirrors the source-availability rule.
+    pub present: bool,
+    pub exported_modified_at_ns: i64,
+    pub association_updated_at_ms: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseTrackAudioCandidates {
+    pub release_id: String,
+    pub project_id: String,
+    pub candidates: Vec<ReleaseTrackAudioCandidate>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,6 +283,16 @@ fn collect_tracks(
     connection: &rusqlite::Connection,
     release_id: &str,
 ) -> Result<Vec<ReleaseTrack>> {
+    let requires_audio: i64 = connection.query_row(
+        "SELECT requires_audio FROM \"release\" WHERE id = ?1",
+        [release_id],
+        |row| row.get(0),
+    )?;
+    let audio_required = match requires_audio {
+        0 => false,
+        1 => true,
+        _ => return Err(StorageError::InvalidSchema),
+    };
     let fetch_limit =
         i64::try_from(MAX_RELEASE_TRACKS + 1).map_err(|_| StorageError::InvalidSchema)?;
     let mut statement = connection.prepare(
@@ -251,7 +335,27 @@ fn collect_tracks(
             (SELECT rtv.project_file_id FROM release_track_version AS rtv
              WHERE rtv.release_track_id = rt.id AND rtv.is_selected = 1),
             (SELECT count(*) FROM release_track_version AS rtv
-             WHERE rtv.release_track_id = rt.id)
+             WHERE rtv.release_track_id = rt.id),
+            EXISTS (
+                SELECT 1
+                FROM release_track_version AS rtv
+                JOIN export_association AS ea
+                  ON ea.project_file_id = rtv.project_file_id AND ea.state = 'confirmed'
+                JOIN export_location AS el ON el.exported_audio_id = ea.exported_audio_id
+                WHERE rtv.release_track_id = rt.id
+                  AND el.retired_at_ms IS NULL AND el.presence = 'present'
+                  AND el.scan_root_id IS NOT NULL
+            ),
+            EXISTS (
+                SELECT 1
+                FROM release_track_version AS rtv
+                JOIN export_association AS ea
+                  ON ea.project_file_id = rtv.project_file_id AND ea.state = 'suggested'
+                JOIN export_location AS el ON el.exported_audio_id = ea.exported_audio_id
+                WHERE rtv.release_track_id = rt.id
+                  AND el.retired_at_ms IS NULL AND el.presence = 'present'
+                  AND el.scan_root_id IS NOT NULL
+            )
          FROM release_track AS rt
          LEFT JOIN project_version_selection AS pvs ON pvs.project_id = rt.project_id
          WHERE rt.release_id = ?1
@@ -267,8 +371,14 @@ fn collect_tracks(
         let source_available: bool = row.get(5)?;
         let selected_project_file_id: Option<String> = row.get(6)?;
         let version_count: i64 = row.get(7)?;
-        let ready = !archived && finalized && source_available;
-        let mut blocking_reasons = Vec::with_capacity(2);
+        let has_confirmed_audio: bool = row.get(8)?;
+        let has_suggested_audio: bool = row.get(9)?;
+        // Owner Q2 (2026-12-27): a present suggested export satisfies the
+        // audio requirement when confirmed audio is missing; a suggestion is
+        // never demoted below a present confirmed association either way.
+        let has_audio = has_confirmed_audio || has_suggested_audio;
+        let ready = !archived && finalized && source_available && (!audio_required || has_audio);
+        let mut blocking_reasons = Vec::with_capacity(3);
         if archived {
             blocking_reasons.push("Archived".to_owned());
         } else {
@@ -277,6 +387,9 @@ fn collect_tracks(
             }
             if !source_available {
                 blocking_reasons.push("Source missing or unavailable".to_owned());
+            }
+            if audio_required && !has_audio {
+                blocking_reasons.push("Audio missing or unavailable".to_owned());
             }
         }
         Ok(ReleaseTrack {
@@ -287,6 +400,10 @@ fn collect_tracks(
             version_count,
             selected_project_file_id,
             archived,
+            audio_required,
+            has_audio,
+            has_confirmed_audio,
+            has_suggested_audio,
             ready,
             blocking_reasons,
         })
@@ -331,7 +448,8 @@ impl Database {
         let raw: Option<RawReleaseRow> = self
             .connection
             .query_row(
-                "SELECT id, title, kind, notes, archived_at_ms, created_at_ms, updated_at_ms
+                "SELECT id, title, kind, notes, archived_at_ms, created_at_ms, updated_at_ms,
+                        requires_audio
                  FROM \"release\" WHERE id = ?1",
                 [release_id],
                 |row| {
@@ -343,15 +461,30 @@ impl Database {
                         row.get(4)?,
                         row.get(5)?,
                         row.get(6)?,
+                        row.get(7)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((id, title, kind, notes, archived_at_ms, created_at_ms, updated_at_ms)) = raw
+        let Some((
+            id,
+            title,
+            kind,
+            notes,
+            archived_at_ms,
+            created_at_ms,
+            updated_at_ms,
+            requires_audio,
+        )) = raw
         else {
             return Err(StorageError::NotFound);
         };
         let kind = ReleaseKind::parse(&kind).ok_or(StorageError::InvalidSchema)?;
+        let requires_audio = match requires_audio {
+            0 => false,
+            1 => true,
+            _ => return Err(StorageError::InvalidSchema),
+        };
         let tracks = collect_tracks(&self.connection, release_id)?;
         Ok(Release {
             id,
@@ -359,6 +492,7 @@ impl Database {
             kind,
             notes,
             archived_at_ms,
+            requires_audio,
             created_at_ms,
             updated_at_ms,
             completion: summarize(&tracks)?,
@@ -380,8 +514,9 @@ impl Database {
         self.transaction(|transaction| {
             transaction.execute(
                 "INSERT INTO \"release\"
-                    (id, title, kind, notes, archived_at_ms, created_at_ms, updated_at_ms)
-                 VALUES (?1, ?2, ?3, '', NULL, ?4, ?4)",
+                    (id, title, kind, notes, archived_at_ms, requires_audio,
+                     created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, '', NULL, 0, ?4, ?4)",
                 rusqlite::params![id, title, kind.as_str(), now_ms],
             )?;
             Ok(())
@@ -441,6 +576,29 @@ impl Database {
         self.read_release(release_id)
     }
 
+    /// Sets the per-release opt-in audio requirement (owner Q1). The flag is
+    /// release-scoped: toggling it never changes another release containing
+    /// the same song, and completion re-derives on the next read.
+    pub fn set_release_requires_audio(
+        &mut self,
+        release_id: &str,
+        requires_audio: bool,
+        now_ms: i64,
+    ) -> Result<Release> {
+        validate_id(release_id)?;
+        check_timestamp(now_ms)?;
+        self.transaction(|transaction| {
+            require_release(transaction, release_id)?;
+            transaction.execute(
+                "UPDATE \"release\" SET requires_audio = ?1, updated_at_ms = ?2
+                 WHERE id = ?3 AND requires_audio IS NOT ?1",
+                rusqlite::params![i64::from(requires_audio), now_ms, release_id],
+            )?;
+            Ok(())
+        })?;
+        self.read_release(release_id)
+    }
+
     /// Deletes one release. The migration's `ON DELETE CASCADE` removes only
     /// that release's membership rows; logical projects and other releases stay.
     pub fn delete_release(&mut self, release_id: &str) -> Result<()> {
@@ -455,8 +613,21 @@ impl Database {
         })
     }
 
-    /// Returns a bounded release page ordered by creation time and stable ID.
+    /// Returns a bounded release page ordered by creation time and stable ID,
+    /// across active and archived releases.
     pub fn list_releases(&self, page_size: usize, cursor: Option<&str>) -> Result<ReleasePage> {
+        self.list_releases_in_scope(ReleaseListScope::All, page_size, cursor)
+    }
+
+    /// Returns a bounded release page restricted to one archive scope.
+    /// `Active` excludes archived releases from the page (and therefore from
+    /// any index totals derived from it); `Archived` returns only the archive.
+    pub fn list_releases_in_scope(
+        &self,
+        scope: ReleaseListScope,
+        page_size: usize,
+        cursor: Option<&str>,
+    ) -> Result<ReleasePage> {
         if page_size == 0 || page_size > MAX_RELEASE_PAGE_SIZE {
             return Err(StorageError::InvalidSchema);
         }
@@ -467,11 +638,13 @@ impl Database {
         let fetch_limit = i64::try_from(page_size + 1).map_err(|_| StorageError::InvalidSchema)?;
         let offset_i64 = i64::try_from(offset).map_err(|_| StorageError::InvalidCursor)?;
         let ids = {
-            let mut statement = self.connection.prepare(
-                "SELECT id FROM \"release\"
+            let sql = format!(
+                "SELECT id FROM \"release\" WHERE {}
                  ORDER BY created_at_ms, id
                  LIMIT ?1 OFFSET ?2",
-            )?;
+                scope.predicate_unaliased()
+            );
+            let mut statement = self.connection.prepare(&sql)?;
             statement
                 .query_map(rusqlite::params![fetch_limit, offset_i64], |row| {
                     row.get::<_, String>(0)
@@ -579,6 +752,10 @@ impl Database {
     }
 
     /// Physically removes only the membership. A later add appends at the end.
+    /// Before deleting, the track's stable ID, rank, stamps and album-version
+    /// rows are snapshotted into `release_track_removal` in the same
+    /// transaction, so `undo_remove_project_from_release` can restore the
+    /// exact prior position instead of appending.
     pub fn remove_project_from_release(
         &mut self,
         release_id: &str,
@@ -591,6 +768,73 @@ impl Database {
         self.transaction(|transaction| {
             require_release(transaction, release_id)?;
             require_project(transaction, project_id)?;
+            let track: Option<(String, i64, i64, i64)> = transaction
+                .query_row(
+                    "SELECT id, rank_key, created_at_ms, updated_at_ms
+                     FROM release_track WHERE release_id = ?1 AND project_id = ?2",
+                    rusqlite::params![release_id, project_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .optional()?;
+            let Some((track_id, rank_key, created_at_ms, updated_at_ms)) = track else {
+                return Err(StorageError::NotFound);
+            };
+            let versions = {
+                let mut statement = transaction.prepare(
+                    "SELECT project_file_id, is_selected, created_at_ms
+                     FROM release_track_version WHERE release_track_id = ?1
+                     ORDER BY created_at_ms, project_file_id",
+                )?;
+                statement
+                    .query_map([&track_id], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, bool>(1)?,
+                            row.get::<_, i64>(2)?,
+                        ))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            transaction.execute(
+                "INSERT INTO release_track_removal
+                     (release_id, project_id, track_id, rank_key, created_at_ms,
+                      updated_at_ms, removed_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT(release_id, project_id) DO UPDATE SET
+                     track_id = excluded.track_id,
+                     rank_key = excluded.rank_key,
+                     created_at_ms = excluded.created_at_ms,
+                     updated_at_ms = excluded.updated_at_ms,
+                     removed_at_ms = excluded.removed_at_ms",
+                rusqlite::params![
+                    release_id,
+                    project_id,
+                    track_id,
+                    rank_key,
+                    created_at_ms,
+                    updated_at_ms,
+                    now_ms
+                ],
+            )?;
+            transaction.execute(
+                "DELETE FROM release_track_removal_version
+                 WHERE release_id = ?1 AND project_id = ?2",
+                rusqlite::params![release_id, project_id],
+            )?;
+            for (project_file_id, is_selected, version_created_at_ms) in &versions {
+                transaction.execute(
+                    "INSERT INTO release_track_removal_version
+                         (release_id, project_id, project_file_id, is_selected, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![
+                        release_id,
+                        project_id,
+                        project_file_id,
+                        is_selected,
+                        version_created_at_ms
+                    ],
+                )?;
+            }
             let changed = transaction.execute(
                 "DELETE FROM release_track WHERE release_id = ?1 AND project_id = ?2",
                 rusqlite::params![release_id, project_id],
@@ -604,6 +848,108 @@ impl Database {
             )?;
             Ok(())
         })
+    }
+
+    /// Restores the most recently removed membership of one project from its
+    /// removal stash: the original track ID, rank key, creation stamp and
+    /// album-version rows come back, and the stash is consumed. Undo fails
+    /// without a partial write when no removal is stashed, when a live
+    /// membership for the project exists again, or when the original rank
+    /// has since been taken (for example by an intervening reorder).
+    pub fn undo_remove_project_from_release(
+        &mut self,
+        release_id: &str,
+        project_id: &str,
+        now_ms: i64,
+    ) -> Result<ReleaseTrack> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        check_timestamp(now_ms)?;
+        self.transaction(|transaction| {
+            require_release(transaction, release_id)?;
+            require_project(transaction, project_id)?;
+            let stash: Option<(String, i64, i64, i64)> = transaction
+                .query_row(
+                    "SELECT track_id, rank_key, created_at_ms, updated_at_ms
+                     FROM release_track_removal
+                     WHERE release_id = ?1 AND project_id = ?2",
+                    rusqlite::params![release_id, project_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .optional()?;
+            let Some((track_id, rank_key, created_at_ms, _updated_at_ms)) = stash else {
+                return Err(StorageError::NotFound);
+            };
+            let live: bool = transaction.query_row(
+                "SELECT EXISTS(SELECT 1 FROM release_track WHERE release_id = ?1 AND project_id = ?2)
+                    OR EXISTS(SELECT 1 FROM release_track WHERE release_id = ?1 AND rank_key = ?3)
+                    OR EXISTS(SELECT 1 FROM release_track WHERE id = ?4)",
+                rusqlite::params![release_id, project_id, rank_key, track_id],
+                |row| row.get(0),
+            )?;
+            if live {
+                return Err(StorageError::Conflict);
+            }
+            let versions = {
+                let mut statement = transaction.prepare(
+                    "SELECT project_file_id, is_selected, created_at_ms
+                     FROM release_track_removal_version
+                     WHERE release_id = ?1 AND project_id = ?2
+                     ORDER BY created_at_ms, project_file_id",
+                )?;
+                statement
+                    .query_map(rusqlite::params![release_id, project_id], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, bool>(1)?,
+                            row.get::<_, i64>(2)?,
+                        ))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            if versions.is_empty() || versions.len() > crate::MAX_PROJECT_VERSION_IDS {
+                return Err(StorageError::InvalidSchema);
+            }
+            for (project_file_id, _, _) in &versions {
+                let belongs: bool = transaction.query_row(
+                    "SELECT EXISTS(
+                        SELECT 1 FROM project_file WHERE id = ?1 AND project_id = ?2
+                     )",
+                    rusqlite::params![project_file_id, project_id],
+                    |row| row.get(0),
+                )?;
+                if !belongs {
+                    return Err(StorageError::Conflict);
+                }
+            }
+            transaction.execute(
+                "INSERT INTO release_track
+                     (id, release_id, project_id, rank_key, created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                rusqlite::params![track_id, release_id, project_id, rank_key, created_at_ms, now_ms],
+            )?;
+            for (project_file_id, is_selected, version_created_at_ms) in &versions {
+                transaction.execute(
+                    "INSERT INTO release_track_version
+                         (release_track_id, project_file_id, is_selected, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![track_id, project_file_id, is_selected, version_created_at_ms],
+                )?;
+            }
+            transaction.execute(
+                "DELETE FROM release_track_removal WHERE release_id = ?1 AND project_id = ?2",
+                rusqlite::params![release_id, project_id],
+            )?;
+            transaction.execute(
+                "UPDATE \"release\" SET updated_at_ms = ?1 WHERE id = ?2",
+                rusqlite::params![now_ms, release_id],
+            )?;
+            Ok(())
+        })?;
+        collect_tracks(&self.connection, release_id)?
+            .into_iter()
+            .find(|track| track.project_id == project_id)
+            .ok_or(StorageError::InvalidSchema)
     }
 
     /// Reorders the exact current membership set atomically. Duplicate, missing,
@@ -728,11 +1074,153 @@ impl Database {
         Ok(ReleaseTrackList { release, tracks })
     }
 
-    /// Returns a bounded page of the releases containing one project. Track
-    /// numbers are counted within each release without materializing all of the
-    /// project's memberships or any release's complete track list.
+    /// Lists every dated export candidate associated with one track's
+    /// album-version files, with its review state. Presence follows the best
+    /// stored location (non-retired first, then newest), matching the
+    /// association read model. Bounded to
+    /// `MAX_RELEASE_TRACK_AUDIO_CANDIDATES` rows.
+    pub fn list_release_track_audio_candidates(
+        &self,
+        release_id: &str,
+        project_id: &str,
+    ) -> Result<ReleaseTrackAudioCandidates> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        let track_id: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT id FROM release_track WHERE release_id = ?1 AND project_id = ?2",
+                rusqlite::params![release_id, project_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let track_id = track_id.ok_or(StorageError::NotFound)?;
+        let fetch_limit = i64::try_from(MAX_RELEASE_TRACK_AUDIO_CANDIDATES + 1)
+            .map_err(|_| StorageError::InvalidSchema)?;
+        let candidates = self.collect_audio_candidates(&track_id, fetch_limit)?;
+        Ok(ReleaseTrackAudioCandidates {
+            release_id: release_id.to_owned(),
+            project_id: project_id.to_owned(),
+            candidates,
+        })
+    }
+
+    fn collect_audio_candidates(
+        &self,
+        track_id: &str,
+        fetch_limit: i64,
+    ) -> Result<Vec<ReleaseTrackAudioCandidate>> {
+        let mut statement = self.connection.prepare(
+            "SELECT ea.id, ea.project_file_id, ea.exported_audio_id,
+                    epo.display_filename, epo.format, ea.state,
+                    epo.modified_at_ns, ea.updated_at_ms
+             FROM release_track_version AS rtv
+             JOIN export_association AS ea ON ea.project_file_id = rtv.project_file_id
+             JOIN exported_audio AS epo ON epo.id = ea.exported_audio_id
+             WHERE rtv.release_track_id = ?1
+             ORDER BY CASE ea.state
+                          WHEN 'confirmed' THEN 0
+                          WHEN 'suggested' THEN 1
+                          ELSE 2
+                      END,
+                      epo.modified_at_ns DESC,
+                      ea.updated_at_ms DESC,
+                      ea.id COLLATE BINARY
+             LIMIT ?2",
+        )?;
+        let associations = statement
+            .query_map(rusqlite::params![track_id, fetch_limit], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, i64>(7)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if associations.len() > MAX_RELEASE_TRACK_AUDIO_CANDIDATES {
+            return Err(StorageError::InvalidSchema);
+        }
+        let mut candidates = Vec::with_capacity(associations.len());
+        for (
+            association_id,
+            project_file_id,
+            exported_audio_id,
+            export_display_filename,
+            format_text,
+            state,
+            exported_modified_at_ns,
+            association_updated_at_ms,
+        ) in associations
+        {
+            if !matches!(state.as_str(), "suggested" | "confirmed" | "rejected") {
+                return Err(StorageError::InvalidSchema);
+            }
+            let format = ExportFormat::parse(&format_text)?;
+            let best: Option<(String, Option<i64>, Option<String>)> = self
+                .connection
+                .query_row(
+                    "SELECT presence, retired_at_ms, scan_root_id
+                     FROM export_location WHERE exported_audio_id = ?1
+                     ORDER BY (retired_at_ms IS NULL) DESC,
+                              COALESCE(retired_at_ms, created_at_ms) DESC,
+                              created_at_ms DESC,
+                              id COLLATE BINARY
+                     LIMIT 1",
+                    [&exported_audio_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )
+                .optional()?;
+            let (presence, present) = match best {
+                Some((presence_text, retired_at_ms, scan_root_id)) => {
+                    let presence = ExportPresence::parse(&presence_text)?;
+                    (
+                        presence,
+                        presence == ExportPresence::Present
+                            && retired_at_ms.is_none()
+                            && scan_root_id.is_some(),
+                    )
+                }
+                None => (ExportPresence::Missing, false),
+            };
+            candidates.push(ReleaseTrackAudioCandidate {
+                association_id,
+                project_file_id,
+                exported_audio_id,
+                export_display_filename,
+                format,
+                state,
+                presence,
+                present,
+                exported_modified_at_ns,
+                association_updated_at_ms,
+            });
+        }
+        Ok(candidates)
+    }
+
+    /// Returns a bounded page of the releases containing one project, across
+    /// active and archived releases. Track numbers are counted within each
+    /// release without materializing all of the project's memberships or any
+    /// release's complete track list.
     pub fn list_project_releases(
         &self,
+        project_id: &str,
+        page_size: usize,
+        cursor: Option<&str>,
+    ) -> Result<ProjectReleasePage> {
+        self.list_project_releases_in_scope(ReleaseListScope::All, project_id, page_size, cursor)
+    }
+
+    /// Returns a bounded page of one project's releases restricted to one
+    /// archive scope; `total_count` counts only that scope.
+    pub fn list_project_releases_in_scope(
+        &self,
+        scope: ReleaseListScope,
         project_id: &str,
         page_size: usize,
         cursor: Option<&str>,
@@ -747,14 +1235,19 @@ impl Database {
             None => 0,
         };
         let total_count: i64 = self.connection.query_row(
-            "SELECT count(*) FROM release_track WHERE project_id = ?1",
+            &format!(
+                "SELECT count(*) FROM release_track AS rt
+                 JOIN \"release\" AS r ON r.id = rt.release_id
+                 WHERE rt.project_id = ?1 AND {}",
+                scope.predicate()
+            ),
             [project_id],
             |row| row.get(0),
         )?;
         let fetch_limit = i64::try_from(page_size + 1).map_err(|_| StorageError::InvalidSchema)?;
         let offset_i64 = i64::try_from(offset).map_err(|_| StorageError::InvalidCursor)?;
         let memberships = {
-            let mut statement = self.connection.prepare(
+            let sql = format!(
                 "SELECT rt.release_id, rt.rank_key,
                         (SELECT count(*)
                          FROM release_track AS ordered
@@ -763,10 +1256,12 @@ impl Database {
                                 OR (ordered.rank_key = rt.rank_key AND ordered.id <= rt.id)))
                  FROM release_track AS rt
                  JOIN \"release\" AS r ON r.id = rt.release_id
-                 WHERE rt.project_id = ?1
+                 WHERE rt.project_id = ?1 AND {}
                  ORDER BY r.created_at_ms, r.id
                  LIMIT ?2 OFFSET ?3",
-            )?;
+                scope.predicate()
+            );
+            let mut statement = self.connection.prepare(&sql)?;
             statement
                 .query_map(
                     rusqlite::params![project_id, fetch_limit, offset_i64],
@@ -2106,6 +2601,578 @@ mod tests {
                 .unwrap()
                 .archived_at_ms,
             None
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_export_association(
+        database: &Database,
+        root_id: &str,
+        association_id: &str,
+        audio_id: &str,
+        project_file_id: &str,
+        filename: &str,
+        format: &str,
+        state: &str,
+        presence: &str,
+        modified_at_ns: i64,
+    ) {
+        database
+            .connection
+            .execute(
+                "INSERT INTO exported_audio
+                     (id, display_filename, format, byte_size, modified_at_ns,
+                      created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, 100, ?4, 1, 1)",
+                params![audio_id, filename, format, modified_at_ns],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "INSERT INTO export_location
+                     (id, exported_audio_id, scan_root_id, detached_scan_root_id,
+                      locator, locator_key, byte_size, modified_at_ns,
+                      identity_volume_serial, identity_file_id, hardlink_count,
+                      ambiguous_hardlink, presence, last_seen_at_ms,
+                      created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, NULL, ?4, ?5, 100, ?6, '7', '42', 1, 0, ?7,
+                         1, 1, 1)",
+                params![
+                    format!("location-{audio_id}"),
+                    audio_id,
+                    root_id,
+                    filename,
+                    format!("v1:i:{filename}"),
+                    modified_at_ns,
+                    presence,
+                ],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "INSERT INTO export_association
+                     (id, project_file_id, exported_audio_id, state, score,
+                      algorithm_version, evidence_json, manual_override_at_ms,
+                      created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, 50, 'test', '{}', ?5, 1, 2)",
+                params![
+                    association_id,
+                    project_file_id,
+                    audio_id,
+                    state,
+                    (state != "suggested").then_some(2_i64),
+                ],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn archive_scopes_filter_release_and_project_lists_independently_of_project_archive() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Synthetic\\Projects")
+            .unwrap();
+        insert_project_file(&database, "song", 10);
+        insert_location(&database, &root.id, "song", "present");
+        set_board_state(&database, "song", "ws_finished", false);
+
+        let first_active = database
+            .create_release("First active", ReleaseKind::Album, 100)
+            .unwrap();
+        let archived_mid = database
+            .create_release("Archived mid", ReleaseKind::Ep, 101)
+            .unwrap();
+        let second_active = database
+            .create_release("Second active", ReleaseKind::Album, 102)
+            .unwrap();
+        let third_active = database
+            .create_release("Third active", ReleaseKind::Album, 103)
+            .unwrap();
+        for release in [&first_active, &archived_mid, &second_active, &third_active] {
+            database
+                .add_project_to_release(&release.id, "song", 110)
+                .unwrap();
+        }
+        database
+            .set_release_archived(&archived_mid.id, true, 111)
+            .unwrap();
+
+        let active_page = database
+            .list_releases_in_scope(ReleaseListScope::Active, 2, None)
+            .unwrap();
+        assert_eq!(
+            active_page
+                .releases
+                .iter()
+                .map(|release| release.id.as_str())
+                .collect::<Vec<_>>(),
+            [first_active.id.as_str(), second_active.id.as_str()]
+        );
+        assert!(active_page.has_more);
+        let active_rest = database
+            .list_releases_in_scope(
+                ReleaseListScope::Active,
+                2,
+                active_page.next_cursor.as_deref(),
+            )
+            .unwrap();
+        assert_eq!(
+            active_rest
+                .releases
+                .iter()
+                .map(|release| release.id.as_str())
+                .collect::<Vec<_>>(),
+            [third_active.id.as_str()]
+        );
+        assert!(!active_rest.has_more);
+
+        let archived_page = database
+            .list_releases_in_scope(ReleaseListScope::Archived, MAX_RELEASE_PAGE_SIZE, None)
+            .unwrap();
+        assert_eq!(
+            archived_page
+                .releases
+                .iter()
+                .map(|release| release.id.as_str())
+                .collect::<Vec<_>>(),
+            [archived_mid.id.as_str()]
+        );
+        assert_eq!(
+            database
+                .list_releases_in_scope(ReleaseListScope::All, MAX_RELEASE_PAGE_SIZE, None)
+                .unwrap()
+                .releases
+                .len(),
+            4
+        );
+
+        let project_active = database
+            .list_project_releases_in_scope(
+                ReleaseListScope::Active,
+                "song",
+                MAX_RELEASE_PAGE_SIZE,
+                None,
+            )
+            .unwrap();
+        assert_eq!(project_active.total_count, 3);
+        assert_eq!(project_active.releases.len(), 3);
+        let project_archived = database
+            .list_project_releases_in_scope(
+                ReleaseListScope::Archived,
+                "song",
+                MAX_RELEASE_PAGE_SIZE,
+                None,
+            )
+            .unwrap();
+        assert_eq!(project_archived.total_count, 1);
+        assert_eq!(project_archived.releases[0].release.id, archived_mid.id);
+        assert_eq!(
+            database
+                .list_project_releases("song", MAX_RELEASE_PAGE_SIZE, None)
+                .unwrap()
+                .total_count,
+            4
+        );
+
+        // Archiving the project alone does not archive any release: the
+        // track turns Archived and board active scope empties, while the
+        // release stays in the active release index.
+        database
+            .connection
+            .execute(
+                "UPDATE project_board_state SET archived_at_ms = 55
+                 WHERE project_file_id = 'song'",
+                [],
+            )
+            .unwrap();
+        let first_tracks = database.list_release_tracks(&first_active.id).unwrap();
+        assert_eq!(first_tracks.release.archived_at_ms, None);
+        assert_eq!(first_tracks.tracks[0].blocking_reasons, ["Archived"]);
+        assert_eq!(
+            database
+                .list_releases_in_scope(ReleaseListScope::Active, MAX_RELEASE_PAGE_SIZE, None,)
+                .unwrap()
+                .releases
+                .len(),
+            3
+        );
+        let board_active = database
+            .read_board_filtered(&BoardFilters {
+                albums: vec![first_active.id.clone()],
+                album_mode: "or".to_owned(),
+                ..BoardFilters::default()
+            })
+            .unwrap();
+        assert!(board_active.entries.is_empty());
+
+        // Archiving the release alone does not archive the project: restoring
+        // the project makes its track ready again in the archived release.
+        database
+            .connection
+            .execute(
+                "UPDATE project_board_state SET archived_at_ms = NULL
+                 WHERE project_file_id = 'song'",
+                [],
+            )
+            .unwrap();
+        let archived_tracks = database.list_release_tracks(&archived_mid.id).unwrap();
+        assert!(archived_tracks.tracks[0].ready);
+        assert!(!archived_tracks.tracks[0].archived);
+    }
+
+    #[test]
+    fn undo_remove_restores_rank_track_id_and_album_version_choice() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        for (index, id) in ["project-a", "project-b", "project-c"].iter().enumerate() {
+            insert_project_file(&database, id, 10 + index as i64);
+        }
+        let release = database
+            .create_release("Undo", ReleaseKind::Album, 100)
+            .unwrap();
+        for id in ["project-a", "project-b", "project-c"] {
+            database
+                .add_project_to_release(&release.id, id, 101)
+                .unwrap();
+        }
+        let before = database.list_release_tracks(&release.id).unwrap();
+        let track_b = before
+            .tracks
+            .iter()
+            .find(|track| track.project_id == "project-b")
+            .unwrap()
+            .clone();
+
+        // Give project-b a second album version and select it, so undo must
+        // restore version rows, not just the membership row.
+        insert_project_file(&database, "project-b-v2", 20);
+        database
+            .connection
+            .execute(
+                "UPDATE project_file SET project_id = 'project-b'
+                 WHERE id = 'project-b-v2'",
+                [],
+            )
+            .unwrap();
+        database
+            .connection
+            .execute(
+                "INSERT INTO release_track_version
+                     (release_track_id, project_file_id, is_selected, created_at_ms)
+                 VALUES (?1, 'project-b-v2', 0, 102)",
+                [&track_b.id],
+            )
+            .unwrap();
+        database
+            .set_release_track_version(&release.id, "project-b", Some("project-b-v2"), 103)
+            .unwrap();
+
+        database
+            .remove_project_from_release(&release.id, "project-b", 104)
+            .unwrap();
+        assert_eq!(
+            database.undo_remove_project_from_release(&release.id, "project-a", 105),
+            Err(StorageError::NotFound)
+        );
+        let restored = database
+            .undo_remove_project_from_release(&release.id, "project-b", 106)
+            .unwrap();
+        assert_eq!(restored.id, track_b.id);
+        assert_eq!(restored.rank_key, 1);
+        assert_eq!(restored.track_number, 2);
+        assert_eq!(
+            restored.selected_project_file_id.as_deref(),
+            Some("project-b-v2")
+        );
+        assert_eq!(restored.version_count, 2);
+        assert_eq!(
+            database
+                .list_release_tracks(&release.id)
+                .unwrap()
+                .tracks
+                .iter()
+                .map(|track| (track.project_id.as_str(), track.rank_key))
+                .collect::<Vec<_>>(),
+            [("project-a", 0), ("project-b", 1), ("project-c", 2)]
+        );
+        // The stash is consumed by a successful undo.
+        assert_eq!(
+            database.undo_remove_project_from_release(&release.id, "project-b", 107),
+            Err(StorageError::NotFound)
+        );
+
+        // Undo conflicts while a re-added live membership exists, and the
+        // conflict changes nothing.
+        database
+            .remove_project_from_release(&release.id, "project-b", 108)
+            .unwrap();
+        let readded = database
+            .add_project_to_release(&release.id, "project-b", 109)
+            .unwrap();
+        assert_eq!(readded.track_number, 3);
+        assert_eq!(
+            database.undo_remove_project_from_release(&release.id, "project-b", 110),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            database
+                .list_release_tracks(&release.id)
+                .unwrap()
+                .tracks
+                .iter()
+                .map(|track| track.project_id.as_str())
+                .collect::<Vec<_>>(),
+            ["project-a", "project-c", "project-b"]
+        );
+
+        // Undo also conflicts when an intervening reorder took the rank.
+        insert_project_file(&database, "project-d", 30);
+        let second = database
+            .create_release("Undo collision", ReleaseKind::Album, 120)
+            .unwrap();
+        for id in ["project-a", "project-b", "project-c", "project-d"] {
+            database
+                .add_project_to_release(&second.id, id, 121)
+                .unwrap();
+        }
+        database
+            .remove_project_from_release(&second.id, "project-b", 122)
+            .unwrap();
+        let order = vec![
+            "project-c".to_owned(),
+            "project-a".to_owned(),
+            "project-d".to_owned(),
+        ];
+        database
+            .reorder_release_tracks(&second.id, &order, 123)
+            .unwrap();
+        assert_eq!(
+            database.undo_remove_project_from_release(&second.id, "project-b", 124),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            database
+                .list_release_tracks(&second.id)
+                .unwrap()
+                .tracks
+                .iter()
+                .map(|track| track.project_id.as_str())
+                .collect::<Vec<_>>(),
+            ["project-c", "project-a", "project-d"]
+        );
+    }
+
+    #[test]
+    fn audio_requirement_is_per_release_and_a_present_suggestion_satisfies_it() {
+        let directory = TestDirectory::new();
+        let mut database = Database::open(directory.path()).unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Synthetic\\Projects")
+            .unwrap();
+        for id in ["song", "silent", "rejected-only", "late-audio"] {
+            insert_project_file(&database, id, 10);
+            insert_location(&database, &root.id, id, "present");
+            set_board_state(&database, id, "ws_finished", false);
+        }
+        // song: confirmed WAV currently missing, suggested MP3 present (Q2).
+        insert_export_association(
+            &database,
+            &root.id,
+            "song-confirmed",
+            "song-wav",
+            "song",
+            "song.wav",
+            "wav",
+            "confirmed",
+            "missing",
+            300,
+        );
+        insert_export_association(
+            &database,
+            &root.id,
+            "song-suggested",
+            "song-mp3",
+            "song",
+            "song.mp3",
+            "mp3",
+            "suggested",
+            "present",
+            200,
+        );
+        insert_export_association(
+            &database,
+            &root.id,
+            "rejected-association",
+            "rejected-mp3",
+            "rejected-only",
+            "rejected.mp3",
+            "mp3",
+            "rejected",
+            "present",
+            100,
+        );
+        insert_export_association(
+            &database,
+            &root.id,
+            "late-association",
+            "late-wav",
+            "late-audio",
+            "late.wav",
+            "wav",
+            "confirmed",
+            "missing",
+            400,
+        );
+
+        let delivery = database
+            .create_release("Delivery", ReleaseKind::Album, 100)
+            .unwrap();
+        assert!(!delivery.requires_audio);
+        let sketch = database
+            .create_release("Sketch", ReleaseKind::Collection, 101)
+            .unwrap();
+        database
+            .set_release_requires_audio(&delivery.id, true, 102)
+            .unwrap();
+        for id in ["song", "silent", "rejected-only", "late-audio"] {
+            database
+                .add_project_to_release(&delivery.id, id, 103)
+                .unwrap();
+            database
+                .add_project_to_release(&sketch.id, id, 104)
+                .unwrap();
+        }
+
+        let delivery_tracks = database.list_release_tracks(&delivery.id).unwrap();
+        assert!(delivery_tracks.release.requires_audio);
+        let by_project = |project_id: &str| {
+            delivery_tracks
+                .tracks
+                .iter()
+                .find(|track| track.project_id == project_id)
+                .unwrap()
+                .clone()
+        };
+        let song = by_project("song");
+        assert!(song.audio_required);
+        assert!(song.has_suggested_audio);
+        assert!(!song.has_confirmed_audio);
+        assert!(song.has_audio);
+        assert!(song.ready);
+        assert!(song.blocking_reasons.is_empty());
+
+        let silent = by_project("silent");
+        assert!(!silent.has_audio);
+        assert!(!silent.ready);
+        assert_eq!(silent.blocking_reasons, ["Audio missing or unavailable"]);
+
+        let rejected_only = by_project("rejected-only");
+        assert!(!rejected_only.has_audio);
+        assert!(!rejected_only.ready);
+        assert_eq!(
+            rejected_only.blocking_reasons,
+            ["Audio missing or unavailable"]
+        );
+
+        let late = by_project("late-audio");
+        assert!(!late.ready);
+        assert_eq!(late.blocking_reasons, ["Audio missing or unavailable"]);
+        assert_eq!(delivery_tracks.release.completion.ready_tracks, 1);
+        assert_eq!(delivery_tracks.release.completion.not_ready_tracks, 3);
+        assert!(!delivery_tracks.release.completion.is_ready);
+
+        // Q1: the same songs in the sketch collection are unaffected, and a
+        // ready track with no audio at all still passes there (D7 off).
+        let sketch_tracks = database.list_release_tracks(&sketch.id).unwrap();
+        assert!(!sketch_tracks.release.requires_audio);
+        assert!(
+            sketch_tracks
+                .tracks
+                .iter()
+                .all(|track| !track.audio_required && track.ready)
+        );
+
+        // Dated candidates with review states for the mixed-audio track.
+        let candidates = database
+            .list_release_track_audio_candidates(&delivery.id, "song")
+            .unwrap();
+        assert_eq!(candidates.candidates.len(), 2);
+        let confirmed = &candidates.candidates[0];
+        assert_eq!(confirmed.association_id, "song-confirmed");
+        assert_eq!(confirmed.state, "confirmed");
+        assert_eq!(confirmed.format, crate::ExportFormat::Wav);
+        assert_eq!(confirmed.presence, crate::ExportPresence::Missing);
+        assert!(!confirmed.present);
+        assert_eq!(confirmed.exported_modified_at_ns, 300);
+        let suggested = &candidates.candidates[1];
+        assert_eq!(suggested.association_id, "song-suggested");
+        assert_eq!(suggested.state, "suggested");
+        assert_eq!(suggested.format, crate::ExportFormat::Mp3);
+        assert_eq!(suggested.presence, crate::ExportPresence::Present);
+        assert!(suggested.present);
+        assert_eq!(suggested.exported_modified_at_ns, 200);
+        assert_eq!(
+            database
+                .list_release_track_audio_candidates(&delivery.id, "silent")
+                .unwrap()
+                .candidates
+                .len(),
+            0
+        );
+        assert_eq!(
+            database.list_release_track_audio_candidates(&delivery.id, "missing"),
+            Err(StorageError::NotFound)
+        );
+
+        // Audio refresh without membership rewrite: the confirmed WAV
+        // reappears and the track becomes ready on the next read.
+        let memberships_before: Vec<(String, i64)> = delivery_tracks
+            .tracks
+            .iter()
+            .map(|track| (track.id.clone(), track.rank_key))
+            .collect();
+        database
+            .connection
+            .execute(
+                "UPDATE export_location SET presence = 'present'
+                 WHERE exported_audio_id = 'late-wav'",
+                [],
+            )
+            .unwrap();
+        let refreshed = database.list_release_tracks(&delivery.id).unwrap();
+        let late_after = refreshed
+            .tracks
+            .iter()
+            .find(|track| track.project_id == "late-audio")
+            .unwrap();
+        assert!(late_after.has_confirmed_audio && late_after.has_audio && late_after.ready);
+        assert_eq!(
+            refreshed
+                .tracks
+                .iter()
+                .map(|track| (track.id.clone(), track.rank_key))
+                .collect::<Vec<_>>(),
+            memberships_before
+        );
+
+        // Toggling the requirement off again frees the remaining tracks in
+        // this release only.
+        database
+            .set_release_requires_audio(&delivery.id, false, 200)
+            .unwrap();
+        let relaxed = database.list_release_tracks(&delivery.id).unwrap();
+        assert!(relaxed.tracks.iter().all(|track| track.ready));
+        assert!(relaxed.release.completion.is_ready);
+        assert!(
+            database
+                .list_release_tracks(&sketch.id)
+                .unwrap()
+                .tracks
+                .iter()
+                .all(|track| track.ready)
         );
     }
 }
