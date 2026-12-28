@@ -113,8 +113,10 @@ pub use publication::{
     ScanObservation, ScanPublication, ScanRootPublication, ScanStageState, ScanStaging,
 };
 pub use releases::{
-    MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, ProjectReleasePage, Release,
-    ReleaseCompletionSummary, ReleaseKind, ReleasePage, ReleaseTrack, ReleaseTrackList,
+    MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACK_AUDIO_CANDIDATES, MAX_RELEASE_TRACKS, ProjectRelease,
+    ProjectReleasePage, Release, ReleaseCompletionSummary, ReleaseKind, ReleaseListScope,
+    ReleasePage, ReleaseTrack, ReleaseTrackAudioCandidate, ReleaseTrackAudioCandidates,
+    ReleaseTrackList,
 };
 use rusqlite::{
     Connection, OpenFlags, TransactionBehavior,

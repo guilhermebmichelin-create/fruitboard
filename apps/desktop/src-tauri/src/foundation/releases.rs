@@ -5,8 +5,8 @@ use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, Er
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
     Database, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, ProjectReleasePage,
-    ProjectVersionPicks, Release, ReleaseKind, ReleaseTrack, ReleaseTrackList,
-    ReleaseTrackVersionList,
+    ProjectVersionPicks, Release, ReleaseKind, ReleaseListScope, ReleaseTrack,
+    ReleaseTrackAudioCandidates, ReleaseTrackList, ReleaseTrackVersionList,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -52,10 +52,27 @@ struct DeleteReleaseRequest {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ListReleasesRequest {
     schema_version: u64,
+    /// `active`, `archived` or `all`. Omitted reads the active index, so an
+    /// archived release is hidden from active lists until explicitly asked.
+    #[serde(default)]
+    archive_scope: Option<ReleaseListScope>,
     #[serde(default)]
     page_size: Option<usize>,
     #[serde(default)]
     cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetReleaseAudioRequirementRequest {
+    schema_version: u64,
+    release_id: String,
+    requires_audio: bool,
+}
+
+/// The active index scope used when a list request omits `archiveScope`.
+fn default_list_scope(scope: Option<ReleaseListScope>) -> ReleaseListScope {
+    scope.unwrap_or(ReleaseListScope::Active)
 }
 
 #[derive(Serialize)]
@@ -117,9 +134,27 @@ struct ListProjectReleasesRequest {
     schema_version: u64,
     project_id: String,
     #[serde(default)]
+    archive_scope: Option<ReleaseListScope>,
+    #[serde(default)]
     page_size: Option<usize>,
     #[serde(default)]
     cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct UndoRemoveReleaseMembershipRequest {
+    schema_version: u64,
+    release_id: String,
+    project_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ListReleaseTrackAudioRequest {
+    schema_version: u64,
+    release_id: String,
+    project_id: String,
 }
 
 #[derive(Deserialize)]
@@ -252,8 +287,23 @@ impl ReleaseService {
         })
     }
 
+    fn set_requires_audio(
+        &self,
+        release_id: &str,
+        requires_audio: bool,
+    ) -> Result<Release, AppError> {
+        validate_id(release_id)?;
+        let now_ms = self.now_ms()?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .set_release_requires_audio(release_id, requires_audio, now_ms)
+            .map_err(map_release_error)
+    }
+
     fn list(
         &self,
+        scope: ReleaseListScope,
         page_size: usize,
         cursor: Option<&str>,
     ) -> Result<ReleaseListResponse, AppError> {
@@ -264,7 +314,7 @@ impl ReleaseService {
             .database
             .lock()
             .map_err(|_| storage_failed())?
-            .list_releases(page_size, cursor)
+            .list_releases_in_scope(scope, page_size, cursor)
             .map_err(map_release_error)?;
         Ok(ReleaseListResponse {
             releases: page.releases,
@@ -330,8 +380,34 @@ impl ReleaseService {
             .map_err(map_release_error)
     }
 
+    fn undo_remove(&self, release_id: &str, project_id: &str) -> Result<ReleaseTrack, AppError> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        let now_ms = self.now_ms()?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .undo_remove_project_from_release(release_id, project_id, now_ms)
+            .map_err(map_release_error)
+    }
+
+    fn list_track_audio(
+        &self,
+        release_id: &str,
+        project_id: &str,
+    ) -> Result<ReleaseTrackAudioCandidates, AppError> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .list_release_track_audio_candidates(release_id, project_id)
+            .map_err(map_release_error)
+    }
+
     fn project_releases(
         &self,
+        scope: ReleaseListScope,
         project_id: &str,
         page_size: usize,
         cursor: Option<&str>,
@@ -344,7 +420,7 @@ impl ReleaseService {
             .database
             .lock()
             .map_err(|_| storage_failed())?
-            .list_project_releases(project_id, page_size, cursor)
+            .list_project_releases_in_scope(scope, project_id, page_size, cursor)
             .map_err(map_release_error)?;
         Ok(ProjectReleaseListResponse {
             releases: page.releases,
@@ -568,6 +644,21 @@ pub(crate) fn handle_delete_release(
     })
 }
 
+pub(crate) fn handle_set_release_audio_requirement(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<Release> {
+    commands.execute("set_release_audio_requirement", move || {
+        let request: SetReleaseAudioRequirementRequest =
+            decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.set_requires_audio(&request.release_id, request.requires_audio)
+    })
+}
+
 pub(crate) fn handle_list_releases(
     commands: &CommandRuntime,
     releases: &ReleaseService,
@@ -579,6 +670,7 @@ pub(crate) fn handle_list_releases(
             return Err(invalid_request());
         }
         releases.list(
+            default_list_scope(request.archive_scope),
             request.page_size.unwrap_or(DEFAULT_RELEASE_PAGE_SIZE),
             request.cursor.as_deref(),
         )
@@ -652,10 +744,40 @@ pub(crate) fn handle_list_project_releases(
             return Err(invalid_request());
         }
         releases.project_releases(
+            default_list_scope(request.archive_scope),
             &request.project_id,
             request.page_size.unwrap_or(DEFAULT_RELEASE_PAGE_SIZE),
             request.cursor.as_deref(),
         )
+    })
+}
+
+pub(crate) fn handle_undo_remove_release_membership(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseTrack> {
+    commands.execute("undo_remove_release_membership", move || {
+        let request: UndoRemoveReleaseMembershipRequest =
+            decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.undo_remove(&request.release_id, &request.project_id)
+    })
+}
+
+pub(crate) fn handle_list_release_track_audio(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseTrackAudioCandidates> {
+    commands.execute("list_release_track_audio", move || {
+        let request: ListReleaseTrackAudioRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.list_track_audio(&request.release_id, &request.project_id)
     })
 }
 
@@ -958,23 +1080,46 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(archived["data"]["archivedAtMs"], 1_234);
-        let listed_releases = serde_json::to_value(handle_list_releases(
+        let active_releases = serde_json::to_value(handle_list_releases(
             &runtime(),
             &releases,
             Some(json!({"schemaVersion": 1})),
         ))
         .unwrap();
-        assert_eq!(
-            listed_releases["data"]["releases"]
+        assert_eq!(active_releases["status"], "ok");
+        assert!(
+            active_releases["data"]["releases"]
                 .as_array()
                 .unwrap()
-                .len(),
-            1
+                .is_empty()
         );
-        assert_eq!(
-            listed_releases["data"]["releases"][0]["archivedAtMs"],
-            1_234
-        );
+        for scope in ["archived", "all"] {
+            let listed_releases = serde_json::to_value(handle_list_releases(
+                &runtime(),
+                &releases,
+                Some(json!({"schemaVersion": 1, "archiveScope": scope})),
+            ))
+            .unwrap();
+            assert_eq!(
+                listed_releases["data"]["releases"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                1,
+                "scope {scope}"
+            );
+            assert_eq!(
+                listed_releases["data"]["releases"][0]["archivedAtMs"],
+                1_234
+            );
+        }
+        let bad_scope = serde_json::to_value(handle_list_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "archiveScope": "everything"})),
+        ))
+        .unwrap();
+        assert_eq!(bad_scope["error"]["code"], "invalid_request");
         let unarchived = serde_json::to_value(handle_archive_release(
             &runtime(),
             &releases,
@@ -1626,5 +1771,152 @@ mod tests {
         assert_eq!(returned["status"], "ok");
         assert_eq!(returned["data"]["projects"].as_array().unwrap().len(), 1);
         assert_eq!(returned["data"]["matchedProjects"], 1);
+    }
+
+    #[test]
+    fn native_audio_requirement_undo_and_archive_scopes_round_trip() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let project_id = seed_project(&releases);
+        let delivery = releases.create("Delivery", ReleaseKind::Album).unwrap();
+        let sketch = releases.create("Sketch", ReleaseKind::Collection).unwrap();
+        releases.add(&delivery.id, &project_id).unwrap();
+        releases.add(&sketch.id, &project_id).unwrap();
+
+        let required = serde_json::to_value(handle_set_release_audio_requirement(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": delivery.id.clone(),
+                "requiresAudio": true
+            })),
+        ))
+        .unwrap();
+        assert_eq!(required["status"], "ok");
+        assert_eq!(required["data"]["requiresAudio"], true);
+
+        let tracks = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": delivery.id})),
+        ))
+        .unwrap();
+        let track = &tracks["data"]["tracks"][0];
+        assert_eq!(track["audioRequired"], true);
+        assert_eq!(track["hasAudio"], false);
+        assert_eq!(track["hasConfirmedAudio"], false);
+        assert_eq!(track["hasSuggestedAudio"], false);
+        assert!(
+            track["blockingReasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|reason| reason == "Audio missing or unavailable")
+        );
+        let sketch_tracks = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": sketch.id})),
+        ))
+        .unwrap();
+        assert_eq!(sketch_tracks["data"]["release"]["requiresAudio"], false);
+        assert_eq!(sketch_tracks["data"]["tracks"][0]["audioRequired"], false);
+        assert!(
+            !sketch_tracks["data"]["tracks"][0]["blockingReasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|reason| reason == "Audio missing or unavailable")
+        );
+
+        let removed = serde_json::to_value(handle_remove_release_membership(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": delivery.id.clone(),
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(removed["data"]["removed"], true);
+        let undone = serde_json::to_value(handle_undo_remove_release_membership(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": delivery.id.clone(),
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(undone["status"], "ok");
+        assert_eq!(undone["data"]["rankKey"], 0);
+        assert_eq!(undone["data"]["trackNumber"], 1);
+        assert_eq!(undone["data"]["projectId"], project_id);
+        let undone_again = serde_json::to_value(handle_undo_remove_release_membership(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": delivery.id.clone(),
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(undone_again["error"]["code"], "not_found");
+
+        let audio = serde_json::to_value(handle_list_release_track_audio(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": delivery.id.clone(),
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(audio["status"], "ok");
+        assert!(audio["data"]["candidates"].as_array().unwrap().is_empty());
+        let missing_audio = serde_json::to_value(handle_list_release_track_audio(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": delivery.id.clone(),
+                "projectId": "missing-project"
+            })),
+        ))
+        .unwrap();
+        assert_eq!(missing_audio["error"]["code"], "not_found");
+
+        releases.archive(&delivery.id, true).unwrap();
+        let active_project = serde_json::to_value(handle_list_project_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "projectId": project_id.clone()})),
+        ))
+        .unwrap();
+        assert_eq!(active_project["data"]["totalCount"], 1);
+        assert_eq!(
+            active_project["data"]["releases"][0]["release"]["id"],
+            sketch.id
+        );
+        let archived_project = serde_json::to_value(handle_list_project_releases(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id,
+                "archiveScope": "archived"
+            })),
+        ))
+        .unwrap();
+        assert_eq!(archived_project["data"]["totalCount"], 1);
+        assert_eq!(
+            archived_project["data"]["releases"][0]["release"]["id"],
+            delivery.id
+        );
     }
 }

@@ -52,9 +52,11 @@ use foundation::releases::{
     ReleaseMembershipRemovedResponse, ReleaseService, handle_add_project_to_release,
     handle_archive_release, handle_branch_release_version, handle_create_release,
     handle_delete_release, handle_get_project_version_picks, handle_list_project_releases,
-    handle_list_release_track_versions, handle_list_release_tracks, handle_list_releases,
-    handle_remove_release_membership, handle_rename_release, handle_reorder_release_tracks,
-    handle_set_project_version_picks, handle_set_release_track_version,
+    handle_list_release_track_audio, handle_list_release_track_versions,
+    handle_list_release_tracks, handle_list_releases, handle_remove_release_membership,
+    handle_rename_release, handle_reorder_release_tracks, handle_set_project_version_picks,
+    handle_set_release_audio_requirement, handle_set_release_track_version,
+    handle_undo_remove_release_membership,
 };
 use foundation::scan_console::{
     CancelScanResult, LibraryPageResponse, ScanConsoleService, ScanConsoleState, ScanStartResult,
@@ -1355,6 +1357,30 @@ fn list_release_track_versions(
 }
 
 #[tauri::command]
+fn set_release_audio_requirement(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<Release> {
+    handle_set_release_audio_requirement(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn undo_remove_release_membership(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<ReleaseTrack> {
+    handle_undo_remove_release_membership(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
+fn list_release_track_audio(
+    request: Option<Value>,
+    state: tauri::State<'_, NativeFoundation>,
+) -> CommandEnvelope<fruitboard_storage::ReleaseTrackAudioCandidates> {
+    handle_list_release_track_audio(&state.commands, &state.releases, request)
+}
+
+#[tauri::command]
 fn get_project_detail(
     request: Option<Value>,
     state: tauri::State<'_, NativeFoundation>,
@@ -1798,6 +1824,9 @@ pub fn run() -> tauri::Result<()> {
             set_release_track_version,
             branch_release_version,
             list_release_track_versions,
+            set_release_audio_requirement,
+            undo_remove_release_membership,
+            list_release_track_audio,
             set_project_archived,
             get_project_detail,
             set_board_stage,

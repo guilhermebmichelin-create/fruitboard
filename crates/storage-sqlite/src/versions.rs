@@ -1110,9 +1110,9 @@ mod tests {
     #[test]
     fn migration_034_preserves_project_and_release_identity_and_file_aliases() {
         let directory = TestDirectory::new();
-        let old =
-            Database::open_with_migrations(directory.path(), &MIGRATIONS[..MIGRATIONS.len() - 1])
-                .unwrap();
+        // Explicitly stop at migration 033 so the 034 backfill below is the
+        // upgrade under test, independent of later migrations.
+        let old = Database::open_with_migrations(directory.path(), &MIGRATIONS[..33]).unwrap();
         insert_project_file(&old, "legacy-file");
         old.connection
             .execute(
