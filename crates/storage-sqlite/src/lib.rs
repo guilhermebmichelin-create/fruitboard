@@ -85,6 +85,7 @@ pub use tasks::{
 mod publication;
 mod releases;
 mod saved_facts;
+mod versions;
 #[cfg(feature = "parser-metadata")]
 pub use plugin_explorer::{
     ExplorerEntry, ExplorerMetadata, ExplorerRead, MAX_EXPLORER_ENTRIES, MAX_EXPLORER_INPUT_BYTES,
@@ -122,6 +123,9 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+pub use versions::{
+    MAX_PROJECT_VERSION_IDS, ProjectVersionPicks, ReleaseTrackVersion, ReleaseTrackVersionList,
+};
 
 pub fn sqlite_version() -> &'static str {
     rusqlite::version()

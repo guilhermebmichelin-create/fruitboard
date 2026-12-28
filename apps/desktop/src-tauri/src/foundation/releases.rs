@@ -5,7 +5,8 @@ use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, Er
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
     Database, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, ProjectReleasePage,
-    Release, ReleaseKind, ReleaseTrack, ReleaseTrackList,
+    ProjectVersionPicks, Release, ReleaseKind, ReleaseTrack, ReleaseTrackList,
+    ReleaseTrackVersionList,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -119,6 +120,66 @@ struct ListProjectReleasesRequest {
     page_size: Option<usize>,
     #[serde(default)]
     cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GetProjectVersionPicksRequest {
+    schema_version: u64,
+    project_id: String,
+}
+
+// Keep this as a required enum field so serde rejects omitted replacement
+// fields; an explicit JSON null still means that the pick is cleared.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RequiredNullableString {
+    Value(String),
+    Clear(()),
+}
+
+impl RequiredNullableString {
+    fn as_deref(&self) -> Option<&str> {
+        match self {
+            Self::Value(value) => Some(value),
+            Self::Clear(()) => None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetProjectVersionPicksRequest {
+    schema_version: u64,
+    project_id: String,
+    current_project_file_id: RequiredNullableString,
+    final_export_association_id: RequiredNullableString,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SetReleaseTrackVersionRequest {
+    schema_version: u64,
+    release_id: String,
+    project_id: String,
+    project_file_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BranchReleaseVersionRequest {
+    schema_version: u64,
+    release_id: String,
+    project_id: String,
+    branch_project_file_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ListReleaseTrackVersionsRequest {
+    schema_version: u64,
+    release_id: String,
+    project_id: String,
 }
 
 #[derive(Serialize)]
@@ -290,6 +351,108 @@ impl ReleaseService {
             total_count: page.total_count,
             next_cursor: page.next_cursor,
             has_more: page.has_more,
+        })
+    }
+
+    fn set_project_version_picks(
+        &self,
+        project_id: &str,
+        current_project_file_id: Option<&str>,
+        final_export_association_id: Option<&str>,
+    ) -> Result<ProjectVersionPicks, AppError> {
+        validate_id(project_id)?;
+        if current_project_file_id.is_some_and(|id| !valid_id(id))
+            || final_export_association_id.is_some_and(|id| !valid_id(id))
+        {
+            return Err(invalid_request());
+        }
+        let now_ms = self.now_ms()?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .set_project_version_picks(
+                project_id,
+                current_project_file_id,
+                final_export_association_id,
+                now_ms,
+            )
+            .map_err(map_release_error)
+    }
+
+    fn project_version_picks(&self, project_id: &str) -> Result<ProjectVersionPicks, AppError> {
+        validate_id(project_id)?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .get_project_version_picks(project_id)
+            .map_err(map_release_error)
+    }
+
+    fn set_track_version(
+        &self,
+        release_id: &str,
+        project_id: &str,
+        project_file_id: Option<&str>,
+    ) -> Result<ReleaseTrack, AppError> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        if project_file_id.is_some_and(|id| !valid_id(id)) {
+            return Err(invalid_request());
+        }
+        let now_ms = self.now_ms()?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .set_release_track_version(release_id, project_id, project_file_id, now_ms)
+            .map_err(map_release_error)?;
+        database
+            .list_release_tracks(release_id)
+            .map_err(map_release_error)?
+            .tracks
+            .into_iter()
+            .find(|track| track.project_id == project_id)
+            .ok_or_else(storage_failed)
+    }
+
+    fn branch_version(
+        &self,
+        release_id: &str,
+        project_id: &str,
+        branch_project_file_id: &str,
+    ) -> Result<ReleaseTrack, AppError> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        validate_id(branch_project_file_id)?;
+        let now_ms = self.now_ms()?;
+        let mut database = self.database.lock().map_err(|_| storage_failed())?;
+        database
+            .branch_release_version(release_id, project_id, branch_project_file_id, now_ms)
+            .map_err(map_release_error)?;
+        database
+            .list_release_tracks(release_id)
+            .map_err(map_release_error)?
+            .tracks
+            .into_iter()
+            .find(|track| track.project_id == project_id)
+            .ok_or_else(storage_failed)
+    }
+
+    fn list_track_versions(
+        &self,
+        release_id: &str,
+        project_id: &str,
+    ) -> Result<ReleaseTrackVersionList, AppError> {
+        validate_id(release_id)?;
+        validate_id(project_id)?;
+        let versions = self
+            .database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .list_release_track_versions(release_id, project_id)
+            .map_err(map_release_error)?;
+        Ok(ReleaseTrackVersionList {
+            release_id: release_id.to_owned(),
+            project_id: project_id.to_owned(),
+            versions,
         })
     }
 }
@@ -496,6 +659,89 @@ pub(crate) fn handle_list_project_releases(
     })
 }
 
+pub(crate) fn handle_get_project_version_picks(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectVersionPicks> {
+    commands.execute("get_project_version_picks", move || {
+        let request: GetProjectVersionPicksRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.project_version_picks(&request.project_id)
+    })
+}
+
+pub(crate) fn handle_set_project_version_picks(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ProjectVersionPicks> {
+    commands.execute("set_project_version_picks", move || {
+        let request: SetProjectVersionPicksRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.set_project_version_picks(
+            &request.project_id,
+            request.current_project_file_id.as_deref(),
+            request.final_export_association_id.as_deref(),
+        )
+    })
+}
+
+pub(crate) fn handle_set_release_track_version(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseTrack> {
+    commands.execute("set_release_track_version", move || {
+        let request: SetReleaseTrackVersionRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.set_track_version(
+            &request.release_id,
+            &request.project_id,
+            request.project_file_id.as_deref(),
+        )
+    })
+}
+
+pub(crate) fn handle_branch_release_version(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseTrack> {
+    commands.execute("branch_release_version", move || {
+        let request: BranchReleaseVersionRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.branch_version(
+            &request.release_id,
+            &request.project_id,
+            &request.branch_project_file_id,
+        )
+    })
+}
+
+pub(crate) fn handle_list_release_track_versions(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseTrackVersionList> {
+    commands.execute("list_release_track_versions", move || {
+        let request: ListReleaseTrackVersionsRequest =
+            decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.list_track_versions(&request.release_id, &request.project_id)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -594,6 +840,77 @@ mod tests {
         database.read_board().unwrap().entries[0]
             .project_file_id
             .clone()
+    }
+
+    fn seed_project_and_branch_file(releases: &ReleaseService) -> (String, String) {
+        let mut database = releases.database.lock().unwrap();
+        let root = database
+            .add_scan_root("Projects", "C:\\Synthetic\\Projects")
+            .unwrap();
+        database.begin_scan_session("release-session", 1).unwrap();
+        database
+            .enqueue_scan(&root.id, ScanKind::Manual, 2)
+            .unwrap();
+        let lease = database
+            .lease_next_scan("release-session", 3, 100)
+            .unwrap()
+            .unwrap();
+        database
+            .begin_scan_staging(
+                &lease.run.id,
+                &lease.run.session_id,
+                &lease.run.lease_token,
+                4,
+            )
+            .unwrap();
+        database
+            .stage_scan_observations(
+                &lease.run.id,
+                &lease.run.session_id,
+                &lease.run.lease_token,
+                5,
+                &[
+                    ScanObservation {
+                        locator_key: "v1:i:song.flp".to_owned(),
+                        relative_path: "song.flp".to_owned(),
+                        byte_size: 10,
+                        modified_at_ns: 10,
+                        identity: None,
+                    },
+                    ScanObservation {
+                        locator_key: "v1:i:branch.flp".to_owned(),
+                        relative_path: "branch.flp".to_owned(),
+                        byte_size: 11,
+                        modified_at_ns: 11,
+                        identity: None,
+                    },
+                ],
+            )
+            .unwrap();
+        database
+            .publish_scan_run(
+                &lease.run.id,
+                &lease.run.session_id,
+                &lease.run.lease_token,
+                6,
+            )
+            .unwrap();
+        let board = database.read_board().unwrap();
+        let source = board
+            .entries
+            .iter()
+            .find(|entry| entry.file_name == "song.flp")
+            .unwrap()
+            .project_file_id
+            .clone();
+        let branch = board
+            .entries
+            .iter()
+            .find(|entry| entry.file_name == "branch.flp")
+            .unwrap()
+            .project_file_id
+            .clone();
+        (source, branch)
     }
 
     #[test]
@@ -759,6 +1076,167 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn native_version_commands_keep_project_and_album_picks_separate() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let (project_id, branch_file_id) = seed_project_and_branch_file(&releases);
+        let ep = releases.create("EP", ReleaseKind::Ep).unwrap();
+        let compilation = releases
+            .create("Compilation", ReleaseKind::Collection)
+            .unwrap();
+        releases.add(&ep.id, &project_id).unwrap();
+        releases.add(&compilation.id, &project_id).unwrap();
+        let branch = serde_json::to_value(handle_branch_release_version(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": ep.id.clone(),
+                "projectId": project_id.clone(),
+                "branchProjectFileId": branch_file_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(branch["status"], "ok");
+        assert_eq!(branch["data"]["versionCount"], 2);
+        assert_eq!(branch["data"]["selectedProjectFileId"], project_id);
+        let versions = serde_json::to_value(handle_list_release_track_versions(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": ep.id.clone(),
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(versions["status"], "ok");
+        assert_eq!(versions["data"]["versions"].as_array().unwrap().len(), 2);
+
+        let picks = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "currentProjectFileId": branch_file_id.clone(),
+                "finalExportAssociationId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(picks["status"], "ok");
+        assert_eq!(picks["data"]["currentProjectFileId"], branch_file_id);
+
+        let album_pick = serde_json::to_value(handle_set_release_track_version(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": ep.id.clone(),
+                "projectId": project_id.clone(),
+                "projectFileId": branch_file_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(album_pick["status"], "ok");
+        assert_eq!(album_pick["data"]["selectedProjectFileId"], branch_file_id);
+
+        let other_album = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": compilation.id
+            })),
+        ))
+        .unwrap();
+        assert_eq!(other_album["data"]["tracks"][0]["versionCount"], 1);
+        assert_eq!(
+            other_album["data"]["tracks"][0]["selectedProjectFileId"],
+            project_id
+        );
+    }
+
+    #[test]
+    fn native_project_version_picks_read_after_reopen_and_reject_omitted_replacement_fields() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let project_id = seed_project(&releases);
+        let selected = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "currentProjectFileId": project_id.clone(),
+                "finalExportAssociationId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(selected["status"], "ok");
+        drop(releases);
+
+        let reopened = service(&directory);
+        let read = serde_json::to_value(handle_get_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(read["status"], "ok");
+        assert_eq!(read["data"]["currentProjectFileId"], project_id);
+        assert_eq!(
+            read["data"]["finalExportAssociationId"],
+            serde_json::Value::Null
+        );
+
+        let missing_final_pick = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "currentProjectFileId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(missing_final_pick["error"]["code"], "invalid_request");
+
+        let missing_current_pick = serde_json::to_value(handle_set_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone(),
+                "finalExportAssociationId": null
+            })),
+        ))
+        .unwrap();
+        assert_eq!(missing_current_pick["error"]["code"], "invalid_request");
+
+        let after_rejected_updates = serde_json::to_value(handle_get_project_version_picks(
+            &runtime(),
+            &reopened,
+            Some(json!({
+                "schemaVersion": 1,
+                "projectId": project_id.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(
+            after_rejected_updates["data"]["currentProjectFileId"],
+            project_id
+        );
+        assert_eq!(
+            after_rejected_updates["data"]["finalExportAssociationId"],
+            serde_json::Value::Null
         );
     }
 

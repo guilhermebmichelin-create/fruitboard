@@ -88,6 +88,8 @@ pub struct ReleaseTrack {
     pub project_id: String,
     pub rank_key: i64,
     pub track_number: i64,
+    pub version_count: i64,
+    pub selected_project_file_id: Option<String>,
     pub archived: bool,
     pub ready: bool,
     pub blocking_reasons: Vec<String>,
@@ -211,27 +213,47 @@ fn collect_tracks(
         i64::try_from(MAX_RELEASE_TRACKS + 1).map_err(|_| StorageError::InvalidSchema)?;
     let mut statement = connection.prepare(
         "SELECT rt.id, rt.project_id, rt.rank_key,
-            EXISTS (
-                SELECT 1
-                FROM project_file AS pf
-                JOIN project_board_state AS bs ON bs.project_file_id = pf.id
-                WHERE pf.project_id = rt.project_id AND bs.archived_at_ms IS NOT NULL
-            ),
-            EXISTS (
-                SELECT 1
-                FROM project_file AS pf
-                JOIN project_board_state AS bs ON bs.project_file_id = pf.id
-                JOIN workflow_stage AS ws ON ws.id = bs.workflow_stage_id
-                WHERE pf.project_id = rt.project_id AND ws.built_in_key = 'finished'
-            ),
-            EXISTS (
-                SELECT 1
-                FROM project_file AS pf
-                JOIN file_location AS fl ON fl.project_file_id = pf.id
-                WHERE pf.project_id = rt.project_id
-                    AND fl.scan_root_id IS NOT NULL AND fl.presence = 'present'
-            )
+            CASE WHEN pvs.current_project_file_id IS NULL THEN EXISTS (
+                    SELECT 1
+                    FROM project_file AS pf
+                    JOIN project_board_state AS bs ON bs.project_file_id = pf.id
+                    WHERE pf.project_id = rt.project_id AND bs.archived_at_ms IS NOT NULL
+                ) ELSE EXISTS (
+                    SELECT 1 FROM project_board_state AS bs
+                    WHERE bs.project_file_id = pvs.current_project_file_id
+                        AND bs.archived_at_ms IS NOT NULL
+                ) END,
+            CASE WHEN pvs.current_project_file_id IS NULL THEN EXISTS (
+                    SELECT 1
+                    FROM project_file AS pf
+                    JOIN project_board_state AS bs ON bs.project_file_id = pf.id
+                    JOIN workflow_stage AS ws ON ws.id = bs.workflow_stage_id
+                    WHERE pf.project_id = rt.project_id AND ws.built_in_key = 'finished'
+                ) ELSE EXISTS (
+                    SELECT 1
+                    FROM project_board_state AS bs
+                    JOIN workflow_stage AS ws ON ws.id = bs.workflow_stage_id
+                    WHERE bs.project_file_id = pvs.current_project_file_id
+                        AND ws.built_in_key = 'finished'
+                ) END,
+            CASE WHEN pvs.current_project_file_id IS NULL THEN EXISTS (
+                    SELECT 1
+                    FROM project_file AS pf
+                    JOIN file_location AS fl ON fl.project_file_id = pf.id
+                    WHERE pf.project_id = rt.project_id
+                        AND fl.scan_root_id IS NOT NULL AND fl.presence = 'present'
+                ) ELSE EXISTS (
+                    SELECT 1
+                    FROM file_location AS fl
+                    WHERE fl.project_file_id = pvs.current_project_file_id
+                        AND fl.scan_root_id IS NOT NULL AND fl.presence = 'present'
+                ) END,
+            (SELECT rtv.project_file_id FROM release_track_version AS rtv
+             WHERE rtv.release_track_id = rt.id AND rtv.is_selected = 1),
+            (SELECT count(*) FROM release_track_version AS rtv
+             WHERE rtv.release_track_id = rt.id)
          FROM release_track AS rt
+         LEFT JOIN project_version_selection AS pvs ON pvs.project_id = rt.project_id
          WHERE rt.release_id = ?1
          ORDER BY rt.rank_key, rt.id
          LIMIT ?2",
@@ -243,6 +265,8 @@ fn collect_tracks(
         let archived: bool = row.get(3)?;
         let finalized: bool = row.get(4)?;
         let source_available: bool = row.get(5)?;
+        let selected_project_file_id: Option<String> = row.get(6)?;
+        let version_count: i64 = row.get(7)?;
         let ready = !archived && finalized && source_available;
         let mut blocking_reasons = Vec::with_capacity(2);
         if archived {
@@ -260,6 +284,8 @@ fn collect_tracks(
             project_id,
             rank_key,
             track_number: rank_key + 1,
+            version_count,
+            selected_project_file_id,
             archived,
             ready,
             blocking_reasons,
@@ -273,6 +299,10 @@ fn collect_tracks(
     // remain the dense 1..N sequence specified by the release contract.
     for (index, track) in tracks.iter_mut().enumerate() {
         track.track_number = i64::try_from(index + 1).map_err(|_| StorageError::InvalidSchema)?;
+        if track.version_count < 0 || track.version_count as usize > crate::MAX_PROJECT_VERSION_IDS
+        {
+            return Err(StorageError::InvalidSchema);
+        }
     }
     Ok(tracks)
 }
@@ -475,6 +505,17 @@ impl Database {
         self.transaction(|transaction| {
             require_release(transaction, release_id)?;
             require_project(transaction, project_id)?;
+            let project_file_count: i64 = transaction.query_row(
+                "SELECT count(*) FROM project_file WHERE project_id = ?1",
+                [project_id],
+                |row| row.get(0),
+            )?;
+            if project_file_count == 0 {
+                return Err(StorageError::InvalidSchema);
+            }
+            if project_file_count as usize > crate::MAX_PROJECT_VERSION_IDS {
+                return Err(StorageError::Conflict);
+            }
             let duplicate: bool = transaction.query_row(
                 "SELECT EXISTS(
                     SELECT 1 FROM release_track WHERE release_id = ?1 AND project_id = ?2
@@ -504,6 +545,27 @@ impl Database {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
                 rusqlite::params![track_id, release_id, project_id, rank_key, now_ms],
             )?;
+            let version_count = transaction.execute(
+                "INSERT INTO release_track_version
+                    (release_track_id, project_file_id, is_selected, created_at_ms)
+                 SELECT ?1, pf.id,
+                    CASE
+                        WHEN pvs.current_project_file_id = pf.id THEN 1
+                        WHEN pvs.current_project_file_id IS NULL
+                            AND (SELECT count(*) FROM project_file AS only_file
+                                 WHERE only_file.project_id = pf.project_id) = 1
+                        THEN 1
+                        ELSE 0
+                    END,
+                    ?2
+                 FROM project_file AS pf
+                 LEFT JOIN project_version_selection AS pvs ON pvs.project_id = pf.project_id
+                 WHERE pf.project_id = ?3",
+                rusqlite::params![track_id, now_ms, project_id],
+            )?;
+            if version_count == 0 {
+                return Err(StorageError::InvalidSchema);
+            }
             transaction.execute(
                 "UPDATE \"release\" SET updated_at_ms = ?1 WHERE id = ?2",
                 rusqlite::params![now_ms, release_id],
@@ -597,6 +659,25 @@ impl Database {
             if current.is_empty() {
                 return Ok(());
             }
+            let versions = {
+                let mut statement = transaction.prepare(
+                    "SELECT release_track_id, project_file_id, is_selected, created_at_ms
+                     FROM release_track_version
+                     WHERE release_track_id IN (
+                         SELECT id FROM release_track WHERE release_id = ?1
+                     )",
+                )?;
+                statement
+                    .query_map([release_id], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, bool>(2)?,
+                            row.get::<_, i64>(3)?,
+                        ))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?
+            };
             transaction.execute(
                 "DELETE FROM release_track WHERE release_id = ?1",
                 [release_id],
@@ -621,6 +702,16 @@ impl Database {
                         now_ms
                     ],
                 )?;
+                for (track_id, file_id, selected, version_created_at_ms) in
+                    versions.iter().filter(|(track_id, _, _, _)| track_id == id)
+                {
+                    transaction.execute(
+                        "INSERT INTO release_track_version
+                            (release_track_id, project_file_id, is_selected, created_at_ms)
+                         VALUES (?1, ?2, ?3, ?4)",
+                        rusqlite::params![track_id, file_id, selected, version_created_at_ms],
+                    )?;
+                }
             }
             transaction.execute(
                 "UPDATE \"release\" SET updated_at_ms = ?1 WHERE id = ?2",
