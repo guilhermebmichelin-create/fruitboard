@@ -410,6 +410,16 @@ export interface BoardAdapter {
     patch: BoardFieldPatch,
   ): Promise<BoardProject>;
   setTags(projectFileId: string, tags: string[]): Promise<BoardProject>;
+  /**
+   * Optional genre read/write for one logical project. Adapters without
+   * these methods leave the Releases genre column unknown. The FLP file's
+   * saved genre wins while present; manual choices return when absent.
+   */
+  getProjectGenre?(projectId: string): Promise<ProjectGenre>;
+  setManualGenres?(
+    projectId: string,
+    genres: readonly string[],
+  ): Promise<readonly string[]>;
 }
 
 export class BoardAdapterError extends Error {
@@ -1293,6 +1303,181 @@ export function normalizeBoardTag(input: string): string | null {
   const normalized = trimmed.toLowerCase();
   if (normalized.length === 0 || normalized.length > 40) return null;
   return normalized;
+}
+
+/** Bounds mirror storage migration 036 and the desktop genre commands. */
+export const MAX_MANUAL_GENRES_PER_PROJECT = 8;
+export const MAX_GENRE_DISPLAY_CHARS = 80;
+const MAX_FILE_GENRE_UTF16_UNITS = 4095;
+
+export type FileGenreStatus = "present" | "confirmed-empty" | "unknown";
+
+/**
+ * Effective genre for one logical project. The current file's saved FLP
+ * genre wins while `present`; otherwise the manual choices are effective.
+ * `unknown` means analysis is unavailable and is never shown as a
+ * confirmed-empty field.
+ */
+export interface ProjectGenre {
+  readonly projectId: string;
+  readonly fileGenreStatus: FileGenreStatus;
+  readonly fileGenre: string | null;
+  readonly manualGenres: readonly string[];
+  readonly effectiveSource: "file" | "manual" | "none";
+  readonly effectiveGenres: readonly string[];
+}
+
+const hasControlCharacter = (value: string): boolean =>
+  [...value].some(
+    (char) => char.codePointAt(0) !== undefined && /\p{Cc}/u.test(char),
+  );
+
+/** Trimmed display form of one manual choice, or null when storage rejects it. */
+export function normalizeManualGenre(input: string): string | null {
+  if (hasControlCharacter(input)) return null;
+  const trimmed = input.trim();
+  if (trimmed === "" || [...trimmed].length > MAX_GENRE_DISPLAY_CHARS) {
+    return null;
+  }
+  return trimmed;
+}
+
+/**
+ * Storage semantics: trim each choice, drop later normalized duplicates,
+ * and reject invalid choices or more than 8 distinct choices.
+ */
+export function normalizeManualGenres(
+  genres: readonly string[],
+): readonly string[] | null {
+  const displays: string[] = [];
+  const seen = new Set<string>();
+  for (const genre of genres) {
+    const display =
+      typeof genre === "string" ? normalizeManualGenre(genre) : null;
+    if (display === null) return null;
+    const normalized = display.toLowerCase();
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    displays.push(display);
+    if (displays.length > MAX_MANUAL_GENRES_PER_PROJECT) return null;
+  }
+  return displays;
+}
+
+/** Editor-facing validation: like Board tags, repeats are an error, not a drop. */
+export function validateManualGenres(genres: readonly string[]): string | null {
+  if (genres.length > MAX_MANUAL_GENRES_PER_PROJECT) {
+    return "keep at most 8 manual genres.";
+  }
+  const seen = new Set<string>();
+  for (const genre of genres) {
+    const display = normalizeManualGenre(genre);
+    if (display === null) {
+      return "manual genres use 1 to 80 characters with no control characters.";
+    }
+    const normalized = display.toLowerCase();
+    if (seen.has(normalized)) return "manual genres must not repeat.";
+    seen.add(normalized);
+  }
+  return null;
+}
+
+function parseGenreList(
+  value: unknown,
+  limit: number,
+): readonly string[] | null {
+  if (!Array.isArray(value) || value.length > limit) return null;
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (
+      typeof entry !== "string" ||
+      entry.trim() === "" ||
+      entry !== entry.trim() ||
+      [...entry].length > MAX_GENRE_DISPLAY_CHARS ||
+      hasControlCharacter(entry)
+    ) {
+      return null;
+    }
+    const normalized = entry.toLowerCase();
+    if (seen.has(normalized)) return null;
+    seen.add(normalized);
+  }
+  return [...(value as string[])];
+}
+
+export function parseProjectGenre(
+  value: unknown,
+  projectId: string,
+): ProjectGenre {
+  if (!isRecord(value) || value["projectId"] !== projectId) {
+    throw new BoardAdapterError("internal");
+  }
+  const status = value["fileGenreStatus"];
+  if (
+    status !== "present" &&
+    status !== "confirmed-empty" &&
+    status !== "unknown"
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  const fileGenre = value["fileGenre"];
+  if (
+    fileGenre !== null &&
+    (typeof fileGenre !== "string" ||
+      fileGenre.trim() === "" ||
+      fileGenre.length > MAX_FILE_GENRE_UTF16_UNITS ||
+      hasControlCharacter(fileGenre))
+  ) {
+    throw new BoardAdapterError("internal");
+  }
+  if ((status === "present") !== (fileGenre !== null)) {
+    throw new BoardAdapterError("internal");
+  }
+  const manualGenres = parseGenreList(
+    value["manualGenres"],
+    MAX_MANUAL_GENRES_PER_PROJECT,
+  );
+  const effectiveGenres = parseGenreList(
+    value["effectiveGenres"],
+    MAX_MANUAL_GENRES_PER_PROJECT,
+  );
+  const source = value["effectiveSource"];
+  if (manualGenres === null || effectiveGenres === null) {
+    throw new BoardAdapterError("internal");
+  }
+  const sameList = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length &&
+    left.every((entry, i) => entry === right[i]);
+  if (source === "file") {
+    if (
+      status !== "present" ||
+      !sameList(effectiveGenres, [fileGenre as string])
+    ) {
+      throw new BoardAdapterError("internal");
+    }
+  } else if (source === "manual") {
+    if (
+      status === "present" ||
+      manualGenres.length === 0 ||
+      !sameList(effectiveGenres, manualGenres)
+    ) {
+      throw new BoardAdapterError("internal");
+    }
+  } else if (source === "none") {
+    if (effectiveGenres.length > 0 || manualGenres.length > 0) {
+      throw new BoardAdapterError("internal");
+    }
+  } else {
+    throw new BoardAdapterError("internal");
+  }
+  return {
+    projectId,
+    fileGenreStatus: status,
+    fileGenre,
+    manualGenres,
+    effectiveSource: source,
+    effectiveGenres,
+  };
 }
 
 export function validateBoardTags(tags: readonly string[]): string | null {

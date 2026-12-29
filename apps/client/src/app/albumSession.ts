@@ -41,6 +41,8 @@ export type Album = {
   tracks: string[];
   trackInfo?: TrackInfo[];
 };
+/** Release liner-notes bound, in UTF-16 units (JS string length). Mirrors SQLite. */
+export const RELEASE_NOTES_MAX_LENGTH = 20_000;
 export type AlbumStore = {
   list(): Promise<Album[]>;
   save(before: Album | undefined, after: Album): Promise<Album>;
@@ -112,6 +114,11 @@ export function useAlbumSession(store?: AlbumStore) {
           : [saved, ...old],
       );
       done?.(saved);
+    }
+    if (after.notes.length > RELEASE_NOTES_MAX_LENGTH) {
+      // Over-limit drafts stay exactly as typed; nothing is saved or trimmed.
+      setIssue("save");
+      return;
     }
     if (!store) {
       apply(after);

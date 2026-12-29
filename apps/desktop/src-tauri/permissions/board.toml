@@ -211,6 +211,16 @@ description = "Allows the local main window to replace a Board project's file-le
 commands.allow = ["set_board_tags"]
 
 [[permission]]
+identifier = "allow-get-project-genre"
+description = "Allows the local main window to read one project's file and manual genres."
+commands.allow = ["get_project_genre"]
+
+[[permission]]
+identifier = "allow-set-manual-genres"
+description = "Allows the local main window to replace one project's manual genre choices."
+commands.allow = ["set_manual_genres"]
+
+[[permission]]
 identifier = "allow-get-project-timeline"
 description = "Allows the local main window to read a Board project's semantic activity timeline."
 commands.allow = ["get_project_timeline"]

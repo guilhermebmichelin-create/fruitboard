@@ -1,6 +1,16 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
 import { saveCover, withCovers } from "../app/coverCache";
-import type { Album, AlbumStore, TrackInfo } from "../app/albumSession";
+import {
+  RELEASE_NOTES_MAX_LENGTH,
+  type Album,
+  type AlbumStore,
+  type TrackInfo,
+} from "../app/albumSession";
+import {
+  parseProjectGenre,
+  validateManualGenres,
+  type ProjectGenre,
+} from "./contracts";
 
 type Execute = <T>(
   command: string,
@@ -31,7 +41,7 @@ function summary(value: unknown) {
     typeof title === "string" &&
       title.trim() &&
       typeof notes === "string" &&
-      notes.length <= 20000,
+      notes.length <= RELEASE_NOTES_MAX_LENGTH,
   );
   check(
     kind === "album" ||
@@ -272,4 +282,58 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     return { ...(await readAlbum(releaseId)), cover };
   }
   return { list, save };
+}
+
+/**
+ * Genre commands for one logical project, sharing the releases transport.
+ * The stored FLP genre wins while present; manual choices are kept
+ * underneath and return when the file supplies no genre.
+ */
+export function createGenreCommands(execute: Execute): {
+  getProjectGenre(projectId: string): Promise<ProjectGenre>;
+  setManualGenres(
+    projectId: string,
+    genres: readonly string[],
+  ): Promise<readonly string[]>;
+} {
+  function request<T>(
+    command: string,
+    fields: Record<string, unknown>,
+    parse: (value: unknown) => T,
+  ) {
+    return execute(
+      command,
+      { request: { schemaVersion: NATIVE_COMMAND_SCHEMA_VERSION, ...fields } },
+      parse,
+    );
+  }
+  return {
+    async getProjectGenre(projectId: string): Promise<ProjectGenre> {
+      check(/^[a-zA-Z0-9_-]{1,128}$/.test(projectId));
+      return request("get_project_genre", { projectId }, (value) =>
+        parseProjectGenre(value, projectId),
+      );
+    },
+    async setManualGenres(
+      projectId: string,
+      genres: readonly string[],
+    ): Promise<readonly string[]> {
+      check(/^[a-zA-Z0-9_-]{1,128}$/.test(projectId));
+      check(validateManualGenres(genres) === null);
+      return request(
+        "set_manual_genres",
+        { projectId, genres: [...genres] },
+        (value) => {
+          const row = record(value);
+          check(row["projectId"] === projectId);
+          const manual = row["manualGenres"];
+          check(
+            Array.isArray(manual) &&
+              manual.every((entry) => typeof entry === "string"),
+          );
+          return [...manual];
+        },
+      );
+    },
+  };
 }

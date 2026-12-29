@@ -11,6 +11,7 @@ import {
   applyBoardFilters,
   isProtectedBoardStage,
   normalizeBoardTag,
+  normalizeManualGenres,
   validateBoardTags,
   type BoardData,
   type BoardAdapter,
@@ -23,6 +24,8 @@ import {
   type JournalHistory,
   type JournalList,
   type JournalRevision,
+  type FileGenreStatus,
+  type ProjectGenre,
   type ProjectNote,
   type ProjectNoteHistory,
   type ProjectNoteRevision,
@@ -65,6 +68,13 @@ export function createFakeProjectArchive() {
   };
 }
 
+/** Seeded genre state for one logical project; unlisted projects are unknown. */
+export interface FakeGenreSeed {
+  readonly fileGenreStatus?: FileGenreStatus;
+  readonly fileGenre?: string | null;
+  readonly manualGenres?: readonly string[];
+}
+
 export interface FakeBoardOptions {
   readonly projectArchive?: ReturnType<typeof createFakeProjectArchive>;
   readonly projectNoteSearch?: ReturnType<typeof createFakeProjectNoteSearch>;
@@ -85,6 +95,8 @@ export interface FakeBoardOptions {
   /** Pre-seeded per-project history, newest first. */
   readonly timelines?: Readonly<Record<string, readonly TimelineEvent[]>>;
   readonly timelinePageSize?: number;
+  /** Seeded genre state keyed by logical projectId. */
+  readonly genres?: Readonly<Record<string, FakeGenreSeed>>;
 }
 
 const DEFAULT_FRESHNESS: BoardFreshness = {
@@ -192,6 +204,8 @@ export function createFakeBoardAdapter(
     readonly setFields: number;
     readonly setTags: number;
     readonly getTimeline: number;
+    readonly getProjectGenre: number;
+    readonly setManualGenres: number;
   };
   /** Simulates one completed native scan for subscription tests. */
   triggerScanCompleted(): void;
@@ -231,6 +245,60 @@ export function createFakeBoardAdapter(
       },
     ]);
   }
+  // Genre state mirrors SQLite migration 036: the saved FLP genre wins
+  // while present, manual choices stay underneath, and unanalyzed files
+  // stay unknown rather than confirmed-empty.
+  interface GenreState {
+    fileGenreStatus: FileGenreStatus;
+    fileGenre: string | null;
+    manualGenres: string[];
+  }
+  const genreState = new Map<string, GenreState>();
+  for (const [projectId, seed] of Object.entries(options.genres ?? {})) {
+    const fileGenre =
+      seed.fileGenreStatus === "present" && seed.fileGenre?.trim()
+        ? seed.fileGenre.trim()
+        : null;
+    genreState.set(projectId, {
+      fileGenreStatus: fileGenre
+        ? "present"
+        : (seed.fileGenreStatus ?? "unknown") === "confirmed-empty"
+          ? "confirmed-empty"
+          : "unknown",
+      fileGenre,
+      manualGenres: [...(normalizeManualGenres(seed.manualGenres ?? []) ?? [])],
+    });
+  }
+  const knownGenreProjects = new Set<string>([
+    ...genreState.keys(),
+    ...projects.map((project) => project.projectFileId),
+  ]);
+  const resolveGenre = (projectId: string): ProjectGenre => {
+    const state = genreState.get(projectId) ?? {
+      fileGenreStatus: "unknown" as FileGenreStatus,
+      fileGenre: null,
+      manualGenres: [] as string[],
+    };
+    const effectiveSource =
+      state.fileGenre !== null
+        ? ("file" as const)
+        : state.manualGenres.length > 0
+          ? ("manual" as const)
+          : ("none" as const);
+    return {
+      projectId,
+      fileGenreStatus: state.fileGenreStatus,
+      fileGenre: state.fileGenre,
+      manualGenres: [...state.manualGenres],
+      effectiveSource,
+      effectiveGenres:
+        effectiveSource === "file"
+          ? [state.fileGenre as string]
+          : effectiveSource === "manual"
+            ? [...state.manualGenres]
+            : [],
+    };
+  };
   const timelinePageSize = options.timelinePageSize ?? 50;
   const timelines = new Map<string, TimelineEvent[]>(
     Object.entries(options.timelines ?? {}).map(([fileId, events]) => [
@@ -272,6 +340,8 @@ export function createFakeBoardAdapter(
   let setProgressCalls = 0;
   let setFieldsCalls = 0;
   let setTagsCalls = 0;
+  let getProjectGenreCalls = 0;
+  let setManualGenresCalls = 0;
   let getBoardCalls = 0;
   let createStageCalls = 0;
   let renameStageCalls = 0;
@@ -506,6 +576,12 @@ export function createFakeBoardAdapter(
       },
       get setTags() {
         return setTagsCalls;
+      },
+      get getProjectGenre() {
+        return getProjectGenreCalls;
+      },
+      get setManualGenres() {
+        return setManualGenresCalls;
       },
       get getTimeline() {
         return getTimelineCalls;
@@ -1435,6 +1511,35 @@ export function createFakeBoardAdapter(
           : project,
       );
       return { ...current, tags: [...nextTags] };
+    },
+    async getProjectGenre(projectId: string) {
+      await Promise.resolve();
+      getProjectGenreCalls += 1;
+      if (!knownGenreProjects.has(projectId)) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      return resolveGenre(projectId);
+    },
+    async setManualGenres(projectId: string, genres: readonly string[]) {
+      await Promise.resolve();
+      setManualGenresCalls += 1;
+      if (!knownGenreProjects.has(projectId)) {
+        const { LibraryAdapterError } = await import("../library/contracts");
+        throw new LibraryAdapterError("not_found");
+      }
+      // Storage semantics: trim, drop normalized repeats, reject the
+      // rest. A rejected write changes nothing.
+      const normalized = normalizeManualGenres(genres);
+      if (normalized === null) return fakeAdapterError("conflict");
+      const state = genreState.get(projectId) ?? {
+        fileGenreStatus: "unknown" as FileGenreStatus,
+        fileGenre: null,
+        manualGenres: [] as string[],
+      };
+      state.manualGenres = [...normalized];
+      genreState.set(projectId, state);
+      return [...normalized];
     },
   };
 }

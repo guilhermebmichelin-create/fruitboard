@@ -1,5 +1,5 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
-import { createAlbumStore } from "./nativeReleases";
+import { createAlbumStore, createGenreCommands } from "./nativeReleases";
 import { notifyProjectNoteChanged, validNoteSearch } from "./noteSearch";
 import { LibraryAdapterError } from "../library/contracts";
 import { SCAN_STATUS_CHANGED_EVENT } from "../library/native";
@@ -192,8 +192,12 @@ export function createNativeBoardAdapter(
     return unwrapBoardEnvelope(envelope, parseData);
   };
 
+  const genre = createGenreCommands(execute);
   return {
     releases: createAlbumStore(execute),
+    getProjectGenre: (projectId) => genre.getProjectGenre(projectId),
+    setManualGenres: (projectId, genres) =>
+      genre.setManualGenres(projectId, genres),
     async getProjectDetail(projectFileId: string): Promise<ProjectDetailData> {
       if (projectFileId === "") {
         throw new LibraryAdapterError("not_found");
