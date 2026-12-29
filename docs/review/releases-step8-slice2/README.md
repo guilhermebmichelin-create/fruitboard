@@ -13,11 +13,11 @@ includes #838 `51540866` and #840 `84acf886`) plus the uncommitted slice 2
 working tree at capture time. Copies also kept outside the repo at
 `%TEMP%\fruitboard-releases-step8-slice2-evidence\`.
 
-| File                          | Shows                                                              |
-| ----------------------------- | ------------------------------------------------------------------ |
-| `desktop-list.png`            | Collection: owned thumbnail card, "Cover unavailable" card, print card |
-| `desktop-detail-cover.png`    | Album detail with owned cover, picker, warnings, backend bounds  |
-| `desktop-remove-confirm.png`  | Remove confirmation ("original file and other albums stay")      |
-| `narrow-list.png`             | Narrow collection with owned thumbnail card                        |
-| `narrow-detail-cover.png`     | Narrow album detail with owned cover                               |
-| `narrow-detail-picker.png`    | Narrow picker: dimensions, advisory warnings, bounds copy        |
+| File                         | Shows                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `desktop-list.png`           | Collection: owned thumbnail card, "Cover unavailable" card, print card |
+| `desktop-detail-cover.png`   | Album detail with owned cover, picker, warnings, backend bounds        |
+| `desktop-remove-confirm.png` | Remove confirmation ("original file and other albums stay")            |
+| `narrow-list.png`            | Narrow collection with owned thumbnail card                            |
+| `narrow-detail-cover.png`    | Narrow album detail with owned cover                                   |
+| `narrow-detail-picker.png`   | Narrow picker: dimensions, advisory warnings, bounds copy              |
