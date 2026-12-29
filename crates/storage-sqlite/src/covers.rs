@@ -458,6 +458,17 @@ fn artwork_for_release(
     connection: &rusqlite::Connection,
     release_id: &str,
 ) -> Result<Option<ArtworkRow>> {
+    // Pre-038 schemas (subset migration fixtures) have no cover column:
+    // a release cannot have an owned cover there, so report none instead
+    // of failing the read on the missing column.
+    let cover_column: i64 = connection.query_row(
+        "SELECT count(*) FROM pragma_table_info('release') WHERE name = 'cover_artwork_id'",
+        [],
+        |row| row.get(0),
+    )?;
+    if cover_column == 0 {
+        return Ok(None);
+    }
     let artwork_id: Option<String> = connection
         .query_row(
             "SELECT cover_artwork_id FROM \"release\" WHERE id = ?1",

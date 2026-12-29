@@ -3076,9 +3076,9 @@ mod tests {
             (album.id, removed.id)
         };
 
-        // Opening with the full migration set applies 037 over the data.
+        // Opening with the full migration set applies 037 and 038 over the data.
         let mut database = Database::open(directory.path()).unwrap();
-        assert_eq!(database.schema_version().unwrap(), 37);
+        assert_eq!(database.schema_version().unwrap(), 38);
 
         let album = database.read_release(&album_id).unwrap();
         assert_eq!(album.title, "Upgrade album");
