@@ -4,9 +4,10 @@
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
 use fruitboard_storage::{
-    Database, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS, ProjectRelease, ProjectReleasePage,
-    ProjectVersionPicks, Release, ReleaseKind, ReleaseListScope, ReleaseTrack,
-    ReleaseTrackAudioCandidates, ReleaseTrackList, ReleaseTrackVersionList,
+    Database, MAX_RELEASE_NOTES_UTF16_UNITS, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS,
+    ProjectRelease, ProjectReleasePage, ProjectVersionPicks, Release, ReleaseKind,
+    ReleaseListScope, ReleaseTrack, ReleaseTrackAudioCandidates, ReleaseTrackList,
+    ReleaseTrackVersionList,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -586,7 +587,7 @@ fn validate_id(value: &str) -> Result<(), AppError> {
 }
 
 fn validate_notes(value: &str) -> Result<(), AppError> {
-    if value.contains('\0') || value.encode_utf16().count() > 20_000 {
+    if value.contains('\0') || value.encode_utf16().count() > MAX_RELEASE_NOTES_UTF16_UNITS {
         return Err(invalid_request());
     }
     Ok(())
@@ -1290,6 +1291,67 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn release_notes_over_limit_create_and_edit_leave_stored_notes_unchanged() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        // Exactly 20,000 UTF-16 units; one more unit is over the limit.
+        let exact_limit = "𝄞".repeat(10_000);
+        let over_limit = format!("{exact_limit}x");
+
+        let rejected_create = serde_json::to_value(handle_create_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "title": "Notes album",
+                "kind": "album",
+                "notes": over_limit
+            })),
+        ))
+        .unwrap();
+        assert_eq!(rejected_create["error"]["code"], "invalid_request");
+
+        let created = serde_json::to_value(handle_create_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "title": "Notes album",
+                "kind": "album",
+                "notes": exact_limit.clone()
+            })),
+        ))
+        .unwrap();
+        assert_eq!(created["status"], "ok");
+        assert_eq!(created["data"]["notes"], exact_limit);
+        let release_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        let rejected_edit = serde_json::to_value(handle_rename_release(
+            &runtime(),
+            &releases,
+            Some(json!({
+                "schemaVersion": 1,
+                "releaseId": release_id.clone(),
+                "title": "Lost title",
+                "notes": over_limit
+            })),
+        ))
+        .unwrap();
+        assert_eq!(rejected_edit["error"]["code"], "invalid_request");
+
+        // The rejected saves changed nothing: the next read still returns
+        // the exact-limit notes under the original title.
+        let listed = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "releaseId": release_id})),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["release"]["title"], "Notes album");
+        assert_eq!(listed["data"]["release"]["notes"], exact_limit);
     }
 
     #[test]
