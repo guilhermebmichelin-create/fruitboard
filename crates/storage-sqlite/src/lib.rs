@@ -120,6 +120,11 @@ pub use releases::{
     ReleaseKind, ReleaseListScope, ReleasePage, ReleaseTrack, ReleaseTrackAudioCandidate,
     ReleaseTrackAudioCandidates, ReleaseTrackList,
 };
+mod covers;
+pub use covers::{
+    AssetBackupInfo, AssetRestoreReport, CoverThumbnail, MAX_COVER_BYTES, MAX_COVER_DIMENSION,
+    MAX_COVER_PIXELS, MAX_THUMBNAIL_CACHE_BYTES, MAX_THUMBNAIL_CACHE_ENTRIES, ReleaseCover,
+};
 use rusqlite::{
     Connection, OpenFlags, TransactionBehavior,
     backup::{Backup, StepResult},

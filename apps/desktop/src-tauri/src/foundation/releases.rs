@@ -3,10 +3,11 @@
 
 use super::{AppError, Clock, CommandEnvelope, CommandRuntime, DiagnosticCode, ErrorCode};
 use crate::{decode_request, invalid_request, map_storage_error, storage_failed};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use fruitboard_storage::{
-    Database, MAX_RELEASE_NOTES_UTF16_UNITS, MAX_RELEASE_PAGE_SIZE, MAX_RELEASE_TRACKS,
-    ProjectRelease, ProjectReleasePage, ProjectVersionPicks, Release, ReleaseKind,
-    ReleaseListScope, ReleaseTrack, ReleaseTrackAudioCandidates, ReleaseTrackList,
+    CoverThumbnail, Database, MAX_RELEASE_NOTES_UTF16_UNITS, MAX_RELEASE_PAGE_SIZE,
+    MAX_RELEASE_TRACKS, ProjectRelease, ProjectReleasePage, ProjectVersionPicks, Release,
+    ReleaseKind, ReleaseListScope, ReleaseTrack, ReleaseTrackAudioCandidates, ReleaseTrackList,
     ReleaseTrackVersionList,
 };
 use serde::{Deserialize, Serialize};
@@ -223,6 +224,56 @@ struct ListReleaseTrackVersionsRequest {
     project_id: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PickReleaseCoverRequest {
+    schema_version: u64,
+    release_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RemoveReleaseCoverRequest {
+    schema_version: u64,
+    release_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GetReleaseCoverThumbnailRequest {
+    schema_version: u64,
+    release_id: String,
+}
+
+/// Outcome of the native cover picker, produced in the desktop host so
+/// the handler stays testable without a dialog. Cancellation and unreadable
+/// picks are ordinary outcomes, never storage mutations.
+pub(crate) enum PickedCover {
+    Cancelled,
+    Bytes(Vec<u8>),
+    TooLarge,
+    Unreadable,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReleaseCoverPickResponse {
+    cancelled: bool,
+    release: Option<Release>,
+}
+
+/// Preview exchange for one owned cover: `present` carries a bounded PNG
+/// thumbnail as base64; `missing` means the owned copy is gone or corrupt
+/// (placeholder semantics); `none` means the release has no cover.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReleaseCoverThumbnailResponse {
+    release_id: String,
+    state: String,
+    media_type: Option<String>,
+    data_base64: Option<String>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProjectReleaseListResponse {
@@ -325,6 +376,75 @@ impl ReleaseService {
             .map_err(|_| storage_failed())?
             .set_release_requires_audio(release_id, requires_audio, now_ms)
             .map_err(map_release_error)
+    }
+
+    fn pick_cover(
+        &self,
+        release_id: &str,
+        picked: PickedCover,
+    ) -> Result<ReleaseCoverPickResponse, AppError> {
+        validate_id(release_id)?;
+        match picked {
+            // Cancellation is an ordinary no-change outcome: a closed
+            // dialog yields a cancelled response, never a mutation.
+            PickedCover::Cancelled => Ok(ReleaseCoverPickResponse {
+                cancelled: true,
+                release: None,
+            }),
+            PickedCover::TooLarge => Err(AppError::new(
+                ErrorCode::ResourceLimit,
+                DiagnosticCode::CoverImageTooLarge,
+            )),
+            PickedCover::Unreadable => Err(storage_failed()),
+            PickedCover::Bytes(bytes) => {
+                let now_ms = self.now_ms()?;
+                let release = self
+                    .database
+                    .lock()
+                    .map_err(|_| storage_failed())?
+                    .set_release_cover_from_bytes(release_id, &bytes, now_ms)
+                    .map_err(map_release_error)?;
+                Ok(ReleaseCoverPickResponse {
+                    cancelled: false,
+                    release: Some(release),
+                })
+            }
+        }
+    }
+
+    fn remove_cover(&self, release_id: &str) -> Result<Release, AppError> {
+        validate_id(release_id)?;
+        let now_ms = self.now_ms()?;
+        self.database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .remove_release_cover(release_id, now_ms)
+            .map_err(map_release_error)
+    }
+
+    fn cover_thumbnail(&self, release_id: &str) -> Result<ReleaseCoverThumbnailResponse, AppError> {
+        validate_id(release_id)?;
+        let thumbnail = self
+            .database
+            .lock()
+            .map_err(|_| storage_failed())?
+            .release_cover_thumbnail(release_id)
+            .map_err(map_release_error)?;
+        let (state, media_type, data_base64) = match thumbnail {
+            CoverThumbnail::NoCover => ("none", None, None),
+            CoverThumbnail::MissingAsset => ("missing", None, None),
+            CoverThumbnail::Png(bytes) => (
+                "present",
+                Some("png".to_owned()),
+                Some(BASE64_STANDARD.encode(bytes)),
+            ),
+        };
+        Ok(ReleaseCoverThumbnailResponse {
+            release_id: release_id.to_owned(),
+            state: state.to_owned(),
+            media_type,
+            data_base64,
+        })
     }
 
     fn list(
@@ -615,6 +735,13 @@ fn map_release_error(error: fruitboard_storage::StorageError) -> AppError {
         }
         fruitboard_storage::StorageError::Busy => {
             AppError::new(ErrorCode::Unavailable, DiagnosticCode::StorageBusy)
+        }
+        fruitboard_storage::StorageError::InvalidCoverImage => AppError::new(
+            ErrorCode::Unsupported,
+            DiagnosticCode::CoverImageUnsupported,
+        ),
+        fruitboard_storage::StorageError::CoverImageTooLarge => {
+            AppError::new(ErrorCode::ResourceLimit, DiagnosticCode::CoverImageTooLarge)
         }
         fruitboard_storage::StorageError::InvalidCursor => invalid_request(),
         other => map_storage_error(other),
@@ -913,6 +1040,50 @@ pub(crate) fn handle_list_release_track_versions(
             return Err(invalid_request());
         }
         releases.list_track_versions(&request.release_id, &request.project_id)
+    })
+}
+
+pub(crate) fn handle_pick_release_cover(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+    picked: PickedCover,
+) -> CommandEnvelope<ReleaseCoverPickResponse> {
+    commands.execute("pick_release_cover", move || {
+        let request: PickReleaseCoverRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.pick_cover(&request.release_id, picked)
+    })
+}
+
+pub(crate) fn handle_remove_release_cover(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<Release> {
+    commands.execute("remove_release_cover", move || {
+        let request: RemoveReleaseCoverRequest = decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.remove_cover(&request.release_id)
+    })
+}
+
+pub(crate) fn handle_get_release_cover_thumbnail(
+    commands: &CommandRuntime,
+    releases: &ReleaseService,
+    request: Option<serde_json::Value>,
+) -> CommandEnvelope<ReleaseCoverThumbnailResponse> {
+    commands.execute("get_release_cover_thumbnail", move || {
+        let request: GetReleaseCoverThumbnailRequest =
+            decode_request(Some(bounded_json(request)?))?;
+        if request.schema_version != super::COMMAND_SCHEMA_VERSION {
+            return Err(invalid_request());
+        }
+        releases.cover_thumbnail(&request.release_id)
     })
 }
 
@@ -2066,5 +2237,220 @@ mod tests {
             archived_project["data"]["releases"][0]["release"]["id"],
             delivery.id
         );
+    }
+
+    /// Verified 1x1 transparent PNG fixture, used as picked-cover bytes.
+    const TINY_PNG: [u8; 68] = [
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
+        0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60,
+        0x00, 0x02, 0x00, 0x00, 0x05, 0x00, 0x01, 0x7a, 0x5e, 0xab, 0x3f, 0x00, 0x00, 0x00, 0x00,
+        0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
+    fn pick_cover_request(release_id: &str) -> serde_json::Value {
+        json!({"schemaVersion": 1, "releaseId": release_id})
+    }
+
+    #[test]
+    fn pick_release_cover_stores_owned_copy_and_cancel_keeps_it() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let created = serde_json::to_value(handle_create_release(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "title": "Cover album", "kind": "album"})),
+        ))
+        .unwrap();
+        let release_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        let picked = serde_json::to_value(handle_pick_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+            PickedCover::Bytes(TINY_PNG.to_vec()),
+        ))
+        .unwrap();
+        assert_eq!(picked["status"], "ok");
+        assert_eq!(picked["data"]["cancelled"], false);
+        let cover = &picked["data"]["release"]["cover"];
+        assert_eq!(cover["mediaType"], "png");
+        assert_eq!(cover["available"], true);
+        assert!(
+            cover["warnings"]
+                .as_array()
+                .expect("advisory warnings")
+                .iter()
+                .any(|warning| warning == "cover_below_recommended_size")
+        );
+
+        // Cancelling a later pick changes nothing.
+        let cancelled = serde_json::to_value(handle_pick_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+            PickedCover::Cancelled,
+        ))
+        .unwrap();
+        assert_eq!(cancelled["data"]["cancelled"], true);
+        assert_eq!(cancelled["data"]["release"], serde_json::Value::Null);
+        let listed = serde_json::to_value(handle_list_releases(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1})),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["releases"][0]["cover"]["available"], true);
+    }
+
+    #[test]
+    fn pick_release_cover_rejects_unsafe_bytes_and_oversize_without_touching_cover() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let created = serde_json::to_value(handle_create_release(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "title": "Safe album", "kind": "album"})),
+        ))
+        .unwrap();
+        let release_id = created["data"]["id"].as_str().unwrap().to_owned();
+        let set = serde_json::to_value(handle_pick_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+            PickedCover::Bytes(TINY_PNG.to_vec()),
+        ))
+        .unwrap();
+        assert_eq!(set["status"], "ok");
+
+        let invalid = serde_json::to_value(handle_pick_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+            PickedCover::Bytes(b"definitely not an image".to_vec()),
+        ))
+        .unwrap();
+        assert_eq!(invalid["error"]["code"], "unsupported");
+
+        let too_large = serde_json::to_value(handle_pick_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+            PickedCover::TooLarge,
+        ))
+        .unwrap();
+        assert_eq!(too_large["error"]["code"], "resource_limit");
+
+        // Both failures retained the previously picked cover.
+        let thumbnail = serde_json::to_value(handle_get_release_cover_thumbnail(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+        ))
+        .unwrap();
+        assert_eq!(thumbnail["data"]["state"], "present");
+        assert_eq!(thumbnail["data"]["mediaType"], "png");
+        assert!(!thumbnail["data"]["dataBase64"].as_str().unwrap().is_empty());
+    }
+
+    #[test]
+    fn remove_release_cover_clears_only_the_selected_release() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let mut ids = Vec::new();
+        for title in ["First", "Second"] {
+            let created = serde_json::to_value(handle_create_release(
+                &runtime(),
+                &releases,
+                Some(json!({"schemaVersion": 1, "title": title, "kind": "album"})),
+            ))
+            .unwrap();
+            let release_id = created["data"]["id"].as_str().unwrap().to_owned();
+            let picked = serde_json::to_value(handle_pick_release_cover(
+                &runtime(),
+                &releases,
+                Some(pick_cover_request(&release_id)),
+                PickedCover::Bytes(TINY_PNG.to_vec()),
+            ))
+            .unwrap();
+            assert_eq!(picked["status"], "ok");
+            ids.push(release_id);
+        }
+
+        let removed = serde_json::to_value(handle_remove_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&ids[0])),
+        ))
+        .unwrap();
+        assert_eq!(removed["status"], "ok");
+        assert_eq!(removed["data"]["cover"], serde_json::Value::Null);
+
+        let other = serde_json::to_value(handle_get_release_cover_thumbnail(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&ids[1])),
+        ))
+        .unwrap();
+        assert_eq!(
+            other["data"]["state"], "present",
+            "shared image stays with the other album"
+        );
+    }
+
+    #[test]
+    fn cover_thumbnail_reports_none_then_missing() {
+        let directory = TestDirectory::new();
+        let releases = service(&directory);
+        let created = serde_json::to_value(handle_create_release(
+            &runtime(),
+            &releases,
+            Some(json!({"schemaVersion": 1, "title": "Thumb album", "kind": "album"})),
+        ))
+        .unwrap();
+        let release_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        let none = serde_json::to_value(handle_get_release_cover_thumbnail(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+        ))
+        .unwrap();
+        assert_eq!(none["data"]["state"], "none");
+        assert_eq!(none["data"]["dataBase64"], serde_json::Value::Null);
+
+        let picked = serde_json::to_value(handle_pick_release_cover(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+            PickedCover::Bytes(TINY_PNG.to_vec()),
+        ))
+        .unwrap();
+        assert_eq!(picked["status"], "ok");
+
+        // Lose the owned copy: the thumbnail degrades to missing, and the
+        // release read flags the cover unavailable instead of failing.
+        let assets = directory.path().join("storage").join("assets");
+        let asset = std::fs::read_dir(&assets)
+            .unwrap()
+            .next()
+            .expect("one owned asset")
+            .unwrap()
+            .path();
+        std::fs::remove_file(&asset).unwrap();
+        let missing = serde_json::to_value(handle_get_release_cover_thumbnail(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+        ))
+        .unwrap();
+        assert_eq!(missing["data"]["state"], "missing");
+        let listed = serde_json::to_value(handle_list_release_tracks(
+            &runtime(),
+            &releases,
+            Some(pick_cover_request(&release_id)),
+        ))
+        .unwrap();
+        assert_eq!(listed["data"]["release"]["cover"]["available"], false);
     }
 }

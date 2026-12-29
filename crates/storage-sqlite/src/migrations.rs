@@ -218,6 +218,13 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "037_release_notes_bound",
         sql: include_str!("../migrations/037_release_notes_bound.sql"),
     },
+    // Numbered 038 because 037 is claimed by PR #837 (releases follow-up
+    // step 6, liner-notes bound); see the header of
+    // 038_release_covers.sql. It stays last positionally after 037.
+    Migration {
+        name: "038_release_covers",
+        sql: include_str!("../migrations/038_release_covers.sql"),
+    },
 ];
 
 #[derive(Clone, Copy)]

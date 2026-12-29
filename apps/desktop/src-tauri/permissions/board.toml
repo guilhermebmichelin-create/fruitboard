@@ -56,6 +56,21 @@ description = "Allows the local main window to set release track version."
 commands.allow = ["set_release_track_version"]
 
 [[permission]]
+identifier = "allow-pick-release-cover"
+description = "Allows the local main window to pick an owned cover image for a release through the native file picker."
+commands.allow = ["pick_release_cover"]
+
+[[permission]]
+identifier = "allow-remove-release-cover"
+description = "Allows the local main window to remove a release's owned cover reference."
+commands.allow = ["remove_release_cover"]
+
+[[permission]]
+identifier = "allow-get-release-cover-thumbnail"
+description = "Allows the local main window to read a bounded owned-cover thumbnail for a release."
+commands.allow = ["get_release_cover_thumbnail"]
+
+[[permission]]
 identifier = "allow-set-project-archived"
 description = "Allows the local main window to archive or restore one project."
 commands.allow = ["set_project_archived"]
