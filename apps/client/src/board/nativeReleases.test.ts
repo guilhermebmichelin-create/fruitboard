@@ -9,7 +9,29 @@ const release = {
   notes: "Notes",
   archivedAtMs: null,
   requiresAudio: true,
+  cover: null,
   completion: { totalTracks: 2 },
+};
+const owned = {
+  artworkId: "art-1",
+  mediaType: "png",
+  widthPx: 3000,
+  heightPx: 3000,
+  byteSize: 12345,
+  hasAlpha: false,
+  available: true,
+  warnings: ["cover_not_square"],
+};
+const emptyPage = (cover: unknown) => ({
+  releases: [{ ...release, cover, completion: { totalTracks: 0 } }],
+  hasMore: false,
+  nextCursor: null,
+});
+const thumbnailPresent = {
+  releaseId: "record",
+  state: "present",
+  mediaType: "png",
+  dataBase64: "aGVsbG8=",
 };
 const first = {
   projectId: "song",
@@ -220,5 +242,211 @@ describe("native album catalog", () => {
       nextCursor: "v1:1",
     };
     await expect(store(repeated, repeated).adapter.list()).rejects.toThrow();
+  });
+});
+
+describe("native owned covers", () => {
+  it("parses a strict owned cover, drops unknown fields, and skips the thumbnail fetch when unavailable", async () => {
+    const { adapter, invoke } = store(
+      emptyPage({ ...owned, available: false, unexpected: "drop me" }),
+    );
+    const [album] = await adapter.list();
+    expect(album?.cover).toEqual({
+      owned: true,
+      artworkId: "art-1",
+      mediaType: "png",
+      widthPx: 3000,
+      heightPx: 3000,
+      byteSize: 12345,
+      hasAlpha: false,
+      available: false,
+      warnings: ["cover_not_square"],
+      thumbnailUrl: null,
+    });
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual(["list_releases"]);
+  });
+
+  it("rejects malformed owned-cover rows", async () => {
+    const badCovers: unknown[] = [
+      { ...owned, mediaType: "gif" },
+      { ...owned, widthPx: 0 },
+      { ...owned, widthPx: 16_385 },
+      { ...owned, widthPx: 8000, heightPx: 8000 },
+      { ...owned, byteSize: 0 },
+      { ...owned, byteSize: 64 * 1024 * 1024 + 1 },
+      { ...owned, hasAlpha: "yes" },
+      { ...owned, available: 1 },
+      { ...owned, warnings: [42] },
+      { ...owned, warnings: "cover_not_square" },
+      { ...owned, artworkId: "bad id!" },
+      "cover",
+    ];
+    for (const cover of badCovers)
+      await expect(store(emptyPage(cover)).adapter.list()).rejects.toThrow();
+    const noCover: Record<string, unknown> = { ...release };
+    delete noCover["cover"];
+    await expect(
+      store({
+        releases: [{ ...noCover, completion: { totalTracks: 0 } }],
+        hasMore: false,
+        nextCursor: null,
+      }).adapter.list(),
+    ).rejects.toThrow();
+  });
+
+  it("fetches the thumbnail only for an available cover and builds the PNG data URL", async () => {
+    const { adapter, invoke } = store(emptyPage(owned), thumbnailPresent);
+    const [album] = await adapter.list();
+    expect(album?.cover).toMatchObject({
+      owned: true,
+      thumbnailUrl: "data:image/png;base64,aGVsbG8=",
+    });
+    expect(invoke.mock.calls[1]).toEqual([
+      "get_release_cover_thumbnail",
+      { request: { schemaVersion: 1, releaseId: "record" } },
+    ]);
+  });
+
+  it("never fetches a thumbnail when the release has no cover", async () => {
+    const { adapter, invoke } = store(emptyPage(null));
+    const [album] = await adapter.list();
+    expect(album?.cover).toBeNull();
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual(["list_releases"]);
+  });
+
+  it("degrades only that sleeve for missing, mismatched, or oversize thumbnails", async () => {
+    const cases: unknown[] = [
+      {
+        releaseId: "record",
+        state: "missing",
+        mediaType: null,
+        dataBase64: null,
+      },
+      { releaseId: "record", state: "none", mediaType: null, dataBase64: null },
+      { ...thumbnailPresent, releaseId: "other" },
+      { ...thumbnailPresent, mediaType: "jpeg" },
+      { ...thumbnailPresent, dataBase64: null },
+      { ...thumbnailPresent, dataBase64: "A".repeat(2_796_204) },
+      { ...thumbnailPresent, dataBase64: "not base64!" },
+    ];
+    for (const thumbnail of cases) {
+      const { adapter } = store(emptyPage(owned), thumbnail);
+      const [album] = await adapter.list();
+      expect(album?.cover).toMatchObject({
+        owned: true,
+        artworkId: "art-1",
+        thumbnailUrl: null,
+      });
+    }
+  });
+
+  it("survives a failing thumbnail command without failing the list", async () => {
+    const invoke = vi
+      .fn<
+        (command: string, args: Record<string, unknown>) => Promise<unknown>
+      >()
+      .mockResolvedValueOnce({
+        status: "ok",
+        schemaVersion: 1,
+        correlationId: "correlation_00000000000000000000000000000001",
+        data: emptyPage(owned),
+      })
+      .mockRejectedValueOnce(new Error("offline"));
+    const { releases } = createNativeBoardAdapter({ invoke });
+    const [album] = await releases!.list();
+    expect(album?.cover).toMatchObject({ owned: true, thumbnailUrl: null });
+  });
+
+  it("treats a cancelled pick as a silent no-op", async () => {
+    const { adapter, invoke } = store({ cancelled: true, release: null });
+    await expect(adapter.pickReleaseCover!("record")).resolves.toBeNull();
+    expect(invoke.mock.calls).toEqual([
+      [
+        "pick_release_cover",
+        { request: { schemaVersion: 1, releaseId: "record" } },
+      ],
+    ]);
+  });
+
+  it("replaces the cover on a successful pick and fetches its thumbnail", async () => {
+    const picked = { ...release, cover: { ...owned, artworkId: "art-2" } };
+    const { adapter, invoke } = store(
+      { cancelled: false, release: picked },
+      thumbnailPresent,
+    );
+    const album = await adapter.pickReleaseCover!("record");
+    expect(album?.cover).toMatchObject({
+      owned: true,
+      artworkId: "art-2",
+      thumbnailUrl: "data:image/png;base64,aGVsbG8=",
+    });
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual([
+      "pick_release_cover",
+      "get_release_cover_thumbnail",
+    ]);
+  });
+
+  it("binds pick responses to the requested release", async () => {
+    await expect(
+      store({
+        cancelled: false,
+        release: { ...release, id: "other", cover: owned },
+      }).adapter.pickReleaseCover!("record"),
+    ).rejects.toThrow();
+    await expect(
+      store({ cancelled: true, release: { ...release, cover: owned } }).adapter
+        .pickReleaseCover!("record"),
+    ).rejects.toThrow();
+    await expect(
+      store({ cancelled: false, release: { ...release } }).adapter
+        .pickReleaseCover!("record"),
+    ).rejects.toThrow();
+  });
+
+  it("unsets only that album's cover on remove", async () => {
+    const { adapter, invoke } = store({ ...release, cover: null });
+    const album = await adapter.removeReleaseCover!("record");
+    expect(album.cover).toBeNull();
+    expect(invoke.mock.calls).toEqual([
+      [
+        "remove_release_cover",
+        { request: { schemaVersion: 1, releaseId: "record" } },
+      ],
+    ]);
+    await expect(
+      store({ ...release, cover: owned }).adapter.removeReleaseCover!("record"),
+    ).rejects.toThrow();
+  });
+
+  it("issues no cover command when an owned cover is unchanged through save", async () => {
+    const unavailable = { ...owned, available: false };
+    const { adapter, invoke } = store(emptyPage(unavailable), {
+      ...release,
+      title: "New",
+      cover: unavailable,
+    });
+    const [before] = await adapter.list();
+    const saved = await adapter.save(before, { ...before!, title: "New" });
+    expect(saved.title).toBe("New");
+    expect(saved.cover).toMatchObject({ owned: true, artworkId: "art-1" });
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual([
+      "list_releases",
+      "rename_release",
+    ]);
+  });
+
+  it("routes unsetting an owned cover through the save patch to remove_release_cover", async () => {
+    const unavailable = { ...owned, available: false };
+    const { adapter, invoke } = store(emptyPage(unavailable), {
+      ...release,
+      cover: null,
+    });
+    const [before] = await adapter.list();
+    const saved = await adapter.save(before, { ...before!, cover: null });
+    expect(saved.cover).toBeNull();
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual([
+      "list_releases",
+      "remove_release_cover",
+    ]);
   });
 });

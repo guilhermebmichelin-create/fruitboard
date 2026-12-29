@@ -38,6 +38,7 @@ import {
 import { RecordSleeve } from "./RecordSleeve";
 import {
   RELEASE_NOTES_MAX_LENGTH,
+  isOwnedCover,
   useAlbums,
   kinds,
   type Album,
@@ -718,41 +719,97 @@ function Sleeves({
   );
 }
 
+/** Advisory backend findings, shown as plain non-blocking text. */
+const COVER_WARNING_COPY: Record<string, string> = {
+  cover_not_square: "The cover is not square.",
+  cover_below_recommended_size:
+    "The cover is below the recommended size of 3000 × 3000 px.",
+  cover_format_not_jpeg: "JPEG is recommended for covers.",
+  cover_has_alpha: "The cover has transparency (alpha).",
+  cover_above_recommended_byte_size:
+    "The cover is larger than the recommended 10 MB.",
+};
+function coverWarningText(code: string): string {
+  return (
+    COVER_WARNING_COPY[code] ??
+    code.replace(/^cover_/, "").replaceAll("_", " ") + "."
+  );
+}
+const COVER_MEDIA_LABEL = { jpeg: "JPEG", png: "PNG", webp: "WebP" } as const;
+
 function CoverPicker({ album }: { album: Album }) {
-  const { update, busy, native } = useAlbums()!;
+  const { update, busy, native, pickReleaseCover, removeReleaseCover } =
+    useAlbums()!;
   const file = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<"loading" | "error" | "confirm">();
+  const [status, setStatus] = useState<
+    "loading" | "error" | "unsupported" | "large" | "confirm"
+  >();
   const cover = album.cover;
+  // Native stores own the dialog and the bytes; preview/no-store sessions
+  // keep the file-input + readCover flow unchanged.
+  const nativeCovers = !!(native && pickReleaseCover && removeReleaseCover);
+  async function pick() {
+    if (!pickReleaseCover) return;
+    setStatus("loading");
+    try {
+      // Null means the dialog was cancelled: keep the current cover.
+      await pickReleaseCover(album.id);
+      setStatus(undefined);
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      setStatus(
+        code === "unsupported"
+          ? "unsupported"
+          : code === "resource_limit"
+            ? "large"
+            : "error",
+      );
+    }
+  }
+  async function remove() {
+    if (!removeReleaseCover) return;
+    setStatus("loading");
+    try {
+      await removeReleaseCover(album.id);
+      setStatus(undefined);
+    } catch {
+      setStatus("error");
+    }
+  }
   return (
     <div className="cover-picker">
       <div className="record-actions">
-        <input
-          ref={file}
-          type="file"
-          hidden
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="Album cover"
-          onChange={(e) => {
-            const selected = e.target.files?.[0];
-            e.target.value = "";
-            if (!selected) return;
-            setStatus("loading");
-            void readCover(selected).then(
-              (next) => {
-                update(album.id, { cover: next });
-                setStatus(undefined);
-              },
-              () => setStatus("error"),
-            );
-          }}
-        />
+        {!nativeCovers && (
+          <input
+            ref={file}
+            type="file"
+            hidden
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Album cover"
+            onChange={(e) => {
+              const selected = e.target.files?.[0];
+              e.target.value = "";
+              if (!selected) return;
+              setStatus("loading");
+              void readCover(selected).then(
+                (next) => {
+                  update(album.id, { cover: next });
+                  setStatus(undefined);
+                },
+                () => setStatus("error"),
+              );
+            }}
+          />
+        )}
         <button
           disabled={busy || status === "loading"}
-          onClick={() => file.current?.click()}
+          onClick={() => (nativeCovers ? void pick() : file.current?.click())}
         >
           <CoverIcon />
           {status === "loading"
-            ? "Reading…"
+            ? nativeCovers
+              ? "Choosing…"
+              : "Reading…"
             : cover
               ? "Replace cover"
               : "Add cover"}
@@ -766,8 +823,11 @@ function CoverPicker({ album }: { album: Album }) {
               </p>
               <button
                 onClick={() => {
-                  update(album.id, { cover: null });
-                  setStatus(undefined);
+                  if (nativeCovers) void remove();
+                  else {
+                    update(album.id, { cover: null });
+                    setStatus(undefined);
+                  }
                 }}
               >
                 Confirm removal
@@ -785,8 +845,21 @@ function CoverPicker({ album }: { album: Album }) {
       </div>
       {status === "error" && (
         <p role="alert">
-          Cannot read this cover. Choose a JPG, PNG or WebP up to 25 MB, 36
-          megapixels and 12,000 px per side.
+          {nativeCovers
+            ? "Could not change the cover. Your previous cover is unchanged."
+            : "Cannot read this cover. Choose a JPG, PNG or WebP up to 25 MB, 36 megapixels and 12,000 px per side."}
+        </p>
+      )}
+      {status === "unsupported" && (
+        <p role="alert">
+          This cover format is not supported. Choose a JPG, PNG or WebP image.
+          Your previous cover is unchanged.
+        </p>
+      )}
+      {status === "large" && (
+        <p role="alert">
+          This cover is too large. Covers can be at most 64 MiB, 16,384 px per
+          side and 48 megapixels. Your previous cover is unchanged.
         </p>
       )}
       {cover && "url" in cover && (
@@ -795,8 +868,28 @@ function CoverPicker({ album }: { album: Album }) {
           {native && " · Stored on this device. Keep your original for backup."}
         </p>
       )}
-      {(!cover || "url" in cover) && (
-        <p>Recommended for release · 3000 × 3000 px JPEG, sRGB, under 10 MB.</p>
+      {isOwnedCover(cover) && (
+        <>
+          <p>
+            {cover.widthPx} × {cover.heightPx} ·{" "}
+            {COVER_MEDIA_LABEL[cover.mediaType]}
+          </p>
+          {cover.warnings.map((warning) => (
+            <p key={warning}>{coverWarningText(warning)}</p>
+          ))}
+        </>
+      )}
+      {nativeCovers ? (
+        <p>
+          Covers can be at most 64 MiB, 16,384 px per side and 48 megapixels, in
+          JPG, PNG or WebP.
+        </p>
+      ) : (
+        (!cover || "url" in cover) && (
+          <p>
+            Recommended for release · 3000 × 3000 px JPEG, sRGB, under 10 MB.
+          </p>
+        )
       )}
     </div>
   );

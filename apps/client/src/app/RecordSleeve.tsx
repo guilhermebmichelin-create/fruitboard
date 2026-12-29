@@ -102,6 +102,15 @@ export const RecordSleeve = memo(function RecordSleeve({
           </span>
         ) : "url" in cover ? (
           <img alt="" src={cover.url} />
+        ) : "owned" in cover ? (
+          cover.thumbnailUrl ? (
+            <img alt="" src={cover.thumbnailUrl} />
+          ) : (
+            <span className="missing-cover">
+              <CoverIcon />
+              Cover unavailable
+            </span>
+          )
         ) : (
           <>
             <Print variant={variant} seed={seed} />

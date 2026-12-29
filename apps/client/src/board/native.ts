@@ -138,7 +138,11 @@ function unwrapBoardEnvelope<T>(
       code === "unavailable" ||
       code === "conflict" ||
       code === "internal" ||
-      code === "cancelled"
+      code === "cancelled" ||
+      // Cover picking reports these distinctly so the picker can keep the
+      // previous cover with a specific message.
+      code === "unsupported" ||
+      code === "resource_limit"
     ) {
       throw new LibraryAdapterError(code);
     }
