@@ -46,10 +46,10 @@ earlier "Phase 6 accepted" entry-gate wording was not an owner decision and has
 been removed. The Phase 7 entry gate remains pending owner decision. Full
 record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
-DS-10 accessibility status (per
-[a11y-ds10-reaudit-20261217.md](docs/review/a11y-ds10-reaudit-20261217.md),
-source/test level): 15 CLOSED, 4 PARTIAL (A11Y-03/13/16/18), 0 OPEN at
-source/test level on 84acf886; rendered evidence pending.
+DS-10 accessibility status (per the
+[phase-gate-status note](docs/review/phase-gate-status-note.md) C28 recount,
+source/test level): 17 CLOSED, 2 PARTIAL (A11Y-13/16), 0 OPEN; rendered
+evidence pending and the DS-10 release bar remains open.
 
 ### Phase status vocabulary and owner decisions (2026-12-16)
 
