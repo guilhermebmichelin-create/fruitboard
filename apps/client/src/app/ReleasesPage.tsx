@@ -10,9 +10,14 @@ import {
   displayBoardStageLabel,
   EMPTY_BOARD_FILTERS,
   isProtectedBoardStage,
+  MAX_GENRE_DISPLAY_CHARS,
+  MAX_MANUAL_GENRES_PER_PROJECT,
+  normalizeManualGenre,
+  validateManualGenres,
   type BoardData,
   type BoardAdapter,
   type BoardProject,
+  type ProjectGenre,
 } from "../board/contracts";
 import { customStageStyle } from "../board/stageColor";
 import type { ExportAssociationsAdapter } from "../exports/contracts";
@@ -31,7 +36,12 @@ import {
   SearchIcon,
 } from "../icons";
 import { RecordSleeve } from "./RecordSleeve";
-import { useAlbums, kinds, type Album } from "./albumSession";
+import {
+  RELEASE_NOTES_MAX_LENGTH,
+  useAlbums,
+  kinds,
+  type Album,
+} from "./albumSession";
 import { readCover } from "./coverCache";
 import { Choice } from "./Choice";
 import { Sheet } from "./Sheet";
@@ -130,6 +140,7 @@ function AlbumForm({
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [kind, setKind] = useState(existing?.kind ?? "album");
   const [error, setError] = useState(false);
+  const [notesError, setNotesError] = useState(false);
   const heading = existing ? "Edit album" : "New album";
   const session = useAlbums();
   return (
@@ -140,6 +151,12 @@ function AlbumForm({
           event.preventDefault();
           if (!title.trim() || [...title.trim()].length > 200) {
             setError(true);
+            return;
+          }
+          // String length counts UTF-16 units, matching the storage bound.
+          // The draft stays exactly as typed; only the save is rejected.
+          if (notes.length > RELEASE_NOTES_MAX_LENGTH) {
+            setNotesError(true);
             return;
           }
           save({
@@ -190,11 +207,26 @@ function AlbumForm({
           Release notes
           <textarea
             rows={4}
-            maxLength={20000}
+            aria-invalid={notesError}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setNotes(next);
+              setNotesError(
+                (prev) => prev && next.length > RELEASE_NOTES_MAX_LENGTH,
+              );
+            }}
           />
+          <small>
+            {notes.length.toLocaleString("en-US")} /{" "}
+            {RELEASE_NOTES_MAX_LENGTH.toLocaleString("en-US")} characters
+          </small>
         </label>
+        {notesError && (
+          <p role="alert">
+            {`Release notes can be at most ${RELEASE_NOTES_MAX_LENGTH.toLocaleString("en-US")} characters. Your draft is unchanged — shorten it and save again.`}
+          </p>
+        )}
         {!session?.native && (
           <small>Drafts and covers stay in this window until reload.</small>
         )}
@@ -337,6 +369,7 @@ export function ReleasesPage({
               album={album}
               library={library}
               audio={audio}
+              adapter={adapter}
               edit={() => setEditor("edit")}
               archive={() => {
                 session.update(album.id, { archived: !album.archived }, () =>
@@ -799,16 +832,198 @@ function AudioStatus({ audio, id }: { audio: Audio; id: string }) {
   }, [audio, id]);
   return <>{label}</>;
 }
+function genreLabel(genre: ProjectGenre | undefined): string {
+  if (!genre) return "—";
+  if (genre.effectiveGenres.length) return genre.effectiveGenres.join(", ");
+  return genre.fileGenreStatus === "confirmed-empty" ? "No genre set" : "—";
+}
+
+/**
+ * Genre cell for one track: effective genre (file wins while present,
+ * manual returns when absent), file tags beside it, and an inline manual
+ * editor. Draft errors never change the saved values shown in the cell.
+ */
+function TrackGenre({
+  adapter,
+  projectId,
+  name,
+  genre,
+  tags,
+  locked,
+  saved,
+}: {
+  adapter: BoardAdapter;
+  projectId: string;
+  name: string;
+  genre: ProjectGenre | undefined;
+  tags: readonly string[];
+  locked: boolean;
+  saved: (genre: ProjectGenre) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<readonly string[]>([]);
+  const [input, setInput] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canEdit = !locked && !!adapter.setManualGenres;
+  function begin() {
+    setDraft(genre?.manualGenres ?? []);
+    setInput("");
+    setError("");
+    setOpen(true);
+  }
+  function add() {
+    const display = normalizeManualGenre(input);
+    if (display === null) {
+      setError(
+        `Manual genres use 1 to ${MAX_GENRE_DISPLAY_CHARS} characters with no control characters. Your previous genres are unchanged.`,
+      );
+      return;
+    }
+    if (draft.some((entry) => entry.toLowerCase() === display.toLowerCase())) {
+      setError(
+        `${display} is already in the manual genres. Your previous genres are unchanged.`,
+      );
+      return;
+    }
+    if (draft.length >= MAX_MANUAL_GENRES_PER_PROJECT) {
+      setError(
+        `Keep at most ${MAX_MANUAL_GENRES_PER_PROJECT} manual genres. Your previous genres are unchanged.`,
+      );
+      return;
+    }
+    setDraft([...draft, display]);
+    setInput("");
+    setError("");
+  }
+  async function save() {
+    if (!adapter.setManualGenres) return;
+    const problem = validateManualGenres(draft);
+    if (problem) {
+      setError(`Manual genres: ${problem} Your previous genres are unchanged.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const manual = await adapter.setManualGenres(projectId, draft);
+      let updated: ProjectGenre;
+      try {
+        updated = await adapter.getProjectGenre!(projectId);
+      } catch {
+        const fileWins = genre?.fileGenreStatus === "present";
+        updated = {
+          projectId,
+          fileGenreStatus: genre?.fileGenreStatus ?? "unknown",
+          fileGenre: genre?.fileGenre ?? null,
+          manualGenres: manual,
+          effectiveSource: fileWins
+            ? "file"
+            : manual.length
+              ? "manual"
+              : "none",
+          effectiveGenres: fileWins ? [genre.fileGenre!] : [...manual],
+        };
+      }
+      saved(updated);
+      setOpen(false);
+    } catch {
+      setError(
+        "Could not save the manual genres. Your previous genres are unchanged.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <span data-heading="Genre" className="track-genre">
+        <span>{genreLabel(genre)}</span>
+        {tags.length > 0 && <small>{tags.join(" · ")}</small>}
+        {canEdit && !open && (
+          <button aria-label={"Edit manual genres for " + name} onClick={begin}>
+            Edit genres
+          </button>
+        )}
+      </span>
+      {open && (
+        <div className="track-genre-editor">
+          <p>
+            The genre saved in the FLP file wins while it is present. Manual
+            genres return when the file has no genre.
+          </p>
+          {draft.length > 0 && (
+            <div className="genre-choices">
+              {draft.map((entry) => (
+                <span key={entry}>
+                  {entry}
+                  <button
+                    aria-label={"Remove genre " + entry}
+                    disabled={busy}
+                    onClick={() =>
+                      setDraft(draft.filter((item) => item !== entry))
+                    }
+                  >
+                    Remove
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <label>
+            Manual genre
+            <input
+              aria-label={"Manual genre for " + name}
+              value={input}
+              disabled={busy}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+            />
+          </label>
+          <button type="button" disabled={busy} onClick={add}>
+            Add genre
+          </button>
+          {error && <p role="alert">{error}</p>}
+          <div className="record-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="library-button library-button--primary"
+              disabled={busy}
+              aria-label={"Save manual genres for " + name}
+              onClick={() => void save()}
+            >
+              Save genres
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function AlbumDetail({
   album,
   library,
   audio,
+  adapter,
   edit,
   archive,
 }: {
   album: Album;
   library: Library | undefined;
   audio: Audio;
+  adapter: BoardAdapter;
   edit: () => void;
   archive: () => void;
 }) {
@@ -819,6 +1034,37 @@ function AlbumDetail({
   const addButton = useRef<HTMLButtonElement>(null);
   const { tracks } = album;
   const locked = album.archived;
+  // Effective genre per logical project, fetched once and cached for this
+  // album view; a failed read stays unknown ("—") rather than empty.
+  const [genres, setGenres] = useState<ReadonlyMap<string, ProjectGenre>>(
+    new Map(),
+  );
+  const genreRequests = useRef<{
+    adapter: BoardAdapter;
+    ids: Set<string>;
+  }>({ adapter, ids: new Set() });
+  const genreKeys = tracks
+    .map((id, index) => album.trackInfo?.[index]?.projectId ?? id)
+    .join("\n");
+  useEffect(() => {
+    if (genreRequests.current.adapter !== adapter)
+      genreRequests.current = { adapter, ids: new Set() };
+    if (!adapter.getProjectGenre) return;
+    let live = true;
+    for (const projectId of genreKeys.split("\n").filter(Boolean)) {
+      if (genreRequests.current.ids.has(projectId)) continue;
+      genreRequests.current.ids.add(projectId);
+      void adapter.getProjectGenre(projectId).then(
+        (genre) => {
+          if (live) setGenres((prev) => new Map(prev).set(projectId, genre));
+        },
+        () => {},
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [adapter, genreKeys]);
   function place(index: number, delta: number) {
     const next = tracks.slice();
     const [id] = next.splice(index, 1);
@@ -908,6 +1154,7 @@ function AlbumDetail({
             <span>Song</span>
             <span>Album version</span>
             <span>Stage</span>
+            <span>Genre</span>
             <span>Audio</span>
             <span>Readiness</span>
             <span />
@@ -966,6 +1213,19 @@ function AlbumDetail({
                   >
                     {item?.stage ?? "Unknown"}
                   </span>
+                  <TrackGenre
+                    adapter={adapter}
+                    projectId={info?.projectId ?? id}
+                    name={name}
+                    genre={genres.get(info?.projectId ?? id)}
+                    tags={item?.project.tags ?? []}
+                    locked={locked}
+                    saved={(genre) =>
+                      setGenres((prev) =>
+                        new Map(prev).set(genre.projectId, genre),
+                      )
+                    }
+                  />
                   <span data-heading="Audio">
                     {info ? info.audio : <AudioStatus audio={audio} id={id} />}
                   </span>

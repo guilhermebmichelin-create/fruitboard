@@ -220,6 +220,8 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-reorder-project-tasks",
     "allow-set-board-fields",
     "allow-set-board-tags",
+    "allow-get-project-genre",
+    "allow-set-manual-genres",
     "allow-get-project-timeline",
     "allow-get-fl-studio-versions",
     "allow-open-in-fl-studio",

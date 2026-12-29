@@ -2,7 +2,11 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { createFakeBoardAdapter, makeBoardProject } from "../board/fake";
+import {
+  createFakeBoardAdapter,
+  makeBoardProject,
+  type FakeGenreSeed,
+} from "../board/fake";
 import { AlbumProvider, ProjectAlbums } from "./Albums";
 import { InitialCatalog, type Album } from "./albumSession";
 import { ReleasesPage } from "./ReleasesPage";
@@ -31,6 +35,51 @@ function board() {
     ],
   });
 }
+function genreBoard(genres: Readonly<Record<string, FakeGenreSeed>>) {
+  return createFakeBoardAdapter({
+    projects: [
+      makeBoardProject({
+        projectFileId: "a",
+        locationId: "a1",
+        fileName: "First.flp",
+        stageId: "ws_finished",
+      }),
+      makeBoardProject({
+        projectFileId: "b",
+        locationId: "b & 1",
+        fileName: "Second.flp",
+        stageId: "ws_finished",
+        tags: ["live", "demo"],
+      }),
+      makeBoardProject({
+        projectFileId: "c",
+        locationId: "c1",
+        fileName: "Third.flp",
+        stageId: "ws_finished",
+      }),
+    ],
+    genres,
+  });
+}
+const genreAlbum: Album = {
+  id: "record",
+  title: "Tides",
+  archived: false,
+  kind: "album",
+  cover: null,
+  notes: "",
+  tracks: ["b"],
+  trackInfo: [
+    {
+      projectId: "song-b",
+      selected: "b",
+      versions: ["b"],
+      audio: "None",
+      ready: true,
+      reasons: [],
+    },
+  ],
+};
 const album: Album = {
   id: "record",
   title: "Tides",
@@ -212,6 +261,47 @@ describe("release drafts", () => {
       ),
     ).toMatch(/^\/project\/a\?/);
   });
+  it("accepts liner notes at exactly 20,000 UTF-16 units and rejects one more on create", async () => {
+    const user = setup(board());
+    await user.click(button("New album"));
+    await user.type(screen.getByLabelText("Title"), "Tides");
+    const notes = screen.getByRole("textbox", { name: /Release notes/ });
+    // U+1D11E is a surrogate pair: 2 UTF-16 units per symbol.
+    const exact = "\u{1D11E}".repeat(10_000);
+    expect(exact.length).toBe(20_000);
+    fireEvent.change(notes, { target: { value: exact + "x" } });
+    await user.click(button("Save album"));
+    expect(
+      await screen.findByText(/Release notes can be at most 20,000/),
+    ).toBeTruthy();
+    expect((notes as HTMLTextAreaElement).value).toBe(exact + "x");
+    expect(screen.getByRole("heading", { name: "New album" })).toBeTruthy();
+    fireEvent.change(notes, { target: { value: exact } });
+    await user.click(button("Save album"));
+    expect(await screen.findByRole("heading", { name: "Tides" })).toBeTruthy();
+    expect(screen.queryByText(/Release notes can be at most/)).toBeNull();
+  });
+  it("rejects over-limit liner notes on edit without changing the saved notes", async () => {
+    const user = setup(board(), [{ ...album, notes: "Original liner notes" }]);
+    await user.click(button(/Tides/));
+    await user.click(button("Edit album"));
+    const notes = screen.getByRole("textbox", { name: /Release notes/ });
+    const over = "\u{1D11E}".repeat(10_000) + "x";
+    fireEvent.change(notes, { target: { value: over } });
+    await user.click(button("Save album"));
+    expect(
+      await screen.findByText(/Release notes can be at most 20,000/),
+    ).toBeTruthy();
+    expect((notes as HTMLTextAreaElement).value).toBe(over);
+    await user.click(button("Cancel"));
+    expect(screen.getByText("Original liner notes")).toBeTruthy();
+    await user.click(button("Edit album"));
+    fireEvent.change(screen.getByRole("textbox", { name: /Release notes/ }), {
+      target: { value: "\u{1D11E}".repeat(10_000) },
+    });
+    await user.click(button("Save album"));
+    expect(await screen.findByRole("heading", { name: /^Tides/ })).toBeTruthy();
+  });
   it("marks archived members and does not count a failed read as a ready album", async () => {
     const adapter = board();
     await adapter.setProjectArchived("b", true);
@@ -221,5 +311,138 @@ describe("release drafts", () => {
     expect(await screen.findByText("All tracks archived")).toBeTruthy();
     await user.click(button(/Tides/));
     expect(screen.getByText("Archived")).toBeTruthy();
+  });
+});
+
+describe("release track genres", () => {
+  it("shows the FLP file genre while present, with tags beside it, and caches per project", async () => {
+    const adapter = genreBoard({
+      "song-b": {
+        fileGenreStatus: "present",
+        fileGenre: "Techno",
+        manualGenres: ["House"],
+      },
+    });
+    const twoVersions: Album = {
+      ...genreAlbum,
+      tracks: ["a", "b"],
+      trackInfo: [
+        {
+          projectId: "song-b",
+          selected: "a",
+          versions: ["a", "b"],
+          audio: "None",
+          ready: true,
+          reasons: [],
+        },
+        {
+          projectId: "song-b",
+          selected: "a",
+          versions: ["a", "b"],
+          audio: "None",
+          ready: true,
+          reasons: [],
+        },
+      ],
+    };
+    const user = setup(adapter, [twoVersions]);
+    await user.click(button(/Tides/));
+    expect(await screen.findAllByText("Techno")).toHaveLength(2);
+    expect(screen.getAllByText("live · demo")).toHaveLength(1);
+    expect(screen.queryByText("House")).toBeNull();
+    expect(adapter.calls.getProjectGenre).toBe(1);
+  });
+  it("returns manual genres when confirmed-empty, says No genre set when empty, and — when unknown", async () => {
+    const adapter = genreBoard({
+      "song-a": {
+        fileGenreStatus: "confirmed-empty",
+        manualGenres: ["House", "Disco"],
+      },
+      "song-b": { fileGenreStatus: "confirmed-empty" },
+      "song-c": { fileGenreStatus: "unknown" },
+    });
+    const three: Album = {
+      ...genreAlbum,
+      tracks: ["a", "b", "c"],
+      trackInfo: ["song-a", "song-b", "song-c"].map((projectId, i) => ({
+        projectId,
+        selected: ["a", "b", "c"][i]!,
+        versions: [["a", "b", "c"][i]!],
+        audio: "None" as const,
+        ready: true,
+        reasons: [],
+      })),
+    };
+    const user = setup(adapter, [three]);
+    await user.click(button(/Tides/));
+    expect(await screen.findByText("House, Disco")).toBeTruthy();
+    expect(screen.getByText("No genre set")).toBeTruthy();
+    const list = screen.getByRole("list");
+    expect(within(list).getAllByText("—")).toHaveLength(1);
+  });
+  it("edits manual genres with duplicate and length errors that keep prior values", async () => {
+    const adapter = genreBoard({
+      "song-b": { fileGenreStatus: "confirmed-empty" },
+    });
+    const user = setup(adapter, [genreAlbum]);
+    await user.click(button(/Tides/));
+    expect(await screen.findByText("No genre set")).toBeTruthy();
+    await user.click(button("Edit manual genres for Second"));
+    expect(
+      screen.getByText(/genre saved in the FLP file wins while it is present/),
+    ).toBeTruthy();
+    const input = screen.getByLabelText("Manual genre for Second");
+    await user.type(input, " House ");
+    await user.click(button("Add genre"));
+    expect(await screen.findByText("House")).toBeTruthy();
+    await user.type(input, "house");
+    await user.click(button("Add genre"));
+    expect(
+      await screen.findByText(/already in the manual genres/),
+    ).toBeTruthy();
+    expect(screen.getAllByText("House")).toHaveLength(1);
+    fireEvent.change(input, { target: { value: "x".repeat(81) } });
+    await user.click(button("Add genre"));
+    expect(await screen.findByText(/1 to 80 characters/)).toBeTruthy();
+    await user.click(button("Save manual genres for Second"));
+    expect(await screen.findByText("House")).toBeTruthy();
+    expect(screen.queryByText(/previous genres are unchanged/)).toBeNull();
+    await expect(adapter.getProjectGenre!("song-b")).resolves.toMatchObject({
+      manualGenres: ["House"],
+      effectiveGenres: ["House"],
+    });
+  });
+  it("rejects a ninth manual genre and a failed save without changing prior values", async () => {
+    const prior = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"];
+    const adapter = genreBoard({
+      "song-b": {
+        fileGenreStatus: "confirmed-empty",
+        manualGenres: prior,
+      },
+    });
+    const user = setup(adapter, [genreAlbum]);
+    await user.click(button(/Tides/));
+    const label = prior.join(", ");
+    expect(await screen.findByText(label)).toBeTruthy();
+    await user.click(button("Edit manual genres for Second"));
+    const input = screen.getByLabelText("Manual genre for Second");
+    await user.type(input, "G9");
+    await user.click(button("Add genre"));
+    expect(await screen.findByText(/at most 8 manual genres/)).toBeTruthy();
+    await user.click(button("Cancel"));
+    expect(screen.getByText(label)).toBeTruthy();
+    await user.click(button("Edit manual genres for Second"));
+    vi.spyOn(adapter, "setManualGenres").mockRejectedValueOnce(
+      new Error("write failed"),
+    );
+    await user.click(button("Save manual genres for Second"));
+    expect(
+      await screen.findByText(/Could not save the manual genres/),
+    ).toBeTruthy();
+    await user.click(button("Cancel"));
+    expect(screen.getByText(label)).toBeTruthy();
+    await expect(adapter.getProjectGenre!("song-b")).resolves.toMatchObject({
+      manualGenres: prior,
+    });
   });
 });

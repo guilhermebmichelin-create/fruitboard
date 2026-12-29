@@ -415,6 +415,7 @@
 }
 .record-search input,
 .record-form :is(input, textarea),
+.track-genre-editor input,
 .track-picker input {
   background: var(--enclosure);
   border: 1px solid var(--rule);
@@ -715,7 +716,7 @@
   display: grid;
   grid-template-columns:
     2.25rem minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.72fr)
-    minmax(0, 0.75fr) minmax(0, 0.85fr) 7.5rem;
+    minmax(0, 0.85fr) minmax(0, 0.75fr) minmax(0, 0.85fr) 7.5rem;
   align-items: center;
   gap: 0.875rem;
   padding: 0.6rem 0.85rem;
@@ -755,6 +756,52 @@
 }
 .song svg {
   opacity: 0.55;
+}
+.track-genre {
+  display: grid;
+  gap: 0.12rem;
+  justify-items: start;
+}
+.track-genre-editor {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  background: var(--recess);
+  border: 1px solid var(--rule);
+  border-radius: 0.4rem;
+  padding: 0.85rem;
+}
+.track-genre-editor label {
+  display: grid;
+  gap: 0.375rem;
+  font: 500 0.875rem var(--font-family-sans);
+  width: min(24rem, 100%);
+}
+.track-genre-editor [role="alert"] {
+  color: var(--stage-arrangement);
+}
+.genre-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.genre-choices > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 999rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.7rem;
+  background: var(--enclosure);
+  color: var(--paper);
+}
+.genre-choices button {
+  min-height: 1.6rem;
+  padding: 0.1rem 0.45rem;
+}
+.track-genre-editor .record-actions {
+  justify-self: end;
 }
 .record-form,
 .record-form label {

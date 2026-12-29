@@ -167,6 +167,46 @@ describe("native album catalog", () => {
       (await adapter.save(removed, { ...removed, archived: true })).archived,
     ).toBe(true);
   });
+  it("reads and writes project genres through the native commands", async () => {
+    const present = {
+      projectId: "song",
+      fileGenreStatus: "present",
+      fileGenre: "Techno",
+      manualGenres: ["House"],
+      effectiveSource: "file",
+      effectiveGenres: ["Techno"],
+    };
+    const { adapter, invoke } = store(present, {
+      projectId: "song",
+      manualGenres: ["Disco"],
+    });
+    const board = createNativeBoardAdapter({ invoke });
+    await expect(board.getProjectGenre!("song")).resolves.toEqual(present);
+    expect(invoke.mock.calls[0]).toEqual([
+      "get_project_genre",
+      { request: { schemaVersion: 1, projectId: "song" } },
+    ]);
+    await expect(board.setManualGenres!("song", ["Disco"])).resolves.toEqual([
+      "Disco",
+    ]);
+    expect(invoke.mock.calls[1]).toEqual([
+      "set_manual_genres",
+      { request: { schemaVersion: 1, projectId: "song", genres: ["Disco"] } },
+    ]);
+    void adapter;
+  });
+  it("rejects a genre response for another project", async () => {
+    const { invoke } = store({
+      projectId: "other",
+      fileGenreStatus: "unknown",
+      fileGenre: null,
+      manualGenres: [],
+      effectiveSource: "none",
+      effectiveGenres: [],
+    });
+    const board = createNativeBoardAdapter({ invoke });
+    await expect(board.getProjectGenre!("song")).rejects.toThrow();
+  });
   it("rejects mismatched identities and repeating cursors", async () => {
     await expect(
       store(page, {

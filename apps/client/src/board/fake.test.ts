@@ -64,3 +64,61 @@ describe("fake board adapter project notes", () => {
     ).toBe(1);
   });
 });
+
+describe("fake board adapter project genres", () => {
+  it("mirrors the SQLite file-wins predicate and manual write rules", async () => {
+    const adapter = createFakeBoardAdapter({
+      projects: [makeBoardProject({ projectFileId: "song-file" })],
+      genres: {
+        "song-project": {
+          fileGenreStatus: "present",
+          fileGenre: " Techno ",
+          manualGenres: ["House"],
+        },
+      },
+    });
+    await expect(adapter.getProjectGenre!("song-project")).resolves.toEqual({
+      projectId: "song-project",
+      fileGenreStatus: "present",
+      fileGenre: "Techno",
+      manualGenres: ["House"],
+      effectiveSource: "file",
+      effectiveGenres: ["Techno"],
+    });
+    // Storage semantics: trim and drop normalized repeats on write.
+    await expect(
+      adapter.setManualGenres!("song-project", [" disco ", "DISCO", "Ambient"]),
+    ).resolves.toEqual(["disco", "Ambient"]);
+    await expect(
+      adapter.getProjectGenre!("song-project"),
+    ).resolves.toMatchObject({
+      manualGenres: ["disco", "Ambient"],
+      effectiveGenres: ["Techno"],
+    });
+    for (const invalid of [
+      [""],
+      ["bad\tgenre"],
+      ["x".repeat(81)],
+      Array.from({ length: 9 }, (_, i) => `genre-${i}`),
+    ]) {
+      await expect(
+        adapter.setManualGenres!("song-project", invalid),
+      ).rejects.toMatchObject({ code: "conflict" });
+    }
+    // Rejected writes kept the prior values.
+    await expect(
+      adapter.getProjectGenre!("song-project"),
+    ).resolves.toMatchObject({
+      manualGenres: ["disco", "Ambient"],
+    });
+    await expect(adapter.getProjectGenre!("missing")).rejects.toMatchObject({
+      code: "not_found",
+    });
+    // A seeded project file with no genre row stays unknown, never empty.
+    await expect(adapter.getProjectGenre!("song-file")).resolves.toMatchObject({
+      fileGenreStatus: "unknown",
+      effectiveSource: "none",
+      effectiveGenres: [],
+    });
+  });
+});
