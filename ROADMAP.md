@@ -48,8 +48,8 @@ record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 DS-10 accessibility status (per
 [a11y-ds10-reaudit-20261217.md](docs/review/a11y-ds10-reaudit-20261217.md),
-source/test level): 12 CLOSED, 7 PARTIAL, 0 OPEN; the DS-10 release bar
-remains open pending rendered evidence on the current head.
+source/test level): 15 CLOSED, 4 PARTIAL (A11Y-03/13/16/18), 0 OPEN at
+source/test level on 84acf886; rendered evidence pending.
 
 ### Phase status vocabulary and owner decisions (2026-12-16)
 
@@ -230,9 +230,10 @@ it approves no slice:
    location persistence and missing/restored transitions. These are dependent
    slices, not independent end-to-end features: do not expose a production scan
    until all three are integrated and restart behavior is tested; the default
-   build now ships `scan-console` scanning (since #597), while
-   `analysis-jobs` is independent of `packaging-smoke` since #600 and both
-   remain off by default.
+   build now ships `scan-console` scanning (since #597) and `analysis-jobs`
+   (since #627), while `analysis-jobs` remains independent of
+   `packaging-smoke` (since #600) and `packaging-smoke` remains off by
+   default.
 4. **Integrate #37 after reconciliation and recovery work.** Watcher events are
    hints that schedule reconciliation. Test event bursts, overflow, stale jobs,
    root disable/removal, and crash recovery against #38/#40. Do not silently
@@ -397,8 +398,9 @@ Owner decision 2026-12-16 (RM-10): the shipped Phase 5 slices are NOT
 accepted as-is. The notes improvements are pulled into scope NOW (rich
 formatting, full-text search inside notes, revision/version history,
 journal-entry delete). Phase 5 acceptance is held until the notes work
-lands (plan PR #539, open at time of writing). NQ-1..NQ-13 remain owner
-decisions and are not decided here. Full record:
+lands (plan PR #539 merged; journal deletion #567, revision history #566,
+rich formatting #574, and project-note search #594). NQ-1..NQ-13 were decided
+by delegation on 2026-12-17 (#563). Full record:
 [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
 
 The Phase 5 project note search implementation adds a **Search notes** filter
@@ -440,31 +442,38 @@ spine, but the user-facing logic is this tag/flag model, not a heavyweight
 grouping ceremony. Album, genre, and tag filters are all filters over
 per-project flags/tags.
 
-At the Phase 9 planning baseline (`1f0e4f46`), Board and Library share a
+Board and Library share a
 [native filter predicate](crates/storage-sqlite/src/board.rs) applied before
-read limits. Album and genre selections still match no projects.
-Existing tags are stored per file (`project_file_tag`). The
+read limits. Album and genre selections now match real data through that
+predicate: release/album data landed in #820 (migration 033), parser/manual
+genre flags in #825 (migration 036), and full-store album/genre/tag filtering
+in #834. Existing tags are stored per file (`project_file_tag`). The
 [Releases follow-up plan](docs/review/phase8-grouping-release-rules/follow-up-plan.md)
-maps the missing data, owner questions and acceptance checks to that contract.
+maps the remaining client wiring and acceptance checks to that contract.
 
 The requirement applies in each phase that touches the Board:
 
 - **Phase 5 (Kanban and combined filter model):** extend the Board filter
   model so album/release, genre, tags, and existing Board filters compose with
   AND semantics across categories; define combined-filter behavior and
-  filtered lane counts now, with album/release and genre data arriving in
-  Phase 9 (formerly Phase 8). Filtered counts must cover matching projects beyond the bounded
-  card snapshot once the new filters ship.
+  filtered lane counts now. Album/release and genre data have since landed in
+  the Phase 9 backend work (#820, #825, #834), and backend filtered counts
+  cover matching projects beyond the bounded card snapshot. The Board genre
+  control and the Library album/genre controls remain unavailable placeholders
+  pending client wiring; releases step 8 slice 2 (PR #841) has not merged to
+  `origin/main`.
 - **Phase 6 (workspace and polish):** review Board filter controls in the
   responsive, keyboard, and accessibility states alongside the existing Board
   toolbar and visual review; keep English-only copy and no-match/empty/bounded
   states distinct.
-- **Phase 9 (formerly Phase 8; releases views):** ship album/release and genre filters over
-  per-project flags/tags alongside the existing tag filter, including combined
-  filters and filtered lane counts, in the releases views and Board. Album
-  flags create/maintain release membership; one or more genre flags/tags
-  allocate genres to the project; neither requires a separate grouping
-  ceremony.
+- **Phase 9 (formerly Phase 8; releases views):** backend album/release,
+  genre, and tag filtering over flags/tags — combined and full-store — landed
+  in #834 on the #820/#825 data model, with filtered lane counts. The Board
+  album filter is wired in the client (#833). Still pending: the Board genre
+  filter, the Library album/genre filters, and releases step 8 slice 2
+  (PR #841, not merged). Album flags create/maintain release membership; one
+  or more genre flags/tags allocate genres to the project; neither requires a
+  separate grouping ceremony.
 
 Filter behavior and copy (English only):
 
@@ -522,14 +531,21 @@ Keep these as outlines until the preceding design is informed by real usage.
 - **Phase 7 (new performance phase, owner decision 2026-12-16 RM-3):**
   quiet-host latency/memory validation against accepted targets;
   characterization only, no certification claims.
-- **Phase 8 (formerly Phase 7):** export enumeration; matcher;
-  confirmation/override; safe local media protocol; player
-  controls/accessibility; unavailable-file recovery.
-- **Phase 9 (formerly Phase 8):** release model on the G1 logical project spine with per-project
-  tag/flag album and genre allocation; ordered track editing; artwork/notes;
-  completion semantics; releases views, including Board album/release, genre,
-  and tag filters over per-project flags/tags, combined filters, and filtered
-  lane counts (see the Phase 5 Board filter requirement and the
+- **Phase 8 (formerly Phase 7):** landed slices — export enumeration (#510);
+  matcher (#515); confirmation/override (#522); safe local media protocol
+  (#527); player controls/accessibility (#530); unavailable-file recovery
+  (#531).
+- **Phase 9 (formerly Phase 8):** landed backend — release model with ordered
+  M:N membership and derived completion (#820, migration 033; examples
+  verified in #822), track-version persistence (#823, migration 034), release
+  scopes/undo-removal/per-release audio reads (#824, migration 035), FLP genre
+  to project flags with manual genres (#825, migration 036), bounded liner
+  notes (#837, migration 037), owned covers (#838, migration 038), and
+  full-store filtering (#834); landed client — Blueprint releases/Board/album
+  views (#833) and step 8 slice 1 liner notes + track genres (#840). Pending:
+  step 8 slice 2 (PR #841, not merged), the Board genre and Library
+  album/genre client controls, and native owned-cover client wiring (see the
+  Phase 5 Board filter requirement and the
   [Phase 8 prep document](docs/review/phase8-grouping-release-rules/README.md)).
 - **Phase 10 (formerly Phase 9):** metric definitions first; lifecycle/activity/plugin/work-time
   queries; dashboard/analytics views; large-library performance validation.

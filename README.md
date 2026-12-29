@@ -29,8 +29,9 @@ record: [owner-decisions-20261216](docs/review/owner-decisions-20261216.md).
   playback remains disabled by default. See the
   [owner decision](docs/review/owner-decisions-20261219.md).
   [field reliability matrix](docs/review/flp-intelligence-readiness/field-reliability.md)
-  records the supported fields and limitations across 46 fixtures and three
-  exact saved builds. [PR #404](https://github.com/guilhermebmichelin-create/fruitboard/pull/404)
+  records the supported fields and limitations across 58 committed files and
+  four exact saved builds (the three verified builds plus the promoted FL 21
+  build `21.2.2.3914`). [PR #404](https://github.com/guilhermebmichelin-create/fruitboard/pull/404)
   displays the detected saved version when a build is unverified.
 - **Library:** the development app displays saved project facts, channels,
   sample and plugin references, Plugin Explorer groups, pattern names and
@@ -104,18 +105,22 @@ requires eleven checks before an owner merge, now enforced by GitHub on `main`
 earlier wording counted ten); see [the live governance verification and
 historical policy](DEVELOPMENT.md#github-governance).
 
-The current shell's information hierarchy, responsive evidence, accessibility
-coverage, and intentional limitations are recorded in the
-[Issue #13 visual review](docs/review/issue-13/README.md). The first persisted
+The foundation shell's information hierarchy, responsive evidence,
+accessibility coverage, and intentional limitations are recorded in the
+[Issue #13 visual review](docs/review/issue-13/README.md) (historical
+low-fidelity shell evidence; the current Blueprint workspace, Board, and
+album views landed in PR #800 and PR #833). The first persisted
 workflow has separate [Issue #16 interaction evidence](docs/review/issue-16/README.md).
 The [Issue #18 Windows evidence](docs/review/issue-18/README.md) feeds the
 [Phase 1 checkpoint](docs/PHASE_1_REVIEW.md).
 
-The opt-in virtual Google Drive scan-root experiment is described in
+The historical virtual Google Drive scan-root experiment is described in
 [its safety and validation note](docs/research/drive-virtual-experimental.md).
-It is manual-scan-only, does not infer missing files, and has not passed a
-DriveFS host run. Filesystem scanning is included in the default desktop
-build; FLP analysis is not enabled by default.
+It is manual-scan-only, does not infer missing files, and passed one partial
+Stream-files host run for manual scans of freshly created, hydrated files
+(offline placeholders, mirrored comparison, and disconnect remain untested).
+Filesystem scanning is included in the default desktop build; FLP analysis is
+enabled by default through `analysis-jobs` (owner decision 2026-12-19, above).
 
 Owner decision 2026-12-16 (RM-8): Google Drive folders are a later-phase
 exploration item, not a current feature. The experimental Preferences add

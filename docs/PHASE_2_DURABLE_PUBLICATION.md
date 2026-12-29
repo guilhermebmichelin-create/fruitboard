@@ -177,4 +177,5 @@ before/after blobs (`committed_state` / `assert_committed_unchanged`).
 
 The storage crate still does no traversal, watcher activation, parser/content
 read, renderer scan activation, or source-file mutation. DriveFS, cross-volume,
-and FAT32 identity support remain unverified under #47/#48.
+and FAT32 identity support remain unverified and out of scope (#47/#48 closed
+NOT_PLANNED on 2026-12-16, local-NTFS-only under RM-4).
