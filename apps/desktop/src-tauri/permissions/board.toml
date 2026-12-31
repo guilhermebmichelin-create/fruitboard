@@ -41,6 +41,11 @@ description = "Allows the local main window to remove release membership."
 commands.allow = ["remove_release_membership"]
 
 [[permission]]
+identifier = "allow-undo-remove-release-membership"
+description = "Allows the local main window to restore a removed release membership."
+commands.allow = ["undo_remove_release_membership"]
+
+[[permission]]
 identifier = "allow-reorder-release-tracks"
 description = "Allows the local main window to reorder release tracks."
 commands.allow = ["reorder_release_tracks"]

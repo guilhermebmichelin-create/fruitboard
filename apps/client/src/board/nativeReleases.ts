@@ -1,4 +1,5 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
+import { LibraryAdapterError } from "../library/contracts";
 import { saveCover } from "../app/coverCache";
 import {
   RELEASE_NOTES_MAX_LENGTH,
@@ -458,7 +459,84 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       return album;
     });
   }
-  return { list, save, pickReleaseCover, removeReleaseCover };
+
+  async function undoRemoveReleaseMembership(
+    album: Album,
+    projectId: string,
+  ): Promise<Album> {
+    const releaseId = id(album.id);
+    id(projectId);
+    check(
+      !album.archived &&
+        album.trackInfo &&
+        album.trackInfo.length === album.tracks.length &&
+        !album.trackInfo.some((entry) => entry.projectId === projectId),
+    );
+    const restored = await request(
+      "undo_remove_release_membership",
+      { releaseId, projectId },
+      (value) => {
+        const row = record(value);
+        id(row["id"]);
+        const rank = row["rankKey"];
+        const trackNumber = row["trackNumber"];
+        check(
+          typeof rank === "number" &&
+            Number.isSafeInteger(rank) &&
+            rank >= 0 &&
+            typeof trackNumber === "number" &&
+            Number.isSafeInteger(trackNumber) &&
+            trackNumber >= 1 &&
+            trackNumber <= 500,
+        );
+        const result = track(value);
+        check(result.projectId === projectId && result.versionCount > 0);
+        return { ...result, trackNumber };
+      },
+    );
+    try {
+      // Undo restores the saved rank and versions in native storage. Read the
+      // full album rather than appending or reconstructing the order locally.
+      const refreshed = await readAlbum(releaseId);
+      const index = refreshed.trackInfo?.findIndex(
+        (entry) => entry.projectId === projectId,
+      );
+      const info =
+        index === undefined ? undefined : refreshed.trackInfo?.[index];
+      check(
+        info &&
+          index === restored.trackNumber - 1 &&
+          info.selected === restored.selected &&
+          info.versions.length === restored.versionCount &&
+          new Set(info.versions).size === restored.versionCount,
+      );
+      if (
+        isOwnedCover(album.cover) &&
+        isOwnedCover(refreshed.cover) &&
+        album.cover.available &&
+        refreshed.cover.available &&
+        album.cover.thumbnailUrl &&
+        album.cover.artworkId === refreshed.cover.artworkId
+      ) {
+        return {
+          ...refreshed,
+          cover: { ...refreshed.cover, thumbnailUrl: album.cover.thumbnailUrl },
+        };
+      }
+      return await withThumbnail(refreshed);
+    } catch {
+      // The write was acknowledged. A readback failure needs a reload before
+      // another attempt, even if the read itself reported unavailable.
+      throw new LibraryAdapterError("internal");
+    }
+  }
+  return {
+    list,
+    save,
+    pickReleaseCover,
+    removeReleaseCover,
+    undoRemoveReleaseMembership,
+  };
 }
 
 /**

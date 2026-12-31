@@ -53,6 +53,7 @@
     "allow-list-release-tracks",
     "allow-add-project-to-release",
     "allow-remove-release-membership",
+    "allow-undo-remove-release-membership",
     "allow-reorder-release-tracks",
     "allow-list-release-track-versions",
     "allow-set-release-track-version",

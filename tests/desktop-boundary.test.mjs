@@ -190,6 +190,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-list-release-tracks",
     "allow-add-project-to-release",
     "allow-remove-release-membership",
+    "allow-undo-remove-release-membership",
     "allow-reorder-release-tracks",
     "allow-list-release-track-versions",
     "allow-set-release-track-version",
@@ -372,6 +373,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "list_release_tracks",
     "add_project_to_release",
     "remove_release_membership",
+    "undo_remove_release_membership",
     "reorder_release_tracks",
     "list_release_track_versions",
     "set_release_track_version",
@@ -987,4 +989,32 @@ test("renderer error hooks do not print untrusted Error objects", () => {
   }
   assert.match(mount, /onError=\{containUntrustedRendererDiagnostic\}/);
   assert.doesNotMatch(mount, /console\.(?:debug|error|info|log|warn)/);
+});
+
+test("release membership undo is registered and called through its scoped permission", () => {
+  const command = "undo_remove_release_membership";
+  const permissions = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const handler = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  assert.match(handler, new RegExp(`commands\\.execute\\("${command}"`));
+  assert.match(host, new RegExp(`fn ${command}\\(`));
+  assert.match(host, new RegExp(`\\b${command},`));
+  assert.match(
+    permissions,
+    /identifier = "allow-undo-remove-release-membership"\r?\ndescription = [^\r\n]+\r?\ncommands\.allow = \["undo_remove_release_membership"\]/,
+  );
+  assert.ok(
+    capability.permissions.includes("allow-undo-remove-release-membership"),
+  );
+  assert.match(
+    readRootFile("apps/client/src/board/nativeReleases.ts"),
+    /"undo_remove_release_membership"/,
+  );
 });
