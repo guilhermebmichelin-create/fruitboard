@@ -8,6 +8,7 @@ import {
   type AlbumStore,
   type Cover,
   type OwnedCover,
+  type ReleaseAudioCandidate,
   type TrackInfo,
 } from "../app/albumSession";
 import {
@@ -216,6 +217,72 @@ function track(value: unknown) {
     ...(typeof archived === "boolean" ? { archived } : {}),
     ready,
     reasons: blockingReasons,
+  };
+}
+
+// Native storage bounds this result to 100 associations. The timestamp on the
+// wire is a signed i64 nanosecond count. JSON numbers at current dates can lose
+// sub-microsecond precision, which is not needed for the displayed milliseconds.
+const MAX_RELEASE_AUDIO_CANDIDATES = 100;
+const MAX_SIGNED_I64 = 9_223_372_036_854_775_808;
+function audioCandidate(
+  value: unknown,
+  allowedFiles: ReadonlySet<string>,
+): ReleaseAudioCandidate {
+  const row = record(value);
+  const associationId = id(row["associationId"]);
+  const projectFileId = id(row["projectFileId"]);
+  id(row["exportedAudioId"]);
+  const filename = row["exportDisplayFilename"];
+  const format = row["format"];
+  const state = row["state"];
+  const presence = row["presence"];
+  const present = row["present"];
+  const modifiedAtNs = row["exportedModifiedAtNs"];
+  const updatedAtMs = row["associationUpdatedAtMs"];
+  check(
+    allowedFiles.has(projectFileId) &&
+      (format === "wav" || format === "mp3" || format === "flac") &&
+      (state === "suggested" ||
+        state === "confirmed" ||
+        state === "rejected") &&
+      (presence === "present" ||
+        presence === "missing" ||
+        presence === "offline" ||
+        presence === "permission_denied") &&
+      typeof present === "boolean" &&
+      (!present || presence === "present") &&
+      typeof modifiedAtNs === "number" &&
+      Number.isInteger(modifiedAtNs) &&
+      modifiedAtNs >= -MAX_SIGNED_I64 &&
+      modifiedAtNs <= MAX_SIGNED_I64 &&
+      typeof updatedAtMs === "number" &&
+      Number.isSafeInteger(updatedAtMs) &&
+      updatedAtMs >= 0,
+  );
+  // Storage validates a Windows filename before saving it. Recheck the
+  // path-free UI boundary and reject control and bidi characters here.
+  check(
+    typeof filename === "string" &&
+      filename.length > 0 &&
+      filename.length <= 255 &&
+      !/[\\/:<>"|?*%~\p{Cc}\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/u.test(
+        filename,
+      ) &&
+      !filename.startsWith("$") &&
+      !filename.includes("${") &&
+      !/[. ]$/.test(filename) &&
+      filename.toLowerCase().endsWith("." + format),
+  );
+  return {
+    associationId,
+    projectFileId,
+    exportDisplayFilename: filename,
+    format,
+    state,
+    presence,
+    present,
+    modifiedAtMs: Math.trunc(modifiedAtNs / 1_000_000),
   };
 }
 
@@ -476,6 +543,42 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     });
   }
 
+  async function listReleaseTrackAudio(
+    album: Album,
+    projectId: string,
+  ): Promise<ReleaseAudioCandidate[]> {
+    const releaseId = id(album.id);
+    id(projectId);
+    const matches = album.trackInfo?.filter(
+      (entry) => entry.projectId === projectId,
+    );
+    check(
+      album.trackInfo &&
+        album.trackInfo.length === album.tracks.length &&
+        matches?.length === 1,
+    );
+    const versions = matches[0]!.versions.map(id);
+    const allowedFiles = new Set(versions);
+    check(versions.length > 0 && allowedFiles.size === versions.length);
+    return request(
+      "list_release_track_audio",
+      { releaseId, projectId },
+      (value) => {
+        const row = record(value);
+        check(row["releaseId"] === releaseId && row["projectId"] === projectId);
+        const candidates = items(
+          row["candidates"],
+          MAX_RELEASE_AUDIO_CANDIDATES,
+        ).map((candidate) => audioCandidate(candidate, allowedFiles));
+        check(
+          new Set(candidates.map((item) => item.associationId)).size ===
+            candidates.length,
+        );
+        return candidates;
+      },
+    );
+  }
+
   async function setReleaseTrackVersion(
     album: Album,
     projectId: string,
@@ -606,6 +709,7 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     pickReleaseCover,
     removeReleaseCover,
     setReleaseTrackVersion,
+    listReleaseTrackAudio,
     undoRemoveReleaseMembership,
   };
 }

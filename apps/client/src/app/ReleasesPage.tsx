@@ -48,6 +48,7 @@ import { Choice } from "./Choice";
 import { Sheet } from "./Sheet";
 import { TrackRemovalNotice } from "./TrackRemovalNotice";
 import { AlbumVersionPicker } from "./AlbumVersionPicker";
+import { TrackAudioExports } from "./TrackAudioExports";
 
 type Source = {
   project: BoardProject;
@@ -1318,6 +1319,14 @@ function AlbumDetail({
               const info = album.trackInfo?.[index];
               const versions = info?.versions ??
                 song?.versions.map((v) => v.id) ?? [id];
+              const versionOptions = versions.map((fileId) => ({
+                id: fileId,
+                name: info
+                  ? (library?.get(fileId)?.project.fileName ??
+                    song?.versions.find((v) => v.id === fileId)?.name)
+                  : (song?.versions.find((v) => v.id === fileId)?.name ??
+                    library?.get(fileId)?.project.fileName),
+              }));
               const path =
                 "/project/" +
                 encodeURIComponent(id) +
@@ -1344,14 +1353,8 @@ function AlbumDetail({
                     albumId={album.id}
                     index={index}
                     name={name}
-                    versions={versions.map((fileId) => ({
-                      id: fileId,
-                      name: info
-                        ? (library?.get(fileId)?.project.fileName ??
-                          song?.versions.find((v) => v.id === fileId)?.name)
-                        : (song?.versions.find((v) => v.id === fileId)?.name ??
-                          library?.get(fileId)?.project.fileName),
-                    }))}
+                    projectId={info?.projectId}
+                    versions={versionOptions}
                     selected={info ? info.selected : id}
                     locked={locked || !!info?.archived}
                     changed={(label, trackName) =>
@@ -1380,9 +1383,25 @@ function AlbumDetail({
                       )
                     }
                   />
-                  <span data-heading="Audio">
-                    {info ? info.audio : <AudioStatus audio={audio} id={id} />}
-                  </span>
+                  {info && removalSession.listReleaseTrackAudio ? (
+                    <TrackAudioExports
+                      album={album}
+                      projectId={info.projectId}
+                      trackName={name}
+                      trackNumber={index + 1}
+                      versions={versionOptions}
+                      load={removalSession.listReleaseTrackAudio}
+                      status={info.audio}
+                    />
+                  ) : (
+                    <span data-heading="Audio">
+                      {info ? (
+                        info.audio
+                      ) : (
+                        <AudioStatus audio={audio} id={id} />
+                      )}
+                    </span>
+                  )}
                   <span
                     data-heading="Readiness"
                     data-ready={info?.ready ?? item?.ready}

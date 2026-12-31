@@ -1,38 +1,17 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Choice } from "./Choice";
 import { useAlbums } from "./albumSession";
-
-type Version = { id: string; name: string | undefined };
-
-function displayName(name: string | undefined) {
-  return (
-    name
-      ?.split(/[\\/]/)
-      .at(-1)
-      ?.replace(/\p{Cc}/gu, "")
-      .trim() || undefined
-  );
-}
-
-// A source name may include a path. Only show its final component, and use a
-// numbered label when the name is absent or contains only an identifier.
-function versionLabels(versions: Version[]) {
-  const ids = new Set(versions.map((version) => version.id));
-  const labels = versions.map(({ name }, index) => {
-    const basename = displayName(name);
-    return !basename || ids.has(basename) ? "Version " + (index + 1) : basename;
-  });
-  const counts = new Map<string, number>();
-  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
-  return labels.map((label, index) =>
-    (counts.get(label) ?? 0) > 1 ? label + " · Version " + (index + 1) : label,
-  );
-}
+import {
+  displayName,
+  versionLabels,
+  type AlbumVersion,
+} from "./albumVersionLabels";
 
 export function AlbumVersionPicker({
   albumId,
   index,
   name,
+  projectId,
   versions,
   selected,
   locked,
@@ -41,7 +20,8 @@ export function AlbumVersionPicker({
   albumId: string;
   index: number;
   name: string;
-  versions: Version[];
+  projectId?: string | undefined;
+  versions: AlbumVersion[];
   selected: string | null;
   locked: boolean;
   changed: (label: string, trackName: string) => void;
@@ -59,7 +39,7 @@ export function AlbumVersionPicker({
     setLastIssue(session.issue);
     if (session.issue !== "save") setError(false);
   }
-  const labels = versionLabels(versions);
+  const labels = versionLabels(versions, projectId ? [projectId] : []);
   const selectedIndex = versions.findIndex(
     (version) => version.id === selected,
   );
@@ -68,7 +48,9 @@ export function AlbumVersionPicker({
     versions.length > 1 || (versions.length > 0 && !selectedId);
   const safeTrackName = displayName(name);
   const trackName =
-    !safeTrackName || versions.some((version) => version.id === safeTrackName)
+    !safeTrackName ||
+    projectId === safeTrackName ||
+    versions.some((version) => version.id === safeTrackName)
       ? "Track " + (index + 1)
       : safeTrackName;
 

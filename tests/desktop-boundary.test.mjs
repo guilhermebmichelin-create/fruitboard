@@ -193,6 +193,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-undo-remove-release-membership",
     "allow-reorder-release-tracks",
     "allow-list-release-track-versions",
+    "allow-list-release-track-audio",
     "allow-set-release-track-version",
     "allow-pick-release-cover",
     "allow-remove-release-cover",
@@ -376,6 +377,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "undo_remove_release_membership",
     "reorder_release_tracks",
     "list_release_track_versions",
+    "list_release_track_audio",
     "set_release_track_version",
     "pick_release_cover",
     "remove_release_cover",
@@ -1016,5 +1018,31 @@ test("release membership undo is registered and called through its scoped permis
   assert.match(
     readRootFile("apps/client/src/board/nativeReleases.ts"),
     /"undo_remove_release_membership"/,
+  );
+});
+
+test("release track audio uses a scoped read-only permission", () => {
+  const command = "list_release_track_audio";
+  const permissions = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const handler = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  assert.match(handler, new RegExp(`commands\\.execute\\("${command}"`));
+  assert.match(host, new RegExp(`fn ${command}\\(`));
+  assert.match(host, new RegExp(`\\b${command},`));
+  assert.match(
+    permissions,
+    /identifier = "allow-list-release-track-audio"\r?\ndescription = [^\r\n]+\r?\ncommands\.allow = \["list_release_track_audio"\]/,
+  );
+  assert.ok(capability.permissions.includes("allow-list-release-track-audio"));
+  assert.match(
+    readRootFile("apps/client/src/board/nativeReleases.ts"),
+    /"list_release_track_audio"/,
   );
 });
