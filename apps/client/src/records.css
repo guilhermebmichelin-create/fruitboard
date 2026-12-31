@@ -800,6 +800,23 @@
   min-height: 1.6rem;
   padding: 0.1rem 0.45rem;
 }
+.album-version-picker {
+  min-inline-size: 0;
+}
+.album-version-picker .choice {
+  min-inline-size: 0;
+  padding-inline: 0.45rem;
+}
+.album-version-picker .choice bdi {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.album-version-error {
+  color: var(--stage-arrangement);
+  overflow-wrap: anywhere;
+}
 .track-genre-editor .record-actions {
   justify-self: end;
 }

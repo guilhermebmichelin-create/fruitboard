@@ -124,6 +124,23 @@ function coversEqual(a: Cover | null, b: Cover | null): boolean {
   if (isOwnedCover(a) && isOwnedCover(b)) return a.artworkId === b.artworkId;
   return a === b;
 }
+
+function preserveThumbnail(before: Album, refreshed: Album): Album | undefined {
+  if (
+    isOwnedCover(before.cover) &&
+    isOwnedCover(refreshed.cover) &&
+    before.cover.available &&
+    refreshed.cover.available &&
+    before.cover.thumbnailUrl &&
+    before.cover.artworkId === refreshed.cover.artworkId
+  ) {
+    return {
+      ...refreshed,
+      cover: { ...refreshed.cover, thumbnailUrl: before.cover.thumbnailUrl },
+    };
+  }
+  return undefined;
+}
 function summary(value: unknown) {
   const row = record(value);
   const { title, kind, notes, archivedAtMs, requiresAudio } = row;
@@ -166,6 +183,7 @@ function track(value: unknown) {
     projectId,
     selectedProjectFileId,
     versionCount,
+    archived,
     hasConfirmedAudio,
     hasSuggestedAudio,
     ready,
@@ -178,7 +196,8 @@ function track(value: unknown) {
       versionCount <= 500,
   );
   check(
-    typeof hasConfirmedAudio === "boolean" &&
+    (archived === undefined || typeof archived === "boolean") &&
+      typeof hasConfirmedAudio === "boolean" &&
       typeof hasSuggestedAudio === "boolean" &&
       typeof ready === "boolean" &&
       Array.isArray(blockingReasons) &&
@@ -194,6 +213,7 @@ function track(value: unknown) {
     audio,
     selected: selectedProjectFileId === null ? null : id(selectedProjectFileId),
     versionCount,
+    ...(typeof archived === "boolean" ? { archived } : {}),
     ready,
     reasons: blockingReasons,
   };
@@ -250,6 +270,7 @@ export function createAlbumStore(execute: Execute): AlbumStore {
                 );
                 check(
                   ids.length === t.versionCount &&
+                    new Set(ids).size === ids.length &&
                     (!t.selected || ids.includes(t.selected)),
                 );
                 return ids;
@@ -394,12 +415,7 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     const old = removed[0],
       file = added[0];
     if (old && file) {
-      check(old.versions.includes(file));
-      await request(
-        "set_release_track_version",
-        { releaseId, projectId: old.projectId, projectFileId: file },
-        track,
-      );
+      return setReleaseTrackVersion(before, old.projectId, file);
     } else if (old) {
       await request(
         "remove_release_membership",
@@ -460,6 +476,71 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     });
   }
 
+  async function setReleaseTrackVersion(
+    album: Album,
+    projectId: string,
+    projectFileId: string,
+  ): Promise<Album> {
+    const releaseId = id(album.id);
+    id(projectId);
+    id(projectFileId);
+    const info = album.trackInfo;
+    check(
+      !album.archived &&
+        info &&
+        info.length === album.tracks.length &&
+        new Set(info.map((entry) => entry.projectId)).size === info.length,
+    );
+    const index = info.findIndex((entry) => entry.projectId === projectId);
+    const selected = info[index];
+    check(
+      selected &&
+        !selected.archived &&
+        selected.versions.includes(projectFileId) &&
+        new Set(selected.versions).size === selected.versions.length,
+    );
+    if (selected.selected === projectFileId) return album;
+    const changed = await request(
+      "set_release_track_version",
+      { releaseId, projectId, projectFileId },
+      (value) => {
+        const result = track(value);
+        check(
+          result.projectId === projectId &&
+            result.selected === projectFileId &&
+            !result.archived &&
+            result.versionCount === selected.versions.length,
+        );
+        return result;
+      },
+    );
+    try {
+      const refreshed = await readAlbum(releaseId);
+      const refreshedInfo = refreshed.trackInfo;
+      check(
+        !refreshed.archived &&
+          refreshedInfo &&
+          refreshedInfo.length === info.length &&
+          !refreshedInfo[index]?.archived &&
+          refreshedInfo.every(
+            (entry, i) =>
+              entry.projectId === info[i]?.projectId &&
+              entry.selected ===
+                (i === index ? changed.selected : info[i]?.selected) &&
+              entry.versions.length === info[i]?.versions.length &&
+              entry.versions.every((file) => info[i]?.versions.includes(file)),
+          ),
+      );
+      return (
+        preserveThumbnail(album, refreshed) ?? (await withThumbnail(refreshed))
+      );
+    } catch {
+      // The write was acknowledged. A failed or inconsistent read must be
+      // reloaded before the caller can safely retry.
+      throw new LibraryAdapterError("internal");
+    }
+  }
+
   async function undoRemoveReleaseMembership(
     album: Album,
     projectId: string,
@@ -510,20 +591,9 @@ export function createAlbumStore(execute: Execute): AlbumStore {
           info.versions.length === restored.versionCount &&
           new Set(info.versions).size === restored.versionCount,
       );
-      if (
-        isOwnedCover(album.cover) &&
-        isOwnedCover(refreshed.cover) &&
-        album.cover.available &&
-        refreshed.cover.available &&
-        album.cover.thumbnailUrl &&
-        album.cover.artworkId === refreshed.cover.artworkId
-      ) {
-        return {
-          ...refreshed,
-          cover: { ...refreshed.cover, thumbnailUrl: album.cover.thumbnailUrl },
-        };
-      }
-      return await withThumbnail(refreshed);
+      return (
+        preserveThumbnail(album, refreshed) ?? (await withThumbnail(refreshed))
+      );
     } catch {
       // The write was acknowledged. A readback failure needs a reload before
       // another attempt, even if the read itself reported unavailable.
@@ -535,6 +605,7 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     save,
     pickReleaseCover,
     removeReleaseCover,
+    setReleaseTrackVersion,
     undoRemoveReleaseMembership,
   };
 }
