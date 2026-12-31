@@ -194,6 +194,8 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-reorder-release-tracks",
     "allow-list-release-track-versions",
     "allow-list-release-track-audio",
+    "allow-get-project-version-picks",
+    "allow-set-project-version-picks",
     "allow-set-release-track-version",
     "allow-pick-release-cover",
     "allow-remove-release-cover",
@@ -378,6 +380,8 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "reorder_release_tracks",
     "list_release_track_versions",
     "list_release_track_audio",
+    "get_project_version_picks",
+    "set_project_version_picks",
     "set_release_track_version",
     "pick_release_cover",
     "remove_release_cover",
@@ -1045,4 +1049,32 @@ test("release track audio uses a scoped read-only permission", () => {
     readRootFile("apps/client/src/board/nativeReleases.ts"),
     /"list_release_track_audio"/,
   );
+});
+
+test("project version choices use separate scoped desktop permissions", () => {
+  const permissions = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const handler = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  const adapter = readRootFile("apps/client/src/board/nativeReleases.ts");
+  for (const action of ["get", "set"]) {
+    const command = action + "_project_version_picks";
+    const permission = "allow-" + action + "-project-version-picks";
+    const section = permissions
+      .split("[[permission]]")
+      .find((part) => part.includes('identifier = "' + permission + '"'));
+    assert.ok(section);
+    assert.ok(section.includes('commands.allow = ["' + command + '"]'));
+    assert.ok(capability.permissions.includes(permission));
+    assert.ok(host.includes("fn " + command + "("));
+    assert.ok(host.includes("    " + command + ","));
+    assert.ok(handler.includes('commands.execute("' + command + '"'));
+    assert.ok(adapter.includes('"' + command + '"'));
+  }
 });

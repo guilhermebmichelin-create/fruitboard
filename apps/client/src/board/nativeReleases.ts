@@ -8,6 +8,8 @@ import {
   type AlbumStore,
   type Cover,
   type OwnedCover,
+  type ProjectVersionPicks,
+  type ProjectVersionPickValues,
   type ReleaseAudioCandidate,
   type TrackInfo,
 } from "../app/albumSession";
@@ -33,6 +35,33 @@ function record(value: unknown) {
 function id(value: unknown) {
   check(typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value));
   return value;
+}
+function nullableId(value: unknown): string | null {
+  return value === null ? null : id(value);
+}
+function projectVersionPicks(
+  value: unknown,
+  projectId: string,
+): ProjectVersionPicks {
+  const row = record(value);
+  const currentProjectFileId = nullableId(row["currentProjectFileId"]);
+  const finalExportAssociationId = nullableId(row["finalExportAssociationId"]);
+  const updatedAtMs = row["updatedAtMs"];
+  check(
+    id(row["projectId"]) === projectId &&
+      (updatedAtMs === null ||
+        (typeof updatedAtMs === "number" &&
+          Number.isSafeInteger(updatedAtMs) &&
+          updatedAtMs >= 0)) &&
+      (currentProjectFileId === null && finalExportAssociationId === null) ===
+        (updatedAtMs === null),
+  );
+  return {
+    projectId,
+    currentProjectFileId,
+    finalExportAssociationId,
+    updatedAtMs,
+  };
 }
 function items(value: unknown, limit = 500): unknown[] {
   check(Array.isArray(value) && value.length <= limit);
@@ -579,6 +608,135 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     );
   }
 
+  async function getProjectVersionPicks(
+    projectId: string,
+  ): Promise<ProjectVersionPicks> {
+    id(projectId);
+    return request("get_project_version_picks", { projectId }, (value) =>
+      projectVersionPicks(value, projectId),
+    );
+  }
+
+  async function setProjectVersionPicks(
+    album: Album,
+    expected: ProjectVersionPicks,
+    next: ProjectVersionPickValues,
+  ): Promise<ProjectVersionPicks> {
+    const releaseId = id(album.id);
+    const projectId = id(expected.projectId);
+    const before = projectVersionPicks(expected, projectId);
+    const values = record(next);
+    const currentProjectFileId = nullableId(values["currentProjectFileId"]);
+    const finalExportAssociationId = nullableId(
+      values["finalExportAssociationId"],
+    );
+    const tracks = album.trackInfo;
+    check(
+      !album.archived &&
+        tracks &&
+        tracks.length === album.tracks.length &&
+        new Set(tracks.map((track) => track.projectId)).size === tracks.length,
+    );
+    const trackIndex = tracks.findIndex(
+      (track) => track.projectId === projectId,
+    );
+    const member = tracks[trackIndex];
+    check(
+      member &&
+        !member.archived &&
+        member.versions.length <= 500 &&
+        new Set(member.versions.map(id)).size === member.versions.length &&
+        (!member.selected || member.versions.includes(member.selected)),
+    );
+    const currentChanged = currentProjectFileId !== before.currentProjectFileId;
+    const finalChanged =
+      finalExportAssociationId !== before.finalExportAssociationId;
+    check(
+      !currentChanged ||
+        currentProjectFileId === null ||
+        member.versions.includes(currentProjectFileId),
+    );
+
+    if (currentChanged || finalChanged) {
+      // Recheck membership and archive state against storage before replacing
+      // project-wide choices. The album snapshot may have changed meanwhile.
+      const fresh = await request(
+        "list_release_tracks",
+        { releaseId },
+        (value) => {
+          const row = record(value);
+          const { album: release, totalTracks } = summary(row["release"]);
+          const entries = items(row["tracks"]).map(track);
+          check(
+            release.id === releaseId &&
+              !release.archived &&
+              entries.length === totalTracks &&
+              new Set(entries.map((entry) => entry.projectId)).size ===
+                entries.length,
+          );
+          const entry = entries.find((entry) => entry.projectId === projectId);
+          check(entry && !entry.archived);
+          return entry;
+        },
+      );
+      if (currentChanged && currentProjectFileId !== null) {
+        await request(
+          "list_release_track_versions",
+          { releaseId, projectId },
+          (value) => {
+            const row = record(value);
+            check(
+              row["releaseId"] === releaseId && row["projectId"] === projectId,
+            );
+            const versions = items(row["versions"]).map((version) =>
+              id(record(version)["projectFileId"]),
+            );
+            check(
+              versions.length === fresh.versionCount &&
+                new Set(versions).size === versions.length &&
+                versions.includes(currentProjectFileId),
+            );
+          },
+        );
+      }
+      if (finalChanged && finalExportAssociationId !== null) {
+        const candidates = await listReleaseTrackAudio(album, projectId);
+        check(
+          candidates.some(
+            (candidate) =>
+              candidate.associationId === finalExportAssociationId &&
+              candidate.present &&
+              candidate.presence === "present" &&
+              candidate.state !== "rejected",
+          ),
+        );
+      }
+    }
+
+    // The native command replaces both choices. Preserve an untouched choice
+    // even when it is absent from this album or its file is now unavailable.
+    const latest = await getProjectVersionPicks(projectId);
+    if (
+      latest.currentProjectFileId !== before.currentProjectFileId ||
+      latest.finalExportAssociationId !== before.finalExportAssociationId ||
+      latest.updatedAtMs !== before.updatedAtMs
+    )
+      throw new LibraryAdapterError("conflict");
+    if (!currentChanged && !finalChanged) return latest;
+    return request(
+      "set_project_version_picks",
+      { projectId, currentProjectFileId, finalExportAssociationId },
+      (value) => {
+        const saved = projectVersionPicks(value, projectId);
+        check(
+          saved.currentProjectFileId === currentProjectFileId &&
+            saved.finalExportAssociationId === finalExportAssociationId,
+        );
+        return saved;
+      },
+    );
+  }
+
   async function setReleaseTrackVersion(
     album: Album,
     projectId: string,
@@ -708,6 +866,8 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     save,
     pickReleaseCover,
     removeReleaseCover,
+    getProjectVersionPicks,
+    setProjectVersionPicks,
     setReleaseTrackVersion,
     listReleaseTrackAudio,
     undoRemoveReleaseMembership,

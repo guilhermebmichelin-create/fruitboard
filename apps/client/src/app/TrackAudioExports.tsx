@@ -6,7 +6,12 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { type Album, type ReleaseAudioCandidate } from "./albumSession";
+import {
+  useAlbums,
+  type Album,
+  type ReleaseAudioCandidate,
+} from "./albumSession";
+import { ProjectVersionPicks } from "./ProjectVersionPicks";
 import {
   displayName,
   versionLabels,
@@ -59,6 +64,7 @@ export function TrackAudioExports({
   versions,
   load,
   status: audioStatus,
+  currentChanged,
 }: {
   album: Album;
   projectId: string;
@@ -67,8 +73,14 @@ export function TrackAudioExports({
   versions: AlbumVersion[];
   load: LoadExports;
   status: ReactNode;
+  currentChanged: (projectId: string) => void;
 }) {
+  const session = useAlbums();
   const [open, setOpen] = useState(false);
+  const [choiceActivity, setChoiceActivity] = useState({
+    editing: false,
+    saving: false,
+  });
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
@@ -127,8 +139,10 @@ export function TrackAudioExports({
   }
 
   function close() {
+    if (choiceActivity.saving) return;
     request.current++;
     setExports([]);
+    setChoiceActivity({ editing: false, saving: false });
     restoreFocus.current = true;
     setOpen(false);
   }
@@ -155,6 +169,7 @@ export function TrackAudioExports({
               <button
                 ref={closeButton}
                 className="sheet-action"
+                disabled={choiceActivity.saving}
                 onClick={close}
               >
                 Close
@@ -167,9 +182,9 @@ export function TrackAudioExports({
             <button
               ref={refreshButton}
               className="sheet-action"
-              aria-disabled={status === "loading"}
+              aria-disabled={status === "loading" || choiceActivity.editing}
               onClick={() => {
-                if (status !== "loading") refresh();
+                if (status !== "loading" && !choiceActivity.editing) refresh();
               }}
             >
               Refresh exports
@@ -196,6 +211,27 @@ export function TrackAudioExports({
                 No audio exports are associated with this track.
               </p>
             )}
+            {status === "ready" &&
+              session?.getProjectVersionPicks &&
+              session.setProjectVersionPicks && (
+                <ProjectVersionPicks
+                  key={projectId}
+                  album={album}
+                  projectId={projectId}
+                  versions={versions}
+                  exports={exports}
+                  locked={
+                    album.archived ||
+                    !!album.trackInfo?.find(
+                      (track) => track.projectId === projectId,
+                    )?.archived
+                  }
+                  activity={(editing, saving) =>
+                    setChoiceActivity({ editing, saving })
+                  }
+                  currentChanged={currentChanged}
+                />
+              )}
             {status === "ready" && exports.length > 0 && (
               <ul className="track-audio-list" aria-label="Audio exports">
                 {exports.map((candidate) => {
