@@ -168,7 +168,11 @@ attempt to open the media endpoint as a page uses no session or query and
 must leave the original project page intact. No media address is returned
 to the controller.
 
-The run reports fixed stage names, the revision and the executable digest.
+The run reports fixed stage names, the revision, and separate SHA-256 digests
+for the compiler output, installer and installed executable. Tauri sets the
+[NSIS bundle marker](../installed-library-details-252/README.md) from
+`UNK` to `NSS` in the installed copy. The check verifies that exact marker
+and byte equality everywhere else. It reads both files without modifying them.
 The isolated evidence directory contains `playback-summary.json` on success.
 The runner uninstalls its own package and preserves the synthetic evidence
 and temporary profile for local review. Keep those directories out of Git.

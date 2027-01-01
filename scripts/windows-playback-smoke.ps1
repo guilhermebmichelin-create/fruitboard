@@ -34,8 +34,14 @@ function Get-PlaybackListenerOwnedBy {
             $entry = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
             if ($null -eq $entry) { break }
             if ($first -and $entry.Name -ne "msedgewebview2.exe") { break }
+            if ($first) { $listenerExecutable = $entry.ExecutablePath }
             $first = $false
-            if ([int]$entry.ParentProcessId -eq $ApplicationPid) { return $true }
+            if ([int]$entry.ParentProcessId -eq $ApplicationPid) {
+                $runtime = [Diagnostics.FileVersionInfo]::GetVersionInfo($listenerExecutable)
+                $version = "{0}.{1}.{2}.{3}" -f $runtime.FileMajorPart, $runtime.FileMinorPart, $runtime.FileBuildPart, $runtime.FilePrivatePart
+                Write-Host "PLAYBACK_WEBVIEW2=$version"
+                return $true
+            }
             $processId = [int]$entry.ParentProcessId
         }
     }
@@ -152,6 +158,7 @@ $fixtureDirectory = Join-Path $runRoot "Playback Fixture"
 $smokeLockOwner = New-FoundationSmokeLockOwner -RunId $runId -Purpose "windows-playback-smoke" -RunRoot $runRoot -InstallDirectory $installDirectory
 try {
     Write-Output "PLAYBACK_STAGE=PREFLIGHT"
+    Write-Output "PLAYBACK_WINDOWS=$([Environment]::OSVersion.Version.ToString())"
     Assert-ContainedPath -Candidate $profileRoot -Parent ([IO.Path]::GetTempPath())
     Assert-ContainedPath -Candidate $runRoot -Parent $evidenceRoot
     Assert-ContainedPath -Candidate $installDirectory -Parent $runRoot
@@ -228,6 +235,7 @@ try {
     if ((Get-AuthenticodeSignature -LiteralPath $installerPath).Status -ne [System.Management.Automation.SignatureStatus]::NotSigned) {
         throw "Expected an unsigned development installer."
     }
+    $installerHash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash
     $builtApplication = Join-Path $cargoTargetDirectory "release\fruitboard-desktop.exe"
     Assert-NoReparsePath -Candidate $builtApplication
     $builtHash = (Get-FileHash -LiteralPath $builtApplication -Algorithm SHA256).Hash
@@ -253,18 +261,28 @@ try {
     Write-Output "PLAYBACK_STAGE=INSTALL"
     Assert-PlaybackRegistrationAbsent
     if (Test-Path -LiteralPath $installDirectory) { throw "Install directory already exists." }
+    $stage = "RUN_INSTALLER"
     $installAttempted = $true
     Install-SmokePackage -InstallerPath $installerPath
+    $stage = "INSTALLED_EXECUTABLE"
     $applicationPath = Join-Path $installDirectory "fruitboard-desktop.exe"
     Assert-NoReparsePath -Candidate $applicationPath
     $installedHash = (Get-FileHash -LiteralPath $applicationPath -Algorithm SHA256).Hash
-    if ($installedHash -ne $builtHash) { throw "Installed executable differs from build." }
+    # Tauri marks the executable in the NSIS package, then restores the
+    # compiler output. Require the exact marker and compare all other bytes.
+    $stage = "NSIS_MARKER"
+    $executableCheck = Join-Path $resolvedRepositoryRoot "scripts\lib\installed-playback-executable.mjs"
+    & $nodePath $executableCheck $builtApplication $applicationPath $builtHash $installedHash
+    if ($LASTEXITCODE -ne 0) { throw "Unexpected installed executable." }
+    Write-Output "PLAYBACK_STAGE=NSIS_MARKER_VERIFIED"
+    $stage = "INSTALLED_SIGNATURE"
     if ((Get-AuthenticodeSignature -LiteralPath $applicationPath).Status -ne [System.Management.Automation.SignatureStatus]::NotSigned) {
         throw "Expected an unsigned development application."
     }
     foreach ($sidecar in @("fruitboard-sidecar-smoke", "fruitboard-flp-parser")) {
+        $stage = if ($sidecar -eq "fruitboard-sidecar-smoke") { "SMOKE_SIDECAR" } else { "PARSER_SIDECAR" }
         $installedSidecar = Join-Path $installDirectory "$sidecar.exe"
-        $preparedSidecar = Join-Path $resolvedRepositoryRoot "apps\desktop\src-tauri\binaries\$sidecar-x86_64-pc-windows-msvc.exe"
+        $preparedSidecar = Join-Path $resolvedRepositoryRoot "apps\desktop\src-tauri\binaries\${sidecar}-x86_64-pc-windows-msvc.exe"
         Assert-NoReparsePath -Candidate $installedSidecar
         Assert-NoReparsePath -Candidate $preparedSidecar
         if ((Get-FileHash -LiteralPath $installedSidecar -Algorithm SHA256).Hash -ne
@@ -304,7 +322,10 @@ $summary = [ordered]@{
     schemaVersion = 1
     status = "passed"
     sourceRevision = $revision
+    installerSha256 = $installerHash
+    compilerExecutableSha256 = $builtHash
     installedExecutableSha256 = $installedHash
+    nsisMarkerVerified = $true
     approvedFixtureSha256 = $fixtureHash
     playback = "passed"
     sourceBytesUnchanged = $true
@@ -314,5 +335,7 @@ $summary = [ordered]@{
 $summaryPath = Join-Path $runRoot "playback-summary.json"
 $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $summaryPath -Encoding utf8
 Write-Output "PLAYBACK_SOURCE=$revision"
+Write-Output "PLAYBACK_COMPILER_SHA256=$builtHash"
+Write-Output "PLAYBACK_INSTALLER_SHA256=$installerHash"
 Write-Output "PLAYBACK_EXECUTABLE_SHA256=$installedHash"
 Write-Output "PLAYBACK_STAGE=PASSED"
