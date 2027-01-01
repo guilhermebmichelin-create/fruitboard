@@ -41,6 +41,11 @@ description = "Allows the local main window to remove release membership."
 commands.allow = ["remove_release_membership"]
 
 [[permission]]
+identifier = "allow-undo-remove-release-membership"
+description = "Allows the local main window to restore a removed release membership."
+commands.allow = ["undo_remove_release_membership"]
+
+[[permission]]
 identifier = "allow-reorder-release-tracks"
 description = "Allows the local main window to reorder release tracks."
 commands.allow = ["reorder_release_tracks"]
@@ -51,9 +56,29 @@ description = "Allows the local main window to list release track versions."
 commands.allow = ["list_release_track_versions"]
 
 [[permission]]
+identifier = "allow-list-release-track-audio"
+description = "Allows the local main window to read export candidates for a release track."
+commands.allow = ["list_release_track_audio"]
+
+[[permission]]
+identifier = "allow-get-project-version-picks"
+description = "Allows the local main window to read a project's explicit current and final version choices."
+commands.allow = ["get_project_version_picks"]
+
+[[permission]]
+identifier = "allow-set-project-version-picks"
+description = "Allows the local main window to replace a project's explicit current and final version choices."
+commands.allow = ["set_project_version_picks"]
+
+[[permission]]
 identifier = "allow-set-release-track-version"
 description = "Allows the local main window to set release track version."
 commands.allow = ["set_release_track_version"]
+
+[[permission]]
+identifier = "allow-set-release-audio-requirement"
+description = "Allows the local main window to change one release's audio requirement."
+commands.allow = ["set_release_audio_requirement"]
 
 [[permission]]
 identifier = "allow-pick-release-cover"

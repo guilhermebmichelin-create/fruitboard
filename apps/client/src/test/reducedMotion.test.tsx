@@ -4,7 +4,12 @@ import { fileURLToPath } from "node:url";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createFruitboardMemoryRouter } from "../app/router";
+import { createFakeBoardAdapter, makeBoardProject } from "../board/fake";
+import { createFakePlatform } from "../platform/fake";
+import { chooseOption } from "./chooseOption";
 import { createFakeLibraryScanAdapter } from "../library/fake";
 import { LibraryPage } from "../library/LibraryPage";
 import type { ScanRoot } from "../platform/contracts";
@@ -36,6 +41,58 @@ describe("reduced motion", () => {
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.library-jumps button[\s\S]*?--prism-y:\s*0\s*!important/,
     );
   });
+
+  it.each([true, false])(
+    "gates route and card landing animations with reduced motion %s",
+    async (reduced) => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: reduced && query === "(prefers-reduced-motion: reduce)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      const router = createFruitboardMemoryRouter(
+        createFakePlatform({
+          status: "ok",
+          runtime: "desktop",
+          version: "1.2.3-test",
+          mediaPlaybackAvailable: true,
+        }),
+        ["/library"],
+        createFakeLibraryScanAdapter({ roots: [root], files: [] }),
+        "native",
+        createFakeBoardAdapter({
+          projects: [makeBoardProject({ projectFileId: "song" })],
+        }),
+      );
+      const user = userEvent.setup();
+      render(<RouterProvider router={router} />);
+      const main = await screen.findByRole("main");
+      const routeAnimation = vi.fn(() => ({ cancel: vi.fn() }));
+      Object.defineProperty(main, "animate", { value: routeAnimation });
+      await act(async () => {
+        await router.navigate("/board");
+      });
+      const move = await screen.findByLabelText("move song.flp to stage");
+      expect(routeAnimation).toHaveBeenCalledTimes(reduced ? 0 : 1);
+
+      // Moving the card mounts a new list item in the destination lane.
+      const landing = vi.fn();
+      const prototype = HTMLLIElement.prototype;
+      const original = Object.getOwnPropertyDescriptor(prototype, "animate");
+      Object.defineProperty(prototype, "animate", {
+        configurable: true,
+        value: landing,
+      });
+      try {
+        await chooseOption(user, move, "ws_mix");
+        await screen.findByText("song.flp moved to Mix.");
+        expect(landing).toHaveBeenCalledTimes(reduced ? 0 : 1);
+      } finally {
+        if (original) Object.defineProperty(prototype, "animate", original);
+        else Reflect.deleteProperty(prototype, "animate");
+      }
+    },
+  );
 
   it("keeps real scan status and counters updating when the preference changes", async () => {
     // jsdom does not evaluate media queries or paint animations. Simulate the
