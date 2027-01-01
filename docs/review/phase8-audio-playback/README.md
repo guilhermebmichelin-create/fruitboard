@@ -2,8 +2,8 @@
 
 Phase 8 was formerly Phase 7. The [roadmap](../../../ROADMAP.md) and
 [phase checkpoint](../../../DEVELOPMENT.md#phase-review-checkpoint) govern
-acceptance. This handoff covers playback and the pending-playback fix. Release
-project choices are outside its scope.
+acceptance. This handoff covers playback, the pending-playback fix and the
+AU-4 first-use explanation. Release project choices are outside its scope.
 
 ## Evidence and remaining work
 
@@ -57,19 +57,51 @@ describe WAV, MP3 and FLAC generation. Scan the synthetic project root, find or
 manually associate an export, and confirm it explicitly. Keep raw logs and
 fixtures outside Git. Do not capture media URLs, tokens or local paths.
 
+## AU-4 first-use addendum
+
+The [#507 closed-copy mapping](../phase7-player-507/README.md#5-fixed-copy-closed-vocabulary)
+maps `access_denied` to the fixed unavailable message. AU-4 adds a first-use
+explanation only after an explicit Play returns `access_denied` and a read-only
+check finds one matching, enabled, available local NTFS project root with no
+audio-read grant on a desktop build with playback available. Other denials keep
+the existing fixed copy. The explanation directs the user to Allow audio
+playback in Preferences for the folder containing the exported audio. The
+project root can differ from that folder. Preferences opens without selecting a
+folder or granting access. The user chooses the folder and changes its toggle
+explicitly.
+
+The explanation appears once per project root during the running app session.
+Later qualifying denials show a shorter hint. This state is not persisted across
+restarts, and opening Preferences never starts playback. Press Play again
+explicitly after changing a grant. If a manual association is open, finish or
+close it before opening Preferences.
+
+The following UI evidence was generated on 2026-12-31 in Chromium 143 on Linux
+using the real UI, a synthetic board, two fake roots and a stubbed native error
+envelope. It does not establish installed Windows behavior or owner acceptance.
+
+- [Desktop prompt](desktop-prompt.png)
+- [Narrow prompt](narrow-prompt.png)
+- [Narrow reminder](narrow-reminder.png)
+
 ## Installed checks
 
 Record each result as pass, fail or blocked with a short observed outcome.
 
-1. **Authority.** Verify new roots and existing roots without a prior grant
-   start with audio read off.
-   In Preferences, enable audio read for the intended root only. AU-4 calls for
-   a clear explanation and one-time first-use prompt. The inspected UI exposes
-   the explicit per-root toggle, with no dedicated first-use prompt identified.
-   Check whether the prompt appears for both new and existing roots, and
-   report any gap. Discovery remains
-   metadata-only. Revoke the grant during playback and verify playback stops,
-   further access is refused, and export rows and association history remain.
+1. **Authority and first use.** Verify new roots and existing roots without a
+   prior grant start with audio read off. With playback available, press Play
+   on a confirmed export from an ungranted, enabled, available local NTFS
+   project root. Verify the explanation appears and no audio starts or grant is
+   made. Dismiss it and press Play again. Verify the shorter hint appears. Try
+   another ungranted project root and verify it gets its own first explanation.
+   Restart the app and verify the explanation can appear again. Open Preferences
+   from the explanation and verify no folder is preselected. Locate the folder
+   containing the exported audio and enable audio read for that folder only.
+   Return to the project and verify playback stays idle until Play is pressed
+   again. Discovery remains metadata-only. Revoke the grant during playback and
+   verify playback stops, further access is refused, and export rows and
+   association history remain. Record any differences between the project root
+   and the audio folder.
 2. **Explicit activation.** Focus, selection, matching, confirmation, refresh
    and opening the page must remain silent. Press Play on a confirmed, present
    export with the grant enabled. Verify audible playback, advancing time, and
