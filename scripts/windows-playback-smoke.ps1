@@ -135,7 +135,7 @@ function Invoke-InstalledPlaybackProbe {
         if ($probe.ExitCode -ne 0) {
             # Only report a fixed, recognized stage. Never relay raw stderr.
             $diagnostic = $probeErrors.Result.Trim()
-            if ($diagnostic -match '^Playback check failed at (input|installed-shell|prepare(?:-(?:fixture-path|desktop-health|empty-roots|add-root|start-scan|scan-wait|library-publish|enumerate-audio|find-audio|confirm-audio|verify-no-grant|navigate-project))?|permission|play|resume|replay|revoke|denied|missing|returned|revoked|navigation|expired|preservation)\.$') {
+            if ($diagnostic -match '^Playback check failed at (input|installed-shell|prepare(?:-(?:fixture-path|desktop-health|empty-roots|add-root|start-scan|scan-wait|scan-status|scan-completion|scan-failed|library-publish|enumerate-audio|find-audio|confirm-audio|verify-no-grant|navigate-project))?|permission|play|resume|replay|revoke|denied|missing|returned|revoked|navigation|expired|preservation)\.$') {
                 Write-Output "PLAYBACK_PROBE_FAILED=$($Matches[1])"
             }
             throw "Playback probe failed."

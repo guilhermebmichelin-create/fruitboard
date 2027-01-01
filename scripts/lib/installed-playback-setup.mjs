@@ -83,20 +83,42 @@ export async function preparePlaybackProject(fixtureDirectory) {
     stage = "scan-wait";
     let completed = false;
     for (let attempt = 0; attempt < 120; attempt++) {
+      stage = "scan-status";
       const statuses = await invoke("list_scan_statuses");
-      require(Array.isArray(statuses));
+      require(Array.isArray(statuses) && statuses.length === 1);
       const matches = statuses.filter((entry) => entry?.root?.id === rootId);
       require(matches.length === 1 && checkRoot(matches[0].root, rootId));
       const status = matches[0];
-      if (status.state === "completed" && status.jobId === scan.jobId) {
+      if (status.state === "completed") {
+        stage = "scan-completion";
+        // Arming the watcher for this new, isolated root can enqueue a
+        // follow-up before the first poll. Only a matching, successful native
+        // publication can supersede the manual job. The next step also
+        // requires the actual fixture in this root's published snapshot.
+        if (status.jobId !== scan.jobId) {
+          const attempt = status.lastFinishedAttempt;
+          require(
+            opaque(status.jobId) &&
+              opaque(status.runId) &&
+              status.errorCode === null &&
+              attempt?.jobId === status.jobId &&
+              attempt.runId === status.runId &&
+              attempt.state === "completed" &&
+              attempt.errorCode === null &&
+              typeof status.lastSuccessfulScanAt === "string" &&
+              status.lastSuccessfulScanAt.trim().length > 0,
+          );
+        }
         completed = true;
         break;
       }
+      stage = "scan-failed";
       require(
         status.state === "queued" ||
           status.state === "running" ||
           status.state === "idle",
       );
+      stage = "scan-wait";
       await delay(500);
     }
     require(completed);
@@ -206,7 +228,8 @@ export async function preparePlaybackProject(fixtureDirectory) {
     return true;
   } catch {
     // Fixed stages: fixture-path, desktop-health, empty-roots, add-root,
-    // start-scan, scan-wait, library-publish, enumerate-audio, find-audio,
+    // start-scan, scan-status, scan-wait, scan-completion, scan-failed,
+    // library-publish, enumerate-audio, find-audio,
     // confirm-audio, verify-no-grant, navigate-project.
     throw new Error(stage);
   }
