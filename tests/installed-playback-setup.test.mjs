@@ -57,17 +57,35 @@ function fixture(overrides = {}) {
           outcome: "queued",
         };
         break;
-      case "list_scan_statuses":
+      case "list_scan_statuses": {
         polls++;
-        data = [
-          {
-            root,
-            jobId: "job-1",
-            state:
-              overrides.scanState ?? (polls === 1 ? "running" : "completed"),
-          },
-        ];
+        const state =
+          overrides.scanState ?? (polls === 1 ? "running" : "completed");
+        const replacement = overrides.replacement && state === "completed";
+        const jobId = replacement ? "job-2" : "job-1";
+        const runId = replacement ? "run-2" : "run-1";
+        const status = {
+          root,
+          jobId,
+          runId,
+          state,
+          errorCode: null,
+          lastSuccessfulScanAt:
+            state === "completed" ? "2026-12-31T12:00:00Z" : null,
+          lastFinishedAttempt:
+            state === "completed"
+              ? {
+                  jobId,
+                  runId,
+                  state,
+                  errorCode: null,
+                  finishedAt: "2026-12-31T12:00:00Z",
+                }
+              : null,
+        };
+        data = [overrides.scanStatus ? overrides.scanStatus(status) : status];
         break;
+      }
       case "get_library_page":
         assert.equal(request.rootId, root.id);
         assert.equal(request.cursor, null);
@@ -76,14 +94,17 @@ function fixture(overrides = {}) {
           rootId: root.id,
           snapshotId: "snapshot-1",
           nextCursor: null,
-          records: [
-            {
-              rootId: root.id,
-              projectFileId: "project-1",
-              fileName: "Phase8.flp",
-              presence: "present",
-            },
-          ],
+          records:
+            overrides.noPublishedProject === true
+              ? []
+              : [
+                  {
+                    rootId: root.id,
+                    projectFileId: "project-1",
+                    fileName: "Phase8.flp",
+                    presence: "present",
+                  },
+                ],
         };
         break;
       case "enumerate_exports":
@@ -213,14 +234,67 @@ test("refuses an unexpected grant and reports only fixed stages on native errors
   assert.equal(failed.location.hash, "");
 });
 
-test("stops on scan failure and bounds a scan that never completes", async () => {
-  for (const state of ["failed", "running"]) {
+test("accepts a successful published scan that replaces the manual job", async () => {
+  const app = fixture({ replacement: true });
+  assert.equal(await app.run(), true);
+  assert.equal(app.location.hash, "/project/project-1");
+  assert.equal(
+    app.calls.filter(([command]) => command === "list_scan_statuses").length,
+    2,
+  );
+});
+
+test("refuses an unverified replacement scan before reading the library", async () => {
+  const cases = [
+    (status) => ({ ...status, jobId: null }),
+    (status) => ({ ...status, runId: null }),
+    (status) => ({ ...status, errorCode: "internal" }),
+    (status) => ({ ...status, errorCode: undefined }),
+    (status) => ({ ...status, lastFinishedAttempt: null }),
+    ...[
+      { jobId: "other-job" },
+      { runId: "other-run" },
+      { state: "failed" },
+      { errorCode: "internal" },
+      { errorCode: undefined },
+    ].map((change) => (status) => ({
+      ...status,
+      lastFinishedAttempt: { ...status.lastFinishedAttempt, ...change },
+    })),
+    ...[null, undefined, "", "  "].map((lastSuccessfulScanAt) => (status) => ({
+      ...status,
+      lastSuccessfulScanAt,
+    })),
+  ];
+  for (const scanStatus of cases) {
+    const app = fixture({
+      replacement: true,
+      scanState: "completed",
+      scanStatus,
+    });
+    await assert.rejects(app.run(), { message: "scan-completion" });
+    assert.ok(!app.calls.some(([command]) => command === "get_library_page"));
+    assert.equal(app.location.hash, "");
+  }
+});
+
+test("requires the fixture project in the published library", async () => {
+  const app = fixture({ replacement: true, noPublishedProject: true });
+  await assert.rejects(app.run(), { message: "library-publish" });
+  assert.ok(!app.calls.some(([command]) => command === "enumerate_exports"));
+  assert.equal(app.location.hash, "");
+});
+
+test("stops on terminal scan failure and bounds a scan that never completes", async () => {
+  for (const state of ["failed", "cancelled", "interrupted", "running"]) {
     const app = fixture({ scanState: state });
-    await assert.rejects(app.run(), { message: "scan-wait" });
+    await assert.rejects(app.run(), {
+      message: state === "running" ? "scan-wait" : "scan-failed",
+    });
     const polls = app.calls.filter(
       ([command]) => command === "list_scan_statuses",
     );
-    assert.equal(polls.length, state === "failed" ? 1 : 120);
+    assert.equal(polls.length, state === "running" ? 120 : 1);
     assert.ok(!app.calls.some(([command]) => command === "enumerate_exports"));
   }
 });
