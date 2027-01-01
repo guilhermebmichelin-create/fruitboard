@@ -139,3 +139,37 @@ Record the tested revision, feature list, Windows and WebView2 versions,
 synthetic fixture formats and sizes, each result, and any blocker. Keep
 evidence redacted and record any missing checks explicitly. Only the owner
 can accept the phase checkpoint.
+
+## Automated installed check
+
+Run `pnpm.cmd smoke:windows:playback` from a clean Windows checkout after the
+storage preflight above, with the pinned toolchain, WebView2 and an exclusive
+smoke host. The test needs its own Windows profile with no existing Foundation
+Smoke installation or data. It refuses to replace an existing installation.
+Keep the normal foundation and analysis smoke tests separate.
+
+This command builds the opt-in package, checks the identity of the installed
+executable and sidecars, and launches that executable with an isolated profile.
+The test scans an independent copy of the approved FLP fixture and a synthetic
+220-second PCM signal. It uses the installed app's commands to associate the
+audio and the actual UI for playback, permission changes, pause, resume,
+volume, seeking past 16 MiB and Stop. The media clock must advance. Audio
+output is muted on the test machine.
+
+Separate WebView tests load the same source with a new decoder before and
+after revocation and real session expiry. A failed refresh must be followed
+by successful loading with a fresh session. Expiry takes ten minutes. An
+attempt to open the media endpoint as a page uses no session or query and
+must leave the original project page intact. No media address is returned
+to the controller.
+
+The run reports fixed stage names, the revision and the executable digest.
+The isolated evidence directory contains `playback-summary.json` on success.
+The runner uninstalls its own package and preserves the synthetic evidence
+and temporary profile for local review. Keep those directories out of Git.
+On an ephemeral host, use the redacted job log as the record.
+
+A passing run establishes only the observed Windows build, WAV decoding,
+controls and access checks above. It does not verify physical speaker output,
+screen-reader announcements, other formats or every manual case listed above.
+A simulated transport test on Linux is not an installed Windows result.

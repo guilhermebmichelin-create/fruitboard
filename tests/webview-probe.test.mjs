@@ -200,7 +200,7 @@ test("blank, loading, and error pages are not ready", () => {
 });
 
 test("the in-page readiness expression observes the shell contract", () => {
-  assert.match(SHELL_READINESS_EXPRESSION, /nav\[aria-label="Primary"\]/);
+  assert.match(SHELL_READINESS_EXPRESSION, /nav\[aria-label="primary" i\]/);
   assert.match(SHELL_READINESS_EXPRESSION, /querySelector\("h1"\)/);
   assert.match(SHELL_READINESS_EXPRESSION, /data-shell-state="loading"/);
   assert.match(SHELL_READINESS_EXPRESSION, /data-shell-state="error"/);
