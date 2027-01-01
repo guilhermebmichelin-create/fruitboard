@@ -68,4 +68,5 @@ This document covers the execution and recovery portion, not a scanner. It does
 not walk the filesystem, read FLP contents, or expose scan controls. Run-scoped
 staging and atomic publication are tracked in the #40 document, while bounded
 enumeration remains #36 and watcher hints remain #37. Keep WAL disabled, PyFLP
-absent, and DriveFS/non-NTFS support unverified under #47/#48.
+absent, and DriveFS/non-NTFS support unverified and out of scope: #47/#48 were
+closed NOT_PLANNED on 2026-12-16 (local-NTFS-only, RM-4).

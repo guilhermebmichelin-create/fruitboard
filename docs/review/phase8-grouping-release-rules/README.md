@@ -1,9 +1,11 @@
 # Phase 8 prep: project grouping and release completion rules
 
-Status: **Decision record - owner decisions P8-D1 through P8-D17 are recorded;
-the backend-only release foundation is implemented in migration 033. UI,
-artwork, and genre work remain outside that slice.** See the [Phase 9 follow-up
-plan](follow-up-plan.md).
+Status: **Decision record — owner decisions P8-D1 through P8-D17 are recorded;
+the backend foundation is implemented in migrations 033–038 and the releases
+UI in #833 plus step 8 slice 1 (#840) sits on backend PRs #820, #823–#825, #834, #837,
+and #838). Owned-cover UI wiring (step 8 slice 2, PR #841) is not
+merged.** See the
+[Phase 9 follow-up plan](follow-up-plan.md).
 
 ## Owner decisions 2026-12-16 (annotation; original text below unchanged)
 
@@ -17,6 +19,11 @@ Existing projects start one-to-one with project files. The Board album
 selector is still disabled in the client; the remaining renderer work belongs
 to the planned design session. Cover storage and genre parsing were not part of
 this backend slice.
+
+Later update (through #840, `84acf886`): Board album filtering is connected
+(#834); FLP genre is carried to project flags (#825) and shown on tracks
+(#840); owned-cover backend storage merged (#838, migration 038). Cover UI
+wiring remains PR #841, unmerged.
 
 - Phase renumber (RM-3): this "Phase 8" scope is now Phase 9 (directory
   name unchanged). P8-D1 through P8-D17 and the release completion
@@ -145,9 +152,10 @@ logical release/artwork/association tables exist only as logical proposals in
 
 The live 2026-12-26 baseline is newer: `origin/main` at `1f0e4f46` contains
 migrations 001-032, and the live open-PR list had no migration claim. Migration
-033 adds the backend release foundation described above. The detailed current
-behavior below records the original decision-prep baseline unless explicitly
-updated here.
+033 adds the backend release foundation described above. (Superseded:
+migrations now run to 038 through #838; see the status header.) The detailed
+current behavior below records the original decision-prep baseline unless
+explicitly updated here.
 
 The shipped identity is `project_file` plus `file_location`
 ([004_scan_publication.sql:15-46](../../../crates/storage-sqlite/migrations/004_scan_publication.sql)).
@@ -707,8 +715,8 @@ All proposed application copy is English only.
 
 | Filter | Required behavior | Current availability / dependency |
 | --- | --- | --- |
-| Album/release | Show only projects flagged to the selected album/release. | No release model or album flag on `main`; arrives with Phase 8 G1 storage and release views. A project MAY belong to several albums/releases (M:N model, no primary album; P8-D14). |
-| Genre | Show only projects carrying the selected genre. | No genre filter on `main`; genre comes from the `.flp` Genre field (event `0xCE` / 206) when present, never guessed from filename or BPM, with a manual dropdown when the file has no genre (P8-D13). |
+| Album/release | Show only projects flagged to the selected album/release. | No release model or album flag on `main`; arrives with Phase 8 G1 storage and release views. A project MAY belong to several albums/releases (M:N model, no primary album; P8-D14). Availability update (through #840): release model merged (#820/#824, migrations 033–035); full-store album/genre/tag filtering merged (#834); FLP genre carried (#825) and displayed (#840). |
+| Genre | Show only projects carrying the selected genre. | No genre filter on `main`; genre comes from the `.flp` Genre field (event `0xCE` / 206) when present, never guessed from filename or BPM, with a manual dropdown when the file has no genre (P8-D13). Availability update (through #840): release model merged (#820/#824, migrations 033–035); full-store album/genre/tag filtering merged (#834); FLP genre carried (#825) and displayed (#840). |
 | Tags | Show only projects carrying the selected tag(s). | Per-file `project_file_tag` exists today; extend the existing Board tag filter to logical projects and the new filter bar. |
 | Combined | Album/release, genre, tags, and existing search/file-status/stage/favorites filters compose with AND semantics across categories. Within a category (album, genre, tags), multi-value semantics is user-selectable AND (all of these) vs OR (any of these), default AND (P8-D17). | Extend `BoardFilters` and any native filter query; today only client-side search/presence/stage/favorites/tags exist. |
 
@@ -728,9 +736,9 @@ project", "File status", "Stage", "Filter tags", and "Clear filters" remains.
 - Unfiltered totals remain visible separately (for example "3 matches" and
   "148 projects on the board" separated by a middle dot, `U+00B7`);
   clearing filters restores the unfiltered lane totals.
-- P8-D16: Board filters persist across in-app navigation within a session and
-  reset on app close/restart. Today they are React-local state and reset on
-  unmount, so session-scoped persistence is implementation work.
+- P8-D16: Board filters persist in the in-memory shell session and reset on
+  app close/restart (PR #517); the remaining work was the expanded
+  field/full-store model, merged in #573 and #834.
 - Filtered lane counts must include matching projects beyond the bounded
   snapshot once album/release and genre filters ship. Today's 100-cards-per-
   lane ceiling means client-only filtering would miss cards in a 600-project
