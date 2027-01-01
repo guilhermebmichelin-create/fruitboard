@@ -112,8 +112,7 @@ test("only fixed setup stage numbers can leave the WebView on failure", async ()
 test("probe demands a positive result at every stage and stops at failure", async () => {
   const calls = [];
   const app = {
-    evaluate: async (expression, limit, gesture) => {
-      assert.ok(expression.includes("http://tauri.localhost"));
+    evaluate: async (_expression, limit, gesture) => {
       assert.equal(gesture, true);
       assert.ok(limit > 0);
       return calls.length !== 4;
@@ -151,6 +150,75 @@ test("probe demands a positive result at every stage and stops at failure", asyn
     "navigation",
     "expired",
   ]);
+});
+
+test("probe expressions check the app origin and path before accessing the native bridge", async () => {
+  const expressions = new Map();
+  let stage;
+  await runProbe(
+    {
+      evaluate: async (expression) => {
+        expressions.set(stage, expression);
+        return true;
+      },
+    },
+    "fixture",
+    (name) => (stage = name),
+    async (check) => check(),
+  );
+  let bridgeAccesses = 0;
+  const window = {
+    get __TAURI_INTERNALS__() {
+      bridgeAccesses++;
+      return { invoke() {} };
+    },
+  };
+  for (const location of [
+    { origin: "http://tauri.localhost.invalid", pathname: "/" },
+    { origin: "https://tauri.localhost", pathname: "/" },
+    { origin: "http://tauri.localhost:1234", pathname: "/" },
+    { origin: "http://tauri.localhost", pathname: "/other" },
+  ]) {
+    for (const expression of expressions.values()) {
+      assert.equal(
+        await runInNewContext(expression, { window, location }),
+        false,
+      );
+    }
+    assert.equal(bridgeAccesses, 0);
+  }
+  let navigationAttempts = 0;
+  const location = {
+    origin: "http://tauri.localhost",
+    pathname: "/",
+    hash: "#/project/project",
+    href: "http://tauri.localhost/#/project/project",
+    assign() {
+      navigationAttempts++;
+    },
+  };
+  for (const expression of expressions.values()) {
+    assert.equal(
+      await runInNewContext(expression, { window: {}, location }),
+      false,
+    );
+  }
+  const navigation = expressions.get("navigation");
+  assert.ok(navigation);
+  assert.equal(
+    await runInNewContext(navigation, {
+      window,
+      location,
+      document: {
+        title: "Project · Fruitboard",
+        getElementById: () => ({}),
+      },
+      setTimeout: (callback) => callback(),
+    }),
+    true,
+  );
+  assert.ok(bridgeAccesses > 0);
+  assert.equal(navigationAttempts, 1);
 });
 
 // Chromium can reuse media metadata across different audio elements with the
