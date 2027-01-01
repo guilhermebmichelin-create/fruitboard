@@ -1182,6 +1182,13 @@ function ExportAssociationsPanelContent({
       message: workingMessage,
     });
     try {
+      // Removal also ends an activation whose native session has not yet
+      // returned. Its eventual response is revoked by the Play handler.
+      if (action === "remove" && pendingPlayback.current?.id === item.id) {
+        playbackSequence.current += 1;
+        pendingPlayback.current = null;
+        setPlaybackWorkingId(null);
+      }
       // Removing the playing association ends its session first (A8); the
       // refresh fence below covers every other invalidation path.
       if (action === "remove" && playback?.associationId === item.id) {
