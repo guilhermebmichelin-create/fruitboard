@@ -26,7 +26,7 @@ function Assert-PlaybackRegistrationAbsent {
 function Get-PlaybackListenerOwnedBy {
     param([int]$Port, [int]$ApplicationPid)
 
-    $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
+    $listeners = @(Get-NetTCPConnection -State Listen -LocalAddress "127.0.0.1" -LocalPort $Port -ErrorAction SilentlyContinue)
     foreach ($listener in $listeners) {
         $processId = [int]$listener.OwningProcess
         $first = $true
@@ -71,10 +71,10 @@ function Invoke-InstalledPlaybackProbe {
         [string]$ApplicationPath,
         [string]$FixtureDirectory,
         [string]$CaptureDataDirectory,
-        [string]$ProfileDirectory
+        [string]$ProfileDirectory,
+        [int]$Port
     )
 
-    $port = Get-FreeTcpPort
     $probePath = Join-Path $resolvedRepositoryRoot "scripts\probe-installed-playback.mjs"
     foreach ($value in @($probePath, $FixtureDirectory)) {
         if ($value -match '["\r\n]') { throw "Invalid probe argument." }
@@ -90,9 +90,11 @@ function Invoke-InstalledPlaybackProbe {
         $start.RedirectStandardError = $true
         $start.EnvironmentVariables["LOCALAPPDATA"] = Join-Path $ProfileDirectory "LocalAppData"
         $start.EnvironmentVariables["APPDATA"] = Join-Path $ProfileDirectory "AppData"
-        $start.EnvironmentVariables["WEBVIEW2_USER_DATA_FOLDER"] = Join-Path $ProfileDirectory "WebView2"
         $start.EnvironmentVariables["FRUITBOARD_CAPTURE_DATA_DIR"] = $CaptureDataDirectory
-        $start.EnvironmentVariables["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=$port --mute-audio"
+        if (-not $hostedPlayback) {
+            $start.EnvironmentVariables["WEBVIEW2_USER_DATA_FOLDER"] = Join-Path $ProfileDirectory "WebView2"
+            $start.EnvironmentVariables["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=$port --mute-audio"
+        }
         $application = [Diagnostics.Process]::Start($start)
         $appOutput = $application.StandardOutput.ReadToEndAsync()
         $appErrors = $application.StandardError.ReadToEndAsync()
@@ -105,7 +107,17 @@ function Invoke-InstalledPlaybackProbe {
             }
             Start-Sleep -Milliseconds 500
         }
-        if (-not $ready) { throw "Owned WebView listener did not become ready." }
+        if (-not $ready) {
+            if ($application.HasExited) { Write-Output "PLAYBACK_PROBE_FAILED=app-exited" }
+            elseif (@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue).Count) {
+                Write-Output "PLAYBACK_PROBE_FAILED=listener-not-owned"
+            }
+            elseif (@(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe' AND ParentProcessId = $($application.Id)" -ErrorAction SilentlyContinue).Count) {
+                Write-Output "PLAYBACK_PROBE_FAILED=webview-no-listener"
+            }
+            else { Write-Output "PLAYBACK_PROBE_FAILED=no-webview-child" }
+            throw "Owned WebView listener did not become ready."
+        }
 
         $probeStart = [Diagnostics.ProcessStartInfo]::new()
         $probeStart.FileName = $nodePath
@@ -123,7 +135,7 @@ function Invoke-InstalledPlaybackProbe {
         if ($probe.ExitCode -ne 0) {
             # Only report a fixed, recognized stage. Never relay raw stderr.
             $diagnostic = $probeErrors.Result.Trim()
-            if ($diagnostic -match '^Playback check failed at (input|installed-shell|prepare|permission|play|resume|replay|revoke|denied|missing|returned|revoked|navigation|expired|preservation)\.$') {
+            if ($diagnostic -match '^Playback check failed at (input|installed-shell|prepare(?:-(?:fixture-path|desktop-health|empty-roots|add-root|start-scan|scan-wait|library-publish|enumerate-audio|find-audio|confirm-audio|verify-no-grant|navigate-project))?|permission|play|resume|replay|revoke|denied|missing|returned|revoked|navigation|expired|preservation)\.$') {
                 Write-Output "PLAYBACK_PROBE_FAILED=$($Matches[1])"
             }
             throw "Playback probe failed."
@@ -211,6 +223,8 @@ try {
             $previousInstallers[$file.FullName] = "$($file.LastWriteTimeUtc.Ticks):$((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash)"
         }
     }
+    $port = Get-FreeTcpPort
+    $hostedPlayback = $env:GITHUB_ACTIONS -eq "true" -and $env:RUNNER_ENVIRONMENT -eq "github-hosted"
     $stage = "BUILD"
     Write-Output "PLAYBACK_STAGE=BUILD"
     $buildStarted = [DateTime]::UtcNow
@@ -218,7 +232,30 @@ try {
     Push-Location $resolvedRepositoryRoot
     try {
         $env:CARGO_TARGET_DIR = $cargoTargetDirectory
-        & pnpm.cmd package:windows:playback
+        if ($hostedPlayback) {
+            # Elevated WebView2 hosts ignore WEBVIEW2_* overrides. Supply
+            # arguments through the one disposable smoke window's own config.
+            # This temporary configuration never changes the app's manifests.
+            $stage = "HOSTED_CONFIG"
+            $configSource = Join-Path $resolvedRepositoryRoot "apps\desktop\src-tauri\tauri.package.conf.json"
+            $config = Get-Content -LiteralPath $configSource -Raw | ConvertFrom-Json
+            if ($config.identifier -ne "com.fruitboard.desktop.foundation-smoke" -or
+                $config.app.windows.Count -ne 1 -or $config.app.windows[0].label -ne "main" -or
+                $port -lt 1024 -or $port -gt 65535) { throw "Unexpected smoke configuration." }
+            $window = $config.app.windows[0]
+            $window | Add-Member -NotePropertyName additionalBrowserArgs -NotePropertyValue "--remote-debugging-port=$port --mute-audio"
+            $window | Add-Member -NotePropertyName dataDirectory -NotePropertyValue "fruitboard-playback-$runId"
+            $configFile = Join-Path $runRoot "playback-hosted.json"
+            [IO.File]::WriteAllText($configFile, ($config | ConvertTo-Json -Depth 32), [Text.UTF8Encoding]::new($false))
+            Write-Output "PLAYBACK_STAGE=HOSTED_CONFIG"
+            $stage = "BUILD"
+            & $nodePath (Join-Path $resolvedRepositoryRoot "scripts\prepare-foundation-sidecar.mjs")
+            if ($LASTEXITCODE -ne 0) { throw "Playback sidecars failed." }
+            & pnpm.cmd --filter "@fruitboard/desktop" exec tauri build --ci --no-sign --config $configFile --features "saved-project-details,scan-console,packaging-smoke,media-playback,media-enumeration,export-matcher" --bundles nsis -- --no-default-features
+        }
+        else {
+            & pnpm.cmd package:windows:playback
+        }
         if ($LASTEXITCODE -ne 0) { throw "Playback build failed." }
     }
     finally { $env:CARGO_TARGET_DIR = $oldTarget; Pop-Location }
@@ -293,7 +330,7 @@ try {
 
     $stage = "PROBE"
     Write-Output "PLAYBACK_STAGE=PROBE"
-    Invoke-InstalledPlaybackProbe -ApplicationPath $applicationPath -FixtureDirectory $fixtureDirectory -CaptureDataDirectory $captureDataDirectory -ProfileDirectory $profileRoot
+    Invoke-InstalledPlaybackProbe -ApplicationPath $applicationPath -FixtureDirectory $fixtureDirectory -CaptureDataDirectory $captureDataDirectory -ProfileDirectory $profileRoot -Port $port
     $stage = "VERIFY"
     Write-Output "PLAYBACK_STAGE=VERIFY"
     Assert-NoReparsePath -Candidate $fixturePath

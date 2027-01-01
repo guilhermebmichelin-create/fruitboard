@@ -91,14 +91,39 @@ async function prepare(directory) {
   return { verify, whileMissing };
 }
 
+// A setup failure crosses the WebView boundary only as an index into
+// this list. Never forward an exception, identifier or native payload.
+const setupStages = [
+  "fixture-path",
+  "desktop-health",
+  "empty-roots",
+  "add-root",
+  "start-scan",
+  "scan-wait",
+  "library-publish",
+  "enumerate-audio",
+  "find-audio",
+  "confirm-audio",
+  "verify-no-grant",
+  "navigate-project",
+];
+
 export async function runProbe(app, directory, report, whileMissing) {
   const step = async (name, action, arg, timeout) => {
     report(name);
     const ok = await app.evaluate(
-      installedExpression(action, arg),
+      installedExpression(action, arg, name === "prepare" ? setupStages : []),
       timeout,
       true,
     );
+    if (
+      name === "prepare" &&
+      Number.isSafeInteger(ok) &&
+      ok < 0 &&
+      ok >= -setupStages.length
+    ) {
+      report("prepare-" + setupStages[-ok - 1]);
+    }
     if (ok !== true) throw new Error("stage");
   };
   await step("prepare", preparePlaybackProject, directory, 120000);

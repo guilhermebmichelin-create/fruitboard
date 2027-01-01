@@ -125,11 +125,14 @@ export async function openInstalledApp(port) {
 
 // No native response, exception text, source URL or file data is returned.
 // Pass the private fixture directory only after re-checking the document.
-export function installedExpression(action, argument) {
+export function installedExpression(action, argument, stages = []) {
   return `(async () => {
     if (location.origin !== "http://tauri.localhost" || location.pathname !== "/" ||
         typeof window.__TAURI_INTERNALS__?.invoke !== "function") return false;
     try { return await (${action.toString()})(${JSON.stringify(argument)}) === true; }
-    catch { return false; }
+    catch (error) {
+      const index = ${JSON.stringify(stages)}.indexOf(error?.message);
+      return index < 0 ? false : -(index + 1);
+    }
   })()`;
 }

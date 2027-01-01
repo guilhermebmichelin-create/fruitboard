@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import {
   ownedTarget,
@@ -56,6 +57,56 @@ test("embedded checks revalidate the app and return only booleans", async () => 
   assert.equal(await runInNewContext(script, context), true);
   context.location.origin = "https://different.invalid";
   assert.equal(await runInNewContext(script, context), false);
+});
+
+test("hosted playback config stays isolated and checks listener ownership", () => {
+  const read = (file) =>
+    readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  const runner = read("scripts/windows-playback-smoke.ps1");
+  assert.match(
+    runner,
+    /\$env:GITHUB_ACTIONS -eq "true" -and \$env:RUNNER_ENVIRONMENT -eq "github-hosted"/,
+  );
+  assert.match(
+    runner,
+    /if \(\$hostedPlayback\) \{[^}]*\$configSource[\s\S]*?additionalBrowserArgs/,
+  );
+  assert.match(
+    runner,
+    /dataDirectory -NotePropertyValue "fruitboard-playback-\$runId"/,
+  );
+  assert.match(runner, /-LocalAddress "127\.0\.0\.1" -LocalPort \$Port/);
+  assert.match(runner, /\$entry\.ParentProcessId -eq \$ApplicationPid/);
+  assert.match(runner, /\$entry\.Name -ne "msedgewebview2\.exe"/);
+  for (const name of ["tauri.conf.json", "tauri.package.conf.json"]) {
+    assert.doesNotMatch(
+      read("apps/desktop/src-tauri/" + name),
+      /remote-debugging-port|additionalBrowserArgs/,
+    );
+  }
+});
+
+test("only fixed setup stage numbers can leave the WebView on failure", async () => {
+  const context = {
+    window: { __TAURI_INTERNALS__: { invoke() {} } },
+    location: { origin: "http://tauri.localhost", pathname: "/" },
+  };
+  const fail = (message) => {
+    throw new Error(message);
+  };
+  const run = (reason) =>
+    runInNewContext(
+      installedExpression(fail, reason, ["desktop-health", "start-scan"]),
+      context,
+    );
+  assert.equal(await run("start-scan"), -2);
+  assert.equal(await run("unexpected details"), false);
+  const reports = [];
+  await assert.rejects(
+    runProbe({ evaluate: async () => -2 }, "fixture", (v) => reports.push(v)),
+    /stage/,
+  );
+  assert.deepEqual(reports, ["prepare", "prepare-desktop-health"]);
 });
 
 test("probe demands a positive result at every stage and stops at failure", async () => {

@@ -146,7 +146,16 @@ Run `pnpm.cmd smoke:windows:playback` from a clean Windows checkout after the
 storage preflight above, with the pinned toolchain, WebView2 and an exclusive
 smoke host. The test needs its own Windows profile with no existing Foundation
 Smoke installation or data. It refuses to replace an existing installation.
-Keep the normal foundation and analysis smoke tests separate.
+Keep the normal foundation and analysis smoke tests separate. Run local
+playback checks in a standard, non-elevated Windows session.
+
+On a disposable GitHub-hosted runner only, the harness provides the loopback
+debugging port and a unique WebView data directory directly to the test
+window. Elevated WebView2 processes can ignore the environment overrides
+used by the local launcher. The temporary configuration and its unsigned
+installer are for this check only. Never distribute them. Before the probe
+connects, the listener must belong to a WebView2 process descended from the
+installed app. No ordinary application or foundation manifest is modified.
 
 This command builds the opt-in package, checks the identity of the installed
 executable and sidecars, and launches that executable with an isolated profile.
