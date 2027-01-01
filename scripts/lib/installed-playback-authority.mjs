@@ -54,10 +54,13 @@ export async function checkPlaybackAuthority(kind) {
     )
       throw new Error("revoke");
   };
-  // A new decoder ensures that any already buffered bytes from the first
-  // check cannot satisfy the second. A timeout is never a valid rejection.
-  async function load(session) {
+  // Chromium can reuse metadata across audio elements with the same URL
+  // and request mode, even for a no-store response. Use the normal mode
+  // before invalidation. Then use anonymous CORS for both the old session
+  // and its fresh positive control. A timeout never counts as rejection.
+  async function load(session, anonymous = false) {
     const audio = document.createElement("audio");
+    if (anonymous) audio.crossOrigin = "anonymous";
     audio.preload = "metadata";
     let timer;
     try {
@@ -102,12 +105,12 @@ export async function checkPlaybackAuthority(kind) {
       );
       if (Date.now() < session.expiresAtMs) return false;
     }
-    if (await load(session)) return false;
+    if (await load(session, true)) return false;
     // A fresh positive control distinguishes a rejected old session from
     // a broken decoder, unreachable device, or removed source.
     if (kind === "revoked") await grant();
     const fresh = await create();
-    if (fresh.sessionId === session.sessionId || !(await load(fresh)))
+    if (fresh.sessionId === session.sessionId || !(await load(fresh, true)))
       return false;
     const stop = await invoke("stop_export_playback_session", {
       sessionId: fresh.sessionId,

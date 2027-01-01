@@ -153,32 +153,86 @@ test("probe demands a positive result at every stage and stops at failure", asyn
   ]);
 });
 
+// Chromium can reuse media metadata across different audio elements with the
+// same URL and request mode, even when the response has no-store. Only a new
+// request reaches the native authority. Keep those two layers separate here.
+function audioTransport(
+  authorize,
+  timeoutFor = () => false,
+  onTimeout = () => {},
+) {
+  const metadata = new Set();
+  const requests = [];
+  const loads = [];
+  let nodes = 0;
+  return {
+    requests,
+    loads,
+    document: {
+      querySelector: () => null,
+      createElement: () => ({
+        node: ++nodes,
+        removeAttribute() {
+          this.src = null;
+        },
+        load() {
+          if (!this.src) return;
+          const session = this.src.split("=")[1];
+          const mode =
+            this.crossOrigin === "anonymous"
+              ? "cors"
+              : this.crossOrigin === "use-credentials"
+                ? "cors-credentials"
+                : "no-cors";
+          const key = JSON.stringify([this.src, mode]);
+          const cached = metadata.has(key);
+          loads.push({ node: this.node, session, mode, cached });
+          if (!cached) {
+            const outcome = timeoutFor(session, mode)
+              ? "timeout"
+              : authorize(session)
+                ? "allowed"
+                : "denied";
+            requests.push({ session, mode, outcome });
+            if (outcome === "timeout") {
+              onTimeout();
+              return;
+            }
+            if (outcome === "denied") {
+              this.onerror();
+              return;
+            }
+            metadata.add(key);
+          }
+          this.duration = 220;
+          this.onloadedmetadata();
+        },
+      }),
+    },
+  };
+}
+
 // Exercise the decisions with a simulated clock. Only the installed run
 // waits for a real native session and counts toward the phase review.
 async function authority(kind, broken = "") {
   let now = 1,
     granted = false,
-    serial = 0;
-  const doc = {
-    querySelector: () => null,
-    createElement: () => ({
-      removeAttribute() {
-        this.src = null;
-      },
-      load() {
-        if (!this.src) return;
-        if (
-          broken === "accept-old" ||
-          (granted &&
-            now < this.src.until &&
-            !(broken === "no-control" && serial > 1))
-        ) {
-          this.duration = 220;
-          this.onloadedmetadata();
-        } else this.onerror();
-      },
-    }),
-  };
+    serial = 0,
+    timeout;
+  const sessions = new Map();
+  const stopped = [];
+  const transport = audioTransport(
+    (id) =>
+      broken === "accept-old" ||
+      (granted &&
+        now < sessions.get(id) &&
+        !(broken === "no-control" && id === "session-2")),
+    (id, mode) =>
+      mode === "cors" &&
+      ((broken === "timeout-old" && id === "session-1") ||
+        (broken === "timeout-control" && id === "session-2")),
+    () => queueMicrotask(() => timeout?.()),
+  );
   const root = {
     id: "only",
     mode: "localNtfs",
@@ -208,22 +262,32 @@ async function authority(kind, broken = "") {
       scanRootId: "only",
       mediaReadGranted: (granted = false),
     }),
-    create_export_playback_session: () => ({
-      sessionId: ++serial,
-      mediaSrc: { until: now + 600000 },
-      expiresAtMs: now + 600000,
-    }),
-    stop_export_playback_session: () => ({ sessionId: serial, revoked: true }),
+    create_export_playback_session: () => {
+      assert.equal(granted, true);
+      const sessionId = "session-" + ++serial;
+      const expiresAtMs = now + 600000;
+      sessions.set(sessionId, expiresAtMs);
+      return {
+        sessionId,
+        mediaSrc: "http://fruitboard-media.localhost/play?session=" + sessionId,
+        expiresAtMs,
+      };
+    },
+    stop_export_playback_session: ({ sessionId }) => {
+      assert.equal(sessionId, "session-" + serial);
+      stopped.push(sessionId);
+      return { sessionId, revoked: true };
+    },
   };
   const context = {
-    document: doc,
+    document: transport.document,
     location: { hash: "#/project/project" },
     window: {
       __TAURI_INTERNALS__: {
-        invoke: async (cmd) => ({
+        invoke: async (cmd, { request }) => ({
           schemaVersion: 1,
           status: "ok",
-          data: commands[cmd](),
+          data: commands[cmd](request),
         }),
       },
     },
@@ -232,26 +296,78 @@ async function authority(kind, broken = "") {
       if (ms > 500000) {
         now += ms;
         f();
-      }
+      } else timeout = f;
+      return f;
     },
-    clearTimeout() {},
+    clearTimeout(f) {
+      if (timeout === f) timeout = null;
+    },
   };
   const ok = await runInNewContext(
     `(${checkPlaybackAuthority.toString()})(${JSON.stringify(kind)})`,
     context,
-  );
+  ).catch(() => false);
   assert.equal(granted, false);
-  return ok;
+  return { ok, requests: transport.requests, loads: transport.loads, stopped };
 }
-for (const kind of ["revoked", "expired"])
+
+test("a different audio node can reuse metadata without a new request", () => {
+  let granted = true;
+  const transport = audioTransport(() => granted);
+  const load = (mode) => {
+    const audio = transport.document.createElement("audio");
+    let result;
+    if (mode) audio.crossOrigin = mode;
+    audio.src = "http://fruitboard-media.localhost/play?session=session-1";
+    audio.onloadedmetadata = () => (result = true);
+    audio.onerror = () => (result = false);
+    audio.load();
+    return result;
+  };
+  assert.equal(load(), true);
+  granted = false;
+  assert.equal(load(), true);
+  assert.equal(load("anonymous"), false);
+  assert.deepEqual(
+    transport.loads.map(({ cached }) => cached),
+    [false, true, false],
+  );
+  assert.deepEqual(
+    transport.requests.map(({ outcome }) => outcome),
+    ["allowed", "denied"],
+  );
+});
+
+for (const kind of ["revoked", "expired"]) {
   test(
     "requires rejection and a fresh positive control after " + kind,
     async () => {
-      assert.equal(await authority(kind), true);
-      assert.equal(await authority(kind, "accept-old"), false);
-      assert.equal(await authority(kind, "no-control"), false);
+      const result = await authority(kind);
+      assert.equal(result.ok, true);
+      assert.deepEqual(result.requests, [
+        { session: "session-1", mode: "no-cors", outcome: "allowed" },
+        { session: "session-1", mode: "cors", outcome: "denied" },
+        { session: "session-2", mode: "cors", outcome: "allowed" },
+      ]);
+      assert.deepEqual(result.stopped, ["session-2"]);
+      for (const [broken, outcomes] of [
+        ["accept-old", ["allowed", "allowed"]],
+        ["no-control", ["allowed", "denied", "denied"]],
+        ["timeout-old", ["allowed", "timeout"]],
+        ["timeout-control", ["allowed", "denied", "timeout"]],
+      ]) {
+        const failure = await authority(kind, broken);
+        assert.equal(failure.ok, false, broken);
+        assert.deepEqual(
+          failure.requests.map(({ outcome }) => outcome),
+          outcomes,
+          broken,
+        );
+        assert.deepEqual(failure.stopped, [], broken);
+      }
     },
   );
+}
 test("a replaced page cannot count as blocked navigation", async () => {
   const location = {
     hash: "#/project/project",

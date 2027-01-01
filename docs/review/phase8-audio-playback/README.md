@@ -170,12 +170,15 @@ that the confirmed association survives the missing file, and restores the
 same file before clicking Check again. Recovery must leave playback idle and
 the folder permission off.
 
-Separate WebView tests load the same source with a new decoder before and
-after revocation and real session expiry. A failed refresh must be followed
-by successful loading with a fresh session. Expiry takes ten minutes. An
-attempt to open the media endpoint as a page uses no session or query and
-must leave the original project page intact. No media address is returned
-to the controller.
+Separate WebView tests load the same source before and after revocation and
+real session expiry. Chromium can reuse metadata even with a new decoder.
+The initial load uses the ordinary player request mode. After invalidation,
+a new decoder requests the unchanged address with anonymous CORS to avoid
+reusing those bytes. This must fail, then a fresh session must load in the
+same anonymous mode. A timeout fails the test. Expiry takes ten minutes.
+An attempt to open the media endpoint as a page uses no session or query
+and must leave the original project page intact. No media address is
+returned to the controller.
 
 The run reports fixed stage names, the revision, and separate SHA-256 digests
 for the compiler output, installer and installed executable. Tauri sets the
