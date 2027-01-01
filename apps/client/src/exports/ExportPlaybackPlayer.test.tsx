@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlaybackSession } from "./contracts";
 import { makeAssociation } from "./fake";
@@ -48,6 +49,7 @@ function renderPlayer(
     readonly exportDisplayFilename?: string;
     readonly projectDisplayFilename?: string;
     readonly session?: PlaybackSession;
+    readonly strict?: boolean;
   } = {},
 ) {
   const target = makeAssociation({
@@ -63,14 +65,17 @@ function renderPlayer(
     vi.fn<(sessionId: string, kind: ExportPlayerTerminalKind) => void>();
   const onPlayerStatus =
     vi.fn<(status: Exclude<ExportPlayerStatus, "starting">) => void>();
-  const view = render(
+  const player = (
     <ExportPlaybackPlayer
       onPlayerStatus={onPlayerStatus}
       onStopPlayback={onStopPlayback}
       onTerminalPlayback={onTerminalPlayback}
       session={options.session ?? makeSession()}
       target={target}
-    />,
+    />
+  );
+  const view = render(
+    options.strict ? <StrictMode>{player}</StrictMode> : player,
   );
   return { ...view, onStopPlayback, onTerminalPlayback, onPlayerStatus };
 }
@@ -280,6 +285,49 @@ describe("ExportPlaybackPlayer", () => {
 
     await user.click(stop);
     expect(onStopPlayback).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the departing element and ignores a late activation after unmount", async () => {
+    const { play, pause } = stubMedia();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    play.mockReturnValueOnce(pending);
+    const { container, unmount, onPlayerStatus, onTerminalPlayback } =
+      renderPlayer();
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    expect(audio.getAttribute("src")).not.toBeNull();
+    unmount();
+    expect(audio.isConnected).toBe(false);
+    expect(audio.getAttribute("src")).toBeNull();
+    expect(pause.mock.contexts).toContain(audio);
+
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(onPlayerStatus).not.toHaveBeenCalled();
+    expect(onTerminalPlayback).not.toHaveBeenCalled();
+  });
+
+  it("keeps the active source through StrictMode effect replay", async () => {
+    const { pause } = stubMedia();
+    const session = makeSession();
+    const { container, unmount, onPlayerStatus } = renderPlayer({
+      session,
+      strict: true,
+    });
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    await screen.findByRole("button", {
+      name: "Pause playback of Song.wav",
+    });
+    expect(audio.getAttribute("src")).toBe(session.mediaSrc);
+    expect(pause).not.toHaveBeenCalled();
+    expect(onPlayerStatus).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(audio.getAttribute("src")).toBeNull();
+    expect(pause.mock.contexts).toContain(audio);
   });
 
   it("renders injection filenames as bounded text, never elements", async () => {

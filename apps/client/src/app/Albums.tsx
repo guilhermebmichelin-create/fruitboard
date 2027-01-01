@@ -1,13 +1,15 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Context,
   useAlbumSession,
   useAlbums,
   type AlbumStore,
+  type Album,
 } from "./albumSession";
 import { Link } from "react-router";
 import { Choice } from "./Choice";
 import { AlbumFlagIcon } from "../icons";
+import { TrackRemovalNotice } from "./TrackRemovalNotice";
 
 export function AlbumProvider({
   children,
@@ -22,8 +24,7 @@ export function AlbumProvider({
 export function ProjectAlbums({ id }: { id: string }) {
   const session = useAlbums();
   if (!session?.albums.length) return null;
-  const { member, albums, update, songs } = session;
-  const song = songs.get(id);
+  const { member, albums } = session;
   const included = albums.filter((a) => member(a, id));
   return (
     <details className="project-albums">
@@ -44,47 +45,138 @@ export function ProjectAlbums({ id }: { id: string }) {
         const version = member(album, id);
         if (!version && album.archived) return null;
         return (
-          <div key={album.id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={!!version}
-                disabled={album.archived || session.busy}
-                onChange={() =>
-                  update(album.id, {
-                    tracks: version
-                      ? album.tracks.filter((t) => t !== version)
-                      : [...album.tracks, id],
-                  })
-                }
-              />
-              <bdi>{album.title}</bdi>
-              {album.archived && " (archived)"}
-            </label>
-            {version && song && (
-              <Choice
-                aria-label={"Album version for " + album.title}
-                value={version}
-                disabled={album.archived || session.busy}
-                onValueChange={(v) =>
-                  update(album.id, {
-                    tracks: album.tracks.map((t) => (t === version ? v : t)),
-                  })
-                }
-              >
-                {song.versions.map((v) => (
-                  <option value={v.id} key={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </Choice>
-            )}
-            <Link to={"/releases?album=" + encodeURIComponent(album.id)}>
-              View album
-            </Link>
-          </div>
+          <ProjectAlbumRow
+            key={album.id + ":" + id}
+            album={album}
+            id={id}
+            version={version}
+          />
         );
       })}
     </details>
+  );
+}
+
+function ProjectAlbumRow({
+  album,
+  id,
+  version,
+}: {
+  album: Album;
+  id: string;
+  version: string | undefined;
+}) {
+  const session = useAlbums()!;
+  const song = session.songs.get(id);
+  const index = version === undefined ? -1 : album.tracks.indexOf(version);
+  const info = index < 0 ? undefined : album.trackInfo?.[index];
+  const versions = info
+    ? info.versions.map((file, i) => ({
+        id: file,
+        name: session.versionLabel(file, i),
+      }))
+    : song?.versions;
+  const checkbox = useRef<HTMLInputElement>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const [message, announce] = useState("");
+  const removal = session.removals.get(album.id);
+  const projectId = session.projectForFile(id);
+  const relevant =
+    removal &&
+    projectId &&
+    (removal.projectId === projectId ||
+      (projectId === id && removal.versionIds.includes(id)));
+  return (
+    <div>
+      <label>
+        <input
+          ref={checkbox}
+          type="checkbox"
+          checked={!!version}
+          disabled={album.archived || session.busy || !projectId}
+          onChange={() => {
+            announce("");
+            if (version) {
+              session.removeTrack(
+                album.id,
+                version,
+                song?.title ?? "Track",
+                () =>
+                  requestAnimationFrame(() => {
+                    if (
+                      document.activeElement === checkbox.current ||
+                      document.activeElement === document.body
+                    )
+                      (undoButton.current ?? checkbox.current)?.focus();
+                  }),
+              );
+            } else {
+              session.update(album.id, { tracks: [...album.tracks, id] });
+            }
+          }}
+        />
+        <bdi>{album.title}</bdi>
+        {album.archived && " (archived)"}
+      </label>
+      {version &&
+        versions &&
+        (versions.length > 1 || info?.selected === null) && (
+          <Choice
+            aria-label={"Album version for " + album.title}
+            value={info ? (info.selected ?? "") : version}
+            disabled={
+              album.archived ||
+              info?.archived ||
+              session.busy ||
+              !session.canSelectVersion
+            }
+            onValueChange={(v, trigger) => {
+              void session.selectVersion(album.id, index, v).then(() => {
+                requestAnimationFrame(() => {
+                  if (document.activeElement === document.body)
+                    (trigger.isConnected ? trigger : checkbox.current)?.focus();
+                });
+              });
+            }}
+          >
+            {info?.selected === null && (
+              <option value="" disabled>
+                No version selected
+              </option>
+            )}
+            {versions.map((v) => (
+              <option value={v.id} key={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Choice>
+        )}
+      <Link to={"/releases?album=" + encodeURIComponent(album.id)}>
+        View album
+      </Link>
+      {relevant && !album.archived && (
+        <TrackRemovalNotice
+          removal={removal}
+          undoButton={undoButton}
+          restored={(_saved, position) => {
+            announce(
+              removal.name +
+                " restored to " +
+                album.title +
+                " at position " +
+                position +
+                ".",
+            );
+            requestAnimationFrame(() => checkbox.current?.focus());
+          }}
+          dismissed={() =>
+            requestAnimationFrame(() => checkbox.current?.focus())
+          }
+        />
+      )}
+      <p role="status" className="library-visually-hidden">
+        {message}
+      </p>
+    </div>
   );
 }

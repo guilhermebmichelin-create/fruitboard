@@ -13,6 +13,22 @@ if (process.platform !== "win32") {
     ),
   );
   const root = fileURLToPath(new URL("../", import.meta.url));
+  // Draft integration run only. Exercise playback on the fresh host before
+  // the foundation test creates its shared data. Preserve both exit results.
+  const options = process.argv.slice(2);
+  const withPlayback =
+    options.includes("-IncludePlayback") && !options.includes("-AnalysisJobs");
+  const playback = withPlayback
+    ? spawnSync(
+        process.execPath,
+        [fileURLToPath(import.meta.url), "-Playback"],
+        {
+          cwd: root,
+          env: environment,
+          stdio: "inherit",
+        },
+      )
+    : null;
   const result = spawnSync(
     "powershell.exe",
     [
@@ -21,7 +37,7 @@ if (process.platform !== "win32") {
       "Bypass",
       "-File",
       join(root, "scripts", "windows-foundation-smoke.ps1"),
-      ...process.argv.slice(2),
+      ...options.filter((argument) => argument !== "-IncludePlayback"),
     ],
     {
       cwd: root,
@@ -35,5 +51,8 @@ if (process.platform !== "win32") {
     process.exitCode = 1;
   } else {
     process.exitCode = result.status ?? 1;
+  }
+  if (playback && (playback.error || playback.status !== 0)) {
+    process.exitCode = 1;
   }
 }

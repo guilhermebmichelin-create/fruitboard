@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useCallback,
+  useId,
 } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -46,6 +47,9 @@ import {
 import { readCover } from "./coverCache";
 import { Choice } from "./Choice";
 import { Sheet } from "./Sheet";
+import { TrackRemovalNotice } from "./TrackRemovalNotice";
+import { AlbumVersionPicker } from "./AlbumVersionPicker";
+import { TrackAudioExports } from "./TrackAudioExports";
 
 type Source = {
   project: BoardProject;
@@ -81,29 +85,42 @@ function sources(active: BoardData, archive: BoardData) {
   }
   return library;
 }
-function readiness(album: Album, library: Library | undefined) {
-  if (!album.tracks.length) return "No tracks yet";
+function readiness(
+  album: Album,
+  library: Library | undefined,
+): { ready: boolean; label: string } {
+  if (!album.tracks.length) return { ready: false, label: "No tracks yet" };
   if (album.trackInfo) {
-    const archived = album.trackInfo.filter((t) =>
-      t.reasons.includes("Archived"),
-    ).length;
-    if (archived)
-      return archived === album.trackInfo.length
-        ? "All tracks archived"
-        : archived + " archived";
-    const blocked = album.trackInfo.filter((t) => !t.ready).length;
-    return blocked ? blocked + " unfinished" : "Ready";
+    const active = album.trackInfo.filter(
+      (t) => !t.reasons.includes("Archived"),
+    );
+    const archived = album.trackInfo.length - active.length;
+    if (!active.length) return { ready: false, label: "All tracks archived" };
+    const blocked = active.filter((t) => !t.ready).length;
+    const status = blocked ? blocked + " not ready" : "Ready";
+    return {
+      ready: blocked === 0,
+      label: archived ? status + " · " + archived + " archived" : status,
+    };
   }
-  if (!library) return "Status unavailable";
+  if (!library) return { ready: false, label: "Status unavailable" };
   const rows = album.tracks.map((id) => library.get(id));
-  if (rows.some((r) => !r)) return "Project unavailable";
+  if (rows.some((r) => !r))
+    return { ready: false, label: "Project unavailable" };
   const archived = rows.filter((r) => r?.archived).length;
   if (archived)
-    return archived === rows.length
-      ? "All tracks archived"
-      : archived + " archived";
+    return {
+      ready: false,
+      label:
+        archived === rows.length
+          ? "All tracks archived"
+          : archived + " archived",
+    };
   const blocked = rows.filter((r) => !r?.ready).length;
-  return blocked ? blocked + " unfinished" : "Ready";
+  return {
+    ready: blocked === 0,
+    label: blocked ? blocked + " unfinished" : "Ready",
+  };
 }
 function Count({ album }: { album: Album }) {
   return (
@@ -119,11 +136,11 @@ function Status({
   album: Album;
   library: Library | undefined;
 }) {
-  const status = readiness(album, library);
+  const { ready, label } = readiness(album, library);
   return (
-    <span className="release-state" data-ready={status === "Ready"}>
-      {status === "Ready" && <CheckIcon />}
-      {status}
+    <span className="release-state" data-ready={ready}>
+      {ready && <CheckIcon />}
+      {label}
     </span>
   );
 }
@@ -1120,13 +1137,28 @@ function AlbumDetail({
   edit: () => void;
   archive: () => void;
 }) {
-  const { update, songs, busy } = useAlbums()!;
+  const { update, songs, busy, native, issue } = useAlbums()!;
   const [adding, setAdding] = useState(false);
   const [message, announce] = useState("");
   const list = useRef<HTMLOListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const audioControl = useRef<HTMLInputElement>(null);
+  const restoreAudioFocus = useRef(false);
+  const audioHelpId = useId();
   const { tracks } = album;
   const locked = album.archived;
+  // A disabled input can lose focus while the native write is in progress.
+  // Return it only if the user has not moved to another control.
+  useEffect(() => {
+    if (busy || !restoreAudioFocus.current) return;
+    restoreAudioFocus.current = false;
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === audioControl.current
+    ) {
+      audioControl.current?.focus();
+    }
+  }, [busy, issue, album.requiresAudio]);
   // Effective genre per logical project, fetched once and cached for this
   // album view; a failed read stays unknown ("—") rather than empty.
   const [genres, setGenres] = useState<ReadonlyMap<string, ProjectGenre>>(
@@ -1134,41 +1166,120 @@ function AlbumDetail({
   );
   const genreRequests = useRef<{
     adapter: BoardAdapter;
-    ids: Set<string>;
-  }>({ adapter, ids: new Set() });
+    revisions: Map<string, number>;
+  }>({ adapter, revisions: new Map() });
+  const genreViewActive = useRef(true);
+  useEffect(() => {
+    genreViewActive.current = true;
+    return () => {
+      genreViewActive.current = false;
+    };
+  }, []);
+  const readGenre = useCallback(
+    (projectId: string, refresh = false) => {
+      if (!adapter.getProjectGenre) return;
+      const requests = genreRequests.current;
+      if (requests.adapter !== adapter) return;
+      const previous = requests.revisions.get(projectId);
+      if (previous !== undefined && !refresh) return;
+      const revision = (previous ?? -1) + 1;
+      requests.revisions.set(projectId, revision);
+      void adapter.getProjectGenre(projectId).then(
+        (genre) => {
+          if (
+            genreViewActive.current &&
+            genreRequests.current === requests &&
+            requests.revisions.get(projectId) === revision
+          )
+            setGenres((prev) => new Map(prev).set(projectId, genre));
+        },
+        () => {},
+      );
+    },
+    [adapter],
+  );
+  const refreshGenre = useCallback(
+    (projectId: string) => {
+      // A previous file's genre is no longer authoritative while reading.
+      setGenres((prev) => {
+        const next = new Map(prev);
+        next.delete(projectId);
+        return next;
+      });
+      readGenre(projectId, true);
+    },
+    [readGenre],
+  );
   const genreKeys = tracks
     .map((id, index) => album.trackInfo?.[index]?.projectId ?? id)
     .join("\n");
   useEffect(() => {
     if (genreRequests.current.adapter !== adapter)
-      genreRequests.current = { adapter, ids: new Set() };
-    if (!adapter.getProjectGenre) return;
-    let live = true;
+      genreRequests.current = { adapter, revisions: new Map() };
     for (const projectId of genreKeys.split("\n").filter(Boolean)) {
-      if (genreRequests.current.ids.has(projectId)) continue;
-      genreRequests.current.ids.add(projectId);
-      void adapter.getProjectGenre(projectId).then(
-        (genre) => {
-          if (live) setGenres((prev) => new Map(prev).set(projectId, genre));
-        },
-        () => {},
-      );
+      readGenre(projectId);
     }
-    return () => {
-      live = false;
-    };
-  }, [adapter, genreKeys]);
-  function place(index: number, delta: number) {
+  }, [adapter, genreKeys, readGenre]);
+  const removalSession = useAlbums()!;
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const restoredTrack = useRef<string | null>(null);
+  const removal = removalSession.removals.get(album.id);
+  useLayoutEffect(() => {
+    const target = restoredTrack.current;
+    if (target === null) return;
+    // Resolve the restored project in the committed list. A frame scheduled
+    // by the save callback can still see the row that followed it.
+    const index = tracks.findIndex(
+      (id, i) => (album.trackInfo?.[i]?.projectId ?? id) === target,
+    );
+    if (index < 0) return;
+    restoredTrack.current = null;
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === undoButton.current
+    ) {
+      const row = list.current?.children.item(index) as
+        HTMLElement | null | undefined;
+      (row ?? addButton.current)?.focus();
+    }
+  }, [tracks, album.trackInfo]);
+  function place(index: number, delta: number, trackName?: string) {
     const next = tracks.slice();
     const [id] = next.splice(index, 1);
     const end = index + delta;
     if (delta) next.splice(end, 0, id!);
-    const name = library?.get(id!)?.project.fileName ?? "Track";
+    const name = trackName ?? library?.get(id!)?.project.fileName ?? "Track";
+    if (!delta) {
+      removalSession.removeTrack(album.id, id!, name, () => {
+        announce(
+          removalSession.canUndoRemoval
+            ? ""
+            : name + " removed from this album",
+        );
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement !== document.body &&
+            document.activeElement !== undoButton.current
+          )
+            return;
+          if (
+            removalSession.canUndoRemoval &&
+            (!removalSession.native || album.trackInfo?.[index])
+          ) {
+            undoButton.current?.focus();
+            return;
+          }
+          const row = list.current?.children.item(
+            Math.min(index, next.length - 1),
+          ) as HTMLElement | null | undefined;
+          (undoButton.current ?? row ?? addButton.current)?.focus();
+        });
+      });
+      return;
+    }
     update(album.id, { tracks: next }, () => {
       announce(
-        delta
-          ? name + " moved to position " + (end + 1) + " of " + tracks.length
-          : name + " removed from this album",
+        name + " moved to position " + (end + 1) + " of " + tracks.length,
       );
       requestAnimationFrame(() => {
         const row = list.current?.children[Math.min(end, next.length - 1)] as
@@ -1212,12 +1323,44 @@ function AlbumDetail({
       <div className="track-head">
         <div>
           <h3>Tracklist</h3>
-          <p>
-            Every track must be Finalized.{" "}
-            {album.requiresAudio
-              ? "Each track needs an audio export."
-              : "Audio is optional."}
-          </p>
+          {native && typeof album.requiresAudio === "boolean" ? (
+            <>
+              <label className="release-audio-requirement">
+                <input
+                  ref={audioControl}
+                  type="checkbox"
+                  checked={album.requiresAudio}
+                  disabled={busy || locked}
+                  aria-describedby={audioHelpId}
+                  onChange={(event) => {
+                    const requiresAudio = event.currentTarget.checked;
+                    restoreAudioFocus.current =
+                      document.activeElement === event.currentTarget;
+                    announce("");
+                    update(album.id, { requiresAudio }, () =>
+                      announce(
+                        requiresAudio
+                          ? "Audio is required for this album."
+                          : "Audio is optional for this album.",
+                      ),
+                    );
+                  }}
+                />
+                Require audio for this album
+              </label>
+              <p id={audioHelpId}>
+                Active tracks need Finalized status and an available source.
+                Available confirmed or suggested exports count as audio.
+              </p>
+            </>
+          ) : (
+            <p>
+              Every track must be Finalized.{" "}
+              {album.requiresAudio
+                ? "Each track needs an audio export."
+                : "Audio is optional."}
+            </p>
+          )}
         </div>
         {!locked && (
           <button
@@ -1234,6 +1377,26 @@ function AlbumDetail({
       <p role="status" className="library-visually-hidden">
         {message}
       </p>
+      {removal && !locked && (
+        <TrackRemovalNotice
+          removal={removal}
+          undoButton={undoButton}
+          restored={(_saved, position) => {
+            announce(
+              removal.name +
+                " restored to " +
+                album.title +
+                " at position " +
+                position +
+                ".",
+            );
+            restoredTrack.current = removal.projectId;
+          }}
+          dismissed={() =>
+            requestAnimationFrame(() => addButton.current?.focus())
+          }
+        />
+      )}
       {!tracks.length ? (
         <p className="records-empty">
           {locked
@@ -1261,7 +1424,16 @@ function AlbumDetail({
                 item?.project.fileName.replace(/\.flp$/i, "") ??
                 "Unavailable project";
               const info = album.trackInfo?.[index];
-              const version = song?.versions.find((v) => v.id === id);
+              const versions = info?.versions ??
+                song?.versions.map((v) => v.id) ?? [id];
+              const versionOptions = versions.map((fileId) => ({
+                id: fileId,
+                name: info
+                  ? (library?.get(fileId)?.project.fileName ??
+                    song?.versions.find((v) => v.id === fileId)?.name)
+                  : (song?.versions.find((v) => v.id === fileId)?.name ??
+                    library?.get(fileId)?.project.fileName),
+              }));
               const path =
                 "/project/" +
                 encodeURIComponent(id) +
@@ -1269,7 +1441,10 @@ function AlbumDetail({
                   ? "?location=" + encodeURIComponent(item.project.locationId)
                   : "");
               return (
-                <li key={id} tabIndex={-1}>
+                <li
+                  key={info?.projectId ?? song?.versions[0]?.id ?? id}
+                  tabIndex={-1}
+                >
                   <span className="track-index">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -1281,24 +1456,20 @@ function AlbumDetail({
                     <bdi>{name}</bdi>
                     <OpenProjectIcon />
                   </Link>
-                  <span data-heading="Album version">
-                    <bdi>
-                      {info?.selected === null
-                        ? "No version selected"
-                        : ((info ? item?.project.fileName : undefined) ??
-                          version?.name ??
-                          item?.project.fileName ??
-                          "Unknown")}
-                    </bdi>
-                    {(song || item) && (
-                      <small>
-                        {song?.versions.length ?? 1}{" "}
-                        {song && song.versions.length > 1
-                          ? "versions"
-                          : "version"}
-                      </small>
-                    )}
-                  </span>
+                  <AlbumVersionPicker
+                    albumId={album.id}
+                    index={index}
+                    name={name}
+                    projectId={info?.projectId}
+                    versions={versionOptions}
+                    selected={info ? info.selected : id}
+                    locked={locked || !!info?.archived}
+                    changed={(label, trackName) =>
+                      announce(
+                        trackName + " album version changed to " + label + ".",
+                      )
+                    }
+                  />
                   <span
                     data-heading="Stage"
                     className="track-stage"
@@ -1319,9 +1490,26 @@ function AlbumDetail({
                       )
                     }
                   />
-                  <span data-heading="Audio">
-                    {info ? info.audio : <AudioStatus audio={audio} id={id} />}
-                  </span>
+                  {info && removalSession.listReleaseTrackAudio ? (
+                    <TrackAudioExports
+                      album={album}
+                      projectId={info.projectId}
+                      trackName={name}
+                      trackNumber={index + 1}
+                      versions={versionOptions}
+                      load={removalSession.listReleaseTrackAudio}
+                      status={info.audio}
+                      currentChanged={refreshGenre}
+                    />
+                  ) : (
+                    <span data-heading="Audio">
+                      {info ? (
+                        info.audio
+                      ) : (
+                        <AudioStatus audio={audio} id={id} />
+                      )}
+                    </span>
+                  )}
                   <span
                     data-heading="Readiness"
                     data-ready={info?.ready ?? item?.ready}
@@ -1360,7 +1548,7 @@ function AlbumDetail({
                         aria-label={"Remove " + name + " from album"}
                         title="Remove from album only"
                         disabled={busy}
-                        onClick={() => place(index, 0)}
+                        onClick={() => place(index, 0, name)}
                       >
                         <RejectIcon />
                       </button>

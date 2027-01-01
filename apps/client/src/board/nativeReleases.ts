@@ -1,4 +1,5 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
+import { LibraryAdapterError } from "../library/contracts";
 import { saveCover } from "../app/coverCache";
 import {
   RELEASE_NOTES_MAX_LENGTH,
@@ -7,6 +8,9 @@ import {
   type AlbumStore,
   type Cover,
   type OwnedCover,
+  type ProjectVersionPicks,
+  type ProjectVersionPickValues,
+  type ReleaseAudioCandidate,
   type TrackInfo,
 } from "../app/albumSession";
 import {
@@ -31,6 +35,33 @@ function record(value: unknown) {
 function id(value: unknown) {
   check(typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value));
   return value;
+}
+function nullableId(value: unknown): string | null {
+  return value === null ? null : id(value);
+}
+function projectVersionPicks(
+  value: unknown,
+  projectId: string,
+): ProjectVersionPicks {
+  const row = record(value);
+  const currentProjectFileId = nullableId(row["currentProjectFileId"]);
+  const finalExportAssociationId = nullableId(row["finalExportAssociationId"]);
+  const updatedAtMs = row["updatedAtMs"];
+  check(
+    id(row["projectId"]) === projectId &&
+      (updatedAtMs === null ||
+        (typeof updatedAtMs === "number" &&
+          Number.isSafeInteger(updatedAtMs) &&
+          updatedAtMs >= 0)) &&
+      (currentProjectFileId === null && finalExportAssociationId === null) ===
+        (updatedAtMs === null),
+  );
+  return {
+    projectId,
+    currentProjectFileId,
+    finalExportAssociationId,
+    updatedAtMs,
+  };
 }
 function items(value: unknown, limit = 500): unknown[] {
   check(Array.isArray(value) && value.length <= limit);
@@ -123,6 +154,23 @@ function coversEqual(a: Cover | null, b: Cover | null): boolean {
   if (isOwnedCover(a) && isOwnedCover(b)) return a.artworkId === b.artworkId;
   return a === b;
 }
+
+function preserveThumbnail(before: Album, refreshed: Album): Album | undefined {
+  if (
+    isOwnedCover(before.cover) &&
+    isOwnedCover(refreshed.cover) &&
+    before.cover.available &&
+    refreshed.cover.available &&
+    before.cover.thumbnailUrl &&
+    before.cover.artworkId === refreshed.cover.artworkId
+  ) {
+    return {
+      ...refreshed,
+      cover: { ...refreshed.cover, thumbnailUrl: before.cover.thumbnailUrl },
+    };
+  }
+  return undefined;
+}
 function summary(value: unknown) {
   const row = record(value);
   const { title, kind, notes, archivedAtMs, requiresAudio } = row;
@@ -165,6 +213,7 @@ function track(value: unknown) {
     projectId,
     selectedProjectFileId,
     versionCount,
+    archived,
     hasConfirmedAudio,
     hasSuggestedAudio,
     ready,
@@ -177,7 +226,8 @@ function track(value: unknown) {
       versionCount <= 500,
   );
   check(
-    typeof hasConfirmedAudio === "boolean" &&
+    (archived === undefined || typeof archived === "boolean") &&
+      typeof hasConfirmedAudio === "boolean" &&
       typeof hasSuggestedAudio === "boolean" &&
       typeof ready === "boolean" &&
       Array.isArray(blockingReasons) &&
@@ -193,8 +243,75 @@ function track(value: unknown) {
     audio,
     selected: selectedProjectFileId === null ? null : id(selectedProjectFileId),
     versionCount,
+    ...(typeof archived === "boolean" ? { archived } : {}),
     ready,
     reasons: blockingReasons,
+  };
+}
+
+// Native storage bounds this result to 100 associations. The timestamp on the
+// wire is a signed i64 nanosecond count. JSON numbers at current dates can lose
+// sub-microsecond precision, which is not needed for the displayed milliseconds.
+const MAX_RELEASE_AUDIO_CANDIDATES = 100;
+const MAX_SIGNED_I64 = 9_223_372_036_854_775_808;
+function audioCandidate(
+  value: unknown,
+  allowedFiles: ReadonlySet<string>,
+): ReleaseAudioCandidate {
+  const row = record(value);
+  const associationId = id(row["associationId"]);
+  const projectFileId = id(row["projectFileId"]);
+  id(row["exportedAudioId"]);
+  const filename = row["exportDisplayFilename"];
+  const format = row["format"];
+  const state = row["state"];
+  const presence = row["presence"];
+  const present = row["present"];
+  const modifiedAtNs = row["exportedModifiedAtNs"];
+  const updatedAtMs = row["associationUpdatedAtMs"];
+  check(
+    allowedFiles.has(projectFileId) &&
+      (format === "wav" || format === "mp3" || format === "flac") &&
+      (state === "suggested" ||
+        state === "confirmed" ||
+        state === "rejected") &&
+      (presence === "present" ||
+        presence === "missing" ||
+        presence === "offline" ||
+        presence === "permission_denied") &&
+      typeof present === "boolean" &&
+      (!present || presence === "present") &&
+      typeof modifiedAtNs === "number" &&
+      Number.isInteger(modifiedAtNs) &&
+      modifiedAtNs >= -MAX_SIGNED_I64 &&
+      modifiedAtNs <= MAX_SIGNED_I64 &&
+      typeof updatedAtMs === "number" &&
+      Number.isSafeInteger(updatedAtMs) &&
+      updatedAtMs >= 0,
+  );
+  // Storage validates a Windows filename before saving it. Recheck the
+  // path-free UI boundary and reject control and bidi characters here.
+  check(
+    typeof filename === "string" &&
+      filename.length > 0 &&
+      filename.length <= 255 &&
+      !/[\\/:<>"|?*%~\p{Cc}\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/u.test(
+        filename,
+      ) &&
+      !filename.startsWith("$") &&
+      !filename.includes("${") &&
+      !/[. ]$/.test(filename) &&
+      filename.toLowerCase().endsWith("." + format),
+  );
+  return {
+    associationId,
+    projectFileId,
+    exportDisplayFilename: filename,
+    format,
+    state,
+    presence,
+    present,
+    modifiedAtMs: Math.trunc(modifiedAtNs / 1_000_000),
   };
 }
 
@@ -249,6 +366,7 @@ export function createAlbumStore(execute: Execute): AlbumStore {
                 );
                 check(
                   ids.length === t.versionCount &&
+                    new Set(ids).size === ids.length &&
                     (!t.selected || ids.includes(t.selected)),
                 );
                 return ids;
@@ -336,6 +454,53 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       return (await request("create_release", { title, kind, notes }, summary))
         .album;
     const releaseId = before.id;
+    if (before.requiresAudio !== after.requiresAudio) {
+      // The setting is a separate release-scoped command. Reject combined
+      // patches so no other edits can be silently discarded.
+      check(
+        typeof after.requiresAudio === "boolean" &&
+          !before.archived &&
+          before.title === title &&
+          before.kind === kind &&
+          before.notes === notes &&
+          before.archived === archived &&
+          before.tracks === tracks &&
+          coversEqual(before.cover, cover),
+      );
+      id(releaseId);
+      const requiresAudio = after.requiresAudio;
+      await request(
+        "set_release_audio_requirement",
+        { releaseId, requiresAudio },
+        (value) => {
+          const { album } = summary(value);
+          check(
+            album.id === releaseId && album.requiresAudio === requiresAudio,
+          );
+        },
+      );
+      // Read again to obtain the authoritative track blockers and completion
+      // after the rule changes. A failed or stale read must not update the UI.
+      const refreshed = await readAlbum(releaseId);
+      check(refreshed.requiresAudio === requiresAudio);
+      if (
+        isOwnedCover(before.cover) &&
+        isOwnedCover(refreshed.cover) &&
+        refreshed.cover.available &&
+        before.cover.available &&
+        before.cover.thumbnailUrl &&
+        before.cover.artworkId === refreshed.cover.artworkId
+      ) {
+        return {
+          ...refreshed,
+          cover: {
+            ...refreshed.cover,
+            thumbnailUrl: before.cover.thumbnailUrl,
+          },
+        };
+      }
+      return withThumbnail(refreshed);
+    }
     if (!coversEqual(before.cover, cover)) {
       // Owned covers change through pick/remove, never the IndexedDB
       // preview path. Unsetting one through the patch still routes to
@@ -393,12 +558,7 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     const old = removed[0],
       file = added[0];
     if (old && file) {
-      check(old.versions.includes(file));
-      await request(
-        "set_release_track_version",
-        { releaseId, projectId: old.projectId, projectFileId: file },
-        track,
-      );
+      return setReleaseTrackVersion(before, old.projectId, file);
     } else if (old) {
       await request(
         "remove_release_membership",
@@ -458,7 +618,307 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       return album;
     });
   }
-  return { list, save, pickReleaseCover, removeReleaseCover };
+
+  async function listReleaseTrackAudio(
+    album: Album,
+    projectId: string,
+  ): Promise<ReleaseAudioCandidate[]> {
+    const releaseId = id(album.id);
+    id(projectId);
+    const matches = album.trackInfo?.filter(
+      (entry) => entry.projectId === projectId,
+    );
+    check(
+      album.trackInfo &&
+        album.trackInfo.length === album.tracks.length &&
+        matches?.length === 1,
+    );
+    const versions = matches[0]!.versions.map(id);
+    const allowedFiles = new Set(versions);
+    check(versions.length > 0 && allowedFiles.size === versions.length);
+    return request(
+      "list_release_track_audio",
+      { releaseId, projectId },
+      (value) => {
+        const row = record(value);
+        check(row["releaseId"] === releaseId && row["projectId"] === projectId);
+        const candidates = items(
+          row["candidates"],
+          MAX_RELEASE_AUDIO_CANDIDATES,
+        ).map((candidate) => audioCandidate(candidate, allowedFiles));
+        check(
+          new Set(candidates.map((item) => item.associationId)).size ===
+            candidates.length,
+        );
+        return candidates;
+      },
+    );
+  }
+
+  async function getProjectVersionPicks(
+    projectId: string,
+  ): Promise<ProjectVersionPicks> {
+    id(projectId);
+    return request("get_project_version_picks", { projectId }, (value) =>
+      projectVersionPicks(value, projectId),
+    );
+  }
+
+  async function setProjectVersionPicks(
+    album: Album,
+    expected: ProjectVersionPicks,
+    next: ProjectVersionPickValues,
+  ): Promise<ProjectVersionPicks> {
+    const releaseId = id(album.id);
+    const projectId = id(expected.projectId);
+    const before = projectVersionPicks(expected, projectId);
+    const values = record(next);
+    const currentProjectFileId = nullableId(values["currentProjectFileId"]);
+    const finalExportAssociationId = nullableId(
+      values["finalExportAssociationId"],
+    );
+    const tracks = album.trackInfo;
+    check(
+      !album.archived &&
+        tracks &&
+        tracks.length === album.tracks.length &&
+        new Set(tracks.map((track) => track.projectId)).size === tracks.length,
+    );
+    const trackIndex = tracks.findIndex(
+      (track) => track.projectId === projectId,
+    );
+    const member = tracks[trackIndex];
+    check(
+      member &&
+        !member.archived &&
+        member.versions.length <= 500 &&
+        new Set(member.versions.map(id)).size === member.versions.length &&
+        (!member.selected || member.versions.includes(member.selected)),
+    );
+    const currentChanged = currentProjectFileId !== before.currentProjectFileId;
+    const finalChanged =
+      finalExportAssociationId !== before.finalExportAssociationId;
+    check(
+      !currentChanged ||
+        currentProjectFileId === null ||
+        member.versions.includes(currentProjectFileId),
+    );
+
+    if (currentChanged || finalChanged) {
+      // Recheck membership and archive state against storage before replacing
+      // project-wide choices. The album snapshot may have changed meanwhile.
+      const fresh = await request(
+        "list_release_tracks",
+        { releaseId },
+        (value) => {
+          const row = record(value);
+          const { album: release, totalTracks } = summary(row["release"]);
+          const entries = items(row["tracks"]).map(track);
+          check(
+            release.id === releaseId &&
+              !release.archived &&
+              entries.length === totalTracks &&
+              new Set(entries.map((entry) => entry.projectId)).size ===
+                entries.length,
+          );
+          const entry = entries.find((entry) => entry.projectId === projectId);
+          check(entry && !entry.archived);
+          return entry;
+        },
+      );
+      if (currentChanged && currentProjectFileId !== null) {
+        await request(
+          "list_release_track_versions",
+          { releaseId, projectId },
+          (value) => {
+            const row = record(value);
+            check(
+              row["releaseId"] === releaseId && row["projectId"] === projectId,
+            );
+            const versions = items(row["versions"]).map((version) =>
+              id(record(version)["projectFileId"]),
+            );
+            check(
+              versions.length === fresh.versionCount &&
+                new Set(versions).size === versions.length &&
+                versions.includes(currentProjectFileId),
+            );
+          },
+        );
+      }
+      if (finalChanged && finalExportAssociationId !== null) {
+        const candidates = await listReleaseTrackAudio(album, projectId);
+        check(
+          candidates.some(
+            (candidate) =>
+              candidate.associationId === finalExportAssociationId &&
+              candidate.present &&
+              candidate.presence === "present" &&
+              candidate.state !== "rejected",
+          ),
+        );
+      }
+    }
+
+    // The native command replaces both choices. Preserve an untouched choice
+    // even when it is absent from this album or its file is now unavailable.
+    const latest = await getProjectVersionPicks(projectId);
+    if (
+      latest.currentProjectFileId !== before.currentProjectFileId ||
+      latest.finalExportAssociationId !== before.finalExportAssociationId ||
+      latest.updatedAtMs !== before.updatedAtMs
+    )
+      throw new LibraryAdapterError("conflict");
+    if (!currentChanged && !finalChanged) return latest;
+    return request(
+      "set_project_version_picks",
+      { projectId, currentProjectFileId, finalExportAssociationId },
+      (value) => {
+        const saved = projectVersionPicks(value, projectId);
+        check(
+          saved.currentProjectFileId === currentProjectFileId &&
+            saved.finalExportAssociationId === finalExportAssociationId,
+        );
+        return saved;
+      },
+    );
+  }
+
+  async function setReleaseTrackVersion(
+    album: Album,
+    projectId: string,
+    projectFileId: string,
+  ): Promise<Album> {
+    const releaseId = id(album.id);
+    id(projectId);
+    id(projectFileId);
+    const info = album.trackInfo;
+    check(
+      !album.archived &&
+        info &&
+        info.length === album.tracks.length &&
+        new Set(info.map((entry) => entry.projectId)).size === info.length,
+    );
+    const index = info.findIndex((entry) => entry.projectId === projectId);
+    const selected = info[index];
+    check(
+      selected &&
+        !selected.archived &&
+        selected.versions.includes(projectFileId) &&
+        new Set(selected.versions).size === selected.versions.length,
+    );
+    if (selected.selected === projectFileId) return album;
+    const changed = await request(
+      "set_release_track_version",
+      { releaseId, projectId, projectFileId },
+      (value) => {
+        const result = track(value);
+        check(
+          result.projectId === projectId &&
+            result.selected === projectFileId &&
+            !result.archived &&
+            result.versionCount === selected.versions.length,
+        );
+        return result;
+      },
+    );
+    try {
+      const refreshed = await readAlbum(releaseId);
+      const refreshedInfo = refreshed.trackInfo;
+      check(
+        !refreshed.archived &&
+          refreshedInfo &&
+          refreshedInfo.length === info.length &&
+          !refreshedInfo[index]?.archived &&
+          refreshedInfo.every(
+            (entry, i) =>
+              entry.projectId === info[i]?.projectId &&
+              entry.selected ===
+                (i === index ? changed.selected : info[i]?.selected) &&
+              entry.versions.length === info[i]?.versions.length &&
+              entry.versions.every((file) => info[i]?.versions.includes(file)),
+          ),
+      );
+      return (
+        preserveThumbnail(album, refreshed) ?? (await withThumbnail(refreshed))
+      );
+    } catch {
+      // The write was acknowledged. A failed or inconsistent read must be
+      // reloaded before the caller can safely retry.
+      throw new LibraryAdapterError("internal");
+    }
+  }
+
+  async function undoRemoveReleaseMembership(
+    album: Album,
+    projectId: string,
+  ): Promise<Album> {
+    const releaseId = id(album.id);
+    id(projectId);
+    check(
+      !album.archived &&
+        album.trackInfo &&
+        album.trackInfo.length === album.tracks.length &&
+        !album.trackInfo.some((entry) => entry.projectId === projectId),
+    );
+    const restored = await request(
+      "undo_remove_release_membership",
+      { releaseId, projectId },
+      (value) => {
+        const row = record(value);
+        id(row["id"]);
+        const rank = row["rankKey"];
+        const trackNumber = row["trackNumber"];
+        check(
+          typeof rank === "number" &&
+            Number.isSafeInteger(rank) &&
+            rank >= 0 &&
+            typeof trackNumber === "number" &&
+            Number.isSafeInteger(trackNumber) &&
+            trackNumber >= 1 &&
+            trackNumber <= 500,
+        );
+        const result = track(value);
+        check(result.projectId === projectId && result.versionCount > 0);
+        return { ...result, trackNumber };
+      },
+    );
+    try {
+      // Undo restores the saved rank and versions in native storage. Read the
+      // full album rather than appending or reconstructing the order locally.
+      const refreshed = await readAlbum(releaseId);
+      const index = refreshed.trackInfo?.findIndex(
+        (entry) => entry.projectId === projectId,
+      );
+      const info =
+        index === undefined ? undefined : refreshed.trackInfo?.[index];
+      check(
+        info &&
+          index === restored.trackNumber - 1 &&
+          info.selected === restored.selected &&
+          info.versions.length === restored.versionCount &&
+          new Set(info.versions).size === restored.versionCount,
+      );
+      return (
+        preserveThumbnail(album, refreshed) ?? (await withThumbnail(refreshed))
+      );
+    } catch {
+      // The write was acknowledged. A readback failure needs a reload before
+      // another attempt, even if the read itself reported unavailable.
+      throw new LibraryAdapterError("internal");
+    }
+  }
+  return {
+    list,
+    save,
+    pickReleaseCover,
+    removeReleaseCover,
+    getProjectVersionPicks,
+    setProjectVersionPicks,
+    setReleaseTrackVersion,
+    listReleaseTrackAudio,
+    undoRemoveReleaseMembership,
+  };
 }
 
 /**

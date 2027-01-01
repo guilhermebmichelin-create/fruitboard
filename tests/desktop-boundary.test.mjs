@@ -190,9 +190,14 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-list-release-tracks",
     "allow-add-project-to-release",
     "allow-remove-release-membership",
+    "allow-undo-remove-release-membership",
     "allow-reorder-release-tracks",
     "allow-list-release-track-versions",
+    "allow-list-release-track-audio",
+    "allow-get-project-version-picks",
+    "allow-set-project-version-picks",
     "allow-set-release-track-version",
+    "allow-set-release-audio-requirement",
     "allow-pick-release-cover",
     "allow-remove-release-cover",
     "allow-get-release-cover-thumbnail",
@@ -372,9 +377,14 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "list_release_tracks",
     "add_project_to_release",
     "remove_release_membership",
+    "undo_remove_release_membership",
     "reorder_release_tracks",
     "list_release_track_versions",
+    "list_release_track_audio",
+    "get_project_version_picks",
+    "set_project_version_picks",
     "set_release_track_version",
+    "set_release_audio_requirement",
     "pick_release_cover",
     "remove_release_cover",
     "get_release_cover_thumbnail",
@@ -425,6 +435,19 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "apps/desktop/src-tauri/src/foundation/board.rs",
   );
   const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const releaseCommands = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  assert.match(
+    releaseCommands,
+    /commands\.execute\("set_release_audio_requirement"/,
+  );
+  assert.match(nativeHost, /fn set_release_audio_requirement\(/);
+  assert.match(nativeHost, /\bset_release_audio_requirement,/);
+  assert.match(
+    readRootFile("apps/client/src/board/nativeReleases.ts"),
+    /"set_release_audio_requirement"/,
+  );
   for (const command of [
     "get_project_note_history",
     "restore_project_note_revision",
@@ -987,4 +1010,86 @@ test("renderer error hooks do not print untrusted Error objects", () => {
   }
   assert.match(mount, /onError=\{containUntrustedRendererDiagnostic\}/);
   assert.doesNotMatch(mount, /console\.(?:debug|error|info|log|warn)/);
+});
+
+test("release membership undo is registered and called through its scoped permission", () => {
+  const command = "undo_remove_release_membership";
+  const permissions = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const handler = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  assert.match(handler, new RegExp(`commands\\.execute\\("${command}"`));
+  assert.match(host, new RegExp(`fn ${command}\\(`));
+  assert.match(host, new RegExp(`\\b${command},`));
+  assert.match(
+    permissions,
+    /identifier = "allow-undo-remove-release-membership"\r?\ndescription = [^\r\n]+\r?\ncommands\.allow = \["undo_remove_release_membership"\]/,
+  );
+  assert.ok(
+    capability.permissions.includes("allow-undo-remove-release-membership"),
+  );
+  assert.match(
+    readRootFile("apps/client/src/board/nativeReleases.ts"),
+    /"undo_remove_release_membership"/,
+  );
+});
+
+test("release track audio uses a scoped read-only permission", () => {
+  const command = "list_release_track_audio";
+  const permissions = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const handler = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  assert.match(handler, new RegExp(`commands\\.execute\\("${command}"`));
+  assert.match(host, new RegExp(`fn ${command}\\(`));
+  assert.match(host, new RegExp(`\\b${command},`));
+  assert.match(
+    permissions,
+    /identifier = "allow-list-release-track-audio"\r?\ndescription = [^\r\n]+\r?\ncommands\.allow = \["list_release_track_audio"\]/,
+  );
+  assert.ok(capability.permissions.includes("allow-list-release-track-audio"));
+  assert.match(
+    readRootFile("apps/client/src/board/nativeReleases.ts"),
+    /"list_release_track_audio"/,
+  );
+});
+
+test("project version choices use separate scoped desktop permissions", () => {
+  const permissions = readRootFile(
+    "apps/desktop/src-tauri/permissions/board.toml",
+  );
+  const capability = JSON.parse(
+    readRootFile("apps/desktop/src-tauri/capabilities/main.json"),
+  );
+  const host = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const handler = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  const adapter = readRootFile("apps/client/src/board/nativeReleases.ts");
+  for (const action of ["get", "set"]) {
+    const command = action + "_project_version_picks";
+    const permission = "allow-" + action + "-project-version-picks";
+    const section = permissions
+      .split("[[permission]]")
+      .find((part) => part.includes('identifier = "' + permission + '"'));
+    assert.ok(section);
+    assert.ok(section.includes('commands.allow = ["' + command + '"]'));
+    assert.ok(capability.permissions.includes(permission));
+    assert.ok(host.includes("fn " + command + "("));
+    assert.ok(host.includes("    " + command + ","));
+    assert.ok(handler.includes('commands.execute("' + command + '"'));
+    assert.ok(adapter.includes('"' + command + '"'));
+  }
 });

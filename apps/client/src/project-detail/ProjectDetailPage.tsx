@@ -11,7 +11,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import type { PlatformPort } from "../platform/contracts";
 import { useShellSession } from "../app/shellSession";
 import { ProjectTaskChecklist } from "../board/ProjectTaskChecklist";
 import {
@@ -188,10 +189,13 @@ export function ProjectDetailPage({
   boardAdapter,
   libraryAdapter,
   mediaAssociationsAdapter,
+  playbackAccess,
 }: {
   readonly boardAdapter: BoardAdapter | undefined;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
+  readonly playbackAccess?:
+    Pick<PlatformPort, "getAppHealth" | "listScanRoots"> | undefined;
 }) {
   const params = useParams<{ readonly projectId: string }>();
   const projectId = params.projectId ?? "";
@@ -223,6 +227,7 @@ export function ProjectDetailPage({
       key={projectId}
       libraryAdapter={libraryAdapter}
       mediaAssociationsAdapter={mediaAssociationsAdapter}
+      playbackAccess={playbackAccess}
       projectId={projectId}
     />
   );
@@ -232,13 +237,20 @@ function ConnectedProjectDetailPage({
   boardAdapter,
   libraryAdapter,
   mediaAssociationsAdapter,
+  playbackAccess,
   projectId,
 }: {
   readonly boardAdapter: BoardAdapter;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
+  readonly playbackAccess?:
+    Pick<PlatformPort, "getAppHealth" | "listScanRoots"> | undefined;
   readonly projectId: string;
 }) {
+  const navigate = useNavigate();
+  const openPlaybackPreferences = useCallback(() => {
+    void navigate("/preferences");
+  }, [navigate]);
   const shell = useShellSession();
   const setPageMeta = shell?.setPageMeta ?? null;
   const setShellStatusCallback = shell?.setShellStatus ?? null;
@@ -466,6 +478,10 @@ function ConnectedProjectDetailPage({
         key={selectedLocationKey}
         libraryAdapter={libraryAdapter}
         mediaAssociationsAdapter={mediaAssociationsAdapter}
+        playbackAccess={playbackAccess}
+        onOpenPlaybackPreferences={
+          playbackAccess ? openPlaybackPreferences : undefined
+        }
         onSelectCurrent={(entry) => {
           setSearchParams(
             (current) => {
@@ -1067,6 +1083,8 @@ function ProjectDetailSections({
   currentEntry,
   libraryAdapter,
   mediaAssociationsAdapter,
+  playbackAccess,
+  onOpenPlaybackPreferences,
   onSelectCurrent,
 }: {
   readonly boardAdapter: BoardAdapter;
@@ -1074,6 +1092,9 @@ function ProjectDetailSections({
   readonly currentEntry: BoardProject;
   readonly libraryAdapter: LibraryScanAdapter | undefined;
   readonly mediaAssociationsAdapter?: ExportAssociationsAdapter | undefined;
+  readonly playbackAccess?:
+    Pick<PlatformPort, "getAppHealth" | "listScanRoots"> | undefined;
+  readonly onOpenPlaybackPreferences?: (() => void) | undefined;
   readonly onSelectCurrent: (entry: BoardProject) => void;
 }) {
   const [sectionState, setSectionState] = useState<SectionState>({
@@ -1206,6 +1227,8 @@ function ProjectDetailSections({
       <SectionFrame glyph="exports" id="exports" title="exports">
         <ExportAssociationsPanel
           adapter={mediaAssociationsAdapter}
+          playbackAccess={playbackAccess}
+          onOpenPlaybackPreferences={onOpenPlaybackPreferences}
           headingId="project-detail-exports-title"
           projectDisplayFilename={data.project.fileName}
           projectFileId={data.project.projectFileId}
