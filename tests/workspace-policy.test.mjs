@@ -290,7 +290,27 @@ test("desktop stage marks, control fills and focus colors retain calculated cont
   assert.match(treatment, /--prism-face:\s*var\(--key-secondary-hover\)/);
   assert.match(treatment, /--prism-face:\s*var\(--key-secondary-press\)/);
   assert.match(treatment, /--prism-face:\s*var\(--key-selected\)/);
-  assert.match(treatment, /background-color:\s*var\(--key-secondary\)/);
+  // Both project searches use the shared non-file text input rule. Keep
+  // its rest face and ink tied to the contrast pairs checked below.
+  for (const [page, id] of [
+    ["library/LibraryPage", "library-search"],
+    ["board/BoardPage", "board-search"],
+  ]) {
+    const markup = readRootFile(`apps/client/src/${page}.tsx`);
+    const field = markup.match(
+      new RegExp(
+        `<label className="index-field" htmlFor="${id}">([\\s\\S]*?)</label>`,
+      ),
+    );
+    assert.match(
+      field?.[1] ?? "",
+      new RegExp(`<input\\s+id="${id}"[^>]*type="search"`),
+    );
+  }
+  assert.match(
+    treatment,
+    /:is\(\s*input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="range"\]\):not\(\s*\[type="file"\]\s*\),\s*select,\s*textarea\s*\)\s*\{[^}]*background-color:\s*var\(--key-secondary\);[^}]*color:\s*var\(--ink\);/,
+  );
   assert.match(treatment, /background-color:\s*var\(--key-secondary-hover\)/);
   assert.match(
     treatment,
