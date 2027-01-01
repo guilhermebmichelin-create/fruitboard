@@ -40,9 +40,9 @@ after following the [development setup](../../../DEVELOPMENT.md).
 pnpm --filter @fruitboard/desktop tauri dev --features media-enumeration,export-matcher,media-playback
 ```
 
-For installed checks, the [Windows smoke scripts](../../../apps/desktop/package.json)
-show the NSIS setup but do not enable these three features. The following
-local validation build extends that script's feature list. It uses the smoke
+The standard [foundation smoke](../../../apps/desktop/package.json) omits
+these three features. For an automated run, use the playback command below.
+For a manual run, build the following development package. It uses the smoke
 identifier, so keep it isolated from existing installations. It is unsigned and
 is not a release package.
 
@@ -155,6 +155,11 @@ The test scans an independent copy of the approved FLP fixture and a synthetic
 audio and the actual UI for playback, permission changes, pause, resume,
 volume, seeking past 16 MiB and Stop. The media clock must advance. Audio
 output is muted on the test machine.
+
+The harness moves only its generated WAV to a temporary sibling folder, checks
+that the confirmed association survives the missing file, and restores the
+same file before clicking Check again. Recovery must leave playback idle and
+the folder permission off.
 
 Separate WebView tests load the same source with a new decoder before and
 after revocation and real session expiry. A failed refresh must be followed
