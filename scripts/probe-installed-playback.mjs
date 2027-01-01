@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import {
   lstat,
+  mkdtemp,
   readFile,
   readdir,
   realpath,
+  rename,
   writeFile,
 } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
@@ -14,6 +16,7 @@ import {
   installedExpression,
 } from "./lib/installed-playback-transport.mjs";
 import { preparePlaybackProject } from "./lib/installed-playback-setup.mjs";
+import { exercisePlaybackRecovery } from "./lib/installed-playback-recovery.mjs";
 import { exercisePlaybackControls } from "./lib/installed-playback-controls.mjs";
 import {
   checkPlaybackAuthority,
@@ -54,7 +57,7 @@ async function prepare(directory) {
   });
   await writeFile(path, wave, { flag: "wx" });
   const expected = digest(wave);
-  return async () => {
+  const verify = async () => {
     const final = await lstat(path);
     if (
       !final.isFile() ||
@@ -65,9 +68,30 @@ async function prepare(directory) {
     )
       throw new Error();
   };
+  // Move only this run's generated WAV outside the watched folder. Renaming
+  // it on the same volume preserves the identity used by the association.
+  const whileMissing = async (check) => {
+    await verify();
+    const holding = await mkdtemp(join(directory, "..", "Held-"));
+    const held = join(holding, "Phase8.wav");
+    await rename(path, held);
+    try {
+      await check();
+    } finally {
+      // Never overwrite an unexpected replacement at the original location.
+      const occupied = await lstat(path).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+        return null;
+      });
+      if (occupied) throw new Error("occupied");
+      await rename(held, path);
+      await verify();
+    }
+  };
+  return { verify, whileMissing };
 }
 
-export async function runProbe(app, directory, report) {
+export async function runProbe(app, directory, report, whileMissing) {
   const step = async (name, action, arg, timeout) => {
     report(name);
     const ok = await app.evaluate(
@@ -88,6 +112,10 @@ export async function runProbe(app, directory, report) {
   ]) {
     await step(stage, exercisePlaybackControls, stage, 90000);
   }
+  await whileMissing(() =>
+    step("missing", exercisePlaybackRecovery, "missing", 60000),
+  );
+  await step("returned", exercisePlaybackRecovery, "returned", 60000);
   await step("revoked", checkPlaybackAuthority, "revoked", 60000);
   await step("navigation", checkMediaNavigation, null, 10000);
   await step("expired", checkPlaybackAuthority, "expired", 660000);
@@ -109,12 +137,17 @@ if (
       port > 65535
     )
       throw new Error();
-    const verify = await prepare(directory);
+    const { verify, whileMissing } = await prepare(directory);
     stage = "installed-shell";
     app = await openInstalledApp(port);
-    await runProbe(app, directory, (name) => {
-      stage = name;
-    });
+    await runProbe(
+      app,
+      directory,
+      (name) => {
+        stage = name;
+      },
+      whileMissing,
+    );
     stage = "preservation";
     await verify();
     console.log(JSON.stringify({ playback: "passed" }));

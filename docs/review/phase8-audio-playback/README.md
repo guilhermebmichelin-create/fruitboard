@@ -40,9 +40,9 @@ after following the [development setup](../../../DEVELOPMENT.md).
 pnpm --filter @fruitboard/desktop tauri dev --features media-enumeration,export-matcher,media-playback
 ```
 
-For installed checks, the [Windows smoke scripts](../../../apps/desktop/package.json)
-show the NSIS setup but do not enable these three features. The following
-local validation build extends that script's feature list. It uses the smoke
+The standard [foundation smoke](../../../apps/desktop/package.json) omits
+these three features. For an automated run, use the playback command below.
+For a manual run, build the following development package. It uses the smoke
 identifier, so keep it isolated from existing installations. It is unsigned and
 is not a release package.
 
@@ -156,6 +156,11 @@ audio and the actual UI for playback, permission changes, pause, resume,
 volume, seeking past 16 MiB and Stop. The media clock must advance. Audio
 output is muted on the test machine.
 
+The harness moves only its generated WAV to a temporary sibling folder, checks
+that the confirmed association survives the missing file, and restores the
+same file before clicking Check again. Recovery must leave playback idle and
+the folder permission off.
+
 Separate WebView tests load the same source with a new decoder before and
 after revocation and real session expiry. A failed refresh must be followed
 by successful loading with a fresh session. Expiry takes ten minutes. An
@@ -163,7 +168,11 @@ attempt to open the media endpoint as a page uses no session or query and
 must leave the original project page intact. No media address is returned
 to the controller.
 
-The run reports fixed stage names, the revision and the executable digest.
+The run reports fixed stage names, the revision, and separate SHA-256 digests
+for the compiler output, installer and installed executable. Tauri sets the
+[NSIS bundle marker](../installed-library-details-252/README.md) from
+`UNK` to `NSS` in the installed copy. The check verifies that exact marker
+and byte equality everywhere else. It reads both files without modifying them.
 The isolated evidence directory contains `playback-summary.json` on success.
 The runner uninstalls its own package and preserves the synthetic evidence
 and temporary profile for local review. Keep those directories out of Git.

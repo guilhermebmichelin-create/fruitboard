@@ -74,8 +74,15 @@ test("probe demands a positive result at every stage and stops at failure", asyn
   );
   assert.deepEqual(calls, ["prepare", "permission", "play", "resume"]);
   calls.length = 0;
-  await runProbe({ evaluate: async () => true }, "fixture", (s) =>
-    calls.push(s),
+  await runProbe(
+    { evaluate: async () => true },
+    "fixture",
+    (s) => calls.push(s),
+    async (check) => {
+      calls.push("move");
+      await check();
+      calls.push("restore");
+    },
   );
   assert.deepEqual(calls, [
     "prepare",
@@ -85,6 +92,10 @@ test("probe demands a positive result at every stage and stops at failure", asyn
     "replay",
     "revoke",
     "denied",
+    "move",
+    "missing",
+    "restore",
+    "returned",
     "revoked",
     "navigation",
     "expired",
