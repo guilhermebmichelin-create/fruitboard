@@ -2,6 +2,8 @@
 
 Status: **NQ-1 through NQ-13 decided by delegation on 2026-12-17.
 Plan only. Phase 5 acceptance remains on hold under RM-10.**
+Implementation update: slices 1–4 merged (#567, #566, #574, #594); the RM-10
+hold still applies.
 
 Original plan dated 2026-12-16 (PR #539). Gui delegated the follow-up
 decisions to Astra. [Section 6](#6-original-owner-questions) preserves each

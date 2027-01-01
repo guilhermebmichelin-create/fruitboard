@@ -1152,6 +1152,148 @@ describe("ScanRootsManager", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it("re-queries add folder by name with aria-busy while adding and after", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatformWithPickedDirectory(
+      "C:\\Music\\Projects",
+    );
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const addScanRoot = platform.addScanRoot.bind(platform);
+    vi.spyOn(platform, "addScanRoot").mockImplementation(
+      async (...args: Parameters<PlatformPort["addScanRoot"]>) => {
+        await pending;
+        return addScanRoot(...args);
+      },
+    );
+    renderManager(platform);
+    expect(
+      await screen.findByRole("button", { name: "add folder" }),
+    ).toBeTruthy();
+    const status = screen
+      .getAllByRole("status")
+      .find((node) => node.className === "preference-message")!;
+    await user.click(screen.getByRole("button", { name: "add folder" }));
+    await waitFor(() =>
+      expect(status.textContent).toContain("adding the folder"),
+    );
+    const pendingButton = screen.getByRole("button", { name: "add folder" });
+    expect(pendingButton.getAttribute("aria-busy")).toBe("true");
+    expect(pendingButton).toHaveProperty("disabled", true);
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    await waitFor(() => expect(status.textContent).toContain("folder added."));
+    const settledButton = screen.getByRole("button", { name: "add folder" });
+    expect(settledButton.getAttribute("aria-busy")).toBe("false");
+    expect(settledButton).toHaveProperty("disabled", false);
+    expect(
+      screen.getByRole("button", { name: "rename Projects" }),
+    ).toBeTruthy();
+  });
+
+  it("announces saving the name while rename is pending", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const update = platform.updateScanRootDisplayName.bind(platform);
+    vi.spyOn(platform, "updateScanRootDisplayName").mockImplementation(
+      async (
+        ...args: Parameters<PlatformPort["updateScanRootDisplayName"]>
+      ) => {
+        await pending;
+        return update(...args);
+      },
+    );
+    renderManager(platform);
+    expect(
+      await screen.findByRole("button", { name: "rename Projects" }),
+    ).toBeTruthy();
+    const status = screen.getByRole("status");
+    const alert = screen.getByRole("alert");
+    await user.click(screen.getByRole("button", { name: "rename Projects" }));
+    const input = await screen.findByLabelText("folder name");
+    await user.clear(input);
+    await user.type(input, "Released");
+    await user.click(screen.getByRole("button", { name: "save name" }));
+    await waitFor(() =>
+      expect(status.textContent).toContain("saving the name"),
+    );
+    const pendingAdd = screen.getByRole("button", { name: "add folder" });
+    expect(pendingAdd.getAttribute("aria-busy")).toBe("true");
+    expect(pendingAdd).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "save name" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(screen.getByRole("alert")).toBe(alert);
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    await waitFor(() => expect(status.textContent).toContain("name saved."));
+    const settledAdd = screen.getByRole("button", { name: "add folder" });
+    expect(settledAdd.getAttribute("aria-busy")).toBe("false");
+    expect(settledAdd).toHaveProperty("disabled", false);
+    expect(
+      screen.getByRole("button", { name: "rename Released" }),
+    ).toBeTruthy();
+  });
+
+  it("announces removing the folder while removal is pending", async () => {
+    const user = userEvent.setup();
+    const platform = createFakePlatform();
+    await platform.addScanRoot("Projects", "C:\\Music\\Projects");
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const remove = platform.removeScanRoot.bind(platform);
+    vi.spyOn(platform, "removeScanRoot").mockImplementation(async (id) => {
+      await pending;
+      return remove(id);
+    });
+    renderManager(platform);
+    expect(
+      await screen.findByRole("button", { name: "remove Projects" }),
+    ).toBeTruthy();
+    const status = screen.getByRole("status");
+    await user.click(screen.getByRole("button", { name: "remove Projects" }));
+    await user.click(
+      screen.getByRole("button", { name: "confirm removal of Projects" }),
+    );
+    await waitFor(() =>
+      expect(status.textContent).toContain("removing the folder"),
+    );
+    const pendingAdd = screen.getByRole("button", { name: "add folder" });
+    expect(pendingAdd.getAttribute("aria-busy")).toBe("true");
+    expect(pendingAdd).toHaveProperty("disabled", true);
+    expect(
+      screen.queryByRole("button", { name: "confirm removal of Projects" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "remove Projects" }),
+    ).toHaveProperty("disabled", true);
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    await waitFor(() =>
+      expect(status.textContent).toContain("folder removed."),
+    );
+    const settledAdd = screen.getByRole("button", { name: "add folder" });
+    expect(settledAdd.getAttribute("aria-busy")).toBe("false");
+    expect(settledAdd).toHaveProperty("disabled", false);
+    expect(screen.queryByText("Projects")).toBeNull();
+  });
+
   it.each(["enabled", "audio playback allowed"])(
     "restores focus and announces delayed %s toggle outcomes",
     async (setting) => {

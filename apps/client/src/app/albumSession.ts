@@ -12,6 +12,24 @@ export const kinds = {
   soundtrack: "Soundtrack",
   collection: "Collection",
 };
+/**
+ * A cover owned by the native store: the image bytes stay on the device
+ * and only metadata plus a bounded thumbnail preview reach the client.
+ * `available` is false when the owned copy is missing or corrupt, and
+ * `thumbnailUrl` is null until (or unless) a preview was fetched.
+ */
+export type OwnedCover = {
+  owned: true;
+  artworkId: string;
+  mediaType: "jpeg" | "png" | "webp";
+  widthPx: number;
+  heightPx: number;
+  byteSize: number;
+  hasAlpha: boolean;
+  available: boolean;
+  warnings: readonly string[];
+  thumbnailUrl: string | null;
+};
 export type Cover =
   | {
       url: string;
@@ -20,7 +38,11 @@ export type Cover =
       name: string;
       bytes?: ArrayBuffer;
     }
-  | { print: number; seed: number };
+  | { print: number; seed: number }
+  | OwnedCover;
+export function isOwnedCover(cover: Cover | null): cover is OwnedCover {
+  return !!cover && "owned" in cover;
+}
 export type TrackInfo = {
   projectId: string;
   selected: string | null;
@@ -46,6 +68,14 @@ export const RELEASE_NOTES_MAX_LENGTH = 20_000;
 export type AlbumStore = {
   list(): Promise<Album[]>;
   save(before: Album | undefined, after: Album): Promise<Album>;
+  /**
+   * Open the native cover picker for one release. Resolves the updated
+   * album, or null when the picker was cancelled (no change). Absent in
+   * preview/no-store adapters, which keep the file-input flow instead.
+   */
+  pickReleaseCover?(releaseId: string): Promise<Album | null>;
+  /** Unset one release's owned cover. The stored asset itself is kept. */
+  removeReleaseCover?(releaseId: string): Promise<Album>;
 };
 export type Song = { title?: string; versions: { id: string; name: string }[] };
 type Catalog = { albums: Album[]; songs?: Song[] };
@@ -145,6 +175,56 @@ export function useAlbumSession(store?: AlbumStore) {
     const before = albums.find((a) => a.id === id);
     if (before) save(before, { ...before, ...patch }, done);
   }
+  // Native owned-cover changes bypass the one-field save patch: the store
+  // opens the dialog / unsets the cover and returns the release, while the
+  // session keeps the current track membership. Failures propagate so the
+  // picker can show its own alert and keep the previous cover.
+  async function pickReleaseCover(releaseId: string): Promise<Album | null> {
+    if (!store?.pickReleaseCover || writing.current || loading) return null;
+    const before = albums.find((a) => a.id === releaseId);
+    if (!before) return null;
+    writing.current = true;
+    generation.current++;
+    setBusy(true);
+    setIssue(undefined);
+    try {
+      const picked = await store.pickReleaseCover(releaseId);
+      if (!picked) return null;
+      const saved: Album = {
+        ...picked,
+        tracks: before.tracks,
+        ...(before.trackInfo ? { trackInfo: before.trackInfo } : {}),
+      };
+      setAlbums((old) => old.map((a) => (a.id === releaseId ? saved : a)));
+      return saved;
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
+  async function removeReleaseCover(releaseId: string): Promise<Album> {
+    if (!store?.removeReleaseCover || writing.current || loading)
+      throw new Error("Cover removal is unavailable");
+    const before = albums.find((a) => a.id === releaseId);
+    if (!before) throw new Error("Cover removal is unavailable");
+    writing.current = true;
+    generation.current++;
+    setBusy(true);
+    setIssue(undefined);
+    try {
+      const removed = await store.removeReleaseCover(releaseId);
+      const saved: Album = {
+        ...removed,
+        tracks: before.tracks,
+        ...(before.trackInfo ? { trackInfo: before.trackInfo } : {}),
+      };
+      setAlbums((old) => old.map((a) => (a.id === releaseId ? saved : a)));
+      return saved;
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
   function member(album: Album, id: string) {
     const song = songs.get(id);
     return album.tracks.find(
@@ -161,6 +241,10 @@ export function useAlbumSession(store?: AlbumStore) {
     busy,
     issue,
     native: !!store,
+    pickReleaseCover: store?.pickReleaseCover ? pickReleaseCover : undefined,
+    removeReleaseCover: store?.removeReleaseCover
+      ? removeReleaseCover
+      : undefined,
     add: (album: Album, done?: (saved: Album) => void) =>
       save(undefined, album, done),
   };

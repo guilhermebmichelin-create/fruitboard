@@ -8,7 +8,13 @@ import {
   type FakeGenreSeed,
 } from "../board/fake";
 import { AlbumProvider, ProjectAlbums } from "./Albums";
-import { InitialCatalog, type Album } from "./albumSession";
+import {
+  InitialCatalog,
+  type Album,
+  type AlbumStore,
+  type OwnedCover,
+} from "./albumSession";
+import { LibraryAdapterError } from "../library/contracts";
 import { ReleasesPage } from "./ReleasesPage";
 
 function board() {
@@ -444,5 +450,152 @@ describe("release track genres", () => {
     await expect(adapter.getProjectGenre!("song-b")).resolves.toMatchObject({
       manualGenres: prior,
     });
+  });
+});
+
+describe("owned release covers (native picker)", () => {
+  const ownedCover = (over: Partial<OwnedCover> = {}): OwnedCover => ({
+    owned: true,
+    artworkId: "art-1",
+    mediaType: "png",
+    widthPx: 3000,
+    heightPx: 3000,
+    byteSize: 1234,
+    hasAlpha: false,
+    available: true,
+    warnings: [],
+    thumbnailUrl: "data:image/png;base64,aGVsbG8=",
+    ...over,
+  });
+  const ownedAlbum: Album = {
+    ...album,
+    cover: ownedCover({ warnings: ["cover_not_square"] }),
+  };
+  function setupNative(albums: Album[], store: Partial<AlbumStore>) {
+    render(
+      <MemoryRouter>
+        <AlbumProvider
+          store={{
+            list: () => Promise.resolve(albums),
+            save: (_before, after) => Promise.resolve(after),
+            ...store,
+          }}
+        >
+          <ReleasesPage adapter={board()} />
+        </AlbumProvider>
+      </MemoryRouter>,
+    );
+    return userEvent.setup();
+  }
+
+  it("uses the native picker (no file input), states backend bounds, and shows warnings as plain text", async () => {
+    const pickReleaseCover = vi.fn(() =>
+      Promise.resolve({ ...ownedAlbum, cover: ownedCover() }),
+    );
+    const user = setupNative([ownedAlbum], {
+      pickReleaseCover,
+      removeReleaseCover: (id) =>
+        Promise.resolve({ ...ownedAlbum, id, cover: null }),
+    });
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    expect(screen.queryByLabelText("Album cover")).toBeNull();
+    expect(screen.getByText(/at most 64 MiB, 16,384 px per side/)).toBeTruthy();
+    expect(screen.getByText("The cover is not square.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(button("Replace cover"));
+    expect(pickReleaseCover).toHaveBeenCalledWith("record");
+    expect(await screen.findByText(/3000 × 3000 · PNG/)).toBeTruthy();
+    expect(screen.queryByText("The cover is not square.")).toBeNull();
+  });
+
+  it("keeps the current cover silently when the native picker is cancelled", async () => {
+    const user = setupNative([ownedAlbum], {
+      pickReleaseCover: () => Promise.resolve(null),
+      removeReleaseCover: (id) =>
+        Promise.resolve({ ...ownedAlbum, id, cover: null }),
+    });
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    await user.click(button("Replace cover"));
+    expect(await screen.findByText("The cover is not square.")).toBeTruthy();
+    expect(button("Replace cover")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  async function rejectedPick(code: "unsupported" | "resource_limit") {
+    const user = setupNative([ownedAlbum], {
+      pickReleaseCover: () => Promise.reject(new LibraryAdapterError(code)),
+      removeReleaseCover: (id) =>
+        Promise.resolve({ ...ownedAlbum, id, cover: null }),
+    });
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    await user.click(button("Replace cover"));
+    expect(button("Replace cover")).toBeTruthy();
+    expect(screen.queryByText("The cover is not square.")).toBeTruthy();
+  }
+
+  it("shows an unsupported alert and keeps the previous cover", async () => {
+    await rejectedPick("unsupported");
+    expect(await screen.findByText(/format is not supported/)).toBeTruthy();
+  });
+
+  it("shows a too-large alert and keeps the previous cover", async () => {
+    await rejectedPick("resource_limit");
+    expect(await screen.findByText(/cover is too large/)).toBeTruthy();
+  });
+
+  it("removing a cover clears only that album after confirmation", async () => {
+    const other: Album = {
+      ...album,
+      id: "other",
+      title: "Lake",
+      cover: ownedCover({ artworkId: "art-9" }),
+    };
+    const removeReleaseCover = vi.fn((id: string) =>
+      Promise.resolve({ ...ownedAlbum, id, cover: null }),
+    );
+    const user = setupNative([ownedAlbum, other], {
+      pickReleaseCover: () => Promise.resolve(null),
+      removeReleaseCover,
+    });
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    await user.click(button("Remove cover"));
+    await user.click(button("Cancel"));
+    expect(button("Replace cover")).toBeTruthy();
+    await user.click(button("Remove cover"));
+    await user.click(button("Confirm removal"));
+    expect(removeReleaseCover).toHaveBeenCalledWith("record");
+    expect(
+      await screen.findByRole("button", { name: "Add cover" }),
+    ).toBeTruthy();
+    await user.click(button("All albums"));
+    expect(screen.getByText("No cover")).toBeTruthy();
+    const lake = button(/Lake/);
+    expect(lake.querySelector('img[src^="data:image/png"]')).toBeTruthy();
+  });
+
+  it("shows the unavailable placeholder for an owned copy that is gone", async () => {
+    const gone: Album = {
+      ...album,
+      cover: ownedCover({ available: false, thumbnailUrl: null }),
+    };
+    setupNative([gone], {
+      pickReleaseCover: () => Promise.resolve(null),
+      removeReleaseCover: (id) => Promise.resolve({ ...gone, id, cover: null }),
+    });
+    expect(await screen.findByText("Cover unavailable")).toBeTruthy();
+  });
+
+  it("hides the picker on archived albums", async () => {
+    const archivedAlbum: Album = { ...ownedAlbum, archived: true };
+    const user = setupNative([archivedAlbum], {
+      pickReleaseCover: () => Promise.resolve(null),
+      removeReleaseCover: (id) =>
+        Promise.resolve({ ...archivedAlbum, id, cover: null }),
+    });
+    await user.click(await screen.findByRole("button", { name: /Archived/ }));
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    expect(screen.queryByRole("button", { name: "Replace cover" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add cover" })).toBeNull();
+    expect(screen.queryByLabelText("Album cover")).toBeNull();
   });
 });

@@ -262,6 +262,31 @@ describe("createNativeBoardAdapter", () => {
     );
   });
 
+  it("passes unsupported and resource_limit errors through distinctly", async () => {
+    for (const code of ["unsupported", "resource_limit"]) {
+      const adapter = createNativeBoardAdapter({
+        invoke: vi.fn().mockResolvedValue({
+          status: "error",
+          schemaVersion: 1,
+          correlationId,
+          error: { code, message: "private", retryable: false },
+        }),
+      });
+      await expect(adapter.getBoard()).rejects.toMatchObject({ code });
+    }
+    const unknown = createNativeBoardAdapter({
+      invoke: vi.fn().mockResolvedValue({
+        status: "error",
+        schemaVersion: 1,
+        correlationId,
+        error: { code: "something_new", message: "private", retryable: false },
+      }),
+    });
+    await expect(unknown.getBoard()).rejects.toMatchObject({
+      code: "internal",
+    });
+  });
+
   it("accepts custom stages with a null built-in key", () => {
     const parsed = parseBoardData({
       stages: [

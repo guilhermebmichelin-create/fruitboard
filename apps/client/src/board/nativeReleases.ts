@@ -1,9 +1,12 @@
 import { NATIVE_COMMAND_SCHEMA_VERSION } from "../platform/contracts";
-import { saveCover, withCovers } from "../app/coverCache";
+import { saveCover } from "../app/coverCache";
 import {
   RELEASE_NOTES_MAX_LENGTH,
+  isOwnedCover,
   type Album,
   type AlbumStore,
+  type Cover,
+  type OwnedCover,
   type TrackInfo,
 } from "../app/albumSession";
 import {
@@ -32,6 +35,93 @@ function id(value: unknown) {
 function items(value: unknown, limit = 500): unknown[] {
   check(Array.isArray(value) && value.length <= limit);
   return value;
+}
+
+/** Backend owned-cover bounds (storage layer): 64 MiB, 16384 px/side, 48 MP. */
+const MAX_COVER_BYTES = 64 * 1024 * 1024;
+const MAX_COVER_DIMENSION = 16_384;
+const MAX_COVER_PIXELS = 48_000_000;
+/** Bounded PNG preview exchange for one owned cover. */
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+
+function ownedCover(value: unknown): OwnedCover | null {
+  if (value === null) return null;
+  const row = record(value);
+  const mediaType = row["mediaType"];
+  check(mediaType === "jpeg" || mediaType === "png" || mediaType === "webp");
+  const widthPx = row["widthPx"];
+  const heightPx = row["heightPx"];
+  const byteSize = row["byteSize"];
+  check(
+    typeof widthPx === "number" &&
+      Number.isSafeInteger(widthPx) &&
+      widthPx >= 1 &&
+      widthPx <= MAX_COVER_DIMENSION &&
+      typeof heightPx === "number" &&
+      Number.isSafeInteger(heightPx) &&
+      heightPx >= 1 &&
+      heightPx <= MAX_COVER_DIMENSION &&
+      widthPx * heightPx <= MAX_COVER_PIXELS,
+  );
+  check(
+    typeof byteSize === "number" &&
+      Number.isSafeInteger(byteSize) &&
+      byteSize >= 1 &&
+      byteSize <= MAX_COVER_BYTES,
+  );
+  check(
+    typeof row["hasAlpha"] === "boolean" &&
+      typeof row["available"] === "boolean",
+  );
+  const warnings = row["warnings"];
+  check(
+    Array.isArray(warnings) &&
+      warnings.length <= 32 &&
+      warnings.every(
+        (entry) =>
+          typeof entry === "string" && entry.length >= 1 && entry.length <= 64,
+      ),
+  );
+  // Only the known fields are copied; unknown wire fields never pass through.
+  return {
+    owned: true,
+    artworkId: id(row["artworkId"]),
+    mediaType,
+    widthPx,
+    heightPx,
+    byteSize,
+    hasAlpha: row["hasAlpha"],
+    available: row["available"],
+    warnings: (warnings as string[]).slice(),
+    thumbnailUrl: null,
+  };
+}
+
+function parseThumbnail(value: unknown, releaseId: string) {
+  const row = record(value);
+  check(row["releaseId"] === releaseId);
+  const state = row["state"];
+  check(state === "present" || state === "missing" || state === "none");
+  if (state === "present") {
+    check(row["mediaType"] === "png");
+    const data = row["dataBase64"];
+    check(
+      typeof data === "string" &&
+        data.length > 0 &&
+        data.length % 4 === 0 &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(data),
+    );
+    const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+    check((data.length / 4) * 3 - padding <= MAX_THUMBNAIL_BYTES);
+    return { state, dataBase64: data };
+  }
+  check(row["mediaType"] === null && row["dataBase64"] === null);
+  return { state, dataBase64: null };
+}
+
+function coversEqual(a: Cover | null, b: Cover | null): boolean {
+  if (isOwnedCover(a) && isOwnedCover(b)) return a.artworkId === b.artworkId;
+  return a === b;
 }
 function summary(value: unknown) {
   const row = record(value);
@@ -65,7 +155,7 @@ function summary(value: unknown) {
     archived: archivedAtMs !== null,
     requiresAudio,
     tracks: [],
-    cover: null,
+    cover: ownedCover(row["cover"]),
     trackInfo: [],
   };
   return { album, totalTracks };
@@ -173,6 +263,34 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     };
   }
 
+  /**
+   * Attach the bounded PNG preview for one available owned cover. The
+   * fetch only runs when cover != null && available, and any failure
+   * (error, mismatch, oversize, missing state) degrades this sleeve to
+   * the unavailable placeholder instead of failing the whole list.
+   */
+  async function withThumbnail(album: Album): Promise<Album> {
+    const cover = album.cover;
+    if (!isOwnedCover(cover) || !cover.available) return album;
+    try {
+      const thumbnail = await request(
+        "get_release_cover_thumbnail",
+        { releaseId: album.id },
+        (value) => parseThumbnail(value, album.id),
+      );
+      if (thumbnail.state !== "present" || !thumbnail.dataBase64) return album;
+      return {
+        ...album,
+        cover: {
+          ...cover,
+          thumbnailUrl: `data:image/png;base64,${thumbnail.dataBase64}`,
+        },
+      };
+    } catch {
+      return album;
+    }
+  }
+
   async function list() {
     const albums: Album[] = [];
     const cursors = new Set<string>();
@@ -205,7 +323,11 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       for (const { album, totalTracks } of page.entries)
         albums.push(totalTracks ? await readAlbum(album.id) : album);
     } while (cursor);
-    return withCovers(albums);
+    // Native mode shows owned covers only; pre-existing IndexedDB covers
+    // are not read here (known limitation of this slice).
+    const enriched: Album[] = [];
+    for (const album of albums) enriched.push(await withThumbnail(album));
+    return enriched;
   }
 
   async function save(before: Album | undefined, after: Album): Promise<Album> {
@@ -214,8 +336,31 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       return (await request("create_release", { title, kind, notes }, summary))
         .album;
     const releaseId = before.id;
-    if (before.cover !== cover)
+    if (!coversEqual(before.cover, cover)) {
+      // Owned covers change through pick/remove, never the IndexedDB
+      // preview path. Unsetting one through the patch still routes to
+      // remove_release_cover so the one-field shape keeps working.
+      if (isOwnedCover(before.cover) && cover === null) {
+        const removed = await request(
+          "remove_release_cover",
+          { releaseId },
+          (value) => {
+            const { album } = summary(value);
+            check(album.id === releaseId && album.cover === null);
+            return album;
+          },
+        );
+        return {
+          ...before,
+          ...removed,
+          tracks: before.tracks,
+          trackInfo: before.trackInfo ?? [],
+          cover: null,
+        };
+      }
+      if (isOwnedCover(cover)) throw new Error("Invalid release response");
       return { ...before, cover: await saveCover(releaseId, cover) };
+    }
     if (
       before.archived !== archived ||
       before.title !== title ||
@@ -281,7 +426,39 @@ export function createAlbumStore(execute: Execute): AlbumStore {
     }
     return { ...(await readAlbum(releaseId)), cover };
   }
-  return { list, save };
+
+  async function pickReleaseCover(releaseId: string): Promise<Album | null> {
+    check(/^[a-zA-Z0-9_-]{1,128}$/.test(releaseId));
+    const picked = await request(
+      "pick_release_cover",
+      { releaseId },
+      (value) => {
+        const row = record(value);
+        check(typeof row["cancelled"] === "boolean");
+        if (row["cancelled"]) {
+          // A closed dialog is a silent no-op: the current cover stays.
+          check(row["release"] === null);
+          return null;
+        }
+        const { album } = summary(row["release"]);
+        check(album.id === releaseId && isOwnedCover(album.cover));
+        return album;
+      },
+    );
+    if (!picked) return null;
+    return withThumbnail(picked);
+  }
+
+  async function removeReleaseCover(releaseId: string): Promise<Album> {
+    check(/^[a-zA-Z0-9_-]{1,128}$/.test(releaseId));
+    // Unset only: the backend keeps the stored asset for other albums.
+    return request("remove_release_cover", { releaseId }, (value) => {
+      const { album } = summary(value);
+      check(album.id === releaseId && album.cover === null);
+      return album;
+    });
+  }
+  return { list, save, pickReleaseCover, removeReleaseCover };
 }
 
 /**

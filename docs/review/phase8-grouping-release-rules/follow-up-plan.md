@@ -1,13 +1,10 @@
 # Releases and Albums after the native foundation
 
-**Phase 9 planning only · 26 December 2026 · main at `1f0e4f46`.** The
-[roadmap](../../../ROADMAP.md#later-phase-issue-outlines) calls for ordered
-albums, completion, artwork, notes and filters. The parallel foundation owns
-the migration, release records, ordered many-to-many membership, native CRUD
-and reorder commands, and completion derived on read. Treat that as an
-incoming dependency. Its final identifiers, payloads and tests need checking
-when it lands. This plan neither specifies a second implementation nor
-accepts a phase gate.
+**Phase 9 plan · 26 December 2026, status updated through `84acf886`
+(#840).** The native foundation and steps 1–7 backend work have landed (see
+step notes below); owned-cover UI wiring (PR #841, step 8 slice 2) has not.
+The [roadmap](../../../ROADMAP.md#later-phase-issue-outlines) calls for
+ordered albums, completion, artwork, notes and filters.
 
 ## What the existing records settle
 
@@ -58,13 +55,11 @@ recommendations do not override the owner's decisions.
   absent. The historical client-only filter description predates the shared
   [Board predicate](../../../crates/storage-sqlite/src/board.rs) and its
   [Library caller](../../../crates/storage-sqlite/src/publication.rs).
-  Album and genre inputs currently force a false match. They need real
-  data and matching logic, not a second client-side filter.
+  Album and genre filtering merged as full-store native reads in #834, on
+  real release/genre data from #820/#825.
 - **Destination (DS-2, RL-1).** The early deferral was followed by the
   [index and ordered detail brief](../visual-unification-guide/README.md#releases-and-albums).
-  The [route](../../../apps/client/src/app/router.tsx) leads to an
-  [unavailable state](../../../apps/client/src/app/pages.tsx). It does not
-  establish that an empty library was successfully read.
+  The route now renders the releases UI (#833; step 8 slice 1 in #840).
 
 ## Questions for the owner
 
@@ -98,64 +93,26 @@ Each step uses the preceding contracts it names. Verify existing coverage
 before adding work. Behavior dependent on the questions above follows the
 2026-12-27 owner answers.
 
-1. **Check the landed foundation against the decision examples.** Depends
-   on its merged revision. Map actual commands, IDs, error cases and tests
-   to the states below. Check append/remove, repeated flags, two albums,
-   atomic reorder, restart, automatic numbering, archive/restore and derived
-   counts. Record missing coverage or behavior as focused follow-ups. No
-   owner choice is needed for the default cases.
-2. **Establish logical identity and version preservation.** Depends on 1
-   and G1 authorization. If needed, map existing files one-to-one to
-   logical projects and carry forward existing membership IDs and order.
-   Test old links, aliases and upgrade without row loss. Then persist user
-   picks for current FLP per project, final export per project and album
-   version per membership. Test switching one album independently. Manual
-   same-song merges keep the current version's Board state and the chosen
-   album version's rank. Unmerge restores exact prior state and order.
-   Branches copy editable state including journal revisions, leaving observed
-   history and file-specific export decisions with their source. Other-album
-   flags follow Q4 above; selected-source availability follows Q3 above.
-3. **Complete native archive, undo and audio reads.** Depends on 1–2 and
-   export associations. Fill only missing behavior. Verify album and project
-   archive independently across Board, Library and release reads. Undo
-   removal restores rank. Re-read after stage, source, archive and audio
-   changes without rewriting memberships. List all dated export candidates
-   and review states. Test D7 off with no audio. Apply Q1–Q2 above for
-   opt-in storage and blocking behavior.
-4. **Carry Genre from the parser to project flags.** Parser evidence can
-   start after 1. Project allocation depends on 2. First expose bounded,
-   safe optional text from FLP event `0xCE` (206) through the versioned
-   parser result and saved analysis. Cover Unicode, blank, absent, malformed,
-   oversized and older snapshots without losing unrelated facts. Distinguish
-   unknown analysis from a confirmed empty field. Then expose one or more
-   manual Genre choices via the dropdown contract when absent. Preserve
-   provenance separately from Tags. Test restart and rescan, never write
-   to the FLP or infer from filename or BPM. Apply Q8 D13 precedence for
-   conflicting values, not the extraction work.
-5. **Connect full-store filtering.** Depends on 1–4. Resolve Album, Genre
-   and Tags separately before lane and page limits. Test a match past card
-   100, a song in two albums counted once, identical names across categories,
-   empty selections and archived albums. AND across categories, selectable
-   all/any within each, default all. Board, root-scoped Library and release
-   project reads agree for the same scope. No new owner choice.
-6. **Add plain release notes.** Depends on 1 and the RL-2b bound (Q7:
-   20,000 UTF-16 units). Test empty, exact-limit, over-limit and multiline
-   text across restart and restore. Updating release notes must leave every
-   project note intact.
-7. **Add owned covers.** Depends on 1, [image safety rules](../../../SECURITY.md#audio-and-artwork-decoding)
-   and BR-3 asset backup. Use a native picker and bounded decoding. Copy
-   into app storage, retain the old cover on failed replacement and remove
-   only the selected reference. Test source deletion, shared images,
-   advisory warnings and unsafe input. Verify a hashed asset manifest on
-   restore into a fresh location. Missing images warn and use a placeholder
-   without blocking database restore. Caching and confirmation wording
-   follow Q5–Q6 above.
-8. **Integrate and review the feature.** Depends on the affected native
-   contracts, owner design review and applicable phase gates. Verify the
-   seams below in the installed app, including Project Detail links in both
-   directions, one-click Board editing and keyboard reorder, remove and undo.
-   Use the feature checklist for owner review. No layout or client changes
-   are part of this plan.
+1. **Done:** foundation examples verified in #822 (`141ac252`).
+2. **Backend merged in #820/#823 (migrations 033/034): one-to-one logical
+   identity, current/final/album-version picks, track versions, branch copying
+   state. Residual: manual merge/unmerge with exact pre-merge restore is not
+   implemented.**
+3. **Backend merged in #824 (migration 035): release archive/restore
+   scopes, undo removal, per-release audio reads; project archive predates it
+   (migration 029).**
+4. **Backend merged in #825 (migration 036); effective track genres shown
+   in #840. Manual-genre adapter is `getProjectGenre`/`setManualGenres` in
+   contracts.ts:418–421.**
+5. **Backend merged in #834: Album/Genre/Tags resolved against the full
+   store before lane/page limits.**
+6. **Merged:** liner-note bound at the SQLite layer (#837, migration 037);
+   notes UI in step 8 slice 1 (#840).
+7. **Backend merged in #838 (migration 038, hashed asset backup). UI wiring
+   (picker/preview/remove) is step 8 slice 2, PR #841 — not merged.**
+8. **Partly merged:** releases/Board UI in #833 and step 8 slice 1 in #840.
+   Remaining: slice 2 cover wiring (#841, unmerged) and installed feature
+   acceptance.
 
 ## Design session seams
 

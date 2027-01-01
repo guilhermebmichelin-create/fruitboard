@@ -12,9 +12,10 @@ referenced by issues.
 ## Current status
 
 The [dated live review status table](review/phase-2-integration/README.md#live-review-status-2026-09-13)
-is the current-head authority for `main` and PRs #108-#116. The current
-publication boundary is fetched `origin/main`
-`83da093672b5e2154097c897af533821b04f2352`, the merge of #116. The measured
+is the current-head authority for `main` and PRs #108-#116. The publication
+boundary recorded at that review was fetched `origin/main`
+`83da093672b5e2154097c897af533821b04f2352`, the merge of #116; later handoffs
+below supersede it as the current boundary (HEAD `84acf886`). The measured
 source boundary for the scanner run is separately
 `69f27f64f26aa657182a9260cc8e78f28a5838fb`, before the documentation-only
 `#115`/`#116` publication advances. The executable qualification runbook was
@@ -539,7 +540,7 @@ are also merged in the current source baseline: #112 supplies diagnostics and
 the merged #114 supplies the executable runbook/validator, but neither supplies a
 qualification result or owner acceptance.
 
-The current publication boundary is fetched `origin/main`
+The publication boundary recorded at that review was fetched `origin/main`
 `83da093672b5e2154097c897af533821b04f2352`, after merged #110 -> #111 -> #112
 -> #114 and documentation-only #115 -> #116. The scanner was measured from
 separate source `69f27f64f26aa657182a9260cc8e78f28a5838fb`; #114's runbook and
