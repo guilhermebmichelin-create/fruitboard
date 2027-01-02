@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -450,6 +450,194 @@ describe("release track genres", () => {
     await expect(adapter.getProjectGenre!("song-b")).resolves.toMatchObject({
       manualGenres: prior,
     });
+  });
+});
+
+describe("release audio requirement", () => {
+  const initial: Album = {
+    ...album,
+    requiresAudio: false,
+    tracks: ["b", "a", "c"],
+    trackInfo: [
+      {
+        projectId: "suggested",
+        selected: "b",
+        versions: ["b"],
+        audio: "Suggested",
+        ready: true,
+        reasons: [],
+      },
+      {
+        projectId: "silent",
+        selected: "a",
+        versions: ["a"],
+        audio: "None",
+        ready: true,
+        reasons: [],
+      },
+      {
+        projectId: "archived",
+        selected: "c",
+        versions: ["c"],
+        audio: "None",
+        ready: false,
+        reasons: ["Archived"],
+      },
+    ],
+  };
+  const required: Album = {
+    ...initial,
+    requiresAudio: true,
+    trackInfo: initial.trackInfo!.map((track) =>
+      track.projectId === "silent"
+        ? { ...track, ready: false, reasons: ["Audio missing or unavailable"] }
+        : track,
+    ),
+  };
+  function setupAudio(albums: Album[], save: AlbumStore["save"]) {
+    render(
+      <MemoryRouter>
+        <AlbumProvider store={{ list: () => Promise.resolve(albums), save }}>
+          <ReleasesPage adapter={board()} />
+        </AlbumProvider>
+      </MemoryRouter>,
+    );
+    return userEvent.setup();
+  }
+  function audioCheckbox() {
+    return screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Require audio for this album",
+    });
+  }
+
+  it("waits for the saved rule and updates active readiness while retaining archived counts", async () => {
+    let finish!: (value: Album) => void;
+    const pending = new Promise<Album>((resolve) => {
+      finish = resolve;
+    });
+    const save = vi
+      .fn<AlbumStore["save"]>()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(initial);
+    const other: Album = { ...initial, id: "other", title: "Lake" };
+    const user = setupAudio([initial, other], save);
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    expect(
+      screen.getByText("Ready · 1 archived").getAttribute("data-ready"),
+    ).toBe("true");
+    const control = audioCheckbox();
+    expect(control.checked).toBe(false);
+    expect(
+      screen.getByText(/Available confirmed or suggested exports count/),
+    ).toBeTruthy();
+    control.focus();
+    await user.keyboard(" ");
+    expect(save).toHaveBeenCalledWith(initial, {
+      ...initial,
+      requiresAudio: true,
+    });
+    expect(control.disabled).toBe(true);
+    expect(control.checked).toBe(false);
+    await user.click(control);
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish(required);
+      await pending;
+    });
+    expect(control.checked).toBe(true);
+    expect(control.disabled).toBe(false);
+    expect(document.activeElement).toBe(control);
+    expect(
+      screen.getByText("1 not ready · 1 archived").getAttribute("data-ready"),
+    ).toBe("false");
+    expect(screen.getByText("Suggested")).toBeTruthy();
+    expect(screen.getByText("Audio missing or unavailable")).toBeTruthy();
+    expect(
+      await screen.findByText("Audio is required for this album."),
+    ).toBeTruthy();
+    await user.click(button("All albums"));
+    await user.click(button(/Lake/));
+    expect(audioCheckbox().checked).toBe(false);
+    await user.click(button("All albums"));
+    await user.click(button(/Tides/));
+    const savedControl = audioCheckbox();
+    expect(savedControl.checked).toBe(true);
+    await user.click(savedControl);
+    expect(save).toHaveBeenLastCalledWith(required, {
+      ...required,
+      requiresAudio: false,
+    });
+    expect(
+      await screen.findByText("Audio is optional for this album."),
+    ).toBeTruthy();
+    expect(savedControl.checked).toBe(false);
+    expect(screen.getByText("Ready · 1 archived")).toBeTruthy();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the previous value on failure and permits a retry", async () => {
+    const save = vi
+      .fn<AlbumStore["save"]>()
+      .mockRejectedValueOnce(new Error("write failed"))
+      .mockResolvedValueOnce(required);
+    const user = setupAudio([initial], save);
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    const control = audioCheckbox();
+    await user.click(control);
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      expect.stringContaining("Album changes could not be confirmed."),
+    );
+    expect(control.checked).toBe(false);
+    expect(control.disabled).toBe(false);
+    expect(screen.getByText("Ready · 1 archived")).toBeTruthy();
+    await user.click(control);
+    expect(
+      await screen.findByText("Audio is required for this album."),
+    ).toBeTruthy();
+    expect(control.checked).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps archived albums read-only and never marks all archived tracks ready", async () => {
+    const archived: Album = {
+      ...initial,
+      archived: true,
+      requiresAudio: true,
+      tracks: ["c"],
+      trackInfo: [initial.trackInfo![2]!],
+    };
+    const save = vi.fn<AlbumStore["save"]>();
+    const user = setupAudio([archived], save);
+    await user.click(await screen.findByRole("button", { name: /Archived/ }));
+    await user.click(button(/Tides/));
+    expect(audioCheckbox().checked).toBe(true);
+    expect(audioCheckbox().disabled).toBe(true);
+    expect(
+      screen.getByText("All tracks archived").getAttribute("data-ready"),
+    ).toBe("false");
+    await user.click(audioCheckbox());
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not mark an empty album ready", async () => {
+    const user = setupAudio(
+      [{ ...initial, tracks: [], trackInfo: [] }],
+      vi.fn<AlbumStore["save"]>(),
+    );
+    await user.click(await screen.findByRole("button", { name: /Tides/ }));
+    expect(screen.getByText("No tracks yet").getAttribute("data-ready")).toBe(
+      "false",
+    );
+  });
+
+  it("leaves the session preview without a native audio control", async () => {
+    const user = setup(board(), [initial]);
+    await user.click(button(/Tides/));
+    expect(
+      screen.queryByRole("checkbox", { name: "Require audio for this album" }),
+    ).toBeNull();
   });
 });
 
