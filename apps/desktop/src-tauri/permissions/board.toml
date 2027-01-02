@@ -61,6 +61,16 @@ description = "Allows the local main window to read export candidates for a rele
 commands.allow = ["list_release_track_audio"]
 
 [[permission]]
+identifier = "allow-get-project-version-picks"
+description = "Allows the local main window to read a project's explicit current and final version choices."
+commands.allow = ["get_project_version_picks"]
+
+[[permission]]
+identifier = "allow-set-project-version-picks"
+description = "Allows the local main window to replace a project's explicit current and final version choices."
+commands.allow = ["set_project_version_picks"]
+
+[[permission]]
 identifier = "allow-set-release-track-version"
 description = "Allows the local main window to set release track version."
 commands.allow = ["set_release_track_version"]

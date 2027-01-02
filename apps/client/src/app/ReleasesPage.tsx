@@ -1166,30 +1166,60 @@ function AlbumDetail({
   );
   const genreRequests = useRef<{
     adapter: BoardAdapter;
-    ids: Set<string>;
-  }>({ adapter, ids: new Set() });
+    revisions: Map<string, number>;
+  }>({ adapter, revisions: new Map() });
+  const genreViewActive = useRef(true);
+  useEffect(() => {
+    genreViewActive.current = true;
+    return () => {
+      genreViewActive.current = false;
+    };
+  }, []);
+  const readGenre = useCallback(
+    (projectId: string, refresh = false) => {
+      if (!adapter.getProjectGenre) return;
+      const requests = genreRequests.current;
+      if (requests.adapter !== adapter) return;
+      const previous = requests.revisions.get(projectId);
+      if (previous !== undefined && !refresh) return;
+      const revision = (previous ?? -1) + 1;
+      requests.revisions.set(projectId, revision);
+      void adapter.getProjectGenre(projectId).then(
+        (genre) => {
+          if (
+            genreViewActive.current &&
+            genreRequests.current === requests &&
+            requests.revisions.get(projectId) === revision
+          )
+            setGenres((prev) => new Map(prev).set(projectId, genre));
+        },
+        () => {},
+      );
+    },
+    [adapter],
+  );
+  const refreshGenre = useCallback(
+    (projectId: string) => {
+      // A previous file's genre is no longer authoritative while reading.
+      setGenres((prev) => {
+        const next = new Map(prev);
+        next.delete(projectId);
+        return next;
+      });
+      readGenre(projectId, true);
+    },
+    [readGenre],
+  );
   const genreKeys = tracks
     .map((id, index) => album.trackInfo?.[index]?.projectId ?? id)
     .join("\n");
   useEffect(() => {
     if (genreRequests.current.adapter !== adapter)
-      genreRequests.current = { adapter, ids: new Set() };
-    if (!adapter.getProjectGenre) return;
-    let live = true;
+      genreRequests.current = { adapter, revisions: new Map() };
     for (const projectId of genreKeys.split("\n").filter(Boolean)) {
-      if (genreRequests.current.ids.has(projectId)) continue;
-      genreRequests.current.ids.add(projectId);
-      void adapter.getProjectGenre(projectId).then(
-        (genre) => {
-          if (live) setGenres((prev) => new Map(prev).set(projectId, genre));
-        },
-        () => {},
-      );
+      readGenre(projectId);
     }
-    return () => {
-      live = false;
-    };
-  }, [adapter, genreKeys]);
+  }, [adapter, genreKeys, readGenre]);
   const removalSession = useAlbums()!;
   const undoButton = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<
@@ -1468,6 +1498,7 @@ function AlbumDetail({
                       versions={versionOptions}
                       load={removalSession.listReleaseTrackAudio}
                       status={info.audio}
+                      currentChanged={refreshGenre}
                     />
                   ) : (
                     <span data-heading="Audio">

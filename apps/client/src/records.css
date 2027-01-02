@@ -932,6 +932,80 @@
 .track-audio-list .track-audio-counts {
   color: var(--stage-finalized);
 }
+.project-version-picks {
+  display: grid;
+  gap: 0.65rem;
+  margin-block-start: 1rem;
+  padding: 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+  background: var(--enclosure);
+}
+.project-version-picks h3,
+.project-version-picks p,
+.project-pick-summary {
+  margin: 0;
+}
+.project-version-picks h3 {
+  font-size: 1rem;
+  color: var(--paper);
+}
+.project-version-picks p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.project-version-picks [role="alert"] p {
+  color: var(--stage-arrangement);
+}
+.project-pick-summary,
+.project-pick-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.7rem;
+}
+.project-pick-summary dt,
+.project-pick-field > span {
+  color: var(--muted);
+  font: 0.72rem var(--font-family-mono);
+  text-transform: uppercase;
+}
+.project-pick-summary dd {
+  margin: 0.2rem 0 0;
+  color: var(--paper);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.project-pick-field {
+  display: grid;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+.project-pick-field .choice {
+  width: 100%;
+  min-inline-size: 0;
+  text-align: start;
+}
+.project-pick-field .choice bdi,
+.track-audio-sheet .choice-list bdi {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.project-pick-editor > p,
+.project-pick-actions {
+  grid-column: 1 / -1;
+}
+.project-pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: end;
+}
+.project-version-picks > .sheet-action {
+  justify-self: start;
+}
 .track-genre-editor .record-actions {
   justify-self: end;
 }

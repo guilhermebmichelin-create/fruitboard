@@ -84,9 +84,26 @@ export type ReleaseAudioCandidate = {
   present: boolean;
   modifiedAtMs: number;
 };
+/** Explicit project-wide choices. Neither choice is inferred from file age. */
+export type ProjectVersionPicks = {
+  projectId: string;
+  currentProjectFileId: string | null;
+  finalExportAssociationId: string | null;
+  updatedAtMs: number | null;
+};
+export type ProjectVersionPickValues = Pick<
+  ProjectVersionPicks,
+  "currentProjectFileId" | "finalExportAssociationId"
+>;
 export type AlbumStore = {
   list(): Promise<Album[]>;
   save(before: Album | undefined, after: Album): Promise<Album>;
+  getProjectVersionPicks?(projectId: string): Promise<ProjectVersionPicks>;
+  setProjectVersionPicks?(
+    album: Album,
+    expected: ProjectVersionPicks,
+    next: ProjectVersionPickValues,
+  ): Promise<ProjectVersionPicks>;
   /** Read all bounded export candidates for a logical project in this album. */
   listReleaseTrackAudio?(
     album: Album,
@@ -624,12 +641,64 @@ export function useAlbumSession(store?: AlbumStore) {
     },
     [store],
   );
+  const getProjectVersionPicks = useCallback(
+    async (projectId: string): Promise<ProjectVersionPicks> => {
+      if (!store?.getProjectVersionPicks)
+        throw new LibraryAdapterError("unsupported");
+      return store.getProjectVersionPicks(projectId);
+    },
+    [store],
+  );
+  async function setProjectVersionPicks(
+    album: Album,
+    expected: ProjectVersionPicks,
+    next: ProjectVersionPickValues,
+  ): Promise<ProjectVersionPicks> {
+    const current = albums.find((entry) => entry.id === album.id);
+    const matches = current?.trackInfo?.filter(
+      (entry) => entry.projectId === expected.projectId,
+    );
+    if (
+      !store?.setProjectVersionPicks ||
+      !current ||
+      current.archived ||
+      matches?.length !== 1 ||
+      matches[0]?.archived ||
+      writing.current ||
+      loading
+    )
+      throw new LibraryAdapterError("conflict");
+    writing.current = true;
+    generation.current++;
+    setBusy(true);
+    setIssue(undefined);
+    // A lost reply can follow a committed change, or a conflict with another
+    // choice. Reconcile readiness in every album without repeating the write.
+    let refreshReadiness = true;
+    try {
+      const saved = await store.setProjectVersionPicks(current, expected, next);
+      refreshReadiness =
+        saved.currentProjectFileId !== expected.currentProjectFileId;
+      return saved;
+    } finally {
+      writing.current = false;
+      setBusy(false);
+      if (refreshReadiness) refresh();
+    }
+  }
   return {
     albums,
     update,
     listReleaseTrackAudio: store?.listReleaseTrackAudio
       ? listReleaseTrackAudio
       : undefined,
+    getProjectVersionPicks: store?.getProjectVersionPicks
+      ? getProjectVersionPicks
+      : undefined,
+    setProjectVersionPicks:
+      store?.getProjectVersionPicks && store.setProjectVersionPicks
+        ? setProjectVersionPicks
+        : undefined,
     removals,
     canUndoRemoval,
     canSelectVersion,
