@@ -47,6 +47,7 @@ import {
 import { readCover } from "./coverCache";
 import { Choice } from "./Choice";
 import { Sheet } from "./Sheet";
+import { TrackRemovalNotice } from "./TrackRemovalNotice";
 
 type Source = {
   project: BoardProject;
@@ -1187,17 +1188,66 @@ function AlbumDetail({
       live = false;
     };
   }, [adapter, genreKeys]);
-  function place(index: number, delta: number) {
+  const removalSession = useAlbums()!;
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const restoredTrack = useRef<string | null>(null);
+  const removal = removalSession.removals.get(album.id);
+  useLayoutEffect(() => {
+    const target = restoredTrack.current;
+    if (target === null) return;
+    // Resolve the restored project in the committed list. A frame scheduled
+    // by the save callback can still see the row that followed it.
+    const index = tracks.findIndex(
+      (id, i) => (album.trackInfo?.[i]?.projectId ?? id) === target,
+    );
+    if (index < 0) return;
+    restoredTrack.current = null;
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === undoButton.current
+    ) {
+      const row = list.current?.children.item(index) as
+        HTMLElement | null | undefined;
+      (row ?? addButton.current)?.focus();
+    }
+  }, [tracks, album.trackInfo]);
+  function place(index: number, delta: number, trackName?: string) {
     const next = tracks.slice();
     const [id] = next.splice(index, 1);
     const end = index + delta;
     if (delta) next.splice(end, 0, id!);
-    const name = library?.get(id!)?.project.fileName ?? "Track";
+    const name = trackName ?? library?.get(id!)?.project.fileName ?? "Track";
+    if (!delta) {
+      removalSession.removeTrack(album.id, id!, name, () => {
+        announce(
+          removalSession.canUndoRemoval
+            ? ""
+            : name + " removed from this album",
+        );
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement !== document.body &&
+            document.activeElement !== undoButton.current
+          )
+            return;
+          if (
+            removalSession.canUndoRemoval &&
+            (!removalSession.native || album.trackInfo?.[index])
+          ) {
+            undoButton.current?.focus();
+            return;
+          }
+          const row = list.current?.children.item(
+            Math.min(index, next.length - 1),
+          ) as HTMLElement | null | undefined;
+          (undoButton.current ?? row ?? addButton.current)?.focus();
+        });
+      });
+      return;
+    }
     update(album.id, { tracks: next }, () => {
       announce(
-        delta
-          ? name + " moved to position " + (end + 1) + " of " + tracks.length
-          : name + " removed from this album",
+        name + " moved to position " + (end + 1) + " of " + tracks.length,
       );
       requestAnimationFrame(() => {
         const row = list.current?.children[Math.min(end, next.length - 1)] as
@@ -1295,6 +1345,26 @@ function AlbumDetail({
       <p role="status" className="library-visually-hidden">
         {message}
       </p>
+      {removal && !locked && (
+        <TrackRemovalNotice
+          removal={removal}
+          undoButton={undoButton}
+          restored={(_saved, position) => {
+            announce(
+              removal.name +
+                " restored to " +
+                album.title +
+                " at position " +
+                position +
+                ".",
+            );
+            restoredTrack.current = removal.projectId;
+          }}
+          dismissed={() =>
+            requestAnimationFrame(() => addButton.current?.focus())
+          }
+        />
+      )}
       {!tracks.length ? (
         <p className="records-empty">
           {locked
@@ -1421,7 +1491,7 @@ function AlbumDetail({
                         aria-label={"Remove " + name + " from album"}
                         title="Remove from album only"
                         disabled={busy}
-                        onClick={() => place(index, 0)}
+                        onClick={() => place(index, 0, name)}
                       >
                         <RejectIcon />
                       </button>

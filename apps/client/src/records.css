@@ -869,6 +869,26 @@
 .track-picker li > span {
   font-size: 0.8125rem;
 }
+.track-removal-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.4rem;
+  background: var(--recess);
+}
+.track-removal-notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.track-removal-notice [role="alert"] {
+  color: var(--stage-arrangement);
+}
+.project-albums > div > .track-removal-notice {
+  flex-basis: 100%;
+}
 .project-albums {
   grid-column: 1/-1;
   color: var(--muted);
