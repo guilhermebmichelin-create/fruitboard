@@ -1286,6 +1286,104 @@ describe("ExportAssociationsPanel", () => {
     };
   }
 
+  it("cancels a pending playback from the keyboard and allows a fresh Play", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const adapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [
+          confirmedAssociation({
+            id: "assoc-play",
+            exportedAudioId: "audio-play",
+            exportDisplayFilename: "Song.wav",
+          }),
+        ],
+      }),
+    );
+    const delayed = delayedPlayback();
+    adapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    const preparing = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Play export Song.wav",
+    });
+    expect(preparing.disabled).toBe(true);
+    const cancel = await screen.findByRole("button", {
+      name: "Cancel playback of Song.wav",
+    });
+    cancel.focus();
+    await user.keyboard("{Enter}");
+    const play = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Play export Song.wav",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(play));
+    expect(play.disabled).toBe(false);
+    expect(screen.getByText("Playback cancelled.")).toBeTruthy();
+    expect(container.querySelector("audio")).toBeNull();
+    expect(mediaPlay).not.toHaveBeenCalled();
+
+    await user.click(play);
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      delayed.resolve(lateSession());
+      await delayed.promise;
+    });
+    await screen.findByRole("button", { name: "Pause playback of Song.wav" });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late");
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")?.getAttribute("src")).not.toBe(
+      lateSession().mediaSrc,
+    );
+  });
+
+  it("does not mint a queued playback after it is cancelled", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const adapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [
+          confirmedAssociation({
+            id: "assoc-play",
+            exportedAudioId: "audio-play",
+            exportDisplayFilename: "Song.wav",
+          }),
+        ],
+      }),
+    );
+    const delayed = delayedPlayback();
+    adapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+    const play = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Play export Song.wav",
+    });
+    await user.click(play);
+    const cancel = () =>
+      screen.getByRole("button", { name: "Cancel playback of Song.wav" });
+    await user.click(cancel());
+    await user.click(play);
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    await user.click(cancel());
+    await act(async () => {
+      delayed.resolve(lateSession());
+      await delayed.promise;
+    });
+    await waitFor(() =>
+      expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late"),
+    );
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")).toBeNull();
+    expect(mediaPlay).not.toHaveBeenCalled();
+    await user.click(play);
+    await screen.findByRole("button", { name: "Pause playback of Song.wav" });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["root", "project"] as const)(
     "revokes a pending activation after the %s changes without mounting media",
     async (context) => {
@@ -2800,6 +2898,47 @@ describe("audio playback permission guidance", () => {
     expect(screen.queryByText(hint)).toBeNull();
     expect(document.activeElement).toBe(heading);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("cancels a pending permission lookup without consuming the first-use prompt", async () => {
+    const adapter = deniedAdapter();
+    const playbackAccess = access();
+    let resolveRoots!: (roots: readonly ScanRoot[]) => void;
+    const pending = new Promise<readonly ScanRoot[]>((resolve) => {
+      resolveRoots = resolve;
+    });
+    playbackAccess.listScanRoots.mockReturnValueOnce(pending);
+    const open = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(
+      panel(adapter, projectId, rootId, playbackAccess, open),
+    );
+    const play = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Play export Song.wav",
+    });
+    await user.click(play);
+    await waitFor(() =>
+      expect(playbackAccess.listScanRoots).toHaveBeenCalled(),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Cancel playback of Song.wav" }),
+    );
+    await act(async () => {
+      resolveRoots([root()]);
+      await pending;
+    });
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(screen.queryByText(/Playback is unavailable right now/)).toBeNull();
+    expect(screen.getByText("Playback cancelled.")).toBeTruthy();
+    expect(container.querySelector("audio")).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    await user.click(play);
+    expect(
+      await screen.findByRole("region", { name: promptName }),
+    ).toBeTruthy();
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(playbackAccess.grantScanRootMediaRead).not.toHaveBeenCalled();
   });
 
   it("does not look up permissions for a denial from an old context", async () => {
