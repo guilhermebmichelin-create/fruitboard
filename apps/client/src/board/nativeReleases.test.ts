@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createNativeBoardAdapter } from "./native";
-import type { Album } from "../app/albumSession";
+import type { Album, OwnedCover } from "../app/albumSession";
 
 const release = {
   id: "record",
@@ -242,6 +242,180 @@ describe("native album catalog", () => {
       nextCursor: "v1:1",
     };
     await expect(store(repeated, repeated).adapter.list()).rejects.toThrow();
+  });
+});
+
+describe("native release audio requirement", () => {
+  const before: Album & { cover: OwnedCover } = {
+    id: "record",
+    title: "Winter",
+    kind: "ep",
+    notes: "Notes",
+    archived: false,
+    requiresAudio: false,
+    cover: {
+      owned: true,
+      artworkId: "art-1",
+      mediaType: "png",
+      widthPx: 3000,
+      heightPx: 3000,
+      byteSize: 12345,
+      hasAlpha: false,
+      available: true,
+      warnings: [],
+      thumbnailUrl: "data:image/png;base64,aGVsbG8=",
+    },
+    tracks: ["take_b"],
+  };
+
+  it("writes each direction for the requested album and reads authoritative readiness", async () => {
+    const initial = {
+      ...release,
+      requiresAudio: false,
+      cover: owned,
+      completion: { totalTracks: 2 },
+    };
+    const suggested = {
+      ...second,
+      projectId: "song",
+      selectedProjectFileId: "take_b",
+      ready: true,
+      blockingReasons: [],
+    };
+    const noAudio = {
+      ...second,
+      hasSuggestedAudio: false,
+      ready: true,
+      blockingReasons: [],
+    };
+    const enabled = { ...initial, requiresAudio: true };
+    const blocked = {
+      ...noAudio,
+      ready: false,
+      blockingReasons: ["Audio missing or unavailable"],
+    };
+    const { adapter, invoke } = store(
+      { releases: [initial], hasMore: false, nextCursor: null },
+      { release: initial, tracks: [suggested, noAudio] },
+      thumbnailPresent,
+      enabled,
+      { release: enabled, tracks: [suggested, blocked] },
+      initial,
+      { release: initial, tracks: [suggested, noAudio] },
+    );
+    const [original] = await adapter.list();
+    const on = await adapter.save(original, {
+      ...original!,
+      requiresAudio: true,
+    });
+    expect(on.trackInfo?.map((t) => [t.audio, t.ready, t.reasons])).toEqual([
+      ["Suggested", true, []],
+      ["None", false, ["Audio missing or unavailable"]],
+    ]);
+    expect(on.cover).toMatchObject({
+      artworkId: "art-1",
+      thumbnailUrl: "data:image/png;base64,aGVsbG8=",
+    });
+    const off = await adapter.save(on, { ...on, requiresAudio: false });
+    expect(off.trackInfo?.map((t) => t.ready)).toEqual([true, true]);
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual([
+      "list_releases",
+      "list_release_tracks",
+      "get_release_cover_thumbnail",
+      "set_release_audio_requirement",
+      "list_release_tracks",
+      "set_release_audio_requirement",
+      "list_release_tracks",
+    ]);
+    expect(invoke.mock.calls[3]?.[1]).toEqual({
+      request: { schemaVersion: 1, releaseId: "record", requiresAudio: true },
+    });
+    expect(invoke.mock.calls[5]?.[1]).toEqual({
+      request: { schemaVersion: 1, releaseId: "record", requiresAudio: false },
+    });
+  });
+
+  it("fetches a preview for a changed cover or a previously missing preview", async () => {
+    for (const [cover, thumbnailUrl] of [
+      [owned, null],
+      [{ ...owned, artworkId: "art-2" }, before.cover.thumbnailUrl],
+    ] as const) {
+      const original: Album = {
+        ...before,
+        cover: { ...before.cover, thumbnailUrl },
+      };
+      const updated = { ...release, cover, completion: { totalTracks: 0 } };
+      const { adapter, invoke } = store(
+        updated,
+        { release: updated, tracks: [] },
+        thumbnailPresent,
+      );
+      const saved = await adapter.save(original, {
+        ...original,
+        requiresAudio: true,
+      });
+      expect(saved.cover).toMatchObject({
+        artworkId: cover.artworkId,
+        thumbnailUrl: "data:image/png;base64,aGVsbG8=",
+      });
+      expect(invoke.mock.calls.map((c) => c[0])).toEqual([
+        "set_release_audio_requirement",
+        "list_release_tracks",
+        "get_release_cover_thumbnail",
+      ]);
+    }
+  });
+
+  it("rejects mixed, archived, and invalid-ID edits before dispatch", async () => {
+    const { adapter, invoke } = store();
+    for (const original of [
+      { ...before, archived: true },
+      { ...before, id: "invalid id" },
+    ]) {
+      await expect(
+        adapter.save(original, { ...original, requiresAudio: true }),
+      ).rejects.toThrow();
+    }
+    await expect(
+      adapter.save(before, { ...before, requiresAudio: true, title: "Other" }),
+    ).rejects.toThrow();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("rejects wrong identities, stale values, and failed writes or reads", async () => {
+    const enabled = { ...release, completion: { totalTracks: 0 } };
+    const target = { ...before, requiresAudio: true };
+    for (const response of [
+      { ...enabled, id: "other-release" },
+      { ...enabled, requiresAudio: false },
+    ]) {
+      const { adapter, invoke } = store(response);
+      await expect(adapter.save(before, target)).rejects.toThrow();
+      expect(invoke).toHaveBeenCalledTimes(1);
+    }
+    for (const response of [
+      { release: { ...enabled, id: "other-release" }, tracks: [] },
+      { release: { ...enabled, requiresAudio: false }, tracks: [] },
+    ]) {
+      const { adapter } = store(enabled, response);
+      await expect(adapter.save(before, target)).rejects.toThrow();
+    }
+    const failedWrite = store();
+    failedWrite.invoke.mockRejectedValueOnce(new Error("offline"));
+    await expect(failedWrite.adapter.save(before, target)).rejects.toThrow();
+    expect(failedWrite.invoke).toHaveBeenCalledTimes(1);
+    const failedRead = store(enabled);
+    failedRead.invoke.mockImplementationOnce(() =>
+      Promise.resolve({
+        status: "ok",
+        schemaVersion: 1,
+        correlationId: "correlation_00000000000000000000000000000001",
+        data: enabled,
+      }),
+    );
+    failedRead.invoke.mockRejectedValueOnce(new Error("offline"));
+    await expect(failedRead.adapter.save(before, target)).rejects.toThrow();
+    expect(before.requiresAudio).toBe(false);
   });
 });
 

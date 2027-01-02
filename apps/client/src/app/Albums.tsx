@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Context,
   useAlbumSession,
@@ -70,6 +70,20 @@ function ProjectAlbumRow({
   const song = session.songs.get(id);
   const checkbox = useRef<HTMLInputElement>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<"undo" | "checkbox" | null>(null);
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (session.busy || !target) return;
+    pendingFocus.current = null;
+    if (
+      document.activeElement !== document.body &&
+      document.activeElement !== checkbox.current &&
+      document.activeElement !== undoButton.current
+    )
+      return;
+    const control = target === "undo" ? undoButton.current : checkbox.current;
+    (control ?? checkbox.current)?.focus();
+  }, [session.busy, session.removals, version]);
   const [message, announce] = useState("");
   const removal = session.removals.get(album.id);
   const relevant =
@@ -89,14 +103,9 @@ function ProjectAlbumRow({
                 album.id,
                 version,
                 song?.title ?? "Track",
-                () =>
-                  requestAnimationFrame(() => {
-                    if (
-                      document.activeElement === checkbox.current ||
-                      document.activeElement === document.body
-                    )
-                      (undoButton.current ?? checkbox.current)?.focus();
-                  }),
+                () => {
+                  pendingFocus.current = "undo";
+                },
               );
             } else {
               session.update(album.id, { tracks: [...album.tracks, id] });
@@ -140,11 +149,11 @@ function ProjectAlbumRow({
                 position +
                 ".",
             );
-            requestAnimationFrame(() => checkbox.current?.focus());
+            pendingFocus.current = "checkbox";
           }}
-          dismissed={() =>
-            requestAnimationFrame(() => checkbox.current?.focus())
-          }
+          dismissed={() => {
+            pendingFocus.current = "checkbox";
+          }}
         />
       )}
       <p role="status" className="library-visually-hidden">

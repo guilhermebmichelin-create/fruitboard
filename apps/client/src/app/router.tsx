@@ -32,6 +32,12 @@ export function createRoutes(
   mediaAssociationsAdapter?: ExportAssociationsAdapter,
 ): RouteObject[] {
   const session = createShellSession();
+  // Project playback may inspect availability and folder grants. Keep the
+  // write-capable platform methods at the Preferences boundary.
+  const playbackAccess: Pick<PlatformPort, "getAppHealth" | "listScanRoots"> = {
+    getAppHealth: () => platform.getAppHealth(),
+    listScanRoots: () => platform.listScanRoots(),
+  };
   return [
     {
       path: "/",
@@ -70,6 +76,7 @@ export function createRoutes(
               boardAdapter={boardAdapter}
               libraryAdapter={libraryAdapter}
               mediaAssociationsAdapter={mediaAssociationsAdapter}
+              playbackAccess={playbackAccess}
             />
           ),
         },
