@@ -84,6 +84,21 @@ envelope. It does not establish installed Windows behavior or owner acceptance.
 - [Narrow prompt](narrow-prompt.png)
 - [Narrow reminder](narrow-reminder.png)
 
+## Cancel before playback starts
+
+If an export takes time to open, choose **Cancel playback** while
+**Preparing playback...** is visible. This cancels that Play request. The
+project, file, association and folder permissions stay unchanged. A slow
+reply cannot start playback or consume the first-use explanation.
+
+On 2027-01-01 a Chromium test using the React app and a deliberately
+delayed native adapter verified Tab, Enter and Space, focus returning to
+Play, and no playback or permission change after a late denial. The next
+explicit Play still showed the first-use prompt. See the synthetic
+[desktop](desktop-cancel.png) and [narrow](narrow-cancel.png) captures.
+Installed WebView2 and screen-reader verification of this control remain
+separate.
+
 ## Installed checks
 
 Record each result as pass, fail or blocked with a short observed outcome.

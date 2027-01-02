@@ -115,7 +115,8 @@ vertically. No fixed pixel heights or widths are introduced; text wraps with
 | --- | --- | --- | --- |
 | Empty | none | Existing panel empty state; no player | (panel empty copy) |
 | Populated, idle | none; no element exists | Target line, `Play export <label>` button | — |
-| Loading (activating) | mint in flight; no element yet | Play button disabled, `Preparing playback...` | — |
+| Loading (activating) | queued or in progress, no element yet | Play disabled, `Preparing playback...` and `Cancel playback` | — |
+| Cancelled before playback | no player, late session revoked by ID | Play enabled again | `Playback cancelled.` |
 | Ready (minted, not started) | live session; element attached, paused | `Ready to play`, Play toggle, Stop, disabled seek until metadata | `<label> is ready to play.` |
 | Playing | live session; element playing | `Playing`, Pause toggle, seek/volume live | `<label> is playing.` |
 | Paused | live session; element paused | `Paused`, Resume toggle | `<label> paused.` |
@@ -166,6 +167,12 @@ fresh session after native revalidation; there is no automatic retry loop.
 - **Focus order:** card heading -> provenance -> target line -> toggle ->
   Stop -> seek -> volume -> freshness note (not focusable) -> Remove
   association. State changes never insert controls before the focused one.
+- **Pending activation.** While Play is disabled, the next button is
+  `Cancel playback of <label>`. Cancelling returns focus to Play when
+  available, with the Exports heading as a fallback. Cancellation takes
+  effect in the UI immediately. A queued request is skipped. An in-flight
+  native call may still finish, but its session is revoked without attaching
+  media. A later Play waits for that call before requesting a new session.
 - **Keyboard operation:** standard button activation (Tab/Enter/Space) and
   standard range-slider keys (arrows/Home/End). No global or single-key
   shortcuts are added, so screen-reader and browser keys keep their meaning.

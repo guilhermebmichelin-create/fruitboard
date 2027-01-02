@@ -927,6 +927,33 @@ function ExportAssociationsPanelContent({
     return () => window.clearTimeout(timer);
   }, [handlePlayerTerminal, playback, projectFileId, rootId, state]);
 
+  // Cancel only the current intent. A late native response still goes through
+  // the existing session cleanup, and a later Play keeps its own sequence.
+  const cancelPendingPlayback = (
+    associationId: string,
+    button: HTMLButtonElement,
+  ) => {
+    if (pendingPlayback.current?.id !== associationId) return;
+    const active = document.activeElement;
+    const request =
+      active === button ||
+      active === document.body ||
+      active === document.documentElement
+        ? prepareFocus()
+        : null;
+    const sequence = ++playbackSequence.current;
+    pendingPlayback.current = null;
+    setPlaybackWorkingId(null);
+    setAnnouncement("Playback cancelled.");
+    request?.(
+      () => {
+        const play = buttonRefs.current.get(`${associationId}:play`);
+        return play && !play.disabled ? play : focusHeading();
+      },
+      () => mounted.current && sequence === playbackSequence.current,
+    );
+  };
+
   // Explicit playback activation only (A8): no session exists and no
   // media source is attached before this click handler runs.
   const playExport = async (item: ExportAssociationSummary) => {
@@ -937,6 +964,9 @@ function ExportAssociationsPanelContent({
     ) {
       return;
     }
+    setAnnouncement((current) =>
+      current === "Playback cancelled." ? "" : current,
+    );
     // Reserve click order before the first await (Dots 7758244589): a
     // newer Play click that lands while this click's teardown of the
     // previous session is still pending gets a newer sequence, and this
@@ -1703,6 +1733,21 @@ function ExportAssociationsPanelContent({
                               ? "Preparing playback..."
                               : "Play export"}
                           </button>
+                          {playbackWorkingId === item.id && (
+                            <button
+                              aria-label={`Cancel playback of ${channelLabel(item.exportDisplayFilename)}`}
+                              className="library-button library-button--secondary"
+                              onClick={(event) =>
+                                cancelPendingPlayback(
+                                  item.id,
+                                  event.currentTarget,
+                                )
+                              }
+                              type="button"
+                            >
+                              Cancel playback
+                            </button>
+                          )}
                         </>
                       ))}
                     <PlaybackNoticeText
