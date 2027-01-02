@@ -1190,27 +1190,40 @@ function AlbumDetail({
   }, [adapter, genreKeys]);
   const removalSession = useAlbums()!;
   const undoButton = useRef<HTMLButtonElement>(null);
-  const restoredTrack = useRef<string | null>(null);
+  const pendingFocus = useRef<
+    | { action: "removed"; index: number }
+    | { action: "restored"; projectId: string }
+    | { action: "dismissed" }
+    | null
+  >(null);
   const removal = removalSession.removals.get(album.id);
+  // A frame can run before React commits the notice or the new row order.
+  // Resolve the target against the rendered list, only for our own action.
   useLayoutEffect(() => {
-    const target = restoredTrack.current;
-    if (target === null) return;
-    // Resolve the restored project in the committed list. A frame scheduled
-    // by the save callback can still see the row that followed it.
-    const index = tracks.findIndex(
-      (id, i) => (album.trackInfo?.[i]?.projectId ?? id) === target,
-    );
-    if (index < 0) return;
-    restoredTrack.current = null;
+    const target = pendingFocus.current;
+    if (!target || busy) return;
+    pendingFocus.current = null;
     if (
-      document.activeElement === document.body ||
-      document.activeElement === undoButton.current
-    ) {
-      const row = list.current?.children.item(index) as
-        HTMLElement | null | undefined;
-      (row ?? addButton.current)?.focus();
+      document.activeElement !== document.body &&
+      document.activeElement !== undoButton.current
+    )
+      return;
+    if (target.action === "removed" && undoButton.current) {
+      undoButton.current.focus();
+      return;
     }
-  }, [tracks, album.trackInfo]);
+    const index =
+      target.action === "restored"
+        ? tracks.findIndex(
+            (id, i) =>
+              (album.trackInfo?.[i]?.projectId ?? id) === target.projectId,
+          )
+        : target.action === "removed"
+          ? Math.min(target.index, tracks.length - 1)
+          : -1;
+    const row = index < 0 ? null : list.current?.children.item(index);
+    (row instanceof HTMLElement ? row : addButton.current)?.focus();
+  }, [tracks, album.trackInfo, removal, busy]);
   function place(index: number, delta: number, trackName?: string) {
     const next = tracks.slice();
     const [id] = next.splice(index, 1);
@@ -1224,24 +1237,7 @@ function AlbumDetail({
             ? ""
             : name + " removed from this album",
         );
-        requestAnimationFrame(() => {
-          if (
-            document.activeElement !== document.body &&
-            document.activeElement !== undoButton.current
-          )
-            return;
-          if (
-            removalSession.canUndoRemoval &&
-            (!removalSession.native || album.trackInfo?.[index])
-          ) {
-            undoButton.current?.focus();
-            return;
-          }
-          const row = list.current?.children.item(
-            Math.min(index, next.length - 1),
-          ) as HTMLElement | null | undefined;
-          (undoButton.current ?? row ?? addButton.current)?.focus();
-        });
+        pendingFocus.current = { action: "removed", index };
       });
       return;
     }
@@ -1358,11 +1354,14 @@ function AlbumDetail({
                 position +
                 ".",
             );
-            restoredTrack.current = removal.projectId;
+            pendingFocus.current = {
+              action: "restored",
+              projectId: removal.projectId,
+            };
           }}
-          dismissed={() =>
-            requestAnimationFrame(() => addButton.current?.focus())
-          }
+          dismissed={() => {
+            pendingFocus.current = { action: "dismissed" };
+          }}
         />
       )}
       {!tracks.length ? (

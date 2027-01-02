@@ -112,7 +112,34 @@ function setup(albums = [album, other], project = false, supportsUndo = true) {
   return { user: userEvent.setup(), list, save, undo };
 }
 
+// A frame can run before React commits the changed tracklist or checkbox.
+async function withImmediateFrame(action: () => Promise<void>) {
+  const frame = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+  try {
+    await action();
+  } finally {
+    frame.mockRestore();
+  }
+}
+
 describe("track removal undo", () => {
+  it("focuses Undo after the removal notice mounts, even with an early frame", async () => {
+    const { user } = setup();
+    const remove = await screen.findByRole("button", {
+      name: "Remove Middle from album",
+    });
+    await withImmediateFrame(() => user.click(remove));
+    const button = await screen.findByRole("button", {
+      name: "Undo removal of Middle from Tides",
+    });
+    expect(document.activeElement).toBe(button);
+  });
+
   it("waits for removal, restores a middle track's selected version, and returns focus", async () => {
     const { user, save, undo } = setup();
     let complete!: (value: Album) => void;
@@ -138,18 +165,7 @@ describe("track removal undo", () => {
       name: "Undo removal of Middle from Tides",
     });
     await waitFor(() => expect(document.activeElement).toBe(button));
-    // A frame may run before React commits the restored tracklist.
-    const frame = vi
-      .spyOn(window, "requestAnimationFrame")
-      .mockImplementation((callback) => {
-        callback(0);
-        return 1;
-      });
-    try {
-      await user.click(button);
-    } finally {
-      frame.mockRestore();
-    }
+    await withImmediateFrame(() => user.click(button));
     expect(undo).toHaveBeenCalledWith(
       expect.objectContaining({ id: "album-a", tracks: ["a", "c"] }),
       "song-b",
@@ -322,12 +338,12 @@ describe("track removal undo", () => {
     const { user, undo } = setup([album], true);
     await user.click(await screen.findByText(/Albums \(1\)/));
     const checkbox = screen.getByRole("checkbox", { name: "Tides" });
-    await user.click(checkbox);
+    await withImmediateFrame(() => user.click(checkbox));
     const button = await screen.findByRole("button", {
       name: "Undo removal of Track from Tides",
     });
     await waitFor(() => expect(document.activeElement).toBe(button));
-    await user.click(button);
+    await withImmediateFrame(() => user.click(button));
     await waitFor(() => expect(checkbox).toHaveProperty("checked", true));
     expect(undo).toHaveBeenCalledWith(
       expect.objectContaining({ id: "album-a" }),
