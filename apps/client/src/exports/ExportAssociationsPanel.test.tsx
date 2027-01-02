@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
+import type { AppHealth, PlatformPort, ScanRoot } from "../platform/contracts";
 import {
   ExportAssociationsError,
   type ExportAssociationPage,
@@ -33,11 +34,14 @@ import { ExportAssociationsPanel } from "./ExportAssociationsPanel";
 const projectId = "project-1";
 const rootId = "root-1";
 const headingId = "project-detail-exports-title";
+type PlaybackAccess = Pick<PlatformPort, "getAppHealth" | "listScanRoots">;
 
 function panel(
   adapter: ExportAssociationsAdapter | undefined,
   fileId = projectId,
   folderId = rootId,
+  playbackAccess?: PlaybackAccess,
+  onOpenPlaybackPreferences?: () => void,
 ) {
   return (
     <section aria-labelledby={headingId}>
@@ -50,6 +54,8 @@ function panel(
         projectDisplayFilename="Song.flp"
         projectFileId={fileId}
         rootId={folderId}
+        playbackAccess={playbackAccess}
+        onOpenPlaybackPreferences={onOpenPlaybackPreferences}
       />
     </section>
   );
@@ -2512,5 +2518,315 @@ describe("ExportAssociationsPanel", () => {
       }),
     ).toBeNull();
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("audio playback permission guidance", () => {
+  const hint =
+    "Check Allow audio playback in Preferences for the folder containing the exported audio.";
+  const promptName = "Enable audio playback";
+  const health: AppHealth = {
+    status: "ok",
+    runtime: "desktop",
+    version: "test",
+    mediaPlaybackAvailable: true,
+  };
+
+  function root(overrides: Partial<ScanRoot> = {}): ScanRoot {
+    return {
+      id: rootId,
+      displayName: "Synthetic folder",
+      canonicalPath: "SYNTHETIC_PRIVATE_LOCATION",
+      mode: "localNtfs",
+      enabled: true,
+      availability: "available",
+      lastErrorCode: null,
+      mediaReadGranted: false,
+      mediaReadGrantedAtMs: null,
+      ...overrides,
+    };
+  }
+
+  function access(
+    roots: readonly ScanRoot[] = [root()],
+    appHealth: AppHealth = health,
+  ) {
+    return {
+      getAppHealth: vi.fn(() => Promise.resolve(appHealth)),
+      listScanRoots: vi.fn(() => Promise.resolve(roots)),
+      grantScanRootMediaRead: vi.fn(),
+      revokeScanRootMediaRead: vi.fn(),
+    };
+  }
+
+  function deniedAdapter() {
+    const adapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        associations: [
+          makeAssociation({
+            id: "assoc-play",
+            projectFileId: projectId,
+            exportedAudioId: "audio-play",
+            state: "confirmed",
+          }),
+        ],
+      }),
+    );
+    adapter.createPlaybackSession.mockRejectedValue(
+      new ExportAssociationsError("access_denied"),
+    );
+    return adapter;
+  }
+
+  it("offers guidance only after Play, restores focus on dismissal, and never grants or retries", async () => {
+    const adapter = deniedAdapter();
+    const playbackAccess = access();
+    const open = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(
+      panel(adapter, projectId, rootId, playbackAccess, open),
+    );
+    const play = await screen.findByRole("button", {
+      name: "Play export Song.wav",
+    });
+    play.focus();
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(adapter.createPlaybackSession).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+
+    await user.click(play);
+    const prompt = await screen.findByRole("region", { name: promptName });
+    const heading = within(prompt).getByRole("heading", { name: promptName });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(prompt.textContent).toContain(
+      "Export associations and history are kept.",
+    );
+    expect(container.textContent).not.toContain("SYNTHETIC_PRIVATE_LOCATION");
+    expect(container.querySelector("audio")).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+
+    await user.click(within(prompt).getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(document.activeElement).toBe(play));
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(await screen.findByText(hint)).toBeTruthy();
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+
+    await user.click(play);
+    await waitFor(() =>
+      expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2),
+    );
+    expect(await screen.findByText(hint)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(playbackAccess.grantScanRootMediaRead).not.toHaveBeenCalled();
+    expect(playbackAccess.revokeScanRootMediaRead).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens Preferences only on request and remembers each root across remounts", async () => {
+    const adapter = deniedAdapter();
+    const playbackAccess = access([root(), root({ id: "root-2" })]);
+    const open = vi.fn();
+    const user = userEvent.setup();
+    const first = render(
+      panel(adapter, projectId, rootId, playbackAccess, open),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    const prompt = await screen.findByRole("region", { name: promptName });
+    await user.click(
+      within(prompt).getByRole("button", { name: "Open preferences" }),
+    );
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    first.unmount();
+
+    const second = render(
+      panel(adapter, projectId, rootId, playbackAccess, open),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    expect(await screen.findByText(hint)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    second.rerender(panel(adapter, projectId, "root-2", playbackAccess, open));
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    expect(
+      await screen.findByRole("region", { name: promptName }),
+    ).toBeTruthy();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(playbackAccess.grantScanRootMediaRead).not.toHaveBeenCalled();
+  });
+
+  it("protects an open manual association draft from navigation", async () => {
+    const adapter = deniedAdapter();
+    const open = vi.fn();
+    const user = userEvent.setup();
+    render(panel(adapter, projectId, rootId, access(), open));
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    const prompt = await screen.findByRole("region", { name: promptName });
+    await user.click(
+      screen.getByRole("button", { name: "Associate an export manually" }),
+    );
+    const openButton = within(prompt).getByRole<HTMLButtonElement>("button", {
+      name: "Open preferences",
+    });
+    expect(openButton.disabled).toBe(true);
+    expect(
+      within(prompt).getByText(
+        "Finish or close the manual association before opening Preferences.",
+      ),
+    ).toBeTruthy();
+    await user.click(openButton);
+    expect(open).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "Close manual association" }),
+    );
+    expect(openButton.disabled).toBe(false);
+    await user.click(openButton);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  const ineligible: readonly {
+    name: string;
+    roots?: readonly ScanRoot[];
+    appHealth?: AppHealth;
+    fail?: "health" | "roots";
+  }[] = [
+    {
+      name: "playback disabled",
+      appHealth: { ...health, mediaPlaybackAvailable: false },
+    },
+    {
+      name: "unknown playback support",
+      appHealth: { ...health, mediaPlaybackAvailable: null },
+    },
+    { name: "web runtime", appHealth: { ...health, runtime: "web" } },
+    { name: "no matching root", roots: [root({ id: "root-2" })] },
+    { name: "ambiguous root", roots: [root(), root()] },
+    { name: "disabled root", roots: [root({ enabled: false })] },
+    {
+      name: "unavailable root",
+      roots: [root({ availability: "unavailable" })],
+    },
+    {
+      name: "unknown root availability",
+      roots: [root({ availability: "unknown" })],
+    },
+    { name: "virtual root", roots: [root({ mode: "driveVirtual" })] },
+    { name: "already granted", roots: [root({ mediaReadGranted: true })] },
+    {
+      name: "inconsistent grant state",
+      roots: [root({ mediaReadGrantedAtMs: 1 })],
+    },
+    { name: "health failure", fail: "health" },
+    { name: "root lookup failure", fail: "roots" },
+  ];
+
+  it.each(ineligible)("does not prompt for $name", async (scenario) => {
+    const playbackAccess = access(scenario.roots, scenario.appHealth);
+    if (scenario.fail === "health")
+      playbackAccess.getAppHealth.mockRejectedValue(new Error("lookup failed"));
+    if (scenario.fail === "roots")
+      playbackAccess.listScanRoots.mockRejectedValue(
+        new Error("lookup failed"),
+      );
+    const adapter = deniedAdapter();
+    const open = vi.fn();
+    render(panel(adapter, projectId, rootId, playbackAccess, open));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    expect(
+      await screen.findByText(/Playback is unavailable right now/),
+    ).toBeTruthy();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    expect(playbackAccess.grantScanRootMediaRead).not.toHaveBeenCalled();
+  });
+
+  it("keeps unrelated playback errors generic", async () => {
+    const adapter = deniedAdapter();
+    adapter.createPlaybackSession.mockRejectedValue(
+      new ExportAssociationsError("internal"),
+    );
+    const playbackAccess = access();
+    render(panel(adapter, projectId, rootId, playbackAccess, vi.fn()));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    expect(
+      await screen.findByText(/Playback could not start or continue/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(playbackAccess.listScanRoots).not.toHaveBeenCalled();
+  });
+
+  it("ignores a late permission lookup after the project context changes", async () => {
+    const adapter = deniedAdapter();
+    const playbackAccess = access([root(), root({ id: "root-2" })]);
+    let resolveRoots!: (roots: readonly ScanRoot[]) => void;
+    const pending = new Promise<readonly ScanRoot[]>((resolve) => {
+      resolveRoots = resolve;
+    });
+    playbackAccess.listScanRoots.mockReturnValueOnce(pending);
+    const open = vi.fn();
+    const { rerender } = render(
+      panel(adapter, projectId, rootId, playbackAccess, open),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await waitFor(() =>
+      expect(playbackAccess.listScanRoots).toHaveBeenCalled(),
+    );
+    rerender(panel(adapter, "project-2", "root-2", playbackAccess, open));
+    const heading = screen.getByRole("heading", { name: "Exports" });
+    heading.focus();
+    await act(async () => {
+      resolveRoots([root()]);
+      await pending;
+    });
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(document.activeElement).toBe(heading);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("does not look up permissions for a denial from an old context", async () => {
+    const adapter = deniedAdapter();
+    let reject!: (error: Error) => void;
+    const pending = new Promise<PlaybackSession>((_resolve, fail) => {
+      reject = fail;
+    });
+    adapter.createPlaybackSession.mockReturnValueOnce(pending);
+    const playbackAccess = access([root(), root({ id: "root-2" })]);
+    const open = vi.fn();
+    const { rerender } = render(
+      panel(adapter, projectId, rootId, playbackAccess, open),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await waitFor(() =>
+      expect(adapter.createPlaybackSession).toHaveBeenCalled(),
+    );
+    rerender(panel(adapter, "project-2", "root-2", playbackAccess, open));
+    await act(async () => {
+      reject(new ExportAssociationsError("access_denied"));
+      await pending.catch(() => undefined);
+    });
+    expect(playbackAccess.listScanRoots).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: promptName })).toBeNull();
+    expect(open).not.toHaveBeenCalled();
   });
 });

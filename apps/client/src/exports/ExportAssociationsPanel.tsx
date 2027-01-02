@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { channelLabel } from "../library/projectDetails";
+import type { PlatformPort } from "../platform/contracts";
 import {
   ExportPlaybackPlayer,
   type ExportPlayerStatus,
@@ -260,6 +261,67 @@ interface PlaybackNotice {
   readonly kind: PlaybackNoticeKind;
 }
 
+type PlaybackAccess = Pick<PlatformPort, "getAppHealth" | "listScanRoots">;
+
+interface PlaybackAccessNotice {
+  readonly target: ExportAssociationSummary;
+  readonly kind: "prompt" | "hint";
+}
+
+// Per app session and port. No paths, tokens or permission decisions are
+// stored. The opaque root ID only distinguishes first-use explanations.
+const explainedPlaybackRoots = new WeakMap<PlaybackAccess, Set<string>>();
+const PLAYBACK_ACCESS_HINT =
+  "Check Allow audio playback in Preferences for the folder containing the exported audio.";
+
+function isRootArray(value: unknown): boolean {
+  return Array.isArray(value);
+}
+
+async function hasUnexplainedPlaybackAccess(
+  access: PlaybackAccess,
+  rootId: string,
+): Promise<boolean> {
+  try {
+    const [health, roots] = await Promise.all([
+      access.getAppHealth(),
+      access.listScanRoots(),
+    ]);
+    if (
+      health.status !== "ok" ||
+      health.runtime !== "desktop" ||
+      health.mediaPlaybackAvailable !== true ||
+      !isRootArray(roots)
+    ) {
+      return false;
+    }
+    const matches = roots.filter((root) => root.id === rootId);
+    const root = matches[0];
+    return (
+      matches.length === 1 &&
+      root !== undefined &&
+      root.enabled === true &&
+      root.availability === "available" &&
+      root.mode === "localNtfs" &&
+      root.mediaReadGranted === false &&
+      root.mediaReadGrantedAtMs === null
+    );
+  } catch {
+    return false;
+  }
+}
+
+function markPlaybackExplanation(
+  access: PlaybackAccess,
+  rootId: string,
+): boolean {
+  const roots = explainedPlaybackRoots.get(access) ?? new Set<string>();
+  if (roots.has(rootId)) return false;
+  roots.add(rootId);
+  explainedPlaybackRoots.set(access, roots);
+  return true;
+}
+
 /**
  * Fixed terminal copy (#507): no error text, path, token, or media metadata
  * may alter these strings.
@@ -407,6 +469,8 @@ interface ExportAssociationsPanelProps {
   readonly projectDisplayFilename: string;
   readonly rootId: string;
   readonly headingId?: string;
+  readonly playbackAccess?: PlaybackAccess | undefined;
+  readonly onOpenPlaybackPreferences?: (() => void) | undefined;
 }
 
 // The native service has one stream. Wait for each mint to finish before
@@ -436,19 +500,31 @@ async function mintPlaybackSession(
 }
 
 export function ExportAssociationsPanel(props: ExportAssociationsPanelProps) {
-  const { adapter, projectFileId, rootId } = props;
+  const { adapter, projectFileId, rootId, playbackAccess } = props;
+  const canOpenPreferences = props.onOpenPlaybackPreferences !== undefined;
   const [scope, setScope] = useState({
     adapter,
     projectFileId,
     rootId,
+    playbackAccess,
+    canOpenPreferences,
     revision: 0,
   });
   if (
     scope.adapter !== adapter ||
     scope.projectFileId !== projectFileId ||
-    scope.rootId !== rootId
+    scope.rootId !== rootId ||
+    scope.playbackAccess !== playbackAccess ||
+    scope.canOpenPreferences !== canOpenPreferences
   ) {
-    setScope({ adapter, projectFileId, rootId, revision: scope.revision + 1 });
+    setScope({
+      adapter,
+      projectFileId,
+      rootId,
+      playbackAccess,
+      canOpenPreferences,
+      revision: scope.revision + 1,
+    });
   }
   return <ExportAssociationsPanelContent key={scope.revision} {...props} />;
 }
@@ -458,11 +534,16 @@ function ExportAssociationsPanelContent({
   projectFileId,
   projectDisplayFilename,
   rootId,
+  playbackAccess,
+  onOpenPlaybackPreferences,
   headingId = "project-detail-exports-title",
 }: ExportAssociationsPanelProps) {
   const pickerId = useId();
   const candidateSelectId = useId();
   const manualTitleId = useId();
+  const permissionTitleId = useId();
+  const permissionDraftHintId = useId();
+  const permissionHeading = useRef<HTMLHeadingElement>(null);
   const [state, setState] = useState<PanelState>({ kind: "loading" });
   const [announcement, setAnnouncement] = useState("");
   const [actionState, setActionState] = useState<ActionState>({
@@ -485,6 +566,9 @@ function ExportAssociationsPanelContent({
     null,
   );
   const [playbackNotice, setPlaybackNotice] = useState<PlaybackNotice | null>(
+    null,
+  );
+  const [accessNotice, setAccessNotice] = useState<PlaybackAccessNotice | null>(
     null,
   );
   const mounted = useRef(true);
@@ -535,6 +619,7 @@ function ExportAssociationsPanelContent({
     const onPageHide = () => {
       playbackSequence.current += 1;
       pendingPlayback.current = null;
+      setAccessNotice(null);
       const sessionId = activeSessionId.current;
       activeSessionId.current = null;
       setPlayback(null);
@@ -559,6 +644,7 @@ function ExportAssociationsPanelContent({
       }
       const sequence = ++requestSequence.current;
       if (!preserve) {
+        setAccessNotice(null);
         setState({ kind: "loading" });
       } else {
         setState((current) =>
@@ -599,6 +685,12 @@ function ExportAssociationsPanelContent({
           if (merged.length === 0 || next.items.length === 0) break;
         }
         latestItemsRef.current = page.items;
+        const items = page.items;
+        setAccessNotice((notice) =>
+          notice !== null && !isPlayableTarget(items, notice.target)
+            ? null
+            : notice,
+        );
         setState({
           kind: "ready",
           page,
@@ -852,6 +944,7 @@ function ExportAssociationsPanelContent({
     // replacing the newer player by response order.
     const sequence = ++playbackSequence.current;
     pendingPlayback.current = item;
+    setAccessNotice(null);
     // Replacement: explicitly end any previous player's session first.
     const previousSessionId = activeSessionId.current;
     if (previousSessionId !== null) {
@@ -928,8 +1021,35 @@ function ExportAssociationsPanelContent({
       );
     } catch (error) {
       if (!mounted.current || sequence !== playbackSequence.current) return;
+      // A denial is deliberately generic. Explain the preference only when
+      // the desktop build and the selected root independently support it.
+      // No read or permission request occurs until the user presses Play.
+      const explain =
+        errorCode(error) === "access_denied" &&
+        playbackAccess !== undefined &&
+        onOpenPlaybackPreferences !== undefined &&
+        (await hasUnexplainedPlaybackAccess(playbackAccess, rootId));
+      if (!mounted.current || sequence !== playbackSequence.current) return;
       pendingPlayback.current = null;
       setPlaybackWorkingId(null);
+      if (!isPlayableTarget(latestItemsRef.current, item)) {
+        setPlaybackNotice({ associationId: item.id, kind: "changed" });
+        return;
+      }
+      if (explain && playbackAccess !== undefined) {
+        const first = markPlaybackExplanation(playbackAccess, rootId);
+        setAccessNotice({ target: item, kind: first ? "prompt" : "hint" });
+        request(
+          first
+            ? () => permissionHeading.current
+            : () => buttonRefs.current.get(`${item.id}:play`) ?? focusHeading(),
+          () =>
+            mounted.current &&
+            sequence === playbackSequence.current &&
+            isPlayableTarget(latestItemsRef.current, item),
+        );
+        return;
+      }
       const kind = mintFailureNoticeKind(error);
       // The notice text announces the outcome once (status/alert); the
       // polite announcement region must not repeat it with the label.
@@ -1592,6 +1712,76 @@ function ExportAssociationsPanelContent({
                           : null
                       }
                     />
+                    {accessNotice?.target.id === item.id &&
+                      isPlayableTarget(items, accessNotice.target) &&
+                      (accessNotice.kind === "prompt" ? (
+                        <section
+                          aria-labelledby={permissionTitleId}
+                          className="export-associations__replacement"
+                        >
+                          <h4
+                            id={permissionTitleId}
+                            ref={permissionHeading}
+                            tabIndex={-1}
+                          >
+                            Enable audio playback
+                          </h4>
+                          <p>
+                            Playback was denied. Check Allow audio playback in
+                            Preferences for the folder containing the exported
+                            audio. Enabling it lets Fruitboard read audio files
+                            in that folder for playback. You can turn it off in
+                            Preferences at any time to stop playback. Export
+                            associations and history are kept.
+                          </p>
+                          {pickerOpen && (
+                            <p id={permissionDraftHintId}>
+                              Finish or close the manual association before
+                              opening Preferences.
+                            </p>
+                          )}
+                          <div className="export-associations__actions">
+                            <button
+                              aria-describedby={
+                                pickerOpen ? permissionDraftHintId : undefined
+                              }
+                              className="library-button library-button--secondary"
+                              disabled={pickerOpen}
+                              onClick={() => {
+                                if (pickerOpen) return;
+                                setAccessNotice(null);
+                                onOpenPlaybackPreferences?.();
+                              }}
+                              type="button"
+                            >
+                              Open preferences
+                            </button>
+                            <button
+                              className="library-button library-button--secondary"
+                              onClick={() => {
+                                const request = prepareFocus();
+                                setAccessNotice({
+                                  target: accessNotice.target,
+                                  kind: "hint",
+                                });
+                                request(
+                                  () =>
+                                    buttonRefs.current.get(`${item.id}:play`) ??
+                                    focusHeading(),
+                                  () => mounted.current,
+                                );
+                              }}
+                              type="button"
+                            >
+                              Not now
+                            </button>
+                          </div>
+                        </section>
+                      ) : (
+                        <p className="export-associations__note" role="status">
+                          {PLAYBACK_ACCESS_HINT}
+                        </p>
+                      ))}
                     {item.presence !== "present" && (
                       <button
                         aria-label={`Check again for ${channelLabel(item.exportDisplayFilename)} in this folder`}
