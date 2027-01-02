@@ -15,6 +15,7 @@ import {
   type ExportAssociationPage,
   type ExportAssociationsAdapter,
   type ExportCandidatePage,
+  type PlaybackSession,
 } from "./contracts";
 import {
   createFakeExportAssociationsAdapter,
@@ -33,8 +34,12 @@ const projectId = "project-1";
 const rootId = "root-1";
 const headingId = "project-detail-exports-title";
 
-function renderPanel(adapter: ExportAssociationsAdapter | undefined) {
-  return render(
+function panel(
+  adapter: ExportAssociationsAdapter | undefined,
+  fileId = projectId,
+  folderId = rootId,
+) {
+  return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} tabIndex={-1}>
         Exports
@@ -43,11 +48,15 @@ function renderPanel(adapter: ExportAssociationsAdapter | undefined) {
         adapter={adapter}
         headingId={headingId}
         projectDisplayFilename="Song.flp"
-        projectFileId={projectId}
-        rootId={rootId}
+        projectFileId={fileId}
+        rootId={folderId}
       />
-    </section>,
+    </section>
   );
+}
+
+function renderPanel(adapter: ExportAssociationsAdapter | undefined) {
+  return render(panel(adapter));
 }
 
 function spyAdapter(base: ExportAssociationsAdapter) {
@@ -1252,6 +1261,262 @@ describe("ExportAssociationsPanel", () => {
     await waitFor(() => expect(document.activeElement).toBe(playAgain));
   });
 
+  function delayedPlayback() {
+    let resolve!: (session: PlaybackSession) => void;
+    const promise = new Promise<PlaybackSession>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  function lateSession(): PlaybackSession {
+    return {
+      sessionId: "session-late",
+      mediaSrc:
+        ["http", "fruitboard-media.localhost/play?token="].join("://") +
+        "a".repeat(64),
+      expiresAtMs: Date.now() + 60_000,
+      format: "wav",
+    };
+  }
+
+  it.each(["root", "project"] as const)(
+    "revokes a pending activation after the %s changes without mounting media",
+    async (context) => {
+      const mediaPlay = stubMediaPlayback();
+      const base = createFakeExportAssociationsAdapter({
+        associations: [
+          confirmedAssociation({
+            id: "assoc-play",
+            exportedAudioId: "audio-play",
+            exportDisplayFilename: "Song.wav",
+          }),
+        ],
+      });
+      const adapter = spyAdapter(base);
+      const delayed = delayedPlayback();
+      adapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+      const user = userEvent.setup();
+      const { container, rerender } = renderPanel(adapter);
+
+      await user.click(
+        await screen.findByRole("button", { name: "Play export Song.wav" }),
+      );
+      expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+      rerender(
+        panel(
+          adapter,
+          context === "project" ? "project-2" : projectId,
+          context === "root" ? "root-2" : rootId,
+        ),
+      );
+      await act(async () => {
+        delayed.resolve(lateSession());
+        await delayed.promise;
+      });
+
+      await waitFor(() =>
+        expect(adapter.stopPlaybackSession).toHaveBeenCalledWith(
+          "session-late",
+        ),
+      );
+      expect(container.querySelector("audio")).toBeNull();
+      expect(mediaPlay).not.toHaveBeenCalled();
+    },
+  );
+
+  it("waits for the old mint before starting a newer activation with another adapter", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const association = confirmedAssociation({
+      id: "assoc-play",
+      exportedAudioId: "audio-play",
+      exportDisplayFilename: "Song.wav",
+    });
+    const oldAdapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [association],
+      }),
+    );
+    const nextAdapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [association],
+      }),
+    );
+    const delayed = delayedPlayback();
+    oldAdapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+    const user = userEvent.setup();
+    const { container, rerender } = renderPanel(oldAdapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    rerender(panel(nextAdapter));
+    const play = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Play export Song.wav",
+    });
+    await waitFor(() => expect(play.disabled).toBe(false));
+    await user.click(play);
+    expect(nextAdapter.createPlaybackSession).not.toHaveBeenCalled();
+    expect(container.querySelector("audio")).toBeNull();
+
+    await act(async () => {
+      delayed.resolve(lateSession());
+      await delayed.promise;
+    });
+    await waitFor(() =>
+      expect(oldAdapter.stopPlaybackSession).toHaveBeenCalledWith(
+        "session-late",
+      ),
+    );
+    await screen.findByRole("button", { name: "Pause playback of Song.wav" });
+    expect(nextAdapter.stopPlaybackSession).not.toHaveBeenCalled();
+    expect(container.querySelector("audio")).not.toBeNull();
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("button", { name: "Pause playback of Song.wav" }),
+    ).toBeTruthy();
+  });
+
+  it("ends a pending activation when refresh replaces its target before minting finishes", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const original = confirmedAssociation({
+      id: "assoc-play",
+      exportedAudioId: "audio-play",
+      exportDisplayFilename: "Song.wav",
+    });
+    const changed = {
+      ...original,
+      fingerprint: TEST_FINGERPRINT_B,
+      exportDisplayFilename: "Replacement.wav",
+      updatedAtMs: original.updatedAtMs + 1,
+    };
+    const adapter = spyAdapter(
+      createFakeExportAssociationsAdapter({ associations: [original] }),
+    );
+    adapter.listProjectAssociations
+      .mockResolvedValueOnce(makeAssociationPage([original]))
+      .mockResolvedValue(makeAssociationPage([changed]));
+    const delayed = delayedPlayback();
+    adapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+    adapter.createPlaybackSession.mockResolvedValueOnce({
+      ...lateSession(),
+      sessionId: "session-new",
+      mediaSrc:
+        ["http", "fruitboard-media.localhost/play?token="].join("://") +
+        "b".repeat(64),
+    });
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Find likely matches" }),
+    );
+    const replacement = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Play export Replacement.wav",
+    });
+    await waitFor(() => expect(replacement.disabled).toBe(false));
+    await user.click(replacement);
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("audio")).toBeNull();
+
+    await act(async () => {
+      delayed.resolve(lateSession());
+      await delayed.promise;
+    });
+    await waitFor(() =>
+      expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late"),
+    );
+    await screen.findByRole("button", {
+      name: "Pause playback of Replacement.wav",
+    });
+    expect(container.querySelector("audio")).not.toBeNull();
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+    expect(adapter.stopPlaybackSession).not.toHaveBeenCalledWith("session-new");
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("revokes the active session through its original adapter when context changes", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const association = confirmedAssociation({
+      id: "assoc-play",
+      exportedAudioId: "audio-play",
+      exportDisplayFilename: "Song.wav",
+    });
+    const oldAdapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [association],
+      }),
+    );
+    const nextAdapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [association],
+      }),
+    );
+    const user = userEvent.setup();
+    const { container, rerender } = renderPanel(oldAdapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", { name: "Pause playback of Song.wav" });
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+
+    rerender(panel(nextAdapter, projectId, "root-2"));
+    await screen.findByRole("button", { name: "Play export Song.wav" });
+    expect(oldAdapter.stopPlaybackSession).toHaveBeenCalledWith("session-1");
+    expect(nextAdapter.stopPlaybackSession).not.toHaveBeenCalled();
+    expect(nextAdapter.createPlaybackSession).not.toHaveBeenCalled();
+    expect(container.querySelector("audio")).toBeNull();
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it("serializes native mints across unmount and remount of the same adapter", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const adapter = spyAdapter(
+      createFakeExportAssociationsAdapter({
+        nowMs: () => Date.now(),
+        associations: [
+          confirmedAssociation({
+            id: "assoc-play",
+            exportedAudioId: "audio-play",
+            exportDisplayFilename: "Song.wav",
+          }),
+        ],
+      }),
+    );
+    const delayed = delayedPlayback();
+    adapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+    const user = userEvent.setup();
+    const first = renderPanel(adapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    first.unmount();
+
+    const second = renderPanel(adapter);
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(1);
+    expect(second.container.querySelector("audio")).toBeNull();
+
+    await act(async () => {
+      delayed.resolve(lateSession());
+      await delayed.promise;
+    });
+    await screen.findByRole("button", { name: "Pause playback of Song.wav" });
+    expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late");
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+    expect(
+      second.container.querySelector("audio")?.getAttribute("src"),
+    ).not.toBe(lateSession().mediaSrc);
+  });
+
   it("ends a pending activation that resolves after unmount without mounting the player", async () => {
     const base = createFakeExportAssociationsAdapter({
       associations: [
@@ -1309,12 +1574,13 @@ describe("ExportAssociationsPanel", () => {
   });
 
   function stubMediaPlayback() {
-    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() =>
-      Promise.resolve(),
-    );
+    const mediaPlay = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockImplementation(() => Promise.resolve());
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
       () => undefined,
     );
+    return mediaPlay;
   }
 
   function confirmedAssociation(overrides: {
@@ -1428,6 +1694,130 @@ describe("ExportAssociationsPanel", () => {
     expect(
       screen.queryByRole("button", { name: "Play export Song.wav" }),
     ).toBeNull();
+  });
+
+  it("revokes a late session when its association is being removed", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    const delayed = delayedPlayback();
+    adapter.createPlaybackSession.mockReturnValueOnce(delayed.promise);
+    let finishRemoval!: () => void;
+    const removal = new Promise<void>((resolve) => {
+      finishRemoval = resolve;
+    });
+    adapter.removeAssociation.mockImplementationOnce(
+      async (id, fingerprint) => {
+        await removal;
+        return base.removeAssociation(id, fingerprint);
+      },
+    );
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Remove association Song.wav" }),
+    );
+    expect(adapter.removeAssociation).toHaveBeenCalledWith(
+      "assoc-play",
+      TEST_FINGERPRINT_A,
+    );
+    const heading = document.getElementById(headingId)!;
+    heading.focus();
+    await act(async () => {
+      delayed.resolve(lateSession());
+      await delayed.promise;
+    });
+    await waitFor(() =>
+      expect(adapter.stopPlaybackSession).toHaveBeenCalledWith("session-late"),
+    );
+    expect(container.querySelector("audio")).toBeNull();
+    expect(mediaPlay).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(heading);
+
+    await act(async () => {
+      finishRemoval();
+      await removal;
+    });
+    await screen.findByText(
+      "Association for Song.wav removed. The audio file was not changed.",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Play export Song.wav" }),
+    ).toBeNull();
+  });
+
+  it("ignores a late mint failure during removal and allows retry after removal fails", async () => {
+    const mediaPlay = stubMediaPlayback();
+    const base = createFakeExportAssociationsAdapter({
+      nowMs: () => Date.now(),
+      associations: [
+        confirmedAssociation({
+          id: "assoc-play",
+          exportedAudioId: "audio-play",
+          exportDisplayFilename: "Song.wav",
+        }),
+      ],
+    });
+    const adapter = spyAdapter(base);
+    let rejectMint!: (error: Error) => void;
+    const pendingMint = new Promise<PlaybackSession>((_, reject) => {
+      rejectMint = reject;
+    });
+    adapter.createPlaybackSession.mockReturnValueOnce(pendingMint);
+    let rejectRemoval!: (error: Error) => void;
+    const pendingRemoval = new Promise<string>((_, reject) => {
+      rejectRemoval = reject;
+    });
+    adapter.removeAssociation.mockReturnValueOnce(pendingRemoval);
+    const user = userEvent.setup();
+    const { container } = renderPanel(adapter);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Play export Song.wav" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Remove association Song.wav" }),
+    );
+    await act(async () => {
+      rejectMint(new ExportAssociationsError("access_denied"));
+      await pendingMint.catch(() => undefined);
+    });
+    expect(container.querySelector("audio")).toBeNull();
+    expect(mediaPlay).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Playback is unavailable/)).toBeNull();
+
+    await act(async () => {
+      rejectRemoval(new Error("offline"));
+      await pendingRemoval.catch(() => undefined);
+    });
+    await screen.findByText("The association could not be removed. Try again.");
+    await user.click(
+      screen.getByRole("button", { name: "Play export Song.wav" }),
+    );
+    await screen.findByRole("button", { name: "Pause playback of Song.wav" });
+    expect(adapter.createPlaybackSession).toHaveBeenCalledTimes(2);
+    expect(mediaPlay).toHaveBeenCalledTimes(1);
+    await user.click(
+      screen.getByRole("button", { name: "Remove association Song.wav" }),
+    );
+    await screen.findByText(
+      "Association for Song.wav removed. The audio file was not changed.",
+    );
+    expect(adapter.removeAssociation).toHaveBeenCalledTimes(2);
+    expect(container.querySelector("audio")).toBeNull();
   });
 
   it("revokes the session on pagehide and clears the player", async () => {
