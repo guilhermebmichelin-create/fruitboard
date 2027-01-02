@@ -66,6 +66,11 @@ description = "Allows the local main window to set release track version."
 commands.allow = ["set_release_track_version"]
 
 [[permission]]
+identifier = "allow-set-release-audio-requirement"
+description = "Allows the local main window to change one release's audio requirement."
+commands.allow = ["set_release_audio_requirement"]
+
+[[permission]]
 identifier = "allow-pick-release-cover"
 description = "Allows the local main window to pick an owned cover image for a release through the native file picker."
 commands.allow = ["pick_release_cover"]

@@ -3,7 +3,8 @@ param(
     [string]$EvidencePath = "docs/review/issue-18/windows-smoke.json",
     [string]$RetainedEvidenceRoot = "",
     [switch]$NonInteractive,
-    [switch]$AnalysisJobs
+    [switch]$AnalysisJobs,
+    [switch]$Playback
 )
 
 Set-StrictMode -Version Latest
@@ -326,6 +327,14 @@ function Uninstall-SmokePackage {
     if (Test-Path -LiteralPath $installDirectory) {
         throw "The NSIS uninstaller did not remove the application directory."
     }
+}
+
+# Playback uses its own fresh capture profile and never archives the shared
+# foundation data. Keep the existing smoke and analysis paths unchanged.
+if ($Playback) {
+    if ($AnalysisJobs -or $NonInteractive) { throw "PLAYBACK_INCOMPATIBLE_MODE" }
+    & (Join-Path $PSScriptRoot "windows-playback-smoke.ps1")
+    exit 0
 }
 
 Assert-ContainedPath -Candidate $runRoot -Parent $evidenceRoot

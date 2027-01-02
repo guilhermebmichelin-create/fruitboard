@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useCallback,
+  useId,
 } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -84,29 +85,42 @@ function sources(active: BoardData, archive: BoardData) {
   }
   return library;
 }
-function readiness(album: Album, library: Library | undefined) {
-  if (!album.tracks.length) return "No tracks yet";
+function readiness(
+  album: Album,
+  library: Library | undefined,
+): { ready: boolean; label: string } {
+  if (!album.tracks.length) return { ready: false, label: "No tracks yet" };
   if (album.trackInfo) {
-    const archived = album.trackInfo.filter((t) =>
-      t.reasons.includes("Archived"),
-    ).length;
-    if (archived)
-      return archived === album.trackInfo.length
-        ? "All tracks archived"
-        : archived + " archived";
-    const blocked = album.trackInfo.filter((t) => !t.ready).length;
-    return blocked ? blocked + " unfinished" : "Ready";
+    const active = album.trackInfo.filter(
+      (t) => !t.reasons.includes("Archived"),
+    );
+    const archived = album.trackInfo.length - active.length;
+    if (!active.length) return { ready: false, label: "All tracks archived" };
+    const blocked = active.filter((t) => !t.ready).length;
+    const status = blocked ? blocked + " not ready" : "Ready";
+    return {
+      ready: blocked === 0,
+      label: archived ? status + " · " + archived + " archived" : status,
+    };
   }
-  if (!library) return "Status unavailable";
+  if (!library) return { ready: false, label: "Status unavailable" };
   const rows = album.tracks.map((id) => library.get(id));
-  if (rows.some((r) => !r)) return "Project unavailable";
+  if (rows.some((r) => !r))
+    return { ready: false, label: "Project unavailable" };
   const archived = rows.filter((r) => r?.archived).length;
   if (archived)
-    return archived === rows.length
-      ? "All tracks archived"
-      : archived + " archived";
+    return {
+      ready: false,
+      label:
+        archived === rows.length
+          ? "All tracks archived"
+          : archived + " archived",
+    };
   const blocked = rows.filter((r) => !r?.ready).length;
-  return blocked ? blocked + " unfinished" : "Ready";
+  return {
+    ready: blocked === 0,
+    label: blocked ? blocked + " unfinished" : "Ready",
+  };
 }
 function Count({ album }: { album: Album }) {
   return (
@@ -122,11 +136,11 @@ function Status({
   album: Album;
   library: Library | undefined;
 }) {
-  const status = readiness(album, library);
+  const { ready, label } = readiness(album, library);
   return (
-    <span className="release-state" data-ready={status === "Ready"}>
-      {status === "Ready" && <CheckIcon />}
-      {status}
+    <span className="release-state" data-ready={ready}>
+      {ready && <CheckIcon />}
+      {label}
     </span>
   );
 }
@@ -1123,13 +1137,28 @@ function AlbumDetail({
   edit: () => void;
   archive: () => void;
 }) {
-  const { update, songs, busy } = useAlbums()!;
+  const { update, songs, busy, native, issue } = useAlbums()!;
   const [adding, setAdding] = useState(false);
   const [message, announce] = useState("");
   const list = useRef<HTMLOListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const audioControl = useRef<HTMLInputElement>(null);
+  const restoreAudioFocus = useRef(false);
+  const audioHelpId = useId();
   const { tracks } = album;
   const locked = album.archived;
+  // A disabled input can lose focus while the native write is in progress.
+  // Return it only if the user has not moved to another control.
+  useEffect(() => {
+    if (busy || !restoreAudioFocus.current) return;
+    restoreAudioFocus.current = false;
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === audioControl.current
+    ) {
+      audioControl.current?.focus();
+    }
+  }, [busy, issue, album.requiresAudio]);
   // Effective genre per logical project, fetched once and cached for this
   // album view; a failed read stays unknown ("—") rather than empty.
   const [genres, setGenres] = useState<ReadonlyMap<string, ProjectGenre>>(
@@ -1163,7 +1192,40 @@ function AlbumDetail({
   }, [adapter, genreKeys]);
   const removalSession = useAlbums()!;
   const undoButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<
+    | { action: "removed"; index: number }
+    | { action: "restored"; projectId: string }
+    | { action: "dismissed" }
+    | null
+  >(null);
   const removal = removalSession.removals.get(album.id);
+  // A frame can run before React commits the notice or the new row order.
+  // Resolve the target against the rendered list, only for our own action.
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target || busy) return;
+    pendingFocus.current = null;
+    if (
+      document.activeElement !== document.body &&
+      document.activeElement !== undoButton.current
+    )
+      return;
+    if (target.action === "removed" && undoButton.current) {
+      undoButton.current.focus();
+      return;
+    }
+    const index =
+      target.action === "restored"
+        ? tracks.findIndex(
+            (id, i) =>
+              (album.trackInfo?.[i]?.projectId ?? id) === target.projectId,
+          )
+        : target.action === "removed"
+          ? Math.min(target.index, tracks.length - 1)
+          : -1;
+    const row = index < 0 ? null : list.current?.children.item(index);
+    (row instanceof HTMLElement ? row : addButton.current)?.focus();
+  }, [tracks, album.trackInfo, removal, busy]);
   function place(index: number, delta: number, trackName?: string) {
     const next = tracks.slice();
     const [id] = next.splice(index, 1);
@@ -1177,24 +1239,7 @@ function AlbumDetail({
             ? ""
             : name + " removed from this album",
         );
-        requestAnimationFrame(() => {
-          if (
-            document.activeElement !== document.body &&
-            document.activeElement !== undoButton.current
-          )
-            return;
-          if (
-            removalSession.canUndoRemoval &&
-            (!removalSession.native || album.trackInfo?.[index])
-          ) {
-            undoButton.current?.focus();
-            return;
-          }
-          const row = list.current?.children.item(
-            Math.min(index, next.length - 1),
-          ) as HTMLElement | null | undefined;
-          (undoButton.current ?? row ?? addButton.current)?.focus();
-        });
+        pendingFocus.current = { action: "removed", index };
       });
       return;
     }
@@ -1244,12 +1289,44 @@ function AlbumDetail({
       <div className="track-head">
         <div>
           <h3>Tracklist</h3>
-          <p>
-            Every track must be Finalized.{" "}
-            {album.requiresAudio
-              ? "Each track needs an audio export."
-              : "Audio is optional."}
-          </p>
+          {native && typeof album.requiresAudio === "boolean" ? (
+            <>
+              <label className="release-audio-requirement">
+                <input
+                  ref={audioControl}
+                  type="checkbox"
+                  checked={album.requiresAudio}
+                  disabled={busy || locked}
+                  aria-describedby={audioHelpId}
+                  onChange={(event) => {
+                    const requiresAudio = event.currentTarget.checked;
+                    restoreAudioFocus.current =
+                      document.activeElement === event.currentTarget;
+                    announce("");
+                    update(album.id, { requiresAudio }, () =>
+                      announce(
+                        requiresAudio
+                          ? "Audio is required for this album."
+                          : "Audio is optional for this album.",
+                      ),
+                    );
+                  }}
+                />
+                Require audio for this album
+              </label>
+              <p id={audioHelpId}>
+                Active tracks need Finalized status and an available source.
+                Available confirmed or suggested exports count as audio.
+              </p>
+            </>
+          ) : (
+            <p>
+              Every track must be Finalized.{" "}
+              {album.requiresAudio
+                ? "Each track needs an audio export."
+                : "Audio is optional."}
+            </p>
+          )}
         </div>
         {!locked && (
           <button
@@ -1279,15 +1356,14 @@ function AlbumDetail({
                 position +
                 ".",
             );
-            requestAnimationFrame(() => {
-              const row = list.current?.children.item(position - 1) as
-                HTMLElement | null | undefined;
-              (row ?? addButton.current)?.focus();
-            });
+            pendingFocus.current = {
+              action: "restored",
+              projectId: removal.projectId,
+            };
           }}
-          dismissed={() =>
-            requestAnimationFrame(() => addButton.current?.focus())
-          }
+          dismissed={() => {
+            pendingFocus.current = { action: "dismissed" };
+          }}
         />
       )}
       {!tracks.length ? (

@@ -425,6 +425,53 @@ export function createAlbumStore(execute: Execute): AlbumStore {
       return (await request("create_release", { title, kind, notes }, summary))
         .album;
     const releaseId = before.id;
+    if (before.requiresAudio !== after.requiresAudio) {
+      // The setting is a separate release-scoped command. Reject combined
+      // patches so no other edits can be silently discarded.
+      check(
+        typeof after.requiresAudio === "boolean" &&
+          !before.archived &&
+          before.title === title &&
+          before.kind === kind &&
+          before.notes === notes &&
+          before.archived === archived &&
+          before.tracks === tracks &&
+          coversEqual(before.cover, cover),
+      );
+      id(releaseId);
+      const requiresAudio = after.requiresAudio;
+      await request(
+        "set_release_audio_requirement",
+        { releaseId, requiresAudio },
+        (value) => {
+          const { album } = summary(value);
+          check(
+            album.id === releaseId && album.requiresAudio === requiresAudio,
+          );
+        },
+      );
+      // Read again to obtain the authoritative track blockers and completion
+      // after the rule changes. A failed or stale read must not update the UI.
+      const refreshed = await readAlbum(releaseId);
+      check(refreshed.requiresAudio === requiresAudio);
+      if (
+        isOwnedCover(before.cover) &&
+        isOwnedCover(refreshed.cover) &&
+        refreshed.cover.available &&
+        before.cover.available &&
+        before.cover.thumbnailUrl &&
+        before.cover.artworkId === refreshed.cover.artworkId
+      ) {
+        return {
+          ...refreshed,
+          cover: {
+            ...refreshed.cover,
+            thumbnailUrl: before.cover.thumbnailUrl,
+          },
+        };
+      }
+      return withThumbnail(refreshed);
+    }
     if (!coversEqual(before.cover, cover)) {
       // Owned covers change through pick/remove, never the IndexedDB
       // preview path. Unsetting one through the patch still routes to

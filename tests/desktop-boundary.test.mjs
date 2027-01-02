@@ -195,6 +195,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "allow-list-release-track-versions",
     "allow-list-release-track-audio",
     "allow-set-release-track-version",
+    "allow-set-release-audio-requirement",
     "allow-pick-release-cover",
     "allow-remove-release-cover",
     "allow-get-release-cover-thumbnail",
@@ -379,6 +380,7 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "list_release_track_versions",
     "list_release_track_audio",
     "set_release_track_version",
+    "set_release_audio_requirement",
     "pick_release_cover",
     "remove_release_cover",
     "get_release_cover_thumbnail",
@@ -429,6 +431,19 @@ test("desktop capability exposes only the allowed local main-window commands", (
     "apps/desktop/src-tauri/src/foundation/board.rs",
   );
   const nativeHost = readRootFile("apps/desktop/src-tauri/src/lib.rs");
+  const releaseCommands = readRootFile(
+    "apps/desktop/src-tauri/src/foundation/releases.rs",
+  );
+  assert.match(
+    releaseCommands,
+    /commands\.execute\("set_release_audio_requirement"/,
+  );
+  assert.match(nativeHost, /fn set_release_audio_requirement\(/);
+  assert.match(nativeHost, /\bset_release_audio_requirement,/);
+  assert.match(
+    readRootFile("apps/client/src/board/nativeReleases.ts"),
+    /"set_release_audio_requirement"/,
+  );
   for (const command of [
     "get_project_note_history",
     "restore_project_note_revision",

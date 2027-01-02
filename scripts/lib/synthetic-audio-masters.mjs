@@ -293,17 +293,25 @@ function flacSampleRateCode(sampleRate) {
 }
 
 function encodeUtf8FrameNumber(value) {
+  // Fixed-block FLAC frame numbers carry 7, 11, 16, 21, 26 or 31 bits.
+  // Counting groups of six bits misses the narrower leading byte.
+  if (!Number.isSafeInteger(value) || value < 0 || value > 0x7fffffff) {
+    throw new RangeError("Invalid FLAC frame number");
+  }
   if (value < 0x80) {
     return [value];
   }
-  const bytes = [];
+  let width = 2;
+  while (value >= 2 ** (5 * width + 1)) width++;
+  const bytes = Array(width).fill(0);
   let remaining = value;
-  do {
-    bytes.unshift(remaining & 0x3f);
+  for (let index = width - 1; index > 0; index--) {
+    bytes[index] = 0x80 | (remaining % 64);
     remaining = Math.floor(remaining / 64);
-  } while (remaining > 0);
-  const lead = [0, 0, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe][bytes.length];
-  return [lead | bytes[0], ...bytes.slice(1).map((byte) => 0x80 | byte)];
+  }
+  const lead = [0, 0, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc][width];
+  bytes[0] = lead | remaining;
+  return bytes;
 }
 
 export function renderFlac(options = {}) {
